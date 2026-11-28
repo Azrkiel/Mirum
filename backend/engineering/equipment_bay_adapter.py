@@ -86,7 +86,8 @@ def _identity(path, data):
     return ArtifactIdentity(path=path, sha256=sha256(data).hexdigest(), bytes=len(data))
 
 
-def build_result(plan, output, context):
+def build_result(plan, output, context, *, backend='occt', adapter_version=KERNEL_REVISION,
+                 claim_scope=CLAIM_SCOPE, measurements=()):
     candidate = plan.candidate
     step = b64decode(output['step'], validate=True)
     if len(step) > MAX_STEP_BYTES:
@@ -127,9 +128,10 @@ def build_result(plan, output, context):
                       size=len(step), node_id='bay.assembly')
     graph = ArtifactGraph(schema_version='mirum_artifact_graph_v0_1', op_stream=plan.op_stream,
                           nodes=(ArtifactNode(id='bay.assembly', kind='solid', op_seq=0),))
-    result = BuildResult(backend='occt', adapter_version=KERNEL_REVISION, mode='native',
+    result = BuildResult(backend=backend, adapter_version=adapter_version, mode='native',
                          capability_id=plan.capability_id, capability_version=plan.capability_version,
                          outcome='completed', domain_outcome=evaluation['outcome'].value,
-                         claim_scope=CLAIM_SCOPE, artifacts=(ref,) if passed else (),
+                         claim_scope=claim_scope, artifacts=(ref,) if passed else (),
+                         measurements=tuple(measurements),
                          op_stream=plan.op_stream, artifact_graph=graph, report_sha256=evaluation['report_sha256'])
     return Built(result=result, artifacts=(Artifact(ref, step),) if passed else (), evaluation=evaluation)
