@@ -108,10 +108,12 @@ def _native_adapter_version() -> str:
 
 
 def _native_versions_match_pin(native_versions) -> bool:
-    """The lock names the pinned mirum-native build: version, kernel commit and binary SHA-256, nothing else."""
-    from .adapters.native_pin import PIN
-    return sorted((v.name, v.version) for v in native_versions) == sorted([
-        ('mirum-native', PIN.version), ('mirum-native-commit', PIN.commit), ('mirum-native-sha256', PIN.sha256)])
+    """The lock names a reviewed mirum-native build (any pin in VERIFIABLE_PINS): version, kernel commit and
+    binary SHA-256 of the same pin, nothing else. The verifier never runs the binary; it measures with OCCT."""
+    from .adapters.native_pin import VERIFIABLE_PINS
+    got = sorted((v.name, v.version) for v in native_versions)
+    return any(got == sorted([('mirum-native', pin.version), ('mirum-native-commit', pin.commit),
+                              ('mirum-native-sha256', pin.sha256)]) for pin in VERIFIABLE_PINS)
 
 
 # --------------------------------------------------------------------------- bounded reads
