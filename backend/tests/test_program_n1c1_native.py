@@ -69,18 +69,20 @@ def candidate(plate):
 
 # ------------------------------------------------------------------ records v0_2
 
-def test_description_for_native_is_v0_2_with_the_plate_capability_only():
+def test_description_for_native_is_v0_2_with_the_plate_and_bay_capabilities():
     d = native_description()
     assert d.schema_version == V2 and d.backend == NATIVE
-    assert d.capabilities == ('editable_plate@1.0.0',)
-    assert d.operations == ('capability.build@0.6.0', 'capability.inspect@0.6.0', 'capability.export@0.6.0')
+    assert d.capabilities == ('editable_plate@1.0.0', 'equipment_bay@1.0.0')
+    assert d.operations == ('capability.build@0.6.0', 'capability.inspect@0.6.0', 'capability.export@0.6.0',
+            'capability.build@0.7.0', 'capability.inspect@0.7.0', 'capability.export@0.7.0')
     assert d.export_formats == ('step',)
     assert d.representations == ('brep', 'report')
     assert NATIVE_DECLARATION['capabilities'] == d.capabilities
 
 
 def test_native_claim_scope_is_the_occt_reference_scope_and_pinned():
-    assert dict(NATIVE_CLAIMS) == {'editable_plate@1.0.0': 'geometry_checks_only'}
+    assert dict(NATIVE_CLAIMS) == {'editable_plate@1.0.0': 'geometry_checks_only',
+                                   'equipment_bay@1.0.0': 'geometry_checks_only'}
     with pytest.raises(TypeError):
         NATIVE_CLAIMS['editable_plate@1.0.0'] = 'checked_design'
 
@@ -195,7 +197,7 @@ def test_native_and_occt_plans_never_cross(candidate):
     assert check_plan(native_description(), occt_plan).reasons == ('backend_mismatch',)
 
 
-@pytest.mark.parametrize('capability', ['equipment_bay', 'thermal_bar', 'rectangular_cantilever', 'regen_chamber'])
+@pytest.mark.parametrize('capability', ['thermal_bar', 'rectangular_cantilever', 'regen_chamber'])
 def test_native_plan_for_another_capability_is_not_supported_by_the_native_backend(capability, candidate):
     version = {'rectangular_cantilever': '1.0.0'}.get(capability, '1.0.0')
     # The candidate is irrelevant: support fails before the candidate is inspected.
@@ -231,7 +233,7 @@ def test_adapter_for_native_is_never_occt_and_never_completes(candidate, monkeyp
     assert built.result.backend == NATIVE and built.artifacts == ()
     assert native.describe().backend == NATIVE
     assert native.export(None, 'step').outcome == 'unsupported'  # nothing was built, nothing exports
-    unsupported = asyncio.run(native.build(plan_for('equipment_bay', '1.0.0', NATIVE, candidate, ('step',)), ctx))
+    unsupported = asyncio.run(native.build(plan_for('thermal_bar', '1.0.0', NATIVE, candidate, ('step',)), ctx))
     assert unsupported.result.outcome == 'unsupported'
     assert unsupported.result.reasons == ('capability_not_supported_by_backend',)
 

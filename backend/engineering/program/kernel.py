@@ -464,16 +464,20 @@ PICOGK_DECLARATION: Mapping[str, tuple[str, ...]] = MappingProxyType(dict(
     capabilities=('regen_chamber@1.0.0',),
     operations=('capability.build@0.2.0', 'capability.inspect@0.2.0', 'capability.export@0.2.0'),
 ))
-# mirum-native: editable_plate@1.0.0 only, STEP only. The native kernel never measures its own output; the
+# mirum-native: editable_plate@1.0.0 and equipment_bay@1.0.0, STEP only. The native kernel never measures its own output; the
 # OCCT reread does (representations brep + report, no mesh).
 NATIVE_DECLARATION: Mapping[str, tuple[str, ...]] = MappingProxyType(dict(
     representations=('brep', 'report'),
     export_formats=('step',),
-    capabilities=('editable_plate@1.0.0',),
-    operations=tuple(f'capability.{op}@{NATIVE_PLATE_OPERATION_VERSION}' for op in ('build', 'inspect', 'export')),
+    capabilities=('editable_plate@1.0.0', 'equipment_bay@1.0.0'),
+    operations=tuple(f'capability.{op}@{version}' for version in (NATIVE_PLATE_OPERATION_VERSION,
+                                                               NATIVE_BAY_OPERATION_VERSION)
+                     for op in ('build', 'inspect', 'export')),
 ))
 # D2: the native plate carries the same claim scope as the OCCT reference, never more.
-NATIVE_CLAIMS: Mapping[str, ClaimScope] = MappingProxyType({'editable_plate@1.0.0': 'geometry_checks_only'})
+# N2e-1 (owner answer Q4): the native bay carries the OCCT bay claim, geometry_checks_only.
+NATIVE_CLAIMS: Mapping[str, ClaimScope] = MappingProxyType({'editable_plate@1.0.0': 'geometry_checks_only',
+                                                            'equipment_bay@1.0.0': 'geometry_checks_only'})
 _DECLARATIONS = {'occt': OCCT_DECLARATION, 'picogk': PICOGK_DECLARATION, NATIVE_BACKEND: NATIVE_DECLARATION}
 
 
