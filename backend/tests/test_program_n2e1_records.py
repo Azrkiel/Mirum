@@ -124,16 +124,7 @@ def _native_backend_lock():
     return backend_lock(description, probe)
 
 
-@pytest.fixture
-def bay_claimed(monkeypatch):
-    """Step 3 widens the lock to NATIVE_CLAIMS; step 4 adds the bay to it. Until then, claim it here."""
-    from types import MappingProxyType
-    from engineering.program import kernel
-    monkeypatch.setattr(kernel, 'NATIVE_CLAIMS', MappingProxyType(
-        {**kernel.NATIVE_CLAIMS, 'equipment_bay@1.0.0': 'geometry_checks_only'}))
-
-
-def test_native_bay_lock_builds_hashes_deterministically_and_validates(bay_claimed):
+def test_native_bay_lock_builds_hashes_deterministically_and_validates():
     import hashlib
     from engineering.program.hashing import execution_lock_v0_3_sha256
     from engineering.program.ir import execution_lock_v0_3, load_execution_lock_json
@@ -150,7 +141,7 @@ def test_native_bay_lock_builds_hashes_deterministically_and_validates(bay_claim
     assert type(loaded) is ExecutionLockV0_3 and loaded == lock
 
 
-def test_native_bay_lock_must_name_the_v0_7_registry(bay_claimed):
+def test_native_bay_lock_must_name_the_v0_7_registry():
     from engineering.program.ir import execution_lock_v0_3
     from engineering.program.kernel import ExecutionLockV0_3
     raw = json.loads(canonical_json(execution_lock_v0_3(_native_bay_ir(), _native_backend_lock())))
@@ -164,7 +155,7 @@ def test_native_bay_lock_must_name_the_v0_7_registry(bay_claimed):
 
 
 @pytest.mark.parametrize('capability', ['thermal_bar', 'rectangular_cantilever', 'regen_chamber', 'nonsense'])
-def test_lock_naming_a_capability_outside_native_claims_is_refused(capability, bay_claimed):
+def test_lock_naming_a_capability_outside_native_claims_is_refused(capability):
     from engineering.program.ir import execution_lock_v0_3
     from engineering.program.kernel import ExecutionLockV0_3
     raw = json.loads(canonical_json(execution_lock_v0_3(_native_bay_ir(), _native_backend_lock())))
@@ -172,10 +163,37 @@ def test_lock_naming_a_capability_outside_native_claims_is_refused(capability, b
         ExecutionLockV0_3.model_validate({**raw, 'capability_id': capability})
 
 
-def test_bay_lock_is_refused_while_the_bay_is_not_in_native_claims():
-    from engineering.program.ir import execution_lock_v0_3
+# ------------------------------------------------------------------ step 4: declaration and claims
+
+def test_native_declaration_gains_the_bay_and_its_0_7_0_operations():
+    from engineering.program.kernel import NATIVE_DECLARATION
+    assert NATIVE_DECLARATION['capabilities'] == ('editable_plate@1.0.0', 'equipment_bay@1.0.0')
+    assert NATIVE_DECLARATION['operations'] == (
+        'capability.build@0.6.0', 'capability.inspect@0.6.0', 'capability.export@0.6.0',
+        'capability.build@0.7.0', 'capability.inspect@0.7.0', 'capability.export@0.7.0')
+    assert NATIVE_DECLARATION['export_formats'] == ('step',)
+    assert NATIVE_DECLARATION['representations'] == ('brep', 'report')
+    description = make_description(NATIVE, mode='native', adapter_version='native_1')
+    assert description.capabilities == NATIVE_DECLARATION['capabilities']
+
+
+def test_native_bay_claim_equals_the_occt_bay_claim_taken_from_the_occt_adapter():
+    from engineering.equipment_bay_adapter import CLAIM_SCOPE
     from engineering.program.kernel import NATIVE_CLAIMS
-    if 'equipment_bay@1.0.0' in NATIVE_CLAIMS:
-        pytest.skip('claims already widened (step 4)')
-    with pytest.raises(ValueError):
-        execution_lock_v0_3(_native_bay_ir(), _native_backend_lock())
+    assert NATIVE_CLAIMS['equipment_bay@1.0.0'] == CLAIM_SCOPE
+    assert NATIVE_CLAIMS['editable_plate@1.0.0'] == 'geometry_checks_only'
+    assert set(NATIVE_CLAIMS) == {'editable_plate@1.0.0', 'equipment_bay@1.0.0'}
+    with pytest.raises(TypeError):
+        NATIVE_CLAIMS['equipment_bay@1.0.0'] = 'checked_design'
+
+
+def test_native_description_supports_a_native_bay_plan(bay_candidate):
+    plan = plan_for('equipment_bay', '1.0.0', NATIVE, bay_candidate, ('step',))
+    decision = check_plan(make_description(NATIVE, mode='native', adapter_version='native_1'), plan)
+    assert decision.supported and decision.backend == NATIVE
+
+
+def test_the_native_bay_plan_with_glb_is_export_not_supported(bay_candidate):
+    plan = plan_for('equipment_bay', '1.0.0', NATIVE, bay_candidate, ('glb',))
+    decision = check_plan(make_description(NATIVE, mode='native', adapter_version='native_1'), plan)
+    assert decision.reasons == ('export_not_supported',)

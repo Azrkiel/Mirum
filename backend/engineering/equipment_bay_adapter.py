@@ -22,6 +22,7 @@ STEP = 'generator-body.step'
 BOM = 'generator-bom.json'
 REPORT = 'generator-report.json'
 METHOD = 'equipment-bay-occt-v1'
+CLAIM_SCOPE = 'geometry_checks_only'
 WORKER = Path(__file__).parent / 'program' / 'adapters' / '_bay_worker.py'
 MAX_STEP_BYTES = 512 * 1024
 DESCRIPTORS = tuple(f'capability.{operation}@0.3.0' for operation in ('build', 'inspect', 'export'))
@@ -129,6 +130,6 @@ def build_result(plan, output, context):
     result = BuildResult(backend='occt', adapter_version=KERNEL_REVISION, mode='native',
                          capability_id=plan.capability_id, capability_version=plan.capability_version,
                          outcome='completed', domain_outcome=evaluation['outcome'].value,
-                         claim_scope='geometry_checks_only', artifacts=(ref,) if passed else (),
+                         claim_scope=CLAIM_SCOPE, artifacts=(ref,) if passed else (),
                          op_stream=plan.op_stream, artifact_graph=graph, report_sha256=evaluation['report_sha256'])
     return Built(result=result, artifacts=(Artifact(ref, step),) if passed else (), evaluation=evaluation)

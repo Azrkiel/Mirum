@@ -187,16 +187,18 @@ def test_adapter_for_native_returns_the_real_adapter_with_no_override_surface():
 
 
 def test_claims_are_geometry_checks_only():
-    assert dict(NATIVE_CLAIMS) == {'editable_plate@1.0.0': 'geometry_checks_only'}
+    assert dict(NATIVE_CLAIMS) == {'editable_plate@1.0.0': 'geometry_checks_only',
+                                   'equipment_bay@1.0.0': 'geometry_checks_only'}
 
 
 def test_describe_declares_plate_only_with_native_and_occt_tolerances(tmp_path):
     binary, pin = make_fake(tmp_path / 'b')
     d = adapter_of(binary, pin).describe()
     assert d.backend == 'mirum-native' and d.schema_version == 'mirum_kernel_v0_2'
-    assert d.capabilities == ('editable_plate@1.0.0',) and d.export_formats == ('step',)
+    assert d.capabilities == ('editable_plate@1.0.0', 'equipment_bay@1.0.0') and d.export_formats == ('step',)
     assert d.representations == ('brep', 'report')
-    assert d.operations == ('capability.build@0.6.0', 'capability.inspect@0.6.0', 'capability.export@0.6.0')
+    assert d.operations == ('capability.build@0.6.0', 'capability.inspect@0.6.0', 'capability.export@0.6.0',
+            'capability.build@0.7.0', 'capability.inspect@0.7.0', 'capability.export@0.7.0')
     by = {t.name: t for t in d.tolerances}
     assert by['native_length'].value == 1e-6 and by['native_length'].unit == 'mm'
     assert {'length', 'axis', 'volume'} <= set(by)

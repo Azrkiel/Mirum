@@ -69,7 +69,8 @@ def analytic_volume(width, height=50.0, thickness=6.0):
 # ============================================================ fake-binary rows (always run)
 
 def test_native_claims_pin_and_every_completed_result_is_geometry_checks_only(tmp_path, candidate, fake_occt):
-    assert dict(NATIVE_CLAIMS) == {'editable_plate@1.0.0': 'geometry_checks_only'}
+    assert dict(NATIVE_CLAIMS) == {'editable_plate@1.0.0': 'geometry_checks_only',
+                                   'equipment_bay@1.0.0': 'geometry_checks_only'}
     binary, pin = make_fake(tmp_path / 'b')
     built = run(adapter_of(binary, pin).build(native_plan(candidate), context()))
     assert built.result.outcome == 'completed' and built.result.claim_scope == NATIVE_CLAIMS['editable_plate@1.0.0']
@@ -79,7 +80,7 @@ def test_p05_description_declares_representations_exports_and_tolerances(tmp_pat
     binary, pin = make_fake(tmp_path / 'b')
     d = adapter_of(binary, pin).describe()
     assert (d.backend, d.mode, d.representations, d.export_formats) == (NATIVE, 'native', ('brep', 'report'), ('step',))
-    assert d.capabilities == ('editable_plate@1.0.0',)
+    assert d.capabilities == ('editable_plate@1.0.0', 'equipment_bay@1.0.0')
     by = {t.name: t for t in d.tolerances}
     from vendor.mirum_editable_plate import AXIS_TOL, LINEAR_TOL, VOLUME_TOL
     assert (by['native_length'].value, by['native_length'].unit) == (1e-6, 'mm')
