@@ -9,18 +9,22 @@ This module never imports an OCCT adapter. Nothing here falls back to another ba
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
+import json
 import math
 import os
 import stat
 import tempfile
+from pathlib import Path
 from typing import Any, Mapping
 
 from .native_pin import MAX_BINARY_BYTES, NativePin
 
 __all__ = ['Refused', 'ENV_FLAG', 'ENV_BIN', 'STDOUT_LIMIT', 'RUN_MEMORY_MB', 'RUN_SECONDS', 'VERSION_KEYS',
            'finite', 'no_duplicates', 'check_ancestors', 'check_file', 'run_process', 'stage_dir', 'outcome_reason',
-           'parse_stdout', 'handshake_matches']
+           'parse_stdout', 'handshake_matches', 'native_plate', 'probe_binary', 'native_versions',
+           'REPORT_SCHEMA', 'PART_ID', 'PROBE_SPEC']
 
 ENV_FLAG = 'MIRUM_NATIVE_KERNEL'
 ENV_BIN = 'MIRUM_NATIVE_BIN'
@@ -28,6 +32,12 @@ STDOUT_LIMIT = 1024 * 1024
 RUN_MEMORY_MB = 256
 RUN_SECONDS = 30
 VERSION_KEYS = frozenset({'name', 'version', 'commit', 'protocol'})
+REPORT_SCHEMA = 'mirum_native_plate_report_v0_1'
+PART_ID = 'plate'
+PROBE_SPEC = {'width_mm': 80.0, 'height_mm': 50.0, 'thickness_mm': 6.0, 'intent': 'edge-driven',
+              'datum_ref': 'plate.datum', 'units': 'mm'}
+_BORE_DIAMETER = 6.0
+_PROBE_VOLUME_RELATIVE = 1e-9
 
 
 class Refused(Exception):
@@ -162,3 +172,63 @@ def handshake_matches(handshake, pin: NativePin) -> bool:
     return (isinstance(handshake, dict) and set(handshake) == VERSION_KEYS
             and handshake == {'name': pin.name, 'version': pin.version, 'commit': pin.commit,
                               'protocol': pin.protocol})
+
+
+async def native_plate(path: str, spec: dict, seconds: float) -> tuple[dict, bytes]:
+    """Run `plate` on `spec` in a temp dir; returns (validated report, STEP bytes). Raises Refused."""
+    from engineering.editable_plate_adapter import MAX_STEP_BYTES
+    from engineering.regen_adapter import RegenUnavailable, read_bounded
+    with stage_dir() as temporary:
+        stage = Path(temporary)
+        plan_path, step_path = stage / 'plan.json', stage / 'out.step'
+        with open(plan_path, 'x', encoding='utf-8') as out:
+            json.dump(spec, out, sort_keys=True, allow_nan=False)
+        result = await run_process([path, 'plate', str(plan_path), '--step', str(step_path)],
+                                   seconds=seconds, cwd=str(stage))
+        reason = outcome_reason(result)
+        if reason is not None:
+            raise Refused(reason)
+        report = parse_stdout(result.get('stdout'))
+        if (not isinstance(report, dict) or report.get('schema') != REPORT_SCHEMA
+                or report.get('part_id') != PART_ID or report.get('outcome') != 'pass'
+                or report.get('diagnostics') != [] or report.get('specification') != spec):
+            raise Refused('evidence_invalid')
+        volume, envelope = report.get('volume_mm3'), report.get('envelope_mm')
+        if (not finite(volume) or not isinstance(envelope, list) or len(envelope) != 3
+                or not all(finite(v) for v in envelope)):
+            raise Refused('evidence_invalid')
+        try:
+            step = read_bounded(step_path, MAX_STEP_BYTES)
+        except (RegenUnavailable, OSError):
+            raise Refused('evidence_invalid') from None
+        if not step:
+            raise Refused('evidence_invalid')
+    return report, step
+
+
+async def probe_binary(path: str, pin: NativePin) -> None:
+    """The one probe: file checks, version handshake against the pin, then an analytic plate build.
+
+    Returns normally when the binary is the pinned kernel and builds the probe plate with the analytic volume.
+    Raises Refused('runtime_missing') or Refused('probe_failed'), nothing else."""
+    try:
+        await asyncio.to_thread(check_file, path, pin)
+        result = await run_process([path, 'version'], seconds=10)
+        if outcome_reason(result) is not None:
+            raise Refused('probe_failed')
+        if not handshake_matches(parse_stdout(result.get('stdout')), pin):
+            raise Refused('probe_failed')
+        report, _step = await native_plate(path, dict(PROBE_SPEC), 20)
+    except Refused as refusal:
+        raise Refused('runtime_missing' if refusal.reason == 'runtime_missing' else 'probe_failed') from None
+    w, h, t = (PROBE_SPEC[k] for k in ('width_mm', 'height_mm', 'thickness_mm'))
+    expected = w * h * t - 4 * math.pi * (_BORE_DIAMETER / 2) ** 2 * t
+    if abs(report['volume_mm3'] - expected) > _PROBE_VOLUME_RELATIVE * expected:
+        raise Refused('probe_failed')
+
+
+def native_versions(pin: NativePin):
+    from ..kernel import NativeVersion
+    return (NativeVersion(name='mirum-native', version=pin.version),
+            NativeVersion(name='mirum-native-commit', version=pin.commit),
+            NativeVersion(name='mirum-native-sha256', version=pin.sha256))

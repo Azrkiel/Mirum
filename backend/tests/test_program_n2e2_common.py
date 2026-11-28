@@ -60,3 +60,30 @@ def test_the_helper_never_imports_an_occt_adapter():
     from engineering.program.adapters import _native_common as common
     text = Path(common.__file__).read_text()
     assert 'adapters.occt' not in text and 'import occt' not in text and 'OcctAdapter' not in text
+
+
+def test_the_probe_is_one_helper_and_the_plate_adapter_delegates_to_it(tmp_path, monkeypatch):
+    from engineering.program.adapters import _native_common as common
+    binary, pin = make_fake(tmp_path / 'b')
+    seen = []
+
+    async def probe(path, given_pin):
+        seen.append((path, given_pin))
+
+    monkeypatch.setattr(common, 'probe_binary', probe)
+    result = asyncio.run(adapter_of(binary, pin).probe())
+    assert result.available and seen == [(str(binary), pin)]
+    assert [v.name for v in result.native_versions] == ['mirum-native', 'mirum-native-commit', 'mirum-native-sha256']
+
+
+def test_probe_binary_normalizes_refusals_to_the_two_probe_reasons(tmp_path):
+    from engineering.program.adapters import _native_common as common
+    binary, pin = make_fake(tmp_path / 'b')
+    asyncio.run(common.probe_binary(str(binary), pin))
+    with pytest.raises(common.Refused) as missing:
+        asyncio.run(common.probe_binary(str(tmp_path / 'b' / 'nope'), pin))
+    assert missing.value.reason == 'runtime_missing'
+    bad = type(pin)(sha256='0' * 64, commit=pin.commit, version=pin.version)
+    with pytest.raises(common.Refused) as mismatch:
+        asyncio.run(common.probe_binary(str(binary), bad))
+    assert mismatch.value.reason == 'probe_failed'
