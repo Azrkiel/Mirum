@@ -36,7 +36,12 @@ def content_for(specification):
         specification=spec, required_checks=CHECKS)
 
 
-def program_for(content, design, provenance, spans=None, source_span=None):
+BACKENDS = ('occt', 'mirum-native')
+
+
+def program_for(content, design, provenance, spans=None, source_span=None, backend='occt'):
+    if backend not in BACKENDS:
+        raise ProgramError('IR010', f'equipment bay does not carry backend {backend!r}', 'execution.backend')
     spec = content.specification
     spans = spans or {}
     values = {}
@@ -58,7 +63,7 @@ def program_for(content, design, provenance, spans=None, source_span=None):
         analysis=checks, construction=ConstructionGraph(schema_version=CONSTRUCTION_GRAPH_VERSION),
         evidence=tuple(EvidenceExpectation(id='evidence.' + check.check, analysis_ref=check.id, required=True)
                        for check in checks),
-        execution=ExecutionSelection(backend='occt', exports=('step',)), provenance=provenance,
+        execution=ExecutionSelection(backend=backend, exports=('step',)), provenance=provenance,
         span=source_span)
 
 
@@ -67,6 +72,8 @@ def content_from_program(ir):
     reqs = {item.id: item.value for item in ir.requirements.requirements}
     choices = {item.id: item.values for item in ir.candidates.parameters}
     try:
+        if ir.execution.backend not in BACKENDS:
+            raise ValueError('backend')
         raw = {name: reqs[FIELDS[name][0]].value for name in FIXED_FIELDS}
         count = raw['module_count']
         if not count.is_integer():

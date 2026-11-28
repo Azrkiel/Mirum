@@ -57,6 +57,7 @@ _BORE_DIAMETER = 6.0
 _PROBE_VOLUME_RELATIVE = 1e-9
 _NATIVE_LENGTH_TOL = 1e-6
 _NATIVE_METHOD = 'mirum-native-plate-v1'
+_PLATE_CAPABILITY = 'editable_plate'  # the only capability this adapter builds (N2e-1 security review, H1)
 
 
 def _finite(value) -> bool:
@@ -105,7 +106,15 @@ class NativePlateAdapter:
                                 tolerances=tolerances)
 
     def supports(self, plan: BuildPlan) -> SupportDecision:
-        return check_plan(self.describe(), plan)
+        decision = check_plan(self.describe(), plan)
+        if decision.supported and plan.capability_id != _PLATE_CAPABILITY:
+            # The backend declaration also names equipment_bay@1.0.0 (N2e-1 records), but this adapter builds
+            # the plate only. The bay adapter is N2e-2; until then a bay plan is refused, never rerouted.
+            # The check is against the constant, never the constructor option: `adapter_for_program` passes
+            # capability=<the IR's capability>, so trusting `self._capability` would accept a bay plan.
+            return SupportDecision(backend=self.backend, mode='native', supported=False,
+                                   reasons=('capability_not_supported_by_backend',))
+        return decision
 
     # ------------------------------------------------------------------ binary checks
 
