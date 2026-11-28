@@ -30,7 +30,7 @@ from typing import Any, Mapping
 
 from ..kernel import (
     NATIVE_CLAIMS, Artifact, BackendDescription, Built, BuildPlan, BuildResult, ExecutionContext,
-    ExportResult, InspectResult, KernelFormat, Measurement, NativeVersion, ProbeResult, SupportDecision,
+    ExportResult, InspectResult, KernelFormat, Measurement, ProbeResult, SupportDecision,
     ToleranceConvention, check_plan, make_description,
 )
 from . import _native_common as common
@@ -41,15 +41,11 @@ __all__ = ['NativePlateAdapter', 'ADAPTER_VERSION']
 ADAPTER_VERSION = 'mirum-native-plate-0.1.0'
 ENV_FLAG = common.ENV_FLAG
 ENV_BIN = common.ENV_BIN
-REPORT_SCHEMA = 'mirum_native_plate_report_v0_1'
-PART_ID = 'plate'
+REPORT_SCHEMA = common.REPORT_SCHEMA
+PART_ID = common.PART_ID
 CLAIM = NATIVE_CLAIMS['editable_plate@1.0.0']
 
 _RUN_SECONDS = common.RUN_SECONDS
-_PROBE_SPEC = {'width_mm': 80.0, 'height_mm': 50.0, 'thickness_mm': 6.0, 'intent': 'edge-driven',
-               'datum_ref': 'plate.datum', 'units': 'mm'}
-_BORE_DIAMETER = 6.0
-_PROBE_VOLUME_RELATIVE = 1e-9
 _NATIVE_LENGTH_TOL = 1e-6
 _NATIVE_METHOD = 'mirum-native-plate-v1'
 _PLATE_CAPABILITY = 'editable_plate'  # the only capability this adapter builds (N2e-1 security review, H1)
@@ -128,34 +124,7 @@ class NativePlateAdapter:
 
     async def _native_plate(self, path: str, spec: dict, seconds: float) -> tuple[dict, bytes]:
         """Run `plate` on `spec` in a temp dir; returns (validated report, STEP bytes). Raises _Refused."""
-        from engineering.editable_plate_adapter import MAX_STEP_BYTES
-        from engineering.regen_adapter import RegenUnavailable, read_bounded
-        with self._stage_dir() as temporary:
-            stage = Path(temporary)
-            plan_path, step_path = stage / 'plan.json', stage / 'out.step'
-            with open(plan_path, 'x', encoding='utf-8') as out:
-                json.dump(spec, out, sort_keys=True, allow_nan=False)
-            result = await self._run([path, 'plate', str(plan_path), '--step', str(step_path)],
-                                     seconds=seconds, cwd=str(stage))
-            reason = self._outcome_reason(result)
-            if reason is not None:
-                raise _Refused(reason)
-            report = self._parse(result.get('stdout'))
-            if (not isinstance(report, dict) or report.get('schema') != REPORT_SCHEMA
-                    or report.get('part_id') != PART_ID or report.get('outcome') != 'pass'
-                    or report.get('diagnostics') != [] or report.get('specification') != spec):
-                raise _Refused('evidence_invalid')
-            volume, envelope = report.get('volume_mm3'), report.get('envelope_mm')
-            if (not _finite(volume) or not isinstance(envelope, list) or len(envelope) != 3
-                    or not all(_finite(v) for v in envelope)):
-                raise _Refused('evidence_invalid')
-            try:
-                step = read_bounded(step_path, MAX_STEP_BYTES)
-            except (RegenUnavailable, OSError):
-                raise _Refused('evidence_invalid') from None
-            if not step:
-                raise _Refused('evidence_invalid')
-        return report, step
+        return await common.native_plate(path, spec, seconds)
 
     # ------------------------------------------------------------------ probe
 
@@ -165,26 +134,12 @@ class NativePlateAdapter:
 
         if os.environ.get(ENV_FLAG) != '1':
             return no('runtime_missing')
-        path = self._path()
         try:
-            await asyncio.to_thread(self._check_file, path)
-            result = await self._run([path, 'version'], seconds=10)
-            if self._outcome_reason(result) is not None:
-                return no('probe_failed')
-            handshake = self._parse(result.get('stdout'))
-            if not common.handshake_matches(handshake, self._pin):
-                return no('probe_failed')
-            report, _step = await self._native_plate(path, dict(_PROBE_SPEC), 20)
+            await common.probe_binary(self._path(), self._pin)
         except _Refused as refusal:
-            return no('runtime_missing' if refusal.reason == 'runtime_missing' else 'probe_failed')
-        w, h, t = (_PROBE_SPEC[k] for k in ('width_mm', 'height_mm', 'thickness_mm'))
-        expected = w * h * t - 4 * math.pi * (_BORE_DIAMETER / 2) ** 2 * t
-        if abs(report['volume_mm3'] - expected) > _PROBE_VOLUME_RELATIVE * expected:
-            return no('probe_failed')
-        return ProbeResult(backend=self.backend, mode='native', available=True, native_versions=(
-            NativeVersion(name='mirum-native', version=self._pin.version),
-            NativeVersion(name='mirum-native-commit', version=self._pin.commit),
-            NativeVersion(name='mirum-native-sha256', version=self._pin.sha256)))
+            return no(refusal.reason)
+        return ProbeResult(backend=self.backend, mode='native', available=True,
+                           native_versions=common.native_versions(self._pin))
 
     # ------------------------------------------------------------------ build
 
