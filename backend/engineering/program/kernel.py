@@ -17,7 +17,7 @@ from engineering.contracts import CandidateSpec, GeneratorCandidate
 from .errors import IRModel, ProgramError, SourceSpan, Str240
 from .ir import MAX_LIST, BackendV0_1, ExportFormat, Name64, Name128, SemanticId, _prepare_input
 from .registry import (
-    NATIVE_BACKEND, NATIVE_PLATE_OPERATION_VERSION, PLATE_OPERATION_VERSION, THERMAL_OPERATION_VERSION, ArtifactGraph, OpStream, OpStreamEntry, Representation,
+    NATIVE_BACKEND, NATIVE_BAY_OPERATION_VERSION, NATIVE_PLATE_OPERATION_VERSION, PLATE_OPERATION_VERSION, THERMAL_OPERATION_VERSION, ArtifactGraph, OpStream, OpStreamEntry, Representation,
     registry_for_capability, validate_op_stream,
 )
 
@@ -396,8 +396,8 @@ class ExecutionLockV0_3(IRModel):
     def _consistent(self):
         if self.backend_lock.mode != 'native':
             _bad('a mock backend lock can never be part of an execution lock', 'backend_lock.mode')
-        if self.capability_id != 'editable_plate':
-            _bad('only editable_plate is registered for the mirum-native backend', 'capability_id')
+        if f'{self.capability_id}@{self.capability_version}' not in NATIVE_CLAIMS:
+            _bad('only a capability claimed by the mirum-native backend can be locked to it', 'capability_id')
         if self.registry_version != registry_for_capability(self.capability_id, self.backend).version:
             _bad('registry_version must be the mirum-native registry', 'registry_version')
         for i, e in enumerate(self.exports):
@@ -464,16 +464,20 @@ PICOGK_DECLARATION: Mapping[str, tuple[str, ...]] = MappingProxyType(dict(
     capabilities=('regen_chamber@1.0.0',),
     operations=('capability.build@0.2.0', 'capability.inspect@0.2.0', 'capability.export@0.2.0'),
 ))
-# mirum-native: editable_plate@1.0.0 only, STEP only. The native kernel never measures its own output; the
+# mirum-native: editable_plate@1.0.0 and equipment_bay@1.0.0, STEP only. The native kernel never measures its own output; the
 # OCCT reread does (representations brep + report, no mesh).
 NATIVE_DECLARATION: Mapping[str, tuple[str, ...]] = MappingProxyType(dict(
     representations=('brep', 'report'),
     export_formats=('step',),
-    capabilities=('editable_plate@1.0.0',),
-    operations=tuple(f'capability.{op}@{NATIVE_PLATE_OPERATION_VERSION}' for op in ('build', 'inspect', 'export')),
+    capabilities=('editable_plate@1.0.0', 'equipment_bay@1.0.0'),
+    operations=tuple(f'capability.{op}@{version}' for version in (NATIVE_PLATE_OPERATION_VERSION,
+                                                               NATIVE_BAY_OPERATION_VERSION)
+                     for op in ('build', 'inspect', 'export')),
 ))
 # D2: the native plate carries the same claim scope as the OCCT reference, never more.
-NATIVE_CLAIMS: Mapping[str, ClaimScope] = MappingProxyType({'editable_plate@1.0.0': 'geometry_checks_only'})
+# N2e-1 (owner answer Q4): the native bay carries the OCCT bay claim, geometry_checks_only.
+NATIVE_CLAIMS: Mapping[str, ClaimScope] = MappingProxyType({'editable_plate@1.0.0': 'geometry_checks_only',
+                                                            'equipment_bay@1.0.0': 'geometry_checks_only'})
 _DECLARATIONS = {'occt': OCCT_DECLARATION, 'picogk': PICOGK_DECLARATION, NATIVE_BACKEND: NATIVE_DECLARATION}
 
 
@@ -498,6 +502,8 @@ def canonical_entries(capability_id: str, exports: tuple[str, ...],
     v = _OP_VERSION.get(capability_id, '0.1.0')
     if backend == NATIVE_BACKEND and capability_id == 'editable_plate':
         v = NATIVE_PLATE_OPERATION_VERSION
+    elif backend == NATIVE_BACKEND and capability_id == 'equipment_bay':
+        v = NATIVE_BAY_OPERATION_VERSION
     return ((('capability.build', v), ('capability.inspect', v))
             + tuple(('capability.export', v) for _ in exports))
 

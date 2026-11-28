@@ -121,7 +121,7 @@ CAPABILITY_SCHEMAS = {
     ('regen_chamber', '1.0.0'): CapabilitySchema(
         fields=_REGEN_FIELDS, backends=('picogk',), exports=('stl',), max_candidates=1),
     ('equipment_bay', '1.0.0'): CapabilitySchema(
-        fields=_BAY_FIELDS, backends=('occt',), exports=('step',), max_candidates=1),
+        fields=_BAY_FIELDS, backends=('occt', 'mirum-native'), exports=('step',), max_candidates=1),
     (CAPABILITY_ID, CAPABILITY_VERSION): CapabilitySchema(
         fields=FIELDS, backends=('occt',), exports=('step', 'glb'), max_candidates=4),
 }
@@ -387,8 +387,8 @@ def _compile_program(program: Program, data: bytes, source_id: str | None, guard
         provenance = ProgramProvenance(kind='language', source_sha256=source_hash, source_id=source_id)
         bindings = {path[-1]: SourceSpan(**_span_dict(program.get(name).span, source_id))
                     for name, (_, path, _) in schema.fields.items() if path[:1] == ('specification',)}
-        # Only the editable plate bridge accepts a non-OCCT backend (mirum-native); the rest stay on occt.
-        extra = {'backend': backend} if schema.fields is _EDITABLE_PLATE_FIELDS else {}
+        # Only the editable plate and equipment bay bridges accept a non-OCCT backend (mirum-native).
+        extra = {'backend': backend} if schema.fields in (_EDITABLE_PLATE_FIELDS, _BAY_FIELDS) else {}
         ir = bridge.program_for(content, program.design, provenance, bindings,
                          SourceSpan(**_span_dict(program.block_span, source_id)), **extra)
         if bridge.content_from_program(ir) != content:
