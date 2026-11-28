@@ -449,3 +449,334 @@ def test_native_disagreement_makes_the_published_evidence_rejected_end_to_end(tm
     built = run(bay_adapter(binary, pin).build(plan_of(), ctx()))
     assert built.result.domain_outcome == 'rejected' and built.artifacts == ()
     assert 'envelope_mm' in [d['field'] for d in _disagreements(built)]
+
+
+# ============================================================ real-binary rows
+
+GATE = os.environ.get('MIRUM_NATIVE_GATE_IMAGE') == '1' and os.environ.get('MIRUM_NATIVE_REQUIRE_BINARY') == '1'
+BIN = os.environ.get('MIRUM_NATIVE_BIN') or os.environ.get('MIRUM_N1C2_REAL_BIN') or (
+    '/opt/mirum-native/bin/mirum-native' if GATE else None)
+OCCT_PYTHON = (os.environ.get('MIRUM_NATIVE_OCCT_PYTHON') or os.environ.get('MIRUM_N1C2_OCCT_PYTHON')
+               or sys.executable)
+
+# Design 6.6, typed from the study table and the analytic layout arithmetic. Never from native output.
+# (id, width, module_count, preferred angle deg, supplier, rotation built, state, envelope mm, envelope outcome,
+#  mounting pass, mounting fail, max offset)
+SIX = [
+    ('row1-fits-0deg', '260 mm', 8, 0, 'nominal', 0, 'accepted', [470.0, 210.0], 'pass', 32, 0, 0.0),
+    ('row2-both-infeasible-0deg', '200 mm', 10, 0, 'nominal', 0, 'rejected', [580.0, 210.0], 'fail', 40, 0, 0.0),
+    ('row3-fits-90deg', '260 mm', 10, 90, 'nominal', 90, 'accepted', [480.0, 250.0], 'pass', 40, 0, 0.0),
+    ('row4-12-0deg-infeasible', '260 mm', 12, 0, 'nominal', 0, 'rejected', [690.0, 210.0], 'fail', 48, 0, 0.0),
+    ('row5-12-90deg-infeasible', '260 mm', 12, 90, 'nominal', 90, 'rejected', [570.0, 250.0], 'fail', 48, 0, 0.0),
+    ('row6-supplier-shifted', '260 mm', 10, 90, 'supplier-shifted', 90, 'rejected', [480.0, 250.0], 'pass', 36, 4, 2.0),
+]
+
+
+def six_source(width, count, angle, supplier, backend=NATIVE):
+    text = (NOMINAL.replace(b'width = 260 mm', f'width = {width}'.encode())
+            .replace(b'module_count = 10', f'module_count = {count}'.encode())
+            .replace(b'preferred_angle = 0 deg', f'preferred_angle = {angle} deg'.encode())
+            .replace(b'"nominal"', f'"{supplier}"'.encode()))
+    assert text.count(b'backend = "occt"') == 1
+    return text if backend == 'occt' else native_source(text)
+
+
+def _unavailable(why):
+    if GATE:
+        pytest.fail(f'MIRUM_NATIVE_GATE_IMAGE=1 but {why}')
+    pytest.skip(why)
+
+
+def _require_real():
+    import subprocess
+    from engineering.program.adapters.native_pin import PIN
+    if not BIN or not os.path.isfile(BIN):
+        _unavailable('the pinned mirum-native binary is missing (set MIRUM_NATIVE_BIN)')
+    if hashlib.sha256(Path(BIN).read_bytes()).hexdigest() != PIN.sha256:
+        pytest.fail('MIRUM_NATIVE_BIN does not match the pinned SHA-256')
+    if subprocess.run([OCCT_PYTHON, '-c', 'import cadquery'], capture_output=True).returncode:
+        _unavailable('CadQuery is not importable (set MIRUM_NATIVE_OCCT_PYTHON)')
+
+
+@pytest.fixture(scope='module')
+def real():
+    """The pinned binary, the OCCT bay worker, and the six builds on both backends (built once)."""
+    _require_real()
+    patch = pytest.MonkeyPatch()
+    patch.setenv('MIRUM_NATIVE_KERNEL', '1')
+    patch.delenv('MIRUM_NATIVE_BIN', raising=False)
+    from engineering.program.adapters.native_bay import NativeBayAdapter
+    from engineering.program.adapters.occt import OcctAdapter
+    native = NativeBayAdapter(binary=BIN, python=OCCT_PYTHON)
+    occt = OcctAdapter(capability='equipment_bay', python=OCCT_PYTHON)
+    context = ExecutionContext(deadline_s=120, max_artifact_bytes=1024 ** 2, workspace='n2e2-bay-conformance')
+    out = SimpleNamespace(native=native, occt=occt, ctx=context)
+    assert run(native.probe()).available
+    cache = {}
+
+    def build(name):
+        """The native build, the OCCT oracle build and the native plan of one row, built on first use."""
+        if name not in cache:
+            _id, width, count, angle, supplier, *_ = next(row for row in SIX if row[0] == name)
+            native_plan = plan_of(six_source(width, count, angle, supplier))
+            occt_plan = plan_of(six_source(width, count, angle, supplier, 'occt'), backend='occt')
+            cache[name] = (run(native.build(native_plan, context)), run(occt.build(occt_plan, context)), native_plan)
+        return cache[name]
+
+    out.build = build
+    yield out
+    patch.undo()
+
+
+def _failing(report):
+    return {(r['occurrence_id'], r['module_hole_id'])
+            for r in report['mounting']['correspondences'] if r['outcome'] == 'fail'}
+
+
+def _offsets(report):
+    return {(r['occurrence_id'], r['module_hole_id']): r['offset_mm'] for r in report['mounting']['correspondences']}
+
+
+@pytest.mark.parametrize('row', SIX, ids=[r[0] for r in SIX])
+def test_six_product_outcomes_through_the_native_adapter_and_the_occt_oracle(real, row):
+    name, _width, _count, _angle, _supplier, rotation, state, envelope, env_outcome, n_pass, n_fail, offset = row
+    native, occt, _plan = real.build(name)
+    for built in (native, occt):
+        assert built.result.outcome == 'completed' and built.result.claim_scope == 'geometry_checks_only'
+        assert built.result.domain_outcome == state, (name, built.result.domain_outcome)
+        report = built.evaluation['report']
+        assert report['envelope']['measured_mm'] == envelope and report['envelope']['outcome'] == env_outcome
+        assert report['mounting']['counts'] == {'pass': n_pass, 'fail': n_fail, 'unresolved': 0}
+        from engineering.equipment_bay import selected_rotation
+        assert selected_rotation(report['search']) == rotation
+        assert max(v for v in _offsets(report).values() if v is not None) == offset
+        assert report['diagnostics'] == []
+        assert (built.artifacts != ()) == (state == 'accepted')
+    assert native.evaluation['report']['inputs']['rotation_override_deg'] == rotation  # the OCCT reread's own record
+    assert native.result.backend == NATIVE and occt.result.backend == 'occt'
+    assert native.result.adapter_version != occt.result.adapter_version
+    n_report, o_report = native.evaluation['report'], occt.evaluation['report']
+    # the two builds agree: the failing bores (module-01 h1..h4 only for the shifted row), offsets, search, BOM
+    assert _failing(n_report) == _failing(o_report)
+    assert _failing(n_report) == ({('module-01', f'h{i}') for i in (1, 2, 3, 4)} if n_fail else set())
+    for key, expected in _offsets(o_report).items():
+        assert abs(_offsets(n_report)[key] - expected) <= 1e-6
+    assert n_report['search'] == o_report['search']
+    assert native.evaluation['outcome'] == occt.evaluation['outcome']
+    if state == 'accepted':
+        assert (native.evaluation['artifacts']['generator-bom.json']
+                == occt.evaluation['artifacts']['generator-bom.json'])
+    from engineering.program.kernel import NATIVE_CLAIMS
+    assert native.result.claim_scope == NATIVE_CLAIMS['equipment_bay@1.0.0']
+
+
+def test_the_real_probe_reports_the_pinned_versions(real):
+    from engineering.program.adapters.native_pin import PIN
+    probe = run(real.native.probe())
+    assert probe.available and [v.version for v in probe.native_versions] == [PIN.version, PIN.commit, PIN.sha256]
+    assert PIN.protocol == 'mirum_native_v2'
+
+
+# ---------------------------------------------------------------- the delivered verifier, real STEP and real OCCT
+
+def _delivered(real, row):
+    """Verify the native STEP of a six-row build through the real OCCT bay worker; returns (record, measured)."""
+    import engineering.equipment_bay_adapter as eba
+    from engineering.program.adapters.occt import OcctAdapter
+    from tests.test_program_n2e2_delivered_bay import World
+    name, width, count, angle, supplier, *_ = row
+    plan = plan_of(six_source(width, count, angle, supplier))
+    spec = dict(plan.candidate.content.specification)
+    step = run(real.native._native_bay(real.native._path(), spec, 60))[1]
+    output = run(eba.worker(OCCT_PYTHON, 'inspect', spec, step=step))
+    world = World(NATIVE, step=step, output=output, source=six_source(width, count, angle, supplier))
+    measured = []
+
+    class Proxy(OcctAdapter):
+        async def measure_bay(self, step_, plan_):
+            result = await super().measure_bay(step_, plan_)
+            measured.append(result)
+            return result
+
+    adapter = Proxy(capability='equipment_bay', python=OCCT_PYTHON)
+    verifier = world.verifier(adapter)
+    verifier.timeout_s = 120  # the real OCCT worker needs more than the stub's 5 s
+    record = asyncio.run(verifier.verify(world.revision, world.ir))
+    return record, measured
+
+
+def test_the_delivered_verifier_verifies_the_native_nominal_step(real):
+    record, measured = _delivered(real, SIX[2])
+    assert record.verdict == 'verified', (record.verdict, record.reasons)
+    assert record.claim_scope == 'geometry_checks_only'
+    assert [c.check_id for c in record.checks] == ['bay.bay_envelope', 'bay.mounting_alignment',
+                                                   'bay.occurrence_binding']
+    assert len(measured) == 1 and measured[0]['report']['mounting']['counts']['pass'] == 40
+
+
+def test_the_delivered_verifier_fails_the_native_shifted_step_with_four_module_01_rows(real):
+    record, measured = _delivered(real, SIX[5])
+    assert record.verdict == 'failed', (record.verdict, record.reasons)
+    assert {c.check_id for c in record.checks if c.state == 'failed'} == {'bay.mounting_alignment'}
+    failing = [r for r in measured[0]['report']['mounting']['correspondences'] if r['outcome'] == 'fail']
+    assert len(failing) == 4 and {r['occurrence_id'] for r in failing} == {'module-01'}
+    assert {r['offset_mm'] for r in failing} == {2.0}
+
+
+def test_an_old_3501017_native_plate_lock_still_verifies_with_the_new_binary(real):
+    from engineering.editable_plate_adapter import REPORT as PLATE_REPORT, STEP as PLATE_STEP
+    from engineering.program.adapters.native import NativePlateAdapter
+    from engineering.program.adapters.native_pin import VERIFIABLE_PINS
+    from engineering.program.adapters.occt import OcctAdapter
+    from engineering.program.kernel import NativeVersion
+    from tests.test_program_n1c3_delivered import World as PlateWorld
+    old = VERIFIABLE_PINS[0]
+    assert (old.commit, old.version) == ('3501017b40c07b77d9cd48c0e7c1dcee744fd5fb', '0.1.0')
+    versions = (NativeVersion(name='mirum-native', version=old.version),
+                NativeVersion(name='mirum-native-commit', version=old.commit),
+                NativeVersion(name='mirum-native-sha256', version=old.sha256))
+    world = PlateWorld(NATIVE, b'placeholder', versions=versions)
+    plan = plan_for('editable_plate', '1.0.0', NATIVE, world.candidate, ('step',))
+    built = run(NativePlateAdapter(binary=BIN, python=OCCT_PYTHON).build(plan, real.ctx))
+    assert built.result.outcome == 'completed' and built.result.domain_outcome == 'accepted'
+    world.blobs = {PLATE_STEP: built.evaluation['artifacts'][PLATE_STEP],
+                   PLATE_REPORT: built.evaluation['artifacts'][PLATE_REPORT]}
+    verifier = world.verifier()
+    verifier.timeout_s = 120  # the real OCCT worker needs more than the stub's 5 s
+    verifier.adapter_factory = lambda backend, **options: OcctAdapter(capability='editable_plate',
+                                                                      python=OCCT_PYTHON)
+    record = asyncio.run(verifier.verify(world.revision, world.ir))
+    assert record.verdict == 'verified', (record.verdict, record.reasons)
+    assert [v.version for v in record.native_versions] == [old.version, old.commit, old.sha256]
+
+
+# ---------------------------------------------------------------- the three HTTP rows, backend = mirum-native
+
+NATIVE_SOURCE = native_source()
+CLIENT = 'bay-native-review'
+
+
+@pytest.fixture()
+def native_app_env(monkeypatch):
+    _require_real()
+    monkeypatch.setenv('MIRUM_NATIVE_KERNEL', '1')
+    monkeypatch.setenv('MIRUM_NATIVE_BIN', BIN)
+    monkeypatch.setenv('MIRUM_NATIVE_OCCT_PYTHON', OCCT_PYTHON)
+
+
+def test_native_bay_promote_reject_and_preserve_immutable_package(tmp_path, monkeypatch, native_app_env):
+    from engineering.program.client import ProgramClient
+    from engineering.program.replay import capture, replay
+    from tests.test_program_equipment_bay_native import export, review, run as run_job, stage
+    from tests.test_program_interface_parity import BASE, TOKEN, V1, bridge, http_headers, parity_app
+    with parity_app(tmp_path, monkeypatch, 'native', strict=True) as w:
+        headers = http_headers(CLIENT)
+        created = w.c.post(f'{V1}/programs', headers=headers)
+        assert created.status_code == 201, created.text
+        program = created.json()['program_id']
+        staged = stage(w, program, NATIVE_SOURCE)
+        assert staged.status_code == 201, staged.text
+        rid = review(w, staged)
+        published = run_job(w, rid)
+        assert published['state'] == 'published', published
+        evidence = w.c.get(f'{V1}/revisions/{rid}/evidence', headers=headers).json()['evidence']
+        assert evidence['verdict'] == 'verified', evidence
+        assert [v['name'] for v in evidence['native_versions']] == ['mirum-native', 'mirum-native-commit',
+                                                                    'mirum-native-sha256']
+        step = export(w, rid, 'generator-body-step')
+        assert evidence['step_sha256'] == hashlib.sha256(step).hexdigest()
+        bom = export(w, rid, 'generator-bom')
+        assert sorted(item['quantity'] for item in json.loads(bom)['items']) == [1, 10]
+        report = json.loads(export(w, rid, 'generator-report'))
+        assert report['search']['selected_rotation_deg'] == 90
+        assert report['envelope']['measured_mm'] == [480.0, 250.0]
+        assert report['mounting']['counts']['pass'] == 40
+        client = ProgramClient(BASE, token=TOKEN, transport=bridge(w, CLIENT))
+        package = capture(client, rid)
+        assert 'generator-bom.json' in replay(package)['verified_files']
+        with pytest.raises(ValueError):
+            replay(package[:len(package) // 2])
+        guard = published['fixed_requirements_sha256']
+        change = stage(w, program, NATIVE_SOURCE.replace(b'560 mm', b'561 mm'), rid, guard)
+        assert change.status_code == 409 and change.json()['code'] == 'requirements_changed'
+        shifted = stage(w, program, NATIVE_SOURCE.replace(b'"nominal"', b'"supplier-shifted"'), rid, guard)
+        assert shifted.status_code == 201, shifted.text
+        failed_id = review(w, shifted)
+        rejected = run_job(w, failed_id)
+        assert rejected['state'] == 'rejected', rejected
+        bad_report = json.loads(export(w, failed_id, 'generator-report'))
+        failures = [row for row in bad_report['mounting']['correspondences'] if row['outcome'] == 'fail']
+        assert len(failures) == 4
+        assert {(row['occurrence_id'], row['offset_mm']) for row in failures} == {('module-01', 2.0)}
+        assert bad_report['envelope']['outcome'] == 'pass'
+        assert stage(w, program, NATIVE_SOURCE).status_code == 409
+        assert export(w, rid, 'generator-body-step') == step
+        assert export(w, rid, 'generator-bom') == bom
+        history = w.c.get(f'{V1}/programs/{program}/history', headers=headers).json()
+        assert history['head_revision_id'] == rid
+
+
+def test_native_bay_unit_equivalence_through_adapter(tmp_path, monkeypatch, native_app_env):
+    from tests.test_program_equipment_bay_native import export, review, run as run_job, stage
+    from tests.test_program_interface_parity import V1, http_headers, parity_app
+    with parity_app(tmp_path, monkeypatch, 'native', strict=True) as w:
+        measured = []
+        for value in (b'1 m', b'1000 mm'):
+            program = w.c.post(f'{V1}/programs', headers=http_headers(CLIENT)).json()['program_id']
+            staged = stage(w, program, NATIVE_SOURCE.replace(b'560 mm', value))
+            assert staged.status_code == 201, staged.text
+            rid = review(w, staged)
+            published = run_job(w, rid)
+            assert published['state'] == 'published'
+            report = json.loads(export(w, rid, 'generator-report'))
+            assert report['envelope']['allowance_mm'][0] == 1000
+            measured.append(report['envelope']['measured_mm'])
+        assert measured == [[580, 210], [580, 210]]
+        rotated = NATIVE_SOURCE.replace(b'560 mm', b'1000 mm').replace(b'= 0 deg', b'= 90 deg')
+        guard = published['fixed_requirements_sha256']
+        candidate = stage(w, program, rotated, rid, guard)
+        assert candidate.status_code == 201, candidate.text
+        rotated_id = review(w, candidate)
+        new_head = run_job(w, rotated_id)
+        assert new_head['state'] == 'published' and new_head['is_current']
+        assert new_head['fixed_requirements_sha256'] == guard
+        new_report = json.loads(export(w, rotated_id, 'generator-report'))
+        assert new_report['envelope']['measured_mm'] == [480, 250]
+
+
+def test_native_bay_interrupted_link_recovers_and_retry_preserves_artifacts(tmp_path, monkeypatch, native_app_env):
+    from tests.test_program_equipment_bay_native import export, review, run as run_job, stage
+    from tests.test_program_interface_parity import V1, http_headers, parity_app
+
+    def interrupt(seam):
+        if seam == 'after_link_before_start':
+            raise RuntimeError('simulated process interruption after the durable job link')
+
+    with parity_app(tmp_path, monkeypatch, 'native', strict=True) as w:
+        headers = http_headers(CLIENT)
+        pid = w.c.post(f'{V1}/programs', headers=headers).json()['program_id']
+        head = review(w, stage(w, pid, NATIVE_SOURCE))
+        assert run_job(w, head)['state'] == 'published'
+        step, bom = export(w, head, 'generator-body-step'), export(w, head, 'generator-bom')
+        pending = review(w, stage(w, pid, NATIVE_SOURCE, head))
+        monkeypatch.setattr(w.service, '_crash_point', interrupt)
+        response = w.c.post(f'{V1}/revisions/{pending}/run', headers=headers)
+        assert response.status_code == 503
+        assert w.c.get(f'{V1}/programs/{pid}', headers=headers).json()['head_revision_id'] == head
+
+    with parity_app(tmp_path, monkeypatch, 'native', strict=True) as w:
+        headers = http_headers(CLIENT)
+        recovered = w.c.get(f'{V1}/revisions/{pending}', headers=headers).json()['revision']
+        assert recovered['state'] == 'cancelled'
+        assert export(w, head, 'generator-body-step') == step
+        assert export(w, head, 'generator-bom') == bom
+        rebuilt = w.c.post(f'{V1}/revisions/{pending}/rebuild',
+                           headers={**headers, 'X-Mirum-Expected-Parent': head})
+        assert rebuilt.status_code == 200, rebuilt.text
+        revision = rebuilt.json()['revision']
+        fields = compile_source(NATIVE_SOURCE).brief_content.review_fields
+        retry = review(w, rebuilt, fields)
+        assert revision['kind'] == 'rebuild'
+        assert run_job(w, retry)['state'] == 'published'
+        assert export(w, head, 'generator-body-step') == step
+        assert export(w, head, 'generator-bom') == bom
