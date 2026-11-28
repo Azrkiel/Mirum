@@ -350,7 +350,7 @@ def test_probe_rejects_duplicate_json_keys_in_the_native_stdout(tmp_path):
 
 
 def test_probe_refuses_oversized_binary(tmp_path, monkeypatch):
-    import engineering.program.adapters.native as native
+    import engineering.program.adapters._native_common as native  # the size check moved to the shared helper (N2e-2)
     binary, pin = make_fake(tmp_path / 'b')
     monkeypatch.setattr(native, 'MAX_BINARY_BYTES', 100)
     assert run(adapter_of(binary, pin).probe()).reasons == ('probe_failed',)

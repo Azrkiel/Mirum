@@ -21,13 +21,10 @@ directory chain that is not group/world-writable, such as /opt/mirum-native/bin.
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import json
 import math
 import os
-import stat
 import sys
-import tempfile
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -36,21 +33,19 @@ from ..kernel import (
     ExportResult, InspectResult, KernelFormat, Measurement, NativeVersion, ProbeResult, SupportDecision,
     ToleranceConvention, check_plan, make_description,
 )
-from .native_pin import BINARY_PATH, MAX_BINARY_BYTES, PIN, NativePin
+from . import _native_common as common
+from .native_pin import BINARY_PATH, PIN, NativePin
 
 __all__ = ['NativePlateAdapter', 'ADAPTER_VERSION']
 
 ADAPTER_VERSION = 'mirum-native-plate-0.1.0'
-ENV_FLAG = 'MIRUM_NATIVE_KERNEL'
-ENV_BIN = 'MIRUM_NATIVE_BIN'
+ENV_FLAG = common.ENV_FLAG
+ENV_BIN = common.ENV_BIN
 REPORT_SCHEMA = 'mirum_native_plate_report_v0_1'
 PART_ID = 'plate'
 CLAIM = NATIVE_CLAIMS['editable_plate@1.0.0']
 
-_STDOUT_LIMIT = 1024 * 1024
-_RUN_MEMORY_MB = 256
-_RUN_SECONDS = 30
-_VERSION_KEYS = frozenset({'name', 'version', 'commit', 'protocol'})
+_RUN_SECONDS = common.RUN_SECONDS
 _PROBE_SPEC = {'width_mm': 80.0, 'height_mm': 50.0, 'thickness_mm': 6.0, 'intent': 'edge-driven',
                'datum_ref': 'plate.datum', 'units': 'mm'}
 _BORE_DIAMETER = 6.0
@@ -60,22 +55,9 @@ _NATIVE_METHOD = 'mirum-native-plate-v1'
 _PLATE_CAPABILITY = 'editable_plate'  # the only capability this adapter builds (N2e-1 security review, H1)
 
 
-def _finite(value) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
-
-
-def _no_duplicates(pairs):
-    """object_pairs_hook: a JSON object with a repeated key is evidence_invalid, never last-wins."""
-    keys = [key for key, _ in pairs]
-    if len(set(keys)) != len(keys):
-        raise ValueError('duplicate key')
-    return dict(pairs)
-
-
-class _Refused(Exception):
-    def __init__(self, reason: str):
-        super().__init__(reason)
-        self.reason = reason
+_finite = common.finite
+_no_duplicates = common.no_duplicates
+_Refused = common.Refused
 
 
 class NativePlateAdapter:
@@ -123,111 +105,26 @@ class NativePlateAdapter:
 
     @staticmethod
     def _check_ancestors(path: str, geteuid) -> None:
-        """No symlinked component, and every ancestor directory up to / is owned by root or the service user
-        and is not group/world-writable (unless sticky), so nobody else can swap a component of the path."""
-        if not callable(geteuid):  # no ownership information: fail closed, never skip the check
-            raise _Refused('probe_failed')
-        if os.path.realpath(path) != os.path.normpath(path):
-            raise _Refused('probe_failed')
-        directory = os.path.dirname(path)
-        while True:
-            try:
-                info = os.lstat(directory)
-            except OSError:
-                raise _Refused('probe_failed') from None
-            if not stat.S_ISDIR(info.st_mode):
-                raise _Refused('probe_failed')
-            if info.st_mode & (stat.S_IWGRP | stat.S_IWOTH) and not info.st_mode & stat.S_ISVTX:
-                raise _Refused('probe_failed')
-            if info.st_uid not in (0, geteuid()):
-                raise _Refused('probe_failed')
-            parent = os.path.dirname(directory)
-            if parent == directory:
-                return
-            directory = parent
+        common.check_ancestors(path, geteuid)
 
     def _check_file(self, path: str) -> None:
-        """Raises _Refused. Synchronous; called in a thread."""
-        if not isinstance(path, str) or not os.path.isabs(path) or '\x00' in path:
-            raise _Refused('probe_failed')
-        try:
-            before = os.lstat(path)
-        except FileNotFoundError:
-            raise _Refused('runtime_missing') from None
-        except OSError:
-            raise _Refused('probe_failed') from None
-        if not stat.S_ISREG(before.st_mode) or before.st_size > MAX_BINARY_BYTES or before.st_size == 0:
-            raise _Refused('probe_failed')
-        if before.st_mode & (stat.S_IWGRP | stat.S_IWOTH) or not before.st_mode & stat.S_IXUSR:
-            raise _Refused('probe_failed')
-        geteuid = getattr(os, 'geteuid', None)
-        if not callable(geteuid) or before.st_uid not in (0, geteuid()):
-            raise _Refused('probe_failed')
-        try:
-            parent = os.lstat(os.path.dirname(path))
-        except OSError:
-            raise _Refused('probe_failed') from None
-        if not stat.S_ISDIR(parent.st_mode) or parent.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
-            raise _Refused('probe_failed')
-        self._check_ancestors(path, geteuid)
-        digest = hashlib.sha256()
-        try:
-            fd = os.open(path, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0))
-            with os.fdopen(fd, 'rb') as source:
-                after = os.fstat(source.fileno())
-                if (after.st_ino, after.st_dev) != (before.st_ino, before.st_dev) or not stat.S_ISREG(after.st_mode):
-                    raise _Refused('probe_failed')
-                total = 0
-                while True:
-                    block = source.read(1 << 20)
-                    if not block:
-                        break
-                    total += len(block)
-                    if total > MAX_BINARY_BYTES:
-                        raise _Refused('probe_failed')
-                    digest.update(block)
-        except OSError:
-            raise _Refused('probe_failed') from None
-        if digest.hexdigest() != self._pin.sha256:
-            raise _Refused('probe_failed')
+        """Raises _Refused. Synchronous; called in a thread. The checks live in _native_common."""
+        common.check_file(path, self._pin)
 
     async def _run(self, argv: list[str], *, seconds: float, cwd: str | None = None):
-        from process_runner import ProcessRunner
-        runner = ProcessRunner(timeout=seconds, output_limit=_STDOUT_LIMIT, memory_mb=_RUN_MEMORY_MB)
-        try:
-            return await runner.run(argv, env={'LANG': 'C'}, cwd=cwd)
-        finally:
-            await runner.close()
+        return await common.run_process(argv, seconds=seconds, cwd=cwd)
 
     @staticmethod
     def _stage_dir():
-        from compiler import _WORK_DIR
-        os.makedirs(_WORK_DIR, exist_ok=True)
-        return tempfile.TemporaryDirectory(prefix='kernel-native-', dir=str(_WORK_DIR))
+        return common.stage_dir()
 
     @staticmethod
     def _outcome_reason(result) -> str | None:
-        """None when the process exited 0 cleanly, else the unavailable reason."""
-        if not isinstance(result, Mapping):
-            return 'native_failed'
-        code = result.get('code')
-        if code == 'TIMEOUT':
-            return 'deadline_exceeded'
-        if code == 'OUTPUT_LIMIT':
-            return 'budget_exceeded'
-        if code or result.get('returncode') != 0:
-            return 'native_failed'
-        return None
+        return common.outcome_reason(result)
 
     @staticmethod
     def _parse(stdout) -> Any:
-        from ..delivered import _Problem, parse_json_bounded
-        if not isinstance(stdout, str):
-            raise _Refused('evidence_invalid')
-        try:
-            return parse_json_bounded(stdout.encode('utf-8', 'ignore'), _STDOUT_LIMIT, object_pairs_hook=_no_duplicates)
-        except (_Problem, ValueError, RecursionError):
-            raise _Refused('evidence_invalid') from None
+        return common.parse_stdout(stdout)
 
     async def _native_plate(self, path: str, spec: dict, seconds: float) -> tuple[dict, bytes]:
         """Run `plate` on `spec` in a temp dir; returns (validated report, STEP bytes). Raises _Refused."""
@@ -275,10 +172,7 @@ class NativePlateAdapter:
             if self._outcome_reason(result) is not None:
                 return no('probe_failed')
             handshake = self._parse(result.get('stdout'))
-            pin = self._pin
-            if (not isinstance(handshake, dict) or set(handshake) != _VERSION_KEYS
-                    or handshake != {'name': pin.name, 'version': pin.version, 'commit': pin.commit,
-                                     'protocol': pin.protocol}):
+            if not common.handshake_matches(handshake, self._pin):
                 return no('probe_failed')
             report, _step = await self._native_plate(path, dict(_PROBE_SPEC), 20)
         except _Refused as refusal:
