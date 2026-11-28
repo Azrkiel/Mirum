@@ -259,3 +259,51 @@ def test_native_bay_source_is_refused_for_the_other_occt_only_capabilities():
     assert b'backend = "occt"' in thermal
     with pytest.raises(MelError):
         compile_source(thermal.replace(b'backend = "occt"', b'backend = "mirum-native"'))
+
+
+# ------------------------------------------------------------------ step 6: no native bay execution yet
+
+def _bay_context():
+    from engineering.program.kernel import ExecutionContext
+    return ExecutionContext(deadline_s=5.0, max_artifact_bytes=1024, workspace='n2e1')
+
+
+def test_the_native_adapter_refuses_a_native_bay_build_typed_and_runs_nothing(bay_candidate, monkeypatch):
+    import asyncio
+    import engineering.editable_plate_adapter as epa
+    from engineering.program.adapters import adapter_for
+    from engineering.program.adapters.native import NativePlateAdapter
+
+    def boom(*args, **kwargs):
+        raise AssertionError('a native bay build must not reach a kernel, OCCT or the mock')
+
+    monkeypatch.setattr(epa, 'worker', boom)
+    monkeypatch.setattr(NativePlateAdapter, '_native_plate', boom)
+    monkeypatch.setattr(NativePlateAdapter, 'probe', boom)
+    adapter = adapter_for(NATIVE)
+    assert type(adapter) is NativePlateAdapter and 'occt' not in type(adapter).__module__
+    plan = plan_for('equipment_bay', '1.0.0', NATIVE, bay_candidate, ('step',))
+    assert not adapter.supports(plan).supported
+    built = asyncio.run(adapter.build(plan, _bay_context()))
+    assert built.result.outcome == 'unsupported' and built.artifacts == ()
+    assert built.result.reasons == ('capability_not_supported_by_backend',)
+    assert built.result.backend == NATIVE and built.result.mode == 'native'
+
+
+def test_a_native_bay_job_is_unavailable_never_occt_and_never_the_mock():
+    from types import SimpleNamespace
+    from engineering.jobs import JobController, UnavailableCapability
+
+    class Boom:
+        def __init__(self, *a, **k):
+            raise AssertionError('another adapter was constructed for a native bay job')
+
+    brief = SimpleNamespace(content=SimpleNamespace(capability=SimpleNamespace(id='equipment_bay')))
+    from engineering.program.adapters.mock import MockKernelAdapter
+    controller = SimpleNamespace(
+        generators={'equipment_bay': Boom, ('equipment_bay', 'occt'): Boom,
+                    ('editable_plate', NATIVE): MockKernelAdapter(NATIVE)},
+        adapter=Boom)
+    with pytest.raises(UnavailableCapability):
+        JobController._adapter_for(controller, brief, NATIVE)
+    assert JobController._adapter_for(controller, brief, 'occt') is Boom  # the OCCT path is untouched

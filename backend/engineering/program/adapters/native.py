@@ -105,7 +105,13 @@ class NativePlateAdapter:
                                 tolerances=tolerances)
 
     def supports(self, plan: BuildPlan) -> SupportDecision:
-        return check_plan(self.describe(), plan)
+        decision = check_plan(self.describe(), plan)
+        if decision.supported and plan.capability_id != self._capability:
+            # The backend declaration also names equipment_bay@1.0.0 (N2e-1 records), but this adapter builds
+            # the plate only. The bay adapter is N2e-2; until then a bay plan is refused, never rerouted.
+            return SupportDecision(backend=self.backend, mode='native', supported=False,
+                                   reasons=('capability_not_supported_by_backend',))
+        return decision
 
     # ------------------------------------------------------------------ binary checks
 
