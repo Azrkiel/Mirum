@@ -290,6 +290,40 @@ def test_the_native_adapter_refuses_a_native_bay_build_typed_and_runs_nothing(ba
     assert built.result.backend == NATIVE and built.result.mode == 'native'
 
 
+def test_the_production_route_refuses_a_native_bay_plan_and_runs_nothing(monkeypatch):
+    # Security review of PR #159, H1. `adapter_for_program` passes capability='equipment_bay' to the
+    # native factory. The plate adapter must still refuse the bay plan, whatever constructor option it got.
+    import asyncio
+    import engineering.editable_plate_adapter as epa
+    from engineering.program.adapters import adapter_for
+    from engineering.program.adapters.native import NativePlateAdapter
+    from engineering.program.planning import adapter_for_program, plan_program
+
+    def boom(*args, **kwargs):
+        raise AssertionError('a native bay build must not reach a kernel, OCCT or the mock')
+
+    monkeypatch.setattr(epa, 'worker', boom)
+    monkeypatch.setattr(NativePlateAdapter, '_native_plate', boom)
+    monkeypatch.setattr(NativePlateAdapter, 'probe', boom)
+    source = BAY.read_bytes().replace(b'backend = "occt"', b'backend = "mirum-native"')
+    assert source != BAY.read_bytes()
+    compiled = compile_source(source)
+    adapter = adapter_for_program(adapter_for, compiled)
+    assert type(adapter) is NativePlateAdapter
+    planned = plan_program(compiled)
+    plans = getattr(planned, 'plans', ())
+    for plan in plans:
+        decision = adapter.supports(plan)
+        assert not decision.supported and decision.reasons == ('capability_not_supported_by_backend',)
+        built = asyncio.run(adapter.build(plan, _bay_context()))
+        assert built.result.outcome == 'unsupported' and built.artifacts == ()
+    for capability in ('equipment_bay', 'thermal_bar', 'anything'):
+        forged = NativePlateAdapter(capability=capability)
+        plan = plan_for('equipment_bay', '1.0.0', NATIVE, next(iter(generator_candidates(compiled.brief_content))),
+                        ('step',))
+        assert not forged.supports(plan).supported
+
+
 def test_a_native_bay_job_is_unavailable_never_occt_and_never_the_mock():
     from types import SimpleNamespace
     from engineering.jobs import JobController, UnavailableCapability
