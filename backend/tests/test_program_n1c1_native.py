@@ -337,7 +337,7 @@ def test_v0_1_and_v0_2_locks_cannot_carry_mirum_native(plate):
 
 def test_lock_v0_3_is_refused_for_other_capabilities_and_mock_locks(plate):
     raw = _ir_dict()
-    raw['capability']['id'] = 'equipment_bay'
+    raw['capability']['id'] = 'thermal_bar'
     raw['execution']['backend'] = NATIVE
     with pytest.raises(ValueError):
         execution_lock_v0_3(program_from_dict(raw), native_backend_lock())
