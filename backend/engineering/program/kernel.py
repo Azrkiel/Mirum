@@ -17,7 +17,7 @@ from engineering.contracts import CandidateSpec, GeneratorCandidate
 from .errors import IRModel, ProgramError, SourceSpan, Str240
 from .ir import MAX_LIST, BackendV0_1, ExportFormat, Name64, Name128, SemanticId, _prepare_input
 from .registry import (
-    NATIVE_BACKEND, NATIVE_PLATE_OPERATION_VERSION, PLATE_OPERATION_VERSION, THERMAL_OPERATION_VERSION, ArtifactGraph, OpStream, OpStreamEntry, Representation,
+    NATIVE_BACKEND, NATIVE_BAY_OPERATION_VERSION, NATIVE_PLATE_OPERATION_VERSION, PLATE_OPERATION_VERSION, THERMAL_OPERATION_VERSION, ArtifactGraph, OpStream, OpStreamEntry, Representation,
     registry_for_capability, validate_op_stream,
 )
 
@@ -498,6 +498,8 @@ def canonical_entries(capability_id: str, exports: tuple[str, ...],
     v = _OP_VERSION.get(capability_id, '0.1.0')
     if backend == NATIVE_BACKEND and capability_id == 'editable_plate':
         v = NATIVE_PLATE_OPERATION_VERSION
+    elif backend == NATIVE_BACKEND and capability_id == 'equipment_bay':
+        v = NATIVE_BAY_OPERATION_VERSION
     return ((('capability.build', v), ('capability.inspect', v))
             + tuple(('capability.export', v) for _ in exports))
 

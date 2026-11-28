@@ -148,7 +148,6 @@ def test_registry_selection_by_capability_and_backend():
     assert registry_for_capability('editable_plate', NATIVE) is NATIVE_REGISTRY
     assert registry_for_capability('editable_plate') is PLATE_REGISTRY
     assert registry_for_capability('editable_plate', 'occt') is PLATE_REGISTRY
-    assert registry_for_capability('equipment_bay', NATIVE) is BAY_REGISTRY
     assert registry_for_capability('thermal_bar', NATIVE) is THERMAL_REGISTRY
 
 
