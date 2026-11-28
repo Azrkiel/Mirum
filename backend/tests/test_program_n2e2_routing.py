@@ -2,8 +2,6 @@
 from __future__ import annotations
 
 import asyncio
-import inspect
-
 import pytest
 
 from engineering.language.semantic import compile_source
@@ -89,8 +87,9 @@ def test_an_occt_bay_generator_still_builds_with_the_occt_adapter(monkeypatch):
 
 
 def test_the_programs_runtime_registers_the_native_bay_under_its_own_key():
-    import engineering.api_programs as api_programs
-    source = inspect.getsource(api_programs.create_program_runtime)
+    from pathlib import Path
+    # read as text: importing engineering.api_programs needs fastapi, which the host venv lacks
+    source = (Path(__file__).resolve().parents[1] / 'engineering' / 'api_programs.py').read_text()
     assert "(BAY_ID, 'mirum-native')" in source and "EquipmentBayAdapter(backend='mirum-native')" in source
     assert 'engineering.jobs.generators.setdefault(BAY_ID, EquipmentBayAdapter())' in source  # OCCT key unchanged
 
