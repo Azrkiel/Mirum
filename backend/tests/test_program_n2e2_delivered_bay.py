@@ -37,8 +37,9 @@ def _versions(pin):
 class World:
     """A published bay revision served from memory, for either backend."""
 
-    def __init__(self, backend, *, adapter_version=None, versions=None, shifted=False, ir_backend=None):
-        source = native_source() if backend == NATIVE else NOMINAL
+    def __init__(self, backend, *, adapter_version=None, versions=None, shifted=False, ir_backend=None,
+                 step=STEP_BYTES, output=None, source=None):
+        source = source or (native_source() if backend == NATIVE else NOMINAL)
         self.compiled = compile_source(source)
         self.candidate = generator_candidates(self.compiled.brief_content)[0]
         # the IR the verifier is handed; it differs from the lock's backend only in the mismatch rows
@@ -67,13 +68,15 @@ class World:
             semantic_sha256=semantic_sha256(lock_ir), lock=self.lock,
             lock_sha256=execution_lock_v0_2_sha256(self.lock), bundle=None)
         self.factory_calls, self.measured, self.stored = [], [], []
-        self.output = occt_output(STEP_BYTES, correspondences=rows(shifted_module='module-01') if shifted else None)
+        self.step = step
+        self.output = output or occt_output(step, correspondences=rows(shifted_module='module-01') if shifted else None)
         report = copy.deepcopy(self.output['report'])
         report.update(search=self.output['search'], kernel_revision=KERNEL_REVISION)
-        self.blobs = {STEP: STEP_BYTES, BOM: canonical_json(self.output['bom']).encode(),
+        self.blobs = {STEP: step, BOM: canonical_json(self.output['bom']).encode(),
                       REPORT: canonical_json(report).encode()}
 
-    def verifier(self):
+    def verifier(self, adapter=None):
+        """`adapter` replaces the fake OCCT bay worker (the real-binary rows pass the real OCCT adapter)."""
         world = self
 
         class Adapter:
@@ -85,7 +88,7 @@ class World:
 
         def factory(backend, **options):
             world.factory_calls.append((backend, options))
-            return Adapter()
+            return adapter if adapter is not None else Adapter()
 
         verifier = DeliveredVerifier.__new__(DeliveredVerifier)
         verifier.adapter_factory, verifier.timeout_s = factory, 5
