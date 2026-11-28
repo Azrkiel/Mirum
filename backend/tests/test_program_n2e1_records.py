@@ -197,3 +197,65 @@ def test_the_native_bay_plan_with_glb_is_export_not_supported(bay_candidate):
     plan = plan_for('equipment_bay', '1.0.0', NATIVE, bay_candidate, ('glb',))
     decision = check_plan(make_description(NATIVE, mode='native', adapter_version='native_1'), plan)
     assert decision.reasons == ('export_not_supported',)
+
+
+# ------------------------------------------------------------------ step 5: MEL and the bay bridge
+
+def _native_bay_source():
+    raw = BAY.read_bytes()
+    assert raw.count(b'backend = "occt"') == 1
+    return raw.replace(b'backend = "occt"', b'backend = "mirum-native"')
+
+
+def test_mel_accepts_mirum_native_for_the_bay_and_gives_all_three_hashes():
+    from engineering.program.hashing import execution_lock_v0_3_sha256, semantic_sha256
+    from engineering.program.ir import execution_lock_v0_3
+    compiled = compile_source(_native_bay_source())
+    ir = compiled.ir
+    assert ir.execution.backend == NATIVE and ir.capability.id == 'equipment_bay'
+    occt = compile_source(BAY.read_bytes())
+    assert compiled.semantic_sha256 == semantic_sha256(ir) == occt.semantic_sha256  # meaning is backend-free
+    assert canonical_json(ir) != canonical_json(occt.ir)  # the IR hash differs only by the backend
+    lock = execution_lock_v0_3(ir, _native_backend_lock())
+    assert lock.registry_version == 'mirum_operation_registry_v0_7'
+    assert len(execution_lock_v0_3_sha256(lock)) == 64
+
+
+def test_native_bay_ir_round_trips_through_the_bridge_with_its_backend():
+    from engineering.program import bay_bridge
+    compiled = compile_source(_native_bay_source())
+    ir = compiled.ir
+    content = bay_bridge.content_from_program(ir)
+    assert content == compiled.brief_content
+    again = bay_bridge.program_for(content, ir.design, ir.provenance, backend=NATIVE)
+    assert again.execution.backend == NATIVE and again.execution == ir.execution
+    assert bay_bridge.program_for(content, ir.design, ir.provenance).execution.backend == 'occt'
+    occt_ir = compile_source(BAY.read_bytes()).ir
+    assert bay_bridge.content_from_program(occt_ir) == content
+
+
+def test_the_bridge_refuses_a_backend_the_bay_does_not_carry():
+    from engineering.program import bay_bridge
+    ir = compile_source(BAY.read_bytes()).ir
+    content = bay_bridge.content_from_program(ir)
+    with pytest.raises(ProgramError):
+        bay_bridge.program_for(content, ir.design, ir.provenance, backend='picogk')
+    picogk = ir.model_copy(update={'execution': ir.execution.model_copy(update={'backend': 'picogk'})})
+    with pytest.raises(ProgramError):
+        bay_bridge.content_from_program(picogk)
+
+
+@pytest.mark.parametrize('backend', ['picogk', 'mock', 'OCCT', ''])
+def test_mel_still_refuses_other_backends_for_the_bay(backend):
+    from engineering.language.diagnostics import MelError
+    source = BAY.read_bytes().replace(b'backend = "occt"', f'backend = "{backend}"'.encode())
+    with pytest.raises(MelError):
+        compile_source(source)
+
+
+def test_native_bay_source_is_refused_for_the_other_occt_only_capabilities():
+    from engineering.language.diagnostics import MelError
+    thermal = (REPO / 'backend' / 'engineering' / 'fixtures' / 'thermal' / 'bar.mir').read_bytes()
+    assert b'backend = "occt"' in thermal
+    with pytest.raises(MelError):
+        compile_source(thermal.replace(b'backend = "occt"', b'backend = "mirum-native"'))
