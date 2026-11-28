@@ -396,8 +396,8 @@ class ExecutionLockV0_3(IRModel):
     def _consistent(self):
         if self.backend_lock.mode != 'native':
             _bad('a mock backend lock can never be part of an execution lock', 'backend_lock.mode')
-        if self.capability_id != 'editable_plate':
-            _bad('only editable_plate is registered for the mirum-native backend', 'capability_id')
+        if f'{self.capability_id}@{self.capability_version}' not in NATIVE_CLAIMS:
+            _bad('only a capability claimed by the mirum-native backend can be locked to it', 'capability_id')
         if self.registry_version != registry_for_capability(self.capability_id, self.backend).version:
             _bad('registry_version must be the mirum-native registry', 'registry_version')
         for i, e in enumerate(self.exports):

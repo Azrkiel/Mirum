@@ -103,3 +103,79 @@ def test_an_occt_program_naming_0_7_0_is_refused(bay_candidate):
     decision = check_plan(make_description('occt', mode='native', adapter_version='a'), occt_plan)
     assert not decision.supported
     assert decision.reasons == ('operation_not_supported',)
+
+
+# ------------------------------------------------------------------ step 3: execution lock v0_3
+
+def _native_bay_ir():
+    from engineering.program.ir import program_from_dict
+    ir = compile_source(BAY.read_bytes()).ir
+    raw = json.loads(canonical_json(ir))
+    raw['execution']['backend'] = NATIVE
+    return program_from_dict(raw)
+
+
+def _native_backend_lock():
+    from engineering.program.kernel import NativeVersion, ProbeResult, ToleranceConvention, backend_lock
+    tol = (ToleranceConvention(name='length', value=1e-6, unit='mm', source='n2e1-test'),)
+    description = make_description(NATIVE, mode='native', adapter_version='native_1', tolerances=tol)
+    probe = ProbeResult(backend=NATIVE, mode='native', available=True,
+                        native_versions=(NativeVersion(name='mirum-native', version='0.1.0'),))
+    return backend_lock(description, probe)
+
+
+@pytest.fixture
+def bay_claimed(monkeypatch):
+    """Step 3 widens the lock to NATIVE_CLAIMS; step 4 adds the bay to it. Until then, claim it here."""
+    from types import MappingProxyType
+    from engineering.program import kernel
+    monkeypatch.setattr(kernel, 'NATIVE_CLAIMS', MappingProxyType(
+        {**kernel.NATIVE_CLAIMS, 'equipment_bay@1.0.0': 'geometry_checks_only'}))
+
+
+def test_native_bay_lock_builds_hashes_deterministically_and_validates(bay_claimed):
+    import hashlib
+    from engineering.program.hashing import execution_lock_v0_3_sha256
+    from engineering.program.ir import execution_lock_v0_3, load_execution_lock_json
+    from engineering.program.kernel import ExecutionLockV0_3
+    lock = execution_lock_v0_3(_native_bay_ir(), _native_backend_lock())
+    again = execution_lock_v0_3(_native_bay_ir(), _native_backend_lock())
+    assert lock == again
+    assert lock.capability_id == 'equipment_bay' and lock.backend == NATIVE
+    assert lock.registry_version == 'mirum_operation_registry_v0_7'
+    text = json.dumps(lock.model_dump(mode='json'), sort_keys=True, separators=(',', ':'), ensure_ascii=True)
+    assert execution_lock_v0_3_sha256(lock) == hashlib.sha256(text.encode()).hexdigest()
+    assert execution_lock_v0_3_sha256(again) == execution_lock_v0_3_sha256(lock)
+    loaded = load_execution_lock_json(canonical_json(lock))
+    assert type(loaded) is ExecutionLockV0_3 and loaded == lock
+
+
+def test_native_bay_lock_must_name_the_v0_7_registry(bay_claimed):
+    from engineering.program.ir import execution_lock_v0_3
+    from engineering.program.kernel import ExecutionLockV0_3
+    raw = json.loads(canonical_json(execution_lock_v0_3(_native_bay_ir(), _native_backend_lock())))
+    for wrong in ('mirum_operation_registry_v0_6', 'mirum_operation_registry_v0_3'):
+        with pytest.raises(ValueError):
+            ExecutionLockV0_3.model_validate({**raw, 'registry_version': wrong})
+    plate = json.loads(canonical_json(execution_lock_v0_3(_native_bay_ir(), _native_backend_lock())))
+    plate['capability_id'] = 'editable_plate'
+    with pytest.raises(ValueError):
+        ExecutionLockV0_3.model_validate(plate)  # plate lock must keep naming v0_6
+
+
+@pytest.mark.parametrize('capability', ['thermal_bar', 'rectangular_cantilever', 'regen_chamber', 'nonsense'])
+def test_lock_naming_a_capability_outside_native_claims_is_refused(capability, bay_claimed):
+    from engineering.program.ir import execution_lock_v0_3
+    from engineering.program.kernel import ExecutionLockV0_3
+    raw = json.loads(canonical_json(execution_lock_v0_3(_native_bay_ir(), _native_backend_lock())))
+    with pytest.raises(ValueError):
+        ExecutionLockV0_3.model_validate({**raw, 'capability_id': capability})
+
+
+def test_bay_lock_is_refused_while_the_bay_is_not_in_native_claims():
+    from engineering.program.ir import execution_lock_v0_3
+    from engineering.program.kernel import NATIVE_CLAIMS
+    if 'equipment_bay@1.0.0' in NATIVE_CLAIMS:
+        pytest.skip('claims already widened (step 4)')
+    with pytest.raises(ValueError):
+        execution_lock_v0_3(_native_bay_ir(), _native_backend_lock())
