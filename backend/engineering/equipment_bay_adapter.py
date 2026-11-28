@@ -72,11 +72,21 @@ class EquipmentBayAdapter:
             'occurrence_binding': {'diagnostics': len(report['diagnostics'])},
         }
 
+    def __init__(self, backend='occt'):
+        if backend not in ('occt', 'mirum-native'):
+            raise ValueError('unsupported equipment bay backend')
+        self.backend = backend
+
     async def evaluate(self, candidate):
-        from .program.adapters.occt import OcctAdapter
-        plan = plan_for('equipment_bay', '1.0.0', 'occt', candidate, ('step',))
+        plan = plan_for('equipment_bay', '1.0.0', self.backend, candidate, ('step',))
         context = ExecutionContext(deadline_s=30.0, max_artifact_bytes=1024**2, workspace='equipment-bay')
-        built = await OcctAdapter(capability=EQUIPMENT_BAY.id).build(plan, context)
+        if self.backend == 'mirum-native':
+            # The adapter is chosen by its own backend: a native generator never constructs the OCCT adapter.
+            from .program.adapters.native_bay import NativeBayAdapter
+            built = await NativeBayAdapter(capability=EQUIPMENT_BAY.id).build(plan, context)
+        else:
+            from .program.adapters.occt import OcctAdapter
+            built = await OcctAdapter(capability=EQUIPMENT_BAY.id).build(plan, context)
         if built.result.outcome != 'completed' or built.evaluation is None:
             raise EngineeringUnavailable('Equipment-bay evaluation unavailable')
         return dict(built.evaluation)

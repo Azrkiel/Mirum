@@ -290,13 +290,16 @@ def test_the_native_adapter_refuses_a_native_bay_build_typed_and_runs_nothing(ba
     assert built.result.backend == NATIVE and built.result.mode == 'native'
 
 
-def test_the_production_route_refuses_a_native_bay_plan_and_runs_nothing(monkeypatch):
-    # Security review of PR #159, H1. `adapter_for_program` passes capability='equipment_bay' to the
-    # native factory. The plate adapter must still refuse the bay plan, whatever constructor option it got.
+def test_the_production_route_refuses_a_native_bay_plan_on_the_plate_adapter_and_runs_nothing(monkeypatch):
+    # Security review of PR #159, H1. `adapter_for_program` passes capability='equipment_bay' to the native
+    # factory. The plate adapter must still refuse the bay plan, whatever constructor option it got.
+    # N2e-2: the factory now routes that capability to NativeBayAdapter (which builds the bay), so the route
+    # itself no longer yields the plate adapter; the plate adapter's refusal is asserted directly below.
     import asyncio
     import engineering.editable_plate_adapter as epa
     from engineering.program.adapters import adapter_for
     from engineering.program.adapters.native import NativePlateAdapter
+    from engineering.program.adapters.native_bay import NativeBayAdapter
     from engineering.program.planning import adapter_for_program, plan_program
 
     def boom(*args, **kwargs):
@@ -309,13 +312,14 @@ def test_the_production_route_refuses_a_native_bay_plan_and_runs_nothing(monkeyp
     assert source != BAY.read_bytes()
     compiled = compile_source(source)
     adapter = adapter_for_program(adapter_for, compiled)
-    assert type(adapter) is NativePlateAdapter
+    assert type(adapter) is NativeBayAdapter  # the route builds the bay with the bay adapter
     planned = plan_program(compiled)
-    plans = getattr(planned, 'plans', ())
-    for plan in plans:
-        decision = adapter.supports(plan)
+    assert getattr(planned, 'plans', ())  # and a native bay program now plans
+    plate = NativePlateAdapter(capability='equipment_bay')  # what the old route produced
+    for plan in planned.plans:
+        decision = plate.supports(plan)
         assert not decision.supported and decision.reasons == ('capability_not_supported_by_backend',)
-        built = asyncio.run(adapter.build(plan, _bay_context()))
+        built = asyncio.run(plate.build(plan, _bay_context()))
         assert built.result.outcome == 'unsupported' and built.artifacts == ()
     for capability in ('equipment_bay', 'thermal_bar', 'anything'):
         forged = NativePlateAdapter(capability=capability)
@@ -324,7 +328,10 @@ def test_the_production_route_refuses_a_native_bay_plan_and_runs_nothing(monkeyp
         assert not forged.supports(plan).supported
 
 
-def test_a_native_bay_job_is_unavailable_never_occt_and_never_the_mock():
+def test_a_native_bay_job_is_unavailable_without_a_native_generator_never_occt_and_never_the_mock():
+    # N2e-1 pinned "unavailable" because nothing was registered for the native bay. N2e-2 registers the native bay
+    # generator under (equipment_bay, mirum-native): with it the job routes there; without it the job is still
+    # unavailable, never the OCCT generator and never the mock.
     from types import SimpleNamespace
     from engineering.jobs import JobController, UnavailableCapability
 
@@ -340,4 +347,7 @@ def test_a_native_bay_job_is_unavailable_never_occt_and_never_the_mock():
         adapter=Boom)
     with pytest.raises(UnavailableCapability):
         JobController._adapter_for(controller, brief, NATIVE)
+    routed = object()
+    controller.generators[('equipment_bay', NATIVE)] = routed
+    assert JobController._adapter_for(controller, brief, NATIVE) is routed
     assert JobController._adapter_for(controller, brief, 'occt') is Boom  # the OCCT path is untouched
