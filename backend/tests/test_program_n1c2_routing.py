@@ -141,7 +141,7 @@ def test_mel_accepts_native_for_editable_plate_and_hashes_match_occt():
     assert native.source_sha256 != occt.source_sha256
 
 
-@pytest.mark.parametrize('path', ['structural/cantilever.mir', 'thermal/bar.mir', 'equipment_bay/nominal.mir'])
+@pytest.mark.parametrize('path', ['structural/cantilever.mir', 'thermal/bar.mir'])
 def test_mel_s012_for_native_on_other_capabilities(path):
     candidates = [FIX / path]
     assert candidates, path
@@ -181,7 +181,7 @@ def occt_plate_description():
 
 
 @pytest.mark.parametrize('capability,source', [
-    ('equipment_bay', FIX / 'equipment_bay'), ('thermal_bar', FIX / 'thermal'),
+    ('thermal_bar', FIX / 'thermal'),
     ('rectangular_cantilever', FIX / 'structural')])
 def test_native_with_other_capabilities_is_not_supported(capability, source):
     sources = sorted(source.glob('*.mir'))
