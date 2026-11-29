@@ -23,10 +23,11 @@ BACKEND_URL = os.environ.get("BACKEND_URL", "http://backend:8000")
 # Public deployments set MIRUM_ACCESS_GATE=1 and the backend MIRUM_ACCESS_TOKEN.
 # The visitor types the token; it is never baked into this public frontend.
 ACCESS_GATE = os.environ.get("MIRUM_ACCESS_GATE", "") == "1"
+LOCAL_ACCESS_TOKEN = "" if ACCESS_GATE else os.environ.get("MIRUM_LOCAL_ACCESS_TOKEN", "")
 
 
 def _auth_headers() -> dict:
-    token = st.session_state.get("access_token", "")
+    token = st.session_state.get("access_token", "") or LOCAL_ACCESS_TOKEN
     headers = {"X-Mirum-Access-Token": token} if token else {}
     headers.update(client_ip_headers())  # visitor address, for per-visitor rate limits
     return headers
