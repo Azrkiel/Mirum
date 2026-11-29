@@ -147,10 +147,6 @@ class OpenAIProvider:
                     raise ConnectionError("invalid_grant")
                 raise ConnectionError("sign_in_failed")
             token = _object(response.json())
-            expires_in = token["expires_in"]
-            if type(expires_in) not in (int, float) or not math.isfinite(expires_in) or expires_in <= 0:
-                raise ValueError("Invalid token lifetime")
-            expires_at = time.time() + expires_in
             id_token = token["id_token"]
             if not isinstance(id_token, str):
                 raise ValueError("Invalid ID token")
@@ -168,14 +164,22 @@ class OpenAIProvider:
                     or claims.get("azp", client_id) != client_id
                     or (isinstance(audience, list) and len(audience) > 1 and "azp" not in claims)):
                 raise ValueError("Unexpected ID token claims")
-            scopes = tuple(token.get("scope", "").split())
+            scopes = tuple((token.get("scope") or "").split())
             access_token = token.get("access_token", "")
             refresh_token = token.get("refresh_token")
             if not isinstance(access_token, str) or (refresh_token is not None and
                                                       not isinstance(refresh_token, str)):
                 raise ValueError("Invalid OAuth credentials")
-            if PLAN_SCOPE in scopes and (not access_token or token.get("token_type", "").lower() != "bearer"):
-                raise ValueError("Missing bearer access token")
+            expires_at = float(claims["exp"])
+            if PLAN_SCOPE in scopes:
+                if not access_token or token.get("token_type", "").lower() != "bearer":
+                    raise ValueError("Missing bearer access token")
+                expires_in = token["expires_in"]
+                if not _finite_number(expires_in) or expires_in <= 0:
+                    raise ValueError("Invalid token lifetime")
+                expires_at = time.time() + expires_in
+                if not math.isfinite(expires_at):
+                    raise ValueError("Invalid token lifetime")
             return Credentials(client_id, ISSUER, claims["sub"], id_token, access_token,
                                refresh_token, scopes, expires_at)
         except (httpx.HTTPError, jwt.PyJWTError, ValueError, KeyError, TypeError,
@@ -213,7 +217,8 @@ class OpenAIProvider:
                 if not response.is_success:
                     response.read()
                     raise _provider_failure(response, _error_code(_error_body(response)))
-                if response.headers.get("content-type", "").split(";", 1)[0] != "text/event-stream":
+                media_type = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+                if media_type != "text/event-stream":
                     raise ConnectionError("stream_incomplete")
                 return _read_description(response, deadline)
         except httpx.HTTPError:
