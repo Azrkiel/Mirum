@@ -1,0 +1,6 @@
+# Add after compose.release.yml and compose.chatgpt.yml for a loopback-only browser.
+services:
+  frontend:
+    environment:
+      MIRUM_ACCESS_GATE: "0"
+      MIRUM_LOCAL_ACCESS_TOKEN: ${MIRUM_ACCESS_TOKEN:?required}

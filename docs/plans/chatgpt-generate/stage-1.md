@@ -27,21 +27,21 @@ Request a JSON object with `length_mm`, `width_mm`, `thickness_mm`, `hole_diamet
 ## Run Stage 1 in local Docker
 
 Use the same terminal from the repository root. The ChatGPT Compose overlay adds the
-connection service and enables the panel. Mirum’s existing access-token screen stays
-enabled. Keep the shell environment private.
+connection service and enables the panel. The local overlay skips the browser
+access-token prompt. Compose passes a generated token to the servers for API requests.
+Use the local overlay with the loopback port bindings in the release configuration.
 
 ```sh
 unset GEMINI_API_KEY_HEAVY GEMINI_API_KEY_PRO
-export MIRUM_ACCESS_TOKEN="$(openssl rand -hex 32)"
 docker buildx bake -f picogk-builder/docker-bake.hcl backend-release --load
 docker build -f frontend/Dockerfile -t mirum-frontend:release .
-docker compose -f compose.release.yml -f compose.chatgpt.yml up -d --build --wait
-docker compose -f compose.release.yml -f compose.chatgpt.yml exec -T backend python -c \
+export MIRUM_ACCESS_TOKEN="$(openssl rand -hex 32)"
+docker compose -f compose.release.yml -f compose.chatgpt.yml -f compose.chatgpt.local.yml up -d --build --wait
+docker compose -f compose.release.yml -f compose.chatgpt.yml -f compose.chatgpt.local.yml exec -T backend python -c \
   'import os; assert all(name not in os.environ for name in ("GEMINI_API_KEY_HEAVY", "GEMINI_API_KEY_PRO")); print("Both Gemini keys are unset")'
 ```
 
-1. Open http://127.0.0.1:8501 in a browser on the Docker host. Unlock Mirum with
-   the value of `MIRUM_ACCESS_TOKEN`.
+1. Open http://127.0.0.1:8501 in a browser on the Docker host.
 2. Select **Sign in with ChatGPT** and **Continue to ChatGPT**. In the new tab,
    the account holder signs in and grants plan usage. The callback returns to the
    same browser on `127.0.0.1:1455`.

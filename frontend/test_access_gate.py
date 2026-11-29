@@ -1,4 +1,4 @@
-"""The UI forwards the visitor's access token on every backend call."""
+"""The UI authenticates its backend calls."""
 import ast
 from pathlib import Path
 
@@ -15,11 +15,14 @@ def test_auth_headers_use_the_session_token():
     class St:
         session_state = State()
 
-    ns = {'st': St, 'client_ip_headers': lambda: {}}
+    ns = {'st': St, 'client_ip_headers': lambda: {}, 'LOCAL_ACCESS_TOKEN': ''}
     exec(compile(ast.Module(body=[node], type_ignores=[]), str(APP), 'exec'), ns)
     assert ns['_auth_headers']() == {}
     St.session_state['access_token'] = 'secret'
     assert ns['_auth_headers']() == {'X-Mirum-Access-Token': 'secret'}
+    St.session_state.clear()
+    ns['LOCAL_ACCESS_TOKEN'] = 'local-compose-secret'
+    assert ns['_auth_headers']() == {'X-Mirum-Access-Token': 'local-compose-secret'}
 
 
 def test_every_backend_call_sends_auth_headers():
