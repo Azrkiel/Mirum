@@ -255,6 +255,7 @@ def create_program_runtime(engineering):
                                   engineering.briefs, adapter_factory=registered,
                                   publication_archive=archive)
         engineering.jobs.generators.setdefault(BAY_ID, EquipmentBayAdapter())
+        engineering.jobs.generators.setdefault((BAY_ID, 'mirum-native'), EquipmentBayAdapter(backend='mirum-native'))
         engineering.jobs.generators.setdefault(PLATE_ID, EditablePlateAdapter())
         engineering.jobs.generators.setdefault((PLATE_ID, 'mirum-native'), EditablePlateAdapter(backend='mirum-native'))
         engineering.jobs.generators.setdefault(THERMAL_ID, ThermalBarAdapter())
