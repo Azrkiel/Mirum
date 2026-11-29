@@ -279,7 +279,7 @@ def test_completed_invalid_description_is_rejected(stack):
     provider.part = json.dumps({**PART, "width_mm": 49})
     headers = connect(stack)
     choose_model(api, headers)
-    assert describe(api, headers).json() == {"error": "invalid_description"}
+    assert describe(api, headers).json() == {"error": "invalid_description", "provider_status": 200}
 
 
 @pytest.mark.parametrize("change", [
@@ -291,3 +291,46 @@ def test_completed_invalid_description_is_rejected(stack):
 def test_exact_part_validation(change):
     with pytest.raises(ConnectionError, match="invalid_description"):
         validate_description(json.dumps({**PART, **change}))
+
+
+def test_completion_can_supply_text_without_deltas():
+    output = [{"type": "message", "role": "assistant",
+               "content": [{"type": "output_text", "text": json.dumps(PART)}]}]
+    events = sse("response.completed", response={"status": None, "output": output})
+    with httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(
+        200, text=events, headers={"content-type": "text/event-stream"},
+    ))) as http:
+        assert OpenAIProvider(http).describe(ACCESS, "visible") == PART
+
+
+@pytest.mark.parametrize(("media_type", "body", "expected"), [
+    ("application/json", '{"output":[]}', "stream_format"),
+    ("application/json", '{"error":{"code":"model_not_found"}}', "model_unavailable"),
+    ("text/event-stream", "data: invalid\n\n", "stream_format"),
+    ("text/event-stream", "", "stream_incomplete"),
+])
+def test_stream_failure_keeps_redacted_provider_metadata(media_type, body, expected):
+    with httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(
+        200, text=body, headers={"content-type": media_type, "x-request-id": "req_test_stream"},
+    ))) as http, pytest.raises(ConnectionError, match=expected) as result:
+        OpenAIProvider(http).describe(ACCESS, "visible")
+    assert result.value.status == 200
+    assert result.value.request_id == "req_test_stream"
+
+
+@pytest.mark.parametrize(("failure", "expected"), [
+    (httpx.ReadTimeout, "stream_timeout"),
+    (httpx.RemoteProtocolError, "stream_interrupted"),
+])
+def test_describe_distinguishes_transport_failures(failure, expected):
+    calls = []
+
+    def interrupt(request):
+        calls.append(request.method)
+        raise failure("fixture private details", request=request)
+
+    with httpx.Client(transport=httpx.MockTransport(interrupt)) as http, pytest.raises(
+        ConnectionError, match=expected,
+    ) as result:
+        OpenAIProvider(http).describe(ACCESS, "visible")
+    assert calls == ["POST"] and str(result.value) == expected

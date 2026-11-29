@@ -64,3 +64,12 @@ python -m pip install --require-hashes --no-deps -r frontend/requirements.lock
 python -m pip install -r chatgpt_connection/requirements.in pytest==8.3.3 pytest-asyncio==0.24.0
 python -m pytest -q chatgpt_connection/tests frontend/test_access_gate.py
 ```
+
+If the describe request fails, check the latest redacted connection-service diagnostic.
+
+```sh
+docker compose -f compose.release.yml -f compose.chatgpt.yml -f compose.chatgpt.local.yml logs --tail 50 chatgpt
+```
+
+Share the selected model and the `ChatGPT describe failed` line, if present.
+The line contains the failure category, HTTP status and request ID when available.

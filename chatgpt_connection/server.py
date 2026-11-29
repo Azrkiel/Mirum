@@ -1,6 +1,7 @@
 """Serve separate Docker listeners for the private API and browser loopback callback."""
 
 import hmac
+import logging
 import os
 import socket
 from pathlib import Path
@@ -68,7 +69,14 @@ def private_api(connection: ChatGPTConnection, access_token: str) -> FastAPI:
 
     @app.post("/describe")
     def describe(request: Request, body: DescriptionRequest):
-        return {"part": connection.describe(request.headers.get(SESSION_HEADER), body.model)}
+        try:
+            return {"part": connection.describe(request.headers.get(SESSION_HEADER), body.model)}
+        except ConnectionError as exc:
+            logging.getLogger(__name__).warning(
+                "ChatGPT describe failed: %s, HTTP status %s, request ID %s",
+                exc.code, exc.status, exc.request_id,
+            )
+            raise
 
     return app
 

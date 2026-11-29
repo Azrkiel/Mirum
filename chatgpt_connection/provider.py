@@ -96,9 +96,13 @@ def _error_code(body) -> str | None:
     return body.get("code")
 
 
+def _request_id(response: httpx.Response) -> str | None:
+    value = response.headers.get("x-request-id", "")
+    return value if re.fullmatch(r"req_[a-zA-Z0-9_-]{1,100}", value) else None
+
+
 def _provider_failure(response: httpx.Response, code=None, *, default="provider_error") -> ConnectionError:
     status = response.status_code
-    request_id = response.headers.get("x-request-id", "")
     if code in ("subscription_sharing_usage_limit_exceeded", "rate_limit_exceeded") or status == 429:
         outcome = "usage_limit"
     elif code == "subscription_sharing_usage_unavailable":
@@ -116,7 +120,7 @@ def _provider_failure(response: httpx.Response, code=None, *, default="provider_
     return ConnectionError(
         outcome,
         status=status,
-        request_id=request_id if re.fullmatch(r"req_[a-zA-Z0-9_-]{1,100}", request_id) else None,
+        request_id=_request_id(response),
     )
 
 
@@ -206,6 +210,7 @@ class OpenAIProvider:
     def describe(self, access_token: str, model: str) -> dict:
         deadline = time.monotonic() + 105
         headers = {**_bearer(access_token), "Accept": "text/event-stream"}
+        response = None
         try:
             with self.http.stream("POST", f"{RESOURCE}/responses", headers=headers, json={
                 "model": model,
@@ -219,10 +224,29 @@ class OpenAIProvider:
                     raise _provider_failure(response, _error_code(_error_body(response)))
                 media_type = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
                 if media_type != "text/event-stream":
-                    raise ConnectionError("stream_incomplete")
+                    # Some admission failures have an error object instead of an SSE stream.
+                    if media_type == "application/json":
+                        response.read()
+                        code = _error_code(_error_body(response))
+                        if code:
+                            raise _provider_failure(response, code, default="stream_format")
+                    raise ConnectionError("stream_format")
                 return _read_description(response, deadline)
+        except httpx.TimeoutException:
+            raise _stream_error("stream_timeout", response) from None
         except httpx.HTTPError:
-            raise ConnectionError("stream_incomplete") from None
+            raise _stream_error("stream_interrupted", response) from None
+        except ConnectionError as exc:
+            if exc.status is None:
+                raise _stream_error(exc.code, response) from None
+            raise
+
+
+def _stream_error(code: str, response: httpx.Response | None) -> ConnectionError:
+    return ConnectionError(
+        code, status=response.status_code if response is not None else None,
+        request_id=_request_id(response) if response is not None else None,
+    )
 
 
 def _bearer(token: str) -> dict:
@@ -235,7 +259,7 @@ def _events(response: httpx.Response, deadline: float):
     size = 0
     for line in response.iter_lines():
         if time.monotonic() > deadline:
-            raise ConnectionError("stream_incomplete")
+            raise ConnectionError("stream_timeout")
         if not line:
             if data:
                 yield event_name, "\n".join(data)
@@ -247,7 +271,7 @@ def _events(response: httpx.Response, deadline: float):
         elif field == "data":
             size += len(value)
             if size > 1_048_576:
-                raise ConnectionError("stream_incomplete")
+                raise ConnectionError("stream_format")
             data.append(value.removeprefix(" "))
 
 
@@ -270,18 +294,30 @@ def _read_description(response: httpx.Response, deadline: float) -> dict:
                 chunks.append(delta)
             elif kind == "response.completed":
                 terminal = _object(event.get("response", {}))
-                if terminal.get("status", "completed") != "completed":
+                if terminal.get("status") not in (None, "completed"):
                     raise ConnectionError("stream_incomplete")
-                return validate_description("".join(chunks))
+                text = "".join(chunks) if chunks else _completed_text(terminal)
+                return validate_description(text)
             elif kind == "response.incomplete":
                 raise ConnectionError("stream_incomplete")
             elif kind in ("error", "response.failed"):
                 raise _provider_failure(
                     response, _error_code(event.get("response", event)), default="stream_failed",
                 )
-        except (KeyError, ValueError, RecursionError):
-            raise ConnectionError("stream_incomplete") from None
+        except (KeyError, TypeError, ValueError, RecursionError):
+            raise ConnectionError("stream_format") from None
     raise ConnectionError("stream_incomplete")
+
+
+def _completed_text(terminal: dict) -> str:
+    # A completed response can carry its text in the final output even without deltas.
+    return "".join(
+        content["text"]
+        for item in terminal.get("output", [])
+        if _object(item).get("type") == "message" and item.get("role") == "assistant"
+        for content in item.get("content", [])
+        if _object(content).get("type") == "output_text"
+    )
 
 
 def _unique_keys(pairs) -> dict:
