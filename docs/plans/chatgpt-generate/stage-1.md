@@ -23,3 +23,44 @@ Request a JSON object with `length_mm`, `width_mm`, `thickness_mm`, `hole_diamet
 - [ ] The PR includes reproduction commands, automated test results and a redacted live smoke-test result with the selected model, validated dimensions and confirmation that Gemini was unconfigured. The account holder completes browser consent for the live test. If live consent is unavailable, report the automated results and mark the live check pending.
 
 [Full integration plan](README.md)
+
+## Run Stage 1 in local Docker
+
+Use the same terminal from the repository root. The ChatGPT Compose overlay adds the
+connection service and enables the panel. Mirum’s existing access-token screen stays
+enabled. Keep the shell environment private.
+
+```sh
+unset GEMINI_API_KEY_HEAVY GEMINI_API_KEY_PRO
+export MIRUM_ACCESS_TOKEN="$(openssl rand -hex 32)"
+docker buildx bake -f picogk-builder/docker-bake.hcl backend-release --load
+docker build -f frontend/Dockerfile -t mirum-frontend:release .
+docker compose -f compose.release.yml -f compose.chatgpt.yml up -d --build --wait
+docker compose -f compose.release.yml -f compose.chatgpt.yml exec -T backend python -c \
+  'import os; assert all(name not in os.environ for name in ("GEMINI_API_KEY_HEAVY", "GEMINI_API_KEY_PRO")); print("Both Gemini keys are unset")'
+```
+
+1. Open http://127.0.0.1:8501 in a browser on the Docker host. Unlock Mirum with
+   the value of `MIRUM_ACCESS_TOKEN`.
+2. Select **Sign in with ChatGPT** and **Continue to ChatGPT**. In the new tab,
+   the account holder signs in and grants plan usage. The callback returns to the
+   same browser on `127.0.0.1:1455`.
+3. Return to Mirum and select **Check sign-in**. If Mirum offers **Enable plan
+   usage**, select it and complete consent. Select a model by its display name.
+4. Click **Describe test part** once. Under **Part description**, confirm the
+   80 × 50 × 6 mm dimensions, four Ø6 mm through-holes and their four XY centers.
+   Record the model and validated JSON alongside the Gemini check. Leave account
+   identifiers, access tokens and OAuth callback URLs out of the evidence.
+
+If port 1455 is occupied, set `MIRUM_CHATGPT_CALLBACK_PORT` to a free port before
+starting Compose. The host ID and owner-only registration records live in the
+connection service’s named volume. A fresh Streamlit session requires browser
+sign-in. Stage 1 requests sign-in again when the access grant expires.
+
+Run the offline checks in a Python 3.10 virtual environment.
+
+```sh
+python -m pip install --require-hashes --no-deps -r frontend/requirements.lock
+python -m pip install -r chatgpt_connection/requirements.in pytest==8.3.3 pytest-asyncio==0.24.0
+python -m pytest -q chatgpt_connection/tests frontend/test_access_gate.py
+```

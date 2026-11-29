@@ -1,0 +1,287 @@
+import base64
+import hashlib
+import json
+import stat
+import time
+from urllib.parse import parse_qs, urlsplit
+
+import httpx
+import jwt
+import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi.testclient import TestClient
+from jwt.algorithms import RSAAlgorithm
+
+from chatgpt_connection.provider import (
+    ISSUER, JWKS_URL, RESOURCE, SCOPES, TOKEN_URL, ConnectionError, OpenAIProvider, validate_description,
+)
+from chatgpt_connection.server import SESSION_HEADER, dispatch
+from chatgpt_connection.service import ChatGPTConnection, CredentialStore
+
+GATE = {"X-Mirum-Access-Token": "local-fixture"}
+CALLBACK = "http://127.0.0.1:1455"
+CLIENT = "oaiapp_fixture"
+CODE = "code-fixture-never-returned"
+ACCESS = "access-fixture-never-returned"
+REFRESH = "refresh-fixture-never-returned"
+PART = {
+    "length_mm": 80, "width_mm": 50, "thickness_mm": 6, "hole_diameter_mm": 6,
+    "through_holes": True, "hole_centers_mm": [[30, -15], [-30, 15], [30, 15], [-30, -15]],
+}
+
+
+def sse(kind, **fields):
+    return f"event: {kind}\r\ndata: {json.dumps({'type': kind, **fields})}\r\n\r\n"
+
+
+class FakeProvider:
+    def __init__(self, key):
+        self.key = key
+        self.signing_key = key
+        self.grant = SCOPES
+        self.claims = {}
+        self.calls = []
+        self.auth = {}
+        self.part = json.dumps(PART)
+        self.end = sse("response.completed", response={"status": "completed"})
+        self.model_unavailable = False
+
+    def respond(self, request):
+        url = str(request.url)
+        self.calls.append(url)
+        if url == TOKEN_URL:
+            params = parse_qs(request.content.decode())
+            verifier = params.pop("code_verifier")[0]
+            challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest())
+            assert self.auth["code_challenge"] == [challenge.decode().rstrip("=")]
+            assert params == {
+                "grant_type": ["authorization_code"], "client_id": [CLIENT], "code": [CODE],
+                "redirect_uri": [f"{CALLBACK}/auth/callback"], "resource": [RESOURCE],
+            }
+            claims = {"iss": ISSUER, "aud": CLIENT, "sub": "fixture-user",
+                      "exp": int(time.time() + 600), "nonce": self.auth["nonce"][0], **self.claims}
+            return httpx.Response(200, json={
+                "id_token": jwt.encode(claims, self.signing_key, algorithm="RS256", headers={"kid": "fixture"}),
+                "access_token": ACCESS, "refresh_token": REFRESH, "expires_in": 600,
+                "token_type": "Bearer", "scope": self.grant,
+            })
+        if url == JWKS_URL:
+            return httpx.Response(200, json={"keys": [{
+                **json.loads(RSAAlgorithm.to_jwk(self.key.public_key())), "kid": "fixture",
+            }]})
+        assert request.headers["Authorization"] == f"Bearer {ACCESS}"
+        if url == f"{RESOURCE}/models":
+            return httpx.Response(200, json={"models": [
+                {"slug": "visible", "display_name": "Visible name", "visibility": "list"},
+                {"slug": "hidden", "display_name": "Hidden name", "visibility": "hidden"},
+            ]})
+        assert url == f"{RESOURCE}/responses"
+        if self.model_unavailable:
+            return httpx.Response(404, json={"error": {"code": "model_not_found"}},
+                                  headers={"x-request-id": "req_fixture"})
+        payload = json.loads(request.content)
+        assert payload["model"] == "visible"
+        assert payload["store"] is False and payload["stream"] is True
+        assert "80 mm long in X" in payload["input"][0]["content"]
+        text = sse("response.output_text.delta", delta=self.part[:35])
+        text += sse("response.output_text.delta", delta=self.part[35:])
+        return httpx.Response(200, text=text + self.end, headers={"Content-Type": "text/event-stream"})
+
+
+@pytest.fixture(scope="module")
+def key():
+    return rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+
+@pytest.fixture
+def stack(tmp_path, key):
+    provider = FakeProvider(key)
+    store = CredentialStore(tmp_path / "credentials")
+    with httpx.Client(transport=httpx.MockTransport(provider.respond)) as http:
+        service = ChatGPTConnection(store, OpenAIProvider(http), f"{CALLBACK}/auth/callback")
+        app = dispatch(service, GATE["X-Mirum-Access-Token"])
+        with (
+            TestClient(app, base_url="http://chatgpt:8765", follow_redirects=False) as api,
+            TestClient(app, base_url=CALLBACK, follow_redirects=False) as browser,
+        ):
+            yield provider, store, api, browser
+
+
+def start(api, existing=GATE):
+    response = api.post("/sign-in", headers=existing)
+    assert response.status_code == 200
+    body = response.json()
+    auth = urlsplit(body["authorization_url"])
+    assert auth.netloc == "auth.openai.com" and auth.path == "/api/accounts/authorize"
+    return {**GATE, SESSION_HEADER: body["handle"]}, parse_qs(auth.query)
+
+
+def callback(browser, auth, **query):
+    return browser.get("/auth/callback", params={"state": auth["state"][0], **query})
+
+
+def connect(stack):
+    provider, _, api, browser = stack
+    headers, provider.auth = start(api)
+    response = callback(browser, provider.auth, code=CODE, client_id=CLIENT, scope=SCOPES)
+    assert response.headers["Location"] == "/auth/complete"
+    assert CODE not in response.text and response.headers["Cache-Control"] == "no-store"
+    return headers
+
+
+def choose_model(api, headers):
+    assert api.get("/models", headers=headers).json() == {
+        "models": [{"slug": "visible", "display_name": "Visible name"}],
+    }
+
+
+def describe(api, headers, model="visible"):
+    return api.post("/describe", headers=headers, json={"model": model})
+
+
+def test_completed_description_and_protected_storage(stack):
+    provider, store, api, browser = stack
+    headers = connect(stack)
+    assert provider.auth["client_id"] == ["dynamic_agent_client"]
+    assert provider.auth["agent_name_hint"] == ["Mirum"]
+    assert provider.auth["ext_agent_host_id"] == [store.host_id]
+    assert provider.auth["code_challenge_method"] == ["S256"]
+    assert provider.auth["scope"] == [SCOPES]
+    status = api.get("/status", headers=headers).json()
+    assert status == {"status": "connected", "error": None}
+    choose_model(api, headers)
+    assert describe(api, headers).json() == {"part": PART}
+    assert api.get("/status", headers=headers).json() == status
+    assert provider.calls.count(f"{RESOURCE}/responses") == 1
+    assert browser.get("/auth/complete").headers["Referrer-Policy"] == "no-referrer"
+    assert stat.S_IMODE(store.directory.stat().st_mode) == 0o700
+    assert all(stat.S_IMODE(path.stat().st_mode) == 0o600 for path in store.directory.iterdir())
+    assert CredentialStore(store.directory).host_id == store.host_id
+    record = json.loads(next(store.directory.glob("*.json")).read_text())
+    assert (record["client_id"], record["access_token"], record["refresh_token"]) == (CLIENT, ACCESS, REFRESH)
+    assert record["id_token"] and CODE not in json.dumps(record)
+
+
+def test_identity_only_requires_explicit_reconsent(stack):
+    provider, _, api, browser = stack
+    provider.grant = "openid profile email"
+    headers = connect(stack)
+    # Only the token exchange grant counts, even if the callback advertises full scope.
+    assert api.get("/status", headers=headers).json()["status"] == "plan_disabled"
+    assert api.get("/models", headers=headers).json()["error"] == "plan_disabled"
+    assert describe(api, headers).json()["error"] == "plan_disabled"
+    assert provider.calls == [TOKEN_URL, JWKS_URL]
+    _, provider.auth = start(api, headers)
+    assert provider.auth["client_id"] == [CLIENT]
+    assert provider.auth["prompt"] == ["consent"]
+    assert "agent_name_hint" not in provider.auth and "id_token_hint" not in provider.auth
+    provider.grant = SCOPES
+    callback(browser, provider.auth, code=CODE)
+    assert api.get("/status", headers=headers).json()["status"] == "connected"
+
+
+def test_decline_does_not_exchange_code(stack):
+    provider, _, api, browser = stack
+    headers, auth = start(api)
+    assert callback(browser, auth, error="access_denied", code=CODE).status_code == 303
+    assert api.get("/status", headers=headers).json() == {"status": "disconnected", "error": "consent_denied"}
+    assert provider.calls == []
+
+
+def test_mismatch_replay_and_other_session_isolation(stack):
+    provider, _, api, browser = stack
+    first, first_auth = start(api)
+    second, second_auth = start(api)
+    provider.auth = first_auth
+    assert first[SESSION_HEADER] != second[SESSION_HEADER]
+    assert first_auth["state"] != second_auth["state"]
+    for params in ("state=unknown", "state=" + first_auth["state"][0] + "&state=unknown"):
+        reply = browser.get(f"/auth/callback?{params}&code={CODE}&client_id={CLIENT}")
+        assert reply.headers["Location"] == "/auth/failed" and CODE not in reply.text
+    assert provider.calls == []
+    assert api.get("/status", headers=first).json()["status"] == "pending"
+    assert api.get("/status", headers=second).json()["status"] == "pending"
+    assert describe(api, second).json()["error"] == "sign_in_required"
+    assert callback(browser, first_auth, code=CODE, client_id=CLIENT).headers["Location"] == "/auth/complete"
+    assert callback(browser, first_auth, code=CODE, client_id=CLIENT).headers["Location"] == "/auth/failed"
+    assert api.get("/status", headers=first).json()["status"] == "connected"
+    assert api.get("/status", headers=second).json()["status"] == "pending"
+    assert api.get("/models", headers=second).json()["error"] == "sign_in_required"
+    assert api.get("/models", headers={**GATE, SESSION_HEADER: first_auth["state"][0]}).status_code == 404
+    assert provider.calls.count(TOKEN_URL) == 1
+
+
+def test_callback_network_and_access_gate(stack):
+    _, _, api, browser = stack
+    headers, _ = start(api)
+    assert api.get("/status", headers={SESSION_HEADER: headers[SESSION_HEADER]}).status_code == 401
+    assert browser.get("/status", headers=headers).status_code == 404
+    assert browser.get("/health", headers=GATE).status_code == 404
+    assert describe(browser, headers).status_code == 404
+    assert api.get("/auth/callback", headers=GATE).status_code == 404
+    assert browser.get("/auth/callback", headers={"Host": "example.test"}).status_code == 400
+
+
+@pytest.mark.parametrize("claims", [
+    {"iss": "https://example.test"}, {"aud": "another_client"}, {"exp": 0}, {"nonce": "wrong"},
+    {"aud": [CLIENT, "another_client"]},
+])
+def test_invalid_signed_identity(stack, claims):
+    provider, store, api, _ = stack
+    provider.claims = claims
+    assert api.get("/status", headers=connect(stack)).json()["error"] == "sign_in_failed"
+    assert not list(store.directory.glob("*.json"))
+
+
+def test_invalid_signature(stack):
+    provider, _, api, _ = stack
+    provider.signing_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    assert api.get("/status", headers=connect(stack)).json()["error"] == "sign_in_failed"
+
+
+@pytest.mark.parametrize(("terminal", "error"), [
+    (sse("response.failed", response={"error": {"code": "subscription_sharing_usage_limit_exceeded"}}),
+     "usage_limit"),
+    ("", "stream_incomplete"),
+    (sse("response.incomplete", response={"status": "incomplete"}), "stream_incomplete"),
+    (sse("response.failed", response={"error": {"code": "server_error"}}), "stream_failed"),
+])
+def test_stream_failures_discard_valid_partial_text(stack, terminal, error):
+    provider, _, api, _ = stack
+    provider.end = terminal
+    headers = connect(stack)
+    choose_model(api, headers)
+    data = describe(api, headers).json()
+    assert data["error"] == error and "part" not in data
+    assert provider.calls.count(f"{RESOURCE}/responses") == 1
+
+
+def test_model_unavailability_before_and_after_provider_call(stack):
+    provider, _, api, _ = stack
+    headers = connect(stack)
+    choose_model(api, headers)
+    assert describe(api, headers, "hidden").json() == {"error": "model_unavailable"}
+    assert f"{RESOURCE}/responses" not in provider.calls
+    provider.model_unavailable = True
+    assert describe(api, headers).json() == {
+        "error": "model_unavailable", "provider_status": 404, "request_id": "req_fixture",
+    }
+
+
+def test_completed_invalid_description_is_rejected(stack):
+    provider, _, api, _ = stack
+    provider.part = json.dumps({**PART, "width_mm": 49})
+    headers = connect(stack)
+    choose_model(api, headers)
+    assert describe(api, headers).json() == {"error": "invalid_description"}
+
+
+@pytest.mark.parametrize("change", [
+    {"length_mm": "80"}, {"thickness_mm": float("nan")}, {"hole_diameter_mm": float("inf")},
+    {"through_holes": 1}, {"through_holes": False}, {"hole_centers_mm": [[30, -15]] * 4},
+    {"hole_centers_mm": [[30, -15], [-30, 15], [30, 15]]},
+    {"hole_centers_mm": [[30, -15], [-30, 15], [30, 15], [-30, 0]]},
+])
+def test_exact_part_validation(change):
+    with pytest.raises(ConnectionError, match="invalid_description"):
+        validate_description(json.dumps({**PART, **change}))

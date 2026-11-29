@@ -1011,6 +1011,12 @@ if ACCESS_GATE and not st.session_state.get("access_token"):
         st.error("Invalid access token, or the backend is still starting. Try again in a moment.")
     st.stop()
 
+# ── Optional ChatGPT connection ─────────────────────────────
+if chatgpt_url := os.environ.get("MIRUM_CHATGPT_URL"):
+    from chatgpt_ui import render_chatgpt_connection
+
+    render_chatgpt_connection(chatgpt_url, _auth_headers)
+
 # ── Workspace ───────────────────────────────────────────────
 # U7b: a `route` event queues the target tab; apply it before the radio renders.
 if st.session_state.get('pending_workflow'):
