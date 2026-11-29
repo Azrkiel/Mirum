@@ -1,0 +1,29 @@
+# Sign in with ChatGPT for Mirum generation
+
+Enable an engineer running Mirum locally to select a model included in their ChatGPT plan, describe a part and download the resulting STEP and GLB. The model proposes geometry and repairs. Mirum executes the CadQuery, measures the delivered geometry and reports the scope of the checks. The first target is a single-user Docker installation with an eligible ChatGPT account. Paid or remotely hosted distribution has a separate OpenAI partner path. [OpenAI integration scope](https://developers.openai.com/siwc/token-sharing-open-source)
+
+The first implementation assignment is [Stage 1, sign in and describe one part](stage-1.md). The remaining stages below describe the product integration and its acceptance criteria.
+
+## Current behavior
+
+Streamlit calls `/route`, then `/clarify` and `/plan` for free-form prompts, and finally `/generate`. The last endpoint extracts requirements and plans again. Model calls for this flow live in the generation agents, part classifier and optional evaluation code. The checked-design draft provider serves a different workflow. [Streamlit entry point](../../../frontend/app.py) · [API and generation pipeline](../../../backend/main.py) · [Generation agents](../../../backend/agents.py) · [Classifier](../../../backend/classifier.py) · [Background evaluation](../../../backend/evaluation.py)
+
+## Integration sequence
+
+1. **Prove one signed-in request.** Connect from Streamlit, discover the signed-in account's available models, select one and obtain a locally validated description of a four-hole plate. Run the proof from Docker with both Gemini keys unset. [Agent task and acceptance checks](stage-1.md)
+2. **Complete the connection lifecycle.** Give the local connection service sole access to persistent OAuth credentials. Bind each installation, account registration and initiating Mirum session explicitly. Give the UI connect, account/plan status, reconnect and disconnect actions. Serialize rotating refreshes per account, save replacements atomically and test restart, revocation and session isolation. Keep Mirum's API access gate and Docker's loopback bindings. [Release Compose](../../../compose.release.yml) · [Account and session lifecycle](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions)
+3. **Make the free-form agents provider-aware.** Pass a request-scoped provider, selected model and session through clarification, requirements extraction, planning, classification, each concurrent part build, the Machinist repair loop and the refiner used by optional design closure. Support locally validated structured responses and text responses for CadQuery. Keep Gemini as an explicit choice. Disable optional background model scoring for ChatGPT runs initially. Keep deterministic classifier shortcuts, assembly and artifact acceptance local. [Agents](../../../backend/agents.py) · [Classification](../../../backend/classifier.py) · [Evaluation](../../../backend/evaluation.py)
+4. **Connect the Generate model button and direct API calls.** Keep deterministic routing first so checked prompts spend zero model calls. Pass the same connection selection through the free-form preview and generation endpoints. Have `/plan` return a short-lived opaque `plan_id` bound server-side to the session, provider, model, prompt, requirements and validated manifest. On approval, build that exact plan. A direct `/generate` call without a plan ID should plan once. Test mismatched, expired and cross-session IDs. Preserve the existing progress events, API clients and download formats. [Browser flow](../../../frontend/app.py) · [API](../../../backend/main.py)
+5. **Handle provider failures and preserve the geometry verdict.** Translate consent, revocation, usage limits and interrupted streams into specific UI actions. Stop outstanding provider work on cancellation. A clarification auth failure must reach the UI. Parse or execute model output only after the provider's completed event. A change of provider requires an explicit user choice. Apply the existing script policy, sandbox and delivered-STEP checks. Retain dimensional warnings and the existing free-form assurance label. [OpenAI errors](https://developers.openai.com/siwc/token-sharing-open-source/errors-and-recovery) · [Mirum acceptance](../../../backend/verification/acceptance.py)
+6. **Qualify the feature on delivered geometry.** Use the tests below before selecting a default. Compare model performance under the same prompts, allowed repair attempts and geometry checks. Record the actual selected model. [Existing evaluation prompts](../../../backend/eval_harness/prompts.json)
+
+## End-to-end acceptance
+
+| Case | Evidence |
+| --- | --- |
+| Single part | Request the Stage 1 plate in the browser. Independently reopen the downloaded STEP. Measure the 80 × 50 × 6 mm envelope, four Ø6 mm through-holes and centers at the four combinations of X ±30 mm and Y ±15 mm about the plate center. Confirm the GLB preview and STEP belong to the same accepted run. |
+| Assembly | Approve a two-part plan. Show one planning pass, the matching generated manifest, applicable joint-check results and STEP/GLB downloads. |
+| Repair | Supply a failing first CadQuery attempt. Show the selected model receiving the diagnostic, followed by local checks on the corrected part. |
+| Failure and isolation | Exercise denied consent, expiry during parallel generation, a mid-stream limit, browser disconnect, restart and a second Mirum session. Confirm partial replies never become scripts or artifacts. |
+| Provider routing | Run with Gemini credentials unset and Google model calls blocked. Free-form traffic uses the selected account, while checked routing makes zero provider calls. |
+| Model comparison | Use a fixed corpus and equal repair budgets. Record independently measured passes, dimensional misses, repair attempts, provider calls and observed latency. |
