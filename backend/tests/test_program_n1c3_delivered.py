@@ -152,8 +152,10 @@ def test_native_versions_must_record_the_pinned_binary(mutate):
 
 
 def test_native_lock_for_another_capability_stays_out_of_scope():
+    # N2e-2: the equipment bay is now verified for a native lock (test_program_n2e2_delivered_bay.py); the
+    # other capabilities stay denied.
     world = World(NATIVE, b'S')
-    ir = SimpleNamespace(capability=SimpleNamespace(id='equipment_bay'))
+    ir = SimpleNamespace(capability=SimpleNamespace(id='thermal_bar'))
     record = asyncio.run(world.verifier().verify(world.revision, ir))
     assert record.verdict == 'unavailable' and 'out_of_scope' in record.reasons
     assert world.factory_calls == []
@@ -186,11 +188,13 @@ def test_an_occt_lock_with_a_native_ir_is_refused():
     assert world.factory_calls == []
 
 
-def test_the_bay_verifier_has_no_native_branch_and_a_native_bay_lock_stays_out_of_scope():
+def test_the_bay_verifier_now_has_a_native_branch_and_a_native_bay_lock_is_no_longer_out_of_scope():
+    # N2e-2 reverses the N1c-3a pin: a native bay lock goes through _verify_bay (the full rows are in
+    # test_program_n2e2_delivered_bay.py). A plate World's revision cannot match a bay IR, so this is a lock mismatch.
     import inspect
     from engineering.program import delivered
-    assert 'mirum-native' not in inspect.getsource(delivered.DeliveredVerifier._verify_bay)
+    assert 'mirum-native' in inspect.getsource(delivered.DeliveredVerifier._verify_bay)
     world = World(NATIVE, b'S')
     bay_ir = SimpleNamespace(capability=SimpleNamespace(id='equipment_bay'))
     record = asyncio.run(world.verifier().verify(world.revision, bay_ir))
-    assert record.verdict == 'unavailable' and 'out_of_scope' in record.reasons
+    assert 'out_of_scope' not in record.reasons and record.verdict != 'verified'

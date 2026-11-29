@@ -32,7 +32,7 @@ pytestmark = pytest.mark.skipif(os.name != 'posix', reason='ProcessRunner needs 
 
 REPO = Path(__file__).resolve().parents[2]
 PLATE_SRC = (REPO / 'backend' / 'engineering' / 'fixtures' / 'editable_plate' / 'edge.mir').read_bytes()
-VERSION_LINE = {'name': 'mirum-native', 'version': '0.1.0', 'commit': '1' * 40, 'protocol': 'mirum_native_plate_v1'}
+VERSION_LINE = {'name': 'mirum-native', 'version': '0.1.0', 'commit': '1' * 40, 'protocol': 'mirum_native_v2'}
 
 FAKE = '''#!{python}
 import json, math, os, sys
@@ -168,14 +168,14 @@ def run(coro):
 # ------------------------------------------------------------------ pin and description
 
 def test_pin_values_and_sha_file_agree():
-    assert PIN.sha256 == BINARY_SHA256 == 'b9d4f28d26049485fb3cbe7a7996c5f550180716e8951de7c05742a839f1e9bd'
-    assert PIN.commit == KERNEL_COMMIT == '3501017b40c07b77d9cd48c0e7c1dcee744fd5fb'
-    assert PIN.version == '0.1.0' and PIN.protocol == 'mirum_native_plate_v1'
+    assert PIN.sha256 == BINARY_SHA256 == '39f640fd786825f9e2af3e66ae7816b8f844863e0bce2c706de900be06e01b75'
+    assert PIN.commit == KERNEL_COMMIT == '337706fdd4412b589c3fbd43fc26272f5c156305'
+    assert PIN.version == '0.2.0' and PIN.protocol == 'mirum_native_v2'
     assert BINARY_PATH == '/opt/mirum-native/bin/mirum-native'
     sha_file = REPO / 'native-kernel' / 'mirum-native.sha256'
     assert sha_file.read_text() == f'{BINARY_SHA256}  {BINARY_PATH}\n'  # Dockerfile.verify copies native-kernel/
     from engineering.program.adapters import native_pin
-    assert native_pin.IMAGE.endswith('@sha256:98e503588daab23582eb6ca531b69b341e8422a3072c86524f398cbfe4afe09d')
+    assert native_pin.IMAGE.endswith('@sha256:9fb406aa01a32258085de2b7a6ddb7578e4cf6230d5152ae0b4a407be5bb8dce')
 
 
 def test_adapter_for_native_returns_the_real_adapter_with_no_override_surface():
@@ -350,7 +350,7 @@ def test_probe_rejects_duplicate_json_keys_in_the_native_stdout(tmp_path):
 
 
 def test_probe_refuses_oversized_binary(tmp_path, monkeypatch):
-    import engineering.program.adapters.native as native
+    import engineering.program.adapters._native_common as native  # the size check moved to the shared helper (N2e-2)
     binary, pin = make_fake(tmp_path / 'b')
     monkeypatch.setattr(native, 'MAX_BINARY_BYTES', 100)
     assert run(adapter_of(binary, pin).probe()).reasons == ('probe_failed',)

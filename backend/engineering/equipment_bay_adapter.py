@@ -72,11 +72,21 @@ class EquipmentBayAdapter:
             'occurrence_binding': {'diagnostics': len(report['diagnostics'])},
         }
 
+    def __init__(self, backend='occt'):
+        if backend not in ('occt', 'mirum-native'):
+            raise ValueError('unsupported equipment bay backend')
+        self.backend = backend
+
     async def evaluate(self, candidate):
-        from .program.adapters.occt import OcctAdapter
-        plan = plan_for('equipment_bay', '1.0.0', 'occt', candidate, ('step',))
+        plan = plan_for('equipment_bay', '1.0.0', self.backend, candidate, ('step',))
         context = ExecutionContext(deadline_s=30.0, max_artifact_bytes=1024**2, workspace='equipment-bay')
-        built = await OcctAdapter(capability=EQUIPMENT_BAY.id).build(plan, context)
+        if self.backend == 'mirum-native':
+            # The adapter is chosen by its own backend: a native generator never constructs the OCCT adapter.
+            from .program.adapters.native_bay import NativeBayAdapter
+            built = await NativeBayAdapter(capability=EQUIPMENT_BAY.id).build(plan, context)
+        else:
+            from .program.adapters.occt import OcctAdapter
+            built = await OcctAdapter(capability=EQUIPMENT_BAY.id).build(plan, context)
         if built.result.outcome != 'completed' or built.evaluation is None:
             raise EngineeringUnavailable('Equipment-bay evaluation unavailable')
         return dict(built.evaluation)
@@ -86,7 +96,8 @@ def _identity(path, data):
     return ArtifactIdentity(path=path, sha256=sha256(data).hexdigest(), bytes=len(data))
 
 
-def build_result(plan, output, context):
+def build_result(plan, output, context, *, backend='occt', adapter_version=KERNEL_REVISION,
+                 claim_scope=CLAIM_SCOPE, measurements=()):
     candidate = plan.candidate
     step = b64decode(output['step'], validate=True)
     if len(step) > MAX_STEP_BYTES:
@@ -127,9 +138,10 @@ def build_result(plan, output, context):
                       size=len(step), node_id='bay.assembly')
     graph = ArtifactGraph(schema_version='mirum_artifact_graph_v0_1', op_stream=plan.op_stream,
                           nodes=(ArtifactNode(id='bay.assembly', kind='solid', op_seq=0),))
-    result = BuildResult(backend='occt', adapter_version=KERNEL_REVISION, mode='native',
+    result = BuildResult(backend=backend, adapter_version=adapter_version, mode='native',
                          capability_id=plan.capability_id, capability_version=plan.capability_version,
                          outcome='completed', domain_outcome=evaluation['outcome'].value,
-                         claim_scope=CLAIM_SCOPE, artifacts=(ref,) if passed else (),
+                         claim_scope=claim_scope, artifacts=(ref,) if passed else (),
+                         measurements=tuple(measurements),
                          op_stream=plan.op_stream, artifact_graph=graph, report_sha256=evaluation['report_sha256'])
     return Built(result=result, artifacts=(Artifact(ref, step),) if passed else (), evaluation=evaluation)

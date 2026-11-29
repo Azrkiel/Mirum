@@ -22,7 +22,11 @@ def adapter_for(backend: str, *, mode: str = 'native', **kw):
     if mode != 'native':
         raise ValueError(f'unknown mode {mode!r}; expected native or mock')
     if backend == 'mirum-native':
-        # Never falls back to OCCT: this is the only constructor reachable for 'mirum-native'.
+        # Never falls back to OCCT: these are the only constructors reachable for 'mirum-native'. The bay has its
+        # own adapter (N2e-2); every other capability gets the plate adapter, which refuses what it does not build.
+        if kw.get('capability') == 'equipment_bay':
+            from .native_bay import NativeBayAdapter
+            return NativeBayAdapter(**kw)
         from .native import NativePlateAdapter
         return NativePlateAdapter(**kw)
     if backend == 'occt':

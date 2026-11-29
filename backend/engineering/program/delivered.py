@@ -76,6 +76,7 @@ METHOD_SOURCES = (_PROGRAM_DIR / 'evidence.py', _PROGRAM_DIR / 'delivered.py',
                   _PROGRAM_DIR / 'adapters' / '_editable_plate_worker.py',
                   _PROGRAM_DIR / 'adapters' / '_thermal_worker.py',
                   _PROGRAM_DIR / 'adapters' / 'native_pin.py',
+                  _PROGRAM_DIR / 'adapters' / 'native_bay.py',
                   _PROGRAM_DIR.parent / 'editable_plate_adapter.py',
                   _PROGRAM_DIR.parent / 'thermal_bar.py',
                   _PROGRAM_DIR.parent / 'thermal_bar_adapter.py',
@@ -107,11 +108,18 @@ def _native_adapter_version() -> str:
     return ADAPTER_VERSION
 
 
+def _native_bay_adapter_version() -> str:
+    from .adapters.native_bay import ADAPTER_VERSION
+    return ADAPTER_VERSION
+
+
 def _native_versions_match_pin(native_versions) -> bool:
-    """The lock names the pinned mirum-native build: version, kernel commit and binary SHA-256, nothing else."""
-    from .adapters.native_pin import PIN
-    return sorted((v.name, v.version) for v in native_versions) == sorted([
-        ('mirum-native', PIN.version), ('mirum-native-commit', PIN.commit), ('mirum-native-sha256', PIN.sha256)])
+    """The lock names a reviewed mirum-native build (any pin in VERIFIABLE_PINS): version, kernel commit and
+    binary SHA-256 of the same pin, nothing else. The verifier never runs the binary; it measures with OCCT."""
+    from .adapters.native_pin import VERIFIABLE_PINS
+    got = sorted((v.name, v.version) for v in native_versions)
+    return any(got == sorted([('mirum-native', pin.version), ('mirum-native-commit', pin.commit),
+                              ('mirum-native-sha256', pin.sha256)]) for pin in VERIFIABLE_PINS)
 
 
 # --------------------------------------------------------------------------- bounded reads
@@ -306,8 +314,10 @@ class DeliveredVerifier:
     # ---- the flow
 
     async def _verify(self, revision, ir, ctx: _Context) -> DeliveredEvidence:
-        if revision.lock.backend_lock.backend == 'mirum-native' and ir.capability.id != 'editable_plate':
-            # N1c-3a: only the plate is verified for a native lock; every other combination stays denied.
+        if revision.lock.backend_lock.backend == 'mirum-native' and ir.capability.id not in (
+                'editable_plate', 'equipment_bay'):
+            # N1c-3a/N2e-2: only the plate and the equipment bay are verified for a native lock; every other
+            # combination stays denied.
             raise _unavailable('out_of_scope')
         if ir.capability.id == 'thermal_bar':
             ctx.claim_scope = 'thermal_benchmark'
@@ -576,14 +586,19 @@ class DeliveredVerifier:
         from engineering.equipment_bay import KERNEL_REVISION
         from .bay_bridge import check_plan_record, content_from_program
         from .hashing import execution_lock_v0_2_sha256, semantic_sha256
-        from .planning import generator_candidates
+        from .kernel import plan_for
+        from .planning import _spans, generator_candidates
 
         content = content_from_program(ir)
+        native = revision.lock.backend_lock.backend == 'mirum-native'
+        expected_version = _native_bay_adapter_version() if native else KERNEL_REVISION
         if (content.brief_sha256 != revision.brief_sha256
                 or content.fixed_requirements_sha256 != revision.fixed_requirements_sha256
                 or semantic_sha256(ir) != revision.semantic_sha256
                 or execution_lock_v0_2_sha256(revision.lock) != revision.lock_sha256
-                or revision.lock.backend_lock.adapter_version != KERNEL_REVISION):
+                or revision.lock.backend_lock.adapter_version != expected_version
+                or (native and not _native_versions_match_pin(revision.lock.backend_lock.native_versions))
+                or ir.execution.backend != revision.lock.backend_lock.backend):
             raise _unavailable('lock_mismatch')
         run = self._read_run(revision)
         candidate, = generator_candidates(content)
@@ -601,7 +616,11 @@ class DeliveredVerifier:
         adapter = self.adapter_factory('occt', capability='equipment_bay')
         if getattr(adapter, 'mode', None) != 'native':
             raise _unavailable('mock_backend')
-        plan = _plans(ir, (candidate,))[0]
+        # The measurement is always the OCCT bay worker reading the delivered STEP, also for a native lock: the
+        # native kernel never verifies its own output. The plan is therefore always the OCCT plan (for an OCCT lock
+        # it equals the plan _plans builds from the IR).
+        plan = plan_for(ir.capability.id, ir.capability.version, 'occt', candidate, tuple(ir.execution.exports),
+                        _spans(ir))
         async with self._semaphore:
             outcome = await adapter.measure_bay(blobs[STEP], plan)
         report = outcome['report']
