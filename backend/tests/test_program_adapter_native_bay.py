@@ -202,6 +202,18 @@ def test_cancellation_stops_the_build(tmp_path, fake_occt):
 def test_mock_adapter_cannot_build_or_complete():
     adapter = adapter_for(NATIVE, mode='mock')
     assert adapter.mode == 'mock' and run(adapter.probe()).reasons == ('mock_backend',)
+    # Security review of PR #160, LOW 2: the mock must never complete a native bay build.
+    built = run(adapter.build(plan_of(), ctx()))
+    assert built.result.outcome != 'completed' and built.artifacts == ()
+
+
+def test_measure_bay_refuses_a_plan_the_adapter_does_not_support(tmp_path, fake_occt):
+    # Security review of PR #160, LOW 1: the supports() guard in measure_bay had no test.
+    from engineering.service import EngineeringUnavailable
+    binary, pin = make_fake_bay(tmp_path / 'b')
+    with pytest.raises(EngineeringUnavailable):
+        run(bay_adapter(binary, pin).measure_bay(b'ISO-10303-21;', plan_of(backend='occt')))
+    assert fake_occt.calls == []
 
 
 def test_the_bay_adapter_refuses_the_plate_and_other_capabilities(tmp_path, fake_occt):
@@ -411,6 +423,18 @@ def test_an_envelope_difference_over_1e_6_mm_is_rejected_and_under_it_accepted(t
     binary, pin = make_fake_bay(tmp_path / 'c', dict(native=native_block(envelope=(480.0 + 5e-8, 250.0))))
     built = run(bay_adapter(binary, pin).build(plan_of(), ctx()))
     assert built.result.domain_outcome == 'accepted'
+
+
+@pytest.mark.parametrize('bad', [math.nan, math.inf, -math.inf])
+def test_a_non_finite_occt_envelope_is_a_disagreement(tmp_path, fake_occt, bad):
+    # Security review of PR #160, LOW 1: abs(nan - x) > tol is False, so a NaN OCCT envelope must never
+    # compare as agreeing. The OCCT evidence check refuses it first (evidence_invalid); the finite guard in
+    # _disagreements is defence in depth behind it. Either way nothing is accepted or published.
+    fake_occt.kwargs = dict(envelope=(bad, 250.0))
+    binary, pin = make_fake_bay(tmp_path / 'b')
+    built = run(bay_adapter(binary, pin).build(plan_of(), ctx()))
+    assert built.result.outcome == 'unavailable' and built.result.reasons == ('evidence_invalid',)
+    assert built.result.domain_outcome is None and built.artifacts == () and built.result.artifacts == ()
 
 
 def test_an_offset_difference_over_1e_6_mm_is_rejected_and_under_it_accepted(tmp_path, fake_occt):
