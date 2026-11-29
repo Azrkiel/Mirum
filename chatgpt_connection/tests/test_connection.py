@@ -39,6 +39,7 @@ class FakeProvider:
         self.key = key
         self.signing_key = key
         self.grant = SCOPES
+        self.issue_bearer = True
         self.claims = {}
         self.calls = []
         self.auth = {}
@@ -60,11 +61,13 @@ class FakeProvider:
             }
             claims = {"iss": ISSUER, "aud": CLIENT, "sub": "fixture-user",
                       "exp": int(time.time() + 600), "nonce": self.auth["nonce"][0], **self.claims}
-            return httpx.Response(200, json={
+            tokens = {
                 "id_token": jwt.encode(claims, self.signing_key, algorithm="RS256", headers={"kid": "fixture"}),
-                "access_token": ACCESS, "refresh_token": REFRESH, "expires_in": 600,
-                "token_type": "Bearer", "scope": self.grant,
-            })
+                "scope": self.grant,
+            }
+            if self.issue_bearer:
+                tokens.update(access_token=ACCESS, refresh_token=REFRESH, expires_in=600, token_type="Bearer")
+            return httpx.Response(200, json=tokens)
         if url == JWKS_URL:
             return httpx.Response(200, json={"keys": [{
                 **json.loads(RSAAlgorithm.to_jwk(self.key.public_key())), "kid": "fixture",
@@ -165,6 +168,7 @@ def test_completed_description_and_protected_storage(stack):
 def test_identity_only_requires_explicit_reconsent(stack):
     provider, _, api, browser = stack
     provider.grant = "openid profile email"
+    provider.issue_bearer = False
     headers = connect(stack)
     # Only the token exchange grant counts, even if the callback advertises full scope.
     assert api.get("/status", headers=headers).json()["status"] == "plan_disabled"
@@ -176,6 +180,7 @@ def test_identity_only_requires_explicit_reconsent(stack):
     assert provider.auth["prompt"] == ["consent"]
     assert "agent_name_hint" not in provider.auth and "id_token_hint" not in provider.auth
     provider.grant = SCOPES
+    provider.issue_bearer = True
     callback(browser, provider.auth, code=CODE)
     assert api.get("/status", headers=headers).json()["status"] == "connected"
 
@@ -243,6 +248,7 @@ def test_invalid_signature(stack):
     (sse("response.failed", response={"error": {"code": "subscription_sharing_usage_limit_exceeded"}}),
      "usage_limit"),
     ("", "stream_incomplete"),
+    (sse("response.completed", response={"status": "completed"}).rstrip(), "stream_incomplete"),
     (sse("response.incomplete", response={"status": "incomplete"}), "stream_incomplete"),
     (sse("response.failed", response={"error": {"code": "server_error"}}), "stream_failed"),
 ])
