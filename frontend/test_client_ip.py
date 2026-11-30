@@ -79,7 +79,8 @@ def test_auth_headers_include_client_ip():
     class St:
         session_state = {}
 
-    ns = {'st': St, 'client_ip_headers': lambda: {'X-Mirum-Client-IP': '203.0.113.7'}}
+    ns = {'st': St, 'client_ip_headers': lambda: {'X-Mirum-Client-IP': '203.0.113.7'},
+          'LOCAL_ACCESS_TOKEN': ''}
     exec(compile(ast.Module(body=[node], type_ignores=[]), str(APP), 'exec'), ns)
     assert ns['_auth_headers']() == {'X-Mirum-Client-IP': '203.0.113.7'}
     St.session_state['access_token'] = 't'
