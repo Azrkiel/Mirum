@@ -23,10 +23,11 @@ BACKEND_URL = os.environ.get("BACKEND_URL", "http://backend:8000")
 # Public deployments set MIRUM_ACCESS_GATE=1 and the backend MIRUM_ACCESS_TOKEN.
 # The visitor types the token; it is never baked into this public frontend.
 ACCESS_GATE = os.environ.get("MIRUM_ACCESS_GATE", "") == "1"
+LOCAL_ACCESS_TOKEN = "" if ACCESS_GATE else os.environ.get("MIRUM_LOCAL_ACCESS_TOKEN", "")
 
 
 def _auth_headers() -> dict:
-    token = st.session_state.get("access_token", "")
+    token = st.session_state.get("access_token", "") or LOCAL_ACCESS_TOKEN
     headers = {"X-Mirum-Access-Token": token} if token else {}
     headers.update(client_ip_headers())  # visitor address, for per-visitor rate limits
     return headers
@@ -1010,6 +1011,12 @@ if ACCESS_GATE and not st.session_state.get("access_token"):
             st.rerun()
         st.error("Invalid access token, or the backend is still starting. Try again in a moment.")
     st.stop()
+
+# ── Optional ChatGPT connection ─────────────────────────────
+if chatgpt_url := os.environ.get("MIRUM_CHATGPT_URL"):
+    from chatgpt_ui import render_chatgpt_connection
+
+    render_chatgpt_connection(chatgpt_url, _auth_headers)
 
 # ── Workspace ───────────────────────────────────────────────
 # U7b: a `route` event queues the target tab; apply it before the radio renders.

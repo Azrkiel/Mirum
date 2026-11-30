@@ -42,6 +42,22 @@ jobs:
           pip install --require-hashes --only-binary=:all: -r picogk-builder/requirements-test.txt
           python -m pytest -q --tb=short -p no:cacheprovider backend/tests/test_picogk_dockerfiles.py backend/tests/test_b13_step12_workflow.py backend/tests/test_e05_live_workflow.py backend/tests/test_f09_live_workflow.py backend/tests/test_run_release_md.py
 
+  chatgpt-stage-1:
+    name: ChatGPT Stage 1 offline
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Install test dependencies
+        run: |
+          python -m pip install --require-hashes --no-deps -r frontend/requirements.lock
+          python -m pip install -r chatgpt_connection/requirements.in pytest==8.3.3 pytest-asyncio==0.24.0
+          python -m pip check
+      - name: Test the gated connection and Streamlit panel
+        run: python -m pytest -q chatgpt_connection/tests frontend/test_access_gate.py
+
   airfoil-unit-tests:
     name: Airfoil unit tests (Group A + Group B via mock_xfoil)
     runs-on: ubuntu-latest
