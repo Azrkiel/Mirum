@@ -16,7 +16,8 @@ COPY requirements-linux.lock /tmp/requirements-linux.lock
 RUN python -m pip install --no-cache-dir -r /tmp/requirements-linux.lock
 # Mirum-specific PDF and headless rendering dependencies are not in that lock.
 COPY requirements-mirum-verification.lock /tmp/mirum-verification.lock
-RUN python -m pip install --no-cache-dir -r /tmp/mirum-verification.lock \
+COPY chatgpt_connection/requirements.in /tmp/chatgpt-connection-requirements.in
+RUN python -m pip install --no-cache-dir -r /tmp/mirum-verification.lock -r /tmp/chatgpt-connection-requirements.in \
     && python -m pip check
 # Both wedge forms reuse the offline STEP-derived mesh viewer.
 COPY requirements-dragster-ui.txt /tmp/requirements-dragster-ui.txt
