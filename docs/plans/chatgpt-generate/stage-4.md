@@ -7,7 +7,8 @@ Base commit `acb82157afb38ccec85b655f16a5943e3eb83921` is the merge of #164. The
 | API selection and stored-plan approval | Integration | Complete | Deterministic routing precedes model dispatch. Preview stores the validated manifest and extracted requirements. Approval resolves the session-bound snapshot before opening the generation stream. Account switches retire the previous ChatGPT handle. |
 | Browser selection, clarification, and approval wiring | Browser implementation | Complete | 286 frontend tests passed. Fixtures traced no-question, Skip, Continue, approval, disconnected Gemini choice, checked routing, and connection changes. |
 | API fixture and regression coverage | API fixtures | Complete | 13 Stage 4 API tests passed with both Gemini keys unset. Native approval checked the manifest, selected model through repair, one planner call, and matching STEP and GLB hashes. |
-| Docker browser fixture and acceptance evidence | Browser fixture | Complete | Chromium approved two-part plans after both Skip and Continue on a local Docker fixture stack. Both runs used one planner call, repaired on the chosen model, and downloaded matching STEP and GLB. |
+| Docker browser fixture and acceptance evidence | Browser fixture | Complete | Skip and Continue passed on `fixture-alternate` with one planner call and one repair each, zero Google calls, and matching viewer and download artifacts. |
+| Live account acceptance | Live browser checks | Complete | The GPT-6.2-Sol baseline and GPT-6.2-Astra High each passed with one planner call, zero repairs, a verified FASTENED joint, and matching viewer and download artifacts. |
 | Read-only approval and security audit | Review | Complete | Independent rerun passed all 13 Stage 4 API tests. The audit found a cross-account handle reuse path. The service now retires the previous handle, and five targeted connection tests passed. |
 
 ## API behavior
@@ -16,7 +17,13 @@ The free-form endpoints accept `provider: "chatgpt"` and the selected account `m
 
 `/plan` returns the existing preview fields and a random `plan_id`. The single API process retains the validated snapshot for up to 10 minutes. To approve a plan, send that ID to `/generate` with the same prompt and selection. API clients using Gemini can retain the HttpOnly session cookie issued by `/plan`. Streamlit uses a separate server-side session binding for Gemini. Unusable IDs return HTTP 409 before model dispatch or CAD execution. With no plan ID, `/generate` extracts requirements and invokes the planner once.
 
-Live account check pending. The fixture uses synthetic account consent and provider responses with native CAD and artifact acceptance.
+## Live account acceptance
+
+The GPT-6.2-Sol baseline and GPT-6.2-Astra with High requested each passed with one planner call across preview and approval and zero repairs. The FASTENED joint between the mounting plate and square spacer verified in both runs. Babylon rendered the downloaded GLB byte for byte, and each downloaded STEP and GLB matched its acceptance certificate.
+
+Independent native STEP reopening verified two solids, an 80 × 50 × 10 mm envelope, and four Ø6 mm through-holes at all combinations of X ±30 mm and Y ±15 mm. Each hole spans the plate from Z −3 to +3 mm.
+
+Artifact hashes and exact commands are in the [Windows fixture, 102 regressions, and Sol baseline evidence](https://github.com/Azrkiel/Mirum/pull/165#issuecomment-7288058880) and the [Astra High comparison](https://github.com/Azrkiel/Mirum/pull/165#issuecomment-7288854242).
 
 ## Regression commands
 
@@ -74,7 +81,11 @@ env -u GEMINI_API_KEY_HEAVY -u GEMINI_API_KEY_PRO OPENBLAS_NUM_THREADS=1 OMP_NUM
 /workspace/scratch/stage4/.venv/bin/python -m pytest -q e2e/test_image_pins.py -k babylon_is_local
 ```
 
-## Docker browser fixture
+The Windows follow-up passed 102 regressions in network-isolated Linux Docker, covering the Stage 4 API, Stage 3 generation, routing, connection, access gate, and native acceptance. [Results and exact commands](https://github.com/Azrkiel/Mirum/pull/165#issuecomment-7288058880).
+
+## Synthetic Docker browser fixture
+
+The fixture uses synthetic account consent and provider responses with native CAD and artifact acceptance. On Windows, both Skip and Continue passed after the smoke runner began sending a POSIX path to Linux `cat`. Each used `fixture-alternate` with one planner call and one repair. Both Gemini keys were unset, the guarded Google clients received zero calls, Babylon rendered the downloaded GLB byte for byte, and both downloads matched their acceptance certificates. Independent native STEP reopening confirmed two solids, an 80 × 50 × 10 mm envelope, and four Ø6 mm through-holes at X ±30 mm and Y ±15 mm. The [Windows acceptance comment](https://github.com/Azrkiel/Mirum/pull/165#issuecomment-7288058880) records the fixture hashes and exact commands.
 
 [Reproduction instructions](../../../e2e/chatgpt_stage4/README.md) use the checked-in fixture stack. The standard pinned backend and frontend builds failed at dependency TLS verification in this environment. Retrying with the environment CA passed TLS and then ran out of disk space. The connection image built on that retry. The passing smoke used a Debian trixie-slim override with read-only mounts for the prepared Python dependencies and viewer assets. The backend, connection service, and Streamlit each ran in Docker. Chromium ran locally against loopback.
 
@@ -108,7 +119,9 @@ Both fixture runs had one clarification, one requirements extraction, one plan, 
 
 The smoke exposed a viewer issue in Streamlit 1.39. Its general static route served the vendored Babylon scripts as `text/plain` with `nosniff`, so Chromium refused to execute them. The viewer now uses Streamlit's component asset handler for the same local files. The browser fixture checks that the viewer loads the mesh and that the GLB embedded in its iframe matches the downloaded GLB byte for byte.
 
-| Clarification | Accepted run | STEP SHA-256 | GLB SHA-256 |
+The cloud fixture's screenshots, downloads, and measurements are preserved in the [Stage 4 evidence branch](https://github.com/Azrkiel/Mirum/tree/codex/chatgpt-stage-4-evidence/docs/plans/chatgpt-generate/evidence/stage-4).
+
+| Cloud fixture path | Accepted run | STEP SHA-256 | GLB SHA-256 |
 | --- | --- | --- | --- |
 | Skip with viewer validation | `c6dab222dc214df1bd2e067ef926e6ac` | `93a52b690a4158cd154f0bf4a4747232d2c4dfaa84e9060e75b1d7d12787a74f` | `ba5d011cd410dc6450f926eae53451e8887a69c82d439560e26b1c6fe35713c2` |
 | Continue | `7fad1659983646acaa6f06a88c2729f9` | `1513d5992e0dd698663938223a3e03a90444fc05cf3ac7165d3633679906ee18` | `4f38c243446b64bae4240a520a629ac2938bed1372eaed8330375bafae3b225b` |
