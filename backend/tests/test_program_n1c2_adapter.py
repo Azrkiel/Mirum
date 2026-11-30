@@ -168,14 +168,14 @@ def run(coro):
 # ------------------------------------------------------------------ pin and description
 
 def test_pin_values_and_sha_file_agree():
-    assert PIN.sha256 == BINARY_SHA256 == '39f640fd786825f9e2af3e66ae7816b8f844863e0bce2c706de900be06e01b75'
-    assert PIN.commit == KERNEL_COMMIT == '337706fdd4412b589c3fbd43fc26272f5c156305'
+    assert PIN.sha256 == BINARY_SHA256 == '49af18e26c87f61c5a405d0e03c0ad3032b62a88bf5f84bd15e04b3a91097cde'
+    assert PIN.commit == KERNEL_COMMIT == '20c32ccbf0f74fa3f156b54e2e84bdeef422cdd9'
     assert PIN.version == '0.2.0' and PIN.protocol == 'mirum_native_v2'
     assert BINARY_PATH == '/opt/mirum-native/bin/mirum-native'
     sha_file = REPO / 'native-kernel' / 'mirum-native.sha256'
     assert sha_file.read_text() == f'{BINARY_SHA256}  {BINARY_PATH}\n'  # Dockerfile.verify copies native-kernel/
     from engineering.program.adapters import native_pin
-    assert native_pin.IMAGE.endswith('@sha256:9fb406aa01a32258085de2b7a6ddb7578e4cf6230d5152ae0b4a407be5bb8dce')
+    assert native_pin.IMAGE.endswith('@sha256:953bdfc133f2ed74ddb82408759a77f845629cef94072c8206273ecd9e57c5e8')
 
 
 def test_adapter_for_native_returns_the_real_adapter_with_no_override_surface():

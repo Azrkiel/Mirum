@@ -49,7 +49,7 @@ COPY native-kernel/ /workspace/native-kernel/
 # N1c-3b: the pinned mirum-native kernel (FROM scratch GHCR image, by digest). Gate image only; release images
 # stay unchanged until promotion. The hash is checked against the committed file, and the binary stays root-owned
 # and not group/world-writable so NativePlateAdapter's probe trust checks pass for the test user.
-COPY --from=ghcr.io/azrkiel/mirum-native@sha256:9fb406aa01a32258085de2b7a6ddb7578e4cf6230d5152ae0b4a407be5bb8dce /opt/mirum-native/bin/mirum-native /opt/mirum-native/bin/mirum-native
+COPY --from=ghcr.io/azrkiel/mirum-native@sha256:953bdfc133f2ed74ddb82408759a77f845629cef94072c8206273ecd9e57c5e8 /opt/mirum-native/bin/mirum-native /opt/mirum-native/bin/mirum-native
 RUN sha256sum -c /workspace/native-kernel/mirum-native.sha256     && chown root:root /opt /opt/mirum-native /opt/mirum-native/bin /opt/mirum-native/bin/mirum-native     && chmod 0755 /opt/mirum-native /opt/mirum-native/bin /opt/mirum-native/bin/mirum-native
 COPY data_pipeline/ /workspace/data_pipeline/
 COPY scripts/ /workspace/scripts/
