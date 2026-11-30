@@ -1,0 +1,53 @@
+# Opt in on localhost: docker compose -f compose.release.yml -f compose.chatgpt.yml up -d --build --wait
+services:
+  frontend:
+    environment:
+      MIRUM_CHATGPT_URL: http://chatgpt:8765
+      NO_PROXY: backend,chatgpt,localhost,127.0.0.1
+      no_proxy: backend,chatgpt,localhost,127.0.0.1
+    networks:
+      - default
+      - chatgpt_private
+    depends_on:
+      chatgpt:
+        condition: service_healthy
+
+  chatgpt:
+    build:
+      context: .
+      dockerfile: chatgpt_connection/Dockerfile
+    environment:
+      MIRUM_ACCESS_TOKEN: ${MIRUM_ACCESS_TOKEN:?required}
+      MIRUM_CHATGPT_CALLBACK_PORT: ${MIRUM_CHATGPT_CALLBACK_PORT:-1455}
+    networks:
+      - chatgpt_private
+      - chatgpt_egress
+    ports:
+      - "127.0.0.1:${MIRUM_CHATGPT_CALLBACK_PORT:-1455}:1455"
+    volumes:
+      - mirum_chatgpt:/var/lib/mirum-chatgpt
+    read_only: true
+    init: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import os, urllib.request as u;
+          u.urlopen(u.Request('http://127.0.0.1:8765/health',
+          headers={'X-Mirum-Access-Token': os.environ['MIRUM_ACCESS_TOKEN']}), timeout=4)
+      interval: 5s
+      timeout: 5s
+      retries: 6
+
+networks:
+  chatgpt_private:
+    internal: true
+  chatgpt_egress:
+
+volumes:
+  mirum_chatgpt:
