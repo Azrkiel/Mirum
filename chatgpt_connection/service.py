@@ -13,7 +13,9 @@ import time
 import uuid
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, replace
+from functools import partial
 from pathlib import Path
+from typing import Callable, TypeVar
 
 from .provider import (
     ISSUER, PLAN_SCOPE, REFRESH_WINDOW, REGISTRATION_CLIENT, ConnectionError, Credentials, OpenAIProvider, authorize_url,
@@ -21,6 +23,7 @@ from .provider import (
 
 SIGN_IN_TTL = 600
 SESSION_TTL = 8 * 3600
+Reply = TypeVar("Reply")
 
 
 class CredentialStore:
@@ -401,19 +404,34 @@ class ChatGPTConnection:
             if not session.inference_lock.acquire(blocking=False):
                 raise ConnectionError("inference_in_progress")
         try:
-            with self.store.serialize(key):
-                credentials = self._authorized(session, key)
-                with self.lock:
-                    if model not in session.models:
-                        raise ConnectionError("model_unavailable")
-            try:
-                part = self.provider.describe(credentials.access_token, model)
-            except ConnectionError as exc:
-                self._record_access_error(key, credentials, exc)
-                raise
-            with self.lock:
-                if session.registration != key or session.pending or session.disconnecting:
-                    raise ConnectionError("sign_in_required")
-            return part
+            return self._infer(session, key, model, self.provider.describe)
         finally:
             session.inference_lock.release()
+
+    def complete(self, handle: str | None, model: str, *, prompt: str, instructions: str) -> str:
+        with self.lock:
+            session, key = self._bound(handle)
+        # Serialize authorization/refresh, then allow independent part streams
+        # to run concurrently. Describe keeps its separate single-click guard.
+        return self._infer(
+            session, key, model,
+            partial(self.provider.complete, prompt=prompt, instructions=instructions),
+        )
+
+    def _infer(
+        self, session: Session, key: str, model: str, call: Callable[[str, str], Reply],
+    ) -> Reply:
+        with self.store.serialize(key):
+            credentials = self._authorized(session, key)
+            with self.lock:
+                if model not in session.models:
+                    raise ConnectionError("model_unavailable")
+        try:
+            reply = call(credentials.access_token, model)
+        except ConnectionError as exc:
+            self._record_access_error(key, credentials, exc)
+            raise
+        with self.lock:
+            if session.registration != key or session.pending or session.disconnecting:
+                raise ConnectionError("sign_in_required")
+        return reply

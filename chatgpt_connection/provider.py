@@ -1,10 +1,11 @@
-"""OpenAI OAuth, model catalog, and streamed Responses API for Stage 1."""
+"""OpenAI OAuth, model catalog, and streamed Responses API."""
 
 import json
 import math
 import re
 import time
 from dataclasses import dataclass, replace
+from typing import Callable
 from urllib.parse import urlencode
 
 import httpx
@@ -33,7 +34,8 @@ INSTRUCTIONS = (
 )
 DIMENSIONS = {"length_mm": 80, "width_mm": 50, "thickness_mm": 6, "hole_diameter_mm": 6}
 CENTERS = {(-30, -15), (-30, 15), (30, -15), (30, 15)}
-MAX_TEXT = 16_384
+MAX_DESCRIPTION_TEXT = 16_384
+MAX_GENERATION_TEXT = 131_072
 
 
 class ConnectionError(Exception):
@@ -280,14 +282,30 @@ class OpenAIProvider:
             raise ConnectionError("provider_error") from None
 
     def describe(self, access_token: str, model: str) -> dict:
+        return self._complete(
+            access_token, model, TEST_PROMPT, INSTRUCTIONS,
+            max_text=MAX_DESCRIPTION_TEXT, invalid_output="invalid_description",
+            validate=validate_description,
+        )
+
+    def complete(self, access_token: str, model: str, *, prompt: str, instructions: str) -> str:
+        return self._complete(
+            access_token, model, prompt, instructions,
+            max_text=MAX_GENERATION_TEXT, invalid_output="invalid_output",
+        )
+
+    def _complete(
+        self, access_token: str, model: str, prompt: str, instructions: str,
+        *, max_text: int, invalid_output: str, validate: Callable[[str], dict] | None = None,
+    ):
         deadline = time.monotonic() + 105
         headers = {**_bearer(access_token), "Accept": "text/event-stream"}
         response = None
         try:
             with self.http.stream("POST", f"{RESOURCE}/responses", headers=headers, json={
                 "model": model,
-                "input": [{"role": "user", "content": TEST_PROMPT}],
-                "instructions": INSTRUCTIONS,
+                "input": [{"role": "user", "content": prompt}],
+                "instructions": instructions,
                 "store": False,
                 "stream": True,
             }) as response:
@@ -303,7 +321,10 @@ class OpenAIProvider:
                         if code:
                             raise _provider_failure(response, code, default="stream_format")
                     raise ConnectionError("stream_format")
-                return _read_description(response, deadline)
+                text = _read_completed_text(
+                    response, deadline, max_text, invalid_output, require_status=validate is None,
+                )
+                return validate(text) if validate else text
         except httpx.TimeoutException:
             raise _stream_error("stream_timeout", response) from None
         except httpx.HTTPError:
@@ -354,9 +375,13 @@ def _events(response: httpx.Response, deadline: float):
         raise ConnectionError("stream_format")
 
 
-def _read_description(response: httpx.Response, deadline: float) -> dict:
+def _read_completed_text(
+    response: httpx.Response, deadline: float, max_text: int, invalid_output: str,
+    *, require_status: bool,
+) -> str:
     chunks = []
     size = 0
+    refused = False
     for event_name, data in _events(response, deadline):
         if data == "[DONE]":
             break
@@ -368,17 +393,32 @@ def _read_description(response: httpx.Response, deadline: float) -> dict:
                 if not isinstance(delta, str):
                     raise ValueError("Invalid delta")
                 size += len(delta)
-                if size > MAX_TEXT:
-                    raise ConnectionError("invalid_description")
+                if size > max_text:
+                    raise ConnectionError(invalid_output)
                 chunks.append(delta)
+            elif kind in ("response.refusal.delta", "response.refusal.done"):
+                refused = True
             elif kind == "response.completed":
                 terminal = _object(event.get("response", {}))
-                if terminal.get("status") not in (None, "completed"):
+                status = terminal.get("status")
+                # The original Describe flow also accepts status-less completions.
+                if status != "completed" and (require_status or status is not None):
                     raise ConnectionError("stream_incomplete")
-                text = "".join(chunks) if chunks else _completed_text(terminal)
-                return validate_description(text)
+                if refused:
+                    raise ConnectionError("response_refused")
+                # The final message, when present, is authoritative. A stream
+                # may also supply a completed event with only accumulated deltas.
+                text = _completed_text(terminal) if "output" in terminal else "".join(chunks)
+                if not text.strip() or len(text) > max_text:
+                    raise ConnectionError(invalid_output)
+                return text
             elif kind == "response.incomplete":
-                raise ConnectionError("stream_incomplete")
+                terminal = _object(event.get("response", {}))
+                details = terminal.get("incomplete_details") or {}
+                raise _provider_failure(
+                    response, _error_code(terminal) or _object(details).get("reason"),
+                    default="stream_incomplete",
+                )
             elif kind in ("error", "response.failed"):
                 raise _provider_failure(
                     response, _error_code(event.get("response", event)), default="stream_failed",
@@ -390,13 +430,17 @@ def _read_description(response: httpx.Response, deadline: float) -> dict:
 
 def _completed_text(terminal: dict) -> str:
     # A completed response can carry its text in the final output even without deltas.
-    return "".join(
-        content["text"]
-        for item in terminal.get("output", [])
-        if _object(item).get("type") == "message" and item.get("role") == "assistant"
-        for content in item.get("content", [])
-        if _object(content).get("type") == "output_text"
-    )
+    chunks = []
+    for item in terminal.get("output", []):
+        if _object(item).get("type") != "message" or item.get("role") != "assistant":
+            continue
+        for content in item.get("content", []):
+            content_type = _object(content).get("type")
+            if content_type == "refusal":
+                raise ConnectionError("response_refused")
+            if content_type == "output_text":
+                chunks.append(content["text"])
+    return "".join(chunks)
 
 
 def _unique_keys(pairs) -> dict:
