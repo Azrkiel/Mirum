@@ -65,6 +65,15 @@ env -u GEMINI_API_KEY_HEAVY -u GEMINI_API_KEY_PRO OPENBLAS_NUM_THREADS=1 OMP_NUM
   frontend/test_access_gate.py
 ```
 
+The full frontend suite passed a second time after the viewer asset fix. The existing local Babylon asset test also passed.
+
+```bash
+env -u GEMINI_API_KEY_HEAVY -u GEMINI_API_KEY_PRO OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
+  /workspace/scratch/stage4/.venv/bin/python -m pytest -q --tb=short \
+  --basetemp=/workspace/scratch/stage4/frontend-viewer-pytest frontend
+/workspace/scratch/stage4/.venv/bin/python -m pytest -q e2e/test_image_pins.py -k babylon_is_local
+```
+
 ## Docker browser fixture
 
 [Reproduction instructions](../../../e2e/chatgpt_stage4/README.md) use the checked-in fixture stack. The standard pinned backend and frontend builds failed at dependency TLS verification in this environment. Retrying with the environment CA passed TLS and then ran out of disk space. The connection image built on that retry. The passing smoke used a Debian trixie-slim override with read-only mounts for the prepared Python dependencies and viewer assets. The backend, connection service, and Streamlit each ran in Docker. Chromium ran locally against loopback.
@@ -86,7 +95,7 @@ env -u GEMINI_API_KEY_HEAVY -u GEMINI_API_KEY_PRO \
   docker compose -f e2e/chatgpt_stage4/compose.yml -f "$MIRUM_FIXTURE_COMPOSE_OVERRIDE" up -d --wait
 env -u GEMINI_API_KEY_HEAVY -u GEMINI_API_KEY_PRO \
   /workspace/scratch/stage4/.venv/bin/python e2e/chatgpt_stage4/smoke.py \
-  /workspace/scratch/stage4/browser-skip --clarification skip
+  /workspace/scratch/stage4/browser-skip-verified --clarification skip
 docker compose -f e2e/chatgpt_stage4/compose.yml -f "$MIRUM_FIXTURE_COMPOSE_OVERRIDE" down
 env -u GEMINI_API_KEY_HEAVY -u GEMINI_API_KEY_PRO \
   docker compose -f e2e/chatgpt_stage4/compose.yml -f "$MIRUM_FIXTURE_COMPOSE_OVERRIDE" up -d --wait
@@ -97,7 +106,9 @@ env -u GEMINI_API_KEY_HEAVY -u GEMINI_API_KEY_PRO \
 
 Both fixture runs had one clarification, one requirements extraction, one plan, two classifications, two first build attempts, and one repair. Every call used `fixture-alternate`. Both Gemini keys were absent and the guarded Google SDKs received zero calls. The preview and delivered manifest agreed, the FASTENED joint passed, and independently reopened STEP files had two solids, an 80 × 50 × 10 mm envelope, and four Ø6 mm holes at X ±30 mm and Y ±15 mm. Downloaded file hashes matched each run's acceptance certificate.
 
+The smoke exposed a viewer issue in Streamlit 1.39. Its general static route served the vendored Babylon scripts as `text/plain` with `nosniff`, so Chromium refused to execute them. The viewer now uses Streamlit's component asset handler for the same local files. The browser fixture checks that the viewer loads the mesh and that the GLB embedded in its iframe matches the downloaded GLB byte for byte.
+
 | Clarification | Accepted run | STEP SHA-256 | GLB SHA-256 |
 | --- | --- | --- | --- |
-| Skip | `291fe909ddd6427297b4a2e1a9ce8510` | `43afe72d54885bad3649ce9c3c515cf467090b9fbabe8c451703092cf375e31a` | `c1dfcbefc33323fa55524f196612ba80ff1fb0353999a06b14684f01cc1f301b` |
+| Skip with viewer validation | `c6dab222dc214df1bd2e067ef926e6ac` | `93a52b690a4158cd154f0bf4a4747232d2c4dfaa84e9060e75b1d7d12787a74f` | `ba5d011cd410dc6450f926eae53451e8887a69c82d439560e26b1c6fe35713c2` |
 | Continue | `7fad1659983646acaa6f06a88c2729f9` | `1513d5992e0dd698663938223a3e03a90444fc05cf3ac7165d3633679906ee18` | `4f38c243446b64bae4240a520a629ac2938bed1372eaed8330375bafae3b225b` |

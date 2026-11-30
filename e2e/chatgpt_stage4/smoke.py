@@ -1,9 +1,11 @@
 """Drive the fixture stack with Chromium and verify downloaded CAD artifacts."""
 
 import argparse
+import base64
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 from collections import Counter
@@ -99,12 +101,17 @@ def browser_flow(directory, clarify):
             approve.click()
             download_step = page.get_by_role("button", name="Download STEP", exact=True)
             expect(download_step).to_be_visible(timeout=120_000)
-            viewer = page.frame_locator('iframe[srcdoc*="renderCanvas"]')
-            expect(viewer.locator("#renderCanvas")).to_be_visible()
+            viewer = page.locator('iframe[srcdoc*="renderCanvas"]')
+            expect(viewer.content_frame.locator("#renderCanvas")).to_be_visible()
+            source = viewer.get_attribute("srcdoc")
+            embedded_glb = re.search(r'const b64 = "([A-Za-z0-9+/=]+)";', source)
+            assert embedded_glb, "The viewer did not receive GLB bytes"
             frame = next(frame for frame in page.frames if frame.locator("#renderCanvas").count())
             frame.wait_for_function("""
-                () => window.BABYLON?.EngineStore.Instances.some(engine => engine.scenes.some(scene =>
-                    scene.meshes.some(mesh => mesh.name !== "ground" && mesh.getTotalVertices() > 0)))
+                () => !document.getElementById("babylonjsLoadingDiv") &&
+                    window.BABYLON?.EngineStore.Instances.some(engine => engine.scenes.some(scene =>
+                        scene.isReady() && scene.meshes.some(mesh =>
+                            mesh.name !== "ground" && mesh.getTotalVertices() > 0)))
             """, timeout=30_000)
             page.screenshot(path=directory / "result.png", full_page=True)
             download_step.click()
@@ -113,7 +120,9 @@ def browser_flow(directory, clarify):
             step.value.save_as(directory / "assembly.step")
             with page.expect_download() as glb:
                 page.get_by_role("button", name="Download GLB", exact=True).click()
-            glb.value.save_as(directory / "assembly.glb")
+            glb_path = directory / "assembly.glb"
+            glb.value.save_as(glb_path)
+            assert base64.b64decode(embedded_glb.group(1), validate=True) == glb_path.read_bytes()
         except Exception:
             page.screenshot(path=directory / "failure.png", full_page=True)
             raise
