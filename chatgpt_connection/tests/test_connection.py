@@ -293,12 +293,14 @@ def test_exact_part_validation(change):
         validate_description(json.dumps({**PART, **change}))
 
 
-def test_completion_can_supply_text_without_deltas():
+@pytest.mark.parametrize("headers", [{"content-type": "text/event-stream"}, {}],
+                         ids=["event-stream", "missing-content-type"])
+def test_completion_can_supply_text_without_deltas(headers):
     output = [{"type": "message", "role": "assistant",
                "content": [{"type": "output_text", "text": json.dumps(PART)}]}]
     events = sse("response.completed", response={"status": None, "output": output})
     with httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(
-        200, text=events, headers={"content-type": "text/event-stream"},
+        200, content=events.encode(), headers=headers,
     ))) as http:
         assert OpenAIProvider(http).describe(ACCESS, "visible") == PART
 
@@ -308,10 +310,18 @@ def test_completion_can_supply_text_without_deltas():
     ("application/json", '{"error":{"code":"model_not_found"}}', "model_unavailable"),
     ("text/event-stream", "data: invalid\n\n", "stream_format"),
     ("text/event-stream", "", "stream_incomplete"),
+    ("text/plain", sse("response.completed"), "stream_format"),
+    (None, "", "stream_format"),
+    (None, '{"output":[]}', "stream_format"),
+    (None, "<!doctype html>\n" + sse("response.completed"), "stream_format"),
+    (None, sse("response.output_text.delta", delta=json.dumps(PART)), "stream_incomplete"),
 ])
 def test_stream_failure_keeps_redacted_provider_metadata(media_type, body, expected):
+    headers = {"x-request-id": "req_test_stream"}
+    if media_type is not None:
+        headers["content-type"] = media_type
     with httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(
-        200, text=body, headers={"content-type": media_type, "x-request-id": "req_test_stream"},
+        200, content=body.encode(), headers=headers,
     ))) as http, pytest.raises(ConnectionError, match=expected) as result:
         OpenAIProvider(http).describe(ACCESS, "visible")
     assert result.value.status == 200

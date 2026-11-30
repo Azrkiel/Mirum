@@ -223,7 +223,7 @@ class OpenAIProvider:
                     response.read()
                     raise _provider_failure(response, _error_code(_error_body(response)))
                 media_type = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
-                if media_type != "text/event-stream":
+                if "content-type" in response.headers and media_type != "text/event-stream":
                     # Some admission failures have an error object instead of an SSE stream.
                     if media_type == "application/json":
                         response.read()
@@ -254,6 +254,7 @@ def _bearer(token: str) -> dict:
 
 
 def _events(response: httpx.Response, deadline: float):
+    check_stream_prefix = "content-type" not in response.headers
     data = []
     event_name = ""
     size = 0
@@ -265,7 +266,11 @@ def _events(response: httpx.Response, deadline: float):
                 yield event_name, "\n".join(data)
             data, event_name, size = [], "", 0
             continue
-        field, _, value = line.partition(":")
+        field, separator, value = line.partition(":")
+        if check_stream_prefix:
+            if not separator or field not in ("", "event", "data", "id", "retry"):
+                raise ConnectionError("stream_format")
+            check_stream_prefix = False
         if field == "event":
             event_name = value.removeprefix(" ")
         elif field == "data":
@@ -273,6 +278,8 @@ def _events(response: httpx.Response, deadline: float):
             if size > 1_048_576:
                 raise ConnectionError("stream_format")
             data.append(value.removeprefix(" "))
+    if check_stream_prefix:
+        raise ConnectionError("stream_format")
 
 
 def _read_description(response: httpx.Response, deadline: float) -> dict:
