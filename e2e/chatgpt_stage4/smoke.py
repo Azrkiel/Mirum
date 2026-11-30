@@ -37,7 +37,7 @@ def compose(*arguments):
 
 
 def evidence(service):
-    return [json.loads(line) for line in compose(service, "cat", str(EVIDENCE)).splitlines()]
+    return [json.loads(line) for line in compose(service, "cat", EVIDENCE.as_posix()).splitlines()]
 
 
 def sign_in(page):
