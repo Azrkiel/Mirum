@@ -29,7 +29,7 @@ Keep a process boundary between Mirum and the native engine, as the OCCT and Pic
 
 ## Stages and gates
 
-Each stage starts only after the previous gate passes and the result is recorded in [STATUS](STATUS.md). The bounded prototype is N0 + N1. N2 needs a recorded gate pass. N3 and N4 need targets written and approved before they start.
+Each stage starts only after the previous gate passes and the result is recorded in [STATUS](STATUS.md). The bounded prototype is N0 + N1. N2 needs a recorded gate pass. N3 targets are written and approved (2026-11-30); N3 does not start until the owner says so. N4 needs targets written and approved before it starts.
 
 ### N0: topology core (kernel G0)
 
@@ -83,9 +83,42 @@ Gate:
 | Validity | Zero invalid solids emitted silently. Every failure returns a diagnostic witness |
 | Product | The equipment-bay capability builds natively and reproduces all six fixture outcomes, including the four supplier failures at 2 mm |
 
-### N3 and N4 (kernel G3, G4)
+### N3: NURBS, lofts, sweeps and blends (kernel G3)
 
-N3 covers NURBS evaluation, trimmed surfaces, lofts, sweeps and blends. N4 covers feature history, persistent references, selective rebuild, native STEP and optional GPU batching. Write measurable targets for each, in the same form as above, before the stage starts. Record them in STATUS.
+Targets approved by the owner on 2026-11-30. No design pass and no N3 code starts until the owner says so. Rows 4 to 7 come from the G3 acceptance text in the kernel's [docs/kernel.md](https://github.com/Azrkiel/mirum-kernel/blob/main/docs/kernel.md#building-a-native-geometry-kernel). Every other number is an owner-approved proposal.
+
+**In scope:** B-spline and NURBS curve and surface evaluation; trimmed spline faces; ruled and smooth lofts; sweeps along a path; constant-radius blends (tori are the circular case); Booleans of a spline face with a plane and of a spline face with a cylinder.
+
+**Out of scope:** variable-radius blends; G2 continuity; offsets and shells; every other spline Boolean pair, including spline against spline, which returns a typed refusal.
+
+**Stages.** N3 is split into three stages, each with its own frozen corpus and its own gate on the published binary:
+
+- **N3a:** evaluation and trimmed spline faces.
+- **N3b:** lofts, sweeps, and the spline face against plane and cylinder cuts that the product row needs.
+- **N3c:** constant-radius blends.
+
+A stage starts only after the previous stage's gate is recorded in [STATUS](STATUS.md). Corpora are never tuned and are frozen, with their SHA-256 and the OCCT scoring rules, before any run.
+
+| # | Stage | Check | Target |
+|---|---|---|---|
+| 1 | N3a | Evaluation corpus | At least 200 fixed curves and surfaces (degrees 1 to 5, rational and not, repeated knots, closed and periodic, degenerate poles). Set and SHA-256 frozen before the run. Position within 1e-12, and first and second derivatives within 1e-10, of an exact rational oracle written independently. Errors are relative to a control-net scale. The exact definition of that scale, including degenerate nets, is written in the N3a design pass and frozen with the corpus before the run. The reason: a pointwise relative error is undefined where a derivative is zero or a point is at the origin |
+| 2 | N3b, N3c | Construction corpus | At least 120 construction cases in N3b and at least 80 in N3c (together at least 200) of lofts, sweeps and blends, plus the spline face against plane and cylinder cuts in N3b. Cases are tagged singularity, branch change, seam, tiny edge, tangency or near-tolerance edit. Each stage's set, SHA-256 and OCCT rules are frozen before any run |
+| 3 | N3b, N3c | Correctness | Expected values use the raw dimensions of the request, never the N2 snap rule. Relative volume error at most 1e-9 where an analytic value exists (coaxial ruled lofts, revolved sweeps, torus by Pappus), otherwise at most 1e-6 against an independent construction that is not the kernel's quadrature |
+| 4 | N3a trims, N3b cuts, N3c contact curves | Parent-surface distance | Every trim, cut and blend contact curve is within the 1e-6 mm model tolerance of both parent surfaces (dense samples plus a bound), checked outside the kernel |
+| 5 | N3a, N3b, N3c | Topology and validity | Closed loops, correct orientation, valid trims, Euler-Poincare, positive volume. Zero invalid solids emitted silently. Every failure carries a witness |
+| 6 | N3b, N3c | Continuity | G0 or G1 is reported at every loft and blend join. G1 joins are within 1e-6 rad. A G1 request that cannot be met is refused, never silently G0 |
+| 7 | N3a, N3b, N3c | Scale | Each case is repeated at scales 1e-2, 1 and 1e2: same outcome, same relative limits |
+| 8 | N3b, N3c | Failure rate | No higher than OCCT's on the same corpus. A tie passes only if native has 0 wrong results and 0 silently emitted invalid solids. An OCCT volume counts as correct if its default rule or its adaptive rule (eps 1e-12) is within 1e-6, as in the N2 either-rule, which favours OCCT. This is written before any run. The gated score uses raw dimensions. The OCCT default-rule score and the score under the N2 snap rule are reported alongside and are not gated |
+| 9 | N3a, N3b, N3c, where the stage emits STEP | Exchange | Every accepted STEP is reread by OCCT (plain and XDE) and FreeCAD 1.0 as a valid solid, volume within 1e-6 |
+| 10 | N3a, N3b, N3c | Determinism and limits | Work units are the only outcome limiter; same outcome under 8x load. The gate runs on the published (musl) binary: same outcomes and topology as the gnu run, volumes within 1e-12 relative. Byte equality across libms is not required. A miss of the 1e-12 limit is reported to the owner with its cause; the limit is not retuned to pass |
+| 11 | N3b | Product | The `co2_dragster@2.0.0` body for the wedge, teardrop and narrow_waist styles, with the existing validation outcomes: `backend/dragsters/validation_v2.py`; volume against the pure-Python law in `backend/dragsters/profiles.py` (closed form for the wedge); bounds within 0.05 mm for the lofted styles and 0.01 mm for the wedge. The lofted styles are a ruled loft through section stations with a polyline crown, then a pocket and axle bores, so they need cylinder cuts into ruled patches. The wedge is a planar extrusion with the same cuts. The body has no blends, so blends are covered by rows 2 to 8 only |
+| 12 | N3a, N3b, N3c | Measurement (recorded, not gated) | p50/p95 wall time and peak RSS, native versus OCCT, same machine and cases |
+
+Row 3 note: in N2 the raw-dimension score was native 3 failures against OCCT 1 (see the N2 disclosures in STATUS). N3 gates on raw dimensions from the start.
+
+### N4 (kernel G4)
+
+N4 covers feature history, persistent references, selective rebuild, native STEP and optional GPU batching. Write measurable targets for each, in the same form as above, before the stage starts. Record them in STATUS.
 
 ## Promotion to default
 
