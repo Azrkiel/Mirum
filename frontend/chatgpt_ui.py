@@ -8,6 +8,7 @@ SESSION_KEY = "chatgpt_connection"
 MODEL_KEY = "chatgpt_test_model"
 
 MESSAGES = {
+    "revocation_unconfirmed": "Disconnected locally. ChatGPT did not confirm revocation. You can remove Mirum in ChatGPT Settings.",
     "consent_denied": "ChatGPT sign-in or plan consent was declined.",
     "sign_in_expired": "The ChatGPT sign-in attempt expired. Start again.",
     "sign_in_failed": "Mirum could not verify the ChatGPT sign-in. Start again.",
@@ -55,26 +56,46 @@ def render_chatgpt_connection(url, auth_headers) -> None:
             if code == "usage_limit":
                 st.link_button("Manage usage", USAGE_URL)
 
-    def start(label):
-        if st.button(label, key="chatgpt_sign_in"):
-            data, error = call("POST", "/sign-in")
+    def reset():
+        state.clear()
+        st.session_state.pop(MODEL_KEY, None)
+
+    def start(label, *, reconnect=False, registration=None):
+        key = "chatgpt_reconnect" if label == "Reconnect" else "chatgpt_sign_in"
+        if st.button(label, key=key):
+            if reconnect:
+                data, error = call("POST", "/reconnect", json={"registration": registration})
+            else:
+                data, error = call("POST", "/sign-in")
             if error:
                 show_error(error)
             else:
-                state.clear()
+                reset()
                 state.update(data)
-                st.session_state.pop(MODEL_KEY, None)
                 st.rerun()
 
+    def disconnected():
+        st.caption("Disconnected")
+        accounts, error = call("GET", "/registrations")
+        show_error(error)
+        if accounts and accounts["accounts"]:
+            labels = {account["id"]: account["label"] for account in accounts["accounts"]}
+            selected = st.selectbox(
+                "Saved ChatGPT account", options=list(labels), format_func=labels.__getitem__,
+                key="chatgpt_saved_account",
+            )
+            start("Reconnect", reconnect=True, registration=selected)
+        start("Sign in with ChatGPT")
+
     with st.expander("ChatGPT connection", expanded=True):
+        show_error(state.pop("notice", None))
         if not state.get("handle"):
-            start("Sign in with ChatGPT")
+            disconnected()
             return
 
         connection, error = call("GET", "/status")
         if error == "session_expired":
-            state.clear()
-            st.session_state.pop(MODEL_KEY, None)
+            reset()
             st.rerun()
         if error:
             show_error(error)
@@ -91,18 +112,35 @@ def render_chatgpt_connection(url, auth_headers) -> None:
         state.pop("authorization_url", None)
         show_error(connection["error"])
         if status == "disconnected":
-            start("Sign in with ChatGPT")
+            disconnected()
             return
+        if status == "disconnecting":
+            st.info("Disconnecting from ChatGPT…")
+            return
+
+        if connection.get("account"):
+            st.caption(connection["account"])
+        if st.button("Disconnect", key="chatgpt_disconnect"):
+            data, error = call("POST", "/disconnect")
+            if error:
+                show_error(error)
+                return
+            reset()
+            if not data["revoked"]:
+                state["notice"] = "revocation_unconfirmed"
+            st.rerun()
+
         if status == "plan_disabled":
             show_error("plan_disabled")
-            start("Enable plan usage")
+            start("Enable plan usage", reconnect=True)
             return
         if status == "sign_in_required":
             show_error(status)
-            start("Sign in again")
+            start("Reconnect", reconnect=True)
             return
 
-        st.caption(f"Using ChatGPT plan · [Manage usage]({USAGE_URL})")
+        st.caption(f"Connected · Using ChatGPT plan · [Manage usage]({USAGE_URL})")
+        start("Reconnect", reconnect=True)
 
         if "models" not in state or st.button("Refresh models", key="chatgpt_refresh_models"):
             data, state["models_error"] = call("GET", "/models")
@@ -112,7 +150,6 @@ def render_chatgpt_connection(url, auth_headers) -> None:
         show_error(state["models_error"])
         models = state["models"]
         if state["models_error"] in ("sign_in_required", "plan_disabled"):
-            start("Sign in again")
             return
         if not models:
             if not state["models_error"]:
@@ -131,8 +168,6 @@ def render_chatgpt_connection(url, auth_headers) -> None:
             described_model, part, error = state["description"]
             if described_model == model:
                 show_error(error)
-                if error in ("sign_in_required", "plan_disabled"):
-                    start("Sign in again")
                 if part is not None:
                     st.markdown("**Part description**")
                     st.json(part, expanded=True)

@@ -3,6 +3,10 @@ import hashlib
 import json
 import stat
 import time
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from dataclasses import replace
+from threading import Barrier
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
@@ -13,7 +17,8 @@ from fastapi.testclient import TestClient
 from jwt.algorithms import RSAAlgorithm
 
 from chatgpt_connection.provider import (
-    ISSUER, JWKS_URL, RESOURCE, SCOPES, TOKEN_URL, ConnectionError, OpenAIProvider, validate_description,
+    DISCOVERY_URL, ISSUER, JWKS_URL, RESOURCE, SCOPES, TOKEN_URL, ConnectionError, OpenAIProvider,
+    validate_description,
 )
 from chatgpt_connection.server import SESSION_HEADER, dispatch
 from chatgpt_connection.service import ChatGPTConnection, CredentialStore
@@ -24,6 +29,8 @@ CLIENT = "oaiapp_fixture"
 CODE = "code-fixture-never-returned"
 ACCESS = "access-fixture-never-returned"
 REFRESH = "refresh-fixture-never-returned"
+ROTATED = "rotated-fixture-never-returned"
+REVOKE_URL = f"{ISSUER}/api/accounts/oauth/revoke"
 PART = {
     "length_mm": 80, "width_mm": 50, "thickness_mm": 6, "hole_diameter_mm": 6,
     "through_holes": True, "hole_centers_mm": [[30, -15], [-30, 15], [30, 15], [-30, -15]],
@@ -46,33 +53,66 @@ class FakeProvider:
         self.part = json.dumps(PART)
         self.end = sse("response.completed", response={"status": "completed"})
         self.model_unavailable = False
+        self.access_denied = False
+        self.refresh_denied = False
+        self.refresh_count = 0
+        self.revoke_status = 200
+        self.revoked = []
+        self.lifetime = 600
+        self.client = CLIENT
+        self.access = ACCESS
+        self.refresh = REFRESH
 
     def respond(self, request):
         url = str(request.url)
         self.calls.append(url)
         if url == TOKEN_URL:
             params = parse_qs(request.content.decode())
+            if params["grant_type"] == ["refresh_token"]:
+                self.refresh_count += 1
+                assert params == {
+                    "grant_type": ["refresh_token"], "client_id": [self.client],
+                    "refresh_token": [self.refresh], "resource": [RESOURCE],
+                }
+                if self.refresh_denied:
+                    return httpx.Response(400, json={"error": "invalid_grant"})
+                self.access = ROTATED
+                self.refresh = ROTATED
+                return httpx.Response(200, json={
+                    "access_token": self.access, "refresh_token": self.refresh,
+                    "expires_in": 600, "token_type": "Bearer",
+                })
             verifier = params.pop("code_verifier")[0]
             challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest())
             assert self.auth["code_challenge"] == [challenge.decode().rstrip("=")]
             assert params == {
-                "grant_type": ["authorization_code"], "client_id": [CLIENT], "code": [CODE],
+                "grant_type": ["authorization_code"], "client_id": [self.client], "code": [CODE],
                 "redirect_uri": [f"{CALLBACK}/auth/callback"], "resource": [RESOURCE],
             }
-            claims = {"iss": ISSUER, "aud": CLIENT, "sub": "fixture-user",
+            claims = {"iss": ISSUER, "aud": self.client, "sub": "fixture-user",
                       "exp": int(time.time() + 600), "nonce": self.auth["nonce"][0], **self.claims}
             tokens = {
                 "id_token": jwt.encode(claims, self.signing_key, algorithm="RS256", headers={"kid": "fixture"}),
                 "scope": self.grant,
             }
             if self.issue_bearer:
-                tokens.update(access_token=ACCESS, refresh_token=REFRESH, expires_in=600, token_type="Bearer")
+                tokens.update(access_token=self.access, refresh_token=self.refresh,
+                              expires_in=self.lifetime, token_type="Bearer")
             return httpx.Response(200, json=tokens)
         if url == JWKS_URL:
             return httpx.Response(200, json={"keys": [{
                 **json.loads(RSAAlgorithm.to_jwk(self.key.public_key())), "kid": "fixture",
             }]})
-        assert request.headers["Authorization"] == f"Bearer {ACCESS}"
+        if url == DISCOVERY_URL:
+            return httpx.Response(200, json={"revocation_endpoint": REVOKE_URL})
+        if url == REVOKE_URL:
+            token = parse_qs(request.content.decode())
+            assert token["client_id"] == [self.client] and token["token_type_hint"] == ["refresh_token"]
+            self.revoked.append(token["token"][0])
+            return httpx.Response(self.revoke_status)
+        assert request.headers["Authorization"] == f"Bearer {self.access}"
+        if self.access_denied:
+            return httpx.Response(401, json={"error": {"code": "invalid_token"}})
         if url == f"{RESOURCE}/models":
             return httpx.Response(200, json={"models": [
                 {"slug": "visible", "display_name": "Visible name", "visibility": "list"},
@@ -99,7 +139,13 @@ def key():
 @pytest.fixture
 def stack(tmp_path, key):
     provider = FakeProvider(key)
-    store = CredentialStore(tmp_path / "credentials")
+    with running_service(tmp_path / "credentials", provider) as stack:
+        yield stack
+
+
+@contextmanager
+def running_service(directory, provider):
+    store = CredentialStore(directory)
     with httpx.Client(transport=httpx.MockTransport(provider.respond)) as http:
         service = ChatGPTConnection(store, OpenAIProvider(http), f"{CALLBACK}/auth/callback")
         app = dispatch(service, GATE["X-Mirum-Access-Token"])
@@ -110,11 +156,19 @@ def stack(tmp_path, key):
             yield provider, store, api, browser
 
 
-def start(api, existing=GATE):
-    response = api.post("/sign-in", headers=existing)
+def start(api, existing=GATE, *, browser=None, registration=None):
+    if registration:
+        response = api.post("/reconnect", headers=existing, json={"registration": registration})
+    else:
+        response = api.post("/sign-in", headers=existing)
     assert response.status_code == 200
     body = response.json()
     auth = urlsplit(body["authorization_url"])
+    if auth.netloc == urlsplit(CALLBACK).netloc:
+        assert browser is not None and auth.path.startswith("/auth/continue/")
+        launch = browser.get(auth.path)
+        assert launch.status_code == 303 and launch.headers["Cache-Control"] == "no-store"
+        auth = urlsplit(launch.headers["Location"])
     assert auth.netloc == "auth.openai.com" and auth.path == "/api/accounts/authorize"
     return {**GATE, SESSION_HEADER: body["handle"]}, parse_qs(auth.query)
 
@@ -151,7 +205,7 @@ def test_completed_description_and_protected_storage(stack):
     assert provider.auth["code_challenge_method"] == ["S256"]
     assert provider.auth["scope"] == [SCOPES]
     status = api.get("/status", headers=headers).json()
-    assert status == {"status": "connected", "error": None}
+    assert status == {"status": "connected", "error": None, "account": store.registrations()[0]["label"]}
     choose_model(api, headers)
     assert describe(api, headers).json() == {"part": PART}
     assert api.get("/status", headers=headers).json() == status
@@ -175,10 +229,10 @@ def test_identity_only_requires_explicit_reconsent(stack):
     assert api.get("/models", headers=headers).json()["error"] == "plan_disabled"
     assert describe(api, headers).json()["error"] == "plan_disabled"
     assert provider.calls == [TOKEN_URL, JWKS_URL]
-    _, provider.auth = start(api, headers)
+    _, provider.auth = start(api, headers, browser=browser)
     assert provider.auth["client_id"] == [CLIENT]
     assert provider.auth["prompt"] == ["consent"]
-    assert "agent_name_hint" not in provider.auth and "id_token_hint" not in provider.auth
+    assert "agent_name_hint" not in provider.auth and provider.auth["id_token_hint"]
     provider.grant = SCOPES
     provider.issue_bearer = True
     callback(browser, provider.auth, code=CODE)
@@ -344,3 +398,122 @@ def test_describe_distinguishes_transport_failures(failure, expected):
     ) as result:
         OpenAIProvider(http).describe(ACCESS, "visible")
     assert calls == ["POST"] and str(result.value) == expected
+
+
+def test_reconnect_after_service_restart_requires_fresh_oauth(tmp_path, key):
+    directory = tmp_path / "credentials"
+    provider = FakeProvider(key)
+    with running_service(directory, provider) as first:
+        old_headers = connect(first)
+        _, store, api, _ = first
+        choose_model(api, old_headers)
+        assert describe(api, old_headers).json() == {"part": PART}
+        original = provider.auth
+        host = store.host_id
+        record_path = next(directory.glob("*.json"))
+        record = json.loads(record_path.read_text())
+        for field in ("email", "reauth_required", "refresh_at"):
+            record.pop(field)
+        record_path.write_text(json.dumps(record))
+
+    with running_service(directory, provider) as (_, store, api, browser):
+        assert store.host_id == host
+        assert api.get("/status", headers=old_headers).status_code == 404
+        accounts = api.get("/registrations", headers=GATE).json()["accounts"]
+        assert api.get("/registrations").status_code == 401
+        registration = accounts[0]["id"]
+        headers, provider.auth = start(api, browser=browser, registration=registration)
+        assert provider.auth["ext_agent_host_id"] == [host]
+        assert provider.auth["client_id"] == [CLIENT]
+        assert provider.auth["id_token_hint"] == [store.load(registration).id_token]
+        for field in ("state", "nonce", "code_challenge"):
+            assert provider.auth[field] != original[field]
+        assert describe(api, headers).json()["error"] == "sign_in_required"
+        provider.claims = {"sub": "another-account"}
+        callback(browser, provider.auth, code=CODE)
+        assert store.load(registration).subject == "fixture-user"
+        assert api.get("/status", headers=headers).json()["error"] == "sign_in_failed"
+        provider.claims = {}
+        headers, provider.auth = start(api, headers, browser=browser, registration=registration)
+        callback(browser, provider.auth, code=CODE)
+        choose_model(api, headers)
+        assert describe(api, headers).json() == {"part": PART}
+        assert len(store.registrations()) == 1
+
+
+def test_concurrent_refresh_rotates_once_across_browser_sessions(stack):
+    provider, store, api, browser = stack
+    first = connect(stack)
+    second, provider.auth = start(api, browser=browser, registration=store.registrations()[0]["id"])
+    callback(browser, provider.auth, code=CODE)
+    choose_model(api, first)
+    choose_model(api, second)
+    registration = store.registrations()[0]["id"]
+    store.save(replace(store.load(registration), expires_at=time.time() + 5))
+    barrier = Barrier(2)
+
+    def run(headers):
+        barrier.wait(timeout=5)
+        return describe(api, headers).json()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert list(pool.map(run, [first, second])) == [{"part": PART}, {"part": PART}]
+    assert provider.refresh_count == 1
+    saved = CredentialStore(store.directory).load(registration)
+    assert (saved.access_token, saved.refresh_token) == (ROTATED, ROTATED)
+    assert saved.expires_at > time.time() + 60
+
+    assert api.post("/disconnect", headers=first).json() == {"revoked": True}
+    assert provider.revoked == [ROTATED]
+    assert api.get("/status", headers=second).json()["status"] == "disconnected"
+
+
+@pytest.mark.parametrize("refresh_denied", [False, True])
+def test_revoked_access_can_reconnect_and_describe(stack, refresh_denied):
+    provider, store, api, browser = stack
+    if refresh_denied:
+        provider.lifetime = 1
+        provider.refresh_denied = True
+    else:
+        provider.access_denied = True
+    headers = connect(stack)
+    assert api.get("/models", headers=headers).json()["error"] == "sign_in_required"
+    assert api.get("/status", headers=headers).json()["status"] == "sign_in_required"
+    calls = list(provider.calls)
+    assert api.get("/models", headers=headers).json()["error"] == "sign_in_required"
+    assert provider.calls == calls
+    provider.access_denied = provider.refresh_denied = False
+    provider.lifetime = 600
+    registration = store.registrations()[0]["id"]
+    headers, provider.auth = start(api, headers, browser=browser, registration=registration)
+    callback(browser, provider.auth, code=CODE)
+    choose_model(api, headers)
+    assert describe(api, headers).json() == {"part": PART}
+
+
+@pytest.mark.parametrize("status", [200, 503])
+def test_disconnect_clears_only_bound_registration(stack, status):
+    provider, store, api, browser = stack
+    first = connect(stack)
+    first_key = store.registrations()[0]["id"]
+
+    provider.client = "other_client"
+    provider.claims = {"sub": "second-account"}
+    second, provider.auth = start(api)
+    callback(browser, provider.auth, code=CODE, client_id=provider.client)
+    choose_model(api, second)
+    second_key = next(item["id"] for item in store.registrations() if item["id"] != first_key)
+    other = store.load(second_key)
+
+    provider.client = CLIENT
+    provider.revoke_status = status
+    assert api.post("/disconnect", headers=GATE).status_code == 404
+    assert api.post("/disconnect", headers=first).json() == {"revoked": status == 200}
+    assert provider.revoked == [REFRESH] * (1 if status == 200 else 3)
+    assert api.get("/status", headers=first).json()["status"] == "disconnected"
+    assert describe(api, first).json()["error"] == "sign_in_required"
+    cleared = store.load(first_key)
+    assert (cleared.access_token, cleared.refresh_token, cleared.id_token) == ("", None, "")
+    assert len(store.registrations()) == 2 and cleared.client_id == CLIENT
+    assert store.load(second_key) == other
+    assert describe(api, second).json() == {"part": PART}

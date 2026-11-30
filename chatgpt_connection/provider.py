@@ -4,7 +4,7 @@ import json
 import math
 import re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from urllib.parse import urlencode
 
 import httpx
@@ -13,8 +13,10 @@ import jwt
 ISSUER = "https://auth.openai.com"
 AUTHORIZE_URL = f"{ISSUER}/api/accounts/authorize"
 TOKEN_URL = f"{ISSUER}/api/accounts/oauth/token"
+DISCOVERY_URL = f"{ISSUER}/.well-known/openid-configuration"
 JWKS_URL = f"{ISSUER}/.well-known/jwks.json"
 RESOURCE = "https://api.openai.com/v1"
+REFRESH_WINDOW = 60
 REGISTRATION_CLIENT = "dynamic_agent_client"
 PLAN_SCOPE = "chatgpt.tokens.use.direct"
 SCOPES = f"openid profile email offline_access resource.invoke {PLAN_SCOPE}"
@@ -54,11 +56,14 @@ class Credentials:
     refresh_token: str | None
     scopes: tuple[str, ...]
     expires_at: float
+    email: str | None = None
+    reauth_required: bool = False
+    refresh_at: float | None = None
 
 
 def authorize_url(
     *, host_id: str, client_id: str, redirect_uri: str, state: str, nonce: str,
-    challenge: str, enable_plan: bool,
+    challenge: str, enable_plan: bool, id_token: str = "", email: str | None = None,
 ) -> str:
     params = {
         "client_id": client_id,
@@ -76,6 +81,10 @@ def authorize_url(
         params["agent_name_hint"] = "Mirum"
     elif enable_plan:
         params["prompt"] = "consent"
+    if id_token:
+        params["id_token_hint"] = id_token
+    if email:
+        params["login_hint"] = email
     return f"{AUTHORIZE_URL}?{urlencode(params)}"
 
 
@@ -185,10 +194,73 @@ class OpenAIProvider:
                 if not math.isfinite(expires_at):
                     raise ValueError("Invalid token lifetime")
             return Credentials(client_id, ISSUER, claims["sub"], id_token, access_token,
-                               refresh_token, scopes, expires_at)
+                               refresh_token, scopes, expires_at,
+                               claims["email"] if claims.get("email_verified") is True
+                               and isinstance(claims.get("email"), str) else None)
         except (httpx.HTTPError, jwt.PyJWTError, ValueError, KeyError, TypeError,
                 AttributeError, OverflowError):
             raise ConnectionError("sign_in_failed") from None
+
+    def refresh(self, credentials: Credentials) -> Credentials:
+        try:
+            response = self.http.post(TOKEN_URL, data={
+                "grant_type": "refresh_token",
+                "client_id": credentials.client_id,
+                "refresh_token": credentials.refresh_token,
+                "resource": RESOURCE,
+            })
+            if not response.is_success:
+                if _error_code(_error_body(response)) in ("invalid_grant", "invalid_client"):
+                    raise ConnectionError("sign_in_required")
+                raise ConnectionError("provider_error")
+            token = _object(response.json())
+            access_token = token["access_token"]
+            refresh_token = token.get("refresh_token", credentials.refresh_token)
+            expires_in = token["expires_in"]
+            if (not isinstance(access_token, str) or not access_token
+                    or not isinstance(refresh_token, str) or not refresh_token
+                    or token.get("token_type", "").lower() != "bearer"
+                    or not _finite_number(expires_in) or expires_in <= 0):
+                raise ValueError("Invalid refresh response")
+            expires_at = time.time() + expires_in
+            if not math.isfinite(expires_at):
+                raise ValueError("Invalid token lifetime")
+            scopes = tuple(token["scope"].split()) if "scope" in token else credentials.scopes
+            # Keep the validated sign-in ID token as the account hint.
+            return replace(credentials, access_token=access_token, refresh_token=refresh_token,
+                           expires_at=expires_at, scopes=scopes,
+                           refresh_at=expires_at - min(REFRESH_WINDOW, expires_in / 2))
+        except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError, OverflowError):
+            raise ConnectionError("provider_error") from None
+
+    def revoke(self, credentials: Credentials) -> bool:
+        if not credentials.refresh_token:
+            return True
+        for delay in (0, 0.25, 0.5):
+            time.sleep(delay)
+            try:
+                discovery = self.http.get(DISCOVERY_URL, timeout=5)
+                discovery.raise_for_status()
+                endpoint = _object(discovery.json())["revocation_endpoint"]
+                if not isinstance(endpoint, str) or not endpoint.startswith(f"{ISSUER}/"):
+                    return False
+                response = self.http.post(endpoint, timeout=5, data={
+                    "token": credentials.refresh_token,
+                    "token_type_hint": "refresh_token",
+                    "client_id": credentials.client_id,
+                })
+                if response.status_code == 200:
+                    return True
+                if response.status_code < 500:
+                    return False
+            except httpx.HTTPStatusError as exc:
+                if exc.response.status_code < 500:
+                    return False
+            except httpx.RequestError:
+                continue
+            except (ValueError, KeyError):
+                return False
+        return False
 
     def models(self, access_token: str) -> dict[str, str]:
         try:
