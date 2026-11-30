@@ -36,7 +36,7 @@ F01–F10 form the language/framework release. F11 closed with a go decision; na
 4. The published musl binary is not bit-identical to the gnu evidence run: 23 of 400 native volumes differ (max 1.73e-14 relative) and STEP bytes differ in 124 of 373 files. Cause isolated to musl vs glibc libm rounding. Owner accepted this 2026-11-30.
 5. Parabola edges are written as exact quadratic B-splines (owner decision 2026-11-30), a change made after the first gate result. A Mirum STEP no longer labels an edge a parabola.
 6. The first gate run failed validity (7 of 373), the second 1 of 373; both were fixed before the passing run.
-7. Kernel PR #20 (cone dispatch and limit reporting) is open and not in this binary.
+7. Kernel PR #20 (cone dispatch and limit reporting) merged 2026-11-30 as `80b849f` (head `3f0db54`) and is in the 0.2.1 binary, which this PR pins (image `ghcr.io/azrkiel/mirum-native@sha256:141efffd924c35c0169ecb187a682ce876679c29e35e04fd65d8e195f6f995e3`, binary sha256 `93f54e40e88dc9bc9eed3a541473af4d49a16c9a37a60b2cd0213d5c426486dd`, publish run 46486990443). The N2 gate was rerun once on the published 0.2.1 binary: all_pass true, 7 rows, native 1 (F12-022) vs OCCT 1 (F08-016). Against `docs/evidence/n2-gate-published.json` (the `20c32cc` binary) only wall times and the recorded crate version differ, and all 373 STEP files are byte-identical. Evidence is in the kernel repo, `docs/evidence/n2-gate-published-0.2.1.json`. The "Final image" above describes the `20c32cc` image, which stays verifiable.
 
 Unchanged limits: the native kernel is never the default or a fallback; `MIRUM_ENGINEERING_PROGRAMS` defaults off; K51 blocks public enablement; release images do not carry the binary; claim scope is `geometry_checks_only`.
 
