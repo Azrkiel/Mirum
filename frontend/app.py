@@ -9,6 +9,7 @@ import json
 import os
 import secrets
 from dataclasses import dataclass
+from pathlib import Path
 
 import requests
 import streamlit as st
@@ -135,9 +136,9 @@ _VIEWER_TEMPLATE = """<!doctype html>
   html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0e1725; }
   #renderCanvas { width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
 </style>
-<script src="/app/static/babylon/babylon.js"></script>
-<script src="/app/static/babylon/babylonjs.loaders.min.js"></script>
-<script src="/app/static/babylon/babylonjs.materials.min.js"></script>
+<script src="__VIEWER_ASSETS__/babylon.js"></script>
+<script src="__VIEWER_ASSETS__/babylonjs.loaders.min.js"></script>
+<script src="__VIEWER_ASSETS__/babylonjs.materials.min.js"></script>
 </head><body>
 <canvas id="renderCanvas"></canvas>
 <script>
@@ -265,8 +266,13 @@ _VIEWER_TEMPLATE = """<!doctype html>
 
 def render_glb_viewer(glb_bytes: bytes, height: int = 500) -> None:
     assert isinstance(height, int) and 100 <= height <= 2000
+    # Streamlit's general static handler serves JavaScript as text/plain.
+    # The component handler serves this bundled library with the script MIME type.
+    assets = components.declare_component(
+        "babylon_assets", path=str(Path(__file__).resolve().parent / "static" / "babylon"),
+    )
     b64 = base64.b64encode(glb_bytes).decode("ascii")
-    html = _VIEWER_TEMPLATE.replace("__GLB_B64__", b64)
+    html = _VIEWER_TEMPLATE.replace("__GLB_B64__", b64).replace("__VIEWER_ASSETS__", f"component/{assets.name}")
     components.html(html, height=height + 20)
 
 
