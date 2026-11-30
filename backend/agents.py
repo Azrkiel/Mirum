@@ -34,6 +34,14 @@ logger = logging.getLogger("mirum.agents")
 from classifier import classify_part
 from compiler import _WORK_DIR, execute_cad_script
 from failure_analysis import build_retry_context, classify_failure, user_facing_failure
+from generation_provider import (
+    ChatGPTGenerationError,
+    ChatGPTSelection,
+    GenerationSelection,
+    generation_model,
+    validate_chatgpt_json,
+)
+from pydantic import BaseModel, StrictStr
 from propulsion.rea_schema import (
     mentions_propulsion,
     propulsion_rea_schema_extension,
@@ -469,7 +477,9 @@ def _agent_model(agent_type: str, default_model: str, **extra) -> tuple[str, dic
     return model_id, gen
 
 
-async def run_rea(prompt: str) -> "DesignRequirements | None":
+async def run_rea(
+    prompt: str, *, selection: GenerationSelection | None = None,
+) -> "DesignRequirements | None":
     """T2-12: Requirements Engineering Agent.
 
     Extracts structured design requirements from a raw user prompt before
@@ -479,10 +489,12 @@ async def run_rea(prompt: str) -> "DesignRequirements | None":
     The REA and Clarifier are independent — both can run concurrently.
     REA feeds forward to the Planner; Clarifier feeds back to the user.
     """
-    _REA_SCHEMA = _rea_schema_for(prompt)
+    chatgpt = isinstance(selection, ChatGPTSelection)
+    _REA_SCHEMA = DesignRequirements.model_json_schema() if chatgpt else _rea_schema_for(prompt)
 
     _rea_model, _rea_gen = _agent_model("rea", MODEL_PRO)
-    model = genai.GenerativeModel(
+    model = generation_model(
+        selection, genai.GenerativeModel,
         model_name=_rea_model,
         system_instruction=(
             "You are a mechanical engineering requirements analyst. "
@@ -525,7 +537,7 @@ async def run_rea(prompt: str) -> "DesignRequirements | None":
 
     try:
         rea_t0 = time.monotonic()
-        logger.info("run_rea: calling Gemini (prompt=%d chars)", len(prompt))
+        logger.info("run_rea: extracting requirements (prompt=%d chars)", len(prompt))
         response = await model.generate_content_async(
             f"Extract design requirements from this brief:\n\n{prompt}",
             generation_config={
@@ -534,9 +546,7 @@ async def run_rea(prompt: str) -> "DesignRequirements | None":
                 "response_schema": _REA_SCHEMA,
             },
         )
-        logger.info("run_rea: Gemini returned in %.1fs", time.monotonic() - rea_t0)
-        import json as _json
-        raw = _json.loads(response.text)
+        logger.info("run_rea: model returned in %.1fs", time.monotonic() - rea_t0)
         # Log token usage
         try:
             usage = response.usage_metadata
@@ -548,7 +558,10 @@ async def run_rea(prompt: str) -> "DesignRequirements | None":
             )
         except Exception:
             pass
-        requirements = DesignRequirements(**raw)
+        requirements = (
+            validate_chatgpt_json(DesignRequirements, response.text) if chatgpt
+            else DesignRequirements(**json.loads(response.text))
+        )
         # Deterministic Domain F physics validation. Non-blocking: the REA feeds
         # the Planner regardless, but contradictory propulsion geometry (e.g. an
         # exit narrower than the throat, or a cowl inside its fan face) is surfaced
@@ -562,12 +575,20 @@ async def run_rea(prompt: str) -> "DesignRequirements | None":
                     "; ".join(prop_issues),
                 )
         return requirements
+    except ChatGPTGenerationError:
+        raise
     except Exception:
         logger.exception("run_rea: failed — Planner will proceed without structured requirements")
         return None  # Non-blocking — Planner proceeds without structured requirements
 
 
-async def run_clarifier(prompt: str) -> list[str]:
+class _Clarification(BaseModel):
+    ambiguities: list[StrictStr]
+
+
+async def run_clarifier(
+    prompt: str, *, selection: GenerationSelection | None = None,
+) -> list[str]:
     """Pre-Planner clarification agent.
 
     Identifies the most important ambiguities in a design prompt that would
@@ -578,7 +599,8 @@ async def run_clarifier(prompt: str) -> list[str]:
     This is a fast, cheap call — it should complete in <5 seconds.
     """
     _clar_model, _clar_gen = _agent_model("clarifier", MODEL_LITE)
-    model = genai.GenerativeModel(
+    model = generation_model(
+        selection, genai.GenerativeModel,
         model_name=_clar_model,
         system_instruction=(
             "You are a mechanical engineering requirements analyst. "
@@ -613,9 +635,11 @@ async def run_clarifier(prompt: str) -> list[str]:
                 },
             },
         )
-        import json as _json
-        data = _json.loads(response.text)
-        return data.get("ambiguities", [])[:4]
+        if isinstance(selection, ChatGPTSelection):
+            return validate_chatgpt_json(_Clarification, response.text).ambiguities[:4]
+        return json.loads(response.text).get("ambiguities", [])[:4]
+    except ChatGPTGenerationError:
+        raise
     except Exception:
         return []  # Fail silently — clarification is optional
 
@@ -623,6 +647,8 @@ async def run_clarifier(prompt: str) -> list[str]:
 async def run_planner(
     user_prompt: str,
     requirements: "DesignRequirements | None" = None,
+    *,
+    selection: GenerationSelection | None = None,
 ) -> AssemblyManifest:
     """Subagent 1: The Draftsman.
 
@@ -630,7 +656,8 @@ async def run_planner(
     AssemblyManifest using Gemini's structured output mode.
     """
     _plan_model, _plan_gen = _agent_model("planner", MODEL_PRO)
-    model = genai.GenerativeModel(
+    model = generation_model(
+        selection, genai.GenerativeModel,
         model_name=_plan_model,
         system_instruction=(
             "You are the Chief Draftsman for a mechanical CAD system. "
@@ -738,11 +765,11 @@ async def run_planner(
     else:
         planner_input = user_prompt
 
-    schema = _get_gemini_schema()
+    chatgpt = isinstance(selection, ChatGPTSelection)
+    schema = AssemblyManifest.model_json_schema() if chatgpt else _get_gemini_schema()
     logger.info(
-        "run_planner: calling Gemini (model=%s, temp=%s, prompt=%d chars, has_requirements=%s)",
-        _plan_model, _plan_gen.get("temperature"), len(planner_input),
-        requirements is not None,
+        "run_planner: calling %s (prompt=%d chars, has_requirements=%s)",
+        "ChatGPT" if chatgpt else "Gemini", len(planner_input), requirements is not None,
     )
     llm_t0 = time.monotonic()
     response = await model.generate_content_async(
@@ -754,7 +781,7 @@ async def run_planner(
         },
     )
     logger.info(
-        "run_planner: Gemini returned in %.1fs (%d chars of JSON)",
+        "run_planner: model returned in %.1fs (%d chars of JSON)",
         time.monotonic() - llm_t0,
         len(response.text or ""),
     )
@@ -772,7 +799,10 @@ async def run_planner(
         pass
 
     validate_t0 = time.monotonic()
-    manifest = AssemblyManifest.model_validate_json(response.text)
+    manifest = (
+        validate_chatgpt_json(AssemblyManifest, response.text) if chatgpt
+        else AssemblyManifest.model_validate_json(response.text)
+    )
     logger.info(
         "run_planner: manifest validated in %.3fs (parts=%d, mates=%d)",
         time.monotonic() - validate_t0,
@@ -807,6 +837,8 @@ async def run_machinist(
     retry_failure_class: str | None = None,
     retry_techniques: list[str] | None = None,
     is_final_retry: bool = False,
+    *,
+    selection: GenerationSelection | None = None,
 ) -> str:
     """Subagent 2: The Machinist.
 
@@ -831,12 +863,13 @@ async def run_machinist(
     active_model, gen_config = _agent_model(
         agent_type, MODEL_PRO if is_final_retry else MODEL
     )
-    if is_final_retry:
+    if is_final_retry and not isinstance(selection, ChatGPTSelection):
         logger.info(
             "run_machinist: final retry for %r - escalating to %s",
             part_def.part_id, active_model,
         )
-    model = genai.GenerativeModel(
+    model = generation_model(
+        selection, genai.GenerativeModel,
         model_name=active_model,
         system_instruction=system_prompt,
     )
@@ -959,6 +992,8 @@ async def run_critic_loop(
     save_step: bool = True,
     requirements: "DesignRequirements | None" = None,
     dims_part_scoped: bool = False,
+    *,
+    selection: GenerationSelection | None = None,
 ) -> tuple[str, str, dict | None]:
     """Subagent 3: The QA Inspector (Critic Loop).
 
@@ -998,7 +1033,8 @@ async def run_critic_loop(
 
     async with _MACHINIST_SEMAPHORE:
         # Classify once per part — domain is stable across retries
-        classification = await classify_part(part_def.description)
+        selection_kwargs = {"selection": selection} if selection is not None else {}
+        classification = await classify_part(part_def.description, **selection_kwargs)
         domain = classification.get("domain", "A")
 
         error_context = ""
@@ -1018,6 +1054,7 @@ async def run_critic_loop(
                 # failure history to reason about - a single-attempt budget
                 # must not silently become a Pro-priced request.
                 is_final_retry=(attempt == max_retries and attempt > 1),
+                **selection_kwargs,
             )
             unit_error = unconverted_metre_builders(code)
             result = (
@@ -1238,9 +1275,10 @@ async def run_critic_loop(
                         domain=domain,
                     )
                     # LVM scoring (T1-07) - async, fire-and-forget, non-blocking
-                    _spawn_background(
-                        _score_and_log(part_def.description, code, part_def.part_id)
-                    )
+                    if not isinstance(selection, ChatGPTSelection):
+                        _spawn_background(
+                            _score_and_log(part_def.description, code, part_def.part_id)
+                        )
 
                 if geometry_cert is not None:
                     geometry_cert["verification"] = report.to_payload()
@@ -1295,6 +1333,8 @@ def group_parts_by_description(
 
 async def run_machinist_batch(
     parts: list[PartDefinition],
+    *,
+    selection: GenerationSelection | None = None,
 ) -> tuple[dict[str, str], dict[str, str], dict[str, dict | None]]:
     """Run all Machinist critic loops concurrently with rate limiting.
 
@@ -1308,7 +1348,10 @@ async def run_machinist_batch(
         GeometryCertificate dict (or None when OCC is unavailable).
     """
     groups = group_parts_by_description(parts)
-    results = await asyncio.gather(*[run_critic_loop(rep) for rep, _ in groups])
+    selection_kwargs = {"selection": selection} if selection is not None else {}
+    results = await asyncio.gather(*[
+        run_critic_loop(rep, **selection_kwargs) for rep, _ in groups
+    ])
 
     # Fan the one build out to every part_id sharing that description. The
     # STEP path is shared deliberately: the assembler emits a separate
@@ -1713,6 +1756,8 @@ async def run_refiner(
     original_manifest: "AssemblyManifest",
     original_scripts: dict[str, str],
     refinement_prompt: str,
+    *,
+    selection: GenerationSelection | None = None,
 ) -> "ManifestDiff":
     """RefinerAgent: computes a differential update to an existing assembly.
 
@@ -1745,7 +1790,8 @@ async def run_refiner(
     )
 
     _ref_model, _ref_gen = _agent_model("refiner", MODEL_PRO)
-    model = genai.GenerativeModel(
+    model = generation_model(
+        selection, genai.GenerativeModel,
         model_name=_ref_model,
         system_instruction=(
             "You are the Chief Draftsman for a mechanical CAD system. "
@@ -1839,7 +1885,10 @@ async def run_refiner(
             generation_config={
                 **_ref_gen,
                 "response_mime_type": "application/json",
-                "response_schema": diff_schema,
+                "response_schema": (
+                    ManifestDiff.model_json_schema() if isinstance(selection, ChatGPTSelection)
+                    else diff_schema
+                ),
             },
         )
         # Log token usage
@@ -1854,8 +1903,11 @@ async def run_refiner(
         except Exception:
             pass
 
-        raw = json.loads(response.text)
-        return ManifestDiff(**raw)
+        if isinstance(selection, ChatGPTSelection):
+            return validate_chatgpt_json(ManifestDiff, response.text)
+        return ManifestDiff(**json.loads(response.text))
+    except ChatGPTGenerationError:
+        raise
     except Exception as exc:
         # On failure, return an empty diff (no changes applied)
         import logging

@@ -14,12 +14,15 @@ Domains:
   E (Sheet Metal/Thin-Wall)    — bent plates, enclosure panels, PCB trays (T3-06)
 """
 
-import os
+import json
+from typing import Literal
 import re
 
 import google.generativeai as genai
+from pydantic import BaseModel, StrictStr
 
 from config import GEMINI_MODEL_LITE
+from generation_provider import ChatGPTSelection, GenerationSelection, generation_model, validate_chatgpt_json
 from propulsion.rea_schema import mentions_propulsion
 
 MODEL = GEMINI_MODEL_LITE
@@ -77,7 +80,15 @@ _CLASSIFICATION_SCHEMA = {
 }
 
 
-async def classify_part(description: str) -> dict:
+class _Classification(BaseModel):
+    domain: Literal["A", "B", "C", "D", "E", "F", "G"]
+    reasoning: StrictStr
+    key_params: StrictStr
+
+
+async def classify_part(
+    description: str, *, selection: GenerationSelection | None = None,
+) -> dict:
     """Classify a part description into a geometric domain.
 
     Args:
@@ -104,7 +115,8 @@ async def classify_part(description: str) -> dict:
     # rule set out from under the generator.
     from agents import _agent_model  # noqa: PLC0415 — avoids a circular import at module load
     _cls_model, _cls_gen = _agent_model("classifier", MODEL)
-    model = genai.GenerativeModel(
+    model = generation_model(
+        selection, genai.GenerativeModel,
         model_name=_cls_model,
         system_instruction=(
             "You are a mechanical engineering classifier. Given a part description, "
@@ -192,5 +204,6 @@ async def classify_part(description: str) -> dict:
         },
     )
 
-    import json
+    if isinstance(selection, ChatGPTSelection):
+        return validate_chatgpt_json(_Classification, response.text).model_dump()
     return json.loads(response.text)
