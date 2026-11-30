@@ -44,6 +44,14 @@ def panel(monkeypatch):
             path = urlsplit(url).path
             self.calls.append((method, path))
             assert headers["X-Mirum-Access-Token"] == "fixture"
+            if path == "/registrations":
+                return Response({"accounts": [{"id": "fixture-registration", "label": "Saved account"}]})
+            if path == "/reconnect":
+                assert json == {"registration": "fixture-registration"}
+                self.__class__.status = "pending"
+                return Response({"handle": "opaque-fixture", "authorization_url": "http://127.0.0.1/continue"})
+            if path == "/disconnect":
+                return Response({"revoked": False})
             if path == "/sign-in":
                 return Response({"handle": "opaque-fixture", "authorization_url": "https://auth.openai.com/"})
             assert headers["X-Mirum-ChatGPT-Session"] == "opaque-fixture"
@@ -106,3 +114,22 @@ def test_failure_replaces_prior_success_without_displaying_partial_result(panel,
     assert not app.exception
     assert not app.json
     assert app.warning[0].value == chatgpt_ui.MESSAGES[error]
+
+
+
+def test_saved_account_reconnect_and_disconnect_controls(panel):
+    app, client = panel
+    client.status = "connected"
+    app.run()
+    app.button(key="chatgpt_disconnect").click().run()
+    assert chatgpt_ui.MESSAGES["revocation_unconfirmed"] in [line.value for line in app.warning]
+    assert not app.json
+    assert app.selectbox(key="chatgpt_saved_account").options == ["Saved account"]
+    app.button(key="chatgpt_reconnect").click().run()
+    assert app.button(key="chatgpt_check_sign_in")
+    client.status = "connected"
+    app.button(key="chatgpt_check_sign_in").click().run()
+    app.selectbox(key="chatgpt_test_model").select("slug").run()
+    app.button(key="chatgpt_describe").click().run()
+    assert not app.exception
+    assert json.loads(app.json[0].value) == PART
