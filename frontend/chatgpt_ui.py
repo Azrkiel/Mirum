@@ -1,4 +1,7 @@
-"""Opt-in description of one test part with the signed-in ChatGPT plan."""
+"""ChatGPT connection controls and account model selection."""
+
+import secrets
+from dataclasses import dataclass, field
 
 import requests
 import streamlit as st
@@ -6,6 +9,7 @@ import streamlit as st
 USAGE_URL = "https://chatgpt.com/settings/usage"
 SESSION_KEY = "chatgpt_connection"
 MODEL_KEY = "chatgpt_test_model"
+SESSION_HEADER = "X-Mirum-ChatGPT-Session"
 
 MESSAGES = {
     "revocation_unconfirmed": "Disconnected locally. ChatGPT did not confirm revocation. You can remove Mirum in ChatGPT Settings.",
@@ -30,18 +34,27 @@ MESSAGES = {
 }
 
 
-def render_chatgpt_connection(url, auth_headers) -> None:
+@dataclass(frozen=True)
+class ConnectedAccount:
+    handle: str = field(repr=False)
+    binding: str = field(repr=False)
+    model: str | None
+    model_name: str | None
+
+
+def render_chatgpt_connection(url, auth_headers) -> ConnectedAccount | None:
     state = st.session_state.setdefault(SESSION_KEY, {})
 
     def call(method, path, *, timeout=40, **kwargs):
         headers = auth_headers()
         if state.get("handle"):
-            headers["X-Mirum-ChatGPT-Session"] = state["handle"]
+            headers[SESSION_HEADER] = state["handle"]
         try:
             with requests.Session() as client:
                 client.trust_env = False
                 response = client.request(
-                    method, f"{url}{path}", headers=headers, timeout=(5, timeout), **kwargs,
+                    method, f"{url}{path}", headers=headers, timeout=(5, timeout),
+                    allow_redirects=False, **kwargs,
                 )
             data = response.json()
             if not response.ok:
@@ -171,3 +184,7 @@ def render_chatgpt_connection(url, auth_headers) -> None:
                 if part is not None:
                     st.markdown("**Part description**")
                     st.json(part, expanded=True)
+
+        if "binding" not in state:
+            state["binding"] = secrets.token_urlsafe(32)
+        return ConnectedAccount(state["handle"], state["binding"], model, models.get(model))

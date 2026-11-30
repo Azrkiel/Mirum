@@ -6,22 +6,26 @@ Each pipeline step emits a JSON progress event so the frontend can render
 a live checklist.
 """
 
+import asyncio
 import base64
+import hashlib
 import hmac
 import json
 import logging
 import os
 import pathlib
 import re
+import secrets
 import time
 import uuid
 from collections.abc import AsyncGenerator
 
 from contextlib import asynccontextmanager
+from typing import Literal
 
 import config
 import google.generativeai as genai
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
@@ -51,7 +55,8 @@ from compiler import execute_cad_script
 from debug import log_error as debug_log_error
 from debug import log_event as debug_log_event
 from exporters import get_available_formats
-from generation_provider import ChatGPTGenerationError, GenerationSelection
+from generation_plans import GenerationPlan, GenerationPlans, PlanBinding
+from generation_provider import ChatGPTGenerationError, ChatGPTSelection, GenerationSelection
 from postprocessing import parameterize_script, has_tolerance_callouts, extract_pmi_from_prompt, attach_pmi_to_step  # T3-08
 
 logger = logging.getLogger("mirum.api")
@@ -301,6 +306,73 @@ class GenerateRequest(BaseModel):
             "STEP file, no LLM call. Failure is non-blocking."
         ),
     )
+
+
+class FreeformRequest(GenerateRequest):
+    provider: Literal["chatgpt", "gemini"] | None = None
+    model: str | None = Field(default=None, min_length=1, max_length=200)
+
+
+class BuildRequest(FreeformRequest):
+    plan_id: str | None = Field(default=None, max_length=128)
+
+
+PLAN_TTL_SECONDS = 10 * 60
+_GENERATION_COOKIE = "mirum_generation_session"
+_GENERATION_SESSION_HEADER = "X-Mirum-Generation-Session"
+_CHATGPT_SESSION_HEADER = "X-Mirum-ChatGPT-Session"
+_SESSION_TOKEN = re.compile(r"[A-Za-z0-9_-]{43}")
+_generation_plans = GenerationPlans()
+
+
+def _session_token(value: str | None) -> str | None:
+    return value if value and _SESSION_TOKEN.fullmatch(value) else None
+
+
+def _generation_selection(body: FreeformRequest, request: Request) -> GenerationSelection | None:
+    if body.provider == "chatgpt":
+        if body.model is None:
+            raise HTTPException(400, "Select a ChatGPT model.")
+        handle = _session_token(request.headers.get(_CHATGPT_SESSION_HEADER))
+        if not handle:
+            raise ChatGPTGenerationError("sign_in_required")
+        return ChatGPTSelection(model=body.model, session=handle)
+    if body.model is not None:
+        raise HTTPException(400, "The model field requires the ChatGPT provider.")
+    return body.provider
+
+
+def _selection_kwargs(selection: GenerationSelection | None) -> dict[str, GenerationSelection]:
+    return {"selection": selection} if selection is not None else {}
+
+
+def _plan_binding(
+    body: FreeformRequest, request: Request, response: Response | None = None,
+) -> PlanBinding | None:
+    provider = body.provider or "gemini"
+    if provider == "chatgpt":
+        source = _CHATGPT_SESSION_HEADER
+        session = _session_token(request.headers.get(source))
+    elif _GENERATION_SESSION_HEADER in request.headers:
+        source = _GENERATION_SESSION_HEADER
+        session = _session_token(request.headers.get(source))
+    else:
+        source = _GENERATION_COOKIE
+        session = _session_token(request.cookies.get(source))
+        if session is None and response is not None:
+            session = secrets.token_urlsafe(32)
+            response.set_cookie(source, session, httponly=True, samesite="strict",
+                                secure=request.url.scheme == "https")
+    if session is None:
+        return None
+    digest = hashlib.sha256(f"{source}:{session}".encode()).digest()
+    return PlanBinding(digest, provider, body.model, body.prompt)
+
+
+@app.exception_handler(ChatGPTGenerationError)
+async def _chatgpt_generation_error(_request: Request, exc: ChatGPTGenerationError):
+    return JSONResponse(status_code=409, content={"detail": _safe_error(exc), "provider_error": exc.code},
+                        headers={"Cache-Control": "no-store"})
 
 
 class RunRequest(BaseModel):
@@ -790,21 +862,24 @@ def _provider_failure(exc: ChatGPTGenerationError) -> str:
 
 async def _pipeline(
     prompt: str, run_aero: bool = False, run_struct: bool = False,
-    *, selection: GenerationSelection | None = None,
+    *, selection: GenerationSelection | None = None, plan: GenerationPlan | None = None,
+    check_route: bool = True,
 ) -> AsyncGenerator[str, None]:
     """Run the full pipeline, yielding SSE progress events."""
-    event = _route_event(prompt)
-    if event is not None:
+    if check_route and (event := _route_event(prompt)) is not None:
         yield 'data: ' + json.dumps(event) + '\n\n'
         return
 
-    selection_kwargs = {"selection": selection} if selection is not None else {}
+    selection_kwargs = _selection_kwargs(selection)
 
     # --- Step 1: REA feeds structured requirements to the Planner ---
     yield _event("planner", "running")
     try:
-        requirements = await run_rea(prompt, **selection_kwargs)
-        manifest = await run_planner(prompt, requirements=requirements, **selection_kwargs)
+        if plan is None:
+            requirements = await run_rea(prompt, **selection_kwargs)
+            manifest = await run_planner(prompt, requirements=requirements, **selection_kwargs)
+        else:
+            requirements, manifest = plan.requirements, plan.manifest
     except ChatGPTGenerationError as exc:
         yield _event("planner", "error", _safe_error(exc))
         yield _provider_failure(exc)
@@ -927,8 +1002,6 @@ async def _pipeline(
             return
     else:
         # Multi-part path: concurrent manufacturing + assembler
-        import asyncio
-
         # Launch all machinist jobs concurrently
         parts = manifest.parts
         labels = {p.part_id: f"machinist:{p.part_id}" for p in parts}
@@ -1582,25 +1655,31 @@ async def route_prompt(body: GenerateRequest, request: Request):
 
 @app.post("/clarify")
 @limiter.limit("15/minute")
-async def clarify_prompt(body: GenerateRequest, request: Request):
+async def clarify_prompt(body: FreeformRequest, request: Request):
     """Run the pre-Planner clarifier and return a list of ambiguities.
 
     Returns {"ambiguities": []} if the prompt is sufficiently detailed.
     This is a fast call — the frontend should not block generation on it.
     """
-    ambiguities = await run_clarifier(body.prompt)
+    if (event := _route_event(body.prompt)) is not None:
+        return {"ambiguities": [], "route": event}
+    selection = _generation_selection(body, request)
+    ambiguities = await run_clarifier(body.prompt, **_selection_kwargs(selection))
     return {"ambiguities": ambiguities}
 
 
 @app.post("/requirements")
 @limiter.limit("15/minute")
-async def extract_requirements(body: GenerateRequest, request: Request):
+async def extract_requirements(body: FreeformRequest, request: Request):
     """T2-12: Run the Requirements Engineering Agent on a prompt.
 
     Returns a DesignRequirements JSON without running the Planner.
     Useful for previewing extracted specs before planning.
     """
-    reqs = await run_rea(body.prompt)
+    if (event := _route_event(body.prompt)) is not None:
+        return {"status": "routed", "route": event}
+    selection = _generation_selection(body, request)
+    reqs = await run_rea(body.prompt, **_selection_kwargs(selection))
     if reqs is None:
         return {"status": "error", "detail": "REA failed to extract requirements"}
     return {"status": "ok", "requirements": reqs.model_dump()}
@@ -1608,23 +1687,32 @@ async def extract_requirements(body: GenerateRequest, request: Request):
 
 @app.post("/plan")
 @limiter.limit("10/minute")
-async def plan_assembly(body: GenerateRequest, request: Request):
+async def plan_assembly(body: FreeformRequest, request: Request, response: Response):
     """Run the Planner agent (with REA) and return the AssemblyManifest as JSON.
     Does NOT run Machinists. Allows the frontend to show the plan before execution.
     """
-    import asyncio as _asyncio
+    if (event := _route_event(body.prompt)) is not None:
+        return {"status": "routed", "route": event}
+    selection = _generation_selection(body, request)
+    selection_kwargs = _selection_kwargs(selection)
+    binding = _plan_binding(body, request, response)
+    if binding is None:
+        raise HTTPException(400, "Invalid generation session.")
+    response.headers["Cache-Control"] = "no-store"
     plan_t0 = time.monotonic()
     logger.info("/plan: received prompt (%d chars)", len(body.prompt))
     try:
         rea_t0 = time.monotonic()
         try:
-            requirements = await _asyncio.wait_for(run_rea(body.prompt), timeout=45)
+            requirements = await asyncio.wait_for(run_rea(body.prompt, **selection_kwargs), timeout=45)
             logger.info(
                 "/plan: REA finished in %.1fs (requirements=%s)",
                 time.monotonic() - rea_t0,
                 "present" if requirements is not None else "none",
             )
-        except _asyncio.TimeoutError:
+        except TimeoutError:
+            if isinstance(selection, ChatGPTSelection):
+                raise ChatGPTGenerationError("stream_timeout") from None
             logger.warning(
                 "/plan: REA timed out after %.1fs — continuing without requirements",
                 time.monotonic() - rea_t0,
@@ -1633,11 +1721,13 @@ async def plan_assembly(body: GenerateRequest, request: Request):
 
         planner_t0 = time.monotonic()
         try:
-            manifest = await _asyncio.wait_for(
-                run_planner(body.prompt, requirements=requirements),
+            manifest = await asyncio.wait_for(
+                run_planner(body.prompt, requirements=requirements, **selection_kwargs),
                 timeout=150,
             )
-        except _asyncio.TimeoutError as e:
+        except TimeoutError:
+            if isinstance(selection, ChatGPTSelection):
+                raise ChatGPTGenerationError("stream_timeout") from None
             elapsed = time.monotonic() - planner_t0
             logger.error("/plan: Planner timed out after %.1fs", elapsed)
             debug_log_error(
@@ -1656,6 +1746,8 @@ async def plan_assembly(body: GenerateRequest, request: Request):
             len(manifest.mating_rules),
             time.monotonic() - plan_t0,
         )
+    except ChatGPTGenerationError:
+        raise
     except Exception as e:
         logger.exception("/plan: failed after %.1fs", time.monotonic() - plan_t0)
         debug_log_error("planner_preview", e, {"prompt": body.prompt[:500]})
@@ -1663,9 +1755,11 @@ async def plan_assembly(body: GenerateRequest, request: Request):
 
     dof_violations = validate_dof_ranges(manifest)
     kinematic_meta = extract_kinematic_metadata(manifest)
+    plan_id = _generation_plans.store(binding, GenerationPlan(requirements, manifest), ttl=PLAN_TTL_SECONDS)
 
     return {
         "status": "ok",
+        "plan_id": plan_id,
         "assembly_name": manifest.assembly_name,
         "parts": [
             {
@@ -1768,10 +1862,25 @@ app.router.add_api_route("/dragsters/interpret", interpret_dragster, methods=["P
 
 @app.post("/generate")
 @limiter.limit("5/minute")
-async def generate(body: GenerateRequest, request: Request):
+async def generate(body: BuildRequest, request: Request):
+    stream_headers = {"Cache-Control": "no-store"}
+    plan = None
+    if body.plan_id is not None:
+        binding = _plan_binding(body, request)
+        if binding is not None:
+            plan = _generation_plans.lookup(body.plan_id, binding)
+        if plan is None:
+            raise HTTPException(409, "Plan is invalid or expired. Preview the design again.", headers=stream_headers)
+    elif (event := _route_event(body.prompt)) is not None:
+        return StreamingResponse(iter([f"data: {json.dumps(event)}\n\n"]),
+                                 media_type="text/event-stream", headers=stream_headers)
+
+    selection = _generation_selection(body, request)
     return StreamingResponse(
-        _pipeline(body.prompt, run_aero=body.run_aero, run_struct=body.run_struct),
+        _pipeline(body.prompt, run_aero=body.run_aero, run_struct=body.run_struct,
+                  selection=selection, plan=plan, check_route=False),
         media_type="text/event-stream",
+        headers=stream_headers,
     )
 
 

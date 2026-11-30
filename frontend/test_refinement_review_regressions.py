@@ -47,10 +47,12 @@ def generated_ui(monkeypatch):
     requests = SimpleNamespace(post=Mock(return_value=response), ConnectionError=ConnectionError,
                                Timeout=TimeoutError, RequestException=real_requests.RequestException)
     monkeypatch.setitem(sys.modules, 'requests', requests)
+    selection = SimpleNamespace(headers=lambda: {}, payload=lambda prompt: {'prompt': prompt, 'provider': 'gemini'})
     ns = dict(st=st, requests=requests, BACKEND_URL='http://fixture', _auth_headers=lambda: {}, base64=base64, json=json,
-              _progress_md=str, _step_label=str, refinement_text='double the chord')
+              _progress_md=str, _step_label=str, refinement_text='double the chord', selection=selection,
+              _generation_client=lambda: nullcontext(requests), GenerationSelection=type(selection))
     exec(compile(ast.Module(body=[stream], type_ignores=[]), str(APP), 'exec'), ns)
-    ns['stream_pipeline']('old wing', Mock())
+    ns['stream_pipeline']('old wing', Mock(), selection, 'fixture-plan')
     state.aero_plots = {'cl_alpha': 'old plot'}
     state.xfoil_pdf_bytes = b'old PDF'
     return state, requests, st, ns, apply

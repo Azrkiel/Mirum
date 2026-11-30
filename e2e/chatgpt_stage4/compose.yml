@@ -1,0 +1,68 @@
+# Fixture-only stack. Build the pinned backend dependency, connection and frontend images first.
+services:
+  backend:
+    image: mirum-stage4-backend:fixture
+    user: "${MIRUM_FIXTURE_UID:-1000}:${MIRUM_FIXTURE_GID:-1000}"
+    command: ["python", "/fixture/service.py", "backend"]
+    environment:
+      MIRUM_DEPLOYMENT: development
+      MIRUM_ACCESS_TOKEN: ${MIRUM_ACCESS_TOKEN:?required}
+      MIRUM_CHATGPT_URL: http://chatgpt:8765
+      NO_PROXY: backend,chatgpt,127.0.0.1,localhost
+      no_proxy: backend,chatgpt,127.0.0.1,localhost
+    volumes:
+      - ../../backend:/app:ro
+      - ../../analysis:/opt/analysis:ro
+      - .:/fixture:ro
+    tmpfs:
+      - "/tmp/mirum:uid=${MIRUM_FIXTURE_UID:-1000},gid=${MIRUM_FIXTURE_GID:-1000},mode=0700"
+    networks: [fixture_private]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u, os; u.urlopen(u.Request('http://127.0.0.1:8000/auth/check', headers={'X-Mirum-Access-Token': os.environ['MIRUM_ACCESS_TOKEN']}), timeout=4)"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+  chatgpt:
+    image: mirum-stage4-connection:fixture
+    user: "${MIRUM_FIXTURE_UID:-1000}:${MIRUM_FIXTURE_GID:-1000}"
+    command: ["python", "/fixture/service.py", "connection"]
+    environment:
+      PYTHONPATH: /source
+      MIRUM_ACCESS_TOKEN: ${MIRUM_ACCESS_TOKEN:?required}
+      MIRUM_FIXTURE_CALLBACK_PORT: ${MIRUM_FIXTURE_CALLBACK_PORT:-14555}
+    volumes:
+      - ../../chatgpt_connection:/source/chatgpt_connection:ro
+      - .:/fixture:ro
+    networks: [fixture_private, default]
+    ports:
+      - "127.0.0.1:${MIRUM_FIXTURE_CALLBACK_PORT:-14555}:1455"
+  frontend:
+    image: mirum-stage4-frontend:fixture
+    user: "${MIRUM_FIXTURE_UID:-1000}:${MIRUM_FIXTURE_GID:-1000}"
+    environment:
+      BACKEND_URL: http://backend:8000
+      MIRUM_CHATGPT_URL: http://chatgpt:8765
+      MIRUM_ACCESS_GATE: "0"
+      MIRUM_LOCAL_ACCESS_TOKEN: ${MIRUM_ACCESS_TOKEN:?required}
+      NO_PROXY: backend,chatgpt,127.0.0.1,localhost
+      no_proxy: backend,chatgpt,127.0.0.1,localhost
+    volumes:
+      - ../../frontend/app.py:/app/app.py:ro
+      - ../../frontend/chatgpt_ui.py:/app/chatgpt_ui.py:ro
+    networks: [fixture_private, default]
+    ports:
+      - "127.0.0.1:${MIRUM_FIXTURE_FRONTEND_PORT:-18501}:8501"
+    depends_on:
+      backend:
+        condition: service_healthy
+      chatgpt:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=4)"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+networks:
+  fixture_private:
+    internal: true
