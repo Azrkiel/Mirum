@@ -274,7 +274,7 @@ def test_v7_levers_close_the_gap_when_applied(objective, target):
 
 def _result(cl=.8, cd=.05, profile=.03, speed=7.):
     return dict(CL_trim=cl, CD_trim=cd, cd_profile=profile, aspect_ratio=10., glide_speed_m_s=speed,
-                CLmax_est=1.4)
+                CLmax_est=1.4, validity_envelope={'min_station_reynolds': 70000., 'low_re_degraded': False})
 
 
 def _calibration(**sigmas):
