@@ -1,8 +1,7 @@
-"""N2e-2 step 1: the kernel pin moves to the 0.2.0 interim image, and VERIFIABLE_PINS keeps the old pin.
+"""N2e-2 / N2d-2: the kernel pin is the final 0.2.0 image; VERIFIABLE_PINS keeps the 0.1.0 and interim 0.2.0 pins.
 
-Expected values are typed from the kernel publish run 46101806587 (artifact mirum-native-pin.json, downloaded
-and compared on 2026-11-28) and from the N1c-2 pin (kernel commit 3501017). They never come from the pin module
-under test.
+Expected values are typed from the kernel publish runs 46371799869 (final, commit 20c32cc), 46101806587 (interim,
+commit 337706f) and the N1c-2 pin (kernel commit 3501017). They never come from the pin module under test.
 """
 from __future__ import annotations
 
@@ -17,35 +16,39 @@ from engineering.program.adapters.native_pin import PIN, VERIFIABLE_PINS, Native
 
 REPO = Path(__file__).resolve().parents[2]
 
-NEW_IMAGE = 'ghcr.io/azrkiel/mirum-native@sha256:9fb406aa01a32258085de2b7a6ddb7578e4cf6230d5152ae0b4a407be5bb8dce'
-NEW_SHA = '39f640fd786825f9e2af3e66ae7816b8f844863e0bce2c706de900be06e01b75'
-NEW_COMMIT = '337706fdd4412b589c3fbd43fc26272f5c156305'
+FINAL_IMAGE = 'ghcr.io/azrkiel/mirum-native@sha256:953bdfc133f2ed74ddb82408759a77f845629cef94072c8206273ecd9e57c5e8'
+FINAL_SHA = '49af18e26c87f61c5a405d0e03c0ad3032b62a88bf5f84bd15e04b3a91097cde'
+FINAL_COMMIT = '20c32ccbf0f74fa3f156b54e2e84bdeef422cdd9'
 OLD_SHA = 'b9d4f28d26049485fb3cbe7a7996c5f550180716e8951de7c05742a839f1e9bd'
 OLD_COMMIT = '3501017b40c07b77d9cd48c0e7c1dcee744fd5fb'
+INTERIM_SHA = '39f640fd786825f9e2af3e66ae7816b8f844863e0bce2c706de900be06e01b75'
+INTERIM_COMMIT = '337706fdd4412b589c3fbd43fc26272f5c156305'
 BINARY_PATH = '/opt/mirum-native/bin/mirum-native'
 
 
-def test_the_current_pin_is_the_0_2_0_interim_image():
-    assert PIN.sha256 == native_pin.BINARY_SHA256 == NEW_SHA
-    assert PIN.commit == native_pin.KERNEL_COMMIT == NEW_COMMIT
+def test_the_current_pin_is_the_final_0_2_0_image():
+    assert PIN.sha256 == native_pin.BINARY_SHA256 == FINAL_SHA
+    assert PIN.commit == native_pin.KERNEL_COMMIT == FINAL_COMMIT
     assert PIN.version == native_pin.KERNEL_VERSION == '0.2.0'
     assert PIN.protocol == native_pin.PROTOCOL == 'mirum_native_v2'
     assert PIN.name == 'mirum-native'
-    assert native_pin.IMAGE == NEW_IMAGE
+    assert native_pin.IMAGE == FINAL_IMAGE
     assert native_pin.BINARY_PATH == BINARY_PATH
 
 
 def test_the_sha_file_and_the_pin_module_agree():
     sha_file = (REPO / 'native-kernel' / 'mirum-native.sha256').read_text()
-    assert sha_file == f'{NEW_SHA}  {BINARY_PATH}\n'
+    assert sha_file == f'{FINAL_SHA}  {BINARY_PATH}\n'
     # Dockerfile.verify is not in the gate image; test_picogk_dockerfiles.py checks its COPY digest equals IMAGE
 
 
-def test_verifiable_pins_is_the_old_pin_then_the_current_pin():
-    assert len(VERIFIABLE_PINS) == 2 and isinstance(VERIFIABLE_PINS, tuple)
-    old, new = VERIFIABLE_PINS
+def test_verifiable_pins_is_the_old_pin_then_the_interim_pin_then_the_current_pin():
+    assert len(VERIFIABLE_PINS) == 3 and isinstance(VERIFIABLE_PINS, tuple)
+    old, interim, new = VERIFIABLE_PINS
     assert (old.sha256, old.commit, old.version, old.protocol, old.name) == (
         OLD_SHA, OLD_COMMIT, '0.1.0', 'mirum_native_plate_v1', 'mirum-native')
+    assert (interim.sha256, interim.commit, interim.version, interim.protocol, interim.name) == (
+        INTERIM_SHA, INTERIM_COMMIT, '0.2.0', 'mirum_native_v2', 'mirum-native')
     assert new == PIN
 
 
@@ -68,7 +71,7 @@ def test_the_verifier_refuses_an_unknown_pin_and_a_mix_of_two_known_pins():
     from engineering.program.kernel import NativeVersion
     unknown = NativePin(sha256='0' * 64, commit='1' * 40, version='0.3.0')
     assert not _native_versions_match_pin(_versions(unknown))
-    old, new = VERIFIABLE_PINS
+    old, interim, new = VERIFIABLE_PINS
     mixed = (NativeVersion(name='mirum-native', version=old.version),
              NativeVersion(name='mirum-native-commit', version=new.commit),
              NativeVersion(name='mirum-native-sha256', version=new.sha256))
