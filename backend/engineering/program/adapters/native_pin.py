@@ -4,10 +4,11 @@ These values are code, not configuration: nothing in the environment can change 
 The same SHA-256 is committed in ``native-kernel/mirum-native.sha256`` (sha256sum format) for the image
 build, and a test keeps the two equal. A new kernel is a reviewed change to this file.
 
-The values come from the final mirum-kernel 0.2.0 image (kernel commit 20c32cc, publish run 46371799869,
-artifact ``mirum-native-pin.json``). N2d-2 moved the pin from the interim 0.2.0 image (commit 337706f, run
-46101806587); that pin and the first plate pin (commit 3501017, CI run 45939498059) stay in
-``VERIFIABLE_PINS`` so delivered locks naming them still verify. Builds and probes accept only ``PIN``.
+The values come from the mirum-kernel 0.2.1 image (kernel commit 80b849f, kernel PR #20, publish run
+46486990443, artifact ``mirum-native-pin.json``). The earlier pins stay in ``VERIFIABLE_PINS`` so delivered
+locks naming them still verify: the 0.2.0 image (commit 20c32cc, run 46371799869), the interim 0.2.0 image
+(commit 337706f, run 46101806587) and the first plate pin (commit 3501017, CI run 45939498059). Builds and
+probes accept only ``PIN``.
 """
 from __future__ import annotations
 
@@ -16,11 +17,11 @@ from dataclasses import dataclass
 __all__ = ['NativePin', 'PIN', 'IMAGE', 'BINARY_PATH', 'BINARY_SHA256', 'KERNEL_COMMIT', 'KERNEL_VERSION',
            'PROTOCOL', 'MAX_BINARY_BYTES', 'VERIFIABLE_PINS']
 
-IMAGE = 'ghcr.io/azrkiel/mirum-native@sha256:953bdfc133f2ed74ddb82408759a77f845629cef94072c8206273ecd9e57c5e8'
+IMAGE = 'ghcr.io/azrkiel/mirum-native@sha256:141efffd924c35c0169ecb187a682ce876679c29e35e04fd65d8e195f6f995e3'
 BINARY_PATH = '/opt/mirum-native/bin/mirum-native'
-BINARY_SHA256 = '49af18e26c87f61c5a405d0e03c0ad3032b62a88bf5f84bd15e04b3a91097cde'
-KERNEL_COMMIT = '20c32ccbf0f74fa3f156b54e2e84bdeef422cdd9'
-KERNEL_VERSION = '0.2.0'
+BINARY_SHA256 = '93f54e40e88dc9bc9eed3a541473af4d49a16c9a37a60b2cd0213d5c426486dd'
+KERNEL_COMMIT = '80b849fdc67d76fc9a22e82002d101ba3a7019a5'
+KERNEL_VERSION = '0.2.1'
 PROTOCOL = 'mirum_native_v2'
 MAX_BINARY_BYTES = 64 * 1024 * 1024
 
@@ -45,6 +46,9 @@ VERIFIABLE_PINS = (
               protocol='mirum_native_plate_v1'),
     NativePin(sha256='39f640fd786825f9e2af3e66ae7816b8f844863e0bce2c706de900be06e01b75',
               commit='337706fdd4412b589c3fbd43fc26272f5c156305', version='0.2.0',
+              protocol='mirum_native_v2'),
+    NativePin(sha256='49af18e26c87f61c5a405d0e03c0ad3032b62a88bf5f84bd15e04b3a91097cde',
+              commit='20c32ccbf0f74fa3f156b54e2e84bdeef422cdd9', version='0.2.0',
               protocol='mirum_native_v2'),
     PIN,
 )
