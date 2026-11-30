@@ -5,7 +5,6 @@ import os
 from dataclasses import dataclass, field
 from typing import Literal, TypeVar
 
-import httpx
 from pydantic import BaseModel, ValidationError
 
 _MESSAGES = {
@@ -58,6 +57,8 @@ class _ChatGPTModel:
     instructions: str
 
     async def generate_content_async(self, prompt: str, *, generation_config=None) -> _CompletedContent:
+        import httpx
+
         instructions = self.instructions
         schema = (generation_config or {}).get("response_schema")
         if schema is not None:
