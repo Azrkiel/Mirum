@@ -3,10 +3,11 @@
 Pure control flow — every side effect (LLM refine, geometry re-export,
 XFOIL, struct math) arrives as an injected async callback so main.py, the
 /jobs path, the eval harness, and tests share one implementation.
-Never raises: every failure path degrades to "return the last verdict".
+Local refinement failures return the last verdict. Provider failures propagate.
 """
 from __future__ import annotations
 
+from generation_provider import ChatGPTGenerationError
 from verdict import (evaluate_design, refinement_prompt_for,
                      resize_wing_box_for_margin)
 
@@ -75,6 +76,8 @@ async def run_design_closure(
         prev_score = _score(verdict)
         try:
             new_aero = await refine_aero(prompt)
+        except ChatGPTGenerationError:
+            raise
         except Exception:
             break
         if new_aero is None:
