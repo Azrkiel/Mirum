@@ -51,6 +51,7 @@ from compiler import execute_cad_script
 from debug import log_error as debug_log_error
 from debug import log_event as debug_log_event
 from exporters import get_available_formats
+from generation_provider import ChatGPTGenerationError, GenerationSelection
 from postprocessing import parameterize_script, has_tolerance_callouts, extract_pmi_from_prompt, attach_pmi_to_step  # T3-08
 
 logger = logging.getLogger("mirum.api")
@@ -649,6 +650,8 @@ async def _apply_diff_and_export(
     prior_step_files: dict[str, str] | None = None,
     cert_sink: dict | None = None,
     requirements=None,
+    *,
+    selection: GenerationSelection | None = None,
 ):
     """Apply a ManifestDiff: rebuild changed/added parts, re-export reused STEPs.
 
@@ -676,16 +679,22 @@ async def _apply_diff_and_export(
     new_scripts: dict[str, str] = dict(original_scripts)
     step_files: dict[str, str] = {}
     part_map = {p.part_id: p for p in updated_manifest.parts}
+    selection_kwargs = {"selection": selection} if selection is not None else {}
 
     async def _rebuild(part_id: str):
         part = part_map[part_id]
         code, step_path, cert = await run_critic_loop(
-            part, requirements=requirements, dims_part_scoped=True)
+            part, requirements=requirements, dims_part_scoped=True, **selection_kwargs)
         return part_id, code, step_path, cert
 
     tasks = [_rebuild(pid) for pid in parts_to_regenerate if pid in part_map]
     if tasks:
         results = await asyncio.gather(*tasks, return_exceptions=True)
+        # An opportunistic closure pass can skip local geometry failures.
+        # A provider failure must still reach the caller if a sibling also failed.
+        for res in results:
+            if isinstance(res, ChatGPTGenerationError):
+                raise res
         for res in results:
             if isinstance(res, Exception):
                 raise res
@@ -768,21 +777,38 @@ def _route_event(prompt: str) -> dict | None:
     return event
 
 
-async def _pipeline(prompt: str, run_aero: bool = False, run_struct: bool = False) -> AsyncGenerator[str, None]:
+def _provider_failure(exc: ChatGPTGenerationError) -> str:
+    payload = {
+        "step": "complete",
+        "assurance": _ASSURANCE_UNVERIFIED,
+        "status": "error",
+        "provider_error": exc.code,
+        "message": _safe_error(exc),
+    }
+    return f"data: {json.dumps(payload)}\n\n"
+
+
+async def _pipeline(
+    prompt: str, run_aero: bool = False, run_struct: bool = False,
+    *, selection: GenerationSelection | None = None,
+) -> AsyncGenerator[str, None]:
     """Run the full pipeline, yielding SSE progress events."""
     event = _route_event(prompt)
     if event is not None:
         yield 'data: ' + json.dumps(event) + '\n\n'
         return
 
-    # --- Step 1: REA (parallel with Planner) + Planner ---
+    selection_kwargs = {"selection": selection} if selection is not None else {}
+
+    # --- Step 1: REA feeds structured requirements to the Planner ---
     yield _event("planner", "running")
     try:
-        import asyncio as _asyncio
-        # Run REA and Planner concurrently (T2-12)
-        rea_task = _asyncio.create_task(run_rea(prompt))
-        requirements = await rea_task  # Fire-and-forget; result fed to Planner
-        manifest = await run_planner(prompt, requirements=requirements)
+        requirements = await run_rea(prompt, **selection_kwargs)
+        manifest = await run_planner(prompt, requirements=requirements, **selection_kwargs)
+    except ChatGPTGenerationError as exc:
+        yield _event("planner", "error", _safe_error(exc))
+        yield _provider_failure(exc)
+        return
     except Exception as e:
         logger.exception("Planner failed")
         debug_log_error("planner", e, {"prompt": prompt[:500]})
@@ -820,7 +846,11 @@ async def _pipeline(prompt: str, run_aero: bool = False, run_struct: bool = Fals
         yield _event(label, "running", "Manufacturing single part")
         try:
             code, _, _cert = await run_critic_loop(
-                part, save_step=False, requirements=requirements)
+                part, save_step=False, requirements=requirements, **selection_kwargs)
+        except ChatGPTGenerationError as exc:
+            yield _event(label, "error", _safe_error(exc))
+            yield _provider_failure(exc)
+            return
         except ScriptError as e:
             logger.exception("Machinist failed (single-part)")
             debug_log_error(
@@ -915,7 +945,7 @@ async def _pipeline(prompt: str, run_aero: bool = False, run_struct: bool = Fals
         # Run concurrently with semaphore-based rate limiting
         async def _build_part(part, part_ids):
             code, step_path, cert = await run_critic_loop(
-                part, requirements=requirements, dims_part_scoped=True)
+                part, requirements=requirements, dims_part_scoped=True, **selection_kwargs)
             return part_ids, code, step_path, cert
 
         tasks = [asyncio.create_task(_build_part(rep, pids)) for rep, pids in groups]
@@ -957,6 +987,11 @@ async def _pipeline(prompt: str, run_aero: bool = False, run_struct: bool = Fals
                             )
                         else:
                             yield _event(labels[part_id], "done", f"Part '{part_id}' validated")
+                except ChatGPTGenerationError as exc:
+                    await _drain_part_tasks()
+                    yield _event("machinist", "error", _safe_error(exc))
+                    yield _provider_failure(exc)
+                    return
                 except ScriptError as e:
                     logger.exception("Machinist failed (multi-part)")
                     debug_log_error(
@@ -1209,7 +1244,7 @@ async def _pipeline(prompt: str, run_aero: bool = False, run_struct: bool = Fals
                 })
                 new_code, _sp, _cert = await run_critic_loop(
                     refined_part, max_retries=2, save_step=False,
-                    requirements=requirements)
+                    requirements=requirements, **selection_kwargs)
                 if not new_code:
                     return None
                 _rs_path = _work_path(uuid.uuid4().hex + "_closure.step")
@@ -1251,11 +1286,12 @@ async def _pipeline(prompt: str, run_aero: bool = False, run_struct: bool = Fals
                 diff = await run_refiner(
                     original_manifest=cur_manifest,
                     original_scripts=cur_scripts,
-                    refinement_prompt=rp)
+                    refinement_prompt=rp,
+                    **selection_kwargs)
                 (new_manifest, new_scripts, new_steps,
                  _regen, _skip) = await _apply_diff_and_export(
                     diff, cur_manifest, cur_scripts, cur_steps,
-                    cert_sink=new_certs, requirements=requirements)
+                    cert_sink=new_certs, requirements=requirements, **selection_kwargs)
                 if not new_steps:
                     return None
                 report, _ = await _run_aero_stage(new_steps, requirements)
@@ -1281,6 +1317,10 @@ async def _pipeline(prompt: str, run_aero: bool = False, run_struct: bool = Fals
                 requirements, aero_report, struct_report,
                 refine_aero=_refine_aero, rerun_struct=_rerun_struct,
                 commit_geometry=_commit_geometry)
+        except ChatGPTGenerationError as exc:
+            yield _event("verdict", "error", _safe_error(exc))
+            yield _provider_failure(exc)
+            return
         except Exception as _closure_exc:
             # Verdict logic must never cost the user the finished model —
             # the GLB is already encoded; degrade to "no verdict".

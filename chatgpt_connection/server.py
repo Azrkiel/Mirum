@@ -31,6 +31,11 @@ class DescriptionRequest(BaseModel):
     model: str = Field(min_length=1, max_length=200)
 
 
+class CompletionRequest(DescriptionRequest):
+    prompt: str = Field(min_length=1, max_length=131_072)
+    instructions: str = Field(min_length=1, max_length=65_536)
+
+
 def private_api(connection: ChatGPTConnection, access_token: str) -> FastAPI:
     if not access_token:
         raise ValueError("MIRUM_ACCESS_TOKEN is required")
@@ -93,6 +98,13 @@ def private_api(connection: ChatGPTConnection, access_token: str) -> FastAPI:
                 exc.code, exc.status, exc.request_id,
             )
             raise
+
+    @app.post("/complete")
+    def complete(request: Request, body: CompletionRequest):
+        return {"text": connection.complete(
+            request.headers.get(SESSION_HEADER), body.model,
+            prompt=body.prompt, instructions=body.instructions,
+        )}
 
     return app
 

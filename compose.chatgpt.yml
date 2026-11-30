@@ -1,5 +1,12 @@
 # Opt in on localhost: docker compose -f compose.release.yml -f compose.chatgpt.yml up -d --build --wait
 services:
+  backend:
+    environment:
+      MIRUM_CHATGPT_URL: http://chatgpt:8765
+    networks:
+      - default
+      - chatgpt_private
+
   frontend:
     environment:
       MIRUM_CHATGPT_URL: http://chatgpt:8765
