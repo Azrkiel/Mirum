@@ -1,0 +1,49 @@
+x-python: &python /workspace/scratch/stage4/.venv/bin/python
+x-image: &image debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+x-runtime: &runtime /opt/codex/runtimes/codex-primary-runtime/dependencies/python:/opt/codex/runtimes/codex-primary-runtime/dependencies/python:ro
+x-venv: &venv /workspace/scratch/stage4/.venv:/workspace/scratch/stage4/.venv:ro
+x-native: &native /usr/lib/x86_64-linux-gnu:/usr/lib/x86_64-linux-gnu:ro
+services:
+  backend:
+    image: *image
+    working_dir: /tmp
+    command: [*python, "/fixture/service.py", "backend"]
+    environment:
+      PATH: /workspace/scratch/stage4/.venv/bin:/usr/bin:/bin
+      HOME: /tmp
+      PYTHONPATH: /app:/opt
+      PYTHONDONTWRITEBYTECODE: "1"
+      MIRUM_WORK_DIR: /tmp/mirum/work
+      MIRUM_TELEMETRY_DIR: /tmp/mirum/telemetry
+      MIRUM_ENGINEERING_DATA_DIR: /tmp/mirum/engineering
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+      MIRUM_NO_PYRENDER: "1"
+    volumes:
+      - *runtime
+      - *venv
+      - *native
+  chatgpt:
+    image: *image
+    command: [*python, "/fixture/service.py", "connection"]
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - *runtime
+      - *venv
+  frontend:
+    image: *image
+    working_dir: /app
+    command: [*python, "-m", "streamlit", "run", "app.py", "--server.address=0.0.0.0", "--server.port=8501"]
+    environment:
+      PATH: /workspace/scratch/stage4/.venv/bin:/usr/bin:/bin
+      HOME: /tmp
+      PYTHONDONTWRITEBYTECODE: "1"
+      STREAMLIT_SERVER_FILE_WATCHER_TYPE: none
+    volumes: !override
+      - /workspace/scratch/stage4/frontend-app:/app:ro
+      - /workspace/Mirum/frontend/app.py:/app/app.py:ro
+      - /workspace/Mirum/frontend/chatgpt_ui.py:/app/chatgpt_ui.py:ro
+      - *runtime
+      - *venv
+      - *native

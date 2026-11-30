@@ -1,0 +1,109 @@
+{
+  "evidence": "fixture, no live account",
+  "clarification_path": "skip",
+  "run_id": "c6dab222dc214df1bd2e067ef926e6ac",
+  "model": "fixture-alternate",
+  "calls": {
+    "clarification": 1,
+    "requirements": 1,
+    "planning": 1,
+    "classification": 2,
+    "machinist": 2,
+    "repair": 1
+  },
+  "gemini_keys_unset": true,
+  "google_calls": 0,
+  "joint_checks": [
+    {
+      "source": "plate",
+      "source_anchor": ">Z",
+      "target": "spacer",
+      "target_anchor": "<Z",
+      "joint": "FASTENED",
+      "declared_clearance_mm": 0.0,
+      "status": "verified",
+      "frame_world": {
+        "origin": [
+          6.66133814775094e-16,
+          8.77460905523566e-17,
+          3.0000000000000004
+        ],
+        "axis": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "measured_axial_gap_mm": -4.440892098500626e-16,
+      "measured_radial_offset_mm": 1.7819929868348837e-16,
+      "normal_opposition_error_rad": 0.0,
+      "residuals": {
+        "tilt_u": 0.0,
+        "tilt_v": 0.0,
+        "spin": 0.0,
+        "axial": -4.440892098500626e-16,
+        "radial_u": -2.1132709074847192e-17,
+        "radial_v": -1.7694179454963423e-16
+      },
+      "tolerances": {
+        "linear_mm": 9.453041838477179e-05,
+        "angular_rad": 1e-07,
+        "rank_rel": 1e-06
+      },
+      "freedom": {
+        "basis": "declared joint contract: residual-rank check of the implemented constraint set at the delivered frames; not a swept-motion or collision analysis of the free motion",
+        "constrained_dof": 6,
+        "expected_constrained_dof": 6,
+        "free_dof": 0,
+        "declared_free_motion": [],
+        "free_motion_matches": true,
+        "singular_values": [
+          1.0000000000000002,
+          1.0,
+          0.9999999999998334,
+          0.9999999999998334,
+          0.9999999999998334,
+          0.9999999999980379
+        ]
+      },
+      "orientation_convention": "minimal rotation"
+    }
+  ],
+  "browser_artifact_sha256": {
+    "step": "93a52b690a4158cd154f0bf4a4747232d2c4dfaa84e9060e75b1d7d12787a74f",
+    "glb": "ba5d011cd410dc6450f926eae53451e8887a69c82d439560e26b1c6fe35713c2"
+  },
+  "independent_step_measurements": {
+    "sha256": "93a52b690a4158cd154f0bf4a4747232d2c4dfaa84e9060e75b1d7d12787a74f",
+    "solid_count": 2,
+    "bounds": [
+      80.0,
+      50.0,
+      10.0
+    ],
+    "hole_radii": [
+      3.0,
+      3.0,
+      3.0,
+      3.0
+    ],
+    "hole_centers": [
+      [
+        -30.0,
+        -15.0
+      ],
+      [
+        30.0,
+        -15.0
+      ],
+      [
+        -30.0,
+        15.0
+      ],
+      [
+        30.0,
+        15.0
+      ]
+    ]
+  }
+}
