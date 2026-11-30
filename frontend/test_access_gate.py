@@ -29,7 +29,7 @@ def test_every_backend_call_sends_auth_headers():
     tree = ast.parse(APP.read_text(encoding='utf-8'))
     calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)
              and isinstance(n.func, ast.Attribute) and n.func.attr in {'post', 'get'}
-             and isinstance(n.func.value, ast.Name) and n.func.value.id in {'requests', '_req'}]
+             and isinstance(n.func.value, ast.Name) and n.func.value.id in {'requests', '_req', 'client'}]
     assert len(calls) >= 8
     for call in calls:
         keywords = {k.arg for k in call.keywords}

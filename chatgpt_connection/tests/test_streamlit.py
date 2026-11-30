@@ -39,8 +39,9 @@ def panel(monkeypatch):
         def __exit__(self, *_exc):
             pass
 
-        def request(self, method, url, *, headers, timeout, json=None):
+        def request(self, method, url, *, headers, timeout, allow_redirects, json=None):
             assert self.trust_env is False
+            assert allow_redirects is False
             path = urlsplit(url).path
             self.calls.append((method, path))
             assert headers["X-Mirum-Access-Token"] == "fixture"

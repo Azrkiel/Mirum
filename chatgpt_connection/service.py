@@ -121,6 +121,7 @@ class Session:
     expires: float
     pending: SignIn | None = None
     registration: str | None = None
+    previously_bound: bool = False
     retry_client_id: str | None = None
     disconnecting: bool = False
     error: str | None = None
@@ -161,18 +162,35 @@ class ChatGPTConnection:
 
     def start(self, handle: str | None, registration: str | None = None) -> dict:
         with self.lock:
+            session = None
             if handle is None:
                 self._prune(time.monotonic())
-                handle = secrets.token_urlsafe(32)
-                self.sessions[handle] = Session(time.monotonic() + SESSION_TTL)
-            session = self._session(handle)
-            if session.disconnecting:
-                raise ConnectionError("sign_in_required")
-            if registration is None:
-                registration = session.pending.registration if session.pending else session.registration
+            else:
+                session = self._session(handle)
+                if session.disconnecting:
+                    raise ConnectionError("sign_in_required")
+                if registration is None:
+                    registration = session.pending.registration if session.pending else session.registration
             credentials = self.store.load(registration) if registration else None
             if registration and credentials is None:
                 raise ConnectionError("sign_in_failed")
+
+            # An approved preview is tied to this handle. Never reuse it for a
+            # different account, or after the prior account was disconnected.
+            if session is not None and session.previously_bound and (
+                session.registration is None or registration != session.registration
+            ):
+                if session.pending:
+                    self.attempts.pop(session.pending.state, None)
+                session.pending = None
+                session.registration = None
+                session.models = {}
+                del self.sessions[handle]
+                session = None
+            if session is None:
+                handle = secrets.token_urlsafe(32)
+                session = self.sessions[handle] = Session(time.monotonic() + SESSION_TTL)
+
             if session.pending:
                 self.attempts.pop(session.pending.state, None)
             attempt = SignIn(
@@ -264,6 +282,7 @@ class ChatGPTConnection:
                     error = "sign_in_failed"
                 else:
                     session.registration = key
+                    session.previously_bound = True
                     session.models = {}
                     session.retry_client_id = None
                 session.pending = None

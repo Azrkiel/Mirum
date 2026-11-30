@@ -491,6 +491,29 @@ def test_revoked_access_can_reconnect_and_describe(stack, refresh_denied):
     assert describe(api, headers).json() == {"part": PART}
 
 
+def test_account_switch_retires_the_prior_handle_even_with_the_same_model(stack):
+    provider, store, api, browser = stack
+    first = connect(stack)
+    choose_model(api, first)
+    first_key = store.registrations()[0]["id"]
+
+    provider.client = "other_client"
+    provider.claims = {"sub": "second-account"}
+    second, provider.auth = start(api)
+    callback(browser, provider.auth, code=CODE, client_id=provider.client)
+    choose_model(api, second)
+    second_key = next(item["id"] for item in store.registrations() if item["id"] != first_key)
+
+    replacement, provider.auth = start(api, first, browser=browser, registration=second_key)
+    assert replacement[SESSION_HEADER] != first[SESSION_HEADER]
+    assert api.get("/status", headers=first).status_code == 404
+    callback(browser, provider.auth, code=CODE)
+    choose_model(api, replacement)
+    assert describe(api, replacement).json() == {"part": PART}
+    assert describe(api, first).json() == {"error": "session_expired"}
+    assert store.load(first_key).access_token == ACCESS
+
+
 @pytest.mark.parametrize("status", [200, 503])
 def test_disconnect_clears_only_bound_registration(stack, status):
     provider, store, api, browser = stack
