@@ -23,6 +23,10 @@ CALLBACK_HEADERS = {**REDACTED_HEADERS, "Content-Security-Policy": "default-src 
 SESSION_HEADER = "X-Mirum-ChatGPT-Session"
 
 
+class ReconnectRequest(BaseModel):
+    registration: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+
+
 class DescriptionRequest(BaseModel):
     model: str = Field(min_length=1, max_length=200)
 
@@ -59,6 +63,18 @@ def private_api(connection: ChatGPTConnection, access_token: str) -> FastAPI:
     def sign_in(request: Request):
         return connection.start(request.headers.get(SESSION_HEADER))
 
+    @app.get("/registrations")
+    def registrations():
+        return {"accounts": connection.store.registrations()}
+
+    @app.post("/reconnect")
+    def reconnect(request: Request, body: ReconnectRequest):
+        return connection.start(request.headers.get(SESSION_HEADER), body.registration)
+
+    @app.post("/disconnect")
+    def disconnect(request: Request):
+        return connection.disconnect(request.headers.get(SESSION_HEADER))
+
     @app.get("/status")
     def status(request: Request):
         return connection.status(request.headers.get(SESSION_HEADER))
@@ -85,6 +101,15 @@ def loopback_callback(connection: ChatGPTConnection) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.router.redirect_slashes = False
     callback_host = urlsplit(connection.redirect_uri).netloc
+
+    @app.get("/auth/continue/{state}")
+    def continue_sign_in(request: Request, state: str):
+        if request.headers.get("host") != callback_host:
+            return HTMLResponse("Invalid callback host.", status_code=400, headers=CALLBACK_HEADERS)
+        url = connection.continue_sign_in(state)
+        if url is None:
+            return RedirectResponse("/auth/failed", status_code=303, headers=CALLBACK_HEADERS)
+        return RedirectResponse(url, status_code=303, headers=CALLBACK_HEADERS)
 
     @app.get("/auth/callback")
     def callback(request: Request):
