@@ -85,7 +85,7 @@ Gate:
 
 ### N3: NURBS, lofts, sweeps and blends (kernel G3)
 
-Targets approved by the owner on 2026-11-30. The N3a design pass (documents only) was approved the same day. No N3 code starts until the owner says so. What rows 4 to 7 check follows the G3 acceptance text in the kernel's [docs/kernel.md](https://github.com/Azrkiel/mirum-kernel/blob/main/docs/kernel.md#building-a-native-geometry-kernel). That text sets no numbers. Every number below is owner-approved or is an existing tolerance cited in its row.
+Targets approved by the owner on 2026-11-30. The N3a design pass (documents only) was approved the same day. The design is reviewed, and the owner answered its questions on 2026-11-30. Slice N3a-1 (evaluation corpus, oracle and judge, with no kernel code) was approved the same day. No N3 kernel code starts until the owner says so. What rows 4 to 7 check follows the G3 acceptance text in the kernel's [docs/kernel.md](https://github.com/Azrkiel/mirum-kernel/blob/main/docs/kernel.md#building-a-native-geometry-kernel). That text sets no numbers. Every number below is owner-approved or is an existing tolerance cited in its row.
 
 **In scope:** B-spline and NURBS curve and surface evaluation; trimmed spline faces; ruled and smooth lofts; sweeps along a path; constant-radius blends (tori are the circular case); Booleans of a spline face with a plane and of a spline face with a cylinder.
 
@@ -119,6 +119,12 @@ N3a notes (owner, 2026-11-30):
 - The Stage column is confirmed. Row 8 stays on N3b and N3c.
 - **Acceptance:** every case in the counted N3a corpus (the evaluation set and the trimmed-face set) must be accepted. Refusals are allowed only in a separate refusal set, which does not count toward any minimum. Without this rule, refusing every face would meet rows 4, 5, 7 and 9 vacuously, because row 8 does not apply to N3a.
 - **Faces and solids:** of the at least 120 trimmed faces, at least 30 are also emitted in closed solids (spline faces plus planar caps), at least 30 solids in all, and rows 5, 9 and 10 apply to those solids as written. Every trimmed face that is not in a closed solid is checked as a face. For row 5, closed loops, correct orientation and valid trims apply as written, and positive area replaces positive volume. For rows 9 and 10, a valid face replaces a valid solid, and area replaces volume. The limits are the same, and zero invalid faces may be emitted silently.
+
+N3a design answers (owner, 2026-11-30, recorded before any N3a corpus is frozen). They change no limit:
+
+- **Row 9, measuring rule in N3a.** The reference is the independent area or volume of the case, computed outside the kernel and OCCT. OCCT (plain and XDE) is gated on a valid result, the expected counts, and area or volume by its adaptive rule (eps 1e-12) only. FreeCAD 1.0 is gated on reading the file, validity and the expected counts, and on the shape as FreeCAD holds it, exported as BREP and measured by the same adaptive rule. The area or volume that FreeCAD itself reports is recorded and not gated. The 1e-6 relative limit applies to every gated measurement. This narrows how "volume within 1e-6" is read: a reader's default quadrature does not decide. The reason: on correct spline shapes that OCCT 7.8.1 wrote and reread, its default rule was off by 1.7e-6 to 3.3e-4, and its adaptive rule at eps 1e-12 by at most 6.6e-8 (one run per case). That FreeCAD's own number uses the default rule is inferred, not measured. Row 8's either-rule is not changed.
+- **Row 4 under row 7.** At a scale `s` below 1, the parent-surface distance must be at most 1e-6 mm and at most 1e-6 `s` mm (so 1e-8 mm at scale 1e-2).
+- **Which faces count** toward the at least 120 trimmed faces: a spline face with at least one of `trim_loops`, `outer_trim` (an outer loop with a piece that is not a side of the parameter domain), `seam` or `degenerate_pole`. A complete tube or dome counts by its seam or pole. A natural patch with none of these does not count. `rational` alone does not make a face count. Planar caps never count. At least 72 counted faces carry `trim_loops` or `outer_trim`. The 120, the 20 per tag and the 30 closed solids are unchanged.
 
 Rows 3 and 8 note: in N2 the raw-dimension score was native 3 failures against OCCT 1 (see the N2 disclosures in STATUS). N3 gates on raw dimensions from the start.
 
