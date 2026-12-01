@@ -16,7 +16,7 @@ from streamlit_ace import st_ace
 from client_ip import client_ip_headers
 from workspace import apply_workspace, empty_state, page_header, render_navigation, section_header
 
-st.set_page_config(page_title="Mirum", layout="wide", initial_sidebar_state="expanded")
+st.set_page_config(page_title="Design workspace", layout="wide", initial_sidebar_state="expanded")
 apply_workspace()
 
 BACKEND_URL = os.environ.get("BACKEND_URL", "http://backend:8000")
@@ -989,7 +989,7 @@ def _render_performance_card(report: dict) -> None:
         st.download_button(
             "Download XFOIL report",
             pdf_cached,
-            f"mirum_naca{naca}_{re_val:.0e}.pdf",
+            f"naca{naca}_{re_val:.0e}.pdf",
             "application/pdf",
             key="xfoil_pdf_download",
         )
