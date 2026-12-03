@@ -28,6 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from client_key import client_key
+from cad_evaluations.api import router as cad_evaluations_router
 
 from agents import (
     ScriptError,
@@ -203,6 +204,7 @@ async def _lifespan(application: FastAPI):
 
 limiter = Limiter(key_func=client_key)
 app = FastAPI(title="Text-to-CAD API", version="0.1.0", lifespan=_lifespan)
+app.include_router(cad_evaluations_router)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 

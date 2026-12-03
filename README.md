@@ -35,6 +35,12 @@ The [checked-program integration plan](docs/plans/checked-engineering-v1/phase-3
 The output is B-Rep geometry (exact surfaces), not a triangle mesh. The GLB
 is only for the browser viewer.
 
+## CAD Evaluations
+
+The **CAD Evaluations** workspace grades STEP submissions against versioned
+mounting, connector and enclosure tasks. It includes public design and repair
+cases and an offline grader. See the [benchmark guide](docs/cad-evaluations/README.md).
+
 ## How it works
 
 A request to `/generate` goes through these steps, and progress is streamed

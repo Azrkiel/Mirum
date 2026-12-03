@@ -14,6 +14,7 @@ WORKFLOWS = {
     "Physics-based glider CEM": ("MISSION DESIGN", "Define a mission. Compare processes and inspect the physics."),
     "Deterministic rocket nozzle": ("PARAMETRIC GEOMETRY", "Regenerative cooling rocket nozzle. Set chamber and cooling-channel dimensions, then inspect the mesh."),
     "Checked design": ("CHECKED DESIGN", "Review, run and download checked beam, dragster, nozzle and glider designs with recorded acceptance evidence."),
+    "CAD Evaluations": ("BENCHMARK", "Evaluate STEP files against published design and repair requirements."),
 }
 DEFAULT_WORKFLOW = "Text to CAD"
 WORKFLOW_KEY = "workflow"
