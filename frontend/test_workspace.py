@@ -51,10 +51,11 @@ def test_cad_workspace_separates_results_and_blocks_blank_generation():
     assert not next(button for button in app.button if button.key == "generate_model").disabled
 
 
-def test_all_six_workflows_are_offered_and_route_target_is_honoured():
+def test_all_workflows_are_offered_and_route_target_is_honoured():
     from workspace import WORKFLOWS
     assert list(WORKFLOWS) == ['Text to CAD', 'CO2 dragster', 'Passive glider distance search',
-                               'Physics-based glider CEM', 'Deterministic rocket nozzle', 'Checked design']
+                               'Physics-based glider CEM', 'Deterministic rocket nozzle', 'Checked design',
+                               'CAD Evaluations']
     app = AppTest.from_string('from workspace import render_navigation\nrender_navigation()')
     app.session_state["workflow"] = "Deterministic rocket nozzle"  # what a route event sets
     app.run()

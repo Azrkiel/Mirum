@@ -1030,6 +1030,10 @@ if workflow == 'Deterministic rocket nozzle':
     from regen_ui import render_regen
     render_regen(BACKEND_URL, _auth_headers)
     st.stop()
+if workflow == 'CAD Evaluations':
+    from cad_evaluation_ui import render_cad_evaluations
+    render_cad_evaluations(BACKEND_URL, _auth_headers)
+    st.stop()
 if workflow == 'Checked design':
     from engineering_ui import render_checked
     render_checked(BACKEND_URL, _auth_headers, render_glb_viewer)
