@@ -1,0 +1,22 @@
+{
+  "cases": {
+    "enclosure-01-design": "cb309a6f65a3d3eb00159afba09926905bb027f12cb36a171f703243b4afbcb5",
+    "enclosure-01-repair": "2729d6e430475b3ff6ef300277317965a6d2e02dce1517e8edbf9020974820be",
+    "enclosure-02-design": "449aad433b86dad3104bf96f26011ce4d51d12fc78daec74f63b23818f33cccd",
+    "enclosure-02-repair": "3ccc861f6e30345d998aca799e40b89d792645762db0732b50eb2ae4f89a886e",
+    "plate-01-design": "b1334a774eec593bf5b31fa4222823fa48301bb4e0cf0340482e55820fd47825",
+    "plate-01-repair": "b50b0112f8badf814d00680eb481aa8daa62b15ba26e94f9f05c4194affd281e",
+    "plate-02-design": "0fb48a0f4da4e5ba22464562d80321c0bc871d8787c6bdf1b8028f6ac3c72c0a",
+    "plate-02-repair": "b97211f1d4e9b7cbcbab688ba706345e5fd25b74ac0aa7cc3b63c30f740ff291",
+    "rail-01-design": "8f6ad6684bde95f2176efc651da484d1206f3141c6795b4d6a5436732b397f9c",
+    "rail-01-repair": "d8527386587951a24840eb15d7989acf232358822391728a9cedcace9ba2646b",
+    "rail-02-design": "bcab63ab3c7203f78884d64c010a1c10fa15882fbe8bb6952f123a9796b68f77",
+    "rail-02-repair": "214f7b947f4e16476b8fc31a9eb95b1297e16a97f5ed283bf9ed4a83736c47cb",
+    "tray-01-design": "8dea19c9a6a5a89fbbf7bf459c04eea513c2efdf894ef4108472c08f3ccf595c",
+    "tray-01-repair": "94a9945685456944f417940c0f8764f752acc9c436a457cbd15423329b5aa3bf",
+    "tray-02-design": "dc8d74d3f7e447d9a1097a269158d73caf46ded61a9f8fecdf5af53e8073b35d",
+    "tray-02-repair": "58aa81a6671d02b59e8bb9700cc313929517045dc380cd8f6d11a41a00e8b645"
+  },
+  "suite": "mirum-mechanical-v1",
+  "suite_sha256": "eaacde2bd78072d6d347ec2b854b50c15fd897217156598b43919e9b5a2b2850"
+}
