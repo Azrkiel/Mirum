@@ -111,7 +111,7 @@ on port 8000 was left alone.
 ## Next qualification work
 
 1. ~~Resolve low-Re missing-row and interpolation coverage.~~ Replaced by the
-   [low-Re decision](cem-low-re-method-decision.md): enforce the Re 50,000 floor
+   [low-Re decision](cem-low-re-method-decision.md): enforce the Re 30,000 floor
    (P1), use NeuralFoil with its confidence gate as the primary source (P2), run
    XFOIL as single-point spot checks on selected designs (P3), and quantify
    accuracy against measured UIUC polars (P4). Coarse-grid agreement still does
