@@ -1,0 +1,165 @@
+{
+  "case_sha256": "8f18af1208e73733b9c3aaf07d4b3ed83d9c959f47e368f32d935b13684e0820",
+  "frozen_controls_sha256": "1bb51a7bb16b9fb00ec1189270070aa7da71ef8b5d1be6972d236141fbcac452",
+  "pilot": {
+    "6": {
+      "finest_primary_sha256": "2c4b5faf4586a5faa157d97bebf26157f382fdeb93a08482ec79df2712cda7b5",
+      "fresh_receipt_sha256": "5aeb8535eb756b00695c3562d86538b5a4818a1d70dc878d8b5eb5888906ed66",
+      "original_receipt_sha256": "8043a1744af90aff613a3d863b009a6ddff9b917aba0e832c4721ca5306e1b8e",
+      "status": "fail"
+    },
+    "8": {
+      "finest_primary_sha256": "a8bc1aac09db651bd1697e0615aec11af5fcfc8698b8dc3c7425eb7e4a3eddbe",
+      "fresh_receipt_sha256": "ebc993f4393a99fa60adcb5a61d5a9427d53518d262a3f972402f68ac5860bd7",
+      "original_receipt_sha256": "10d72757ff71998e691cb569319dd6de6686ec5065d5cccb7fe8875cddb2f2e1",
+      "status": "pass"
+    }
+  },
+  "samples": {
+    "alternate": {
+      "measurement": {
+        "cross_solver_difference_mm": 0.0001473399487113003,
+        "displacement_interval_mm": [
+          0.36913817744871114,
+          0.3729444274487116
+        ],
+        "displacement_mm": 0.37104130244871136,
+        "euler_bernoulli_mm": 0.3748762615464817,
+        "last_primary_change_mm": 0.00056990303104415,
+        "last_reference_change_mm": 0.0009515625000001138,
+        "limit_mm": 0.5,
+        "numerical_uncertainty_mm": 0.0019031250000002276,
+        "reference_displacement_mm": 0.37089396250000006,
+        "signed_margin_mm": 0.12895869755128864,
+        "solid_minus_euler_bernoulli_mm": -0.0038349590977703185,
+        "status": "pass"
+      },
+      "receipt_sha256": "770476942bb765a4abd808dac46ad821bf9e899d1a6868cc733ef8800795284c",
+      "runtime_measurements": {
+        "container_memory_peak_bytes": 3816148992,
+        "cpu_seconds": 146.94908999999998,
+        "cpu_system_seconds": 4.159209000000001,
+        "cpu_user_seconds": 142.78988099999998,
+        "peak_process_rss_kib": 3750712,
+        "wall_seconds": 149.22892537799999
+      },
+      "step_sha256": "772c0ecb9a4801aac749a11041e60b88445429af5f2b41e5a4932f143703e0f8"
+    },
+    "borderline": {
+      "measurement": {
+        "cross_solver_difference_mm": 0.00018374355567535305,
+        "displacement_interval_mm": [
+          0.4973223324445645,
+          0.5025787435556751
+        ],
+        "displacement_mm": 0.4999505380001198,
+        "euler_bernoulli_mm": 0.5056717977754518,
+        "last_primary_change_mm": 0.000797276823376325,
+        "last_reference_change_mm": 0.0013141027777776593,
+        "limit_mm": 0.5,
+        "numerical_uncertainty_mm": 0.0026282055555553185,
+        "reference_displacement_mm": 0.49976679444444444,
+        "signed_margin_mm": 4.946199988020705e-05,
+        "solid_minus_euler_bernoulli_mm": -0.005721259775331999,
+        "status": "inconclusive"
+      },
+      "receipt_sha256": "ce918b9cad58da2a2eb47fca2c06c9dbe2563cfb8fa476173921ea2a37f148f7",
+      "runtime_measurements": {
+        "container_memory_peak_bytes": 3610755072,
+        "cpu_seconds": 242.83995000000002,
+        "cpu_system_seconds": 6.664352999999999,
+        "cpu_user_seconds": 236.175597,
+        "peak_process_rss_kib": 3786972,
+        "wall_seconds": 244.52160983199792
+      },
+      "step_sha256": "992f3e3bd8d6f57db31f8d4fd7c3d96a719d46b709658f25ba2c3d3db6183351"
+    },
+    "lower-interior": {
+      "measurement": {
+        "cross_solver_difference_mm": 0.00020456714885996874,
+        "displacement_interval_mm": [
+          0.5751581136766379,
+          0.5813115608988597
+        ],
+        "displacement_mm": 0.5782348372877488,
+        "euler_bernoulli_mm": 0.5851428571428572,
+        "last_primary_change_mm": 0.0009390692326741723,
+        "last_reference_change_mm": 0.0015383618055554438,
+        "limit_mm": 0.5,
+        "numerical_uncertainty_mm": 0.0030767236111108875,
+        "reference_displacement_mm": 0.5780302701388889,
+        "signed_margin_mm": -0.07823483728774883,
+        "solid_minus_euler_bernoulli_mm": -0.0069080198551083605,
+        "status": "fail"
+      },
+      "receipt_sha256": "89a0be0d4579c3565bfb0f7bff354239aa0e4f2a2e9406737de391d43717f154",
+      "runtime_measurements": {
+        "container_memory_peak_bytes": 3685777408,
+        "cpu_seconds": 234.79560999999998,
+        "cpu_system_seconds": 5.082246,
+        "cpu_user_seconds": 229.71336399999998,
+        "peak_process_rss_kib": 3869196,
+        "wall_seconds": 236.5347641360022
+      },
+      "step_sha256": "d7f9a8c4731c8f4e082278b0165e24d68c8d5c6f239ca8c27ea38d08120f37eb"
+    },
+    "reference": {
+      "measurement": {
+        "cross_solver_difference_mm": 0.00011840079892200261,
+        "displacement_interval_mm": [
+          0.2751102882989221,
+          0.2778799160766999
+        ],
+        "displacement_mm": 0.276495102187811,
+        "euler_bernoulli_mm": 0.27901785714285715,
+        "last_primary_change_mm": 0.00040915885607900604,
+        "last_reference_change_mm": 0.0006924069444444458,
+        "limit_mm": 0.5,
+        "numerical_uncertainty_mm": 0.0013848138888888917,
+        "reference_displacement_mm": 0.276376701388889,
+        "signed_margin_mm": 0.22350489781218902,
+        "solid_minus_euler_bernoulli_mm": -0.002522754955046169,
+        "status": "pass"
+      },
+      "receipt_sha256": "d6122b4ffaf6ab72d0b9c3d23610b6fb5cba6622f6905016e67bc745c90a655e",
+      "runtime_measurements": {
+        "container_memory_peak_bytes": 3370360832,
+        "cpu_seconds": 208.460065,
+        "cpu_system_seconds": 7.089733,
+        "cpu_user_seconds": 201.370332,
+        "peak_process_rss_kib": 3317492,
+        "wall_seconds": 214.83265337299963
+      },
+      "step_sha256": "bd000c3a7bb6997373b1bb8205f24ee437fe693975cc27e85b6bfeb428c42faa"
+    },
+    "weak": {
+      "measurement": {
+        "cross_solver_difference_mm": 0.00022387599184914286,
+        "displacement_interval_mm": [
+          0.6497944579362935,
+          0.6568176412696272
+        ],
+        "displacement_mm": 0.6533060496029603,
+        "euler_bernoulli_mm": 0.6613756613756614,
+        "last_primary_change_mm": 0.001077280550823012,
+        "last_reference_change_mm": 0.0017557958333334067,
+        "limit_mm": 0.5,
+        "numerical_uncertainty_mm": 0.0035115916666668134,
+        "reference_displacement_mm": 0.6530821736111112,
+        "signed_margin_mm": -0.15330604960296035,
+        "solid_minus_euler_bernoulli_mm": -0.008069611772701046,
+        "status": "fail"
+      },
+      "receipt_sha256": "fce7bdcb036b847e377015819619dfa65e0d8100117f1b36c1300a17740404de",
+      "runtime_measurements": {
+        "container_memory_peak_bytes": 3957608448,
+        "cpu_seconds": 349.187125,
+        "cpu_system_seconds": 7.377210000000001,
+        "cpu_user_seconds": 341.809915,
+        "peak_process_rss_kib": 3902612,
+        "wall_seconds": 354.76016539600096
+      },
+      "step_sha256": "b2966983dcdab9cffd174480765133b32fa0970fb03b7614e28ad5d8901fc333"
+    }
+  }
+}
