@@ -1,0 +1,58 @@
+{
+  "measurement": {
+    "cross_solver_difference_mm": 0.00018374355567535305,
+    "displacement_interval_mm": [
+      0.4973223324445645,
+      0.5025787435556751
+    ],
+    "displacement_mm": 0.4999505380001198,
+    "euler_bernoulli_mm": 0.5056717977754518,
+    "last_primary_change_mm": 0.000797276823376325,
+    "last_reference_change_mm": 0.0013141027777776593,
+    "limit_mm": 0.5,
+    "numerical_uncertainty_mm": 0.0026282055555553185,
+    "reference_displacement_mm": 0.49976679444444444,
+    "signed_margin_mm": 4.946199988020705e-05,
+    "solid_minus_euler_bernoulli_mm": -0.005721259775331999,
+    "status": "inconclusive"
+  },
+  "purpose": "full_path_preselection_benchmark",
+  "runtime": {
+    "binaries_sha256": {
+      "/usr/bin/ccx": "81c2328069d346262e6327941d598f9f5746a5a4d71eda378ea300f35ef4ed5f",
+      "/usr/lib/x86_64-linux-gnu/libgmsh.so.4.8": "4f7d4afcfe91a0598b1618e9d8ce2a6492095b116f1b0aa93ab0bd5cf629b416",
+      "/usr/lib/x86_64-linux-gnu/libspooles.so.2.2": "a72ce0c388a73de59e4f7649cae7d3217848d99ff0bc6611b0742a1eb524b478"
+    },
+    "debian_manifest_sha256": "5d0a63712d75ddefd06f16f14863a254ff92d7ab0d7e667aa2d4e1cd7e6a8b5c",
+    "debian_packages": {
+      "calculix-ccx": "2.20-1",
+      "libgmsh4.8": "4.8.4+ds2-3",
+      "libspooles2.2": "2.2-14",
+      "python3-gmsh": "4.8.4+ds2-3"
+    },
+    "platform": "linux/amd64",
+    "python": "3.10.22",
+    "python_packages": {
+      "cadquery": "2.6.1",
+      "cadquery-ocp": "7.8.1.1.post1",
+      "numpy": "2.2.6",
+      "scikit-fem": "11.0.0",
+      "scipy": "1.15.3"
+    },
+    "threads": {
+      "CCX_NPROC_EQUATION_SOLVER": "1",
+      "CCX_NPROC_RESULTS": "1",
+      "CCX_NPROC_STIFFNESS": "1",
+      "OMP_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1"
+    }
+  },
+  "runtime_measurements": {
+    "container_memory_peak_bytes": 2817560576,
+    "cpu_system_seconds": 11.101299,
+    "cpu_user_seconds": 293.761918,
+    "peak_process_rss_kib": 3027148,
+    "wall_seconds": 310.3356255910003
+  },
+  "step_sha256": "0afe2fb1e97464f2936961e9beeb68039788d72eb27a213081e4d3202a40cbbe"
+}
