@@ -1,0 +1,74 @@
+{
+  "contract": "mirum-cad-stiffness-v1",
+  "case_id": "cantilever-50n",
+  "geometry": {
+    "kind": "uniform_rectangular_prism",
+    "frame": "right_handed_positive_xyz_lower_corner",
+    "length_mm": 100,
+    "width_mm": 8.75,
+    "depth_range_mm": [
+      5.5,
+      9.5
+    ],
+    "dimension_tolerance_mm": 0.01,
+    "datum_tolerance_mm": 0.01,
+    "normal_tolerance": 1e-9,
+    "topology_tolerance_mm": 0.000001,
+    "prism_relative_tolerance": 1e-8,
+    "max_section_to_span": 0.1
+  },
+  "material": {
+    "model": "synthetic_homogeneous_linear_elastic",
+    "youngs_modulus_pa": 160000000000
+  },
+  "support": {
+    "region": "beam.root_section",
+    "x_mm": 0,
+    "normal": [
+      -1,
+      0,
+      0
+    ],
+    "constraints": [
+      "uz",
+      "rotation_y"
+    ]
+  },
+  "load": {
+    "region": "beam.free_end",
+    "x_mm": 100,
+    "normal": [
+      1,
+      0,
+      0
+    ],
+    "force_n": 50,
+    "direction": "+Z",
+    "distribution": "centroidal_nodal_resultant_without_applied_moment"
+  },
+  "measurement": {
+    "quantity": "free_end_centroid_uz",
+    "limit_mm": 0.5,
+    "minimum_uncertainty_mm": 0.001,
+    "rule": "strict_signed_margin_outside_max_of_floor_analytical_error_and_successive_mesh_change"
+  },
+  "solver": {
+    "method": "euler_bernoulli_beam_fem_v2",
+    "kernel_revision": "79f3517f3d447fceb27927427955390bfdd1a813",
+    "implementation_sha256": "7a936e681aa3788b8dec019046a8a1763faeaaefdaa955df674f7b76723d9fa2",
+    "mesh_elements": [
+      4,
+      8,
+      16
+    ],
+    "relative_qualification_limit": 1e-7,
+    "max_displacement_span_ratio": 0.02,
+    "max_bending_strain": 0.005
+  },
+  "fixture_depth_mm": {
+    "reference": 8,
+    "weak": 6,
+    "borderline": 6.586
+  },
+  "max_step_bytes": 8388608
+}
