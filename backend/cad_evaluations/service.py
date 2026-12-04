@@ -18,14 +18,14 @@ class GraderUnavailable(RuntimeError):
     pass
 
 
-async def _worker(action: str, case: Case, directory: Path) -> None:
+async def run_native_worker(action: str, case_id: str, directory: Path) -> None:
     # Intentionally omit inherited service or provider credentials.
     env = {name: os.environ[name] for name in ("PATH", "LANG", "LC_ALL") if name in os.environ}
     env.update(HOME=str(directory), TMPDIR=str(directory), OPENBLAS_NUM_THREADS="1",
                OMP_NUM_THREADS="1", PYTHONDONTWRITEBYTECODE="1")
     runner = ProcessRunner(timeout=25, output_limit=128 * 1024, memory_mb=1536)
     try:
-        run = await runner.run([sys.executable, str(_WORKER), action, case.id],
+        run = await runner.run([sys.executable, str(_WORKER), action, case_id],
                                cwd=str(directory), env=env)
     except (OSError, RuntimeError) as exc:
         raise GraderUnavailable("native_worker_failed") from exc
@@ -49,7 +49,7 @@ async def score_bytes(case: Case, submission: bytes) -> dict:
         directory = Path(temp)
         (directory / "candidate.step").write_bytes(submission)
         try:
-            await _worker("score", case, directory)
+            await run_native_worker("score", case.id, directory)
             result_path = directory / "result.json"
             if result_path.stat().st_size > 64 * 1024:
                 raise ValueError("oversized worker report")
@@ -73,7 +73,7 @@ async def fixture_bytes(case: Case, variant: str) -> bytes:
         raise ValueError("This case has no board model")
     with tempfile.TemporaryDirectory(prefix="mirum-cad-fixture-") as temp:
         directory = Path(temp)
-        await _worker(variant, case, directory)
+        await run_native_worker(variant, case.id, directory)
         try:
             with (directory / "fixture.step").open("rb") as stream:
                 data = stream.read(MAX_STEP_BYTES + 1)

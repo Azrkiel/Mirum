@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import sys
 
+from . import stiffness
 from .cases import MAX_STEP_BYTES, SUITE_ID, all_cases, case_by_id, suite_digest
 from .experiment import summarize_attempts
 from .service import GraderUnavailable, fixture_bytes, score_bytes
@@ -35,6 +36,14 @@ def main():
     score.add_argument("--cost-usd", type=float)
     summary = sub.add_parser("summarize", help="Summarize JSONL attempts across repetitions")
     summary.add_argument("attempts", type=Path)
+    beam = sub.add_parser("stiffness", help="Grade the public 50 N cantilever case")
+    beam_actions = beam.add_subparsers(required=True, dest="stiffness_action")
+    beam_actions.add_parser("brief", help="Print the stiffness contract")
+    beam_fixture = beam_actions.add_parser("fixture", help="Write a public STEP control")
+    beam_fixture.add_argument("variant", choices=stiffness.FIXTURES)
+    beam_fixture.add_argument("output", type=Path)
+    beam_score = beam_actions.add_parser("score", help="Grade a STEP file and print its stiffness report")
+    beam_score.add_argument("step", type=Path)
     options = parser.parse_args()
     try:
         if options.action == "cases":
@@ -55,6 +64,16 @@ def main():
                 for key in ("system", "repeat", "elapsed_s", "output_tokens", "cost_usd"):
                     report[key] = getattr(options, key)
                 summarize_attempts([report])  # Same validation as the JSONL reader.
+        elif options.action == "stiffness":
+            if options.stiffness_action == "fixture":
+                data = asyncio.run(stiffness.fixture_bytes(options.variant))
+                with options.output.open("xb") as target:
+                    target.write(data)
+                return 0
+            if options.stiffness_action == "brief":
+                report = stiffness.brief()
+            else:
+                report = asyncio.run(stiffness.score_path(options.step))
         else:
             with options.attempts.open(encoding="utf-8") as source:
                 report = summarize_attempts(json.loads(line) for line in source if line.strip())
