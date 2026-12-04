@@ -1,0 +1,1155 @@
+{
+  "mechanical": {
+    "contract": "mirum-mechanical-v1",
+    "contract_sha256": "eaacde2bd78072d6d347ec2b854b50c15fd897217156598b43919e9b5a2b2850",
+    "controls": [
+      {
+        "case": "plate-01-design",
+        "failed_checks": [],
+        "passed": true,
+        "score": 1.0,
+        "step_sha256": "eeaa831fb653080ae09277fd4b31d1129016773559ff995d93f32cc05e05dc2f",
+        "variant": "reference"
+      },
+      {
+        "case": "plate-01-repair",
+        "failed_checks": [],
+        "passed": true,
+        "score": 1.0,
+        "step_sha256": "718cf38a3e79bdd816a6fd545ba50163b5f77b06aee078d00496e94ad416bf6f",
+        "variant": "reference"
+      },
+      {
+        "case": "plate-01-repair",
+        "failed_checks": [
+          "bore_1_clearance",
+          "bore_1_seat"
+        ],
+        "passed": false,
+        "score": 0.7777777777777778,
+        "step_sha256": "73d79fda054b96955f80979394d31539f2b416cfbc2b687e4d719c8239634aef",
+        "variant": "starter"
+      },
+      {
+        "case": "plate-02-design",
+        "failed_checks": [],
+        "passed": true,
+        "score": 1.0,
+        "step_sha256": "26ead9e1f0683139f438aed1cff4844ac43377bbaae886faf141328c2f286c64",
+        "variant": "reference"
+      },
+      {
+        "case": "plate-02-repair",
+        "failed_checks": [],
+        "passed": true,
+        "score": 1.0,
+        "step_sha256": "0f85f17a022f7658eacfe7b480f66104796fd9f4bfde0364f72c2b5536495303",
+        "variant": "reference"
+      },
+      {
+        "case": "plate-02-repair",
+        "failed_checks": [
+          "bore_1_clearance",
+          "bore_1_seat"
+        ],
+        "passed": false,
+        "score": 0.7777777777777778,
+        "step_sha256": "ec004dc2b1b02cea795e19afe409f695731e38a38152e6d5c47e6cb0f75f2b50",
+        "variant": "starter"
+      },
+      {
+        "case": "rail-01-design",
+        "failed_checks": [],
+        "passed": true,
+        "score": 1.0,
+        "step_sha256": "76bc6b93e5687963cf9a190b328e95977bb804579d02b0d2c31c061f36dd4528",
+        "variant": "reference"
+      },
+      {
+        "case": "rail-01-repair",
+        "failed_checks": [],
+        "passed": true,
+        "score": 1.0,
+        "step_sha256": "070e97b383bc5c26b0ab28aa954770b4d75e3d23293470b617c2b145afa4c227",
+        "variant": "reference"
+      },
+      {
+        "case": "rail-01-repair",
+        "failed_checks": [
+          "bore_1_clearance"
+        ],
+        "passed": false,
+        "score": 0.8,
+        "step_sha256": "b99430433fb24b19900464463cf0194e25b2f60525f7fbc2341ae8e6d25c171d",
+        "variant": "starter"
+      },
+      {
+        "case": "rail-02-design",
+        "failed_checks": [],
+        "passed": true,
+        "score": 1.0,
+        "step_sha256": "45142d94283cbba7ad2b48dba9c98a75555f5b92b2ce40f129abbd91cf120065",
+        "variant": "reference"
+      },
+      {
+        "case": "rail-02-repair",
+        "failed_checks": [],
+        "passed": true,
+        "score": 1.0,
+        "step_sha256": "9deaa600c1c3a17979437c7d56a8c46572b781a2152c45232dd64778619fc90f",
+        "variant": "reference"
+      },
+      {
+        "case": "rail-02-repair",
+        "failed_checks": [
+          "bore_1_clearance"
+        ],
+        "passed": false,
+        "score": 0.8,
+        "step_sha256": "45356af012f310f1dbc99c86466271664bdb0409676004d403318620efdc903e",
+        "variant": "starter"
+      },
+      {
+        "case": "tray-01-design",
+        "failed_checks": [],
+        "passed": true,
+        "score": 1.0,
+        "step_sha256": "a5a26bc654df51ea90faf2d4e4a8b9af2cff28cd19e456049604bad516c59c88",
+        "variant": "reference"
+      },
+      {
+        "case": "tray-01-repair",
+        "failed_checks": [],
+        "passed": true,
+        "score": 1.0,
+        "step_sha256": "944879838691da3bb876ad338a5bcb87b70cd0ccf8669b0caa60b8a9d9c6bc62",
+        "variant": "reference"
+      },
+      {
+        "case": "tray-01-repair",
+        "failed_checks": [
+          "access"
+        ],
+        "passed": false,
+        "score": 0.9,
+        "step_sha256": "9aadeb982e17ca3d229bbbaa30d26088cbaea823edfd0b8ed6bf29fb0079139a",
+        "variant": "starter"
+      },
+      {
+        "case": "tray-02-design",
+        "failed_checks": [],
+        "passed": true,
+        "score": 1.0,
+        "step_sha256": "21c7ae5b84aacfbeafffb366f7324cff3cc553a47d86037a0f8ba3c9f11ff6fc",
+        "variant": "reference"
+      },
+      {
+        "case": "tray-02-repair",
+        "failed_checks": [],
+        "passed": true,
+        "score": 1.0,
+        "step_sha256": "3769bc234a5b1360bb32fc375ccb54ed0e94eaf8e5c2457ea7e887b1dea3cbb3",
+        "variant": "reference"
+      },
+      {
+        "case": "tray-02-repair",
+        "failed_checks": [
+          "access"
+        ],
+        "passed": false,
+        "score": 0.9,
+        "step_sha256": "89eb4418bc58adac43e9b28ecf7dbbfeeaa7621ce38fd4620717a0de65788f31",
+        "variant": "starter"
+      },
+      {
+        "case": "enclosure-01-design",
+        "failed_checks": [],
+        "passed": true,
+        "score": 1.0,
+        "step_sha256": "8f59a911dabeb28c095d1d0572b00f2b12a7f2dd0c74746acbff3626ac8e103c",
+        "variant": "reference"
+      },
+      {
+        "case": "enclosure-01-repair",
+        "failed_checks": [],
+        "passed": true,
+        "score": 1.0,
+        "step_sha256": "b5937b164f1035d3dd62c1ab75f524bbca4e11f2088e7cb23926f7846cc0bc5b",
+        "variant": "reference"
+      },
+      {
+        "case": "enclosure-01-repair",
+        "failed_checks": [
+          "board_insertion"
+        ],
+        "passed": false,
+        "score": 0.9375,
+        "step_sha256": "b9ccd008ff893b3024da9b91b57a3e63f30dac531d9416ff5d637611396c2493",
+        "variant": "starter"
+      },
+      {
+        "case": "enclosure-02-design",
+        "failed_checks": [],
+        "passed": true,
+        "score": 1.0,
+        "step_sha256": "03fe9d93b2da1a8a60d83a1133731ad4efbdf6323046b6f6716b445bd6b4db7f",
+        "variant": "reference"
+      },
+      {
+        "case": "enclosure-02-repair",
+        "failed_checks": [],
+        "passed": true,
+        "score": 1.0,
+        "step_sha256": "60cbe8e957b8df8bdc95fb81f2c057ec56866bf2d1b0e8533bfbf0c3909adb19",
+        "variant": "reference"
+      },
+      {
+        "case": "enclosure-02-repair",
+        "failed_checks": [
+          "board_insertion"
+        ],
+        "passed": false,
+        "score": 0.9375,
+        "step_sha256": "80767d0a99e7949280c77c5f363b0c4f8e28ef6176fc51ac89bf3ba331e6dfbe",
+        "variant": "starter"
+      }
+    ]
+  },
+  "stiffness": {
+    "contract": "mirum-cad-stiffness-v1",
+    "contract_sha256": "c8ae4a6cd1a9f8659ad3c663a7ba07f20470108dd43f3e7e27b3acd41fcc3870",
+    "controls": {
+      "borderline": {
+        "analysis": {
+          "analytical_tip_displacement_mm": 0.5000768852228573,
+          "dependency_sha256": "f422bf1966f1da52ac9b3bfd80003087d05ea9e3f1fa084ded953fa710d9fff2",
+          "displacement_relative_errors": [
+            2.1316282072803006e-14,
+            3.212985433265203e-13,
+            1.3293810496861624e-12
+          ],
+          "finest_pair_relative_change": 1.6506478167693e-12,
+          "inputs": {
+            "geometry": {
+              "dimensions_m": [
+                0.1,
+                0.00875,
+                0.006586000000000001
+              ],
+              "frame": "right_handed_positive_xyz_lower_corner",
+              "kind": "rectangular_prism"
+            },
+            "geometry_revision_sha256": "932bad2778cb4ec8c4ab028050e647ac5cc6f07f761e2c89d6b2c2c2eb8aed98",
+            "limits": {
+              "finest_pair_relative_change": 0.01,
+              "finest_relative_error": 0.02,
+              "reaction_relative_error": 0.01
+            },
+            "load": {
+              "area_m2": 5.762750000000001e-05,
+              "centroid_m": [
+                0.1,
+                0.004375,
+                0.0032930000000000004
+              ],
+              "direction": "+Z",
+              "distribution": "centroidal_nodal_resultant_without_applied_moment",
+              "name": "beam.free_end",
+              "normal": [
+                1,
+                0,
+                0
+              ],
+              "span_fraction": 1.0,
+              "total_n": 50.0
+            },
+            "material": {
+              "model": "homogeneous_linear_elastic",
+              "poissons_ratio": "unused_by_euler_bernoulli",
+              "youngs_modulus_pa": 160000000000.0
+            },
+            "measurement": {
+              "component": "uz",
+              "location": "section_centroid_node",
+              "region": "beam.free_end"
+            },
+            "meshes": [
+              {
+                "clamp_node": 0,
+                "element_type": "two_node_cubic_hermite_beam",
+                "elements": 4,
+                "nodes": 5,
+                "sha256": "5607e8b4a0309be10042a446df1c0fbf73415783efec0a65890a7b510fe5d645",
+                "spacing_m": 0.025,
+                "tip_node": 4
+              },
+              {
+                "clamp_node": 0,
+                "element_type": "two_node_cubic_hermite_beam",
+                "elements": 8,
+                "nodes": 9,
+                "sha256": "bf2c1ea5b2bcf1cee8b913bcb2c3011a2aa24f92cc3471463fdee9357b11a2bf",
+                "spacing_m": 0.0125,
+                "tip_node": 8
+              },
+              {
+                "clamp_node": 0,
+                "element_type": "two_node_cubic_hermite_beam",
+                "elements": 16,
+                "nodes": 17,
+                "sha256": "f38c46e7b9e358d2a75e4aeaf3226dbd11d44f8f20b892c9479b4b07c790368f",
+                "spacing_m": 0.00625,
+                "tip_node": 16
+              }
+            ],
+            "schema": "rectangular_beam_analysis_v1",
+            "solver": {
+              "implementation_sha256": "7a936e681aa3788b8dec019046a8a1763faeaaefdaa955df674f7b76723d9fa2",
+              "kernel_revision": "79f3517f3d447fceb27927427955390bfdd1a813",
+              "method": "euler_bernoulli_beam_fem_v2",
+              "numpy": "2.2.6",
+              "python": "3.10.22"
+            },
+            "step_boundaries": {
+              "load": {
+                "area_mm2": 57.62750000000001,
+                "centroid_mm": [
+                  100.0,
+                  4.375,
+                  3.293
+                ],
+                "outward_normal": [
+                  1.0,
+                  0.0,
+                  -0.0
+                ],
+                "region": "beam.free_end"
+              },
+              "support": {
+                "area_mm2": 57.62750000000001,
+                "centroid_mm": [
+                  0.0,
+                  4.375,
+                  3.293
+                ],
+                "outward_normal": [
+                  -1.0,
+                  -0.0,
+                  0.0
+                ],
+                "region": "beam.root_section"
+              }
+            },
+            "submission": {
+              "case_id": "cantilever-50n",
+              "case_sha256": "c8ae4a6cd1a9f8659ad3c663a7ba07f20470108dd43f3e7e27b3acd41fcc3870",
+              "contract": "mirum-cad-stiffness-v1",
+              "grader_sha256": "f5ea93de728bb304ab17c39d0a586ed770ba4b8daf262ea5476222141bbcb978",
+              "step_sha256": "35c10956de3896112db2bc6432ec81b7d28566c5df7f74031e1e6fe20fea47c0"
+            },
+            "support": {
+              "area_m2": 5.762750000000001e-05,
+              "centroid_m": [
+                0.0,
+                0.004375,
+                0.0032930000000000004
+              ],
+              "constraints": [
+                "uz",
+                "rotation_y"
+              ],
+              "kind": "fixed_section",
+              "name": "beam.root_section",
+              "normal": [
+                -1,
+                0,
+                0
+              ],
+              "span_fraction": 0.0,
+              "witness": "end_face"
+            },
+            "units": {
+              "displacement": "mm",
+              "force": "N",
+              "length": "m",
+              "solver": "mm_N_MPa",
+              "youngs_modulus": "Pa"
+            }
+          },
+          "reaction_relative_errors": [
+            1.9895196601282804e-14,
+            7.118217126844684e-13,
+            2.906546114900266e-12
+          ],
+          "samples": [
+            {
+              "degrees_of_freedom": 8,
+              "elements": 4,
+              "relative_equilibrium_residual": 2.7085276885754794e-14,
+              "root_bending_stress_mpa": 79.04415278586747,
+              "root_reaction_force_n": -49.999999999999005,
+              "root_reaction_moment_n_mm": -5000.000000000111,
+              "second_moment_mm4": 208.3013027491667,
+              "strain_energy_n_mm": 12.501922130572016,
+              "tip_displacement_mm": 0.500076885222868,
+              "tip_rotation_rad": 0.0075011532783430136
+            },
+            {
+              "degrees_of_freedom": 16,
+              "elements": 8,
+              "relative_equilibrium_residual": 7.118217126844684e-13,
+              "root_bending_stress_mpa": 79.0441527859023,
+              "root_reaction_force_n": -50.00000000003559,
+              "root_reaction_moment_n_mm": -5000.000000002315,
+              "second_moment_mm4": 208.3013027491667,
+              "strain_energy_n_mm": 12.501922130577105,
+              "tip_displacement_mm": 0.500076885223018,
+              "tip_rotation_rad": 0.007501153278344841
+            },
+            {
+              "degrees_of_freedom": 32,
+              "elements": 16,
+              "relative_equilibrium_residual": 2.906546114900266e-12,
+              "root_bending_stress_mpa": 79.0441527857304,
+              "root_reaction_force_n": -49.99999999985467,
+              "root_reaction_moment_n_mm": -4999.999999991441,
+              "second_moment_mm4": 208.3013027491667,
+              "strain_energy_n_mm": 12.501922130535803,
+              "tip_displacement_mm": 0.5000768852221925,
+              "tip_rotation_rad": 0.007501153278334206
+            }
+          ],
+          "state": "passed"
+        },
+        "case_id": "cantilever-50n",
+        "case_sha256": "c8ae4a6cd1a9f8659ad3c663a7ba07f20470108dd43f3e7e27b3acd41fcc3870",
+        "contract": "mirum-cad-stiffness-v1",
+        "displacement": {
+          "limit_mm": 0.5,
+          "measured_mm": 0.5000768852221925,
+          "signed_margin_mm": -7.688522219251315e-05,
+          "uncertainty_mm": 0.001
+        },
+        "evidence_sha256": "3124ee475d99b2414912258a0725e9e342fdfc17bd17371b3391d621e5ccc959",
+        "geometry": {
+          "boundaries": {
+            "load": {
+              "area_mm2": 57.62750000000001,
+              "centroid_mm": [
+                100.0,
+                4.375,
+                3.293
+              ],
+              "outward_normal": [
+                1.0,
+                0.0,
+                -0.0
+              ],
+              "region": "beam.free_end"
+            },
+            "support": {
+              "area_mm2": 57.62750000000001,
+              "centroid_mm": [
+                0.0,
+                4.375,
+                3.293
+              ],
+              "outward_normal": [
+                -1.0,
+                -0.0,
+                0.0
+              ],
+              "region": "beam.root_section"
+            }
+          },
+          "bounds_mm": [
+            0.0,
+            0.0,
+            0.0,
+            100.0,
+            8.75,
+            6.586
+          ],
+          "dimensions_mm": [
+            100.0,
+            8.75,
+            6.586
+          ],
+          "max_topology_tolerance_mm": 1e-07,
+          "surface_area_mm2": 3182.4550000000004,
+          "volume_mm3": 5762.75
+        },
+        "grader_sha256": "f5ea93de728bb304ab17c39d0a586ed770ba4b8daf262ea5476222141bbcb978",
+        "passed": null,
+        "qualification": {
+          "analytical_agreement": {
+            "limit": 1e-07,
+            "measured": 1.3293810496861624e-12,
+            "signed_margin": 9.999867061895031e-08,
+            "unit": "ratio"
+          },
+          "equilibrium": {
+            "limit": 1e-07,
+            "measured": 2.906546114900266e-12,
+            "signed_margin": 9.999709345388509e-08,
+            "unit": "ratio"
+          },
+          "force_balance": {
+            "limit": 1e-07,
+            "measured": 2.906546114900266e-12,
+            "signed_margin": 9.999709345388509e-08,
+            "unit": "ratio"
+          },
+          "mesh_convergence": {
+            "limit": 1e-07,
+            "measured": 1.6506478167693e-12,
+            "signed_margin": 9.999834935218323e-08,
+            "unit": "ratio"
+          },
+          "small_deflection": {
+            "limit": 0.02,
+            "measured": 0.005000768852221925,
+            "signed_margin": 0.014999231147778076,
+            "unit": "ratio"
+          },
+          "small_strain": {
+            "limit": 0.005,
+            "measured": 0.0004940259549108151,
+            "signed_margin": 0.004505974045089185,
+            "unit": "ratio"
+          }
+        },
+        "reason": "limit_within_uncertainty",
+        "schema": "mirum-cad-stiffness-report-v1",
+        "status": "inconclusive",
+        "step_sha256": "35c10956de3896112db2bc6432ec81b7d28566c5df7f74031e1e6fe20fea47c0",
+        "versions": {
+          "cadquery": "2.6.1",
+          "cadquery-ocp": "7.8.1.1.post1"
+        }
+      },
+      "reference": {
+        "analysis": {
+          "analytical_tip_displacement_mm": 0.27901785714285715,
+          "dependency_sha256": "e441ffdb970c1958bc4a5f59107a85a83e726c96d83828b6b1ca3bb83efb3472",
+          "displacement_relative_errors": [
+            2.1316282072803006e-14,
+            3.2152058793144533e-13,
+            1.3291590050812374e-12
+          ],
+          "finest_pair_relative_change": 1.6507044620106283e-12,
+          "inputs": {
+            "geometry": {
+              "dimensions_m": [
+                0.1,
+                0.00875,
+                0.008
+              ],
+              "frame": "right_handed_positive_xyz_lower_corner",
+              "kind": "rectangular_prism"
+            },
+            "geometry_revision_sha256": "5a43bb8b48fe16d9a5ed2d468dcccf4bac777c49888757f4a513481ffc712b5d",
+            "limits": {
+              "finest_pair_relative_change": 0.01,
+              "finest_relative_error": 0.02,
+              "reaction_relative_error": 0.01
+            },
+            "load": {
+              "area_m2": 7.000000000000001e-05,
+              "centroid_m": [
+                0.1,
+                0.004375,
+                0.004
+              ],
+              "direction": "+Z",
+              "distribution": "centroidal_nodal_resultant_without_applied_moment",
+              "name": "beam.free_end",
+              "normal": [
+                1,
+                0,
+                0
+              ],
+              "span_fraction": 1.0,
+              "total_n": 50.0
+            },
+            "material": {
+              "model": "homogeneous_linear_elastic",
+              "poissons_ratio": "unused_by_euler_bernoulli",
+              "youngs_modulus_pa": 160000000000.0
+            },
+            "measurement": {
+              "component": "uz",
+              "location": "section_centroid_node",
+              "region": "beam.free_end"
+            },
+            "meshes": [
+              {
+                "clamp_node": 0,
+                "element_type": "two_node_cubic_hermite_beam",
+                "elements": 4,
+                "nodes": 5,
+                "sha256": "5607e8b4a0309be10042a446df1c0fbf73415783efec0a65890a7b510fe5d645",
+                "spacing_m": 0.025,
+                "tip_node": 4
+              },
+              {
+                "clamp_node": 0,
+                "element_type": "two_node_cubic_hermite_beam",
+                "elements": 8,
+                "nodes": 9,
+                "sha256": "bf2c1ea5b2bcf1cee8b913bcb2c3011a2aa24f92cc3471463fdee9357b11a2bf",
+                "spacing_m": 0.0125,
+                "tip_node": 8
+              },
+              {
+                "clamp_node": 0,
+                "element_type": "two_node_cubic_hermite_beam",
+                "elements": 16,
+                "nodes": 17,
+                "sha256": "f38c46e7b9e358d2a75e4aeaf3226dbd11d44f8f20b892c9479b4b07c790368f",
+                "spacing_m": 0.00625,
+                "tip_node": 16
+              }
+            ],
+            "schema": "rectangular_beam_analysis_v1",
+            "solver": {
+              "implementation_sha256": "7a936e681aa3788b8dec019046a8a1763faeaaefdaa955df674f7b76723d9fa2",
+              "kernel_revision": "79f3517f3d447fceb27927427955390bfdd1a813",
+              "method": "euler_bernoulli_beam_fem_v2",
+              "numpy": "2.2.6",
+              "python": "3.10.22"
+            },
+            "step_boundaries": {
+              "load": {
+                "area_mm2": 70.0,
+                "centroid_mm": [
+                  100.0,
+                  4.375,
+                  4.0
+                ],
+                "outward_normal": [
+                  1.0,
+                  0.0,
+                  -0.0
+                ],
+                "region": "beam.free_end"
+              },
+              "support": {
+                "area_mm2": 70.0,
+                "centroid_mm": [
+                  0.0,
+                  4.375,
+                  4.0
+                ],
+                "outward_normal": [
+                  -1.0,
+                  -0.0,
+                  0.0
+                ],
+                "region": "beam.root_section"
+              }
+            },
+            "submission": {
+              "case_id": "cantilever-50n",
+              "case_sha256": "c8ae4a6cd1a9f8659ad3c663a7ba07f20470108dd43f3e7e27b3acd41fcc3870",
+              "contract": "mirum-cad-stiffness-v1",
+              "grader_sha256": "f5ea93de728bb304ab17c39d0a586ed770ba4b8daf262ea5476222141bbcb978",
+              "step_sha256": "b53c3067082809f5403e88c3b5bd9878b62ba68fd0673fbc1c9f192e4108965a"
+            },
+            "support": {
+              "area_m2": 7.000000000000001e-05,
+              "centroid_m": [
+                0.0,
+                0.004375,
+                0.004
+              ],
+              "constraints": [
+                "uz",
+                "rotation_y"
+              ],
+              "kind": "fixed_section",
+              "name": "beam.root_section",
+              "normal": [
+                -1,
+                0,
+                0
+              ],
+              "span_fraction": 0.0,
+              "witness": "end_face"
+            },
+            "units": {
+              "displacement": "mm",
+              "force": "N",
+              "length": "m",
+              "solver": "mm_N_MPa",
+              "youngs_modulus": "Pa"
+            }
+          },
+          "reaction_relative_errors": [
+            2.7995383788947947e-14,
+            2.3518964553659317e-13,
+            2.090700945700519e-12
+          ],
+          "samples": [
+            {
+              "degrees_of_freedom": 8,
+              "elements": 4,
+              "relative_equilibrium_residual": 3.395446886618932e-14,
+              "root_bending_stress_mpa": 53.571428571429585,
+              "root_reaction_force_n": -49.9999999999986,
+              "root_reaction_moment_n_mm": -5000.000000000095,
+              "second_moment_mm4": 373.3333333333333,
+              "strain_energy_n_mm": 6.975446428571805,
+              "tip_displacement_mm": 0.2790178571428631,
+              "tip_rotation_rad": 0.004185267857142944
+            },
+            {
+              "degrees_of_freedom": 16,
+              "elements": 8,
+              "relative_equilibrium_residual": 5.780748324468732e-13,
+              "root_bending_stress_mpa": 53.57142857145954,
+              "root_reaction_force_n": -50.00000000001176,
+              "root_reaction_moment_n_mm": -5000.00000000289,
+              "second_moment_mm4": 373.3333333333333,
+              "strain_energy_n_mm": 6.9754464285765,
+              "tip_displacement_mm": 0.27901785714294686,
+              "tip_rotation_rad": 0.004185267857143964
+            },
+            {
+              "degrees_of_freedom": 32,
+              "elements": 16,
+              "relative_equilibrium_residual": 2.47867622723182e-12,
+              "root_bending_stress_mpa": 53.571428571328184,
+              "root_reaction_force_n": -49.999999999895465,
+              "root_reaction_moment_n_mm": -4999.99999999063,
+              "second_moment_mm4": 373.3333333333333,
+              "strain_energy_n_mm": 6.975446428528881,
+              "tip_displacement_mm": 0.2790178571424863,
+              "tip_rotation_rad": 0.00418526785713803
+            }
+          ],
+          "state": "passed"
+        },
+        "case_id": "cantilever-50n",
+        "case_sha256": "c8ae4a6cd1a9f8659ad3c663a7ba07f20470108dd43f3e7e27b3acd41fcc3870",
+        "contract": "mirum-cad-stiffness-v1",
+        "displacement": {
+          "limit_mm": 0.5,
+          "measured_mm": 0.2790178571424863,
+          "signed_margin_mm": 0.22098214285751372,
+          "uncertainty_mm": 0.001
+        },
+        "evidence_sha256": "c3d91317e4f429956b1275e2287bdba4b2ea0193552c8bf174c8fcab4d322690",
+        "geometry": {
+          "boundaries": {
+            "load": {
+              "area_mm2": 70.0,
+              "centroid_mm": [
+                100.0,
+                4.375,
+                4.0
+              ],
+              "outward_normal": [
+                1.0,
+                0.0,
+                -0.0
+              ],
+              "region": "beam.free_end"
+            },
+            "support": {
+              "area_mm2": 70.0,
+              "centroid_mm": [
+                0.0,
+                4.375,
+                4.0
+              ],
+              "outward_normal": [
+                -1.0,
+                -0.0,
+                0.0
+              ],
+              "region": "beam.root_section"
+            }
+          },
+          "bounds_mm": [
+            0.0,
+            0.0,
+            0.0,
+            100.0,
+            8.75,
+            8.0
+          ],
+          "dimensions_mm": [
+            100.0,
+            8.75,
+            8.0
+          ],
+          "max_topology_tolerance_mm": 1e-07,
+          "surface_area_mm2": 3490.0,
+          "volume_mm3": 7000.0
+        },
+        "grader_sha256": "f5ea93de728bb304ab17c39d0a586ed770ba4b8daf262ea5476222141bbcb978",
+        "passed": true,
+        "qualification": {
+          "analytical_agreement": {
+            "limit": 1e-07,
+            "measured": 1.3291590050812374e-12,
+            "signed_margin": 9.999867084099491e-08,
+            "unit": "ratio"
+          },
+          "equilibrium": {
+            "limit": 1e-07,
+            "measured": 2.47867622723182e-12,
+            "signed_margin": 9.999752132377276e-08,
+            "unit": "ratio"
+          },
+          "force_balance": {
+            "limit": 1e-07,
+            "measured": 2.090700945700519e-12,
+            "signed_margin": 9.999790929905429e-08,
+            "unit": "ratio"
+          },
+          "mesh_convergence": {
+            "limit": 1e-07,
+            "measured": 1.6507044620106283e-12,
+            "signed_margin": 9.999834929553799e-08,
+            "unit": "ratio"
+          },
+          "small_deflection": {
+            "limit": 0.02,
+            "measured": 0.0027901785714248627,
+            "signed_margin": 0.017209821428575137,
+            "unit": "ratio"
+          },
+          "small_strain": {
+            "limit": 0.005,
+            "measured": 0.00033482142857080115,
+            "signed_margin": 0.004665178571429199,
+            "unit": "ratio"
+          }
+        },
+        "reason": null,
+        "schema": "mirum-cad-stiffness-report-v1",
+        "status": "pass",
+        "step_sha256": "b53c3067082809f5403e88c3b5bd9878b62ba68fd0673fbc1c9f192e4108965a",
+        "versions": {
+          "cadquery": "2.6.1",
+          "cadquery-ocp": "7.8.1.1.post1"
+        }
+      },
+      "weak": {
+        "analysis": {
+          "analytical_tip_displacement_mm": 0.6613756613756615,
+          "dependency_sha256": "ccaa1dacf2788a9f058122b9c672583e7dd16a64a72eb469482af4d892898395",
+          "displacement_relative_errors": [
+            2.1094237467877974e-14,
+            3.212985433265203e-13,
+            1.329492071988625e-12
+          ],
+          "finest_pair_relative_change": 1.6507915034957593e-12,
+          "inputs": {
+            "geometry": {
+              "dimensions_m": [
+                0.1,
+                0.00875,
+                0.006
+              ],
+              "frame": "right_handed_positive_xyz_lower_corner",
+              "kind": "rectangular_prism"
+            },
+            "geometry_revision_sha256": "191fd5fb07d1f24cdd755ca60ae7ffcd2a5438659f26ff03522156836cbd366c",
+            "limits": {
+              "finest_pair_relative_change": 0.01,
+              "finest_relative_error": 0.02,
+              "reaction_relative_error": 0.01
+            },
+            "load": {
+              "area_m2": 5.250000000000001e-05,
+              "centroid_m": [
+                0.1,
+                0.004375,
+                0.003
+              ],
+              "direction": "+Z",
+              "distribution": "centroidal_nodal_resultant_without_applied_moment",
+              "name": "beam.free_end",
+              "normal": [
+                1,
+                0,
+                0
+              ],
+              "span_fraction": 1.0,
+              "total_n": 50.0
+            },
+            "material": {
+              "model": "homogeneous_linear_elastic",
+              "poissons_ratio": "unused_by_euler_bernoulli",
+              "youngs_modulus_pa": 160000000000.0
+            },
+            "measurement": {
+              "component": "uz",
+              "location": "section_centroid_node",
+              "region": "beam.free_end"
+            },
+            "meshes": [
+              {
+                "clamp_node": 0,
+                "element_type": "two_node_cubic_hermite_beam",
+                "elements": 4,
+                "nodes": 5,
+                "sha256": "5607e8b4a0309be10042a446df1c0fbf73415783efec0a65890a7b510fe5d645",
+                "spacing_m": 0.025,
+                "tip_node": 4
+              },
+              {
+                "clamp_node": 0,
+                "element_type": "two_node_cubic_hermite_beam",
+                "elements": 8,
+                "nodes": 9,
+                "sha256": "bf2c1ea5b2bcf1cee8b913bcb2c3011a2aa24f92cc3471463fdee9357b11a2bf",
+                "spacing_m": 0.0125,
+                "tip_node": 8
+              },
+              {
+                "clamp_node": 0,
+                "element_type": "two_node_cubic_hermite_beam",
+                "elements": 16,
+                "nodes": 17,
+                "sha256": "f38c46e7b9e358d2a75e4aeaf3226dbd11d44f8f20b892c9479b4b07c790368f",
+                "spacing_m": 0.00625,
+                "tip_node": 16
+              }
+            ],
+            "schema": "rectangular_beam_analysis_v1",
+            "solver": {
+              "implementation_sha256": "7a936e681aa3788b8dec019046a8a1763faeaaefdaa955df674f7b76723d9fa2",
+              "kernel_revision": "79f3517f3d447fceb27927427955390bfdd1a813",
+              "method": "euler_bernoulli_beam_fem_v2",
+              "numpy": "2.2.6",
+              "python": "3.10.22"
+            },
+            "step_boundaries": {
+              "load": {
+                "area_mm2": 52.5,
+                "centroid_mm": [
+                  100.0,
+                  4.375,
+                  3.0
+                ],
+                "outward_normal": [
+                  1.0,
+                  0.0,
+                  -0.0
+                ],
+                "region": "beam.free_end"
+              },
+              "support": {
+                "area_mm2": 52.5,
+                "centroid_mm": [
+                  0.0,
+                  4.375,
+                  3.0
+                ],
+                "outward_normal": [
+                  -1.0,
+                  -0.0,
+                  0.0
+                ],
+                "region": "beam.root_section"
+              }
+            },
+            "submission": {
+              "case_id": "cantilever-50n",
+              "case_sha256": "c8ae4a6cd1a9f8659ad3c663a7ba07f20470108dd43f3e7e27b3acd41fcc3870",
+              "contract": "mirum-cad-stiffness-v1",
+              "grader_sha256": "f5ea93de728bb304ab17c39d0a586ed770ba4b8daf262ea5476222141bbcb978",
+              "step_sha256": "f982d2efd9b95cfa341ecc79daa87af5dc3170e8d0bc5a5199d2ed1156293754"
+            },
+            "support": {
+              "area_m2": 5.250000000000001e-05,
+              "centroid_m": [
+                0.0,
+                0.004375,
+                0.003
+              ],
+              "constraints": [
+                "uz",
+                "rotation_y"
+              ],
+              "kind": "fixed_section",
+              "name": "beam.root_section",
+              "normal": [
+                -1,
+                0,
+                0
+              ],
+              "span_fraction": 0.0,
+              "witness": "end_face"
+            },
+            "units": {
+              "displacement": "mm",
+              "force": "N",
+              "length": "m",
+              "solver": "mm_N_MPa",
+              "youngs_modulus": "Pa"
+            }
+          },
+          "reaction_relative_errors": [
+            1.6058265828178263e-14,
+            5.911715561524034e-14,
+            1.8317791727895384e-12
+          ],
+          "samples": [
+            {
+              "degrees_of_freedom": 8,
+              "elements": 4,
+              "relative_equilibrium_residual": 2.864908310584724e-14,
+              "root_bending_stress_mpa": 95.23809523809736,
+              "root_reaction_force_n": -50.0000000000008,
+              "root_reaction_moment_n_mm": -5000.000000000112,
+              "second_moment_mm4": 157.5,
+              "strain_energy_n_mm": 16.53439153439209,
+              "tip_displacement_mm": 0.6613756613756755,
+              "tip_rotation_rad": 0.009920634920635125
+            },
+            {
+              "degrees_of_freedom": 16,
+              "elements": 8,
+              "relative_equilibrium_residual": 6.381014827638865e-13,
+              "root_bending_stress_mpa": 95.238095238156,
+              "root_reaction_force_n": -50.000000000002956,
+              "root_reaction_moment_n_mm": -5000.0000000031905,
+              "second_moment_mm4": 157.5,
+              "strain_energy_n_mm": 16.534391534402037,
+              "tip_displacement_mm": 0.661375661375874,
+              "tip_rotation_rad": 0.009920634920637543
+            },
+            {
+              "degrees_of_freedom": 32,
+              "elements": 16,
+              "relative_equilibrium_residual": 3.4378899727016686e-12,
+              "root_bending_stress_mpa": 95.2380952379305,
+              "root_reaction_force_n": -49.99999999990841,
+              "root_reaction_moment_n_mm": -4999.999999991352,
+              "second_moment_mm4": 157.5,
+              "strain_energy_n_mm": 16.534391534337644,
+              "tip_displacement_mm": 0.6613756613747822,
+              "tip_rotation_rad": 0.009920634920623476
+            }
+          ],
+          "state": "passed"
+        },
+        "case_id": "cantilever-50n",
+        "case_sha256": "c8ae4a6cd1a9f8659ad3c663a7ba07f20470108dd43f3e7e27b3acd41fcc3870",
+        "contract": "mirum-cad-stiffness-v1",
+        "displacement": {
+          "limit_mm": 0.5,
+          "measured_mm": 0.6613756613747822,
+          "signed_margin_mm": -0.1613756613747822,
+          "uncertainty_mm": 0.001
+        },
+        "evidence_sha256": "846897464d7184654bb5563ad058cd5d6426aab853984f34cc97991057853a8a",
+        "geometry": {
+          "boundaries": {
+            "load": {
+              "area_mm2": 52.5,
+              "centroid_mm": [
+                100.0,
+                4.375,
+                3.0
+              ],
+              "outward_normal": [
+                1.0,
+                0.0,
+                -0.0
+              ],
+              "region": "beam.free_end"
+            },
+            "support": {
+              "area_mm2": 52.5,
+              "centroid_mm": [
+                0.0,
+                4.375,
+                3.0
+              ],
+              "outward_normal": [
+                -1.0,
+                -0.0,
+                0.0
+              ],
+              "region": "beam.root_section"
+            }
+          },
+          "bounds_mm": [
+            0.0,
+            0.0,
+            0.0,
+            100.0,
+            8.75,
+            6.0
+          ],
+          "dimensions_mm": [
+            100.0,
+            8.75,
+            6.0
+          ],
+          "max_topology_tolerance_mm": 1e-07,
+          "surface_area_mm2": 3055.0,
+          "volume_mm3": 5250.0
+        },
+        "grader_sha256": "f5ea93de728bb304ab17c39d0a586ed770ba4b8daf262ea5476222141bbcb978",
+        "passed": false,
+        "qualification": {
+          "analytical_agreement": {
+            "limit": 1e-07,
+            "measured": 1.329492071988625e-12,
+            "signed_margin": 9.999867050792801e-08,
+            "unit": "ratio"
+          },
+          "equilibrium": {
+            "limit": 1e-07,
+            "measured": 3.4378899727016686e-12,
+            "signed_margin": 9.99965621100273e-08,
+            "unit": "ratio"
+          },
+          "force_balance": {
+            "limit": 1e-07,
+            "measured": 1.8317791727895384e-12,
+            "signed_margin": 9.99981682208272e-08,
+            "unit": "ratio"
+          },
+          "mesh_convergence": {
+            "limit": 1e-07,
+            "measured": 1.6507915034957593e-12,
+            "signed_margin": 9.99983492084965e-08,
+            "unit": "ratio"
+          },
+          "small_deflection": {
+            "limit": 0.02,
+            "measured": 0.006613756613747822,
+            "signed_margin": 0.013386243386252179,
+            "unit": "ratio"
+          },
+          "small_strain": {
+            "limit": 0.005,
+            "measured": 0.0005952380952370656,
+            "signed_margin": 0.004404761904762935,
+            "unit": "ratio"
+          }
+        },
+        "reason": null,
+        "schema": "mirum-cad-stiffness-report-v1",
+        "status": "fail",
+        "step_sha256": "f982d2efd9b95cfa341ecc79daa87af5dc3170e8d0bc5a5199d2ed1156293754",
+        "versions": {
+          "cadquery": "2.6.1",
+          "cadquery-ocp": "7.8.1.1.post1"
+        }
+      }
+    }
+  },
+  "wide_1d_rejections": {
+    "6": "Unsupported non-slender beam",
+    "8": "Unsupported non-slender beam"
+  }
+}
