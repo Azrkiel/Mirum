@@ -1,0 +1,90 @@
+{
+  "contract": "mirum-cad-wide-beam-v1",
+  "case_id": "wide-cantilever-50n",
+  "receipt_schema": "mirum-cad-wide-beam-score/1",
+  "geometry": {
+    "kind": "uniform_rectangular_prism",
+    "frame": "right_handed_positive_xyz_lower_corner",
+    "length_mm": 100,
+    "width_mm": 20,
+    "depth_range_mm": [
+      6,
+      8
+    ],
+    "dimension_tolerance_mm": 0.000001,
+    "datum_tolerance_mm": 0.000001,
+    "normal_tolerance": 1e-9,
+    "topology_tolerance_mm": 0.000001,
+    "prism_relative_tolerance": 1e-8,
+    "max_section_to_span": 1,
+    "planar_faces": 6,
+    "straight_edges": 12,
+    "vertices": 8
+  },
+  "material": {
+    "model": "synthetic_homogeneous_linear_elastic",
+    "youngs_modulus_mpa": 70000,
+    "poisson_ratio": 0.3
+  },
+  "support": {
+    "region": "clamp",
+    "x_mm": 0,
+    "normal": [
+      -1,
+      0,
+      0
+    ],
+    "constraints": [
+      "ux",
+      "uy",
+      "uz"
+    ],
+    "coverage": "full_face"
+  },
+  "load": {
+    "region": "tip",
+    "x_mm": 100,
+    "normal": [
+      1,
+      0,
+      0
+    ],
+    "resultant_n": [
+      0,
+      0,
+      50
+    ],
+    "tip_centroid_couple_n_mm": [
+      0,
+      0,
+      0
+    ],
+    "distribution": "full_face_uniform_traction"
+  },
+  "measurement": {
+    "quantity": "area_weighted_mean_tip_uz",
+    "limit_mm": 0.5,
+    "minimum_allowance_mm": 0.001,
+    "allowance": "maximum_of_floor_twice_each_last_mesh_change_and_finest_solver_difference",
+    "contact": "inconclusive"
+  },
+  "runtime": {
+    "image_id": "sha256:976669ddd8ade41cf3ed1213704470597149684928a50ed52c99a87c49a07171",
+    "platform": "linux/amd64",
+    "network": "none",
+    "solver_threads": 1,
+    "container_memory_limit_bytes": 8589934592,
+    "wall_limit_seconds": 900,
+    "cpu_limit_seconds": 900,
+    "peak_process_rss_limit_kib": 6291456
+  },
+  "reference_patch_sha256": "bd000c3a7bb6997373b1bb8205f24ee437fe693975cc27e85b6bfeb428c42faa",
+  "fixture_depth_mm": {
+    "weak": 6,
+    "lower-interior": 6.25,
+    "borderline": 6.56162,
+    "alternate": 7.25,
+    "reference": 8
+  },
+  "max_step_bytes": 8388608
+}
