@@ -1,0 +1,162 @@
+[
+  {
+    "purpose": "scouting_only",
+    "depth_mm": 6.6,
+    "step_sha256": "65b25644e35f9b14892b27c91ba4ac9d403f6e5f93c190232585973c8ba954f7",
+    "sample": {
+      "artifact": {
+        "path": "6.6mm.npz",
+        "sha256": "06a31015b64e8d499cf56b1bfb3f3d1ed6dc6ced9dd049becbbfca36641c8385"
+      },
+      "mesh": {
+        "grid_xyz": [
+          20,
+          4,
+          4
+        ],
+        "elements": 320,
+        "max_aspect_ratio": 3.0303030303030303,
+        "min_unit_cell_jacobian_mm3": 41.24999999999984,
+        "volume_mm3": 13200.0
+      },
+      "dof_count": 9963,
+      "boundary_map": {
+        "support": {
+          "area_mm2": 132.0,
+          "centroid_mm": [
+            0.0,
+            10.0,
+            3.3000000000000003
+          ],
+          "facet_count": 16,
+          "node_count": 81
+        },
+        "load": {
+          "area_mm2": 132.0,
+          "centroid_mm": [
+            100.0,
+            10.0,
+            3.3000000000000003
+          ],
+          "facet_count": 16,
+          "node_count": 81
+        }
+      },
+      "relative_free_residual": 7.241504604626774e-10,
+      "relative_outside_tip_weight_before_zeroing": 1.887169765508511e-15,
+      "mean_tip_displacement_mm": 0.49052755283023214,
+      "equilibrium": {
+        "applied_force_n": [
+          0.0,
+          0.0,
+          49.99999999999992
+        ],
+        "applied_tip_couple_n_mm": [
+          2.3092638912203256e-14,
+          0.0,
+          0.0
+        ],
+        "applied_clamp_moment_n_mm": [
+          2.3092638912203256e-14,
+          -4999.999999999994,
+          0.0
+        ],
+        "clamp_force_n": [
+          1.7615917613511556e-09,
+          1.0478551359938137e-10,
+          -49.99999994825218
+        ],
+        "clamp_moment_n_mm": [
+          -1.1720359793798707e-08,
+          4999.999996134708,
+          9.152927304967307e-10
+        ],
+        "relative_applied_force_error": 1.5631940186722204e-15,
+        "relative_applied_couple_error": 4.618527782440651e-18,
+        "relative_force_residual": 1.0355564326966472e-09,
+        "relative_moment_residual": 7.730606114973541e-10
+      }
+    },
+    "estimated_fine_mm": 0.49132755283023216
+  },
+  {
+    "purpose": "scouting_only",
+    "depth_mm": 6.56162,
+    "step_sha256": "0afe2fb1e97464f2936961e9beeb68039788d72eb27a213081e4d3202a40cbbe",
+    "sample": {
+      "artifact": {
+        "path": "6.56162mm.npz",
+        "sha256": "fee72c2b905926707f4af3472931ed47afa179996de2b16b1b2f3dc363716e6b"
+      },
+      "mesh": {
+        "grid_xyz": [
+          20,
+          4,
+          4
+        ],
+        "elements": 320,
+        "max_aspect_ratio": 3.0480277736290735,
+        "min_unit_cell_jacobian_mm3": 41.01012499999985,
+        "volume_mm3": 13123.240000000002
+      },
+      "dof_count": 9963,
+      "boundary_map": {
+        "support": {
+          "area_mm2": 131.2324,
+          "centroid_mm": [
+            0.0,
+            10.0,
+            3.2808100000000002
+          ],
+          "facet_count": 16,
+          "node_count": 81
+        },
+        "load": {
+          "area_mm2": 131.23240000000004,
+          "centroid_mm": [
+            99.99999999999999,
+            9.999999999999998,
+            3.2808099999999993
+          ],
+          "facet_count": 16,
+          "node_count": 81
+        }
+      },
+      "relative_free_residual": 7.778444949815199e-10,
+      "relative_outside_tip_weight_before_zeroing": 1.7406753269704905e-15,
+      "mean_tip_displacement_mm": 0.49915326117674347,
+      "equilibrium": {
+        "applied_force_n": [
+          0.0,
+          0.0,
+          50.0
+        ],
+        "applied_tip_couple_n_mm": [
+          -6.927791673660977e-14,
+          0.0,
+          0.0
+        ],
+        "applied_clamp_moment_n_mm": [
+          -6.927791673660977e-14,
+          -4999.999999999996,
+          0.0
+        ],
+        "clamp_force_n": [
+          1.9206396473236964e-09,
+          8.535767648254478e-10,
+          -50.000000015611704
+        ],
+        "clamp_moment_n_mm": [
+          -1.256015025319357e-08,
+          5000.000001246782,
+          6.253867468331009e-08
+        ],
+        "relative_applied_force_error": 0.0,
+        "relative_applied_couple_error": 1.3855583347321953e-17,
+        "relative_force_residual": 3.150509479649613e-10,
+        "relative_moment_residual": 2.4968320547103905e-10
+      }
+    },
+    "estimated_fine_mm": 0.4999532611767435
+  }
+]
