@@ -32,4 +32,4 @@ The current suite checks hole clearances, wall material, an insertion prism, and
 
 Use a blocked plug path, an unreachable screw, and a board that fits at its final position but cannot enter as separate negative controls. Accept a different enclosure shape if every required motion and interface passes. A temperature limit requires additional published power dissipation, airflow and ambient assumptions, and validated heat-transfer evidence. The existing [thermal replay](../plans/checked-engineering-v1/phase-3-framework-language/handoffs/thermal-bar.md) demonstrates part of that evidence chain.
 
-The examples define how to add a functional grade. The shipped public suite currently measures geometric fit and clearance.
+The frozen public `mirum-mechanical-v1` suite measures geometric fit and clearance. The separately versioned [public stiffness case](stiffness-v1.md) adapts the worked example to the solver's validated section dimensions.
