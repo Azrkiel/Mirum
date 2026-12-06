@@ -72,7 +72,7 @@ def test_generation_adopts_only_matching_current_structural_evidence(monkeypatch
         'geometry_certificate': cert, 'script': 'new source',
     })]
     requests.post.return_value = response
-    ns['stream_pipeline']('new part', Mock())
+    ns['stream_pipeline']('new part', Mock(), ns['selection'], 'fixture-plan')
     if variant == 'valid':
         assert state.glb_bytes == data
         assert state.geometry_certificate == cert

@@ -5,6 +5,7 @@ terminal completion from a broken transport. HTTP responses below are fixtures.
 """
 import ast
 import base64
+from contextlib import nullcontext
 import json
 import sys
 from pathlib import Path
@@ -12,6 +13,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, Mock
 
 import pytest
+from streamlit.testing.v1 import AppTest
 
 APP = Path(__file__).with_name('app.py')
 sys.path.insert(0, str(APP.parent))
@@ -37,16 +39,20 @@ def run_stream(events):
     requests = SimpleNamespace(post=Mock(return_value=response), ConnectionError=ConnectionError, Timeout=TimeoutError, RequestException=RuntimeError)
     # expander/code: failure details render in a collapsible block.
     st = SimpleNamespace(session_state=state, error=Mock(), expander=MagicMock(), code=Mock(), rerun=Mock())
+    selection = SimpleNamespace(headers=lambda: {}, payload=lambda prompt: {'prompt': prompt, 'provider': 'gemini'})
     ns = dict(st=st, requests=requests, BACKEND_URL='http://fixture', _auth_headers=lambda: {}, json=json, base64=base64,
-              _progress_md=lambda steps: str(steps), _step_label=lambda step: step)
+              _progress_md=lambda steps: str(steps), _step_label=lambda step: step,
+              _generation_client=lambda: nullcontext(requests), GenerationSelection=type(selection))
     exec(compile(ast.Module(body=[apply, function], type_ignores=[]), str(APP), 'exec'), ns)
-    ns['stream_pipeline']('box', Mock())
+    ns['stream_pipeline']('box', Mock(), selection, 'fixture-plan')
     return state, requests, st
 
 
 def test_structural_opt_in_reaches_backend():
     _, requests, _ = run_stream([{'step':'complete','status':'done','glb':base64.b64encode(b'new').decode()}])
-    assert requests.post.call_args.kwargs['json'] == {'prompt':'box','run_aero':True,'run_struct':True}
+    assert requests.post.call_args.kwargs['json'] == {
+        'prompt': 'box', 'provider': 'gemini', 'plan_id': 'fixture-plan', 'run_aero': True, 'run_struct': True,
+    }
 
 
 @pytest.mark.parametrize('events', [
@@ -172,20 +178,6 @@ def test_fetch_route_fails_closed_as_unavailable_on_any_failure(post):
     assert ns['fetch_route']('a prompt') == 'unavailable'
 
 
-def test_an_unmappable_checked_route_never_reaches_clarify_or_plan():
-    src = APP.read_text(encoding='utf-8')
-    block = src[src.index('if generate and prompt.strip():'):]
-    routed = block[block.index('elif routed is not None:'):block.index('else:', block.index('elif routed is not None:'))]
-    assert 'apply_route(routed, p)' in routed and 'ambs = None' in routed and 'fetch_clarifications' not in routed
-
-
-def test_unavailable_route_never_reaches_clarify_or_plan():
-    src = APP.read_text(encoding='utf-8')
-    block = src[src.index('if generate and prompt.strip():'):]
-    unavailable = block[block.index('if routed == "unavailable":'):block.index('elif routed is not None')]
-    assert 'ambs = None' in unavailable and 'fetch_clarifications' not in unavailable
-
-
 def test_apply_route_queues_the_checked_design_view_with_notice():
     ns, state, st = load_route_helpers(reply({}))
     assert ns['apply_route'](BEAM_EVENT, 'a beam') is True
@@ -201,7 +193,188 @@ def test_apply_route_ignores_an_event_naming_no_capability():
     st.rerun.assert_not_called() and not state
 
 
-def test_generate_button_routes_before_clarify_and_plan():
-    src = APP.read_text(encoding='utf-8')
-    block = src[src.index('if generate and prompt.strip():'):]
-    assert block.index('fetch_route(') < block.index('fetch_clarifications(') < block.index('fetch_plan(')
+PROMPT = 'Make a desk organizer.'
+QUESTION = 'What material?'
+FIXTURE_HANDLE = 'private-chatgpt-handle'
+
+
+@pytest.fixture
+def browser_generation(monkeypatch):
+    import requests
+
+    monkeypatch.setenv('MIRUM_CHATGPT_URL', 'http://connection')
+    monkeypatch.setenv('MIRUM_ACCESS_GATE', '0')
+    monkeypatch.setenv('MIRUM_LOCAL_ACCESS_TOKEN', 'local-fixture-access')
+    monkeypatch.setenv('BACKEND_URL', 'http://backend')
+    monkeypatch.delenv('FLY_APP_NAME', raising=False)
+    calls = []
+    fixture = SimpleNamespace(route=None, route_status=200, status='connected', questions=[],
+                              clarify_error=None, single_part=False)
+
+    def routed(url, *, headers, json, timeout):
+        assert url == 'http://backend/route'
+        assert headers['X-Mirum-Access-Token'] == 'local-fixture-access'
+        calls.append(('/route', json, headers))
+        return reply({'route': fixture.route}, status=fixture.route_status)()
+
+    class Session:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            pass
+
+        def request(self, method, url, *, headers, **kwargs):
+            assert not self.trust_env
+            assert headers['X-Mirum-Access-Token'] == 'local-fixture-access'
+            path = url.removeprefix('http://connection')
+            if path == '/registrations':
+                data = {'accounts': [{'id': 'fixture', 'label': 'Saved account'}]}
+            elif path in ('/sign-in', '/reconnect'):
+                if path == '/reconnect':
+                    fixture.status = 'pending'
+                data = {'handle': FIXTURE_HANDLE, 'authorization_url': 'http://localhost/auth'}
+            else:
+                assert headers['X-Mirum-ChatGPT-Session'] == FIXTURE_HANDLE
+                if path == '/status':
+                    data = {'status': fixture.status, 'error': None}
+                else:
+                    assert path == '/models'
+                    data = {'models': [{'slug': 'default', 'display_name': 'Default model'},
+                                       {'slug': 'alternate', 'display_name': 'Alternate model'}]}
+            return Mock(ok=True, json=Mock(return_value=data))
+
+        def post(self, url, *, headers, json, allow_redirects, **kwargs):
+            assert not self.trust_env and not allow_redirects
+            assert headers['X-Mirum-Access-Token'] == 'local-fixture-access'
+            path = url.removeprefix('http://backend')
+            calls.append((path, json, headers))
+            if path == '/clarify':
+                if fixture.clarify_error:
+                    return reply({'detail': fixture.clarify_error, 'provider_error': 'sign_in_required'}, 409)()
+                return reply({'ambiguities': fixture.questions})()
+            if path == '/plan':
+                return reply({'status': 'ok', 'plan_id': 'fixture-preview', 'assembly_name': 'Organizer',
+                              'is_single_part': fixture.single_part, 'part_count': 1 if fixture.single_part else 2,
+                              'parts': [], 'mating_rules': []})()
+            assert path == '/generate' and kwargs['stream']
+            response = MagicMock(status_code=200)
+            response.__enter__.return_value = response
+            response.iter_lines.return_value = ['data: {"step":"complete","status":"done","glb":"Z2xURg=="}']
+            return response
+
+    monkeypatch.setattr(requests, 'post', routed)
+    monkeypatch.setattr(requests, 'Session', Session)
+    app = AppTest.from_file(str(APP), default_timeout=15).run()
+    app.text_area[0].set_value(PROMPT).run()
+    assert not app.exception
+    return app, fixture, calls
+
+
+def connect_alternate(app):
+    app.button(key='chatgpt_sign_in').click().run()
+    app.selectbox(key='chatgpt_test_model').select('alternate').run()
+
+
+@pytest.mark.parametrize(('route', 'status'), [(dict(capability_id='unknown'), 200), (None, 503)])
+def test_checked_or_unavailable_route_stops_before_preview(browser_generation, route, status):
+    app, fixture, calls = browser_generation
+    fixture.route, fixture.route_status = route, status
+    app.button(key='generate_model').click().run()
+    assert [path for path, _, _ in calls] == ['/route']
+    assert app.error and not app.exception
+
+
+def test_checked_route_works_without_a_provider_connection(browser_generation, monkeypatch):
+    import dragster_ui
+
+    app, fixture, calls = browser_generation
+    monkeypatch.setattr(dragster_ui, 'render_dragster', Mock())
+    fixture.route = {'workflow': 'co2_dragster', 'assurance': 'checked_design'}
+    app.button(key='generate_model').click().run()
+    assert [path for path, _, _ in calls] == ['/route']
+    assert app.sidebar.radio(key='workflow').value == 'CO2 dragster'
+    assert not app.exception
+
+
+@pytest.mark.parametrize('clarify_action', [None, 'clarify_skip', 'clarify_cont'])
+def test_chatgpt_preview_approval_freezes_model_and_session(browser_generation, clarify_action):
+    app, fixture, calls = browser_generation
+    if clarify_action:
+        fixture.questions = [QUESTION]
+    assert app.radio(key='generation_provider').value == 'ChatGPT'
+    connect_alternate(app)
+    app.button(key='generate_model').click().run()
+    enriched = PROMPT
+    if clarify_action:
+        app.text_input[0].set_value('Aluminum').run()
+        app.selectbox(key='chatgpt_test_model').select('default').run()
+        app.button(key=clarify_action).click().run()
+        if clarify_action == 'clarify_cont':
+            enriched += f'\n\nAdditional context:\n{QUESTION}: Aluminum'
+    assert any('Assembly plan' in header.value for header in app.subheader)
+    app.radio(key='generation_provider').set_value('Gemini').run()
+    app.button(key='plan_approve').click().run()
+    assert [path for path, _, _ in calls] == ['/route', '/clarify', '/plan', '/generate']
+    clarification, plan, generation = calls[1:]
+    assert clarification[1] == {'prompt': PROMPT, 'provider': 'chatgpt', 'model': 'alternate'}
+    assert plan[1] == {**clarification[1], 'prompt': enriched}
+    assert generation[1] == {**plan[1], 'plan_id': 'fixture-preview', 'run_aero': False, 'run_struct': False}
+    assert clarification[2] == plan[2] == generation[2]
+    assert generation[2]['X-Mirum-ChatGPT-Session'] == FIXTURE_HANDLE
+    assert FIXTURE_HANDLE not in json.dumps([body for _, body, _ in calls])
+    assert app.session_state['glb_bytes'] == b'glTF' and not app.exception
+
+
+def test_disconnected_default_offers_account_controls_and_explicit_gemini(browser_generation):
+    app, fixture, calls = browser_generation
+    assert app.button(key='chatgpt_sign_in').label == 'Sign in with ChatGPT'
+    assert app.button(key='chatgpt_reconnect').label == 'Reconnect'
+    app.button(key='generate_model').click().run()
+    assert [path for path, _, _ in calls] == ['/route']
+    assert any('Sign in or reconnect' in item.value for item in app.warning)
+
+    calls.clear()
+    fixture.single_part = True
+    app.radio(key='generation_provider').set_value('Gemini').run()
+    app.button(key='generate_model').click().run()
+    assert [path for path, _, _ in calls] == ['/route', '/clarify', '/plan', '/generate']
+    assert all(body['provider'] == 'gemini' and 'model' not in body for _, body, _ in calls[1:])
+    assert all('X-Mirum-ChatGPT-Session' not in headers for _, _, headers in calls)
+    assert len({headers['X-Mirum-Generation-Session'] for _, _, headers in calls[1:]}) == 1
+    assert calls[-1][1]['plan_id'] == 'fixture-preview'
+    assert app.session_state['glb_bytes'] == b'glTF' and not app.exception
+
+
+def test_chatgpt_clarification_error_stops_before_plan(browser_generation):
+    app, fixture, calls = browser_generation
+    fixture.clarify_error = 'Reconnect your ChatGPT account to continue.'
+    connect_alternate(app)
+    app.button(key='generate_model').click().run()
+    assert [path for path, _, _ in calls] == ['/route', '/clarify']
+    assert fixture.clarify_error in [item.value for item in app.error]
+
+
+def test_reconnecting_clears_pending_chatgpt_approval(browser_generation):
+    app, fixture, calls = browser_generation
+    connect_alternate(app)
+    app.button(key='generate_model').click().run()
+    assert app.button(key='plan_approve')
+    app.button(key='chatgpt_reconnect').click().run()
+    assert not any(button.key == 'plan_approve' for button in app.button)
+    fixture.status = 'connected'
+    app.button(key='chatgpt_check_sign_in').click().run()
+    assert not any(button.key == 'plan_approve' for button in app.button)
+    assert [path for path, _, _ in calls] == ['/route', '/clarify', '/plan']
+
+
+def test_hosted_browser_without_chatgpt_preserves_gemini_generation(browser_generation, monkeypatch):
+    app, fixture, calls = browser_generation
+    fixture.single_part = True
+    monkeypatch.delenv('MIRUM_CHATGPT_URL')
+    monkeypatch.setenv('FLY_APP_NAME', 'mirum-hosted-fixture')
+    app.run()
+    assert not any(radio.key == 'generation_provider' for radio in app.radio)
+    app.button(key='generate_model').click().run()
+    assert [path for path, _, _ in calls] == ['/route', '/clarify', '/plan', '/generate']
+    assert all(body['provider'] == 'gemini' for _, body, _ in calls[1:])
