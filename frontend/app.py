@@ -7,12 +7,16 @@ Form-based UI with prompt input, CadQuery code viewer, and 3D model viewer.
 import base64
 import json
 import os
+import secrets
+from dataclasses import dataclass
+from pathlib import Path
 
 import requests
 import streamlit as st
 import streamlit.components.v1 as components
 from streamlit_ace import st_ace
 
+from chatgpt_ui import ConnectedAccount, SESSION_HEADER, render_chatgpt_connection
 from client_ip import client_ip_headers
 from workspace import apply_workspace, empty_state, page_header, render_navigation, section_header
 
@@ -33,6 +37,44 @@ def _auth_headers() -> dict:
     return headers
 
 
+@dataclass(frozen=True)
+class GenerationSelection:
+    provider: str
+    account: ConnectedAccount | None = None
+
+    def payload(self, prompt: str) -> dict:
+        body = {"prompt": prompt, "provider": self.provider}
+        if self.account is not None:
+            body["model"] = self.account.model
+        return body
+
+    def headers(self) -> dict:
+        headers = _auth_headers()
+        if self.account is not None:
+            headers[SESSION_HEADER] = self.account.handle
+        else:
+            if "_generation_session" not in st.session_state:
+                st.session_state._generation_session = secrets.token_urlsafe(32)
+            headers["X-Mirum-Generation-Session"] = st.session_state._generation_session
+        return headers
+
+    def connection_is_current(self, account: ConnectedAccount | None) -> bool:
+        if self.account is None:
+            return True
+        return account is not None and account.binding == self.account.binding
+
+    def label(self) -> str:
+        if self.account is not None:
+            return f"ChatGPT · {self.account.model_name}"
+        return "Gemini"
+
+
+def _generation_client() -> requests.Session:
+    client = requests.Session()
+    client.trust_env = False
+    return client
+
+
 STEP_LABELS = {
     "planner": "Planning blueprint",
     "assembler": "Compiling assembly",
@@ -47,12 +89,12 @@ for key, default in [
     ("glb_bytes", None),
     ("status", "Ready"),
     ("script_version", 0),
+    ("generation_prompt", ""),
     ("show_plan", False),
     ("pending_plan", None),
     ("pending_prompt", ""),
-    ("show_clarification", False),
+    ("pending_selection", None),
     ("pending_clarifications", []),
-    ("clarification_prompt", ""),
     ("parameters", {}),
     ("last_manifest", None),   # T2-08: for refinement
     ("last_scripts", {}),      # T2-08: for refinement
@@ -94,9 +136,9 @@ _VIEWER_TEMPLATE = """<!doctype html>
   html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0e1725; }
   #renderCanvas { width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
 </style>
-<script src="/app/static/babylon/babylon.js"></script>
-<script src="/app/static/babylon/babylonjs.loaders.min.js"></script>
-<script src="/app/static/babylon/babylonjs.materials.min.js"></script>
+<script src="__VIEWER_ASSETS__/babylon.js"></script>
+<script src="__VIEWER_ASSETS__/babylonjs.loaders.min.js"></script>
+<script src="__VIEWER_ASSETS__/babylonjs.materials.min.js"></script>
 </head><body>
 <canvas id="renderCanvas"></canvas>
 <script>
@@ -224,8 +266,13 @@ _VIEWER_TEMPLATE = """<!doctype html>
 
 def render_glb_viewer(glb_bytes: bytes, height: int = 500) -> None:
     assert isinstance(height, int) and 100 <= height <= 2000
+    # Streamlit's general static handler serves JavaScript as text/plain.
+    # The component handler serves this bundled library with the script MIME type.
+    assets = components.declare_component(
+        "babylon_assets", path=str(Path(__file__).resolve().parent / "static" / "babylon"),
+    )
     b64 = base64.b64encode(glb_bytes).decode("ascii")
-    html = _VIEWER_TEMPLATE.replace("__GLB_B64__", b64)
+    html = _VIEWER_TEMPLATE.replace("__GLB_B64__", b64).replace("__VIEWER_ASSETS__", f"component/{assets.name}")
     components.html(html, height=height + 20)
 
 
@@ -288,7 +335,7 @@ def fetch_route(prompt: str) -> dict | str | None:
         return "unavailable"
 
 
-def stream_pipeline(prompt: str, progress_ph) -> None:
+def stream_pipeline(prompt: str, progress_ph, selection: GenerationSelection, plan_id: str) -> None:
     """Stream SSE events from /generate, updating session state."""
     steps, idx = [], {}
     script_code, glb_bytes = "", None
@@ -310,20 +357,23 @@ def stream_pipeline(prompt: str, progress_ph) -> None:
     run_struct = bool(st.session_state.get("run_struct", False))
 
     try:
-        with requests.post(
+        with _generation_client() as client, client.post(
             f"{BACKEND_URL}/generate",
-            headers=_auth_headers(),
-            json={"prompt": prompt, "run_aero": run_aero, "run_struct": run_struct},
+            headers=selection.headers(),
+            json={**selection.payload(prompt), "plan_id": plan_id,
+                  "run_aero": run_aero, "run_struct": run_struct},
+            allow_redirects=False,
             stream=True,
             timeout=300,
         ) as resp:
             if resp.status_code != 200:
                 try:
-                    detail = resp.json().get("detail", resp.text)
-                except Exception:
-                    detail = resp.text
+                    data = resp.json()
+                    detail = data.get("detail") if isinstance(data, dict) else None
+                except ValueError:
+                    detail = None
                 st.session_state.status = f"Error (HTTP {resp.status_code})"
-                st.error(f"Generation failed:\n\n```\n{detail}\n```")
+                st.error(detail if isinstance(detail, str) else "Generation failed.")
                 return
 
             st.session_state.status = "Generating..."
@@ -518,36 +568,86 @@ def run_script(script: str) -> None:
         st.error("The backend returned an invalid or interrupted model response.")
 
 
-def fetch_clarifications(prompt: str) -> list[str]:
-    """Call /clarify and return ambiguity questions (may be empty)."""
+def _fetch_generation_preview(
+    endpoint: str, prompt: str, selection: GenerationSelection, timeout: int,
+) -> dict | None:
     try:
-        resp = requests.post(
-            f"{BACKEND_URL}/clarify",
-            headers=_auth_headers(),
-            json={"prompt": prompt},
-            timeout=30,
-        )
-        return resp.json().get("ambiguities", [])
-    except Exception:
-        return []
+        with _generation_client() as client:
+            response = client.post(
+                f"{BACKEND_URL}/{endpoint}",
+                headers=selection.headers(),
+                json=selection.payload(prompt),
+                allow_redirects=False,
+                timeout=timeout,
+            )
+        data = response.json()
+    except requests.Timeout:
+        st.error("The backend did not respond in time.")
+        return None
+    except (requests.RequestException, ValueError):
+        st.error("Could not load the generation preview from the backend.")
+        return None
+
+    if not isinstance(data, dict):
+        st.error("The backend returned an invalid generation preview.")
+        return None
+    if response.status_code != 200 or data.get("status") == "error":
+        detail = data.get("detail")
+        st.error(detail if isinstance(detail, str) else "Could not load the generation preview.")
+        return None
+    if isinstance(data.get("route"), dict):
+        if not apply_route(data["route"], prompt):
+            st.error("This request matched a checked capability this page cannot open. Please reload.")
+        return None
+    return data
 
 
-def fetch_plan(prompt: str) -> dict | None:
-    """Call /plan endpoint and return the manifest dict, or None on error."""
-    try:
-        resp = requests.post(
-            f"{BACKEND_URL}/plan",
-            headers=_auth_headers(),
-            json={"prompt": prompt},
-            timeout=180,
-        )
-        data = resp.json()
-        if data.get("status") == "ok":
-            return data
-        st.error(f"Planning failed: {data.get('detail', 'Unknown error')}")
-    except Exception as e:
-        st.error(f"Could not reach backend: {e}")
+def fetch_clarifications(prompt: str, selection: GenerationSelection) -> list[str] | None:
+    """Return zero or more clarifications, or None after an error or a route."""
+    data = _fetch_generation_preview("clarify", prompt, selection, timeout=155)
+    if data is None:
+        return None
+    questions = data.get("ambiguities")
+    if not isinstance(questions, list) or any(not isinstance(q, str) for q in questions):
+        st.error("The backend returned invalid clarification questions.")
+        return None
+    return questions
+
+
+def fetch_plan(prompt: str, selection: GenerationSelection) -> dict | None:
+    data = _fetch_generation_preview("plan", prompt, selection, timeout=310)
+    if data is None:
+        return None
+    if data.get("status") == "ok" and isinstance(data.get("plan_id"), str) and data["plan_id"]:
+        return data
+    st.error("The backend did not return a plan that can be approved.")
     return None
+
+
+def _clear_generation_preview() -> None:
+    st.session_state.pending_selection = None
+    st.session_state.pending_prompt = ""
+    st.session_state.pending_plan = None
+    st.session_state.pending_clarifications = []
+    st.session_state.show_plan = False
+
+
+def _save_generation_prompt() -> None:
+    st.session_state.generation_prompt = st.session_state._generation_prompt_input
+
+
+def _preview_generation(prompt: str, selection: GenerationSelection, progress_ph) -> None:
+    plan = fetch_plan(prompt, selection)
+    if plan is None:
+        return
+    if plan["is_single_part"]:
+        stream_pipeline(prompt, progress_ph, selection, plan["plan_id"])
+    else:
+        st.session_state.pending_selection = selection
+        st.session_state.pending_prompt = prompt
+        st.session_state.pending_plan = plan
+        st.session_state.show_plan = True
+        st.rerun()
 
 
 def render_plan_review(plan: dict) -> bool:
@@ -575,7 +675,7 @@ def render_plan_review(plan: dict) -> bool:
             return True
     with col_cancel:
         if st.button("Cancel", use_container_width=True, key="plan_cancel"):
-            st.session_state.show_plan = False
+            _clear_generation_preview()
             st.rerun()
     return False
 
@@ -1013,10 +1113,9 @@ if ACCESS_GATE and not st.session_state.get("access_token"):
     st.stop()
 
 # ── Optional ChatGPT connection ─────────────────────────────
-if chatgpt_url := os.environ.get("MIRUM_CHATGPT_URL"):
-    from chatgpt_ui import render_chatgpt_connection
-
-    render_chatgpt_connection(chatgpt_url, _auth_headers)
+chatgpt_url = os.environ.get("MIRUM_CHATGPT_URL")
+chatgpt_account = render_chatgpt_connection(chatgpt_url, _auth_headers) if chatgpt_url else None
+hosted = ACCESS_GATE or bool(os.environ.get("FLY_APP_NAME"))
 
 # ── Workspace ───────────────────────────────────────────────
 # U7b: a `route` event queues the target tab; apply it before the radio renders.
@@ -1056,14 +1155,26 @@ with inputs_col:
     with st.container(border=True):
         # 1) Prompt
         section_header("Design brief", "Include dimensions, material and features.")
+        if "_generation_prompt_input" not in st.session_state:
+            st.session_state._generation_prompt_input = st.session_state.generation_prompt
         prompt = st.text_area(
             "prompt",
             placeholder="A 100 × 60 mm aluminium plate, 5 mm thick, with four 6 mm mounting holes.",
             label_visibility="collapsed",
             height=150,
+            key="_generation_prompt_input",
+            on_change=_save_generation_prompt,
         )
 
         # 2) Options + Generate button
+        provider = "gemini"
+        if chatgpt_url or not hosted:
+            provider = st.radio(
+                "Generation provider", ("ChatGPT", "Gemini"), key="generation_provider", horizontal=True,
+            ).lower()
+        if provider == "chatgpt" and chatgpt_account is not None and chatgpt_account.model is not None:
+            st.caption(f"Model · {chatgpt_account.model_name}")
+
         st.checkbox(
             "Aerodynamic analysis",
             key="run_aero",
@@ -1087,84 +1198,66 @@ with inputs_col:
         progress_ph = st.empty()
 
         if generate and prompt.strip():
+            _clear_generation_preview()
             p = prompt.strip()
-            # Step 0: deterministic route, no provider: checked capabilities never reach /clarify or /plan
             routed = fetch_route(p)
             if routed == "unavailable":
-                # Fail closed: never spend provider calls when the router could not decide.
                 st.error("Routing is temporarily unavailable. Please try again in a moment.")
-                ambs = None
             elif routed is not None:
-                # A checked route: open it. If this page cannot map it, still fail closed (no provider call).
                 if not apply_route(routed, p):
                     st.error("This request matched a checked capability this page cannot open. Please reload.")
-                ambs = None
+            elif provider == "chatgpt" and chatgpt_account is None:
+                if chatgpt_url:
+                    st.warning("Sign in or reconnect in the ChatGPT connection panel, or choose Gemini.")
+                else:
+                    st.warning("Enable the local ChatGPT connection to sign in, or choose Gemini.")
+            elif provider == "chatgpt" and chatgpt_account.model is None:
+                st.warning("Select a model in the ChatGPT connection panel.")
             else:
-                # Step 1: Clarification (optional, fast)
-                ambs = fetch_clarifications(p)
-            if ambs is None:
-                pass
-            elif ambs:
-                st.session_state.pending_clarifications = ambs
-                st.session_state.clarification_prompt = p
-                st.session_state.show_clarification = True
-                st.rerun()
-            else:
-                # No ambiguities — go straight to plan/generate
-                plan = fetch_plan(p)
-                if plan:
-                    if plan["is_single_part"]:
-                        # Single part — skip review, generate immediately
-                        stream_pipeline(p, progress_ph)
-                    else:
-                        st.session_state.show_plan = True
-                        st.session_state.pending_plan = plan
-                        st.session_state.pending_prompt = p
-                        st.rerun()
+                selection = GenerationSelection(provider, chatgpt_account if provider == "chatgpt" else None)
+                questions = fetch_clarifications(p, selection)
+                if questions:
+                    st.session_state.pending_selection = selection
+                    st.session_state.pending_prompt = p
+                    st.session_state.pending_clarifications = questions
+                    st.rerun()
+                elif questions is not None:
+                    _preview_generation(p, selection, progress_ph)
 
-        # Show clarification form if pending
-        if st.session_state.get("show_clarification") and st.session_state.get("pending_clarifications"):
+        pending = st.session_state.pending_selection
+        if pending is not None and not pending.connection_is_current(chatgpt_account):
+            _clear_generation_preview()
+            st.warning("The ChatGPT connection changed. Start a new generation to continue.")
+            pending = None
+
+        if pending is not None and st.session_state.pending_clarifications:
             st.info("Add details or skip to continue.")
-            answers = {}
-            for q in st.session_state.pending_clarifications:
-                answers[q] = st.text_input(q, key=f"clarify_{hash(q)}", placeholder="Optional")
+            st.caption(pending.label())
+            answers = []
+            for index, question in enumerate(st.session_state.pending_clarifications):
+                answer = st.text_input(question, key=f"clarify_{index}_{hash(question)}", placeholder="Optional")
+                if answer.strip():
+                    answers.append(f"{question}: {answer}")
 
             col_skip, col_cont = st.columns([1, 2])
             with col_skip:
-                if st.button("Skip", key="clarify_skip"):
-                    st.session_state.show_clarification = False
-                    plan = fetch_plan(st.session_state.clarification_prompt)
-                    if plan:
-                        if plan["is_single_part"]:
-                            stream_pipeline(st.session_state.clarification_prompt, progress_ph)
-                        else:
-                            st.session_state.show_plan = True
-                            st.session_state.pending_plan = plan
-                            st.session_state.pending_prompt = st.session_state.clarification_prompt
-                            st.rerun()
+                skip = st.button("Skip", key="clarify_skip")
             with col_cont:
-                if st.button("Continue with answers", type="primary", key="clarify_cont"):
-                    # Append answers to prompt
-                    enriched = st.session_state.clarification_prompt
-                    filled = [f"{q}: {a}" for q, a in answers.items() if a.strip()]
-                    if filled:
-                        enriched += "\n\nAdditional context:\n" + "\n".join(filled)
-                    st.session_state.show_clarification = False
-                    plan = fetch_plan(enriched)
-                    if plan:
-                        if plan["is_single_part"]:
-                            stream_pipeline(enriched, progress_ph)
-                        else:
-                            st.session_state.show_plan = True
-                            st.session_state.pending_plan = plan
-                            st.session_state.pending_prompt = enriched
-                            st.rerun()
+                use_answers = st.button("Continue with answers", type="primary", key="clarify_cont")
+            if skip or use_answers:
+                p = st.session_state.pending_prompt
+                if use_answers and answers:
+                    p += "\n\nAdditional context:\n" + "\n".join(answers)
+                _clear_generation_preview()
+                _preview_generation(p, pending, progress_ph)
 
-        if st.session_state.show_plan and st.session_state.pending_plan:
-            approved = render_plan_review(st.session_state.pending_plan)
-            if approved:
-                st.session_state.show_plan = False
-                stream_pipeline(st.session_state.pending_prompt, progress_ph)
+        if pending is not None and st.session_state.show_plan and st.session_state.pending_plan:
+            plan = st.session_state.pending_plan
+            st.caption(pending.label())
+            if render_plan_review(plan):
+                p = st.session_state.pending_prompt
+                _clear_generation_preview()
+                stream_pipeline(p, progress_ph, pending, plan["plan_id"])
 
     if st.session_state.parameters or (st.session_state.glb_bytes and st.session_state.get("last_manifest")):
         with st.container(border=True):
