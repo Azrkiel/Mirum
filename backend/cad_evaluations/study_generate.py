@@ -5,6 +5,11 @@ import re
 
 import aiohttp
 
+try:
+    from asyncio import timeout as deadline
+except ImportError:  # Python 3.10 native image; installed with aiohttp
+    from async_timeout import timeout as deadline
+
 from .cases import MAX_STEP_BYTES
 
 
@@ -26,7 +31,7 @@ async def generate(brief, port, timeout_s):
     payload = {'prompt': 'Build this single part and deliver STEP. ' + json.dumps(brief, ensure_ascii=False),
                'run_aero': False, 'run_struct': False}
     try:
-        async with asyncio.timeout(timeout_s), aiohttp.ClientSession(trust_env=False, auto_decompress=False) as client:
+        async with deadline(timeout_s), aiohttp.ClientSession(trust_env=False, auto_decompress=False) as client:
             async with client.post(origin+'/generate', json=payload, allow_redirects=False) as res:
                 if res.status != 200 or res.content_type != 'text/event-stream':
                     return 'submit_failed', None

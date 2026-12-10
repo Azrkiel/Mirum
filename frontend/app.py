@@ -335,7 +335,7 @@ def fetch_route(prompt: str) -> dict | str | None:
         return "unavailable"
 
 
-def stream_pipeline(prompt: str, progress_ph, selection: GenerationSelection, plan_id: str) -> None:
+def stream_pipeline(prompt: str, progress_ph, selection: GenerationSelection, plan_id: str, *, study_attempt: str | None = None) -> str | None:
     """Stream SSE events from /generate, updating session state."""
     steps, idx = [], {}
     script_code, glb_bytes = "", None
@@ -359,7 +359,7 @@ def stream_pipeline(prompt: str, progress_ph, selection: GenerationSelection, pl
     try:
         with _generation_client() as client, client.post(
             f"{BACKEND_URL}/generate",
-            headers=selection.headers(),
+            headers={**selection.headers(), **({"X-Mirum-Study-Attempt": study_attempt} if study_attempt else {})},
             json={**selection.payload(prompt), "plan_id": plan_id,
                   "run_aero": run_aero, "run_struct": run_struct},
             allow_redirects=False,
@@ -498,6 +498,7 @@ def stream_pipeline(prompt: str, progress_ph, selection: GenerationSelection, pl
     else:
         st.session_state.status = "Ready"
         progress_ph.empty()
+        return run_id
 
 
 def run_script(script: str) -> None:
@@ -650,7 +651,7 @@ def _preview_generation(prompt: str, selection: GenerationSelection, progress_ph
         st.rerun()
 
 
-def render_plan_review(plan: dict) -> bool:
+def render_plan_review(plan: dict, *, study=False) -> bool:
     """Show the assembly plan for user review. Returns True if user approves."""
     st.subheader(f"Assembly plan — {plan['assembly_name']}")
     st.caption(f"{plan['part_count']} part(s) · {'Single part' if plan['is_single_part'] else 'Assembly'}")
@@ -671,10 +672,13 @@ def render_plan_review(plan: dict) -> bool:
 
     col_ok, col_cancel = st.columns([1, 1])
     with col_ok:
-        if st.button("Generate assembly", type="primary", use_container_width=True, key="plan_approve"):
+        if st.button("Generate assembly", type="primary", use_container_width=True, key="study_approve" if study else "plan_approve"):
             return True
     with col_cancel:
-        if st.button("Cancel", use_container_width=True, key="plan_cancel"):
+        if st.button("Cancel", use_container_width=True, key="study_cancel" if study else "plan_cancel"):
+            if study:
+                st.session_state.study_cancelled = True
+                return False
             _clear_generation_preview()
             st.rerun()
     return False
@@ -1190,6 +1194,11 @@ with inputs_col:
             key="run_struct",
             help="Simplified wing-box and flight-envelope estimates, not engineering certification.",
         )
+        if os.environ.get("MIRUM_STUDY_UI") == "1":
+            from study_ui import render as render_study
+            render_study(st, BACKEND_URL, _generation_client, _auth_headers, provider, chatgpt_account,
+                         GenerationSelection, fetch_plan, render_plan_review, stream_pipeline)
+
         generate = st.button(
             "Generate model", key="generate_model", type="primary", use_container_width=True, disabled=not prompt.strip()
         )
