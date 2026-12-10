@@ -1,0 +1,916 @@
+{
+  "binding": {
+    "case_id": "wide-cantilever-50n",
+    "case_sha256": "8f18af1208e73733b9c3aaf07d4b3ed83d9c959f47e368f32d935b13684e0820",
+    "contract": "mirum-cad-wide-beam-v1",
+    "runtime": {
+      "binaries_sha256": {
+        "/usr/bin/ccx": "81c2328069d346262e6327941d598f9f5746a5a4d71eda378ea300f35ef4ed5f",
+        "/usr/lib/x86_64-linux-gnu/libgmsh.so.4.8": "4f7d4afcfe91a0598b1618e9d8ce2a6492095b116f1b0aa93ab0bd5cf629b416",
+        "/usr/lib/x86_64-linux-gnu/libspooles.so.2.2": "a72ce0c388a73de59e4f7649cae7d3217848d99ff0bc6611b0742a1eb524b478"
+      },
+      "debian_manifest_sha256": "5d0a63712d75ddefd06f16f14863a254ff92d7ab0d7e667aa2d4e1cd7e6a8b5c",
+      "debian_packages": {
+        "calculix-ccx": "2.20-1",
+        "libgmsh4.8": "4.8.4+ds2-3",
+        "libspooles2.2": "2.2-14",
+        "python3-gmsh": "4.8.4+ds2-3"
+      },
+      "platform": "linux/amd64",
+      "python": "3.10.22",
+      "python_packages": {
+        "cadquery": "2.6.1",
+        "cadquery-ocp": "7.8.1.1.post1",
+        "numpy": "2.2.6",
+        "scikit-fem": "11.0.0",
+        "scipy": "1.15.3"
+      },
+      "threads": {
+        "CCX_NPROC_EQUATION_SOLVER": "1",
+        "CCX_NPROC_RESULTS": "1",
+        "CCX_NPROC_STIFFNESS": "1",
+        "OMP_NUM_THREADS": "1",
+        "OPENBLAS_NUM_THREADS": "1"
+      }
+    },
+    "settings": {
+      "limit_mm": 0.5,
+      "load": {
+        "distribution": "uniform traction on full +X face",
+        "resultant_n": [
+          0,
+          0,
+          50.0
+        ]
+      },
+      "modulus_mpa": 70000.0,
+      "poisson_ratio": 0.3,
+      "primary": {
+        "element": "ElementHex2",
+        "gauss_points_per_axis": 3,
+        "grids": [
+          [
+            5,
+            1,
+            1
+          ],
+          [
+            10,
+            2,
+            2
+          ],
+          [
+            20,
+            4,
+            4
+          ],
+          [
+            40,
+            8,
+            8
+          ]
+        ],
+        "ordering": "MMD_AT_PLUS_A",
+        "solver": "SciPy SuperLU"
+      },
+      "readout": "area-weighted mean +Z displacement over the tip",
+      "reference": {
+        "element": "C3D20",
+        "gauss_points_per_axis": 3,
+        "grids": [
+          [
+            10,
+            3,
+            1
+          ],
+          [
+            20,
+            6,
+            2
+          ],
+          [
+            40,
+            12,
+            4
+          ]
+        ],
+        "mesh": "Gmsh transfinite recombined incomplete quadratic",
+        "solver": "CalculiX static SPOOLES",
+        "tensile_patch": {
+          "poisson_ratio": 0.0,
+          "resultant_n": [
+            50.0,
+            0,
+            0
+          ]
+        }
+      },
+      "support": "zero XYZ displacement on full -X face",
+      "units": {
+        "force": "N",
+        "length": "mm",
+        "stress": "MPa"
+      }
+    },
+    "sources_sha256": {
+      "backend/cad_evaluations/stiffness_geometry.py": "d0c75d9972080670def57bc9486e83034c483b351b8eddd5753f2c06dcc6ccea",
+      "backend/cad_evaluations/wide-beam-v1.json": "3f696d94c3019353f77667e7cc9f8bca7537de57f9f5a20f9cb807e78aca3d6f",
+      "backend/cad_evaluations/wide_beam.py": "e3b6588007399508b27221a514cde854eb9238e12b3988363d4aa3b48fd5b979",
+      "backend/verification/solid_set.py": "89403dfad23809fd8c69462ddadd87692e2cb5ed5368443f837c2b5f8e89bd14",
+      "docs/cad-evaluations/wide-beam-cli-protocol.md": "5d258a01e9acc031e158607bca7c513e3dc9d4717d125ae204f2ce0ca755b1fc",
+      "docs/cad-evaluations/wide-beam-qualification.md": "8aabd3bad773103b9bb440527efb20897f9435fb80dca075fa090b26661cba54",
+      "tools/wide_beam_fea/Dockerfile": "3541a17b4609245bd694d9e4f184a9700dac956283422714a1610c2bba769d8a",
+      "tools/wide_beam_fea/debian-additions.lock": "3d1bd254b5f26a333dd3520f969e1a3a9f3b7623674c13e7c48df90711f804f1",
+      "tools/wide_beam_fea/model.py": "8c6abee10694d56a6e4b677e147e0a38d7d20fe44ab4ba75eee732194f1a9831",
+      "tools/wide_beam_fea/primary.py": "9bf03dbf74101a084a695365f4b88194b289a238887109c252892753c0aa5338",
+      "tools/wide_beam_fea/reference.py": "2e2bb54b4bb1ae226bc3e224aead3397b83790f95e9da87cc022b124f4ff76bb",
+      "tools/wide_beam_fea/replay.py": "d6f61f3e274517a16f21a19595ccf0d5f0129fb1a92629e5ae0b947d11a9119f"
+    },
+    "step_sha256": "bd000c3a7bb6997373b1bb8205f24ee437fe693975cc27e85b6bfeb428c42faa"
+  },
+  "geometry": {
+    "boundaries": {
+      "load": {
+        "area_mm2": 160.0,
+        "centroid_mm": [
+          100.0,
+          10.0,
+          4.0
+        ],
+        "outward_normal": [
+          1.0,
+          0.0,
+          -0.0
+        ],
+        "region": "tip"
+      },
+      "support": {
+        "area_mm2": 160.0,
+        "centroid_mm": [
+          0.0,
+          10.0,
+          4.0
+        ],
+        "outward_normal": [
+          -1.0,
+          -0.0,
+          0.0
+        ],
+        "region": "clamp"
+      }
+    },
+    "bounds_mm": [
+      0.0,
+      0.0,
+      0.0,
+      100.0,
+      20.0,
+      8.0
+    ],
+    "dimensions_mm": [
+      100.0,
+      20.0,
+      8.0
+    ],
+    "max_topology_tolerance_mm": 1e-07,
+    "surface_area_mm2": 5920.0,
+    "volume_mm3": 15999.999999999998
+  },
+  "measurement": {
+    "cross_solver_difference_mm": 0.00011840079892200261,
+    "displacement_interval_mm": [
+      0.2751102882989221,
+      0.2778799160766999
+    ],
+    "displacement_mm": 0.276495102187811,
+    "euler_bernoulli_mm": 0.27901785714285715,
+    "last_primary_change_mm": 0.00040915885607900604,
+    "last_reference_change_mm": 0.0006924069444444458,
+    "limit_mm": 0.5,
+    "numerical_uncertainty_mm": 0.0013848138888888917,
+    "reference_displacement_mm": 0.276376701388889,
+    "signed_margin_mm": 0.22350489781218902,
+    "solid_minus_euler_bernoulli_mm": -0.002522754955046169,
+    "status": "pass"
+  },
+  "primary": [
+    {
+      "artifact": {
+        "path": "primary-0.npz",
+        "sha256": "1bdf86373138b5ac6a58ef518d7810232d9779fa1d98cce0c5e06b4feee86a2d"
+      },
+      "boundary_map": {
+        "load": {
+          "area_mm2": 160.0,
+          "centroid_mm": [
+            100.00000000000001,
+            10.000000000000004,
+            4.000000000000001
+          ],
+          "facet_count": 1,
+          "node_count": 9
+        },
+        "support": {
+          "area_mm2": 160.0,
+          "centroid_mm": [
+            0.0,
+            10.000000000000002,
+            4.000000000000001
+          ],
+          "facet_count": 1,
+          "node_count": 9
+        }
+      },
+      "dof_count": 297,
+      "equilibrium": {
+        "applied_clamp_moment_n_mm": [
+          -1.1368683772161603e-13,
+          -5000.0,
+          0.0
+        ],
+        "applied_force_n": [
+          0.0,
+          0.0,
+          50.00000000000001
+        ],
+        "applied_tip_couple_n_mm": [
+          -1.1368683772161603e-13,
+          0.0,
+          0.0
+        ],
+        "clamp_force_n": [
+          3.885830439584635e-11,
+          6.57610643080787e-12,
+          -49.99999999970669
+        ],
+        "clamp_moment_n_mm": [
+          5.745638721058537e-09,
+          4999.999999984235,
+          -4.227006678391803e-09
+        ],
+        "relative_applied_couple_error": 2.2737367544323207e-17,
+        "relative_applied_force_error": 1.4210854715202004e-16,
+        "relative_force_residual": 5.919099081649012e-12,
+        "relative_moment_residual": 3.4607489386109366e-12
+      },
+      "mean_tip_displacement_mm": 0.27166940918327576,
+      "mesh": {
+        "elements": 5,
+        "grid_xyz": [
+          5,
+          1,
+          1
+        ],
+        "max_aspect_ratio": 2.5,
+        "min_unit_cell_jacobian_mm3": 3199.9999999999977,
+        "volume_mm3": 16000.0
+      },
+      "relative_free_residual": 3.163655434408765e-11,
+      "relative_outside_tip_weight_before_zeroing": 0.0,
+      "step_sha256": "bd000c3a7bb6997373b1bb8205f24ee437fe693975cc27e85b6bfeb428c42faa"
+    },
+    {
+      "artifact": {
+        "path": "primary-1.npz",
+        "sha256": "177bdabd837f8361c4302d9d396b10ed386570b39b3d809c0cd7b2f76501397d"
+      },
+      "boundary_map": {
+        "load": {
+          "area_mm2": 160.0,
+          "centroid_mm": [
+            100.00000000000001,
+            10.0,
+            4.0
+          ],
+          "facet_count": 4,
+          "node_count": 25
+        },
+        "support": {
+          "area_mm2": 160.0,
+          "centroid_mm": [
+            0.0,
+            10.0,
+            4.000000000000001
+          ],
+          "facet_count": 4,
+          "node_count": 25
+        }
+      },
+      "dof_count": 1575,
+      "equilibrium": {
+        "applied_clamp_moment_n_mm": [
+          -3.552713678800501e-14,
+          -5000.000000000001,
+          0.0
+        ],
+        "applied_force_n": [
+          0.0,
+          0.0,
+          50.00000000000001
+        ],
+        "applied_tip_couple_n_mm": [
+          -3.552713678800501e-14,
+          0.0,
+          0.0
+        ],
+        "clamp_force_n": [
+          2.78163270195364e-10,
+          -1.5551293586213433e-10,
+          -49.99999999711008
+        ],
+        "clamp_moment_n_mm": [
+          7.731273399258498e-09,
+          4999.9999998108,
+          -1.0004555406339932e-08
+        ],
+        "relative_applied_couple_error": 7.105427357601002e-18,
+        "relative_applied_force_error": 1.4210854715202004e-16,
+        "relative_force_residual": 5.8148892924636636e-11,
+        "relative_moment_residual": 3.79246542460056e-11
+      },
+      "mean_tip_displacement_mm": 0.2749304881203073,
+      "mesh": {
+        "elements": 40,
+        "grid_xyz": [
+          10,
+          2,
+          2
+        ],
+        "max_aspect_ratio": 2.5,
+        "min_unit_cell_jacobian_mm3": 399.9999999999996,
+        "volume_mm3": 16000.0
+      },
+      "relative_free_residual": 9.825580304368401e-11,
+      "relative_outside_tip_weight_before_zeroing": 0.0,
+      "step_sha256": "bd000c3a7bb6997373b1bb8205f24ee437fe693975cc27e85b6bfeb428c42faa"
+    },
+    {
+      "artifact": {
+        "path": "primary-2.npz",
+        "sha256": "c048474106cd37fff7f0d2cf3ffc47b7788e8c9c81352ca976b0d91bc327df63"
+      },
+      "boundary_map": {
+        "load": {
+          "area_mm2": 160.0,
+          "centroid_mm": [
+            100.00000000000001,
+            10.000000000000002,
+            4.000000000000001
+          ],
+          "facet_count": 16,
+          "node_count": 81
+        },
+        "support": {
+          "area_mm2": 160.0,
+          "centroid_mm": [
+            0.0,
+            10.0,
+            4.0
+          ],
+          "facet_count": 16,
+          "node_count": 81
+        }
+      },
+      "dof_count": 9963,
+      "equilibrium": {
+        "applied_clamp_moment_n_mm": [
+          5.329070518200751e-15,
+          -4999.999999999997,
+          0.0
+        ],
+        "applied_force_n": [
+          0.0,
+          0.0,
+          49.999999999999986
+        ],
+        "applied_tip_couple_n_mm": [
+          5.329070518200751e-15,
+          0.0,
+          0.0
+        ],
+        "clamp_force_n": [
+          1.1306866554150474e-09,
+          -1.7287327125359297e-10,
+          -49.99999999069191
+        ],
+        "clamp_moment_n_mm": [
+          1.893836554245354e-08,
+          4999.99999935208,
+          -1.4421459582081297e-08
+        ],
+        "relative_applied_couple_error": 1.0658141036401502e-18,
+        "relative_applied_force_error": 2.842170943040401e-16,
+        "relative_force_residual": 1.875618136676148e-10,
+        "relative_moment_residual": 1.2967095794133855e-10
+      },
+      "mean_tip_displacement_mm": 0.276085943331732,
+      "mesh": {
+        "elements": 320,
+        "grid_xyz": [
+          20,
+          4,
+          4
+        ],
+        "max_aspect_ratio": 2.5,
+        "min_unit_cell_jacobian_mm3": 49.99999999999983,
+        "volume_mm3": 16000.0
+      },
+      "relative_free_residual": 3.6312022195757207e-10,
+      "relative_outside_tip_weight_before_zeroing": 5.634845597456393e-16,
+      "step_sha256": "bd000c3a7bb6997373b1bb8205f24ee437fe693975cc27e85b6bfeb428c42faa"
+    },
+    {
+      "artifact": {
+        "path": "primary-3.npz",
+        "sha256": "a8bc1aac09db651bd1697e0615aec11af5fcfc8698b8dc3c7425eb7e4a3eddbe"
+      },
+      "boundary_map": {
+        "load": {
+          "area_mm2": 160.0,
+          "centroid_mm": [
+            100.0,
+            10.0,
+            4.0
+          ],
+          "facet_count": 64,
+          "node_count": 289
+        },
+        "support": {
+          "area_mm2": 160.0,
+          "centroid_mm": [
+            0.0,
+            10.0,
+            4.000000000000002
+          ],
+          "facet_count": 64,
+          "node_count": 289
+        }
+      },
+      "dof_count": 70227,
+      "equilibrium": {
+        "applied_clamp_moment_n_mm": [
+          -4.440892098500626e-16,
+          -5000.000000000011,
+          0.0
+        ],
+        "applied_force_n": [
+          0.0,
+          0.0,
+          49.999999999999915
+        ],
+        "applied_tip_couple_n_mm": [
+          -4.440892098500626e-16,
+          0.0,
+          0.0
+        ],
+        "clamp_force_n": [
+          4.432742173321458e-09,
+          -3.251842350948664e-09,
+          -49.99999998730179
+        ],
+        "clamp_moment_n_mm": [
+          2.6579282774719104e-08,
+          4999.999998937172,
+          -2.4124582864715194e-07
+        ],
+        "relative_applied_couple_error": 8.881784197001253e-20,
+        "relative_applied_force_error": 1.7053025658242404e-15,
+        "relative_force_residual": 2.7674249459688937e-10,
+        "relative_moment_residual": 2.180397265967213e-10
+      },
+      "mean_tip_displacement_mm": 0.276495102187811,
+      "mesh": {
+        "elements": 2560,
+        "grid_xyz": [
+          40,
+          8,
+          8
+        ],
+        "max_aspect_ratio": 2.5,
+        "min_unit_cell_jacobian_mm3": 6.249999999999955,
+        "volume_mm3": 16000.0
+      },
+      "relative_free_residual": 1.2231064213605943e-09,
+      "relative_outside_tip_weight_before_zeroing": 9.92844856455237e-16,
+      "step_sha256": "bd000c3a7bb6997373b1bb8205f24ee437fe693975cc27e85b6bfeb428c42faa"
+    }
+  ],
+  "receipt_sha256": "cac1f6ae1f4dbb83f97a4dd7a0cdae922aafb58b10745f25e55df729100a03f3",
+  "reference": [
+    {
+      "artifact": {
+        "path": "reference-0.inp",
+        "sha256": "410da8ba169041a8b360560c978dfd5238b53bc9d4a175a947a2621a9ebea832"
+      },
+      "boundary_map": {
+        "load": {
+          "area_mm2": 160.0,
+          "centroid_mm": [
+            100.0,
+            10.0,
+            4.0
+          ],
+          "facet_count": 3,
+          "gmsh_surface_tag": 2,
+          "node_count": 18
+        },
+        "support": {
+          "area_mm2": 160.0,
+          "centroid_mm": [
+            0.0,
+            10.0,
+            4.0
+          ],
+          "facet_count": 3,
+          "gmsh_surface_tag": 1,
+          "node_count": 18
+        }
+      },
+      "equilibrium": {
+        "applied_clamp_moment_n_mm": [
+          7.105427357601002e-15,
+          -4999.999999999999,
+          0.0
+        ],
+        "applied_force_n": [
+          0.0,
+          0.0,
+          49.999999999999986
+        ],
+        "applied_tip_couple_n_mm": [
+          7.105427357601002e-15,
+          0.0,
+          0.0
+        ],
+        "clamp_force_n": [
+          4.699717471855928e-11,
+          3.896310974516097e-11,
+          -49.99992
+        ],
+        "clamp_moment_n_mm": [
+          -8.136566975736059e-10,
+          4999.99952,
+          -2.622985309112665e-09
+        ],
+        "relative_applied_couple_error": 1.4210854715202004e-18,
+        "relative_applied_force_error": 2.842170943040401e-16,
+        "relative_force_residual": 1.5999999996556766e-06,
+        "relative_moment_residual": 9.599999975919457e-08
+      },
+      "mean_tip_displacement_mm": 0.27278502222222223,
+      "mesh": {
+        "elements": 30,
+        "grid_xyz": [
+          10,
+          3,
+          1
+        ],
+        "max_aspect_ratio": 1.5,
+        "min_unit_cell_jacobian_mm3": 533.333333333328,
+        "volume_mm3": 16000.000000000002
+      },
+      "mesh_artifact": {
+        "path": "reference-0-mesh.inp",
+        "sha256": "286833f8da4e224a02ad18373d7bfb658ab6b54f28cdfc6cdbe5affa23257d14"
+      },
+      "nodal_output": {
+        "path": "reference-0.dat",
+        "sha256": "1d39ac5df36363668c134394ca0c858bdcbae4e64f8d528bf6ddca6b62e761e8"
+      },
+      "node_count": 278,
+      "solver_log": {
+        "path": "reference-0.log",
+        "sha256": "87a6bd699a0aefd4aec098f96b3732417df43333356ba3654dc9c525877a35e9"
+      },
+      "step_sha256": "bd000c3a7bb6997373b1bb8205f24ee437fe693975cc27e85b6bfeb428c42faa"
+    },
+    {
+      "artifact": {
+        "path": "reference-1.inp",
+        "sha256": "3b573f6818b5fa5a50504a40154ea49c1b56177a5c03457d3628ebb249e27103"
+      },
+      "boundary_map": {
+        "load": {
+          "area_mm2": 159.99999999999997,
+          "centroid_mm": [
+            100.00000000000001,
+            10.000000000000002,
+            4.000000000000001
+          ],
+          "facet_count": 12,
+          "gmsh_surface_tag": 2,
+          "node_count": 53
+        },
+        "support": {
+          "area_mm2": 159.99999999999997,
+          "centroid_mm": [
+            0.0,
+            10.000000000000002,
+            4.000000000000001
+          ],
+          "facet_count": 12,
+          "gmsh_surface_tag": 1,
+          "node_count": 53
+        }
+      },
+      "equilibrium": {
+        "applied_clamp_moment_n_mm": [
+          3.552713678800501e-15,
+          -4999.999999999998,
+          0.0
+        ],
+        "applied_force_n": [
+          0.0,
+          0.0,
+          50.00000000000001
+        ],
+        "applied_tip_couple_n_mm": [
+          3.552713678800501e-15,
+          0.0,
+          0.0
+        ],
+        "clamp_force_n": [
+          -2.7426949600339867e-12,
+          2.589395364793745e-11,
+          -50.00002399999991
+        ],
+        "clamp_moment_n_mm": [
+          -1.7763568394002505e-10,
+          4999.999903999999,
+          2.4567725631641224e-09
+        ],
+        "relative_applied_couple_error": 7.105427357601002e-19,
+        "relative_applied_force_error": 1.4210854715202004e-16,
+        "relative_force_residual": 4.799999980778563e-07,
+        "relative_moment_residual": 1.919999977594581e-08
+      },
+      "mean_tip_displacement_mm": 0.27568429444444453,
+      "mesh": {
+        "elements": 240,
+        "grid_xyz": [
+          20,
+          6,
+          2
+        ],
+        "max_aspect_ratio": 1.5,
+        "min_unit_cell_jacobian_mm3": 66.66666666666438,
+        "volume_mm3": 16000.000000000002
+      },
+      "mesh_artifact": {
+        "path": "reference-1-mesh.inp",
+        "sha256": "1f732374aed6dc75c639d2f9c2d7303ce0fb7aca7d6038727747511313142e43"
+      },
+      "nodal_output": {
+        "path": "reference-1.dat",
+        "sha256": "0f54ef61523552d5465e3046d5bd1d93bffd3049ef748d298f4d875c031d1e7f"
+      },
+      "node_count": 1533,
+      "solver_log": {
+        "path": "reference-1.log",
+        "sha256": "c868bb99f6ee0e1311d7357b5422194a6db52468d7a2a317da0e9d693bfbf8c0"
+      },
+      "step_sha256": "bd000c3a7bb6997373b1bb8205f24ee437fe693975cc27e85b6bfeb428c42faa"
+    },
+    {
+      "artifact": {
+        "path": "reference-2.inp",
+        "sha256": "714539242a441172f48d3d6727e33affcfe7d3f0a95951fee0d944ffe489ee88"
+      },
+      "boundary_map": {
+        "load": {
+          "area_mm2": 160.0,
+          "centroid_mm": [
+            99.99999999999997,
+            10.000000000000002,
+            4.000000000000001
+          ],
+          "facet_count": 48,
+          "gmsh_surface_tag": 2,
+          "node_count": 177
+        },
+        "support": {
+          "area_mm2": 160.0,
+          "centroid_mm": [
+            0.0,
+            10.0,
+            4.000000000000001
+          ],
+          "facet_count": 48,
+          "gmsh_surface_tag": 1,
+          "node_count": 177
+        }
+      },
+      "equilibrium": {
+        "applied_clamp_moment_n_mm": [
+          1.0658141036401503e-14,
+          -4999.9999999999945,
+          0.0
+        ],
+        "applied_force_n": [
+          0.0,
+          0.0,
+          49.99999999999994
+        ],
+        "applied_tip_couple_n_mm": [
+          1.0658141036401503e-14,
+          0.0,
+          0.0
+        ],
+        "clamp_force_n": [
+          1.0541612027736846e-10,
+          1.8118129219146795e-10,
+          -49.999995399999726
+        ],
+        "clamp_moment_n_mm": [
+          2.370512675042846e-10,
+          4999.99992,
+          1.2722068731818581e-08
+        ],
+        "relative_applied_couple_error": 2.1316282072803004e-18,
+        "relative_applied_force_error": 1.1368683772161603e-15,
+        "relative_force_residual": 9.200000443913759e-08,
+        "relative_moment_residual": 1.5999999070594294e-08
+      },
+      "mean_tip_displacement_mm": 0.276376701388889,
+      "mesh": {
+        "elements": 1920,
+        "grid_xyz": [
+          40,
+          12,
+          4
+        ],
+        "max_aspect_ratio": 1.5,
+        "min_unit_cell_jacobian_mm3": 8.333333333332574,
+        "volume_mm3": 15999.999999999998
+      },
+      "mesh_artifact": {
+        "path": "reference-2-mesh.inp",
+        "sha256": "f22b5a131b06dd005e44756d2cf921589a8be4bd52c3b7c3c3d709d7a6bfcc97"
+      },
+      "nodal_output": {
+        "path": "reference-2.dat",
+        "sha256": "fa84ee9ffef3e0e6be93b83297e0aa314de6ffb3ad69cd93c0386732bbdc1dcf"
+      },
+      "node_count": 9857,
+      "solver_log": {
+        "path": "reference-2.log",
+        "sha256": "80704a0bff9ba4a7d97100c0639b1ad2f84631d709984adbfbe27c93f69484ac"
+      },
+      "step_sha256": "bd000c3a7bb6997373b1bb8205f24ee437fe693975cc27e85b6bfeb428c42faa"
+    }
+  ],
+  "runtime_measurements": {
+    "container_memory_peak_bytes": 3593474048,
+    "cpu_seconds": 198.698251,
+    "cpu_system_seconds": 4.637859,
+    "cpu_user_seconds": 194.060392,
+    "peak_process_rss_kib": 3808336,
+    "wall_seconds": 200.0189484809962
+  },
+  "schema": "mirum-cad-wide-beam-score/1",
+  "status": "pass",
+  "tensile_patch": {
+    "analytic_displacement_mm": 0.0004464285714285714,
+    "artifact": {
+      "path": "tensile-patch.inp",
+      "sha256": "fe1cedb7aa7875b0cbd1f503f63c3b3cc0a44a1833ff072ff76c12a7cd945737"
+    },
+    "boundary_map": {
+      "load": {
+        "area_mm2": 160.0,
+        "centroid_mm": [
+          100.0,
+          10.0,
+          4.0
+        ],
+        "facet_count": 3,
+        "gmsh_surface_tag": 2,
+        "node_count": 18
+      },
+      "support": {
+        "area_mm2": 160.0,
+        "centroid_mm": [
+          0.0,
+          10.0,
+          4.0
+        ],
+        "facet_count": 3,
+        "gmsh_surface_tag": 1,
+        "node_count": 18
+      }
+    },
+    "equilibrium": {
+      "applied_clamp_moment_n_mm": [
+        0.0,
+        7.105427357601002e-15,
+        -7.105427357601002e-15
+      ],
+      "applied_force_n": [
+        49.999999999999986,
+        0.0,
+        0.0
+      ],
+      "applied_tip_couple_n_mm": [
+        0.0,
+        7.105427357601002e-15,
+        -7.105427357601002e-15
+      ],
+      "clamp_force_n": [
+        -50.0,
+        2.42239098e-14,
+        2.9130638999999997e-14
+      ],
+      "clamp_moment_n_mm": [
+        -1.3221678772000001e-12,
+        7.105427357601002e-15,
+        -4.973799150320701e-14
+      ],
+      "relative_applied_couple_error": 2.009718347115232e-18,
+      "relative_applied_force_error": 2.842170943040401e-16,
+      "relative_force_residual": 8.092812431493605e-16,
+      "relative_moment_residual": 2.64693106684634e-16
+    },
+    "geometry": {
+      "boundaries": {
+        "load": {
+          "area_mm2": 160.0,
+          "centroid_mm": [
+            100.0,
+            10.0,
+            4.0
+          ],
+          "outward_normal": [
+            1.0,
+            0.0,
+            -0.0
+          ],
+          "region": "tip"
+        },
+        "support": {
+          "area_mm2": 160.0,
+          "centroid_mm": [
+            0.0,
+            10.0,
+            4.0
+          ],
+          "outward_normal": [
+            -1.0,
+            -0.0,
+            0.0
+          ],
+          "region": "clamp"
+        }
+      },
+      "bounds_mm": [
+        0.0,
+        0.0,
+        0.0,
+        100.0,
+        20.0,
+        8.0
+      ],
+      "dimensions_mm": [
+        100.0,
+        20.0,
+        8.0
+      ],
+      "max_topology_tolerance_mm": 1e-07,
+      "surface_area_mm2": 5920.0,
+      "volume_mm3": 15999.999999999998
+    },
+    "mean_tip_displacement_mm": 0.00044642859999999995,
+    "mesh": {
+      "elements": 30,
+      "grid_xyz": [
+        10,
+        3,
+        1
+      ],
+      "max_aspect_ratio": 1.5,
+      "min_unit_cell_jacobian_mm3": 533.333333333328,
+      "volume_mm3": 16000.000000000002
+    },
+    "mesh_artifact": {
+      "path": "tensile-patch-mesh.inp",
+      "sha256": "cb0f28317077026f005f47305904ed2e8b3219c08aaf28f5cbb03407bc8fe2cc"
+    },
+    "nodal_output": {
+      "path": "tensile-patch.dat",
+      "sha256": "b84d7e595632915de5bda882cc4de0e26b05a855557a58fa10ac26774a7eba42"
+    },
+    "node_count": 278,
+    "relative_error": 6.399999991774097e-08,
+    "solver_log": {
+      "path": "tensile-patch.log",
+      "sha256": "c2b55673223311138db23caa32674cc6c95a39dfe70c29221cfbf6adb34ba960"
+    },
+    "step": {
+      "path": "candidate.step",
+      "sha256": "bd000c3a7bb6997373b1bb8205f24ee437fe693975cc27e85b6bfeb428c42faa"
+    }
+  },
+  "worker_log": {
+    "path": "worker.log",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+}

@@ -153,3 +153,17 @@ done
 **Product handback still required.** Through a normal local, opt-in product session, publish an 8 mm baseline, review a 6 mm edit and retain the baseline after the failed check. Approve a permitted 7.25 mm repair, compare the measured STEP thickness to the reviewed selection, then score and audit its exact download. Submit the 6.56162 mm control and preserve the last accepted head after its inconclusive result. Record program, job, parent, candidate and published revision IDs, fixed requirements, source and worker commits, receipt and archive identities, and downloaded STEP hashes. Exercise cancellation, stale completion, resource exhaustion and recovery on that same publication path. Link those traces from the product implementation PR when available.
 
 **Physical scope.** The engineering owner sets the intended use and acceptable prediction error before bench validation. A held-out comparison with calibrated force, fixture motion, measured span and article dimensions is still required for an as-built accuracy claim.
+
+## Fresh native replay — 10 December 2026
+
+Source `87e05d9d0637a76a99c78ade953bc7c7705f2e55`, Linux/amd64 image `sha256:976669ddd8ade41cf3ed1213704470597149684928a50ed52c99a87c49a07171`. Used the score and `verify --artifacts` commands above, separately per control, with a read-only checkout, fresh writable results, no network, one numerical thread and `--memory 8g`. Each audited STEP hash was independently matched to `git show <source>:<input>`, and each canonical receipt digest recomputed. [Hash and resource ledger](wide-beam-replay-20261210/native-summary.json); sibling directories contain fresh receipts and audit output. Wall/CPU describe scoring, not product latency. Final bytes are score directory bytes, not peak scratch. Raw solver directories retained on the original host, not in Git.
+
+|Control|Scientific result|Interval (mm)|Wall (s)|CPU (s)|Peak process RSS (KiB)|Container peak (bytes)|
+|---|---|---|---:|---:|---:|---:|
+|weak|fail|0.649794458–0.656817641|401.41|398.40|4422356|4557598720|
+|lower-interior|fail|0.575158114–0.581311561|230.07|227.60|3779044|3830439936|
+|borderline|inconclusive|0.497322332–0.502578744|223.34|221.17|3796468|3708882944|
+|alternate|pass|0.369138177–0.372944427|190.04|188.40|3750100|3599011840|
+|reference|pass|0.275110288–0.277879916|200.02|198.70|3808336|3593474048|
+
+The extracted Appendix B archived checks independently returned the five expected dispositions. `python -m pytest -q -p no:cacheprovider backend/tests/test_program_structural_native.py` in the FEA image: 4 passed, 3 warnings; diagnostic M3 regression, not product-image qualification. No wide-beam reviewed job, candidate revision, accepted head, browser download or physical measurement was produced. D1–D7/R1–R7 product qualification remains open. Starter patch, pre-edit test and original plan were not present at the source commit. No change to production behavior.

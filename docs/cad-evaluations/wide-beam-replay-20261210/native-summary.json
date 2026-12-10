@@ -1,0 +1,111 @@
+{
+  "source": "87e05d9d0637a76a99c78ade953bc7c7705f2e55",
+  "scope": "offline native score and raw-artifact audit, not product",
+  "controls": [
+    {
+      "control": "weak",
+      "status": "fail",
+      "step_sha256": "b2966983dcdab9cffd174480765133b32fa0970fb03b7614e28ad5d8901fc333",
+      "canonical_receipt_sha256": "176ac3d50f37261f906055c095f5edbcb75b37bff5edbd20f5d8af0e9f1a2c6b",
+      "receipt_file_sha256": "5b7616cdd41325fff2d7ab30c6856468928c5c839c650858aecf00b6c90a8e22",
+      "interval_mm": [
+        0.6497944579362935,
+        0.6568176412696272
+      ],
+      "resources": {
+        "container_memory_peak_bytes": 4557598720,
+        "cpu_seconds": 398.39593900000006,
+        "cpu_system_seconds": 28.486327,
+        "cpu_user_seconds": 369.90961200000004,
+        "peak_process_rss_kib": 4422356,
+        "wall_seconds": 401.4061066860013
+      },
+      "output_bytes": 3061332,
+      "verified": true
+    },
+    {
+      "control": "lower-interior",
+      "status": "fail",
+      "step_sha256": "d7f9a8c4731c8f4e082278b0165e24d68c8d5c6f239ca8c27ea38d08120f37eb",
+      "canonical_receipt_sha256": "476fcaafd585837fdbf9bfd0967b1eb7fcdf29bf62235dba85c0e3311c9b855a",
+      "receipt_file_sha256": "6e755681977e844b73dbb9e7a7e7c293c1c6c920cf7a43492534ff6d9fcf10dc",
+      "interval_mm": [
+        0.5751581136766379,
+        0.5813115608988597
+      ],
+      "resources": {
+        "container_memory_peak_bytes": 3830439936,
+        "cpu_seconds": 227.60303100000002,
+        "cpu_system_seconds": 8.281144000000001,
+        "cpu_user_seconds": 219.321887,
+        "peak_process_rss_kib": 3779044,
+        "wall_seconds": 230.066732768988
+      },
+      "output_bytes": 3099424,
+      "verified": true
+    },
+    {
+      "control": "borderline",
+      "status": "inconclusive",
+      "step_sha256": "992f3e3bd8d6f57db31f8d4fd7c3d96a719d46b709658f25ba2c3d3db6183351",
+      "canonical_receipt_sha256": "c2304cd5293f1cf92731a3f413b13dd2d16d625873b742881f4878892f985716",
+      "receipt_file_sha256": "bec36c4ca8afcc320457e9187b1ef49efe3e303fb46fc4ad4a3aa07cfe640414",
+      "interval_mm": [
+        0.4973223324445645,
+        0.5025787435556751
+      ],
+      "resources": {
+        "container_memory_peak_bytes": 3708882944,
+        "cpu_seconds": 221.16956,
+        "cpu_system_seconds": 6.281588,
+        "cpu_user_seconds": 214.887972,
+        "peak_process_rss_kib": 3796468,
+        "wall_seconds": 223.34326646800037
+      },
+      "output_bytes": 3116741,
+      "verified": true
+    },
+    {
+      "control": "alternate",
+      "status": "pass",
+      "step_sha256": "772c0ecb9a4801aac749a11041e60b88445429af5f2b41e5a4932f143703e0f8",
+      "canonical_receipt_sha256": "3091c08b5dd3269f832d2edd45f6ac3bca79ee8a78ce1d3d38684163b12e6d50",
+      "receipt_file_sha256": "1387ed3ddbcdd29c881d897febf499ce4bc93d9b78be30d205eaf3e23871ce42",
+      "interval_mm": [
+        0.36913817744871114,
+        0.3729444274487116
+      ],
+      "resources": {
+        "container_memory_peak_bytes": 3599011840,
+        "cpu_seconds": 188.400544,
+        "cpu_system_seconds": 5.535705,
+        "cpu_user_seconds": 182.864839,
+        "peak_process_rss_kib": 3750100,
+        "wall_seconds": 190.03520000600838
+      },
+      "output_bytes": 3097380,
+      "verified": true
+    },
+    {
+      "control": "reference",
+      "status": "pass",
+      "step_sha256": "bd000c3a7bb6997373b1bb8205f24ee437fe693975cc27e85b6bfeb428c42faa",
+      "canonical_receipt_sha256": "cac1f6ae1f4dbb83f97a4dd7a0cdae922aafb58b10745f25e55df729100a03f3",
+      "receipt_file_sha256": "47262d82398061e91c1277a96349bfa74499cfed39cee5189bb020931fec40ec",
+      "interval_mm": [
+        0.2751102882989221,
+        0.2778799160766999
+      ],
+      "resources": {
+        "container_memory_peak_bytes": 3593474048,
+        "cpu_seconds": 198.698251,
+        "cpu_system_seconds": 4.637859,
+        "cpu_user_seconds": 194.060392,
+        "peak_process_rss_kib": 3808336,
+        "wall_seconds": 200.0189484809962
+      },
+      "output_bytes": 3035388,
+      "verified": true
+    }
+  ]
+}
