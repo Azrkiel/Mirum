@@ -1,0 +1,49 @@
+.................................FFFFF                                   [100%]
+=================================== FAILURES ===================================
+__________ test_native_controls_from_generated_bytes[weak-6-mm-fail] ___________
+backend/tests/test_wide_beam_worker.py:417: in test_native_controls_from_generated_bytes
+    assert outcome.outcome == expected, (outcome.reason, outcome.stages)
+E   AssertionError: ("ModuleNotFoundError: No module named 'gmsh'", ({'code': None, 'deadline_seconds': 120.0, 'elapsed_seconds': 0.463051....}, {'code': None, 'deadline_seconds': 960.0, 'elapsed_seconds': 3.0014688239999714, 'lingering_pids_killed': 0, ...}))
+E   assert 'grader_failure' == 'fail'
+E     
+E     - fail
+E     + grader_failure
+____ test_native_controls_from_generated_bytes[lower-interior-6.25-mm-fail] ____
+backend/tests/test_wide_beam_worker.py:417: in test_native_controls_from_generated_bytes
+    assert outcome.outcome == expected, (outcome.reason, outcome.stages)
+E   AssertionError: ("ModuleNotFoundError: No module named 'gmsh'", ({'code': None, 'deadline_seconds': 120.0, 'elapsed_seconds': 0.479930....}, {'code': None, 'deadline_seconds': 960.0, 'elapsed_seconds': 2.8756640670000024, 'lingering_pids_killed': 0, ...}))
+E   assert 'grader_failure' == 'fail'
+E     
+E     - fail
+E     + grader_failure
+_ test_native_controls_from_generated_bytes[borderline-6.56162-mm-inconclusive] _
+backend/tests/test_wide_beam_worker.py:417: in test_native_controls_from_generated_bytes
+    assert outcome.outcome == expected, (outcome.reason, outcome.stages)
+E   AssertionError: ("ModuleNotFoundError: No module named 'gmsh'", ({'code': None, 'deadline_seconds': 120.0, 'elapsed_seconds': 0.426232....}, {'code': None, 'deadline_seconds': 960.0, 'elapsed_seconds': 2.8277739689999635, 'lingering_pids_killed': 0, ...}))
+E   assert 'grader_failure' == 'inconclusive'
+E     
+E     - inconclusive
+E     + grader_failure
+______ test_native_controls_from_generated_bytes[alternate-0.725-cm-pass] ______
+backend/tests/test_wide_beam_worker.py:417: in test_native_controls_from_generated_bytes
+    assert outcome.outcome == expected, (outcome.reason, outcome.stages)
+E   AssertionError: ("ModuleNotFoundError: No module named 'gmsh'", ({'code': None, 'deadline_seconds': 120.0, 'elapsed_seconds': 0.472796....}, {'code': None, 'deadline_seconds': 960.0, 'elapsed_seconds': 2.8012509510000427, 'lingering_pids_killed': 0, ...}))
+E   assert 'grader_failure' == 'pass'
+E     
+E     - pass
+E     + grader_failure
+________ test_native_controls_from_generated_bytes[reference-8-mm-pass] ________
+backend/tests/test_wide_beam_worker.py:417: in test_native_controls_from_generated_bytes
+    assert outcome.outcome == expected, (outcome.reason, outcome.stages)
+E   AssertionError: ("ModuleNotFoundError: No module named 'gmsh'", ({'code': None, 'deadline_seconds': 120.0, 'elapsed_seconds': 0.497664....}, {'code': None, 'deadline_seconds': 960.0, 'elapsed_seconds': 2.5653354259999332, 'lingering_pids_killed': 0, ...}))
+E   assert 'grader_failure' == 'pass'
+E     
+E     - pass
+E     + grader_failure
+=========================== short test summary info ============================
+FAILED backend/tests/test_wide_beam_worker.py::test_native_controls_from_generated_bytes[weak-6-mm-fail]
+FAILED backend/tests/test_wide_beam_worker.py::test_native_controls_from_generated_bytes[lower-interior-6.25-mm-fail]
+FAILED backend/tests/test_wide_beam_worker.py::test_native_controls_from_generated_bytes[borderline-6.56162-mm-inconclusive]
+FAILED backend/tests/test_wide_beam_worker.py::test_native_controls_from_generated_bytes[alternate-0.725-cm-pass]
+FAILED backend/tests/test_wide_beam_worker.py::test_native_controls_from_generated_bytes[reference-8-mm-pass]
+5 failed, 33 passed in 58.33s
