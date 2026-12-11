@@ -1,0 +1,99 @@
+primary (8, 2, 1) -0.0001 max_tip_errors_mm [np.float64(1.0211276268989877e-13), np.float64(1.0791367799356522e-13), np.float64(1.5007994846882866e-12)] force_N [-3.19744231e-13  0.00000000e+00  0.00000000e+00] reaction_N [np.float64(-7.531972193089432e-11), np.float64(1.4983983252189402e-10), np.float64(-1.7575274569026078e-10)]
+.primary (16, 4, 2) -0.0001 max_tip_errors_mm [np.float64(3.7032182875762487e-13), np.float64(4.231337502602628e-13), np.float64(6.04571948059629e-12)] force_N [-3.17796818e-13  0.00000000e+00  0.00000000e+00] reaction_N [np.float64(-3.743707566172816e-10), np.float64(6.457162207356692e-10), np.float64(-1.5591092861200195e-09)]
+.primary (8, 2, 1) 0.0001 max_tip_errors_mm [np.float64(1.0211276268989877e-13), np.float64(1.0791367799356522e-13), np.float64(1.5007994846882866e-12)] force_N [3.19744231e-13 0.00000000e+00 0.00000000e+00] reaction_N [np.float64(7.531972193089432e-11), np.float64(-1.4983983252189402e-10), np.float64(1.7575274569026078e-10)]
+.primary (16, 4, 2) 0.0001 max_tip_errors_mm [np.float64(3.7032182875762487e-13), np.float64(4.231337502602628e-13), np.float64(6.04571948059629e-12)] force_N [3.17796818e-13 0.00000000e+00 0.00000000e+00] reaction_N [np.float64(3.743707566172816e-10), np.float64(-6.457162207356692e-10), np.float64(1.5591092861200195e-09)]
+.primary (8, 2, 1) 0 max_tip_errors_mm [np.float64(1.6150275561344074e-15), np.float64(1.1291965626436529e-16), np.float64(2.105343080861105e-14)] force_N [1120.    0.    0.] reaction_N [np.float64(-1119.999999999965), np.float64(-1.7981172106829003e-12), np.float64(4.3344995980768817e-13)]
+.primary (16, 4, 2) 0 max_tip_errors_mm [np.float64(2.92300905702092e-15), np.float64(9.968995030515404e-15), np.float64(2.8761810099385554e-14)] force_N [1120.    0.    0.] reaction_N [np.float64(-1119.999999999944), np.float64(-1.9981260521717568e-11), np.float64(1.678324146325849e-11)]
+.reference (8, 2, 1) -0.0001 max_tip_errors_mm [8.104628e-15 6.332872e-14 0.000000e+00] force_N [np.float64(0.0), 0, 0] reaction_N [ 1.41239926e-10 -7.56189950e-11 -3.27532830e-09]
+.reference (16, 4, 2) -0.0001 max_tip_errors_mm [6.652671e-05 3.460849e-05 2.000000e-06] force_N [np.float64(-5.684341886080802e-14), 0, 0] reaction_N [-5.24028543e+00  2.72456600e-10 -6.86944108e-09]
+Freference (8, 2, 1) 0.0001 max_tip_errors_mm [8.104628e-15 6.332872e-14 0.000000e+00] force_N [np.float64(0.0), 0, 0] reaction_N [-1.41239926e-10  7.56189950e-11  3.27532830e-09]
+.Freference (8, 2, 1) 0 max_tip_errors_mm [0.000000e+00 9.087495e-16 2.392079e-15] force_N [np.float64(1120.0000000000002), 0, 0] reaction_N [-1.12000016e+03  5.76146234e-12  2.94730600e-12]
+.F
+=================================== FAILURES ===================================
+______________ test_signed_manufactured[reference--0.0001-grid1] _______________
+tools/wide_beam_fea/test_manufactured_solids.py:57: in test_signed_manufactured
+    assert np.max(err)<=2e-6 and np.max(np.abs(np.array(f)-[0 if k else E*A*W*H,0,0]))<=1e-7
+E   assert (np.float64(6.652671e-05) <= 2e-06)
+E    +  where np.float64(6.652671e-05) = <function max at 0x7113ea1c40b0>(array([6.652671e-05, 3.460849e-05, 2.000000e-06]))
+E    +    where <function max at 0x7113ea1c40b0> = np.max
+_______________ test_signed_manufactured[reference-0.0001-grid1] _______________
+tools/wide_beam_fea/test_manufactured_solids.py:55: in test_signed_manufactured
+    err,f,rf=sksolve(grid,k) if adapter=='primary' else ccxsolve(grid,k,tmp_path)
+tools/wide_beam_fea/test_manufactured_solids.py:48: in ccxsolve
+    deck=tmp/'q.inp';reference.write_deck(deck,mesh,fixed,tip,1,0,0 if k else .3);text=deck.read_text();pre=text.split('*CLOAD')[0];end='*NODE PRINT'+text.split('*NODE PRINT',1)[1];bc='\n'.join(f'{i},{c},{c},{val:.16g}' for i in fixed for c,val in enumerate(field(*xyz[i],k),1));deck.write_text(pre.replace('CLAMP,1,3,0',bc)+'*CLOAD\n'+'\n'.join(f'{i},1,{v:.16g}' for i,v in loads.items())+'\n'+end);p=subprocess.run(['/usr/bin/ccx','-i','q'],cwd=tmp,capture_output=True,timeout=90);assert p.returncode==0 and b'Job finished' in p.stdout
+E   AssertionError: assert (201 == 0)
+E    +  where 201 = CompletedProcess(args=['/usr/bin/ccx', '-i', 'q'], returncode=201, stdout=b'\n****************************************...put: at least one fatal\n        error message while reading the\n        input deck: CalculiX stops.\n\n', stderr=b'').returncode
+_________________ test_signed_manufactured[reference-0-grid1] __________________
+tools/wide_beam_fea/test_manufactured_solids.py:55: in test_signed_manufactured
+    err,f,rf=sksolve(grid,k) if adapter=='primary' else ccxsolve(grid,k,tmp_path)
+tools/wide_beam_fea/test_manufactured_solids.py:48: in ccxsolve
+    deck=tmp/'q.inp';reference.write_deck(deck,mesh,fixed,tip,1,0,0 if k else .3);text=deck.read_text();pre=text.split('*CLOAD')[0];end='*NODE PRINT'+text.split('*NODE PRINT',1)[1];bc='\n'.join(f'{i},{c},{c},{val:.16g}' for i in fixed for c,val in enumerate(field(*xyz[i],k),1));deck.write_text(pre.replace('CLAMP,1,3,0',bc)+'*CLOAD\n'+'\n'.join(f'{i},1,{v:.16g}' for i,v in loads.items())+'\n'+end);p=subprocess.run(['/usr/bin/ccx','-i','q'],cwd=tmp,capture_output=True,timeout=90);assert p.returncode==0 and b'Job finished' in p.stdout
+E   AssertionError: assert (201 == 0)
+E    +  where 201 = CompletedProcess(args=['/usr/bin/ccx', '-i', 'q'], returncode=201, stdout=b'\n****************************************...put: at least one fatal\n        error message while reading the\n        input deck: CalculiX stops.\n\n', stderr=b'').returncode
+=============================== warnings summary ===============================
+tools/wide_beam_fea/test_manufactured_solids.py::test_signed_manufactured[reference--0.0001-grid0]
+  /usr/local/lib/python3.10/site-packages/cadquery/selectors.py:609: PyparsingDeprecationWarning: 'oneOf' deprecated - use 'one_of'
+    simple_dir = oneOf(["X", "Y", "Z", "XY", "XZ", "YZ"])
+
+tools/wide_beam_fea/test_manufactured_solids.py::test_signed_manufactured[reference--0.0001-grid0]
+  /usr/local/lib/python3.10/site-packages/cadquery/selectors.py:613: PyparsingDeprecationWarning: 'oneOf' deprecated - use 'one_of'
+    cqtype = oneOf(
+
+tools/wide_beam_fea/test_manufactured_solids.py::test_signed_manufactured[reference--0.0001-grid0]
+  /usr/local/lib/python3.10/site-packages/cadquery/selectors.py:616: PyparsingDeprecationWarning: 'setParseAction' deprecated - use 'set_parse_action'
+    cqtype = cqtype.setParseAction(pyparsing_common.upcaseTokens)
+
+tools/wide_beam_fea/test_manufactured_solids.py::test_signed_manufactured[reference--0.0001-grid0]
+  /usr/local/lib/python3.10/site-packages/cadquery/selectors.py:622: PyparsingDeprecationWarning: 'oneOf' deprecated - use 'one_of'
+    direction_op = oneOf([">", "<"])
+
+tools/wide_beam_fea/test_manufactured_solids.py::test_signed_manufactured[reference--0.0001-grid0]
+  /usr/local/lib/python3.10/site-packages/cadquery/selectors.py:625: PyparsingDeprecationWarning: 'oneOf' deprecated - use 'one_of'
+    center_nth_op = oneOf([">>", "<<"])
+
+tools/wide_beam_fea/test_manufactured_solids.py::test_signed_manufactured[reference--0.0001-grid0]
+  /usr/local/lib/python3.10/site-packages/cadquery/selectors.py:635: PyparsingDeprecationWarning: 'oneOf' deprecated - use 'one_of'
+    other_op = oneOf(["|", "#", "+", "-"])
+
+tools/wide_beam_fea/test_manufactured_solids.py::test_signed_manufactured[reference--0.0001-grid0]
+  /usr/local/lib/python3.10/site-packages/cadquery/selectors.py:638: PyparsingDeprecationWarning: 'oneOf' deprecated - use 'one_of'
+    named_view = oneOf(["front", "back", "left", "right", "top", "bottom"])
+
+tools/wide_beam_fea/test_manufactured_solids.py::test_signed_manufactured[reference--0.0001-grid0]
+  /usr/local/lib/python3.10/site-packages/cadquery/selectors.py:763: PyparsingDeprecationWarning: 'oneOf' deprecated - use 'one_of'
+    delta_op = oneOf(["exc", "except"])
+
+tools/wide_beam_fea/test_manufactured_solids.py::test_signed_manufactured[reference--0.0001-grid0]
+  /usr/local/lib/python3.10/site-packages/cadquery/selectors.py:770: PyparsingDeprecationWarning: 'setParseAction' deprecated - use 'set_parse_action'
+    atom.setParseAction(atom_callback)
+
+tools/wide_beam_fea/test_manufactured_solids.py::test_signed_manufactured[reference--0.0001-grid0]
+  /usr/local/lib/python3.10/site-packages/cadquery/selectors.py:793: PyparsingDeprecationWarning: 'infixNotation' deprecated - use 'infix_notation'
+    expr = infixNotation(
+
+tools/wide_beam_fea/test_manufactured_solids.py::test_signed_manufactured[reference--0.0001-grid0]
+  /usr/local/lib/python3.10/site-packages/cadquery/assembly.py:65: PyparsingDeprecationWarning: 'delimitedList' deprecated - use 'DelimitedList'
+    Name = delimitedList(
+
+tools/wide_beam_fea/test_manufactured_solids.py::test_signed_manufactured[reference--0.0001-grid0]
+  /usr/local/lib/python3.10/site-packages/cadquery/assembly.py:67: PyparsingDeprecationWarning: 'setResultsName' deprecated - use 'set_results_name'
+    ).setResultsName("name")
+
+tools/wide_beam_fea/test_manufactured_solids.py::test_signed_manufactured[reference--0.0001-grid0]
+  /usr/local/lib/python3.10/site-packages/cadquery/assembly.py:68: PyparsingDeprecationWarning: 'setResultsName' deprecated - use 'set_results_name'
+    Tag = Word(alphas, alphanums + "_").setResultsName("tag")
+
+tools/wide_beam_fea/test_manufactured_solids.py::test_signed_manufactured[reference--0.0001-grid0]
+  /usr/local/lib/python3.10/site-packages/cadquery/assembly.py:69: PyparsingDeprecationWarning: 'setResultsName' deprecated - use 'set_results_name'
+    Selector = _selector_grammar.setResultsName("selector")
+
+tools/wide_beam_fea/test_manufactured_solids.py::test_signed_manufactured[reference--0.0001-grid0]
+  /usr/local/lib/python3.10/site-packages/cadquery/assembly.py:73: PyparsingDeprecationWarning: 'setResultsName' deprecated - use 'set_results_name'
+    ).setResultsName("selector_kind")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tools/wide_beam_fea/test_manufactured_solids.py::test_signed_manufactured[reference--0.0001-grid1]
+FAILED tools/wide_beam_fea/test_manufactured_solids.py::test_signed_manufactured[reference-0.0001-grid1]
+FAILED tools/wide_beam_fea/test_manufactured_solids.py::test_signed_manufactured[reference-0-grid1]
+3 failed, 9 passed, 15 warnings in 8.56s
