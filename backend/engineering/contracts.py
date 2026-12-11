@@ -260,7 +260,9 @@ class GeneratorBriefContent(ContractModel):
         return self.fixed_requirements_sha256
 
 
-AnyContent = Annotated[BriefContent | GeneratorBriefContent, Field(discriminator='schema_version')]
+from .program.wide_beam_bridge import WideBeamBriefContent
+
+AnyContent = Annotated[BriefContent | GeneratorBriefContent | WideBeamBriefContent, Field(discriminator='schema_version')]
 
 
 class FieldOrigin(ContractModel):
@@ -340,7 +342,7 @@ class EngineeringBrief(ContractModel):
 
     @model_validator(mode='after')
     def exact_reviewed_meaning(self):
-        generator = isinstance(self.content, GeneratorBriefContent)
+        generator = isinstance(self.content, (GeneratorBriefContent, WideBeamBriefContent))
         fields = self.content.review_fields
         if (self.fixed_requirements_sha256 != self.content.fixed_requirements_sha256
                 or self.brief_sha256 != self.content.brief_sha256):
