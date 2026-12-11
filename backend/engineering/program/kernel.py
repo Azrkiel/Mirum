@@ -18,8 +18,9 @@ from .errors import IRModel, ProgramError, SourceSpan, Str240
 from .ir import MAX_LIST, BackendV0_1, ExportFormat, Name64, Name128, SemanticId, _prepare_input
 from .registry import (
     NATIVE_BACKEND, NATIVE_BAY_OPERATION_VERSION, NATIVE_PLATE_OPERATION_VERSION, PLATE_OPERATION_VERSION, THERMAL_OPERATION_VERSION, ArtifactGraph, OpStream, OpStreamEntry, Representation,
-    registry_for_capability, validate_op_stream,
+    WIDE_BEAM_OPERATION_VERSION, registry_for_capability, validate_op_stream,
 )
+from .wide_beam_bridge import CAPABILITY_ID as WIDE_BEAM_ID, WideBeamCandidate
 
 __all__ = [
     'KERNEL_RECORDS_VERSION', 'BackendId', 'Mode', 'KernelFormat', 'ClaimScope',
@@ -31,6 +32,7 @@ __all__ = [
     'OCCT_DECLARATION', 'PICOGK_DECLARATION', 'NATIVE_DECLARATION', 'NATIVE_CLAIMS', 'make_description', 'plan_for', 'check_plan',
     'backend_lock', 'canonical_entries', 'ExecutionLockV0_2',
     'KERNEL_RECORDS_VERSION_V0_2', 'BackendIdV0_1', 'BackendLockV0_2', 'ExecutionLockV0_3',
+    'WIDE_BEAM_DECLARATION',
 ]
 
 KERNEL_RECORDS_VERSION = 'mirum_kernel_v0_1'
@@ -165,7 +167,7 @@ class BuildPlan(_KernelRecord):
     capability_id: Name64
     capability_version: Name64
     backend: BackendId
-    candidate: CandidateSpec | GeneratorCandidate
+    candidate: CandidateSpec | GeneratorCandidate | WideBeamCandidate
     exports: Annotated[tuple[KernelFormat, ...], Field(min_length=1, max_length=3)]
     op_stream: OpStream
 
@@ -479,6 +481,15 @@ NATIVE_DECLARATION: Mapping[str, tuple[str, ...]] = MappingProxyType(dict(
 NATIVE_CLAIMS: Mapping[str, ClaimScope] = MappingProxyType({'editable_plate@1.0.0': 'geometry_checks_only',
                                                             'equipment_bay@1.0.0': 'geometry_checks_only'})
 _DECLARATIONS = {'occt': OCCT_DECLARATION, 'picogk': PICOGK_DECLARATION, NATIVE_BACKEND: NATIVE_DECLARATION}
+# H1: the reviewed wide-beam worker on OCCT, STEP only. Deliberately not part of OCCT_DECLARATION: the
+# cantilever, bay, plate and thermal OCCT adapters keep refusing wide_beam plans. Only an adapter that
+# declares this capability (wide_beam_bridge.wide_beam_description at plan time) can support one.
+WIDE_BEAM_DECLARATION: Mapping[str, tuple[str, ...]] = MappingProxyType(dict(
+    representations=('brep', 'report'),
+    export_formats=('step',),
+    capabilities=('wide_beam@1.0.0',),
+    operations=tuple(f'capability.{op}@{WIDE_BEAM_OPERATION_VERSION}' for op in ('build', 'inspect', 'export')),
+))
 
 
 def make_description(backend: str, *, mode: Mode, adapter_version: str,
@@ -493,7 +504,8 @@ def make_description(backend: str, *, mode: Mode, adapter_version: str,
 # ------------------------------------------------------------------ plan helpers
 
 _OP_VERSION = {'rectangular_cantilever': '0.1.0', 'regen_chamber': '0.2.0', 'equipment_bay': '0.3.0',
-               'editable_plate': PLATE_OPERATION_VERSION, 'thermal_bar': THERMAL_OPERATION_VERSION}
+               'editable_plate': PLATE_OPERATION_VERSION, 'thermal_bar': THERMAL_OPERATION_VERSION,
+               WIDE_BEAM_ID: WIDE_BEAM_OPERATION_VERSION}
 
 
 def canonical_entries(capability_id: str, exports: tuple[str, ...],
@@ -557,6 +569,10 @@ def check_plan(description: BackendDescription, plan: BuildPlan) -> SupportDecis
     try:
         if plan.capability_id in ('regen_chamber', 'equipment_bay', 'editable_plate', 'thermal_bar'):
             ok = (isinstance(c, GeneratorCandidate)
+                  and (c.content.capability.id, c.content.capability.version)
+                  == (plan.capability_id, plan.capability_version))
+        elif plan.capability_id == WIDE_BEAM_ID:
+            ok = (isinstance(c, WideBeamCandidate)
                   and (c.content.capability.id, c.content.capability.version)
                   == (plan.capability_id, plan.capability_version))
         elif plan.capability_id == 'rectangular_cantilever':

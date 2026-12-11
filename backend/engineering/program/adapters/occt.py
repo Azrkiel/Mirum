@@ -162,12 +162,15 @@ class OcctAdapter:
     mode = 'native'
 
     def __init__(self, *, python: str | None = None, capability: str = 'rectangular_cantilever'):
-        if capability not in ('rectangular_cantilever', 'equipment_bay', 'editable_plate', 'thermal_bar'):
+        if capability not in ('rectangular_cantilever', 'equipment_bay', 'editable_plate', 'thermal_bar', 'wide_beam'):
             raise ValueError('unsupported OCCT capability')
         self._python = python or sys.executable
         self._capability = capability
 
     def describe(self) -> BackendDescription:
+        if self._capability == 'wide_beam':
+            from ..wide_beam_bridge import wide_beam_description
+            return wide_beam_description()
         if self._capability == 'equipment_bay':
             from engineering.equipment_bay_adapter import describe
             return describe()

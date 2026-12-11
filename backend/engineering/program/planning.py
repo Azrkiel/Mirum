@@ -21,13 +21,15 @@ from engineering.equipment_bay import CAPABILITY_ID as BAY_ID
 from engineering.program.hashing import canonical_json
 from engineering.spec import specification_digest
 
+from . import wide_beam_bridge as wide_beam
 from .adapters import adapter_for
 from .hashing import execution_lock_v0_2_sha256, semantic_sha256
 from .ir import ExecutionLock, execution_lock_v0_2, execution_lock_v0_3
 from .kernel import (
     UNAVAILABLE_REASONS, UNSUPPORTED_REASONS, BackendLock, BackendLockV0_2, Built, BuildPlan, ExecutionContext,
-    ExecutionLockV0_2, ExecutionLockV0_3, SpanBinding, SupportDecision, backend_lock, plan_for,
+    ExecutionLockV0_2, ExecutionLockV0_3, SpanBinding, SupportDecision, backend_lock, check_plan, plan_for,
 )
+from .wide_beam_bridge import WideBeamBriefContent
 
 # A reviewed native lock is a v0_2 lock (occt, picogk) or a v0_3 lock (mirum-native).
 NATIVE_LOCK_TYPES = (ExecutionLockV0_2, ExecutionLockV0_3)
@@ -71,6 +73,8 @@ class ProgramPlan:
     mode: Literal['native', 'mock']
     backend: str
     plans: tuple[BuildPlan, ...]  # one per candidate height, in BriefContent order
+    # H1: the grader contract, case digest and protocol a wide-beam grade must reproduce; None otherwise.
+    case: wide_beam.CaseIdentity | None = None
 
     def __post_init__(self):
         if self.mode not in ('native', 'mock'):
@@ -170,11 +174,13 @@ def generator_candidates(content):
 
 def adapter_for_program(factory, compiled, *, mode='native'):
     capability = compiled.ir.capability.id
-    options = {'capability': capability} if capability in (BAY_ID, PLATE_ID, 'thermal_bar') else {}
+    options = {'capability': capability} if capability in (BAY_ID, PLATE_ID, 'thermal_bar', wide_beam.CAPABILITY_ID) else {}
     return factory(compiled.ir.execution.backend, mode=mode, **options)
 
 
 def _program_candidates(content):
+    if isinstance(content, WideBeamBriefContent):
+        return wide_beam.candidates(content)
     return generator_candidates(content) if isinstance(content, GeneratorBriefContent) else _candidates_from_content(content)
 
 
@@ -182,7 +188,32 @@ def _has_builder(compiled) -> bool:
     return (compiled.ir.capability.id == 'rectangular_cantilever'
             and isinstance(compiled.brief_content, BriefContent)) or (
                 compiled.ir.capability.id in (BAY_ID, PLATE_ID, 'regen_chamber', 'thermal_bar')
-                and isinstance(compiled.brief_content, GeneratorBriefContent))
+                and isinstance(compiled.brief_content, GeneratorBriefContent)) or (
+                compiled.ir.capability.id == wide_beam.CAPABILITY_ID
+                and isinstance(compiled.brief_content, WideBeamBriefContent))
+
+
+def _plan_wide_beam(compiled, mode: str) -> ProgramPlan | PlanRefusal:
+    """Offline plan for the reviewed wide beam (H1, local study). Checked against the pure wide-beam
+    declaration, never against an OCCT adapter that does not build it; the case file is re-read so a plan
+    cannot bind a case that changed after compile."""
+    if not wide_beam.study_enabled() or not _has_builder(compiled):
+        return _refuse('unsupported', _NO_BUILDER)
+    try:
+        case = wide_beam.case_identity()
+        candidates = wide_beam.candidates(compiled.brief_content)
+    except (OSError, ValueError):
+        return _refuse('unsupported', 'candidate_invalid')
+    if case.case_sha256 != compiled.brief_content.specification.case_sha256:
+        return _refuse('unsupported', 'candidate_invalid')
+    plans = _plans(compiled.ir, candidates)
+    description = wide_beam.wide_beam_description(mode)
+    for plan in plans:
+        decision = check_plan(description, plan)
+        if not decision.supported:
+            return PlanRefusal('unsupported', tuple(decision.reasons), decision.diagnostic_code, decision)
+    return ProgramPlan(compiled=compiled, mode=mode, backend=compiled.ir.execution.backend, plans=plans,
+                       case=case)
 
 
 # ------------------------------------------------------------------ stage 5: plan (offline)
@@ -190,6 +221,8 @@ def _has_builder(compiled) -> bool:
 def plan_program(compiled, *, mode: str = 'native', adapter_factory=adapter_for) -> ProgramPlan | PlanRefusal:
     """Plan through the one adapter for the IR backend. Sync, offline, no probe, no fallback."""
     backend = compiled.ir.execution.backend
+    if compiled.ir.capability.id == wide_beam.CAPABILITY_ID:
+        return _plan_wide_beam(compiled, mode)
     if not _has_builder(compiled):
         return _refuse('unsupported', _NO_BUILDER)
     adapter = adapter_for_program(adapter_factory, compiled, mode=mode)
@@ -209,6 +242,15 @@ async def _fresh_lock(compiled, adapter):
         return None, _refuse('refused', 'lock_mismatch')
     if _is_mock(adapter):
         return None, _refuse('unavailable', 'mock_backend')
+    if compiled.ir.capability.id == wide_beam.CAPABILITY_ID:
+        # H1: only an adapter that declares the wide-beam worker may be probed and locked for it; the study
+        # flag is re-read so disabling it stops new locks and runs.
+        try:
+            declared = wide_beam.CAPABILITY_KEY in adapter.describe().capabilities
+        except Exception:
+            declared = False
+        if not (declared and wide_beam.study_enabled()):
+            return None, _refuse('unavailable', 'runtime_missing')
     probe = await adapter.probe()
     if not probe.available:
         return None, _refuse('unavailable', *probe.reasons)
@@ -270,6 +312,11 @@ async def authorize_run(review: ProgramReview, compiled, brief_service, brief_id
     planned = _program_candidates(compiled.brief_content)
     if isinstance(brief.content, GeneratorBriefContent):
         candidates = generator_candidates(brief.content)
+    elif isinstance(brief.content, WideBeamBriefContent):
+        try:
+            candidates = wide_beam.candidates(brief.content)
+        except ValueError:
+            return _refuse('refused', 'candidate_mismatch')
     else:
         from engineering.cantilever import CantileverAdapter
         candidates = CantileverAdapter().candidates(brief)

@@ -143,6 +143,14 @@ class BriefService:
 
     def validate(self, payload: dict) -> tuple[BriefContent | GeneratorBriefContent | None, tuple[InputIssue, ...]]:
         encoded = self._encode(payload)
+        if payload.get('schema_version') == 'mirum_wide_beam_brief_v1':
+            from .program.wide_beam_bridge import WideBeamBriefContent, study_enabled
+            if not study_enabled():
+                return None, (InputIssue(field='capability', state='unsupported', reason='Local study is off'),)
+            try:
+                return WideBeamBriefContent.model_validate_json(encoded), ()
+            except ValidationError as exc:
+                return None, (InputIssue(field='specification', state='unsupported', reason=str(exc)[:240]),)
         descriptor = self._generator(payload)
         if descriptor is not None:
             return self._validate_generator(payload, descriptor)
@@ -212,7 +220,7 @@ class BriefService:
 
     @staticmethod
     def input_provenance(payload: dict, content=None) -> Provenance:
-        if isinstance(content, GeneratorBriefContent):
+        if isinstance(content, GeneratorBriefContent) or getattr(content, 'schema_version', None) == 'mirum_wide_beam_brief_v1':
             given = payload.get('specification') if isinstance(payload.get('specification'), dict) else {}
             origins = []
             for name in content.review_fields:

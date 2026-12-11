@@ -113,7 +113,29 @@ _THERMAL_FIELDS = {
        for name, (key, dimension) in THERMAL_FIELDS.items()},
 }
 
+# H1: the reviewed wide-beam stiffness case (local study, MIRUM_WIDE_BEAM_STUDY=1). The bridge owns the
+# field table, the fixed case values and the permitted thickness rules.
+WIDE_BEAM_ID, WIDE_BEAM_VERSION = 'wide_beam', '1.0.0'
+
+
+def _wide_beam_fields() -> dict:
+    from engineering.program.wide_beam_bridge import MEL_FIELDS
+    return {
+        **{name: FIELDS[name] for name in ('capability', 'capability_version', 'backend',
+                                          'numerical_policy', 'resource_policy')},
+        **{name: (kind, ('specification', key), dimension) for name, (kind, key, dimension) in MEL_FIELDS.items()},
+        'exports': FIELDS['exports'],
+    }
+
+
+_WIDE_BEAM_FIELDS = _wide_beam_fields()
+# MEL diagnostic for each wide-beam refusal code.
+_WIDE_BEAM_CODES = {'fixed_value': 'MEL-S015', 'boundary_missing': 'MEL-S023',
+                    'boundary_ambiguous': 'MEL-S022', 'thickness_range': 'MEL-S014'}
+
 CAPABILITY_SCHEMAS = {
+    (WIDE_BEAM_ID, WIDE_BEAM_VERSION): CapabilitySchema(
+        fields=_WIDE_BEAM_FIELDS, backends=('occt',), exports=('step',), max_candidates=1),
     ('thermal_bar', '1.0.0'): CapabilitySchema(
         fields=_THERMAL_FIELDS, backends=('occt',), exports=('step',), max_candidates=1),
     ('editable_plate', '1.0.0'): CapabilitySchema(
@@ -210,6 +232,11 @@ def _resolve_schema(program: Program, guard: _Deadline) -> CapabilitySchema:
         values.append(_string(name, a.value, a.span))
     capability, version = values
     schema = CAPABILITY_SCHEMAS.get((capability, version))
+    if schema is not None and schema.fields is _WIDE_BEAM_FIELDS:
+        from engineering.program.wide_beam_bridge import STUDY_ENV, study_enabled
+        if not study_enabled():
+            raise _error('MEL-S011', f'the wide-beam stiffness case is a local study; set {STUDY_ENV}=1 to '
+                         'enable it', program.get('capability').span, 'capability')
     if schema is not None and schema.fields is _REGEN_FIELDS and program.get('preset') is None:
         raise _error('MEL-S011', 'PicoGK MEL requires the registered release preset',
                      program.get('capability').span, 'capability')
@@ -238,6 +265,8 @@ def _normalize(program: Program, schema: CapabilitySchema, guard: _Deadline) -> 
         if missing[0] in _REGION_FIELDS:
             raise _error('MEL-S023', f'boundary_missing: {missing[0]} is required',
                          program.design_span, missing[0])
+        if schema.fields is _WIDE_BEAM_FIELDS and missing[0].endswith('_region'):
+            raise _error('MEL-S023', f'boundary_missing: {missing[0]} is required', program.design_span, missing[0])
         if schema.fields is _THERMAL_FIELDS and (missing[0].endswith('_region') or missing[0] == 'field_reference'):
             kind = 'field' if missing[0] == 'field_reference' else 'boundary'
             raise _error('MEL-S023', f'{kind}_missing: {missing[0]} is required', program.design_span, missing[0])
@@ -268,6 +297,12 @@ def _normalize(program: Program, schema: CapabilitySchema, guard: _Deadline) -> 
             converted = int(float(value.number))
         elif kind == 'quantity':
             converted = _quantity(name, value, dimension, a.span)
+        elif kind == 'ratio':  # a dimensionless number written without a unit (H1: poisson_ratio)
+            if not isinstance(value, Quantity) or value.unit is not None:
+                raise _error('MEL-S008', f'{name} must be a number without a unit', a.span, name)
+            converted = float(value.number)
+            if not math.isfinite(converted):
+                raise _error('MEL-S007', f'{name} is not finite', value.span, name)
         elif kind == 'quantity_list':
             if not isinstance(value, ListValue):
                 raise _error('MEL-S008', f'{name} must be a list', a.span, name)
@@ -294,7 +329,9 @@ def _normalize(program: Program, schema: CapabilitySchema, guard: _Deadline) -> 
             payload.setdefault('__exports', tuple(converted))
         else:
             _set(payload, path, converted)
-    if schema.fields in (_BAY_FIELDS, _REGEN_FIELDS, _EDITABLE_PLATE_FIELDS, _THERMAL_FIELDS):
+    if schema.fields is _WIDE_BEAM_FIELDS:
+        payload['schema_version'] = 'mirum_wide_beam_brief_v1'
+    elif schema.fields in (_BAY_FIELDS, _REGEN_FIELDS, _EDITABLE_PLATE_FIELDS, _THERMAL_FIELDS):
         payload['schema_version'] = 'engineering_generator_brief_v1'
     else:
         payload['requirements']['units'] = 'mm_N_MPa'
@@ -332,6 +369,9 @@ def _compile_program(program: Program, data: bytes, source_id: str | None, guard
     payload = _normalize(program, schema, guard)
     backend = payload.pop('__backend')
     exports = payload.pop('__exports')
+
+    if schema.fields is _WIDE_BEAM_FIELDS:
+        return _compile_wide_beam(program, data, source_id, guard, payload)
 
     if schema.fields is _REGEN_FIELDS:
         from engineering.program.regen_bridge import PRESET, capability_reference, preset_content, program_for
@@ -457,6 +497,52 @@ def _compile_program(program: Program, data: bytes, source_id: str | None, guard
     return CompiledProgram(ir=final, brief_content=content, source_sha256=data_ir['provenance']['source_sha256'],
                            semantic_sha256=semantic_sha256(final), brief_sha256=content.brief_sha256,
                            spans=spans)
+
+
+def _compile_wide_beam(program: Program, data: bytes, source_id: str | None, guard: _Deadline,
+                       payload: dict) -> CompiledProgram:
+    """Stage 4 for the reviewed wide beam (H1): every fixed field must equal the registered case, the
+    permitted range must lie in the qualified range and the selected thickness in the permitted range.
+    Unsupported requests fail here, before any model, kernel or solver call."""
+    from engineering.program import wide_beam_bridge as bridge
+    from engineering.program.hashing import semantic_sha256, source_sha256
+    from engineering.program.ir import ProgramProvenance, SourceSpan
+
+    try:
+        reference = bridge.capability_reference().model_dump()
+    except (OSError, ValueError, KeyError) as exc:  # the case file is part of the capability
+        raise _error('MEL-S011', f'the registered wide-beam case is unavailable ({type(exc).__name__})',
+                     program.get('capability').span, 'capability') from None
+    for name, key in (('numerical_policy', 'numerical_policy_version'),
+                      ('resource_policy', 'resource_policy_version')):
+        if payload['capability'][key] != reference[key]:
+            raise _error('MEL-S015', f'{name} must be {reference[key]!r} for the registered wide-beam case',
+                         program.get(name).span, name)
+    by_key = {path[-1]: name for name, (_, path, _) in _WIDE_BEAM_FIELDS.items() if path[:1] == ('specification',)}
+    try:
+        content = bridge.content_for(payload['specification'])
+    except bridge.WideBeamRefusal as exc:
+        name = by_key.get(exc.key, 'program')
+        a = program.get(name) if name != 'program' else None
+        raise _error(_WIDE_BEAM_CODES.get(exc.code, 'MEL-S015'), exc.message[:200],
+                     a.span if a else program.design_span, name) from None
+    guard.check(program.design_span, 'design')
+    source_hash = source_sha256(data)
+    provenance = ProgramProvenance(kind='language', source_sha256=source_hash, source_id=source_id)
+    spans = {key: SourceSpan(**_span_dict(program.get(name).span, source_id)) for key, name in by_key.items()}
+    ir = bridge.program_for(content, program.design, provenance, spans,
+                            SourceSpan(**_span_dict(program.block_span, source_id)))
+    try:
+        back = bridge.content_from_program(ir)
+    except Exception:
+        back = None
+    if back != content or back.brief_sha256 != content.brief_sha256:
+        raise _error('MEL-S017', 'wide-beam brief did not round trip', program.design_span, 'program')
+    guard.check(program.design_span, 'design')
+    spans_out = tuple((a.name, a.span) for a in program.assignments) + (('design', program.block_span),)
+    return CompiledProgram(ir=ir, brief_content=content, source_sha256=source_hash,
+                           semantic_sha256=semantic_sha256(ir), brief_sha256=content.brief_sha256,
+                           spans=spans_out)
 
 
 def _check_deadline_arg(deadline_s) -> float:

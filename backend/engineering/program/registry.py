@@ -21,7 +21,7 @@ from .versions import (
 
 __all__ = [
     'ArgSpec', 'OutputSpec', 'OperationDescriptor', 'OperationRegistry', 'DEFAULT_REGISTRY',
-    'REGISTRY_V0_1',
+    'REGISTRY_V0_1', 'WIDE_BEAM_REGISTRY', 'WIDE_BEAM_REGISTRY_VERSION', 'WIDE_BEAM_OPERATION_VERSION',
     'OpStreamEntry', 'OpStream', 'ArtifactNode', 'ArtifactGraph', 'validate_op_stream',
     'load_artifact_graph_json',
 ]
@@ -358,13 +358,37 @@ NATIVE_BAY_REGISTRY = OperationRegistry((*NATIVE_REGISTRY.descriptors(), *_NATIV
                                         version=NATIVE_BAY_REGISTRY_VERSION)
 
 
+# H1: the reviewed wide-beam stiffness capability (local study) registers wide_beam@1.0.0 as new operation
+# version 0.8.0 on OCCT. The registry is a strict superset of v0_7; no earlier descriptor changes and every
+# other capability keeps its registry, so historical locks replay unchanged.
+WIDE_BEAM_OPERATION_VERSION = '0.8.0'
+WIDE_BEAM_REGISTRY_VERSION = 'mirum_operation_registry_v0_8'
+_WIDE_BEAM_DESCRIPTORS = tuple(
+    OperationDescriptor(
+        id=f'capability.{op}', version=WIDE_BEAM_OPERATION_VERSION, summary=summary,
+        args=() if op != 'export' else (ArgSpec(name='format', kind='text', allowed=('step',)),),
+        preconditions=(), outputs=(OutputSpec(name=output, type=kind),),
+        representations=(representation,), backend_requirements=('occt',),
+        capability_versions=('wide_beam@1.0.0',), executable=True)
+    for op, summary, output, kind, representation in (
+        ('build', 'Build the reviewed uniform wide-beam prism at the selected thickness.', 'geometry', 'solid',
+         'brep'),
+        ('inspect', 'Measure the delivered wide-beam STEP in the declared frame.', 'measurements',
+         'measurement', 'report'),
+        ('export', 'Export the wide-beam candidate STEP for grading.', 'file', 'file', 'file'),
+    )
+)
+WIDE_BEAM_REGISTRY = OperationRegistry((*NATIVE_BAY_REGISTRY.descriptors(), *_WIDE_BEAM_DESCRIPTORS),
+                                       version=WIDE_BEAM_REGISTRY_VERSION)
+
+
 def registry_for_capability(capability_id: str, backend: str = 'occt') -> OperationRegistry:
     if backend == NATIVE_BACKEND and capability_id == 'editable_plate':
         return NATIVE_REGISTRY
     if backend == NATIVE_BACKEND and capability_id == 'equipment_bay':
         return NATIVE_BAY_REGISTRY
     return {'equipment_bay': BAY_REGISTRY, 'editable_plate': PLATE_REGISTRY,
-            'thermal_bar': THERMAL_REGISTRY}.get(capability_id, DEFAULT_REGISTRY)
+            'thermal_bar': THERMAL_REGISTRY, 'wide_beam': WIDE_BEAM_REGISTRY}.get(capability_id, DEFAULT_REGISTRY)
 
 
 # ------------------------------------------------------------------ D7 records
@@ -407,7 +431,7 @@ class OpStream(IRModel):
     def _known_operations(self):
         # Every construction path rejects unknown operations/versions; reserved construct.* operations
         # remain legal records here (executability is the loaders' and validate_op_stream's gate).
-        validate_op_stream(self, NATIVE_BAY_REGISTRY, require_executable=False)
+        validate_op_stream(self, WIDE_BEAM_REGISTRY, require_executable=False)
         return self
 
 
@@ -471,13 +495,17 @@ def load_artifact_graph_json(text: str | bytes, *, require_executable: bool = Tr
     and versions are always rejected (by the model itself)."""
     graph = _validate_record(ArtifactGraph, _parse_json_bounded(text), ARTIFACT_GRAPH_VERSION)
     _require_native_only_when_native(graph.op_stream, native)
-    validate_op_stream(graph.op_stream, NATIVE_BAY_REGISTRY, require_executable=require_executable,
+    validate_op_stream(graph.op_stream, WIDE_BEAM_REGISTRY, require_executable=require_executable,
                        field_prefix='op_stream')
     return graph
 
 
 def _require_native_only_when_native(stream: 'OpStream', native: bool) -> None:
     """N1c-2: capability.*@0.6.0 and @0.7.0 (the mirum-native plate and bay operations) load only for a native program or plan.
-    Every other loader sees the v0_5 registry, so those operations are unknown versions (fail closed)."""
+    Every other loader sees the v0_5 registry, so those operations are unknown versions (fail closed). The
+    OCCT wide-beam operations (0.8.0, H1) are checked against v0_8; every other entry keeps the v0_5 rule
+    and its exact diagnostic."""
     if not native:
-        validate_op_stream(stream, THERMAL_REGISTRY, require_executable=False, field_prefix='op_stream')
+        for i, e in enumerate(stream.entries):
+            registry = WIDE_BEAM_REGISTRY if e.operation_version == WIDE_BEAM_OPERATION_VERSION else THERMAL_REGISTRY
+            registry.get(e.operation, e.operation_version, field=f'op_stream.entries.{i}.operation', span=e.span)
