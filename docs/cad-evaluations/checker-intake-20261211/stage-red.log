@@ -1,0 +1,28 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____________ test_wide_beam_stage_is_reviewable_without_dispatch ______________
+backend/tests/test_wide_beam_product_stage.py:16: in test_wide_beam_stage_is_reviewable_without_dispatch
+    assert SOURCE.is_file(), 'reviewable wide-beam MEL fixture must ship with the program'
+E   AssertionError: reviewable wide-beam MEL fixture must ship with the program
+E   assert False
+E    +  where False = is_file()
+E    +    where is_file = PosixPath('/workspace/backend/engineering/fixtures/wide_beam/beam.mir').is_file
+=============================== warnings summary ===============================
+backend/tests/test_wide_beam_product_stage.py::test_wide_beam_stage_is_reviewable_without_dispatch
+  /usr/local/lib/python3.10/site-packages/google/api_core/_python_version_support.py:242: FutureWarning: You are using a non-supported Python version (3.10.22). Google will not post any further updates to google.api_core supporting this Python version. Please upgrade to the latest Python version, or at least Python 3.11, and then update google.api_core.
+    warnings.warn(message, FutureWarning)
+
+backend/tests/test_wide_beam_product_stage.py::test_wide_beam_stage_is_reviewable_without_dispatch
+  /usr/local/lib/python3.10/site-packages/pydantic/_internal/_fields.py:132: UserWarning: Field "model_id" in ModelConfigRequest has conflict with protected namespace "model_".
+  
+  You may be able to resolve this warning by setting `model_config['protected_namespaces'] = ()`.
+    warnings.warn(
+
+backend/tests/test_wide_beam_product_stage.py::test_wide_beam_stage_is_reviewable_without_dispatch
+  /usr/local/lib/python3.10/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED backend/tests/test_wide_beam_product_stage.py::test_wide_beam_stage_is_reviewable_without_dispatch
+1 failed, 3 warnings in 13.90s

@@ -1,0 +1,22 @@
+..F.F.                                                                   [100%]
+=================================== FAILURES ===================================
+_____ test_registered_signed_samples[collapsed-degenerate-primary--1-1.0] ______
+tools/wide_beam_fea/test_signed_reference_cells.py:53: in test_registered_signed_samples
+    d=adapter(kind);assert d.shape==(27,)
+tools/wide_beam_fea/test_signed_reference_cells.py:36: in primary
+    return m.mapping().detDF(x).ravel()
+/usr/local/lib/python3.10/site-packages/skfem/mapping/mapping_isoparametric.py:196: in detDF
+    raise Exception("Zero Jacobian determinant")
+E   Exception: Zero Jacobian determinant
+_________ test_registered_signed_samples[folded-folded-primary--1-1.0] _________
+tools/wide_beam_fea/test_signed_reference_cells.py:53: in test_registered_signed_samples
+    d=adapter(kind);assert d.shape==(27,)
+tools/wide_beam_fea/test_signed_reference_cells.py:36: in primary
+    return m.mapping().detDF(x).ravel()
+/usr/local/lib/python3.10/site-packages/skfem/mapping/mapping_isoparametric.py:196: in detDF
+    raise Exception("Zero Jacobian determinant")
+E   Exception: Zero Jacobian determinant
+=========================== short test summary info ============================
+FAILED tools/wide_beam_fea/test_signed_reference_cells.py::test_registered_signed_samples[collapsed-degenerate-primary--1-1.0]
+FAILED tools/wide_beam_fea/test_signed_reference_cells.py::test_registered_signed_samples[folded-folded-primary--1-1.0]
+2 failed, 4 passed in 0.76s
