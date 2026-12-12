@@ -413,9 +413,12 @@ def audit(plan_bytes, plan_sha, manifest_bytes, manifest_sha, objects):
         tolerance_mm=plan['tolerance_mm'], comparison_step=plan['comparison_step'],
         evidence=dict(plan['evidence']), runs=rows, held_out=summary,
         campaign_screen=_screen(summary) if calibrated else 'withheld', decision=REVIEW,
+        screen_scope=dict(displacement='each_load', slope='reported_not_screened',
+                          mesh='widens_decision_bounds_only'),
         limitations=[
             'software screen of supplied records; not a physical validation or conformity claim',
-            'numerical (mesh) allowance is reported beside, never pooled into, the interval',
+            'slope discrepancy is reported, not screened against a tolerance',
+            'mesh allowance widens the decision bounds but is not pooled into statistical uncertainty',
             'uncertainty budgets, coverage factor and tolerance are caller-declared inputs',
             'timestamps and digest anchors are supplied by the caller; pre-registration and acquisition time require independent evidence',
             'certificate attribution and export contents are checked for consistency; instrument origin and certificate authenticity require review',
