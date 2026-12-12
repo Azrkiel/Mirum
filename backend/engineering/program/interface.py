@@ -442,6 +442,11 @@ class InspectBundle(_Response):
     journal: Annotated[tuple[JournalLine, ...], Field(max_length=1024)] = ()
 
 
+class WideBeamInspectBundle(InspectBundle):
+    # Only constructed for the local study; historical InspectBundle serialization is unchanged.
+    wide_beam: dict
+
+
 class HistoryView(_Response):
     program_id: Id32
     head_revision_id: Id32 | None = None

@@ -1,0 +1,68 @@
+"""Connect verified review, existing revision transaction and the bounded native grader."""
+import asyncio
+import threading
+import json
+import shutil
+from pathlib import Path
+
+from .adapters import wide_beam as native
+
+
+class ProductGrader:
+    """One native grade per order. The lifecycle performs its own raw audit before sealing."""
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._owned = {}
+        self._cancelled = set()
+
+    def case_sha256(self):
+        return native.case_sha256(native.load_reviewed_case())
+
+    def score(self, order, step, out):
+        async def work():
+            loop = asyncio.get_running_loop()
+            task = asyncio.current_task()
+            with self._lock:
+                if order.attempt_id in self._cancelled:
+                    raise RuntimeError('cancelled before dispatch')
+                self._owned[order.attempt_id] = (loop, task)
+            try:
+                result = await native.grade_wide_beam(selected_thickness=order.selected_mm,
+                    reviewed_case=native.load_reviewed_case(), workspace=out.parent,
+                    attempt_id=order.attempt_id, step=step.read_bytes())
+            except asyncio.CancelledError:
+                raise RuntimeError('cancelled during native grade') from None
+            finally:
+                with self._lock:
+                    self._owned.pop(order.attempt_id, None)
+            if result.step_sha256 != order.step_sha256 or result.reviewed_case_sha256 != order.case_sha256:
+                raise ValueError('native result does not bind to order')
+            if not result.scientific:
+                raise ValueError(f'{result.outcome}: {result.reason}')
+            shutil.move(result.artifacts_dir, out)
+            shutil.copyfile(step, out/'sealed-input.step')
+            (out/'native-outcome.json').write_text(json.dumps(result.as_record(), sort_keys=True),encoding='utf-8')
+            return json.loads((out/'receipt.json').read_bytes())
+        return asyncio.run(work())
+
+    def verify(self, step, receipt, artifacts):
+        from cad_evaluations.wide_beam import verify
+        return verify(step, receipt, artifacts)
+
+    def cancel(self, attempt_id):
+        with self._lock:
+            self._cancelled.add(attempt_id)
+            current = self._owned.get(attempt_id)
+            if current:
+                current[0].call_soon_threadsafe(current[1].cancel)
+
+    def release(self, attempt_id):
+        with self._lock:
+            self._cancelled.discard(attempt_id)
+
+
+def open_attempts(store):
+    from .wide_beam_attempts import WideBeamAttempts, DirectoryArchive
+    root = Path(store.root)/'wide-beam-study'
+    return WideBeamAttempts(store, grader=ProductGrader(), archive=DirectoryArchive(root/'archive'),
+                            work_root=root/'work')

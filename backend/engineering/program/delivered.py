@@ -20,8 +20,10 @@ import functools
 import hashlib
 import json
 import math
+import sys
 import time
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from pydantic import ValidationError
 
@@ -40,6 +42,8 @@ from .evidence import (
 from .hashing import canonical_json
 from .kernel import Artifact, ArtifactRef
 from .planning import _candidates_from_content, _plans
+from .revision_records import WideBeamDelivery
+from .wide_beam_bridge import CAPABILITY_ID as WIDE_BEAM_ID
 
 __all__ = [
     'DELIVERED_UNVERIFIED', 'DELIVERED_EVIDENCE_STALE', 'DELIVERED_CHECK_FAILED',
@@ -65,6 +69,9 @@ MAX_BINARY_BYTES = 32 * 1024 ** 2
 MAX_JSON_BYTES = 1024 ** 2
 MAX_JSON_DEPTH = 32
 MEASURE_TIMEOUT_S = 60.0
+_WIDE_BEAM_STEP = 'model.step'
+_WIDE_BEAM_CHECK = 'wide_beam_geometry'
+_WIDE_BEAM_METHOD = 'occt_wide_beam_step_reread'
 
 # --------------------------------------------------------------------------- method version (D6)
 
@@ -101,6 +108,16 @@ def method_version() -> str:
 
 
 _current_method_version = method_version
+
+
+@functools.lru_cache(maxsize=1)
+def _wide_beam_method_version() -> str:
+    backend = _PROGRAM_DIR.parents[1]
+    return compute_method_version((
+        *METHOD_SOURCES, _PROGRAM_DIR / 'revision_records.py', _PROGRAM_DIR / 'wide_beam_bridge.py',
+        _PROGRAM_DIR / 'adapters' / '_occt_probe.py',
+        backend / 'cad_evaluations' / 'stiffness_geometry.py', backend / 'verification' / 'solid_set.py',
+    ))
 
 
 def _native_adapter_version() -> str:
@@ -260,6 +277,12 @@ class EvidenceStore:
         if (record.job_id != job_id or record.method_version != wanted or (not unbound and (
                 bundle is None or record.manifest_sha256 != bundle.manifest_sha256))):
             return DELIVERED_EVIDENCE_STALE
+        wide_beam = next((check for check in record.checks if check.check_id == _WIDE_BEAM_CHECK), None)
+        if wide_beam is not None:
+            if wide_beam.method_version != _wide_beam_method_version() or (
+                    record.verdict == 'verified' and not any(
+                        p.path == _WIDE_BEAM_STEP and p.sha256 == record.step_sha256 for p in bundle.payloads)):
+                return DELIVERED_EVIDENCE_STALE
         return _VERDICT_REASON.get(record.verdict)
 
 
@@ -277,6 +300,7 @@ class _Context:
     def __init__(self):
         self.plan: CheckPlan | None = None
         self.claim_scope = 'checked_design'
+        self.wide_beam = False
         self.candidates = {}
         self.candidate_sha256: str | None = None
         self.manifest_sha256: str | None = None
@@ -314,6 +338,10 @@ class DeliveredVerifier:
     # ---- the flow
 
     async def _verify(self, revision, ir, ctx: _Context) -> DeliveredEvidence:
+        if ir.capability.id == WIDE_BEAM_ID:
+            ctx.claim_scope = 'geometry_checks_only'
+            ctx.wide_beam = True
+            return await self._verify_wide_beam(revision, ir, ctx)
         if revision.lock.backend_lock.backend == 'mirum-native' and ir.capability.id not in (
                 'editable_plate', 'equipment_bay'):
             # N1c-3a/N2e-2: only the plate and the equipment bay are verified for a native lock; every other
@@ -371,6 +399,98 @@ class DeliveredVerifier:
                 glb_sha256=ctx.glb_sha256, method_version=method_version())
         except (ValidationError, ValueError):
             raise _unavailable() from None
+
+    async def _verify_wide_beam(self, revision, ir, ctx):
+        from engineering.capabilities import CAPABILITY
+        from .hashing import execution_lock_v0_2_sha256, semantic_sha256
+        from .ir import execution_lock_v0_2
+        from .wide_beam_bridge import _document, candidates, content_from_program
+
+        content = content_from_program(ir)
+        case, case_sha = _document()
+        lock = revision.lock
+        spec = content.specification
+        if (content.brief_sha256 != revision.brief_sha256
+                or content.fixed_requirements_sha256 != revision.fixed_requirements_sha256
+                or semantic_sha256(ir) != revision.semantic_sha256
+                or execution_lock_v0_2_sha256(lock) != revision.lock_sha256
+                or lock.backend_lock.backend != ir.execution.backend or lock.backend_lock.mode != 'native'
+                or lock != execution_lock_v0_2(ir, lock.backend_lock)
+                or spec.case_sha256 != case_sha):
+            raise _unavailable('lock_mismatch')
+
+        candidate, = candidates(content)
+        dimensions = (spec.length_mm, spec.width_mm, candidate.thickness_mm)
+        case_tolerance = case['geometry']['dimension_tolerance_mm']
+        # Apply both the registered case limit and the evidence model's absolute metric budget.
+        metric_tolerance = CAPABILITY.numerical.metric_absolute_error
+        ctx.candidate_sha256 = candidate.candidate_sha256
+        plan = dict(revision=revision.semantic_sha256, lock=revision.lock_sha256, case=case_sha,
+                    candidate=ctx.candidate_sha256, dimensions_mm=dimensions,
+                    case_tolerance_mm=case_tolerance, metric_tolerance_mm=metric_tolerance)
+        ctx.generator_plan_sha256 = hashlib.sha256(canonical_json(plan).encode()).hexdigest()
+
+        run = self._read_run(revision, wide_beam=True)
+        bundle = run.bundle
+        ctx.manifest_sha256 = bundle.manifest_sha256
+        if run.selected_candidate_sha256 != ctx.candidate_sha256:
+            raise _mismatch()
+        if not any(p.path == _WIDE_BEAM_STEP and p.bytes <= MAX_BINARY_BYTES for p in bundle.payloads):
+            raise _unavailable()
+        await asyncio.to_thread(self.publisher.validate, revision.job_id, bundle)
+        blobs = await asyncio.to_thread(self._lease_all, revision.job_id, bundle,
+                                        (('step', _WIDE_BEAM_STEP, MAX_BINARY_BYTES),))
+        step = blobs[_WIDE_BEAM_STEP]
+        ctx.step_sha256 = hashlib.sha256(step).hexdigest()
+        async with self._semaphore:
+            measured = await self._measure_wide_beam(step, case)
+
+        versions = {v.name: v.version for v in lock.backend_lock.native_versions}
+        if measured['native_versions'] != versions:
+            raise _unavailable('lock_mismatch')
+        measurements = ()
+        bound = None
+        passed = False
+        if measured['geometry'] is not None:
+            geometry = measured['geometry']
+            errors = tuple(abs(_number(actual) - expected) for actual, expected in
+                           zip(geometry['dimensions_mm'], dimensions, strict=True))
+            measurements = tuple(Measurement(
+                name=name, unit='mm', value=error, representation='brep', satisfied=error <= metric_tolerance,
+                limit=CheckLimit(name=name, unit='mm', value=metric_tolerance, comparison='le',
+                                 source='policy:metric_absolute_error'))
+                for name, error in zip(('length_error', 'width_error', 'thickness_error'), errors))
+            passed = all(row.satisfied and row.value <= case_tolerance for row in measurements)
+            bound = ErrorBound(value=_number(geometry['max_topology_tolerance_mm']), unit='mm',
+                               source='occt_topology_tolerance')
+        version = _wide_beam_method_version()
+        checks = (CheckEvidence(
+            check_id=_WIDE_BEAM_CHECK, category='geometry', required=True, coverage='measured',
+            method=_WIDE_BEAM_METHOD, method_version=version, representation='brep',
+            state='passed' if passed else 'failed', reason=None if passed else 'limit_exceeded',
+            error_bound=bound, measurements=measurements),)
+        return DeliveredEvidence(
+            revision_id=revision.revision_id, job_id=revision.job_id, candidate_sha256=ctx.candidate_sha256,
+            claim_scope=ctx.claim_scope, manifest_sha256=ctx.manifest_sha256, step_sha256=ctx.step_sha256,
+            check_plan_sha256=ctx.generator_plan_sha256, method_version=method_version(),
+            native_versions=lock.backend_lock.native_versions, checks=checks, verdict=derive_verdict(checks))
+
+    async def _measure_wide_beam(self, step, case):
+        from process_runner import ProcessRunner, _minimal_env
+
+        # The worker receives the leased snapshot on stdin and runs only the registered geometry witness.
+        worker = ('import sys; sys.path.insert(0, sys.argv[1]); '
+                  'from engineering.program.delivered import _wide_beam_worker; _wide_beam_worker(sys.argv[2])')
+        env = dict(_minimal_env(), OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1')
+        runner = ProcessRunner(timeout=self.timeout_s, output_limit=MAX_JSON_BYTES, memory_mb=1536)
+        try:
+            result = await runner.run([sys.executable, '-B', '-c', worker, str(_PROGRAM_DIR.parents[1]),
+                                       canonical_json(case)], input=step, env=env)
+        finally:
+            await runner.close()
+        if result.get('code') or result.get('returncode') != 0:
+            raise _unavailable()
+        return parse_json_bounded(result['stdout'].encode())
 
     async def _verify_regen(self, revision, ir, ctx):
         from engineering.capabilities import REGEN
@@ -678,7 +798,7 @@ class DeliveredVerifier:
                 or plan.lock_sha256 != revision.lock_sha256):
             raise _unavailable('lock_mismatch')
 
-    def _read_run(self, revision) -> EngineeringRun:
+    def _read_run(self, revision, *, wide_beam=False) -> EngineeringRun | WideBeamDelivery:
         from engineering.jobs import parse_run
         if revision.job_id is None:
             raise _unavailable()
@@ -690,10 +810,12 @@ class DeliveredVerifier:
             run = parse_run(row[0])
         except (ValidationError, ValueError):
             raise _unavailable() from None
-        if (not isinstance(run, EngineeringRun) or run.job_id != revision.job_id
-                or run.lifecycle != Lifecycle.COMPLETED or run.outcome != Outcome.ACCEPTED
+        if (not isinstance(run, (EngineeringRun, WideBeamDelivery)) or run.job_id != revision.job_id
+                or run.lifecycle != Lifecycle.COMPLETED or run.outcome != (Outcome.GEOMETRY_BUILT if wide_beam else Outcome.ACCEPTED)
                 or run.bundle is None or run.selected_candidate_sha256 is None):
             raise _unavailable()
+        if wide_beam and (run.capability.id != WIDE_BEAM_ID or getattr(run.bundle, 'kind', None) != 'private_build'):
+            raise _unavailable('lock_mismatch')
         if revision.bundle is not None and revision.bundle != run.bundle:
             raise _unavailable()
         if (run.brief_sha256 != revision.brief_sha256
@@ -777,7 +899,14 @@ class DeliveredVerifier:
         """A stored non-verified record: every plan entry unavailable (or the report cross-bind failed)."""
         plan = ctx.plan
         checks: tuple[CheckEvidence, ...] = ()
-        if plan is not None:
+        if ctx.wide_beam:
+            failed = problem.kind == 'failed'
+            checks = (CheckEvidence(
+                check_id=_WIDE_BEAM_CHECK, category='geometry', required=True, method=_WIDE_BEAM_METHOD,
+                method_version=_wide_beam_method_version(), representation='none',
+                state='failed' if failed else 'unavailable', coverage='identity_only' if failed else 'not_evaluated',
+                reason=problem.reason),)
+        elif plan is not None:
             cand = next((c for c in plan.candidates if c.candidate_sha256 == ctx.candidate_sha256),
                         plan.candidates[0])
             checks = tuple(self._problem_check(e, problem) for e in cand.entries)
@@ -808,3 +937,23 @@ class DeliveredVerifier:
         reason = problem.reason if problem.kind == 'unavailable' else 'measurement_unavailable'
         return CheckEvidence(state='unavailable' if entry.required else 'not_evaluated',
                              coverage='not_evaluated', method='none', reason=reason, **common)
+
+
+def _wide_beam_worker(case_json: str) -> None:
+    import cadquery
+    import OCP
+    from cad_evaluations.stiffness_geometry import InvalidGeometry, inspect_beam
+    from .adapters._occt_probe import _version
+
+    step = read_capped(sys.stdin.buffer, MAX_BINARY_BYTES)
+    case = json.loads(case_json)
+    with TemporaryDirectory(prefix='mirum-wide-beam-step-') as directory:
+        path = Path(directory) / 'delivered.step'
+        path.write_bytes(step)
+        try:
+            geometry = inspect_beam(path, case)
+        except InvalidGeometry:
+            geometry = None
+    print(canonical_json(dict(geometry=geometry, native_versions={
+        'cadquery': _version(cadquery, 'cadquery'), 'OCP': _version(OCP, 'cadquery-ocp'),
+    })))

@@ -16,6 +16,18 @@ from .briefs import MemoryBriefRepository, PreparedDraft, RevisionConflict, _che
 from .contracts import EngineeringBrief
 from .proposer import ProposalAudit
 
+WIDE_BEAM_JOB_KEY_PREFIX = 'program-revision:wide-beam:'
+
+
+def is_private_candidate_job(db, job_id: str) -> bool:
+    """Read the private namespace of the persisted, client-scoped job key.
+
+    This applies from job admission, including before revision linking and after
+    terminal settlement. The published revision is the artifact access point.
+    """
+    row = db.execute('SELECT key FROM jobs WHERE id=?', (job_id,)).fetchone()
+    return row is not None and row[0].rpartition('\x00')[2].startswith(WIDE_BEAM_JOB_KEY_PREFIX)
+
 
 class ArtifactExpired(ValueError):
     """Known expired record/artifact; transports map this to HTTP 410."""

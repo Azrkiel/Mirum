@@ -16,8 +16,9 @@ from typing import Literal
 from pydantic import Field, model_validator
 
 from .capabilities import CAPABILITY, GENERATOR_BASE_PAYLOADS, GENERATOR_DIAGNOSTIC_BASE, GENERATOR_PREFIX
-from .contracts import (ArtifactIdentity, BundleIdentity, EngineeringBrief, GeneratorBriefContent, Outcome,
-                        ContractModel, Sha256)
+from .contracts import (ArtifactIdentity, AttemptRecord, BundleIdentity, EngineeringBrief, GeneratorBriefContent,
+                        Outcome, PrivateBuildBundleIdentity, ContractModel, Sha256, WideBeamBriefContent,
+                        WIDE_BEAM_BUILD_PAYLOADS)
 from .policy import assess
 from .store import ArtifactExpired
 
@@ -62,12 +63,18 @@ class BundleManifest(ContractModel):
     job_id: str = Field(pattern='^[0-9a-f]{32}$',max_length=32)
     brief_sha256: Sha256
     selected_candidate_sha256: Sha256 | None
-    kind: Literal['accepted','diagnostic']
+    kind: Literal['accepted','diagnostic','private_build']
     payloads: tuple[ManifestPayload,...] = Field(min_length=4,max_length=16)
 
     @model_validator(mode='after')
     def complete(self):
         paths={p.path for p in self.payloads}
+        if self.kind == 'private_build':
+            if (paths != WIDE_BEAM_BUILD_PAYLOADS or len(paths) != len(self.payloads)
+                    or any(p.mime_type != MIME[p.path] for p in self.payloads)
+                    or self.selected_candidate_sha256 is None):
+                raise ValueError('Incomplete or incorrectly typed private build manifest')
+            return self
         expected=PAYLOADS if self.kind=='accepted' else {'brief.json','attempts.json','report.json','report.md'}
         base=set(GENERATOR_BASE_PAYLOADS) if self.kind=='accepted' else set(GENERATOR_DIAGNOSTIC_BASE)
         generated=(base<=paths and len(paths)>len(base) and all(p.startswith(GENERATOR_PREFIX) for p in paths-base))
@@ -224,6 +231,31 @@ class BundlePublisher:
         publication=await self._publish(job_id,brief,result,payload,'accepted')
         return BundleIdentity.model_validate_json(json.dumps(publication['bundle']))
 
+    async def publish_private_build(self, job_id, brief, build) -> PrivateBuildBundleIdentity:
+        brief = EngineeringBrief.model_validate(brief.model_dump())
+        attempt = AttemptRecord.model_validate(build.attempt)
+        candidate = attempt.candidate
+        if (not isinstance(brief.content, WideBeamBriefContent) or attempt.outcome != Outcome.GEOMETRY_BUILT
+                or candidate.content != brief.content or candidate.brief_sha256 != brief.brief_sha256):
+            raise ValueError('Private build belongs to another reviewed brief')
+        step, = attempt.checks[0].artifacts
+        if type(build.step) is not bytes or (step.sha256, step.bytes) != (digest(build.step), len(build.step)):
+            raise ValueError('Private build STEP differs from the inspected STEP')
+        report = dict(schema_version='wide_beam_private_build_report_v1', job_id=job_id, brief_id=brief.brief_id,
+                      brief_sha256=brief.brief_sha256, fixed_requirements_sha256=brief.fixed_requirements_sha256,
+                      candidate_sha256=candidate.candidate_sha256, capability=brief.content.capability.model_dump(mode='json'),
+                      claim='private_build_only', outcome=attempt.outcome.value, scientific_outcome='not_evaluated',
+                      geometry=attempt.checks[0].model_dump(mode='json'))
+        payload = {'brief.json': encode(brief.model_dump(mode='json')),
+                   'selected_spec.json': encode(candidate.content.specification.model_dump(mode='json')),
+                   'model.step': build.step,
+                   'attempts.json': encode([attempt.model_dump(mode='json')]),
+                   'report.json': encode(report),
+                   'report.md': b'# Private wide-beam geometry build\n\nOCCT geometry inspection passed.\n'
+                                b'Engineering evaluation pending.\n'}
+        publication = await self._publish(job_id, brief, build, payload, 'private_build')
+        return PrivateBuildBundleIdentity.model_validate_json(json.dumps(publication['bundle']))
+
     def _generator_reports(self,job_id,brief,result,outcome):
         descriptor=brief.content.descriptor
         report=dict(schema_version='engineering_report_v1',job_id=job_id,brief_id=brief.brief_id,
@@ -289,6 +321,14 @@ class BundlePublisher:
         directory=self.directory(job_id)
         if directory.exists(): raise ValueError('Immutable package already exists')
         required=PAYLOADS if kind=='accepted' else {'brief.json','attempts.json','report.json','report.md'}
+        candidate_sha256 = result.selected['candidate'].candidate_sha256 if kind == 'accepted' else None
+        if isinstance(brief.content, WideBeamBriefContent):
+            if kind != 'private_build':
+                raise ValueError('Wide-beam geometry requires private publication')
+            required = WIDE_BEAM_BUILD_PAYLOADS
+            candidate_sha256 = result.attempt.candidate.candidate_sha256
+        elif kind == 'private_build':
+            raise ValueError('Private build publication requires a wide-beam brief')
         if isinstance(brief.content,GeneratorBriefContent):
             descriptor=brief.content.descriptor
             if kind=='accepted': required=set(GENERATOR_BASE_PAYLOADS)|set(descriptor.payloads)
@@ -299,7 +339,7 @@ class BundlePublisher:
         if set(payload) != required: raise ValueError('Incomplete publication')
         identities=[ArtifactIdentity(path=name,bytes=len(value),sha256=digest(value)) for name,value in sorted(payload.items())]
         manifest=dict(schema_version='engineering_manifest_v1',job_id=job_id,brief_sha256=brief.brief_sha256,
-            selected_candidate_sha256=result.selected['candidate'].candidate_sha256 if kind=='accepted' else None,
+            selected_candidate_sha256=candidate_sha256,
             kind=kind,payloads=[dict(i.model_dump(),mime_type=MIME[i.path]) for i in identities])
         manifest_data=encode(BundleManifest.model_validate_json(json.dumps(manifest)).model_dump(mode='json'))
         files=dict(payload,**{'manifest.json':manifest_data})
@@ -321,9 +361,12 @@ class BundlePublisher:
                 raise ValueError('Retained run metadata exceeds its reserved budget')
         publication=dict(kind=kind,payloads=[i.model_dump() for i in identities],manifest_sha256=digest(manifest_data),
             manifest_bytes=len(manifest_data),zip_sha256=digest(files['package.zip']),zip_bytes=len(files['package.zip']),stored_bytes=stored)
-        if kind=='accepted':
-            publication['bundle']=BundleIdentity(payloads=tuple(identities),
-                **{k:publication[k] for k in ('manifest_sha256','manifest_bytes','zip_sha256','zip_bytes','stored_bytes')}).model_dump(mode='json')
+        if kind in ('accepted', 'private_build'):
+            envelope_fields = {k: publication[k] for k in
+                               ('manifest_sha256', 'manifest_bytes', 'zip_sha256', 'zip_bytes', 'stored_bytes')}
+            envelope = (PrivateBuildBundleIdentity(kind=kind, payloads=tuple(identities), **envelope_fields)
+                        if kind == 'private_build' else BundleIdentity(payloads=tuple(identities), **envelope_fields))
+            publication['bundle'] = envelope.model_dump(mode='json')
         stage=self.staging/job_id
         stage.mkdir()
         try:
@@ -413,7 +456,13 @@ class BundlePublisher:
         with self.store._lock:
             publication,expires=self._publication(job_id)
             if time.time()>=expires: raise ArtifactExpired('Engineering artifacts expired')
-            if envelope is None:
+            if publication['kind'] == 'private_build':
+                row = self.store.db.execute('SELECT record FROM jobs WHERE id=?', (job_id,)).fetchone()
+                record = json.loads(row[0]) if row else {}
+                if (not isinstance(envelope, PrivateBuildBundleIdentity) or record.get('lifecycle') != 'completed'
+                        or record.get('outcome') != Outcome.GEOMETRY_BUILT or record.get('bundle') != publication['bundle']):
+                    raise KeyError('Private build publication requires its committed envelope')
+            elif envelope is None:
                 row=self.store.db.execute('SELECT record FROM jobs WHERE id=?',(job_id,)).fetchone()
                 if not row or json.loads(row[0])['lifecycle'] not in ('completed','unavailable','cancelled'):
                     raise KeyError('Publication is not committed')
@@ -474,11 +523,11 @@ class BundlePublisher:
                 row=self.store.db.execute('SELECT record FROM jobs WHERE id=?',(path.name,)).fetchone()
                 if not row or json.loads(row[0])['lifecycle'] not in ('completed','unavailable','cancelled'):
                     self.discard(path.name)
-                elif json.loads(row[0]).get('outcome') != 'accepted':
-                    # Diagnostics may survive; orphan accepted files may not.
+                elif json.loads(row[0]).get('outcome') not in (Outcome.ACCEPTED, Outcome.GEOMETRY_BUILT):
+                    # Diagnostics may survive an uncommitted build or selection.
                     try: kind=self._publication(path.name)[0]['kind']
                     except KeyError: kind='accepted'
-                    if kind=='accepted': self.discard(path.name)
+                    if kind in ('accepted', 'private_build'): self.discard(path.name)
         self.cleanup()
 
     def cleanup(self):

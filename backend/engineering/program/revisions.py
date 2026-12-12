@@ -13,6 +13,7 @@ from pydantic import (
     AwareDatetime, ConfigDict, Field, StringConstraints, field_validator, model_validator,
 )
 
+from engineering.contracts import PrivateBuildBundleIdentity
 from engineering.contracts import BundleIdentity, ContractModel
 from engineering.contracts import Sha256 as _Sha256
 
@@ -105,7 +106,7 @@ class ProgramRevision(ContractModel):
     draft_revision: Seq
     brief_id: Id32 | None = None
     job_id: Id32 | None = None
-    bundle: BundleIdentity | None = None
+    bundle: PrivateBuildBundleIdentity | BundleIdentity | None = None
     published_seq: Seq | None = None
     created_at: AwareDatetime
     updated_at: AwareDatetime
