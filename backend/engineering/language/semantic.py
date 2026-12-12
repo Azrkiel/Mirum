@@ -223,7 +223,7 @@ def _set(payload: dict, path: tuple[str, ...], value) -> None:
     node[path[-1]] = value
 
 
-def _resolve_schema(program: Program, guard: _Deadline) -> CapabilitySchema:
+def _resolve_schema(program: Program, guard: _Deadline, *, archived=False) -> CapabilitySchema:
     values = []
     for name in ('capability', 'capability_version'):
         a = program.get(name)
@@ -234,7 +234,7 @@ def _resolve_schema(program: Program, guard: _Deadline) -> CapabilitySchema:
     schema = CAPABILITY_SCHEMAS.get((capability, version))
     if schema is not None and schema.fields is _WIDE_BEAM_FIELDS:
         from engineering.program.wide_beam_bridge import STUDY_ENV, study_enabled
-        if not study_enabled():
+        if not archived and not study_enabled():
             raise _error('MEL-S011', f'the wide-beam stiffness case is a local study; set {STUDY_ENV}=1 to '
                          'enable it', program.get('capability').span, 'capability')
     if schema is not None and schema.fields is _REGEN_FIELDS and program.get('preset') is None:
@@ -356,7 +356,7 @@ def _issue_field(issue_field: str) -> str | None:
     return None
 
 
-def _compile_program(program: Program, data: bytes, source_id: str | None, guard: _Deadline) -> CompiledProgram:
+def _compile_program(program: Program, data: bytes, source_id: str | None, guard: _Deadline, *, archived=False) -> CompiledProgram:
     """Stages 2-4 for an already parsed program. ``data`` is the exact source bytes."""
     from engineering.briefs import BriefService, MemoryBriefRepository
     from engineering.program.beam_bridge import brief_content_from_program, program_from_brief_content
@@ -366,7 +366,7 @@ def _compile_program(program: Program, data: bytes, source_id: str | None, guard
     from pydantic import ValidationError
 
     guard.check(program.design_span, 'design')
-    schema = _resolve_schema(program, guard)
+    schema = _resolve_schema(program, guard, archived=archived)
     guard.check(program.design_span, 'design')
     payload = _normalize(program, schema, guard)
     backend = payload.pop('__backend')
@@ -556,7 +556,7 @@ def _check_deadline_arg(deadline_s) -> float:
 
 
 def compile_source(source: bytes | str, *, source_id: str | None = None, deadline_s: float = MAX_DEADLINE_S,
-                   clock=time.monotonic) -> CompiledProgram:
+                   clock=time.monotonic, _archived=False) -> CompiledProgram:
     """Compile MEL v0.1 source (bytes or str) to ProgramIR. Raises MelError with one diagnostic.
 
     ``source_id`` is a label recorded in provenance and spans, never opened as a path: relative
@@ -573,7 +573,7 @@ def compile_source(source: bytes | str, *, source_id: str | None = None, deadlin
     data = source.encode('utf-8') if isinstance(source, str) else bytes(source)
     program = parse(data)
     guard.check(program.design_span, 'design')  # security review LOW-1 (PR #138): parse counts too
-    return _compile_program(program, data, source_id, guard)
+    return _compile_program(program, data, source_id, guard, archived=_archived)
 
 
 def lower_program(program: Program, source: bytes, *, source_id: str | None = None):

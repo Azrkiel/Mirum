@@ -443,7 +443,7 @@ class DeliveredVerifier:
         step = blobs[_WIDE_BEAM_STEP]
         ctx.step_sha256 = hashlib.sha256(step).hexdigest()
         async with self._semaphore:
-            measured = await self._measure_wide_beam(step, case)
+            measured = await self._measure_wide_beam(step, case, timeout_s=self.timeout_s)
 
         versions = {v.name: v.version for v in lock.backend_lock.native_versions}
         if measured['native_versions'] != versions:
@@ -475,14 +475,15 @@ class DeliveredVerifier:
             check_plan_sha256=ctx.generator_plan_sha256, method_version=method_version(),
             native_versions=lock.backend_lock.native_versions, checks=checks, verdict=derive_verdict(checks))
 
-    async def _measure_wide_beam(self, step, case):
+    @staticmethod
+    async def _measure_wide_beam(step, case, *, timeout_s=MEASURE_TIMEOUT_S):
         from process_runner import ProcessRunner, _minimal_env
 
         # The worker receives the leased snapshot on stdin and runs only the registered geometry witness.
         worker = ('import sys; sys.path.insert(0, sys.argv[1]); '
                   'from engineering.program.delivered import _wide_beam_worker; _wide_beam_worker(sys.argv[2])')
         env = dict(_minimal_env(), OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1')
-        runner = ProcessRunner(timeout=self.timeout_s, output_limit=MAX_JSON_BYTES, memory_mb=1536)
+        runner = ProcessRunner(timeout=timeout_s, output_limit=MAX_JSON_BYTES, memory_mb=1536)
         try:
             result = await runner.run([sys.executable, '-B', '-c', worker, str(_PROGRAM_DIR.parents[1]),
                                        canonical_json(case)], input=step, env=env)

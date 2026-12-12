@@ -474,7 +474,10 @@ class RevisionService:
         try:
             await self.jobs.wait(job_id)
             await self._grade_wide_beam(revision_id)
-            if self.verifier is not None:
+            with self.store.transaction() as db:
+                record = self.revision_store.get(db, revision_id)
+                wide = record is not None and is_wide_beam(record[0])
+            if self.verifier is not None and not wide:
                 try:
                     await self._verify_if_accepted(revision_id)
                 except asyncio.CancelledError:
@@ -528,6 +531,11 @@ class RevisionService:
             return
         try:
             await attempts.execute(attempt.attempt_id, step, job_id=rev.job_id)
+            if self.verifier is not None:
+                try:
+                    await self._verify_if_accepted(revision_id)
+                except Exception as exc:
+                    self.last_settle_error = exc
         finally:
             native_slot.release(owner)
 
@@ -650,6 +658,7 @@ class RevisionService:
                 return None
         try:
             if service.archive.validate(attempt.archive) is None:
+                self.publisher.validate(attempt.job_id, run.bundle)
                 self._read_candidate_step(attempt.job_id, run.bundle)
                 return attempt
         except (ValueError, OSError, KeyError) as exc:
