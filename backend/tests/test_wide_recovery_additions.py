@@ -241,3 +241,29 @@ def test_restore_rejects_same_size_audit_damage(world, monkeypatch):
     assert w.head() == current.revision_id
     assert result.reasons == ('record_altered',)
     assert w.grader.calls == calls
+
+
+def test_package_damage_before_promotion(world, monkeypatch):
+    w = world()
+    rid = w.candidate(1)
+    w.grade(rid)
+    def damaged(*args):
+        raise ValueError('package digest mismatch')
+    monkeypatch.setattr(w.pub, 'validate', damaged)
+    assert w.svc.settle(rid).state != 'published'
+    assert w.head() is None
+
+
+def test_native_reread_is_reserved(world, monkeypatch):
+    from engineering.admission import native_slot
+    import asyncio
+    w = world()
+    rid = w.candidate(1)
+    seen = []
+    async def reread(revision_id):
+        seen.append(native_slot.owner is not None)
+    monkeypatch.setattr(w.svc, '_verify_if_accepted', reread)
+    monkeypatch.setattr(w.svc, 'verifier', object())
+    asyncio.run(w.svc._grade_wide_beam(rid))
+    assert seen == [True]
+    assert native_slot.owner is None

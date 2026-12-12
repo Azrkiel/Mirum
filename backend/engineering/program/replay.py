@@ -165,7 +165,7 @@ def replay(data):
         lock = load_execution_lock_json(outer['execution-lock.json'])
         if not isinstance(lock, LOCK_TYPES):
             raise ValueError('this replay version requires a native v0.2 or v0.3 execution lock')
-        compiled = compile_source(outer['program.mir'], source_id=ir.provenance.source_id)
+        compiled = compile_source(outer['program.mir'], source_id=ir.provenance.source_id, _archived=True)
         if (compiled.ir != ir or compiled.source_sha256 != status['source_sha256']
                 or semantic_sha256(ir) != status['semantic_sha256']
                 or execution_lock_v0_2_sha256(lock) != status['lock_sha256']
@@ -222,7 +222,30 @@ async def remeasure(data):
     lock = load_execution_lock_json(contents['execution-lock.json'])
     from engineering.language.semantic import compile_source
 
-    compiled = compile_source(contents['program.mir'], source_id=ir.provenance.source_id)
+    compiled = compile_source(contents['program.mir'], source_id=ir.provenance.source_id, _archived=True)
+    if ir.capability.id == 'wide_beam':
+        from engineering.capabilities import CAPABILITY
+        from .delivered import DeliveredVerifier, _number
+        from .wide_beam_bridge import _document
+
+        case, digest = _document()
+        from .planning import backend_lock, execution_lock_for
+        adapter = adapter_for_program(adapter_for, compiled)
+        probe = await adapter.probe()
+        if not probe.available or execution_lock_for(ir, backend_lock(adapter.describe(), probe)) != lock:
+            raise ValueError('archived geometry runtime unavailable')
+        delivery = _delivered_files(contents['delivery.zip'], ir)
+        spec = compiled.brief_content.specification
+        if digest != spec.case_sha256:
+            raise ValueError('archived case unavailable')
+        measured = await DeliveredVerifier._measure_wide_beam(delivery['model.step'], case)
+        geometry = measured['geometry']
+        limits = min(case['geometry']['dimension_tolerance_mm'], CAPABILITY.numerical.metric_absolute_error)
+        expected = spec.length_mm, spec.width_mm, spec.thickness_mm
+        if (not geometry or measured['native_versions'] != {v.name: v.version for v in lock.backend_lock.native_versions}
+                or any(abs(_number(a) - b) > limits for a, b in zip(geometry['dimensions_mm'], expected, strict=True))):
+            raise ValueError('replayed wide beam differs from the reviewed geometry or runtime')
+        return dict(evidence, native_reread='consistent', scope='geometry_only')
     planned = plan_program(compiled)
     if isinstance(planned, PlanRefusal):
         raise ValueError('archived plan is unavailable')

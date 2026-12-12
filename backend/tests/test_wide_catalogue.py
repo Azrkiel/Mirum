@@ -38,6 +38,10 @@ def test_no_generic_job_read_or_cancel(tmp_path,monkeypatch):
         route=f'{V1}/jobs/'+('a'*32)
         headers=http_headers('another-client')
         responses=[w.c.get(route,headers=headers), w.c.post(route+'/cancel',headers=headers)]
+        def absent(*args):
+            raise KeyError('absent')
+        monkeypatch.setattr(w.service.jobs, 'read', absent)
+        assert responses[0].json() == responses[1].json() == w.c.get(route, headers=headers).json()
         assert not calls
         assert [x.status_code for x in responses]==[404,404]
 
