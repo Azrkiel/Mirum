@@ -377,7 +377,7 @@ def job_snapshot(path):
         return {row['id']: dict(row) for row in db.execute('SELECT * FROM jobs')}
 
 
-def retention_only(before, after, published, started):
+def retention_only(before, after, published, observed_at):
     """An expired, nonpublished job may compact; all other bytes must survive."""
     if before.keys() != after.keys():
         return False
@@ -386,7 +386,7 @@ def retention_only(before, after, published, started):
         new = after[job]
         if old == new:
             continue
-        if job in published or old['expires'] >= started or old['reserved'] <= 0 or new['reserved'] != 0:
+        if job in published or old['expires'] > observed_at or old['reserved'] <= 0 or new['reserved'] != 0:
             return False
         if any(old[k] != new[k] for k in old.keys() - {'record','reserved'}):
             return False
@@ -481,9 +481,10 @@ def main(argv=None):
         changed = sorted(name for name in before.keys() | after.keys() if before.get(name) != after.get(name))
         record['tables_changed_during_run'] = changed
         new_jobs = job_snapshot(database)
+        record['jobs_observed_at'] = time.time()
         record['compacted_jobs'] = sorted(k for k in original_jobs if original_jobs[k] != new_jobs.get(k))
         check('copy.jobs_unchanged_or_exact_expired_tombstone', retention_only(original_jobs,new_jobs,
-              {v['job_id'] for v in prepared['published_step_copies'].values()}, record['started_at']),record['compacted_jobs'])
+              {v['job_id'] for v in prepared['published_step_copies'].values()}, record['jobs_observed_at']),record['compacted_jobs'])
         for protected in ('publications', 'wide_beam_attempts', 'wide_beam_attempt_journal', 'programs'):
             if protected in before:
                 check(f'copy.{protected}_unchanged_by_run', protected not in changed, changed)

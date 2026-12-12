@@ -17,6 +17,18 @@ import pytest
 HERE = Path(__file__).resolve().parent
 
 
+def test_retention_at_snapshot_boundary():
+    from wide_beam_acceptance import retention_only
+
+    kept = dict.fromkeys(('job_id', 'capability', 'brief_sha256', 'fixed_requirements_sha256',
+                          'lifecycle', 'outcome', 'created_at', 'updated_at'), 'fixture')
+    before = {'job': dict(expires=15, reserved=4, record=json.dumps(dict(kept, schema_version='engineering_run_v1')))}
+    after = {'job': dict(expires=15, reserved=0, record=json.dumps(dict(kept, schema_version='engineering_expired_run_v1', expired=True)))}
+    assert not retention_only(before, after, set(), 14)
+    assert retention_only(before, after, set(), 15)
+    assert not retention_only(before, after, {'job'}, 16)
+
+
 def test_historical_wide_beam_session_replays_in_browser(tmp_path):
     db, bundles = os.environ.get('MIRUM_WIDE_BEAM_SEED_DB'), os.environ.get('MIRUM_WIDE_BEAM_SEED_BUNDLES')
     if not db or not bundles:
