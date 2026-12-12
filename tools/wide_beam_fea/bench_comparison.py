@@ -20,9 +20,9 @@ def disposition(low, high, tolerance_mm):
     return 'inconclusive'
 
 
-def compare(predicted_mm, observed_mm, prediction_gradient, observation_gradient, covariance,
-            *, coverage_factor, mesh_mm, tolerance_mm):
-    if not all(map(isfinite, (predicted_mm, observed_mm, coverage_factor, mesh_mm))) or coverage_factor <= 0 or mesh_mm < 0:
+def discrepancy_interval(predicted, observed, prediction_gradient, observation_gradient, covariance,
+                         *, coverage_factor):
+    if not all(map(isfinite, (predicted, observed, coverage_factor))) or coverage_factor <= 0:
         raise ValueError('invalid comparison inputs')
     p, o, cov = (np.asarray(x, dtype=float) for x in (prediction_gradient, observation_gradient, covariance))
     if (p.ndim != 1 or not p.size or p.shape != o.shape or cov.shape != (p.size, p.size)
@@ -37,10 +37,27 @@ def compare(predicted_mm, observed_mm, prediction_gradient, observation_gradient
     correlation = cov / scale[:, None] / scale[None, :]
     if not np.isfinite(correlation).all() or np.linalg.eigvalsh(correlation).min() < -np.finfo(float).eps * p.size * 8:
         raise ValueError('covariance is not positive semidefinite')
-    gradient = p - o
-    standard = sqrt(float(gradient @ cov @ gradient))
-    discrepancy = predicted_mm - observed_mm
+    with np.errstate(over='ignore', invalid='ignore'):
+        gradient = p - o
+        variance = float(gradient @ cov @ gradient)
+    if not isfinite(variance) or variance < 0:
+        raise ValueError('invalid propagated variance')
+    standard = sqrt(variance)
+    discrepancy = predicted - observed
     radius = coverage_factor * standard
     interval = (discrepancy - radius, discrepancy + radius)
+    if not all(map(isfinite, interval)):
+        raise ValueError('nonfinite discrepancy interval')
+    return discrepancy, standard, interval
+
+
+def compare(predicted_mm, observed_mm, prediction_gradient, observation_gradient, covariance,
+            *, coverage_factor, mesh_mm, tolerance_mm):
+    if not isfinite(mesh_mm) or mesh_mm < 0:
+        raise ValueError('invalid numerical allowance')
+    discrepancy, standard, interval = discrepancy_interval(
+        predicted_mm, observed_mm, prediction_gradient, observation_gradient, covariance,
+        coverage_factor=coverage_factor,
+    )
     return dict(discrepancy_mm=discrepancy, standard_mm=standard, interval_mm=interval, mesh_mm=mesh_mm,
                 disposition=disposition(*interval, tolerance_mm))
