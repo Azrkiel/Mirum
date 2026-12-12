@@ -49,7 +49,12 @@ class TrayCase:
 
 @dataclass(frozen=True)
 class Check:
-    """A synthetic disposition with its value and margin when defined."""
+    """A synthetic disposition with its value and margin when defined.
+
+    ``contact_rule`` records how exact contact with the limit (margin == 0) was
+    decided: ``'inclusive'`` means contact passes; ``'exclusive'`` means it does
+    not. Tray limit checks are inclusive, unlike the beam rule.
+    """
 
     status: str
     value: float | None = None
@@ -58,6 +63,7 @@ class Check:
     reason: str | None = None
     fields: tuple[str, ...] = ()
     scope: str = 'scalar_control'
+    contact_rule: str | None = None
 
 
 @dataclass(frozen=True)
@@ -97,7 +103,7 @@ def _upper_limit(value: float, limit: float) -> Check:
     if not _finite(value):
         return Check('invalid', reason='nonfinite_result')
     margin = limit - abs(value)
-    return Check('pass' if margin >= 0 else 'fail', value, margin)
+    return Check('pass' if margin >= 0 else 'fail', value, margin, contact_rule='inclusive')
 
 
 def _nonnegative_gate(case: TrayCase, value_field: str, limit_field: str) -> Check:
@@ -179,7 +185,7 @@ def _clearance(case: TrayCase, fit: Check, energy: Check, transfer: Check,
     if issue:
         return coupling, replace(issue, value=gap)
     margin = gap - case.minimum_gap_mm
-    return coupling, Check('pass' if margin >= 0 else 'fail', gap, margin)
+    return coupling, Check('pass' if margin >= 0 else 'fail', gap, margin, contact_rule='inclusive')
 
 
 def screen_tray(case: TrayCase) -> TrayScreen:
