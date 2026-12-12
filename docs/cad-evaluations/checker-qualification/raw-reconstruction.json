@@ -1,0 +1,310 @@
+[
+  {
+    "attempt_id": "fec8dd2d4b33419d89414a2fb0f6a6f2",
+    "revision_id": "820ec22d51674185865836d8e8b68333",
+    "job_id": "accbf9444bd74900b4a4d3e307889564",
+    "expected_parent": null,
+    "state": "published",
+    "reason": null,
+    "verdict": "pass",
+    "grade_reason": null,
+    "selected_mm": 8.0,
+    "measured_mm": 8.0,
+    "thickness_difference_mm": 0.0,
+    "agreement_rule": "wide_beam_thickness_agreement_v1",
+    "agreement_tolerance_mm": 1e-06,
+    "step_sha256": "bd000c3a7bb6997373b1bb8205f24ee437fe693975cc27e85b6bfeb428c42faa",
+    "receipt_sha256": "a6a7e069928778cb8d5e535138e71cc49a11386358ee374f08d776d0fb5dbc6e",
+    "audited": true,
+    "archive_manifest_sha256": "53c5d1ce515583d18debe966de09a2bce80e4ab7a3e118c41dad6d702b887f7a",
+    "displacement_mm": 0.276495102187811,
+    "limit_mm": 0.5,
+    "signed_margin_mm": 0.22350489781218902,
+    "numerical_uncertainty_mm": 0.0013848138888888917,
+    "displacement_interval_mm": [
+      0.2751102882989221,
+      0.2778799160766999
+    ],
+    "attempt_elapsed_s": 386.8882887363434,
+    "raw_reconstruction": {
+      "script_sha256": "fecb736ab063824866e3fb6fa4735581a6e73576430dfb91bb9dcd6a4f76f1a6",
+      "manifest_ref": "53c5d1ce515583d18debe966de09a2bce80e4ab7a3e118c41dad6d702b887f7a",
+      "dat_headers": [
+        "displacements (vx,vy,vz) for set CLAMP and time  0.1000000E+01",
+        "forces (fx,fy,fz) for set CLAMP and time  0.1000000E+01",
+        "displacements (vx,vy,vz) for set TIP and time  0.1000000E+01"
+      ],
+      "control": "resumed8",
+      "scope": "archived reference extraction",
+      "hashes": {
+        "reference-2-mesh.inp": "2e81af60a79c1de1cf37a7131475bd75703d5ca90fb19c7bee9ba531707bd85b",
+        "reference-2.inp": "714539242a441172f48d3d6727e33affcfe7d3f0a95951fee0d944ffe489ee88",
+        "reference-2.dat": "fa84ee9ffef3e0e6be93b83297e0aa314de6ffb3ad69cd93c0386732bbdc1dcf",
+        "receipt.json": "617439b2915f02eff4042ef625e7379bce5c88502134710967dc0739f7ad1413"
+      },
+      "area_mm2": 160.0,
+      "tip_faces": 48,
+      "tip_nodes": 177,
+      "mean_mm": 0.27637670138888887,
+      "delta_mm": -1.1102230246251565e-16,
+      "applied_N_Nmm": [
+        0.0,
+        0.0,
+        49.99999999999999,
+        1.1857181902996672e-13,
+        -4999.999999999999,
+        0.0
+      ],
+      "clamp_N_Nmm": [
+        1.0565573300000006e-10,
+        1.81180178034e-10,
+        -49.999995399999996,
+        2.417623742849878e-10,
+        4999.99992,
+        1.2721792258333506e-08
+      ],
+      "receipt_vector_max_deltas": [
+        4.973799150320701e-14,
+        4.547473508864641e-12,
+        2.7000623958883807e-13,
+        4.711106780703177e-12
+      ],
+      "normalized_residuals": [
+        9.200000003388169e-08,
+        1.5999999980083073e-08
+      ],
+      "passed": true
+    }
+  },
+  {
+    "attempt_id": "841c8e234e534d4ca28cb953f4f86272",
+    "revision_id": "471ea054dace49e7a6de071ff22d49d2",
+    "job_id": "9cc5d3b010cf4c3e8605b436136b085d",
+    "expected_parent": "820ec22d51674185865836d8e8b68333",
+    "state": "withheld",
+    "reason": "wide_beam_fail",
+    "verdict": "fail",
+    "grade_reason": null,
+    "selected_mm": 6.0,
+    "measured_mm": 6.0,
+    "thickness_difference_mm": 0.0,
+    "agreement_rule": "wide_beam_thickness_agreement_v1",
+    "agreement_tolerance_mm": 1e-06,
+    "step_sha256": "b2966983dcdab9cffd174480765133b32fa0970fb03b7614e28ad5d8901fc333",
+    "receipt_sha256": "e168afe0717f17f28a69551e48745a98170387f5e591ab57ce27b10e6ae954e3",
+    "audited": true,
+    "archive_manifest_sha256": "a1f8e7ff540102a187caca70b8a0d7e0de92d7b0cbdad05b922557e10761341b",
+    "displacement_mm": 0.6533060496029603,
+    "limit_mm": 0.5,
+    "signed_margin_mm": -0.15330604960296035,
+    "numerical_uncertainty_mm": 0.0035115916666668134,
+    "displacement_interval_mm": [
+      0.6497944579362935,
+      0.6568176412696272
+    ],
+    "attempt_elapsed_s": 566.1050481796265,
+    "raw_reconstruction": {
+      "script_sha256": "fecb736ab063824866e3fb6fa4735581a6e73576430dfb91bb9dcd6a4f76f1a6",
+      "manifest_ref": "a1f8e7ff540102a187caca70b8a0d7e0de92d7b0cbdad05b922557e10761341b",
+      "dat_headers": [
+        "displacements (vx,vy,vz) for set CLAMP and time  0.1000000E+01",
+        "forces (fx,fy,fz) for set CLAMP and time  0.1000000E+01",
+        "displacements (vx,vy,vz) for set TIP and time  0.1000000E+01"
+      ],
+      "control": "edit-6",
+      "scope": "archived reference extraction",
+      "hashes": {
+        "reference-2-mesh.inp": "f810d079e079216607d909d16b9ecae3dbab56f674dc477fafeb57ff473d56c2",
+        "reference-2.inp": "38f926ecf74df9eb27752eadbfcf10f0ec133c94d24bc668a030c9243d634f1c",
+        "reference-2.dat": "2f3fc210c2f677025527273bc3bf6faadfd75295a60df2d66bb33c071fb309df",
+        "receipt.json": "235a4493195a84dcc880a37d3ca2f4a46aea3b573751808e2a6112a9b3c1f811"
+      },
+      "area_mm2": 120.0,
+      "tip_faces": 48,
+      "tip_nodes": 177,
+      "mean_mm": 0.6530821736111111,
+      "delta_mm": -1.1102230246251565e-16,
+      "applied_N_Nmm": [
+        0.0,
+        0.0,
+        50.0,
+        1.2789769243681803e-13,
+        -5000.0,
+        0.0
+      ],
+      "clamp_N_Nmm": [
+        1.6343529e-10,
+        3.708742195e-10,
+        -50.000007999999994,
+        -5.744797482808851e-10,
+        5000.000166,
+        2.397375375833366e-08
+      ],
+      "receipt_vector_max_deltas": [
+        4.973799150320701e-14,
+        4.547473508864641e-12,
+        3.6573214305699604e-13,
+        6.928950682174478e-12
+      ],
+      "normalized_residuals": [
+        1.600000000855794e-07,
+        3.320000030808095e-08
+      ],
+      "passed": true
+    }
+  },
+  {
+    "attempt_id": "7daae8dde71b44f4a90d862d9cd283c2",
+    "revision_id": "fb17a3a4184f455dbd6e49fb6ebc63fd",
+    "job_id": "9349db7bc73b432e9e5f57a7dbb93041",
+    "expected_parent": "820ec22d51674185865836d8e8b68333",
+    "state": "published",
+    "reason": null,
+    "verdict": "pass",
+    "grade_reason": null,
+    "selected_mm": 7.25,
+    "measured_mm": 7.25,
+    "thickness_difference_mm": 0.0,
+    "agreement_rule": "wide_beam_thickness_agreement_v1",
+    "agreement_tolerance_mm": 1e-06,
+    "step_sha256": "772c0ecb9a4801aac749a11041e60b88445429af5f2b41e5a4932f143703e0f8",
+    "receipt_sha256": "0c99099bfc8300753837e4cb02a2f1ebe58ec6dc2f153d695ae8cb9abf85f607",
+    "audited": true,
+    "archive_manifest_sha256": "1a8564d0753a5129083f9a7fb612d249c40c870c76d01916709efd4b22ba57ec",
+    "displacement_mm": 0.37104130244871136,
+    "limit_mm": 0.5,
+    "signed_margin_mm": 0.12895869755128864,
+    "numerical_uncertainty_mm": 0.0019031250000002276,
+    "displacement_interval_mm": [
+      0.36913817744871114,
+      0.3729444274487116
+    ],
+    "attempt_elapsed_s": 322.6021864414215,
+    "raw_reconstruction": {
+      "script_sha256": "fecb736ab063824866e3fb6fa4735581a6e73576430dfb91bb9dcd6a4f76f1a6",
+      "manifest_ref": "1a8564d0753a5129083f9a7fb612d249c40c870c76d01916709efd4b22ba57ec",
+      "dat_headers": [
+        "displacements (vx,vy,vz) for set CLAMP and time  0.1000000E+01",
+        "forces (fx,fy,fz) for set CLAMP and time  0.1000000E+01",
+        "displacements (vx,vy,vz) for set TIP and time  0.1000000E+01"
+      ],
+      "control": "edit-7.25",
+      "scope": "archived reference extraction",
+      "hashes": {
+        "reference-2-mesh.inp": "dcdee55186b08dff55e68ae9fc78db84e4a8bd35f6f336fa5cb25ff1cd9269d6",
+        "reference-2.inp": "7c3547bde053d760db097e7e63cb4dc2b6accc056ba0ac9f9993433d733ef6dc",
+        "reference-2.dat": "584be25ca16b925c447cd492b74740a6e6da64eb0a3d91ee00a38533599f38b3",
+        "receipt.json": "a0264fc33805ad52b26c5531ba5c5c87c5a795b36535c0e072755df10d61cac3"
+      },
+      "area_mm2": 145.0,
+      "tip_faces": 48,
+      "tip_nodes": 177,
+      "mean_mm": 0.37089396249999995,
+      "delta_mm": -1.1102230246251565e-16,
+      "applied_N_Nmm": [
+        0.0,
+        0.0,
+        50.0,
+        1.3444800828210646e-13,
+        -5000.0,
+        0.0
+      ],
+      "clamp_N_Nmm": [
+        8.208341799999997e-11,
+        1.427950589e-10,
+        -50.000000199999995,
+        4.4379788989606586e-10,
+        5000.00009125,
+        1.1276761975000151e-08
+      ],
+      "receipt_vector_max_deltas": [
+        4.973799150320701e-14,
+        4.547473508864641e-12,
+        1.4210854715202004e-13,
+        5.421443641514449e-12
+      ],
+      "normalized_residuals": [
+        4.000001261041462e-09,
+        1.8250000133288848e-08
+      ],
+      "passed": true
+    }
+  },
+  {
+    "attempt_id": "946ee33651e046e5b95a4cf92820a730",
+    "revision_id": "27873f731d9e472489082f6712bdda37",
+    "job_id": "c7be34c8e2984dc7bb24382ba16bc36a",
+    "expected_parent": "fb17a3a4184f455dbd6e49fb6ebc63fd",
+    "state": "withheld",
+    "reason": "wide_beam_inconclusive",
+    "verdict": "inconclusive",
+    "grade_reason": null,
+    "selected_mm": 6.56162,
+    "measured_mm": 6.56162,
+    "thickness_difference_mm": 0.0,
+    "agreement_rule": "wide_beam_thickness_agreement_v1",
+    "agreement_tolerance_mm": 1e-06,
+    "step_sha256": "992f3e3bd8d6f57db31f8d4fd7c3d96a719d46b709658f25ba2c3d3db6183351",
+    "receipt_sha256": "ae507fdffecb58ee4170183d77c2dd4e91b61b8287cd8bfd70113cdb1b6d40e8",
+    "audited": true,
+    "archive_manifest_sha256": "ecb2cf4e4dcddf7d64f6fd94a4cfa7cb3d9b2c299a715022a9f2065a180d22db",
+    "displacement_mm": 0.4999505380001198,
+    "limit_mm": 0.5,
+    "signed_margin_mm": 4.946199988020705e-05,
+    "numerical_uncertainty_mm": 0.0026282055555553185,
+    "displacement_interval_mm": [
+      0.4973223324445645,
+      0.5025787435556751
+    ],
+    "attempt_elapsed_s": 323.4364047050476,
+    "raw_reconstruction": {
+      "script_sha256": "fecb736ab063824866e3fb6fa4735581a6e73576430dfb91bb9dcd6a4f76f1a6",
+      "manifest_ref": "ecb2cf4e4dcddf7d64f6fd94a4cfa7cb3d9b2c299a715022a9f2065a180d22db",
+      "dat_headers": [
+        "displacements (vx,vy,vz) for set CLAMP and time  0.1000000E+01",
+        "forces (fx,fy,fz) for set CLAMP and time  0.1000000E+01",
+        "displacements (vx,vy,vz) for set TIP and time  0.1000000E+01"
+      ],
+      "control": "edit-6.56162",
+      "scope": "archived reference extraction",
+      "hashes": {
+        "reference-2-mesh.inp": "3b903b4c1fc7b8dd608196ef4f01ebdc14d7dec259f2ee8a70e31faef6c93183",
+        "reference-2.inp": "51a27c1f474e0b1298e21334010af8cd2a1b13802eb9f595c0fcbf3c89949603",
+        "reference-2.dat": "baccd99f3f19149197eca6cf203adf2a802eb9acf51f16911bc81aebb55a3780",
+        "receipt.json": "7fce83d7c0b39f683c2ac9c3282d29559774154e8890ff466533677c5d15eae7"
+      },
+      "area_mm2": 131.23239999999998,
+      "tip_faces": 48,
+      "tip_nodes": 177,
+      "mean_mm": 0.49976679444444444,
+      "delta_mm": 0.0,
+      "applied_N_Nmm": [
+        0.0,
+        0.0,
+        50.000000000000014,
+        1.3511414209688155e-13,
+        -5000.000000000001,
+        0.0
+      ],
+      "clamp_N_Nmm": [
+        2.0740010999999995e-10,
+        2.528719378e-10,
+        -50.000011799999996,
+        1.5242504202080344e-10,
+        4999.99992186903,
+        1.8469407391666915e-08
+      ],
+      "receipt_vector_max_deltas": [
+        4.263256414560601e-14,
+        4.547473508864641e-12,
+        2.342699617851394e-13,
+        6.223768710805228e-12
+      ],
+      "normalized_residuals": [
+        2.359999997221742e-07,
+        1.562619461772409e-08
+      ],
+      "passed": true
+    }
+  }
+]
