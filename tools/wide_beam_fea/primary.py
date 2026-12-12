@@ -38,13 +38,19 @@ def map_face(basis, geometry, role):
     return face, dofs, measured
 
 
+def mean_tip(weights, components, area):
+    return float(weights @ components / area)
+
+
 def solve(geometry, grid, path):
     lower, upper = np.asarray(geometry["bounds_mm"]).reshape(2, 3)
     axes = [np.linspace(lo, hi, count + 1) for lo, hi, count in zip(lower, upper, grid)]
     mesh = MeshHex.init_tensor(*axes)
     basis = Basis(mesh, ElementVector(ElementHex2()), intorder=5)
     require(basis.X.shape[1] == 27, "incorrect primary solid quadrature")
-    determinants = np.abs(basis.mapping.detDF(basis.X))
+    from .model import oriented_measures
+    signed = np.linalg.det(np.moveaxis(basis.mapping.DF(basis.X), (0, 1), (-2, -1)))
+    determinants = oriented_measures(signed, -1, 1., mesh.nelements)
     quality = mesh_measure(geometry, grid, determinants, mesh.nelements)
     faces = {role: map_face(basis, geometry, role) for role in REGIONS}
     _, fixed, clamp = faces["support"]
@@ -73,7 +79,7 @@ def solve(geometry, grid, path):
     residual = stiffness @ u - force
     free_residual = float(np.linalg.norm(residual[free]) / np.linalg.norm(force[free]))
     require(free_residual <= 1e-6, "primary free-DOF residual")
-    displacement = float(weights @ u / area)
+    displacement = mean_tip(weights, u, area)
     require(0 < displacement <= 0.02 * geometry["dimensions_mm"][0], "primary displacement outside model domain")
 
     components = np.stack(basis.split_indices(), axis=-1)

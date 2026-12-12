@@ -107,7 +107,9 @@ def generate_mesh(step, geometry, grid, path):
         require(list(types) == [HEX20], "Gmsh solid element type")
         gauss = np.polynomial.legendre.leggauss(3)[0]
         _, determinants, _ = mesh.getJacobians(HEX20, list(np.ravel(list(product(gauss, repeat=3)))), volume)
-        quality = mesh_measure(geometry, grid, determinants * 8, len(elements[0]))
+        from .model import oriented_measures
+        measures = oriented_measures(determinants, 1, 8., len(elements[0]))
+        quality = mesh_measure(geometry, grid, measures, len(elements[0]))
         tags, coordinates, _ = mesh.getNodes()
         xyz = dict(zip(tags.tolist(), coordinates.reshape(-1, 3)))
         faces = mesh.getElementFaceNodes(HEX20, 4, volume).reshape(-1, 8)
@@ -162,6 +164,10 @@ def read_dat(path):
     return blocks
 
 
+def mean_tip(weights, components, axis, area):
+    return sum(weight * components[node][axis] for node, weight in weights.items()) / area
+
+
 def solve(step, geometry, grid, path, *, tensile=False):
     mesh_path = path.with_name(f"{path.stem}-mesh.inp")
     xyz, mapped, quality = generate_mesh(step, geometry, grid, mesh_path)
@@ -194,7 +200,7 @@ def solve(step, geometry, grid, path, *, tensile=False):
     balances = equilibrium(geometry, np.asarray([xyz[node] for node in fixed]),
                            np.asarray([reactions[node] for node in fixed]), np.asarray([xyz[node] for node in weights]),
                            forces, axis=axis, reaction_tol=2e-5)
-    displacement = sum(weight * tip_u[node][axis] for node, weight in weights.items()) / area
+    displacement = mean_tip(weights, tip_u, axis, area)
     require(0 < displacement <= 0.02 * geometry["dimensions_mm"][0], "CalculiX displacement outside model domain")
     return {"artifact": artifact(path), "mesh_artifact": artifact(mesh_path), "nodal_output": artifact(dat),
             "solver_log": artifact(log), "mesh": quality, "node_count": len(xyz),
