@@ -107,7 +107,7 @@ class FixtureGrader:
                        'displacement_interval_mm': [d - u, d + u], 'reference_displacement_mm': ref,
                        'cross_solver_difference_mm': cross, 'last_primary_change_mm': p,
                        'last_reference_change_mm': r}
-        record = {'schema': 'mirum-cad-wide-beam-score/1', 'status': self.status or status,
+        record = {'schema': 'mirum-cad-wide-beam-score/2', 'status': self.status or status,
                   'binding': {'case_sha256': self.case, 'step_sha256': self.step_sha or sha(data)},
                   'geometry': {'dimensions_mm': [100.0, 20.0, h]}, 'measurement': measurement,
                   'fixture_nonce': 0 if self.fixed_nonce else next(self._nonce)}

@@ -459,7 +459,7 @@ class AttemptRefusal:
 
 
 def grade_from_receipt(receipt) -> Grade:
-    """Map a CLI receipt (mirum-cad-wide-beam-score/1) to a Grade. Unknown statuses are grader failures."""
+    """Map a CLI receipt (mirum-cad-wide-beam-score/2) to a Grade. Unknown statuses are grader failures."""
     if not isinstance(receipt, dict):
         return Grade.failure('receipt_invalid')
     status = receipt.get('status')
