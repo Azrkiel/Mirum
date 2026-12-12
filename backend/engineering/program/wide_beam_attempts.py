@@ -742,6 +742,17 @@ class WideBeamAttempts:
                 return earlier
         if self._active(db, rev.revision_id):
             return AttemptRefusal('attempt_active')
+        if isinstance(self.archive, DirectoryArchive):
+            # Admission is serialized by the store. Active, not-yet-sealed attempts
+            # each retain a full allocation, including their manifest, until settlement.
+            pending = db.execute(f'SELECT COUNT(*) FROM wide_beam_attempts WHERE state IN {_ACTIVE_SQL} '
+                                 "AND state != 'complete'").fetchone()[0]
+            try:
+                used = self.archive.used_bytes()
+            except OSError:
+                return AttemptRefusal('archive_unavailable')
+            if used + (pending + 1) * self.archive.reservation_bytes > self.archive.max_bytes:
+                return AttemptRefusal('archive_capacity')
         now = self.clock()
         attempt = Attempt(
             attempt_id=uuid.uuid4().hex, request_id=request_id, program_id=rev.program_id,
@@ -1154,7 +1165,12 @@ class DirectoryArchive:
     ``check`` is the cheap settlement-time presence check (manifest digest and file sizes); ``validate``
     re-hashes every file and runs outside transactions (recovery)."""
 
-    def __init__(self, root, *, max_bytes=DEFAULT_ARCHIVE_BYTES, max_files=256):
+    def __init__(self, root, *, max_bytes=DEFAULT_ARCHIVE_BYTES, max_files=256, reservation_bytes=None):
+        # Generic archives only check exhaustion. The native product sets a hard per-attempt cap.
+        if reservation_bytes is not None and (type(reservation_bytes) is not int or reservation_bytes <= 0):
+            raise ValueError('invalid archive reservation')
+        self.reservation_bytes = reservation_bytes or 1
+        self.attempt_limit = reservation_bytes or max_bytes
         self.root = Path(root)
         self.max_bytes, self.max_files = max_bytes, max_files
         self.cancel_check = lambda location: False
@@ -1176,7 +1192,7 @@ class DirectoryArchive:
             raise ValueError('archive_files')
         total = sum(p.stat().st_size for p in files)
         used = self.used_bytes()
-        if used + total > self.max_bytes:
+        if total > self.attempt_limit or used + total > self.max_bytes:
             raise ValueError('archive_capacity')
         self.root.mkdir(parents=True, exist_ok=True)
         target = self._dir(location)
@@ -1193,7 +1209,7 @@ class DirectoryArchive:
                         digest.update(chunk)
                         size += len(chunk)
                         copied += len(chunk)
-                        if used + copied > self.max_bytes:
+                        if copied > self.attempt_limit or used + copied > self.max_bytes:
                             raise ValueError('archive_capacity')
                         dst.write(chunk)
                     dst.flush()
@@ -1201,7 +1217,7 @@ class DirectoryArchive:
                 entries.append({'path': path.name, 'sha256': digest.hexdigest(), 'bytes': size})
             manifest = _canonical({'schema_version': ARCHIVE_VERSION, 'location': location,
                                    'files': entries}).encode()
-            if used + copied + len(manifest) > self.max_bytes:
+            if copied + len(manifest) > self.attempt_limit or used + copied + len(manifest) > self.max_bytes:
                 raise ValueError('archive_capacity')
             with (target / _MANIFEST).open('xb') as out:
                 out.write(manifest)

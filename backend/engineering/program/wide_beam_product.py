@@ -104,5 +104,6 @@ class ProductGrader:
 def open_attempts(store):
     from .wide_beam_attempts import WideBeamAttempts, DirectoryArchive
     root = Path(store.root)/'wide-beam-study'
-    return WideBeamAttempts(store, grader=ProductGrader(), archive=DirectoryArchive(root/'archive'),
+    return WideBeamAttempts(store, grader=ProductGrader(), archive=DirectoryArchive(
+                                root/'archive', reservation_bytes=32 * 1024 * 1024),
                             work_root=root/'work')
