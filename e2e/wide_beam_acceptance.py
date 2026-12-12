@@ -352,9 +352,20 @@ def receipt_mismatches(attempt, document, published_sha):
     if grade is None:
         problems.append('attempt_grade_missing')
     else:
+        from engineering.program.wide_beam_attempts import VERDICTS, thickness_agrees
+        # A sealed score may exist but was not adopted or audited after a depth mismatch.
+        refused = (published_sha is None and attempt.state == 'withheld'
+                   and attempt.reason == 'wide_beam_delivery_mismatch' and attempt.audit is None
+                   and grade.status == 'delivery_mismatch' and grade.measurement is None
+                   and grade.reason == 'graded_thickness_differs_from_selection'
+                   and archived.status in VERDICTS and archived.measured_mm is not None
+                   and not thickness_agrees(attempt.selected_mm, archived.measured_mm))
+        if not refused:
+            if grade.status != archived.status:
+                problems.append('status')
+            if grade.measurement != archived.measurement:
+                problems.append('measurement')
         for name, recorded, sealed in (('receipt_sha256', grade.receipt_sha256, digest),
-                                       ('status', grade.status, archived.status),
-                                       ('measurement', grade.measurement, archived.measurement),
                                        ('grade_step_sha256', grade.step_sha256, step),
                                        ('case_sha256', grade.case_sha256, archived.case_sha256),
                                        ('measured_mm', grade.measured_mm, archived.measured_mm)):
