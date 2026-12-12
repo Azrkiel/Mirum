@@ -31,7 +31,7 @@ def _bytes(root):
 
 
 def _process_samples(token):
-    for pid in _token_pids(token):
+    for pid in _token_pids(token) or ():
         root = Path('/proc') / str(pid)
         try:
             before = (root / 'stat').read_text().rsplit(')', 1)[1].split()
@@ -51,6 +51,7 @@ class _ProcessSample:
         self.cpu_ticks = {}
         self.peak_rss = 0
         self.process_count_after_cleanup = None
+        self.cleanup_unverifiable = False  # any reaped call whose lingering-process scan could not run
 
     def sample(self):
         if self.token is not None:
@@ -62,7 +63,12 @@ class _ProcessSample:
         self.token = token
         if event == 'reaped':
             # Worst case over every process call in the stage: a clean later call must not hide a survivor.
-            self.process_count_after_cleanup = max(len(_token_pids(token)), self.process_count_after_cleanup or 0)
+            # An unchecked call keeps the whole stage unverifiable (None), never a verified 0.
+            pids = _token_pids(token)
+            if pids is None:
+                self.cleanup_unverifiable = True
+            else:
+                self.process_count_after_cleanup = max(len(pids), self.process_count_after_cleanup or 0)
         else:
             self.sample()
 
@@ -72,7 +78,8 @@ class _ProcessSample:
             'worker_cpu_seconds_sampled': (
                 sum(self.cpu_ticks.values()) / os.sysconf('SC_CLK_TCK') if self.cpu_ticks else None),
             'peak_worker_rss_bytes_sampled': self.peak_rss if self.cpu_ticks else None,
-            'owned_processes_after_cleanup': self.process_count_after_cleanup,
+            'owned_processes_after_cleanup': (
+                None if self.cleanup_unverifiable else self.process_count_after_cleanup),
         }
 
 

@@ -49,33 +49,50 @@ def _observe(token, event):
             logging.getLogger(__name__).warning('process observation unavailable at %s', event)
 
 
+UNVERIFIABLE = 'unverifiable'
+
+
 def recover_process_owner(owner):
-    """Reap only descendants tagged by a former exclusive volume owner."""
+    """Reap only descendants tagged by a former exclusive volume owner.
+
+    Returns None after a scan that ran and found nothing left, or UNVERIFIABLE when /proc cannot be
+    listed, so an orphaned solver outside our sessions could not be looked for.
+    """
     needle = b'MIRUM_ENGINEERING_OWNER=' + owner.encode('ascii')
     for _ in range(_KILL_ROUNDS):
         pids = _tagged_pids(needle)
+        if pids is None:
+            logging.getLogger(__name__).warning('process owner recovery unverifiable: /proc is not listable')
+            return UNVERIFIABLE
         if not pids:
             return
         for pid in pids:
             ProcessRunner._kill_token_process(pid)
         time.sleep(_KILL_PAUSE)
-    if _tagged_pids(needle):
+    remaining = _tagged_pids(needle)
+    if remaining is None:
+        logging.getLogger(__name__).warning('process owner recovery unverifiable: /proc is not listable')
+        return UNVERIFIABLE
+    if remaining:
         raise RuntimeError('Former engineering volume owner still has live processes')
 
 _KILL_ROUNDS = 5      # bounded rescans for token-bearing processes after the first kill
 _KILL_PAUSE = 0.01    # seconds between rescans; yields to the event loop
 
 
-def _token_pids(token: str) -> list:
-    """Linux only: live pids whose initial environment still carries this call's token."""
+def _token_pids(token: str) -> 'list[int] | None':
+    """Linux only: live pids whose initial environment still carries this call's token.
+
+    None means the scan could not run (no /proc), which is not the same as "none found".
+    """
     return _tagged_pids(b"MIRUM_PROCESS_TOKEN=" + token.encode("ascii"))
 
 
-def _tagged_pids(needle: bytes) -> list[int]:
+def _tagged_pids(needle: bytes) -> 'list[int] | None':
     try:
         entries = list(pathlib.Path("/proc").iterdir())
     except OSError:
-        return []     # no /proc: only the owned process group can be reaped
+        return None   # no /proc: unverifiable; only the owned process group can be reaped
     own = os.getpid()
     found = []
     for entry in entries:
@@ -173,7 +190,7 @@ class ProcessRunner:
         for _ in range(_KILL_ROUNDS):
             pids = _token_pids(token)
             if not pids:
-                break
+                break  # none found, or no /proc (unverifiable; reported by the observer, not here)
             for pid in pids:
                 self._kill_token_process(pid)
             await asyncio.sleep(_KILL_PAUSE)
