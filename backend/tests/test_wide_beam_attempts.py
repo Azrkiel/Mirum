@@ -469,6 +469,33 @@ def test_submission_failure_releases_worker(world, monkeypatch):
     assert w.attempt(rid).state == 'interrupted'
 
 
+@pytest.mark.parametrize('name', ['MANIFEST.JSON', 'Manifest.json.', 'manifest.json '])
+def test_reserved_manifest_alias(tmp_path, name):
+    archive = wba.DirectoryArchive(tmp_path / 'archive')
+    source = tmp_path / 'input'
+    source.mkdir()
+    (source / name).write_bytes(b'payload')
+    with pytest.raises(ValueError, match='archive_files'):
+        archive.seal(hexid(5), source)
+    assert not archive.root.exists()
+
+
+def test_cancelled_queued_future_releases_registration(world, monkeypatch):
+    w = world()
+    rid = w.candidate(1, None, thickness='8')
+    aid = w.attempt(rid).attempt_id
+    async def run():
+        loop = asyncio.get_running_loop()
+        future = loop.create_future()
+        future.cancel()
+        monkeypatch.setattr(loop, 'run_in_executor', lambda *args: future)
+        with pytest.raises(asyncio.CancelledError):
+            await w.attempts.execute(aid, w.steps[hexid(0x1001)])
+    asyncio.run(run())
+    assert aid not in w.attempts._workers
+    assert w.attempt(rid).state == 'interrupted'
+
+
 def test_manifest_hidden_until_flush(tmp_path, monkeypatch):
     archive = wba.DirectoryArchive(tmp_path / 'archive')
     source = tmp_path / 'input'

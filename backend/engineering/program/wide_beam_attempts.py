@@ -947,7 +947,12 @@ class WideBeamAttempts:
                     await asyncio.shield(work)
                 except asyncio.CancelledError:
                     continue
-            work.result()
+            if work.cancelled():
+                # The shield prevents caller cancellation from cancelling this future.
+                # An executor shutdown can cancel queued work before its finally runs.
+                self._release_worker(attempt_id)
+            else:
+                work.result()
             raise
 
     def _execute(self, order: WorkOrder, step: bytes):
@@ -1240,7 +1245,8 @@ class DirectoryArchive:
     def seal(self, location, directory) -> ArchiveIdentity:
         source = Path(directory)
         files = sorted((p for p in source.iterdir() if p.is_file() and not p.is_symlink()), key=lambda p: p.name)
-        if not files or len(files) > self.max_files or any(p.name == _MANIFEST for p in files):
+        if not files or len(files) > self.max_files or any(
+                p.name.rstrip(' .').casefold() == _MANIFEST or ':' in p.name for p in files):
             raise ValueError('archive_files')
         total = sum(p.stat().st_size for p in files)
         used = self.used_bytes()
