@@ -650,6 +650,30 @@ class RevisionService:
             return None
         return preview, evidence_sha256(evidence)
 
+    def _file_versions(self, attempt):
+        # Single-owner local filesystem. Bind the outside-lock digest pass to
+        # the final transaction without hashing solver outputs under SQLite.
+        directories = [self.wide_beam.archive.root / attempt.archive.location]
+        directory = getattr(self.publisher, 'directory', None)
+        if directory is not None:
+            directories.append(directory(attempt.job_id))
+        stamps = []
+        for folder in directories:
+            if folder.is_symlink() or not folder.is_dir():
+                raise ValueError('missing evidence directory')
+            for path in sorted(folder.iterdir()):
+                if path.is_symlink() or not path.is_file():
+                    raise ValueError('invalid evidence member')
+                st = path.stat()
+                stamps.append((path, st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns))
+        return tuple(stamps)
+
+    def _unchanged(self, attempt, stamps):
+        try:
+            return self._file_versions(attempt) == stamps
+        except (ValueError, OSError):
+            return False
+
     def _validated_attempt(self, revision_id):
         # Hash after prospective publication copying, without holding the SQLite write lock.
         service = self.wide_beam
@@ -667,10 +691,11 @@ class RevisionService:
             if not run or not run.bundle:
                 return None
         try:
+            stamps = self._file_versions(attempt)
             if service.archive.validate(attempt.archive) is None:
                 self.publisher.validate(attempt.job_id, run.bundle)
                 self._read_candidate_step(attempt.job_id, run.bundle)
-                return attempt
+                return attempt, stamps
         except (ValueError, OSError, KeyError) as exc:
             self.last_settle_error = exc
         return None
@@ -685,11 +710,11 @@ class RevisionService:
             if wide and not cancel and self.wide_beam is not None:
                 got = self.wide_beam.latest(db, revision_id)
                 cancel = got is not None and (got[1] or got[0].state == 'cancelled')
-                if got and got[0].state == 'complete' and got[0].archive and got[0] != validated:
+                if got and got[0].state == 'complete' and got[0].archive and (not validated or got[0] != validated[0]):
                     validation_problem = validation_problem or 'wide_beam_archive_missing'
             if run and run.lifecycle not in TERMINAL and not (cancel and wide):
                 return rev
-            result = self._decide(db, rev, cancel, run, validation_problem, archived)
+            result = self._decide(db, rev, cancel, run, validation_problem, archived, validated)
             self._settle_attempt(db, result)
             if recovered:
                 self.revision_store.append_journal(db, result.program_id, result.revision_id,
@@ -697,7 +722,7 @@ class RevisionService:
             self._crash_point('before_settle_commit')
             return result
 
-    def _decide(self, db, rev, cancel, run, validation_problem, archived) -> ProgramRevision:
+    def _decide(self, db, rev, cancel, run, validation_problem, archived, validated) -> ProgramRevision:
         rs = self.revision_store
 
         def finish(state, event, reason):
@@ -733,6 +758,11 @@ class RevisionService:
                 if (preview != published_revision(rev, program['head_seq'] + 1, run.bundle, now)
                         or evidence_hash != detail['evidence_hash']):
                     return finish('failed', 'failed', 'archive_unavailable')
+            if is_wide_beam(rev):
+                if not validated or not self._unchanged(*validated):
+                    return finish('failed', 'failed', 'wide_beam_archive_missing')
+                if self._remaining_study_time(validated[0]) <= 0:
+                    return finish('failed', 'failed', 'wide_beam_deadline')
             promoted = rs.promote(db, rev, expected_head=rev.parent, bundle=run.bundle, now=now, detail=detail)
             if promoted is None:
                 return finish('conflict', 'conflict', 'stale_parent')
@@ -1028,15 +1058,17 @@ class RevisionService:
             if state is not None:
                 return RevisionRefusal((state,))
         try:
+            if is_wide_beam(target):
+                with self.store.transaction() as db:
+                    pinned = self.wide_beam.latest(db, target.evidence_revision_id)
+                if not pinned or not pinned[0].archive:
+                    return RevisionRefusal(('record_altered',))
+                stamps = self._file_versions(pinned[0])
             await asyncio.to_thread(self._validate_pinned, target.job_id, target.bundle)
         except Exception as exc:
             return RevisionRefusal((self._artifact_reason(exc),))
         self._crash_point('restore_after_validate')
         if is_wide_beam(target):
-            with self.store.transaction() as db:
-                pinned = self.wide_beam.latest(db, target.evidence_revision_id)
-            if not pinned or not pinned[0].archive:
-                return RevisionRefusal(('record_altered',))
             try:
                 if await asyncio.to_thread(self.wide_beam.archive.validate, pinned[0].archive) is not None:
                     return RevisionRefusal(('record_altered',))
@@ -1067,6 +1099,8 @@ class RevisionService:
                 lock_sha256=target.lock_sha256, lock=target.lock, draft_id=target.draft_id,
                 draft_revision=target.draft_revision, brief_id=target.brief_id, job_id=target.job_id,
                 bundle=target.bundle, published_seq=1, created_at=now, updated_at=now)
+            if is_wide_beam(target) and not self._unchanged(pinned[0], stamps):
+                return RevisionRefusal(('record_altered',))
             return rs.insert_restore(db, restored, expected_head=expected_head,
                                      detail={'derived_from': target.revision_id})
 
