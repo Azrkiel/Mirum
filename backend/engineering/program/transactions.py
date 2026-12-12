@@ -385,7 +385,13 @@ class RevisionService:
         try:
             if not wide:
                 return await self._admit_link_start(rev, brief_id, client, key=key)
-            refusal = await self._settings_gate(revision_id, attempt, client)
+            try:
+                refusal = await self._settings_gate(revision_id, attempt, client)
+            except asyncio.CancelledError:
+                # No job thread exists yet. Do not leave a durable reservation behind.
+                with self.store.transaction() as db:
+                    self.wide_beam.release_admission(db, revision_id)
+                raise
             if refusal is not None:
                 return refusal
             work = asyncio.create_task(self._admit_link_start(rev, brief_id, client, key=key))

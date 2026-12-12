@@ -405,6 +405,33 @@ def test_refused_admission_releases_the_attempt_and_a_retry_is_a_new_attempt(wor
     assert states == ['admitted', 'failed']
 
 
+def test_execute_never_enters_store_under_worker_lock(world, monkeypatch):
+    w = world()
+    rid = w.candidate(1, None, thickness='8')
+    attempt = w.attempt(rid)
+    original = w.host.transaction
+    def checked_transaction():
+        assert not w.attempts._worker_lock.locked(), 'worker lock held entering store'
+        return original()
+    monkeypatch.setattr(w.host, 'transaction', checked_transaction)
+    result = asyncio.run(w.attempts.execute(attempt.attempt_id, w.steps[hexid(0x1001)]))
+    assert result.state == 'complete'
+
+
+def test_cancelling_probe_task_releases_admission(world, monkeypatch):
+    w = world()
+    rev = w.stage(1)
+    w.select(rev.revision_id, '8')
+    brief, _ = configure_run(w, monkeypatch, rev)
+    async def probe():
+        raise asyncio.CancelledError
+    w.grader.probe_settings = probe
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(w.svc.run(rev.revision_id, brief, client=CLIENT))
+    assert w.attempt(rev.revision_id).state == 'failed'
+    assert w.attempt(rev.revision_id).job_id is None
+
+
 def test_second_executor_is_refused_and_one_grade_runs(world):
     w = world()
     rid = w.candidate(1, None, thickness='8')
@@ -829,6 +856,14 @@ def test_product_capacity_tracks_workers_until_release(world, tmp_path):
         w.attempts.release_admission(db, a.revision_id)
     assert w.admit(c).reason == 'archive_capacity'
     w.attempts._release_worker(first.attempt_id)
+    assert w.admit(c).state == 'admitted'
+    # A worker with a sealed archive must not consume both space and a new full reservation.
+    with w.host.transaction() as db:
+        w.attempts.release_admission(db, c.revision_id)
+        w.attempts.release_admission(db, b.revision_id)
+    (source / 'sealed-input.step').write_bytes(b'small')
+    archive.seal(first.attempt_id, source)
+    w.attempts._workers.add(first.attempt_id)
     assert w.admit(c).state == 'admitted'
 
 
