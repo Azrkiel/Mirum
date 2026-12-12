@@ -108,7 +108,7 @@ def generate_mesh(step, geometry, grid, path):
         gauss = np.polynomial.legendre.leggauss(3)[0]
         _, determinants, _ = mesh.getJacobians(HEX20, list(np.ravel(list(product(gauss, repeat=3)))), volume)
         from .model import oriented_measures
-        measures = oriented_measures(determinants, 1, 8., len(elements[0]))
+        measures = oriented_measures(determinants, 1, 8., len(elements[0]), geometry["volume_mm3"] / len(elements[0]))
         quality = mesh_measure(geometry, grid, measures, len(elements[0]))
         tags, coordinates, _ = mesh.getNodes()
         xyz = dict(zip(tags.tolist(), coordinates.reshape(-1, 3)))
