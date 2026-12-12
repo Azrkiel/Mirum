@@ -18,6 +18,10 @@ class ProductGrader:
     def case_sha256(self):
         return native.case_sha256(native.load_reviewed_case())
 
+    async def probe_settings(self):
+        """Effective solver settings versus the reviewed case, before any native job is admitted."""
+        return await native.probe_wide_beam_settings(native.load_reviewed_case())
+
     def score(self, order, step, out):
         async def work():
             loop = asyncio.get_running_loop()
