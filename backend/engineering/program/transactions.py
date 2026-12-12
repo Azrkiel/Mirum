@@ -385,7 +385,7 @@ class RevisionService:
         try:
             if not wide:
                 return await self._admit_link_start(rev, brief_id, client, key=key)
-            refusal = await self._settings_gate(revision_id)
+            refusal = await self._settings_gate(revision_id, attempt, client)
             if refusal is not None:
                 return refusal
             work = asyncio.create_task(self._admit_link_start(rev, brief_id, client, key=key))
@@ -401,7 +401,7 @@ class RevisionService:
                 if self._admitting[revision_id] <= 0:
                     del self._admitting[revision_id]
 
-    async def _settings_gate(self, revision_id):
+    async def _settings_gate(self, revision_id, attempt, client):
         """Refuse before native job admission when the consumed solver settings disagree with the reviewed case.
 
         Graders without a settings probe (synthetic test graders) are not gated here; their grade path is not
@@ -415,7 +415,21 @@ class RevisionService:
         except Exception as exc:  # the settings stage could not establish agreement
             result, outcome, reason = {}, 'grader_failure', f'settings_probe: {type(exc).__name__}'
         if outcome == 'ok':
-            return None
+            check = result.get('settings_check')
+            if result.get('reviewed_case_sha256') != attempt.case_sha256:
+                outcome, reason = 'case_mismatch', 'reviewed_case_sha256'
+            elif not isinstance(check, dict) or check.get('passed') is not True or check.get('mismatches') != []:
+                outcome, reason = 'settings_mismatch', 'settings_check'
+            else:
+                with self.store.transaction() as db:
+                    stop, _ = self._gate(db, revision_id, client)
+                    current = self.wide_beam.latest(db, revision_id)
+                    if stop is not None:
+                        return stop
+                    if (current is None or current[1] or current[0].attempt_id != attempt.attempt_id
+                            or current[0].state != 'admitted'):
+                        return AttemptRefusal('attempt_unavailable')
+                return None
         outcome = outcome if isinstance(outcome, str) and outcome else 'grader_failure'
         detail = {'outcome': outcome, 'reason': reason, 'reviewed_case_sha256': result.get('reviewed_case_sha256'),
                   'settings_check': result.get('settings_check')}

@@ -765,6 +765,43 @@ def test_settings_mismatch_is_recorded_before_native_job_admission(world, monkey
     assert settings['detail']['settings_check']['mismatches'] == [mismatch]
 
 
+@pytest.mark.parametrize('problem', ['case_mismatch', 'settings_mismatch', 'unavailable'])
+def test_product_preflight_binds_selection_and_recovers_before_dispatch(world, monkeypatch, problem):
+    from engineering.program import wide_beam_product as product
+    w = world()
+    rev = w.stage(1)
+    w.select(rev.revision_id, '8')
+    brief, _ = configure_run(w, monkeypatch, rev)
+    w.attempts.grader = product.ProductGrader()
+    ids = []
+
+    async def probe():
+        ids.append(w.attempts.attempts_for(rev.revision_id)[-1].attempt_id)
+        bad = problem if len(ids) == 1 else None
+        return {'outcome': 'unavailable' if bad == 'unavailable' else 'ok',
+                'reviewed_case_sha256': 'd' * 64 if bad == 'case_mismatch' else CASE,
+                'settings_check': {'passed': bad != 'settings_mismatch', 'mismatches': []}}
+
+    class ReachedAdmission(Exception):
+        pass
+
+    def admit(*args, **kwargs):
+        raise ReachedAdmission
+
+    w.attempts.grader.probe_settings = probe
+    w.svc.jobs.admit = admit
+    refused = asyncio.run(w.svc.run(rev.revision_id, brief, client=CLIENT))
+    assert refused.reason == problem
+    assert w.attempt(rev.revision_id).job_id is None and w.head() is None
+    if problem == 'unavailable':
+        with pytest.raises(ReachedAdmission):
+            asyncio.run(w.svc.run(rev.revision_id, brief, client=CLIENT))
+        assert len(set(ids)) == 2
+    else:
+        assert asyncio.run(w.svc.run(rev.revision_id, brief, client=CLIENT)).reason == problem
+        assert len(ids) == 1
+
+
 def test_duplicate_run_and_cancel_during_job_admission(world, monkeypatch):
     w = world()
     rev = w.stage(1)
