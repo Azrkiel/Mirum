@@ -582,10 +582,10 @@ class WideBeamGeometryCheck(ContractModel):
         return self
 
 
-def wide_beam_geometry_limits(candidate: WideBeamCandidate) -> tuple[ComparisonLimit, ...]:
+def wide_beam_geometry_limits(candidate: WideBeamCandidate, *, context=None) -> tuple[ComparisonLimit, ...]:
     case, case_sha256 = wide_beam_bridge._document()
     spec = candidate.content.specification
-    if case_sha256 != spec.case_sha256:
+    if case_sha256 != spec.case_sha256 and not wide_beam_bridge.stored_case_matches(spec.case_sha256, context):
         raise ValueError('Wide-beam geometry policy differs from the reviewed case')
     geometry = case['geometry']
     return (
@@ -608,7 +608,7 @@ class AttemptRecord(ContractModel):
     failures: tuple[Text, ...] = ()
 
     @model_validator(mode='after')
-    def consistent_evidence(self):
+    def consistent_evidence(self, info):
         if isinstance(self.candidate, WideBeamCandidate):
             if (self.ordinal != 0 or self.outcome != Outcome.GEOMETRY_BUILT or self.failures
                     or len(self.checks) != 1 or not isinstance(self.checks[0], WideBeamGeometryCheck)):
@@ -617,7 +617,7 @@ class AttemptRecord(ContractModel):
             measured = {m.name: m.value for m in check.measurements}
             if (check.brief_sha256 != self.candidate.brief_sha256
                     or check.candidate_sha256 != self.candidate.candidate_sha256
-                    or check.limits != wide_beam_geometry_limits(self.candidate)
+                    or check.limits != wide_beam_geometry_limits(self.candidate, context=info.context)
                     or any((not limit.value - limit.tolerance <= measured[limit.name] <= limit.value + limit.tolerance
                             if limit.comparison == 'eq' else not 0 <= measured[limit.name] <= limit.value)
                            for limit in check.limits)):

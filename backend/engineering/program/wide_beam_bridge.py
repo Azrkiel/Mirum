@@ -149,6 +149,19 @@ def _document():
     return case, hashlib.sha256(text.encode()).hexdigest()
 
 
+def stored_case_matches(digest, context) -> bool:
+    """Read-only /1 compatibility: reconstruct the exact prior document, not a relaxed case."""
+    if (not isinstance(context, dict) or context.get('stored_job') is not True
+            or digest != '8f18af1208e73733b9c3aaf07d4b3ed83d9c959f47e368f32d935b13684e0820'):
+        return False
+    case, current = _document()
+    if current != 'cf3a0dcf5f15e32f9b1e155c68ba41f8e1f76b2f8680e90582e7b1e399ea1806':
+        return False
+    old = dict(case, receipt_schema='mirum-cad-wide-beam-score/1')
+    text = json.dumps(old, sort_keys=True, separators=(',', ':'), allow_nan=False)
+    return hashlib.sha256(text.encode()).hexdigest() == digest
+
+
 def _fixed(case) -> tuple[dict, tuple[float, float]]:
     geometry, material, load = case['geometry'], case['material'], case['load']
     fx, fy, fz = load['resultant_n']
@@ -277,10 +290,13 @@ class WideBeamBriefContent(IRModel):
     required_checks: Annotated[tuple[Literal['wide_beam_tip_deflection'], ...], Field(min_length=1, max_length=1)]
 
     @model_validator(mode='after')
-    def _registered_case(self):
+    def _registered_case(self, info):
         if self.capability != capability_reference():
             raise ValueError('capability or policy version differs from the registered wide-beam case')
-        refusal = _check(self.specification.model_dump())
+        spec = self.specification.model_dump()
+        if stored_case_matches(spec['case_sha256'], info.context):
+            spec['case_sha256'] = _document()[1]
+        refusal = _check(spec)
         if refusal is not None:
             raise ValueError(refusal.message)
         return self

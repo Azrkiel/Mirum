@@ -10,6 +10,24 @@ def source(stock='7.25,8', choice='8'):
     return SOURCE.read_text().replace('thickness = 8 mm;', f'thickness = {choice} mm;\n  stock_mm = "{stock}";\n  objective = "{OBJECTIVE}";').encode()
 
 
+def test_historical_case_is_read_only(monkeypatch):
+    monkeypatch.setenv('MIRUM_WIDE_BEAM_STUDY', '1')
+    current = wb.content_from_program(compile_source(SOURCE.read_bytes()).ir)
+    record = current.model_dump()
+    record['specification']['case_sha256'] = '8f18af1208e73733b9c3aaf07d4b3ed83d9c959f47e368f32d935b13684e0820'
+    parse = wb.WideBeamBriefContent.model_validate
+    with pytest.raises(ValueError):
+        parse(record)
+    context = {'stored_job': True}
+    archived = parse(record, context=context)
+    assert archived.brief_sha256 == 'ff8cf176ab04315518a071552f74622934f13bfebda0432a9a405a44c27d9a62'
+    with pytest.raises(ValueError):
+        parse(record)
+    record['specification']['length_mm'] = 99.0
+    with pytest.raises(ValueError):
+        parse(record, context=context)
+
+
 def test_authorization_is_reviewed_not_a_change_in_physics(monkeypatch):
     monkeypatch.setenv('MIRUM_WIDE_BEAM_STUDY','1')
     def brief(data):return wb.content_from_program(compile_source(data).ir)

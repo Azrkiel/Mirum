@@ -41,7 +41,7 @@ def compact_run(record):
 def parse_run(value):
     import json
     model=ExpiredRun if json.loads(value)['schema_version']=='engineering_expired_run_v1' else EngineeringRun
-    return model.model_validate_json(value)
+    return model.model_validate_json(value, context={'stored_job': True})
 
 
 def changed(run, **updates):
