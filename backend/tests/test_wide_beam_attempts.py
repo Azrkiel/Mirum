@@ -432,6 +432,87 @@ def test_cancelling_probe_task_releases_admission(world, monkeypatch):
     assert w.attempt(rev.revision_id).job_id is None
 
 
+def test_claim_commit_failure_releases_registration(world, monkeypatch):
+    w = world()
+    rid = w.candidate(1, None, thickness='8')
+    aid = w.attempt(rid).attempt_id
+    original = w.host.transaction
+    @contextmanager
+    def broken():
+        with original() as db:
+            db.execute('SAVEPOINT injected')
+            yield db
+            db.execute('ROLLBACK TO injected')
+            db.execute('RELEASE injected')
+            raise sqlite3.OperationalError('injected commit failure')
+    with monkeypatch.context() as m:
+        m.setattr(w.host, 'transaction', broken)
+        with pytest.raises(sqlite3.OperationalError, match='injected commit'):
+            asyncio.run(w.attempts.execute(aid, w.steps[hexid(0x1001)]))
+    assert aid not in w.attempts._workers
+    assert w.attempt(rid).state == 'admitted'
+    assert asyncio.run(w.attempts.execute(aid, w.steps[hexid(0x1001)])).state == 'complete'
+
+
+def test_submission_failure_releases_worker(world, monkeypatch):
+    w = world()
+    rid = w.candidate(1, None, thickness='8')
+    aid = w.attempt(rid).attempt_id
+    async def run():
+        def reject(*args):
+            raise RuntimeError('executor stopped')
+        monkeypatch.setattr(asyncio.get_running_loop(), 'run_in_executor', reject)
+        with pytest.raises(RuntimeError, match='executor stopped'):
+            await w.attempts.execute(aid, w.steps[hexid(0x1001)])
+    asyncio.run(run())
+    assert aid not in w.attempts._workers
+    assert w.attempt(rid).state == 'interrupted'
+
+
+def test_manifest_hidden_until_flush(tmp_path, monkeypatch):
+    archive = wba.DirectoryArchive(tmp_path / 'archive')
+    source = tmp_path / 'input'
+    source.mkdir()
+    (source / 'sample').write_bytes(b'abc')
+    aid = hexid(5)
+    manifest = archive.root / aid / 'manifest.json'
+    sync = wba.os.fsync
+    def check(fd):
+        assert not manifest.exists()
+        sync(fd)
+    monkeypatch.setattr(wba.os, 'fsync', check)
+    assert archive.validate(archive.seal(aid, source)) is None
+
+
+def test_double_task_cancel_preserves_native_admission(world, monkeypatch):
+    w = world()
+    rev = w.stage(1)
+    w.select(rev.revision_id, '8')
+    brief, job = configure_run(w, monkeypatch, rev)
+    entered, unblock = threading.Event(), threading.Event()
+    original = w.svc.jobs.admit
+    def block(*args, **kwargs):
+        result = original(*args, **kwargs)
+        entered.set()
+        assert unblock.wait(10)
+        return result
+    w.svc.jobs.admit = block
+    async def run():
+        task = asyncio.create_task(w.svc.run(rev.revision_id, brief, client=CLIENT))
+        try:
+            assert await asyncio.to_thread(entered.wait, 10)
+            for _ in range(2):
+                task.cancel()
+                await asyncio.sleep(0)
+        finally:
+            unblock.set()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    asyncio.run(run())
+    with w.host.transaction() as db:
+        assert w.attempts.revisions.get(db, rev.revision_id)[0].job_id == job
+
+
 def test_second_executor_is_refused_and_one_grade_runs(world):
     w = world()
     rid = w.candidate(1, None, thickness='8')

@@ -399,7 +399,12 @@ class RevisionService:
                 return await asyncio.shield(work)
             except asyncio.CancelledError:
                 # The admission thread may already own a native slot; finish linking or release it.
-                await work
+                while not work.done():
+                    try:
+                        await asyncio.shield(work)
+                    except asyncio.CancelledError:
+                        continue
+                work.result()
                 raise
         finally:
             with self._admit_lock:
