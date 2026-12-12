@@ -37,6 +37,23 @@ async def test_default_env_drops_secrets(monkeypatch):
     assert len(child["MIRUM_PROCESS_TOKEN"]) == 32
 
 
+@pytest.mark.parametrize('failed_phase', ['spawned', 'cleanup', 'reaped'])
+async def test_observation_failure_never_changes_child_result(failed_phase):
+    from backend.process_runner import process_observer
+    seen = []
+    def observer(token, phase):
+        seen.append(phase)
+        if phase == failed_phase:
+            raise OSError('unavailable process telemetry')
+    ctx = process_observer.set(observer)
+    try:
+        child = await run()
+        assert len(child['MIRUM_PROCESS_TOKEN']) == 32
+        assert seen == ['spawned', 'cleanup', 'reaped']
+    finally:
+        process_observer.reset(ctx)
+
+
 async def test_explicit_env_is_honoured():
     child = await run(env={"PATH": os.environ.get("PATH", ""), "CUSTOM_FLAG": "1"})
     assert child["CUSTOM_FLAG"] == "1"

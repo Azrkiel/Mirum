@@ -874,30 +874,42 @@ class WideBeamAttempts:
             raise
 
     def _execute(self, order: WorkOrder, step: bytes):
+        # Attempt-local resource stages (no-ops unless RevisionService installed an AttemptResources).
+        try:
+            from .wide_beam_resources import stage
+        except ImportError:  # instrumentation must never block release of the worker
+            from contextlib import nullcontext
+
+            def stage(_name, *, worker=False):
+                return nullcontext()
         scratch = None
         try:
-            grade, scratch = self._score(order, step)
+            with stage('score', worker=True):
+                grade, scratch = self._score(order, step)
             recorded = self.record_grade(order, grade)
             if isinstance(recorded, AttemptRefusal):
                 return recorded
             audit = None
             if recorded.grade.status in VERDICTS and scratch is not None:
-                audit = self._audit(scratch)
+                with stage('audit', worker=True):
+                    audit = self._audit(scratch)
             with self._worker_lock:
                 stopped = order.attempt_id in self._stopping
             if stopped:
                 return self.record_completion(order, audit, None)
             archive = None
             if scratch is not None and self.archive is not None and (scratch / 'score').is_dir():
-                archive = self._seal(order, scratch / 'score')
+                with stage('archive'):
+                    archive = self._seal(order, scratch / 'score')
             result = self.record_completion(order, audit, archive)
             if isinstance(result, AttemptRefusal) and archive is not None:
                 self.archive.discard(archive.location)
             return result
         finally:
-            self._release_worker(order.attempt_id)
-            if scratch is not None:
-                shutil.rmtree(scratch.parent, ignore_errors=True)
+            with stage('cleanup'):
+                self._release_worker(order.attempt_id)
+                if scratch is not None:
+                    shutil.rmtree(scratch.parent, ignore_errors=True)
 
     def _score(self, order: WorkOrder, step: bytes):
         if self.grader is None or self.work_root is None:
@@ -1076,6 +1088,12 @@ class WideBeamAttempts:
                 if got is not None and got[0] == attempt and not got[1]:
                     self._finalize(db, attempt, 'failed', 'archive_invalid')
         self._discard_orphans()
+        if self.work_root is not None and self.work_root.is_dir():
+            # The controller has reaped the old volume owner's processes before
+            # this service starts. Work directories are never recovery input.
+            for entry in self.work_root.iterdir():
+                if _is_hex(entry.name, 32) and entry.is_dir() and not entry.is_symlink():
+                    shutil.rmtree(entry)
 
     def _discard_orphans(self) -> None:
         """Remove sealed archives that no attempt record references (sealed, then interrupted)."""
@@ -1141,13 +1159,15 @@ class DirectoryArchive:
         if not files or len(files) > self.max_files or any(p.name == _MANIFEST for p in files):
             raise ValueError('archive_files')
         total = sum(p.stat().st_size for p in files)
-        if self.used_bytes() + total > self.max_bytes:
+        used = self.used_bytes()
+        if used + total > self.max_bytes:
             raise ValueError('archive_capacity')
         self.root.mkdir(parents=True, exist_ok=True)
         target = self._dir(location)
         target.mkdir(exist_ok=False)
         try:
             entries = []
+            copied = 0
             for path in files:
                 digest, size = hashlib.sha256(), 0
                 with path.open('rb') as src, (target / path.name).open('xb') as dst:
@@ -1156,12 +1176,17 @@ class DirectoryArchive:
                             raise InterruptedError('archive cancelled')
                         digest.update(chunk)
                         size += len(chunk)
+                        copied += len(chunk)
+                        if used + copied > self.max_bytes:
+                            raise ValueError('archive_capacity')
                         dst.write(chunk)
                     dst.flush()
                     os.fsync(dst.fileno())
                 entries.append({'path': path.name, 'sha256': digest.hexdigest(), 'bytes': size})
             manifest = _canonical({'schema_version': ARCHIVE_VERSION, 'location': location,
                                    'files': entries}).encode()
+            if used + copied + len(manifest) > self.max_bytes:
+                raise ValueError('archive_capacity')
             with (target / _MANIFEST).open('xb') as out:
                 out.write(manifest)
                 out.flush()
