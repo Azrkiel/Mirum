@@ -802,6 +802,21 @@ def test_product_preflight_binds_selection_and_recovers_before_dispatch(world, m
         assert len(ids) == 1
 
 
+def test_full_archive_refuses_before_dispatch_and_retains_prior_evidence(world, monkeypatch):
+    w = world()
+    assert w.land(1, None, '8').state == 'published'
+    old = w.attempt(hexid(1)).archive
+    w.archive.max_bytes = w.archive.used_bytes()
+    rev = w.stage(2, hexid(1))
+    w.select(rev.revision_id, '7.25')
+    brief, _ = configure_run(w, monkeypatch, rev)
+    w.svc.jobs.admit = lambda *a, **kw: pytest.fail('admitted with full archive')
+    result = asyncio.run(w.svc.run(rev.revision_id, brief, client=CLIENT))
+    assert result.reason == 'archive_capacity'
+    assert not w.attempts.attempts_for(rev.revision_id)
+    assert w.archive.validate(old) is None and w.head() == hexid(1)
+
+
 def test_duplicate_run_and_cancel_during_job_admission(world, monkeypatch):
     w = world()
     rev = w.stage(1)
