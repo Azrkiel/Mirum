@@ -43,6 +43,8 @@ import tempfile
 import time
 from typing import Any, Mapping
 
+from ._wide_beam_worker import consumed_summary
+
 __all__ = [
     'ADAPTER_VERSION', 'AGREEMENT_TOLERANCE_MM', 'CASE_PATH', 'DIMENSION_AGREEMENT', 'OUTCOMES', 'OUTCOME_SCHEMA',
     'PROFILE', 'ResourceProfile', 'VERDICTS', 'WideBeamOutcome', 'WideBeamRequestError', 'case_sha256',
@@ -76,8 +78,11 @@ _EXPECTED_LOAD = 'uniform traction on full +X face'
 _EXPECTED_SUPPORT = 'zero XYZ displacement on full -X face'
 _READOUTS = {'area_weighted_mean_tip_uz': 'area-weighted mean +Z displacement over the tip'}
 _MATERIAL_MODEL = 'synthetic_homogeneous_linear_elastic'
-_CONTACT_COMPARATOR = {'inconclusive': {'below': 'pass', 'lower_contact': 'inconclusive',
-                                        'upper_contact': 'inconclusive', 'above': 'fail'}}
+# Contact counts as inconclusive on both sides: only a value strictly below limit - allowance passes and only one
+# strictly above limit + allowance fails. Probed at each contact value and its adjacent representable doubles.
+_CONTACT_COMPARATOR = {'inconclusive': {'below_lower': 'pass', 'lower_contact': 'inconclusive',
+                                        'above_lower': 'inconclusive', 'below_upper': 'inconclusive',
+                                        'upper_contact': 'inconclusive', 'above_upper': 'fail'}}
 
 
 @dataclass(frozen=True)
@@ -234,11 +239,26 @@ def _reviewed(case) -> dict:
     return values
 
 
+def _same_number(reviewed, actual) -> bool:
+    """Exact numeric identity (no tolerance, booleans and non-finite values refused)."""
+    return _number(reviewed) and _number(actual) and reviewed == actual
+
+
+def _same_vector(reviewed, actual) -> bool:
+    reviewed, actual = _floats(reviewed), _floats(actual)
+    return reviewed is not None and actual is not None and len(reviewed) == len(actual) and reviewed == actual
+
+
 def compare_settings(reviewed_case: Mapping, reviewed_case_sha256: str, effective: Mapping) -> dict:
     """Field-by-field comparison of the reviewed case with the worker-reported effective settings.
 
-    Returns {'passed', 'fields', 'mismatches'}; each row is {'field', 'reviewed', 'effective', 'unit', 'agrees'}.
-    Raises KeyError/TypeError when `effective` is not a worker settings report."""
+    Returns {'passed', 'fields', 'mismatches'}; each row is {'field', 'reviewed', 'effective', 'unit', 'agrees'}
+    (the comparator row also carries the exact probed 'points_mm' and 'points_hex'). Consumed solver values are
+    reported per path ('primary.*', 'reference.*', 'equilibrium.*', 'calibration.*', 'decision.*') and compared
+    exactly; the descriptive settings bound into receipts are compared as 'receipt_settings.*'. The historical
+    top-level summary keys must equal their derivation from the paths ('effective.consumed_summary').
+    Raises KeyError/TypeError/IndexError when `effective` is not a worker settings report (for example the
+    pre-path report shape, which carried no per-path consumed values)."""
     case = reviewed_case
     rows = []
 
@@ -247,6 +267,7 @@ def compare_settings(reviewed_case: Mapping, reviewed_case_sha256: str, effectiv
                      'agrees': bool(reviewed == actual if agrees is None else agrees)})
 
     grader, probe = effective['grader_case'], effective['probe']
+    paths, recorded = effective['paths'], effective['receipt_settings']
     geometry, material, support = case['geometry'], case['material'], case['support']
     load, measurement = case['load'], case['measurement']
     row('case_sha256', reviewed_case_sha256, grader['case_sha256'])
@@ -254,9 +275,40 @@ def compare_settings(reviewed_case: Mapping, reviewed_case_sha256: str, effectiv
         row(key, case.get(key), grader.get(key))
     row('units', _EXPECTED_UNITS, effective['units'])
     resultant = _floats(load.get('resultant_n'))
-    row('load.resultant_n', resultant, _floats(effective['load_resultant_n']), 'N')
     magnitude = math.hypot(*resultant) if resultant and len(resultant) == 3 else None
-    row('load.magnitude_n', magnitude, effective['force_n'], 'N')
+    modulus, poisson = material.get('youngs_modulus_mpa'), material.get('poisson_ratio')
+    limit = measurement.get('limit_mm')
+
+    def vector(name, actual):
+        row(name, resultant, actual, 'N', _same_vector(resultant, actual))
+
+    def scalar(name, reviewed, actual, unit):
+        row(name, reviewed, actual, unit, _same_number(reviewed, actual))
+
+    # Values consumed by each numerical path, read from the module that uses them. Exact comparison: the reviewed
+    # number must be the number the path computes with.
+    for name in ('primary', 'reference'):
+        consumed = paths[name]
+        vector(f'{name}.load.resultant_n', consumed['load_resultant_n'])
+        scalar(f'{name}.material.youngs_modulus_mpa', modulus, consumed['modulus_mpa'], 'MPa')
+        scalar(f'{name}.material.poisson_ratio', poisson, consumed['poisson_ratio'], '1')
+    vector('equilibrium.load.resultant_n', paths['equilibrium']['load_resultant_n'])
+    scalar('calibration.load.magnitude_n', magnitude, paths['calibration']['force_n'], 'N')
+    scalar('calibration.material.youngs_modulus_mpa', modulus, paths['calibration']['modulus_mpa'], 'MPa')
+    scalar('decision.measurement.limit_mm', limit, paths['decision']['limit_mm'], 'mm')
+    bound = paths['decision']['verdict_bound']
+    row('decision.verdict_binding', True, bound, None, bound is True)
+    # The historical top-level keys (modulus_mpa, poisson_ratio, force_n, load_resultant_n, limit_mm,
+    # settings_limit_mm) are kept for readers of older records. They must be derived from the per-path values
+    # above, with None where paths disagree, never copied from a settings document. Here 'reviewed' is the
+    # derivation recomputed by the adapter, not a value from the reviewed case.
+    derived = consumed_summary(paths, recorded)
+    row('effective.consumed_summary', derived, {key: effective.get(key) for key in derived})
+    # The settings document bound into every receipt must describe the consumed values.
+    vector('receipt_settings.load.resultant_n', recorded['load_resultant_n'])
+    scalar('receipt_settings.material.youngs_modulus_mpa', modulus, recorded['modulus_mpa'], 'MPa')
+    scalar('receipt_settings.material.poisson_ratio', poisson, recorded['poisson_ratio'], '1')
+    scalar('receipt_settings.measurement.limit_mm', limit, recorded['limit_mm'], 'mm')
     uniform = (load.get('distribution') == 'full_face_uniform_traction'
                and _floats(load.get('tip_centroid_couple_n_mm')) == [0.0, 0.0, 0.0]
                and _floats(load.get('normal')) == [1.0, 0.0, 0.0] and load.get('x_mm') == geometry.get('length_mm'))
@@ -265,23 +317,28 @@ def compare_settings(reviewed_case: Mapping, reviewed_case_sha256: str, effectiv
     clamped = (sorted(support.get('constraints') or []) == ['ux', 'uy', 'uz'] and support.get('coverage') == 'full_face'
                and _floats(support.get('normal')) == [-1.0, 0.0, 0.0] and support.get('x_mm') == 0)
     row('support', _EXPECTED_SUPPORT if clamped else f"unsupported: {support.get('coverage')}", effective['support'])
+    # The solver code has no material-model identifier to report; this is the adapter's supported model, labelled
+    # as such so it is not read as a worker-reported effective value.
     row('material.model', material.get('model'), _MATERIAL_MODEL)
-    row('material.youngs_modulus_mpa', material.get('youngs_modulus_mpa'), effective['modulus_mpa'], 'MPa')
-    row('material.poisson_ratio', material.get('poisson_ratio'), effective['poisson_ratio'], '1')
+    rows[-1]['source'] = 'adapter_supported_model'
     row('measurement.quantity', _READOUTS.get(measurement.get('quantity'), f"unsupported: {measurement.get('quantity')}"),
         effective['readout'])
-    row('measurement.limit_mm', measurement.get('limit_mm'), effective['limit_mm'], 'mm')
-    row('measurement.limit_mm (solver settings)', measurement.get('limit_mm'), effective['settings_limit_mm'], 'mm')
-    row('geometry.dimension_tolerance_mm', geometry.get('dimension_tolerance_mm'), effective['geometry_tolerance_mm'],
-        'mm')
+    scalar('geometry.dimension_tolerance_mm', geometry.get('dimension_tolerance_mm'),
+           effective['geometry_tolerance_mm'], 'mm')
     if 'error' in probe:
         row('measurement.comparator', 'probe completed', probe['error'])
     else:
-        row('measurement.comparator', _CONTACT_COMPARATOR.get(measurement.get('contact'),
-                                                               f"unsupported: {measurement.get('contact')}"),
-            probe['comparator'])
-        row('measurement.minimum_allowance_mm', measurement.get('minimum_allowance_mm'), probe['allowance_mm'], 'mm')
-        row('measurement.limit_mm (comparator)', measurement.get('limit_mm'), probe['limit_mm'], 'mm')
+        # Exact values probed (limit -/+ floor and their adjacent doubles) travel with the verdicts, so a
+        # disagreement can be read without rounding hiding which side of a boundary was exercised.
+        rows.append({'field': 'measurement.comparator',
+                     'reviewed': _CONTACT_COMPARATOR.get(measurement.get('contact'),
+                                                         f"unsupported: {measurement.get('contact')}"),
+                     'effective': probe['comparator'], 'unit': None,
+                     'agrees': _CONTACT_COMPARATOR.get(measurement.get('contact')) == probe['comparator'],
+                     'points_mm': probe.get('points_mm'), 'points_hex': probe.get('points_hex')})
+        scalar('measurement.minimum_allowance_mm', measurement.get('minimum_allowance_mm'), probe['allowance_mm'],
+               'mm')
+        scalar('measurement.limit_mm (comparator)', limit, probe['limit_mm'], 'mm')
         try:
             depth = probe['depth_mm']
             expected = magnitude * geometry['length_mm'] ** 3 / (
@@ -538,8 +595,8 @@ async def _settings(ctx: _Context, case: Mapping, case_digest: str, reviewed: di
     effective = response.get('effective')
     try:
         check = compare_settings(case, case_digest, effective)
-    except (KeyError, TypeError, AttributeError) as exc:
-        raise _Stop('evidence_invalid', f'settings_output_shape: {exc}') from None
+    except (KeyError, TypeError, AttributeError, IndexError) as exc:
+        raise _Stop('evidence_invalid', f'settings_output_shape: {type(exc).__name__}: {exc}') from None
     state.update(effective_settings=effective, settings_check=check)
     if not check['passed']:
         raise _Stop('settings_mismatch', 'effective_settings_disagree_with_reviewed_case: '
