@@ -89,6 +89,7 @@ class RevisionService:
         self._admitting: Counter = Counter()
         self._admit_lock = threading.Lock()
         self.last_settle_error: BaseException | None = None
+        self.last_resource_error: BaseException | None = None  # wide-beam resource report only
         self.recover()
 
     # ------------------------------------------------------------------ seams
@@ -519,12 +520,34 @@ class RevisionService:
                 return
             attempt = got[0]
             bundle = run.bundle
+        # Attempt-local resource report (H3 section 12). Instrumentation never decides or blocks the grade.
+        from .wide_beam_resources import AttemptResources, current_resources, stage
         try:
-            step = await asyncio.to_thread(self._read_candidate_step, rev.job_id, bundle)
+            resources = AttemptResources(attempt.attempt_id, revision_id,
+                                         min(420.0, getattr(self.jobs, 'seconds', 420.0)),
+                                         attempts.work_root, attempts.archive)
+        except Exception as exc:
+            self.last_resource_error, resources = exc, None
+        resource_token = current_resources.set(resources)
+        facts = {'native_slot_busy': False, 'outcome': 'not_started'}
+        try:
+            await self._grade_wide_beam_admitted(rev, attempt, bundle, facts, stage)
+        finally:
+            current_resources.reset(resource_token)
+            if resources is not None:
+                self._finish_resources(resources, rev, attempt, bundle, facts)
+
+    async def _grade_wide_beam_admitted(self, rev, attempt, bundle, facts, stage) -> None:
+        attempts = self.wide_beam
+        revision_id = rev.revision_id
+        try:
+            with stage('read_step'):
+                step = await asyncio.to_thread(self._read_candidate_step, rev.job_id, bundle)
         except (KeyError, ValueError, OSError) as exc:
             self.last_settle_error = exc
             with self.store.transaction() as db:
                 attempts.release_admission(db, revision_id, reason='step_unavailable')
+            facts['outcome'] = 'step_unavailable'
             return
         from ..admission import native_slot, AdmissionBusy
         owner = object()
@@ -533,21 +556,65 @@ class RevisionService:
         except AdmissionBusy:
             with self.store.transaction() as db:
                 attempts.release_admission(db, revision_id, reason='native_capacity_busy')
+            facts.update(native_slot_busy=True, outcome='native_capacity_busy')
             return
+        # Scoring, raw audit and delivered reread run after the build task, so
+        # inherit its durable volume owner explicitly for startup reaping.
+        from process_runner import process_owner
+        token = process_owner.set(getattr(self.jobs, 'process_owner', None))
         try:
             remaining = self._remaining_study_time(attempt)
             if remaining <= 0:
+                facts['outcome'] = 'deadline_before_grade'
                 return
-            await asyncio.wait_for(attempts.execute(attempt.attempt_id, step, job_id=rev.job_id), remaining)
+            facts['outcome'] = 'grading'
+            with stage('grade'):
+                await asyncio.wait_for(attempts.execute(attempt.attempt_id, step, job_id=rev.job_id), remaining)
+            facts['outcome'] = 'graded'
             if self.verifier is not None:
                 try:
-                    await asyncio.wait_for(self._verify_if_accepted(revision_id), self._remaining_study_time(attempt))
+                    with stage('reread', worker=True):
+                        await asyncio.wait_for(self._verify_if_accepted(revision_id),
+                                               self._remaining_study_time(attempt))
                 except Exception as exc:
                     self.last_settle_error = exc
         except asyncio.TimeoutError as exc:
+            facts['outcome'] = 'deadline'
             self.last_settle_error = exc
+        except asyncio.CancelledError:
+            facts['outcome'] = 'cancelled'
+            raise
         finally:
+            process_owner.reset(token)
             native_slot.release(owner)
+
+    def _finish_resources(self, resources, rev, attempt, bundle, facts) -> None:
+        """Log one resource report per admitted attempt. Instrumentation never changes the outcome."""
+        report = {'state': None, 'reason': None, 'job_id': rev.job_id, 'grade_outcome': facts.get('outcome'),
+                  'native_slot_busy': facts.get('native_slot_busy', False),
+                  'bundle_bytes': getattr(bundle, 'stored_bytes', None), 'archive_bytes': None,
+                  'job_reserved_bytes': None}
+        try:
+            with self.store.transaction() as db:
+                got = self.wide_beam.latest(db, rev.revision_id)
+                try:
+                    row = db.execute('SELECT reserved FROM jobs WHERE id=?', (rev.job_id,)).fetchone()
+                except Exception:  # host stores without a reservation column
+                    row = None
+            latest = None if got is None or got[0].attempt_id != attempt.attempt_id else got[0]
+            if latest is not None:
+                report.update(state=latest.state, reason=latest.reason,
+                              archive_bytes=None if latest.archive is None else latest.archive.bytes)
+            if row is not None:
+                report['job_reserved_bytes'] = row[0]
+            report['admission_age_seconds'] = self.clock() - attempt.created_at
+        except Exception as exc:  # never mask the grading outcome
+            self.last_resource_error = exc
+            report['reason'] = 'resource_report_incomplete'
+        try:
+            resources.finish(**report)
+        except Exception as exc:
+            self.last_resource_error = exc
 
     def _read_candidate_step(self, job_id, bundle):
         identity = bundle_step(bundle)

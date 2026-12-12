@@ -8,6 +8,8 @@ import pathlib
 import secrets
 import signal
 import sys
+import time
+import logging
 from contextvars import ContextVar
 
 # Children get only these variables when no explicit env is passed. Anything
@@ -34,19 +36,31 @@ def _minimal_env() -> dict:
 
 
 process_owner = ContextVar('mirum_process_owner', default=None)
+process_observer = ContextVar('mirum_process_observer', default=None)
+
+
+def _observe(token, event):
+    observer = process_observer.get()
+    if observer is not None:
+        try:
+            observer(token, event)
+        except Exception:
+            # Metrics are optional. Never bypass process cleanup, leak tokens, or mask the real outcome.
+            logging.getLogger(__name__).warning('process observation unavailable at %s', event)
 
 
 def recover_process_owner(owner):
     """Reap only descendants tagged by a former exclusive volume owner."""
     needle = b'MIRUM_ENGINEERING_OWNER=' + owner.encode('ascii')
-    for entry in pathlib.Path('/proc').iterdir():
-        if not entry.name.isdecimal() or int(entry.name) == os.getpid():
-            continue
-        try:
-            if needle in (entry / 'environ').read_bytes().split(b'\0'):
-                ProcessRunner._kill_token_process(int(entry.name))
-        except (OSError, ProcessLookupError):
-            continue
+    for _ in range(_KILL_ROUNDS):
+        pids = _tagged_pids(needle)
+        if not pids:
+            return
+        for pid in pids:
+            ProcessRunner._kill_token_process(pid)
+        time.sleep(_KILL_PAUSE)
+    if _tagged_pids(needle):
+        raise RuntimeError('Former engineering volume owner still has live processes')
 
 _KILL_ROUNDS = 5      # bounded rescans for token-bearing processes after the first kill
 _KILL_PAUSE = 0.01    # seconds between rescans; yields to the event loop
@@ -54,7 +68,10 @@ _KILL_PAUSE = 0.01    # seconds between rescans; yields to the event loop
 
 def _token_pids(token: str) -> list:
     """Linux only: live pids whose initial environment still carries this call's token."""
-    needle = b"MIRUM_PROCESS_TOKEN=" + token.encode("ascii")
+    return _tagged_pids(b"MIRUM_PROCESS_TOKEN=" + token.encode("ascii"))
+
+
+def _tagged_pids(needle: bytes) -> list[int]:
     try:
         entries = list(pathlib.Path("/proc").iterdir())
     except OSError:
@@ -149,6 +166,7 @@ class ProcessRunner:
 
     async def _reap(self, process, token, communication=None):
         """Kill this call's processes, bound the pipe drain, then reap the direct child."""
+        _observe(token, 'cleanup')
         if process.returncode is None:
             # Unreaped, so its pid cannot be reused and killpg cannot hit another job.
             self._kill_group(process)
@@ -168,6 +186,7 @@ class ProcessRunner:
             await asyncio.wait_for(process.wait(), self.drain_timeout)
         except asyncio.TimeoutError:
             pass
+        _observe(token, 'reaped')
 
     async def run(self, command, *, input=b"", cwd=None, env=None):
         if self._closed:
@@ -200,6 +219,7 @@ class ProcessRunner:
                         await self._reap(started, token)
                     await self._finish(asyncio.create_task(abort_spawn()))
                     raise
+                _observe(token, 'spawned')
                 overflow = asyncio.Event()
                 buffers = [bytearray(), bytearray()]
                 retained = 0

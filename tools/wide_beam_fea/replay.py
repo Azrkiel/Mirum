@@ -17,8 +17,14 @@ from .model import (FORCE, GEOMETRY_TOL, MODULUS, PRIMARY_GRIDS, REFERENCE_GRIDS
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 PROTOCOL = ROOT / "docs/cad-evaluations/wide-beam-qualification.md"
+# Prospective signed-mapping and nonuniform-readout checks. Their protocol is part of the locked source identity.
+AFFINE_PROTOCOL = HERE / "qualified-affine-checks.md"
 MAX_BYTES = 8 * 1024 * 1024
-SCHEMA = "mirum-local-wide-beam-fea-pilot/1"
+# A changed locked source is a new identity. Schema /1 receipts are only audited by historical_replay against
+# the original archived source in the original qualified image; they are never relabelled as /2.
+SCHEMA = "mirum-local-wide-beam-fea-pilot/2"
+SOLVER_VERSION = "mirum-wide-beam-fea-solver/2-signed-affine-mapping-nonuniform-readout"
+HISTORICAL_SCHEMAS = ("mirum-local-wide-beam-fea-pilot/1",)
 VERSIONS = {"cadquery": "2.6.1", "cadquery-ocp": "7.8.1.1.post1", "numpy": "2.2.6",
             "scipy": "1.15.3", "scikit-fem": "11.0.0"}
 DEBIAN = {"python3-gmsh": "4.8.4+ds2-3", "libgmsh4.8": "4.8.4+ds2-3",
@@ -35,7 +41,7 @@ class EvidenceError(ValueError):
 def source_hashes():
     sources = [HERE / name for name in ("Dockerfile", "debian-additions.lock", "model.py", "primary.py",
                                          "reference.py", "replay.py")]
-    sources.extend([PROTOCOL, ROOT / "backend/cad_evaluations/stiffness_geometry.py",
+    sources.extend([PROTOCOL, AFFINE_PROTOCOL, ROOT / "backend/cad_evaluations/stiffness_geometry.py",
                     ROOT / "backend/verification/solid_set.py"])
     return {path.relative_to(ROOT).as_posix(): file_sha256(path) for path in sources}
 
@@ -117,7 +123,8 @@ def calibration(step, data, out, geometry):
 
 def run(step, out, patch_step=None):
     out.mkdir()
-    record = {"schema": SCHEMA, "binding": {"sources_sha256": source_hashes(), "settings": SETTINGS}}
+    record = {"schema": SCHEMA, "binding": {"solver_version": SOLVER_VERSION, "sources_sha256": source_hashes(),
+                                            "settings": SETTINGS}}
     try:
         with step.open("rb") as source:
             data = source.read(MAX_BYTES + 1)
@@ -149,6 +156,8 @@ def solve_candidate(step, out, patch_step, record):
     try:
         from . import primary, reference
 
+        # Also reaches receipts assembled by callers that merge this worker binding.
+        record["binding"]["solver_version"] = SOLVER_VERSION
         record["binding"]["runtime"] = runtime()
         candidate_sha = record["binding"]["step_sha256"]
         record["primary"] = []
@@ -176,7 +185,11 @@ def verify(step, receipt, *, artifacts=None):
     claimed_digest = record.pop("receipt_sha256", None)
     if claimed_digest != document_sha256(record):
         raise EvidenceError("receipt_digest")
-    if (record.get("schema") != SCHEMA or binding.get("sources_sha256") != source_hashes()
+    if record.get("schema") in HISTORICAL_SCHEMAS:
+        # Not stale and not acceptable here: audit with tools.wide_beam_fea.historical_replay.
+        raise EvidenceError("historical_schema")
+    if (record.get("schema") != SCHEMA or binding.get("solver_version") != SOLVER_VERSION
+            or binding.get("sources_sha256") != source_hashes()
             or document_sha256(binding.get("settings")) != document_sha256(SETTINGS)):
         raise EvidenceError("stale_protocol_or_solver")
     if record["status"] not in ("pass", "fail", "inconclusive"):
