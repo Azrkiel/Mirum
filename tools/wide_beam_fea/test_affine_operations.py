@@ -1,38 +1,89 @@
-"""Prospective tests of the production affine and averaging operations."""
+"""Prospective tests of production Jacobian gates and area-weighted readout."""
+
 import numpy as np
 import pytest
-from tools.wide_beam_fea import model, primary, reference
-from tools.wide_beam_fea.test_signed_reference_cells import primary as pdet, reference as rdet
 
-@pytest.mark.parametrize('samples,orientation,factor', [(pdet,-1,1.), (rdet,1,8.)])
-@pytest.mark.parametrize('kind', ['canonical','collapsed','folded','reversed'])
-def test_mapping(samples, orientation, factor, kind):
-    d = samples('offset_fold' if kind == 'folded' else kind)
-    if kind=='canonical':
-        assert np.allclose(model.oriented_measures(d,orientation,factor,1,1.), 1., rtol=1e-10)
-    else:
-        with pytest.raises(model.NumericalError, match={'reversed':'orientation','collapsed':'degenerate','folded':'folded'}[kind]):
-            model.oriented_measures(d,orientation,factor,1,1.)
+from tools.wide_beam_fea import model
 
 
-@pytest.mark.parametrize('values,reason', [(np.r_[np.ones(26),np.nan], 'samples'), (np.ones(26),'samples'), (np.r_[np.ones(26),0.], 'degenerate'), (np.r_[np.ones(26),-1e-15], 'degenerate')])
-def test_bad_input(values,reason):
-    with pytest.raises(model.NumericalError,match=reason):
-        model.oriented_measures(values,1,1.,1,1.)
+@pytest.mark.parametrize("values,count", [
+    (np.r_[np.ones(26), np.nan], 1), (np.r_[np.ones(26), np.inf], 1),
+    (np.ones(26), 1), (["invalid"] * 27, 1), (np.ones(27, dtype=complex), 1),
+    ([[1.], [1., 2.]], 1), (np.ones((27, 2)), 2),
+])
+def test_malformed_samples(values, count):
+    with pytest.raises(model.NumericalError, match="invalid Jacobian samples"):
+        model.oriented_measures(values, 1, 1., count, 1.)
+
+
+def test_empty_mesh():
+    with pytest.raises(model.NumericalError, match="element count"):
+        model.oriented_measures([], 1, 1., 0, 1.)
+
+
+@pytest.mark.parametrize("scale,volume", [(1., 1.), (8., 2.), (1., 4.)])
+def test_degeneracy_threshold(scale, volume):
+    tolerance = 1e-12 * volume / scale
+    outside = np.nextafter(tolerance, np.inf)
+    values = np.full(27, volume / scale)
+    for sample, error in [(0., "degenerate"), (-tolerance / 2, "degenerate"),
+                          (-tolerance, "degenerate"), (tolerance, "degenerate"),
+                          (-outside, "folded")]:
+        values[0] = sample
+        with pytest.raises(model.NumericalError, match=error):
+            model.oriented_measures(values, 1, scale, 1, volume)
+    values[0] = outside
+    np.testing.assert_array_equal(model.oriented_measures(values, 1, scale, 1, volume),
+                                  values * scale)
+
+
+def test_tip_weight_cleanup(monkeypatch):
+    from tools.wide_beam_fea import primary
+
+    area = 8.
+    dofs = [1, 3]
+    leakage = area * model.MEASURE_TOL / 4
+    raw = np.array([leakage, 3., -leakage, 5.])
+    monkeypatch.setattr(primary, "asm", lambda form, face: raw.copy())
+    weights, fraction = primary.tip_weights(None, dofs, len(raw), area)
+    assert fraction == 2 * leakage / area
+    np.testing.assert_array_equal(weights, [0., 3., 0., 5.])
+
+    raw[[0, 2]] *= 4
+    with pytest.raises(model.NumericalError, match="load outside tip DOFs"):
+        primary.tip_weights(None, dofs, len(raw), area)
 
 
 def test_nonuniform_readout(tmp_path):
     from cad_evaluations import wide_beam
-    from skfem import Basis, ElementVector, ElementHex2, MeshHex, asm
-    step=wide_beam.PATCH_STEP
-    geometry=model.geometry_from_step(step)
-    grid=model.REFERENCE_GRIDS[1]; lower,upper=np.asarray(geometry["bounds_mm"]).reshape(2,3)
-    assert lower[2] == 0
-    h=upper[2]-lower[2]; area=geometry["boundaries"]["load"]["area_mm2"]
-    mesh=MeshHex.init_tensor(*(np.linspace(lo, hi, n+1) for lo,hi,n in zip(lower,upper,grid)));basis=Basis(mesh,ElementVector(ElementHex2()),intorder=5)
-    face,dofs,_=primary.map_face(basis,geometry,'load'); w,_=primary.tip_weights(face,dofs,basis.N,area)
-    u=np.zeros(basis.N); idx=basis.split_indices()[2];u[idx]=(basis.doflocs[2,idx]/h)**2
-    xyz,mapped,_=reference.generate_mesh(step,geometry,grid,tmp_path/'bar.inp');weights=mapped['load'][0]
-    tip={n:[0.,0.,(xyz[n][2]/h)**2] for n in weights}
-    assert abs(primary.mean_tip(w,u,area)-1/3)<=1e-12
-    assert abs(reference.mean_tip(weights,tip,2,area)-1/3)<=1e-12
+    from skfem import Basis, ElementVector, ElementHex2, MeshHex
+    from tools.wide_beam_fea import primary, reference
+
+    step = wide_beam.PATCH_STEP
+    geometry = model.geometry_from_step(step)
+    grid = model.REFERENCE_GRIDS[1]
+    lower, upper = np.asarray(geometry["bounds_mm"]).reshape(2, 3)
+    area = geometry["boundaries"]["load"]["area_mm2"]
+
+    def field(y, z):
+        eta = (y - lower[1]) / (upper[1] - lower[1])
+        zeta = (z - lower[2]) / (upper[2] - lower[2])
+        return (1 + eta) * zeta**2
+
+    # Both face elements reproduce this polynomial. Its area mean is (3/2)*(1/3).
+    expected = 0.5
+    mesh = MeshHex.init_tensor(*(np.linspace(lo, hi, n + 1) for lo, hi, n in zip(lower, upper, grid)))
+    basis = Basis(mesh, ElementVector(ElementHex2()), intorder=5)
+    face, dofs, _ = primary.map_face(basis, geometry, "load")
+    weights, fraction = primary.tip_weights(face, dofs, basis.N, area)
+    assert 0 <= fraction <= model.MEASURE_TOL
+    assert np.all(weights[np.setdiff1d(np.arange(basis.N), dofs)] == 0)
+    u = np.zeros(basis.N)
+    z_dofs = basis.split_indices()[2]
+    u[z_dofs] = field(*basis.doflocs[1:, z_dofs])
+    assert primary.mean_tip(weights, u, area) == pytest.approx(expected, abs=1e-12)
+
+    xyz, mapped, _ = reference.generate_mesh(step, geometry, grid, tmp_path / "bar.inp")
+    weights = mapped["load"][0]
+    tip = {node: [0., 0., field(*xyz[node][1:])] for node in weights}
+    assert reference.mean_tip(weights, tip, 2, area) == pytest.approx(expected, abs=1e-12)

@@ -97,8 +97,14 @@ def boundary_measure(geometry, role, xyz, areas, centers):
 
 def oriented_measures(samples, expected_sign, scale, element_count, cell_volume):
     """Validate signed mapping in the adapter's own reference convention."""
-    values = np.asarray(samples)
-    require(values.size == 27 * element_count and np.isfinite(values).all(), 'invalid Jacobian samples')
+    require(isinstance(element_count, (int, np.integer)) and not isinstance(element_count, bool)
+            and element_count > 0, "invalid Jacobian element count")
+    try:
+        values = np.asarray(samples)
+    except (TypeError, ValueError) as exc:
+        raise NumericalError("invalid Jacobian samples") from exc
+    require(values.shape in ((27 * element_count,), (element_count, 27))
+            and values.dtype.kind in "fiu" and np.isfinite(values).all(), "invalid Jacobian samples")
     cells = values.reshape(element_count, 27)
     tol = 1e-12 * cell_volume / scale
     require(not np.any((cells.min(axis=1) < -tol) & (cells.max(axis=1) > tol)), 'folded solid mapping')
@@ -112,8 +118,7 @@ def mesh_measure(geometry, grid, determinants, element_count):
     aspect = float(max(sizes) / min(sizes))
     cell_volume = float(np.prod(sizes))
     require(element_count == math.prod(grid) and aspect <= 3.5, "mesh element count or aspect ratio")
-    require(np.all(determinants > 0) and np.allclose(determinants, cell_volume, rtol=MEASURE_TOL, atol=0),
-            "nonpositive or nonaffine solid Jacobian")
+    require(np.allclose(determinants, cell_volume, rtol=MEASURE_TOL, atol=0), "nonaffine solid Jacobian")
     volume = float(np.mean(determinants) * element_count)
     require(math.isclose(volume, geometry["volume_mm3"], rel_tol=MEASURE_TOL), "mesh volume mismatch")
     return {"grid_xyz": list(grid), "elements": element_count, "max_aspect_ratio": aspect,

@@ -9,7 +9,7 @@ import gmsh
 import numpy as np
 
 from .model import (FORCE, GEOMETRY_TOL, MEASURE_TOL, MODULUS, POISSON, REGIONS, artifact,
-                    boundary_measure, equilibrium, mesh_measure, require)
+                    boundary_measure, equilibrium, mesh_measure, oriented_measures, require)
 
 
 HEX20 = 17
@@ -88,6 +88,13 @@ def map_face(geometry, role, tag, xyz, exterior, grid):
     return weights, {"gmsh_surface_tag": tag, **measure}
 
 
+def signed_determinants(volume):
+    gauss = np.polynomial.legendre.leggauss(3)[0]
+    points = np.ravel(list(product(gauss, repeat=3)))
+    _, determinants, _ = gmsh.model.mesh.getJacobians(HEX20, points, volume)
+    return determinants
+
+
 def generate_mesh(step, geometry, grid, path):
     gmsh.initialize(readConfigFiles=False)
     try:
@@ -105,10 +112,10 @@ def generate_mesh(step, geometry, grid, path):
         mesh.setOrder(2)
         types, elements, _ = mesh.getElements(3, volume)
         require(list(types) == [HEX20], "Gmsh solid element type")
-        gauss = np.polynomial.legendre.leggauss(3)[0]
-        _, determinants, _ = mesh.getJacobians(HEX20, list(np.ravel(list(product(gauss, repeat=3)))), volume)
-        from .model import oriented_measures
-        measures = oriented_measures(determinants, 1, 8., len(elements[0]), geometry["volume_mm3"] / len(elements[0]))
+        element_count = len(elements[0])
+        require(element_count > 0, "empty Gmsh solid mesh")
+        measures = oriented_measures(signed_determinants(volume), 1, 8., element_count,
+                                     geometry["volume_mm3"] / element_count)
         quality = mesh_measure(geometry, grid, measures, len(elements[0]))
         tags, coordinates, _ = mesh.getNodes()
         xyz = dict(zip(tags.tolist(), coordinates.reshape(-1, 3)))

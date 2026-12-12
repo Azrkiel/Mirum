@@ -6,6 +6,7 @@ import numpy as np
 from scipy.sparse.linalg import MatrixRankWarning, spsolve
 from skfem import Basis, ElementHex2, ElementVector, FacetBasis, LinearForm, MeshHex, asm
 from skfem.models.elasticity import lame_parameters, linear_elasticity
+from skfem.quadrature import get_quadrature
 
 from .model import (FORCE, GEOMETRY_TOL, MEASURE_TOL, MODULUS, POISSON, REGIONS, NumericalError, artifact, boundary_measure,
                     equilibrium, mesh_measure, oriented_measures, require)
@@ -51,15 +52,25 @@ def mean_tip(weights, components, area):
     return float(weights @ components / area)
 
 
+SOLID_QUADRATURE = get_quadrature(ElementHex2(), 5)
+
+
+def signed_determinants(mesh):
+    points, _ = SOLID_QUADRATURE
+    require(points.shape[1] == 27, "incorrect primary solid quadrature")
+    # DF retains zero samples even for a mesh on which a basis cannot be built.
+    derivatives = mesh.mapping().DF(points)
+    return np.linalg.det(np.moveaxis(derivatives, (0, 1), (-2, -1)))
+
+
 def solve(geometry, grid, path):
     lower, upper = np.asarray(geometry["bounds_mm"]).reshape(2, 3)
     axes = [np.linspace(lo, hi, count + 1) for lo, hi, count in zip(lower, upper, grid)]
     mesh = MeshHex.init_tensor(*axes)
-    basis = Basis(mesh, ElementVector(ElementHex2()), intorder=5)
-    require(basis.X.shape[1] == 27, "incorrect primary solid quadrature")
-    signed = np.linalg.det(np.moveaxis(basis.mapping.DF(basis.X), (0, 1), (-2, -1)))
+    signed = signed_determinants(mesh)
     determinants = oriented_measures(signed, -1, 1., mesh.nelements, geometry["volume_mm3"] / mesh.nelements)
     quality = mesh_measure(geometry, grid, determinants, mesh.nelements)
+    basis = Basis(mesh, ElementVector(ElementHex2()), quadrature=SOLID_QUADRATURE)
     faces = {role: map_face(basis, geometry, role) for role in REGIONS}
     _, fixed, clamp = faces["support"]
     tip_face, tip_dofs, tip = faces["load"]
