@@ -66,7 +66,7 @@ LIMIT_MM = 0.5
 MINIMUM_ALLOWANCE_MM = 0.001
 MAX_STEP_BYTES = 8 * 1024 * 1024
 VERDICTS = ('pass', 'fail', 'inconclusive')
-GRADE_STATUSES = VERDICTS + ('missing', 'invalid', 'grader_failure')
+GRADE_STATUSES = VERDICTS + ('missing', 'invalid', 'grader_failure', 'delivery_mismatch')
 ACTIVE_STATES = ('admitted', 'dispatched', 'graded', 'complete')
 FINAL_STATES = ('published', 'withheld', 'failed', 'cancelled', 'stale', 'interrupted')
 # Settlement reasons that are a measured or admissibility outcome of the design (retained as reviewable
@@ -463,7 +463,7 @@ def grade_from_receipt(receipt) -> Grade:
     if not isinstance(receipt, dict):
         return Grade.failure('receipt_invalid')
     status = receipt.get('status')
-    if status not in GRADE_STATUSES:
+    if status not in GRADE_STATUSES or status == 'delivery_mismatch':  # adapter-only, not a CLI status
         return Grade.failure('unknown_status')
     binding = receipt.get('binding') if isinstance(receipt.get('binding'), dict) else {}
     measured = None
@@ -946,6 +946,8 @@ class WideBeamAttempts:
             receipt = self.grader.score(order, snapshot, scratch / 'score')
         except Exception as exc:
             return Grade.failure(f'{type(exc).__name__}: {exc}'), scratch
+        if isinstance(receipt, Grade) and receipt.status == 'delivery_mismatch':
+            return receipt, scratch
         return grade_from_receipt(receipt), scratch
 
     def _audit(self, scratch: Path) -> Audit:
