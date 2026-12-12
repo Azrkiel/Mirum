@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from bisect import bisect_left
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .tray_screen import Check, TrayCase, _clearance, _energy, _finite, _upper_limit
 from .tray_study import AXES, Region, StudyBinding, _declared, _named, _nonnegative, _require
@@ -81,7 +81,7 @@ class TemperatureField:
 
 @dataclass(frozen=True)
 class FieldWitness:
-    """Independent final source coordinate and absolute temperature at a target."""
+    """Caller-declared comparison coordinate and temperature at a target."""
 
     field: TemperatureField
     source_coordinate_mm: float
@@ -97,6 +97,8 @@ class ThermalEvidence:
     storage_rate_w: float
     tray: FieldWitness
     neighbor: FieldWitness
+    source_id: str = 'caller_declared_thermal_state'
+    raw_report: bytes | None = None
 
 
 @dataclass(frozen=True)
@@ -179,7 +181,8 @@ def evaluate_thermal(case: ThermalCase | None, binding: StudyBinding, fit: Check
         return unavailable('invalid', 'undeclared_thermal_case')
     if evidence is None:
         return unavailable('missing', 'thermal_evidence_missing')
-    if not isinstance(evidence, ThermalEvidence):
+    if (not isinstance(evidence, ThermalEvidence) or not _named(evidence.source_id)
+            or (evidence.raw_report is not None and not isinstance(evidence.raw_report, bytes))):
         return unavailable('invalid', 'invalid_thermal_evidence')
     if evidence.binding != binding:
         return unavailable('stale', 'stale_thermal_evidence')
@@ -187,6 +190,7 @@ def evaluate_thermal(case: ThermalCase | None, binding: StudyBinding, fit: Check
                               storage_rate_w=evidence.storage_rate_w, energy_limit_w=case.energy_limit_w))
     if (case.exposure.time_s is None and _finite(evidence.storage_rate_w) and evidence.storage_rate_w != 0):
         energy = Check('invalid', energy.value, energy.margin, reason='steady_state_storage')
+    energy = replace(energy, scope='declared_heat_balance')
 
     motion = {case.tray.target.occurrence_id: evidence.tray_motion_mm,
               case.neighbor.target.occurrence_id: evidence.neighbor_motion_mm}
@@ -207,8 +211,8 @@ def evaluate_thermal(case: ThermalCase | None, binding: StudyBinding, fit: Check
         return _map_site(site, witness, binding, relative_motion, case)
 
     tray, neighbor = sample(case.tray, evidence.tray), sample(case.neighbor, evidence.neighbor)
-    transfer = _combine(tray.value, neighbor.value)
-    registration = _combine(tray.registration, neighbor.registration)
+    transfer = replace(_combine(tray.value, neighbor.value), scope='declared_witness')
+    registration = replace(_combine(tray.registration, neighbor.registration), scope='declared_witness')
     if min(initial_gap, gap) <= 0:
         one_way = Check('outside_one_way', abs(closure), reason='predicted_contact')
         clearance = Check('blocked', value=gap, reason='one_way')
@@ -218,4 +222,8 @@ def evaluate_thermal(case: ThermalCase | None, binding: StudyBinding, fit: Check
             neighbor_displacement_mm=evidence.neighbor_motion_mm, coupling_limit_mm=case.coupling_limit_mm,
             minimum_gap_mm=case.minimum_gap_mm,
         ), fit, energy, transfer, registration)
+        if one_way.status == 'pass':
+            # The declared translations have no field-to-motion model or article measurement.
+            one_way = replace(one_way, status='unsupported', reason='unsupported_thermal_coupling')
+            clearance = Check('blocked', value=gap, reason='unsupported_thermal_coupling')
     return ThermalResult(energy, transfer, registration, one_way, clearance, tray.sample, neighbor.sample)

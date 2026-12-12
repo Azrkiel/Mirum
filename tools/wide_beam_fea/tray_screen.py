@@ -57,6 +57,7 @@ class Check:
     interval: tuple[float, float] | None = None
     reason: str | None = None
     fields: tuple[str, ...] = ()
+    scope: str = 'scalar_control'
 
 
 @dataclass(frozen=True)

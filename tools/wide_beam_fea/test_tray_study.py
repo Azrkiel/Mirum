@@ -113,7 +113,11 @@ class TrayStudyTests(unittest.TestCase):
         self.assertEqual(result.tray.delta_temperature_k, 3.)
         self.assertEqual(result.neighbor.delta_temperature_k, 3.)
         self.assertEqual((result.registration.value, result.transfer.value), (0., 0.))
-        self.assertEqual((result.clearance.status, result.clearance.value), ('pass', 0.5))
+        self.assertEqual((result.clearance.status, result.clearance.value), ('blocked', 0.5))
+
+        self.assertEqual(result.clearance.reason, 'unsupported_thermal_coupling')
+        self.assertEqual(result.one_way.status, 'unsupported')
+        self.assertEqual(result.registration.scope, 'declared_witness')
 
     def test_transfer_requires_current_field_registration_and_domain(self):
         tray = self.thermal.tray
