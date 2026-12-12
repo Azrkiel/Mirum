@@ -95,13 +95,14 @@ def boundary_measure(geometry, role, xyz, areas, centers):
     return {"area_mm2": area, "centroid_mm": center.tolist(), "facet_count": len(areas), "node_count": len(xyz)}
 
 
-def oriented_measures(samples, expected_sign, scale, element_count):
+def oriented_measures(samples, expected_sign, scale, element_count, cell_volume):
     """Validate signed mapping in the adapter's own reference convention."""
     values = np.asarray(samples)
     require(values.size == 27 * element_count and np.isfinite(values).all(), 'invalid Jacobian samples')
     cells = values.reshape(element_count, 27)
-    require(not np.any((cells.min(axis=1) < 0) & (cells.max(axis=1) > 0)), 'folded solid mapping')
-    require(not np.any(cells == 0), 'degenerate solid mapping')
+    tol = 1e-12 * cell_volume / scale
+    require(not np.any((cells.min(axis=1) < -tol) & (cells.max(axis=1) > tol)), 'folded solid mapping')
+    require(np.all(np.abs(cells) > tol), 'degenerate solid mapping')
     require(np.all(cells * expected_sign > 0), 'wrong solid orientation')
     return values * (scale * expected_sign)
 

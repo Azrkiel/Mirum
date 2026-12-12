@@ -26,6 +26,8 @@ def deform(p,kind):
     q=p.copy()
     if kind=='collapsed': q[:,2]=0
     if kind=='folded': q[:,0]=p[:,0]*(1-p[:,2])+(1-p[:,0])*p[:,2]
+    if kind=='offset_fold': q[:,0]=p[:,0]*(1-p[:,2]/0.3)
+    if kind=='reversed': q[:,0]=1-p[:,0]
     return q
 
 

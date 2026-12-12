@@ -8,7 +8,7 @@ from skfem import Basis, ElementHex2, ElementVector, FacetBasis, LinearForm, Mes
 from skfem.models.elasticity import lame_parameters, linear_elasticity
 
 from .model import (FORCE, GEOMETRY_TOL, MEASURE_TOL, MODULUS, POISSON, REGIONS, NumericalError, artifact, boundary_measure,
-                    equilibrium, mesh_measure, require)
+                    equilibrium, mesh_measure, oriented_measures, require)
 
 
 @LinearForm
@@ -38,6 +38,15 @@ def map_face(basis, geometry, role):
     return face, dofs, measured
 
 
+def tip_weights(face, dofs, size, area):
+    weights = asm(unit_traction, face)
+    outside = np.setdiff1d(np.arange(size), dofs)
+    fraction = float(np.linalg.norm(weights[outside], ord=1) / area)
+    require(np.isfinite(weights).all() and fraction <= MEASURE_TOL, "load outside tip DOFs")
+    weights[outside] = 0.
+    return weights, fraction
+
+
 def mean_tip(weights, components, area):
     return float(weights @ components / area)
 
@@ -48,21 +57,15 @@ def solve(geometry, grid, path):
     mesh = MeshHex.init_tensor(*axes)
     basis = Basis(mesh, ElementVector(ElementHex2()), intorder=5)
     require(basis.X.shape[1] == 27, "incorrect primary solid quadrature")
-    from .model import oriented_measures
     signed = np.linalg.det(np.moveaxis(basis.mapping.DF(basis.X), (0, 1), (-2, -1)))
-    determinants = oriented_measures(signed, -1, 1., mesh.nelements)
+    determinants = oriented_measures(signed, -1, 1., mesh.nelements, geometry["volume_mm3"] / mesh.nelements)
     quality = mesh_measure(geometry, grid, determinants, mesh.nelements)
     faces = {role: map_face(basis, geometry, role) for role in REGIONS}
     _, fixed, clamp = faces["support"]
     tip_face, tip_dofs, tip = faces["load"]
     require(not np.intersect1d(fixed, tip_dofs).size, "overlapping mesh boundary DOFs")
-    weights = asm(unit_traction, tip_face)
     area = geometry["boundaries"]["load"]["area_mm2"]
-    outside_tip = np.setdiff1d(np.arange(basis.N), tip_dofs)
-    # These shape functions vanish on the face. Remove only bounded evaluation roundoff.
-    outside_weight = float(np.linalg.norm(weights[outside_tip], ord=1) / area)
-    require(outside_weight <= MEASURE_TOL, "load outside tip DOFs")
-    weights[outside_tip] = 0.0
+    weights, outside_weight = tip_weights(tip_face, tip_dofs, basis.N, area)
     force = weights * (FORCE / area)
 
     stiffness = asm(linear_elasticity(*lame_parameters(MODULUS, POISSON)), basis)
