@@ -735,7 +735,8 @@ class WideBeamAttempts:
                 self._journal(db, rev.program_id, rev.revision_id, earlier.attempt_id, 'duplicate',
                               {'request_id': request_id})
                 return earlier
-            # Only an explicit new request may retry a transient preflight failure.
+            # A repeated run request reuses the revision key but starts a distinct attempt
+            # after a transient refusal with no dispatch or sealed input.
             if earlier.reason != 'admission_refused' and not (
                     earlier.state == 'failed' and earlier.reason in ('unavailable', 'timeout')
                     and earlier.job_id is None and earlier.step_sha256 is None):

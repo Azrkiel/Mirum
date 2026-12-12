@@ -817,6 +817,24 @@ def test_full_archive_refuses_before_dispatch_and_retains_prior_evidence(world, 
     assert w.archive.validate(old) is None and w.head() == hexid(1)
 
 
+def test_cancel_during_failed_probe_wins(world, monkeypatch):
+    w = world()
+    rev = w.stage(1)
+    w.select(rev.revision_id, '8')
+    brief, _ = configure_run(w, monkeypatch, rev)
+
+    async def probe():
+        await w.svc.cancel(rev.revision_id, client=CLIENT)
+        return {'outcome': 'unavailable'}
+
+    w.grader.probe_settings = probe
+    w.svc.jobs.admit = lambda *args, **kwargs: pytest.fail('cancelled attempt dispatched')
+    result = asyncio.run(w.svc.run(rev.revision_id, brief, client=CLIENT))
+    assert result.reason == 'cancelled'
+    assert w.attempt(rev.revision_id).state == 'cancelled'
+    assert 'settings_refused' not in w.events(rev.revision_id)
+
+
 def test_duplicate_run_and_cancel_during_job_admission(world, monkeypatch):
     w = world()
     rev = w.stage(1)
