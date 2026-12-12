@@ -434,6 +434,13 @@ class RevisionService:
         detail = {'outcome': outcome, 'reason': reason, 'reviewed_case_sha256': result.get('reviewed_case_sha256'),
                   'settings_check': result.get('settings_check')}
         with self.store.transaction() as db:
+            stop, _ = self._gate(db, revision_id, client)
+            if stop is not None:
+                return stop
+            current = self.wide_beam.latest(db, revision_id)
+            if (current is None or current[1] or current[0].attempt_id != attempt.attempt_id
+                    or current[0].state != 'admitted'):
+                return AttemptRefusal('attempt_unavailable')
             self.wide_beam.refuse_settings(db, revision_id, outcome, detail)
         return AttemptRefusal(outcome, reason)
 
