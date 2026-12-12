@@ -746,8 +746,11 @@ class WideBeamAttempts:
         if isinstance(self.archive, DirectoryArchive):
             # Admission is serialized by the store. Active, not-yet-sealed attempts
             # each retain a full allocation, including their manifest, until settlement.
-            pending = db.execute(f'SELECT COUNT(*) FROM wide_beam_attempts WHERE state IN {_ACTIVE_SQL} '
-                                 "AND state != 'complete'").fetchone()[0]
+            reserving = {row[0] for row in db.execute(
+                f"SELECT id FROM wide_beam_attempts WHERE state IN {_ACTIVE_SQL} AND state != 'complete'")}
+            # Terminal state can precede the final write and cleanup on a cancelled worker.
+            with self._worker_lock:
+                pending = len(reserving | self._workers)
             try:
                 used = self.archive.used_bytes()
             except OSError:

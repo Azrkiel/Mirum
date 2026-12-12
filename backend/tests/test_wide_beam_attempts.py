@@ -802,6 +802,36 @@ def test_product_preflight_binds_selection_and_recovers_before_dispatch(world, m
         assert len(ids) == 1
 
 
+def test_product_capacity_tracks_workers_until_release(world, tmp_path):
+    from engineering.program.wide_beam_product import open_attempts
+    w = world()
+    w.host.root = tmp_path
+    archive = open_attempts(w.host).archive
+    reserve = 32 * 1024 * 1024
+    assert archive.reservation_bytes == archive.attempt_limit == reserve
+    w.attempts.archive = archive
+    archive.max_bytes = 2 * reserve
+    source = tmp_path / 'source'
+    source.mkdir()
+    with (source / 'sealed-input.step').open('wb') as stream:
+        stream.truncate(reserve + 1)
+    with pytest.raises(ValueError, match='archive_capacity'):
+        archive.seal(hexid(9), source)
+    assert archive.used_bytes() == 0
+    a, b, c = [w.stage(n) for n in (1, 2, 3)]
+    for rev in (a, b, c):
+        w.select(rev.revision_id, '8')
+    first = w.admit(a)
+    w.attempts._workers.add(first.attempt_id)
+    assert w.admit(b).state == 'admitted'  # no double counting
+    assert w.admit(c).reason == 'archive_capacity'
+    with w.host.transaction() as db:
+        w.attempts.release_admission(db, a.revision_id)
+    assert w.admit(c).reason == 'archive_capacity'
+    w.attempts._release_worker(first.attempt_id)
+    assert w.admit(c).state == 'admitted'
+
+
 def test_full_archive_refuses_before_dispatch_and_retains_prior_evidence(world, monkeypatch):
     w = world()
     assert w.land(1, None, '8').state == 'published'
