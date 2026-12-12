@@ -104,9 +104,7 @@ def _nonnegative_gate(case: TrayCase, value_field: str, limit_field: str) -> Che
     return issue or _upper_limit(getattr(case, value_field), getattr(case, limit_field))
 
 
-def _stiffness(case: TrayCase, fit: Check) -> Check:
-    if fit.status != 'pass':
-        return Check('blocked', reason='fit')
+def _stiffness(case: TrayCase) -> Check:
     issue = _input_issue(case, 'connector_low_mm', 'connector_high_mm',
                          'chassis_displacement_mm', nonnegative=('connector_limit_mm',))
     if issue:
@@ -186,7 +184,7 @@ def _clearance(case: TrayCase, fit: Check, energy: Check, transfer: Check,
 def screen_tray(case: TrayCase) -> TrayScreen:
     """Return per-check dispositions for the supplied fictional tray evidence."""
     fit = _nonnegative_gate(case, 'hole_offset_mm', 'hole_limit_mm')
-    stiffness = _stiffness(case, fit)
+    stiffness = _stiffness(case) if fit.status == 'pass' else Check('blocked', reason='fit')
     energy = _energy(case)
     transfer = _transfer(case)
     registration = _nonnegative_gate(case, 'registration_error_mm', 'registration_limit_mm')

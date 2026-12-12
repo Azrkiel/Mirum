@@ -1,0 +1,221 @@
+"""One-way tray clearance and registered axial field transfer at a declared state."""
+
+from __future__ import annotations
+
+from bisect import bisect_left
+from dataclasses import dataclass
+
+from .tray_screen import Check, TrayCase, _clearance, _energy, _finite, _upper_limit
+from .tray_study import AXES, Region, StudyBinding, _declared, _named, _nonnegative, _require
+
+
+@dataclass(frozen=True)
+class Exposure:
+    id: str
+    heat_region: Region
+    sink_region: Region
+    sink_temperature_k: float
+    heat_in_w: float
+    material_model_id: str
+    time_s: float | None  # None denotes steady state.
+
+
+@dataclass(frozen=True)
+class GapSite:
+    target: Region
+    source: Region
+    coordinate_mm: float
+    reference_temperature_k: float
+
+
+@dataclass(frozen=True)
+class ThermalCase:
+    """Coordinates and motions are projections onto axis in the assembly datum.
+
+    The axis points across the gap from tray to neighbor. Only two rigid axial
+    translations and a piecewise-linear absolute temperature field are admitted.
+    The sampled segment connects the zero-motion and displaced registrations at
+    one declared thermal state. A transient sample does not bound the history.
+    """
+
+    tray: GapSite
+    neighbor: GapSite
+    axis: str
+    exposure: Exposure
+    energy_limit_w: float
+    transfer_limit_k: float
+    registration_limit_mm: float
+    coupling_limit_mm: float
+    minimum_gap_mm: float
+
+    def validate(self, occurrences: set[str], tray_occurrence: str) -> None:
+        for site in (self.tray, self.neighbor):
+            _require(isinstance(site, GapSite) and _declared(site.target, occurrences)
+                     and _declared(site.source, occurrences) and _finite(site.coordinate_mm)
+                     and _nonnegative(site.reference_temperature_k), 'thermal gap sites and references')
+        neighbor = self.neighbor.target.occurrence_id
+        _require(self.tray.target.occurrence_id == tray_occurrence and neighbor != tray_occurrence
+                 and all(site.source.occurrence_id in (tray_occurrence, neighbor)
+                         for site in (self.tray, self.neighbor)), 'two thermal motion occurrences')
+        _require(self.axis in AXES and _finite(self.neighbor.coordinate_mm - self.tray.coordinate_mm),
+                 'thermal gap axis and finite separation')
+        exposure = self.exposure
+        _require(isinstance(exposure, Exposure) and _named(exposure.id) and _named(exposure.material_model_id)
+                 and _declared(exposure.heat_region, occurrences) and _declared(exposure.sink_region, occurrences)
+                 and _nonnegative(exposure.sink_temperature_k) and _nonnegative(exposure.heat_in_w)
+                 and (exposure.time_s is None or _nonnegative(exposure.time_s)), 'thermal exposure')
+        _require(all(map(_nonnegative, (self.energy_limit_w, self.transfer_limit_k, self.registration_limit_mm,
+                                       self.coupling_limit_mm, self.minimum_gap_mm))), 'thermal limits')
+
+
+@dataclass(frozen=True)
+class TemperatureField:
+    """Absolute Kelvin at source knots in the undisplaced assembly datum."""
+
+    binding: StudyBinding
+    source: Region
+    x_mm: tuple[float, ...]
+    temperature_k: tuple[float, ...]
+    producer_id: str
+
+
+@dataclass(frozen=True)
+class FieldWitness:
+    """Independent final source coordinate and absolute temperature at a target."""
+
+    field: TemperatureField
+    source_coordinate_mm: float
+    temperature_k: float
+
+
+@dataclass(frozen=True)
+class ThermalEvidence:
+    binding: StudyBinding
+    tray_motion_mm: float
+    neighbor_motion_mm: float
+    heat_out_w: float
+    storage_rate_w: float
+    tray: FieldWitness
+    neighbor: FieldWitness
+
+
+@dataclass(frozen=True)
+class FieldSample:
+    source_coordinate_mm: float
+    temperature_k: float
+    delta_temperature_k: float
+
+
+@dataclass(frozen=True)
+class ThermalResult:
+    energy: Check
+    transfer: Check
+    registration: Check
+    one_way: Check
+    clearance: Check
+    tray: FieldSample | None = None
+    neighbor: FieldSample | None = None
+
+
+@dataclass(frozen=True)
+class _Transfer:
+    value: Check
+    registration: Check
+    sample: FieldSample | None = None
+
+
+def _map_site(site: GapSite, witness: FieldWitness, binding: StudyBinding, relative_motion: float,
+              case: ThermalCase) -> _Transfer:
+    def invalid(reason: str, status: str = 'invalid') -> _Transfer:
+        return _Transfer(Check(status, reason=reason), Check('blocked', reason=reason))
+
+    if not isinstance(witness, FieldWitness) or not isinstance(witness.field, TemperatureField):
+        return invalid('missing_temperature_field', 'missing')
+    profile = witness.field
+    if profile.binding != binding:
+        return invalid('stale_temperature_field', 'stale')
+    if profile.source != site.source or not _named(profile.producer_id):
+        return invalid('incompatible_temperature_source')
+    x, temperature = profile.x_mm, profile.temperature_k
+    if (not isinstance(x, tuple) or not isinstance(temperature, tuple) or len(x) < 2 or len(x) != len(temperature)
+            or not all(map(_finite, x)) or not all(map(_nonnegative, temperature))
+            or not all(left < right and _finite(right - left) for left, right in zip(x, x[1:]))):
+        return invalid('invalid_temperature_profile')
+    if not _finite(witness.source_coordinate_mm) or not _nonnegative(witness.temperature_k):
+        return invalid('invalid_transfer_witness')
+    # Pull the moved target back through the source occurrence's translation.
+    mapped = site.coordinate_mm + relative_motion
+    if not _finite(mapped):
+        return invalid('nonfinite_source_coordinate')
+    registration = _upper_limit(abs(mapped - witness.source_coordinate_mm), case.registration_limit_mm)
+    if min(mapped, site.coordinate_mm) < x[0] or max(mapped, site.coordinate_mm) > x[-1]:
+        return _Transfer(Check('invalid', reason='field_out_of_domain'), registration)
+    right = bisect_left(x, mapped)
+    if x[right] == mapped:
+        absolute = temperature[right]
+    else:
+        left = right - 1
+        fraction = (mapped - x[left]) / (x[right] - x[left])
+        absolute = temperature[left] + fraction * (temperature[right] - temperature[left])
+    transfer = _upper_limit(abs(absolute - witness.temperature_k), case.transfer_limit_k)
+    return _Transfer(transfer, registration, FieldSample(mapped, absolute, absolute - site.reference_temperature_k))
+
+
+def _combine(first: Check, second: Check) -> Check:
+    for check in (first, second):
+        if check.status not in ('pass', 'fail'):
+            return check
+    return max((first, second), key=lambda check: check.value)
+
+
+def evaluate_thermal(case: ThermalCase | None, binding: StudyBinding, fit: Check,
+                     evidence: ThermalEvidence | None) -> ThermalResult:
+    def unavailable(status: str, reason: str) -> ThermalResult:
+        check = Check(status, reason=reason)
+        blocked = Check('blocked', reason=reason)
+        return ThermalResult(check, check, check, blocked, blocked)
+
+    if case is None:
+        return unavailable('invalid', 'undeclared_thermal_case')
+    if evidence is None:
+        return unavailable('missing', 'thermal_evidence_missing')
+    if not isinstance(evidence, ThermalEvidence):
+        return unavailable('invalid', 'invalid_thermal_evidence')
+    if evidence.binding != binding:
+        return unavailable('stale', 'stale_thermal_evidence')
+    energy = _energy(TrayCase(heat_in_w=case.exposure.heat_in_w, heat_out_w=evidence.heat_out_w,
+                              storage_rate_w=evidence.storage_rate_w, energy_limit_w=case.energy_limit_w))
+    if (case.exposure.time_s is None and _finite(evidence.storage_rate_w) and evidence.storage_rate_w != 0):
+        energy = Check('invalid', energy.value, energy.margin, reason='steady_state_storage')
+
+    motion = {case.tray.target.occurrence_id: evidence.tray_motion_mm,
+              case.neighbor.target.occurrence_id: evidence.neighbor_motion_mm}
+    if not all(map(_finite, motion.values())):
+        invalid = Check('invalid', reason='invalid_gap_motion')
+        blocked = Check('blocked', reason='invalid_gap_motion')
+        return ThermalResult(energy, blocked, blocked, invalid, blocked)
+    closure = evidence.tray_motion_mm - evidence.neighbor_motion_mm
+    initial_gap = case.neighbor.coordinate_mm - case.tray.coordinate_mm
+    gap = initial_gap - closure
+    if not _finite(closure) or not _finite(gap):
+        invalid = Check('invalid', reason='nonfinite_gap_motion')
+        blocked = Check('blocked', reason='nonfinite_gap_motion')
+        return ThermalResult(energy, blocked, blocked, invalid, blocked)
+
+    def sample(site: GapSite, witness: FieldWitness) -> _Transfer:
+        relative_motion = motion[site.target.occurrence_id] - motion[site.source.occurrence_id]
+        return _map_site(site, witness, binding, relative_motion, case)
+
+    tray, neighbor = sample(case.tray, evidence.tray), sample(case.neighbor, evidence.neighbor)
+    transfer = _combine(tray.value, neighbor.value)
+    registration = _combine(tray.registration, neighbor.registration)
+    if min(initial_gap, gap) <= 0:
+        one_way = Check('outside_one_way', abs(closure), reason='predicted_contact')
+        clearance = Check('blocked', value=gap, reason='one_way')
+    else:
+        one_way, clearance = _clearance(TrayCase(
+            initial_gap_mm=initial_gap, tray_displacement_mm=evidence.tray_motion_mm,
+            neighbor_displacement_mm=evidence.neighbor_motion_mm, coupling_limit_mm=case.coupling_limit_mm,
+            minimum_gap_mm=case.minimum_gap_mm,
+        ), fit, energy, transfer, registration)
+    return ThermalResult(energy, transfer, registration, one_way, clearance, tray.sample, neighbor.sample)
