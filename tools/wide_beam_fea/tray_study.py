@@ -299,6 +299,9 @@ class TrayStudy:
             # The report only retains eight decimal places for the displayed offsets.
             # A pass against a negative displayed margin states that reason.
             if check.margin is not None and check.margin < 0:
+                # Half a display unit at eight decimals plus ALIGNMENT_ROUNDOFF_MM.
+                if check.margin < -(5e-9 + 1e-9):
+                    return replace(check, status='invalid', reason='inspector_disagrees_with_displayed_offsets')
                 return replace(check, status='pass', reason='inspector_pass_displayed_margin_rounded')
             return replace(check, status='pass')
         return check

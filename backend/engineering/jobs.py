@@ -97,11 +97,18 @@ class JobController:
             publisher.recover()
 
     def _recover_workers(self):
-        from process_runner import recover_process_owner
+        from process_runner import UNVERIFIABLE, recover_process_owner
         with self.store.transaction() as db:
-            row = db.execute("SELECT value FROM metadata WHERE key='process_owner'").fetchone()
-            if row:
-                recover_process_owner(row[0])
+            # Do not lose the prior owner when process enumeration is unavailable.
+            owners = db.execute("SELECT DISTINCT value FROM metadata WHERE key='process_owner' "
+                                "OR key GLOB 'unverified_owner:*'").fetchall()
+            for row in owners:
+                owner = row[0]
+                key = 'unverified_owner:' + owner
+                if recover_process_owner(owner) == UNVERIFIABLE:
+                    db.execute('INSERT OR REPLACE INTO metadata VALUES (?,?)', (key, owner))
+                else:
+                    db.execute('DELETE FROM metadata WHERE key=?', (key,))
             self.process_owner = uuid4().hex
             db.execute("INSERT OR REPLACE INTO metadata VALUES ('process_owner',?)", (self.process_owner,))
 

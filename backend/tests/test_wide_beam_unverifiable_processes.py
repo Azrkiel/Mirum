@@ -18,6 +18,26 @@ import pathlib
 import pytest
 
 import process_runner
+
+
+def test_startup_retains_unverifiable_owner_until_successful_sweep(monkeypatch):
+    import sqlite3
+    from types import SimpleNamespace
+    from engineering.jobs import JobController
+    db = sqlite3.connect(':memory:')
+    db.execute('CREATE TABLE metadata(key TEXT PRIMARY KEY, value TEXT)')
+    db.execute("INSERT INTO metadata VALUES('process_owner', ?)", (OWNER,))
+    controller = object.__new__(JobController)
+    controller.store = SimpleNamespace(transaction=lambda: db)
+    monkeypatch.setattr(process_runner, 'recover_process_owner', lambda owner: process_runner.UNVERIFIABLE)
+    controller._recover_workers()
+    assert db.execute("SELECT value FROM metadata WHERE key='unverified_owner:' || ?", (OWNER,)).fetchone() == (OWNER,)
+    seen = []
+    monkeypatch.setattr(process_runner, 'recover_process_owner', seen.append)
+    controller._recover_workers()
+    assert OWNER in seen
+    assert not db.execute("SELECT key FROM metadata WHERE key LIKE 'unverified_owner:%'").fetchall()
+    db.close()
 from engineering.program import wide_beam_resources as wbr
 
 RESOURCE_LOGGER = 'engineering.program.wide_beam_resources'

@@ -189,7 +189,7 @@ def evaluate_thermal(case: ThermalCase | None, binding: StudyBinding, fit: Check
     energy = _energy(TrayCase(heat_in_w=case.exposure.heat_in_w, heat_out_w=evidence.heat_out_w,
                               storage_rate_w=evidence.storage_rate_w, energy_limit_w=case.energy_limit_w))
     if (case.exposure.time_s is None and _finite(evidence.storage_rate_w) and evidence.storage_rate_w != 0):
-        energy = Check('invalid', energy.value, energy.margin, reason='steady_state_storage')
+        energy = replace(energy, status='invalid', reason='steady_state_storage')
     energy = replace(energy, scope='declared_heat_balance')
 
     motion = {case.tray.target.occurrence_id: evidence.tray_motion_mm,
