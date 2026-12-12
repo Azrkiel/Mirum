@@ -242,11 +242,38 @@ class WideBeamSpecification(IRModel):
     thickness_mm: float
 
 
+STOCK_KEYS = ('stock_mm', 'objective')
+OBJECTIVE = 'minimum_nominal_volume_among_audited_passes'
+
+
+class StockSpecification(WideBeamSpecification):
+    # Canonical positive decimal strings avoid accepting a rounded out-of-range value.
+    stock_mm: Str240
+    objective: Literal['minimum_nominal_volume_among_audited_passes']
+
+    @property
+    def values_mm(self):
+        return [float(x) for x in self.stock_mm.split(',')]
+
+    @model_validator(mode='after')
+    def _stock(self):
+        import re
+        from decimal import Decimal
+        parts = self.stock_mm.split(',')
+        if len(parts) > 16 or any(not re.fullmatch(r'[6-8](?:[.][0-9]{1,6})?', x) for x in parts):
+            raise ValueError('expected 1–16 decimal thicknesses in mm, up to six decimals')
+        values = [Decimal(x) for x in parts]
+        if (values != sorted(set(values)) or Decimal(str(self.thickness_mm)) not in values
+                or not Decimal(str(self.thickness_min_mm)) <= values[0] <= values[-1] <= Decimal(str(self.thickness_max_mm))):
+            raise ValueError('stock must be sorted, unique, in range and include the selected thickness')
+        return self
+
+
 class WideBeamBriefContent(IRModel):
     """The reviewed wide-beam brief. Constructing one re-checks it against the current case file."""
     schema_version: Literal['mirum_wide_beam_brief_v1']
     capability: CapabilityRef
-    specification: WideBeamSpecification
+    specification: StockSpecification | WideBeamSpecification
     required_checks: Annotated[tuple[Literal['wide_beam_tip_deflection'], ...], Field(min_length=1, max_length=1)]
 
     @model_validator(mode='after')
@@ -260,12 +287,16 @@ class WideBeamBriefContent(IRModel):
 
     @property
     def review_fields(self) -> tuple[str, ...]:
+        if isinstance(self.specification, StockSpecification):
+            return REVIEW_FIELDS + tuple('specification.' + key for key in STOCK_KEYS)
         return REVIEW_FIELDS
 
     def fixed_meaning(self) -> dict:
         """Everything but the selected thickness: the reviewed case and the permitted range."""
         spec = self.specification.model_dump(mode='json')
         del spec['thickness_mm']
+        for key in STOCK_KEYS:
+            spec.pop(key, None)
         return dict(schema_version=self.schema_version, capability=self.capability.model_dump(mode='json'),
                     specification=spec, required_checks=list(self.required_checks))
 
@@ -315,8 +346,17 @@ def content_for(authored: dict) -> WideBeamBriefContent:
     for key, value in spec.items():
         if isinstance(value, int) and not isinstance(value, bool):
             spec[key] = float(value)
+    if any(k in authored for k in STOCK_KEYS):
+        if authored.get('objective') != OBJECTIVE:
+            raise WideBeamRefusal('objective', 'fixed_value', 'stock requires minimum nominal volume among audited passes')
+        try:
+            specification = StockSpecification(**spec, stock_mm=authored.get('stock_mm'), objective=OBJECTIVE)
+        except ValueError:
+            raise WideBeamRefusal('stock_mm', 'thickness_range', 'expected sorted, unique stock in range including selection') from None
+    else:
+        specification = WideBeamSpecification(**spec)
     return WideBeamBriefContent(schema_version=BRIEF_VERSION, capability=capability_reference(),
-                                specification=WideBeamSpecification(**spec), required_checks=(CHECK,))
+                                specification=specification, required_checks=(CHECK,))
 
 
 def candidates(content: WideBeamBriefContent) -> tuple[WideBeamCandidate, ...]:
@@ -344,6 +384,7 @@ def review_summary(content: WideBeamBriefContent) -> dict:
         'contact_rule': case['measurement']['contact'],
         'selected_thickness_mm': s.thickness_mm,
         'permitted_thickness_mm': [s.thickness_min_mm, s.thickness_max_mm],
+        **({'stock_mm': s.values_mm, 'objective': s.objective} if isinstance(s, StockSpecification) else {}),
         'claim': CLAIM,
     }
 
@@ -360,6 +401,9 @@ def program_for(content: WideBeamBriefContent, design, provenance, spans=None, s
         typed = (normalize(value, CANONICAL_UNIT[dimension], dimension, field=rid)
                  if dimension else TextValue(kind='text', text=value))
         requirements.append(Requirement(id=rid, value=typed, span=spans.get(key)))
+    if isinstance(s, StockSpecification):
+        for key in STOCK_KEYS:
+            requirements.append(Requirement(id='permission.' + key, value=TextValue(kind='text', text=getattr(s, key)), span=spans.get(key)))
     refs = (*(rid for rid, _, _ in _REQUIREMENTS), THICKNESS_ID)
     thickness = normalize(s.thickness_mm, 'mm', 'length', field=THICKNESS_ID)
     return ProgramIR(
@@ -389,6 +433,9 @@ def content_from_program(ir: ProgramIR) -> WideBeamBriefContent:
                 if not isinstance(value, QuantityValue) or value.dimension != dimension:
                     raise ValueError(rid)
                 spec[key] = value.value
+        for key in STOCK_KEYS:
+            if 'permission.' + key in values:
+                spec[key] = values['permission.' + key].text
         (param,) = ir.candidates.parameters
         (thickness,) = param.values
         if param.id != THICKNESS_ID or not isinstance(thickness, QuantityValue) or thickness.dimension != 'length':

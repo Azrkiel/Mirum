@@ -569,6 +569,7 @@ class WideBeamAttempts:
         self.revisions = RevisionStore(store, clock=clock)
         self._worker_lock = threading.Lock()
         self._workers: set[str] = set()
+        self._stopping = set()
         self._archive_lock = threading.Lock()
         self.last_error: BaseException | None = None
         with store.transaction() as db:
@@ -882,6 +883,10 @@ class WideBeamAttempts:
             audit = None
             if recorded.grade.status in VERDICTS and scratch is not None:
                 audit = self._audit(scratch)
+            with self._worker_lock:
+                stopped = order.attempt_id in self._stopping
+            if stopped:
+                return self.record_completion(order, audit, None)
             archive = None
             if scratch is not None and self.archive is not None and (scratch / 'score').is_dir():
                 archive = self._seal(order, scratch / 'score')
@@ -936,6 +941,8 @@ class WideBeamAttempts:
     def _seal(self, order: WorkOrder, directory: Path):
         try:
             with self._archive_lock:
+                if isinstance(self.archive, DirectoryArchive):
+                    self.archive.cancel_check = lambda location: location in self._stopping
                 return self.archive.seal(order.attempt_id, directory)
         except (OSError, ValueError) as exc:
             self.last_error = exc
@@ -944,6 +951,7 @@ class WideBeamAttempts:
     def _release_worker(self, attempt_id) -> None:
         with self._worker_lock:
             self._workers.discard(attempt_id)
+            self._stopping.discard(attempt_id)
             release = getattr(self.grader, 'release', None)
             if release is not None:
                 release(attempt_id)
@@ -963,8 +971,6 @@ class WideBeamAttempts:
     def reap(self, revision_id) -> None:
         """Terminate owned worker processes of the revision's attempts (after the cancel commit)."""
         cancel = getattr(self.grader, 'cancel', None)
-        if cancel is None:
-            return
         with self.store.transaction() as db:
             ids = [row[0] for row in db.execute(
                 "SELECT id FROM wide_beam_attempts WHERE revision_id=? AND state IN "
@@ -972,7 +978,9 @@ class WideBeamAttempts:
         with self._worker_lock:
             for attempt_id in ids:
                 if attempt_id in self._workers:
-                    cancel(attempt_id)
+                    self._stopping.add(attempt_id)
+                    if cancel is not None:
+                        cancel(attempt_id)
 
     # -------------------------------------------------------------- settlement
 
@@ -1115,6 +1123,7 @@ class DirectoryArchive:
     def __init__(self, root, *, max_bytes=DEFAULT_ARCHIVE_BYTES, max_files=256):
         self.root = Path(root)
         self.max_bytes, self.max_files = max_bytes, max_files
+        self.cancel_check = lambda location: False
 
     def _dir(self, location) -> Path:
         if not _is_hex(location, 32):
@@ -1143,6 +1152,8 @@ class DirectoryArchive:
                 digest, size = hashlib.sha256(), 0
                 with path.open('rb') as src, (target / path.name).open('xb') as dst:
                     for chunk in iter(lambda: src.read(1 << 20), b''):
+                        if self.cancel_check(location):
+                            raise InterruptedError('archive cancelled')
                         digest.update(chunk)
                         size += len(chunk)
                         dst.write(chunk)

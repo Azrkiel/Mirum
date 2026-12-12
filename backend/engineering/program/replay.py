@@ -66,6 +66,18 @@ def _small(files, name):
 
 
 def check_plan(ir, lock, status):
+    if ir.capability.id == 'wide_beam':
+        from engineering.capabilities import CAPABILITY
+        from .wide_beam_bridge import _document, candidates, content_from_program
+        content = content_from_program(ir)
+        candidate, = candidates(content)
+        spec = content.specification
+        case, digest = _document()
+        return dict(revision=status['semantic_sha256'], lock=status['lock_sha256'], case=digest,
+                    candidate=candidate.candidate_sha256,
+                    dimensions_mm=(spec.length_mm, spec.width_mm, candidate.thickness_mm),
+                    case_tolerance_mm=case['geometry']['dimension_tolerance_mm'],
+                    metric_tolerance_mm=CAPABILITY.numerical.metric_absolute_error)
     if ir.capability.id in ('equipment_bay', 'editable_plate', 'thermal_bar'):
         from .bay_bridge import check_plan_record
         from .planning import generator_candidates

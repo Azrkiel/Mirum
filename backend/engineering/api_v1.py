@@ -399,7 +399,7 @@ def attach_v1_routes(app,limiter):
         # What a passing run means, next to every outcome: clients never read 'accepted' alone.
         capability_id=record['capability']['id']
         if capability_id == 'wide_beam':
-            return dict(record,claim='private_build_only',delivery='revision_only',artifacts={})
+            raise HTTPException(404, 'Unknown job')
         descriptor=get_generator(capability_id)
         record['claim']='checked_design' if capability_id==CAPABILITY.id else (descriptor.claim if descriptor else None)
         if record.get('expired'): return dict(record,delivery='expired',artifacts={})
@@ -454,6 +454,9 @@ def attach_v1_routes(app,limiter):
     @limiter.limit('30/minute')
     async def cancel_job(job_id:str,request:Request):
         value=runtime(request)
+        job = await asyncio.to_thread(value.jobs.read, job_id)
+        if job.capability.id == 'wide_beam':
+            raise HTTPException(404, 'Unknown job')
         return await asyncio.to_thread(lambda:job_view(value,value.jobs.cancel(job_id)))
 
     @router.get('/jobs/{job_id}/artifacts/{format}')
@@ -461,9 +464,9 @@ def attach_v1_routes(app,limiter):
     async def download(job_id:str,format:str,request:Request):
         value=runtime(request)
         job=await asyncio.to_thread(value.jobs.read,job_id)
-        if getattr(job,'expired',False): raise ArtifactExpired('Expired')
         if job.capability.id == 'wide_beam':
-            raise HTTPException(409, 'Private candidate. Download a published program revision by ID.')
+            raise HTTPException(404, 'Unknown job')
+        if getattr(job,'expired',False): raise ArtifactExpired('Expired')
         if format not in ALL_FORMATS: raise KeyError(format)
         if job.lifecycle not in ('completed','unavailable','cancelled'):
             raise HTTPException(409,'Artifacts are not committed yet')
