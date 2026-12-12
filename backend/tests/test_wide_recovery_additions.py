@@ -288,3 +288,52 @@ def test_expired_admission_does_not_start_grader(world):
     w.grade(rid)
     assert not w.grader.calls
     assert w.svc.settle(rid).reason == 'wide_beam_deadline'
+
+
+def test_package_replaced_inside_validation_window(world, monkeypatch, tmp_path):
+    w = world()
+    rid = w.candidate(1)
+    w.grade(rid)
+    folder = tmp_path / 'published-files'
+    folder.mkdir()
+    package = folder / 'package.zip'
+    package.write_bytes(b'original')
+    monkeypatch.setattr(w.pub, 'directory', lambda job: folder, raising=False)
+    original = w.svc._read_candidate_step
+    def replace(*args):
+        package.write_bytes(b'modified')
+        return original(*args)
+    monkeypatch.setattr(w.svc, '_read_candidate_step', replace)
+    assert w.svc.settle(rid).state != 'published'
+
+
+def test_restore_damage_after_digest(world, monkeypatch):
+    import asyncio
+    w = world()
+    old = w.land(1)
+    current = w.land(2, old.revision_id, '7.25')
+    monkeypatch.setattr(w.svc, '_restore_record_problem', lambda *args: None)
+    monkeypatch.setattr(w.svc, '_validate_pinned', w.pub.validate)
+    validate = w.archive.validate
+    def damage(identity):
+        result = validate(identity)
+        raw = w.archive.root / identity.location / 'worker.log'
+        data = raw.read_bytes()
+        raw.write_bytes(bytes([data[0] ^ 1]) + data[1:])
+        return result
+    monkeypatch.setattr(w.archive, 'validate', damage)
+    asyncio.run(w.svc.restore(old.revision_id, expected_head=current.revision_id, client=CLIENT))
+    assert w.head() == current.revision_id
+
+
+def test_expiry_after_publication_checks(world, monkeypatch):
+    w = world()
+    rid = w.candidate(1)
+    w.grade(rid)
+    original = w.svc._verified_publication
+    def advance(*args):
+        result = original(*args)
+        w.clock.t += 421
+        return result
+    monkeypatch.setattr(w.svc, '_verified_publication', advance)
+    assert w.svc.settle(rid).reason == 'wide_beam_deadline'
