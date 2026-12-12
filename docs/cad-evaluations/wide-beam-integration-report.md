@@ -189,3 +189,16 @@ Numerical test source `4b673f9afad3169e92aff2b8a827d1ba40682775`; registered FEA
 At integration commit `94e7aed549f680c7d6cae58d4ecffec9d679bd44`, the ordinary program API staged the 8 mm source in a real persistent program and accepted the human review (HTTP 201, 201, 200). Reviewed brief `ff8cf176ab04315518a071552f74622934f13bfebda0432a9a405a44c27d9a62`, fixed requirements `81fcf09a755491ce62a98d85cc366ef48bcee3a36e7fcf7c108c57fb338f821a`. Exact bearer IDs retained privately with the operator. A subsequent live history read showed **head null, one staged revision**. No download, scientific verdict or repair authorization in this trace. [41 stage/planning tests](checker-intake-20261211/stage-integrated2.log) and [46 isolated presentation tests](checker-intake-20261211/workspace.log) passed. The latter use synthetic records only.
 
 [First native adapter run](checker-intake-20261211/noor-integration.log): 33 passed, 5 failed. The command overrode the qualified image PYTHONPATH, removing `/usr/lib/python3/dist-packages` containing Gmsh. Those operational failures say nothing about beam stiffness. No fallback or retry was used to settle a product candidate.
+
+### 2026-12-12 · local reviewed program, four fresh attempts
+
+[Per-attempt measurements, STEP, receipt and archive digests](wide-beam-local-session.json). Local integration worktree based on `94e7aed`, not a released build. The earlier staged review expired before any dispatch. A new revision with matching source, semantic, lock, requirements and brief hashes received fresh approval. The owner reviewed each selection through chat and the ordinary HTTP review route recorded each decision. No signed-in browser generation claim. Four jobs, four attempts, four audited verdicts; no grade retries. Raw artifact verification was run again on each sealed receipt. Two designs passed out of four planned and four scored, with all four expected verdicts observed.
+
+| Thickness mm | Mean mm | Numerical interval mm | Verdict | Current STEP mm after check |
+|---|---|---|---|---|
+| 8.0 | 0.27649510 | 0.27511029–0.27787992 | pass | 8 |
+| 6.0 | 0.65330605 | 0.64979446–0.65681764 | fail | 8 |
+| 7.25 | 0.37104130 | 0.36913818–0.37294443 | pass | 7.25 |
+| 6.56162 | 0.49995054 | 0.49732233–0.50257874 | inconclusive | 7.25 |
+
+Both withheld revision STEP requests returned HTTP 404. In each case the previous published revision downloaded with the identical SHA-256. The 6 mm observation client timed out once; the same job continued and was read without a second dispatch. The browser displayed the inconclusive interval and the 7.25 mm download after reload. The two published STEP files passed the separate delivery verifier. The catalogue [7.25, 8] mm was frozen on the repair selection; the minimum-volume objective was recorded in a local review addendum, not yet in the canonical brief schema. No physical validation or full handbook qualification is implied.

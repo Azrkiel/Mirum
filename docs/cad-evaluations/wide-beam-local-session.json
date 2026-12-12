@@ -1,0 +1,74 @@
+[
+  {
+    "selected_mm": 8.0,
+    "measured_mm": 8.0,
+    "verdict": "pass",
+    "state": "published",
+    "displacement_mm": 0.276495102187811,
+    "displacement_interval_mm": [
+      0.2751102882989221,
+      0.2778799160766999
+    ],
+    "signed_margin_mm": 0.22350489781218902,
+    "audited": true,
+    "step_sha256": "bd000c3a7bb6997373b1bb8205f24ee437fe693975cc27e85b6bfeb428c42faa",
+    "receipt_sha256": "a6a7e069928778cb8d5e535138e71cc49a11386358ee374f08d776d0fb5dbc6e",
+    "archive_manifest_sha256": "53c5d1ce515583d18debe966de09a2bce80e4ab7a3e118c41dad6d702b887f7a",
+    "attempt_id_sha256": "d3dec974f4561ee6c3090088e2df9d56a0c7ff4b69943f4d76090e2eff082f13",
+    "job_id_sha256": "4e6462dd4f1cd329e4cd9b546d2b69a60c212f28ac99ffd10467db746c0bdaaf"
+  },
+  {
+    "selected_mm": 6.0,
+    "measured_mm": 6.0,
+    "verdict": "fail",
+    "state": "withheld",
+    "displacement_mm": 0.6533060496029603,
+    "displacement_interval_mm": [
+      0.6497944579362935,
+      0.6568176412696272
+    ],
+    "signed_margin_mm": -0.15330604960296035,
+    "audited": true,
+    "step_sha256": "b2966983dcdab9cffd174480765133b32fa0970fb03b7614e28ad5d8901fc333",
+    "receipt_sha256": "e168afe0717f17f28a69551e48745a98170387f5e591ab57ce27b10e6ae954e3",
+    "archive_manifest_sha256": "a1f8e7ff540102a187caca70b8a0d7e0de92d7b0cbdad05b922557e10761341b",
+    "attempt_id_sha256": "41daead65973df6407beff149d7648373cb7938cbc901e788399f909fd2cb731",
+    "job_id_sha256": "6d49ad608e248513aadc7d22ccc364407e10ccd380a0608a4a96f27722e3be82"
+  },
+  {
+    "selected_mm": 7.25,
+    "measured_mm": 7.25,
+    "verdict": "pass",
+    "state": "published",
+    "displacement_mm": 0.37104130244871136,
+    "displacement_interval_mm": [
+      0.36913817744871114,
+      0.3729444274487116
+    ],
+    "signed_margin_mm": 0.12895869755128864,
+    "audited": true,
+    "step_sha256": "772c0ecb9a4801aac749a11041e60b88445429af5f2b41e5a4932f143703e0f8",
+    "receipt_sha256": "0c99099bfc8300753837e4cb02a2f1ebe58ec6dc2f153d695ae8cb9abf85f607",
+    "archive_manifest_sha256": "1a8564d0753a5129083f9a7fb612d249c40c870c76d01916709efd4b22ba57ec",
+    "attempt_id_sha256": "73e0384f5f4ce537c44e2529a124b94e7a5df0022f4f44993ce44c7e0e0cca3d",
+    "job_id_sha256": "161466cb845297771938adfd2a08bd0f72ce8df4a2e62115f192d951219bb28f"
+  },
+  {
+    "selected_mm": 6.56162,
+    "measured_mm": 6.56162,
+    "verdict": "inconclusive",
+    "state": "withheld",
+    "displacement_mm": 0.4999505380001198,
+    "displacement_interval_mm": [
+      0.4973223324445645,
+      0.5025787435556751
+    ],
+    "signed_margin_mm": 4.946199988020705e-05,
+    "audited": true,
+    "step_sha256": "992f3e3bd8d6f57db31f8d4fd7c3d96a719d46b709658f25ba2c3d3db6183351",
+    "receipt_sha256": "ae507fdffecb58ee4170183d77c2dd4e91b61b8287cd8bfd70113cdb1b6d40e8",
+    "archive_manifest_sha256": "ecb2cf4e4dcddf7d64f6fd94a4cfa7cb3d9b2c299a715022a9f2065a180d22db",
+    "attempt_id_sha256": "52651b61429625400ded7433385e92f38821fe4b8ec8cd6e6b1b38151d6eb7b3",
+    "job_id_sha256": "5f5b215f089d72e8b3ff622e8b65f0d3519ca2fedac713a6406304865f1147f5"
+  }
+]
