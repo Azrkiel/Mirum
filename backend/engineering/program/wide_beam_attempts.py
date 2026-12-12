@@ -74,7 +74,7 @@ FINAL_STATES = ('published', 'withheld', 'failed', 'cancelled', 'stale', 'interr
 WITHHELD_PROBLEMS = frozenset({'wide_beam_fail', 'wide_beam_inconclusive', 'wide_beam_delivery_mismatch',
                                'wide_beam_missing', 'wide_beam_invalid'})
 JOURNAL_EVENTS = ('selected', 'admitted', 'duplicate', 'dispatched', 'graded', 'completed', 'late_output_refused',
-                  'cancel_requested') + FINAL_STATES
+                  'cancel_requested', 'settings_refused') + FINAL_STATES
 UNITS = {'mm': Decimal(1), 'cm': Decimal(10), 'm': Decimal(1000), 'in': Decimal('25.4')}
 DEFAULT_ARCHIVE_BYTES = 256 * 1024 * 1024
 _NAMED_FAILURES = ('case_mismatch', 'receipt_reused', 'worker_unavailable')
@@ -750,6 +750,17 @@ class WideBeamAttempts:
         self._journal(db, rev.program_id, rev.revision_id, attempt.attempt_id, 'admitted',
                       {'request_id': request_id, 'selection_sha256': selection.sha256})
         return attempt
+
+    def refuse_settings(self, db, revision_id, outcome, detail) -> int:
+        """Record an effective-settings refusal and fail the admitted, not-yet-dispatched attempt."""
+        released = 0
+        for attempt, _cancel in self._active(db, revision_id):
+            if attempt.state == 'admitted':
+                self._journal(db, attempt.program_id, attempt.revision_id, attempt.attempt_id, 'settings_refused',
+                              detail)
+                self._finalize(db, attempt, 'failed', outcome)
+                released += 1
+        return released
 
     def release_admission(self, db, revision_id, reason='admission_refused') -> int:
         """Fail the not-yet-dispatched attempt of a revision whose job admission did not happen."""

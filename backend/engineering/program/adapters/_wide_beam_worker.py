@@ -21,9 +21,15 @@ import sys
 
 _HERE = Path(__file__).resolve().parent
 _BACKEND = _HERE.parents[2]
-for _entry in (str(_HERE), str(_BACKEND.parent), str(_BACKEND)):
-    if _entry not in sys.path:
-        sys.path.append(_entry)
+
+
+def _extend_path():
+    # Only when run as the worker process: the adapter imports consumed_summary from this module and must not have
+    # the adapters directory appended to its own sys.path.
+    for entry in (str(_HERE), str(_BACKEND.parent), str(_BACKEND)):
+        if entry not in sys.path:
+            sys.path.append(entry)
+
 
 # Synthetic refinement sequences whose only binding allowance term is the floor (see _probe).
 _PRIMARY_STEPS = (0.0, 10.0, 10.5, 10.6)
@@ -44,25 +50,81 @@ def _finite(value):
 
 
 def _probe(model, replay, request):
-    """Exercise the compiled decision code at the reviewed limit and allowance floor."""
+    """Exercise the compiled decision code at the reviewed limit and allowance floor.
+
+    Each contact value (limit -/+ floor, computed with the same float operation the comparator uses) is probed at
+    itself and at its adjacent representable doubles, so a strict/inclusive change at either boundary is visible.
+    The probed values are returned exactly (and as float.hex): they agree with the boundary to many digits, so a
+    rounded rendering cannot show which side was probed."""
     limit, floor = _finite(request['limit_mm']), _finite(request['allowance_floor_mm'])
     length, width = _finite(request['length_mm']), _finite(request['width_mm'])
-    delta = 1e-9 * max(1.0, abs(limit))
-    points = (('below', limit - floor - delta), ('lower_contact', limit - floor),
-              ('upper_contact', limit + floor), ('above', limit + floor + delta))
+    lower, upper = limit - floor, limit + floor
+    points = (('below_lower', math.nextafter(lower, -math.inf)), ('lower_contact', lower),
+              ('above_lower', math.nextafter(lower, math.inf)), ('below_upper', math.nextafter(upper, -math.inf)),
+              ('upper_contact', upper), ('above_upper', math.nextafter(upper, math.inf)))
     comparator = {name: model.verdict(value, floor)['status'] for name, value in points}
     primary = [{'mean_tip_displacement_mm': _PROBE_BASE_MM + step * floor} for step in _PRIMARY_STEPS]
     reference = [{'mean_tip_displacement_mm': _PROBE_BASE_MM + step * floor} for step in _REFERENCE_STEPS]
     measurement = replay.qualified_measurement({'dimensions_mm': [length, width, _PROBE_DEPTH_MM]},
                                                primary, reference, {'relative_error': 0.0})
-    return {'comparator': comparator, 'allowance_mm': measurement['numerical_uncertainty_mm'],
+    return {'comparator': comparator, 'points_mm': dict(points),
+            'points_hex': {name: value.hex() for name, value in points},
+            'boundaries_mm': {'lower': lower, 'upper': upper},
+            'allowance_mm': measurement['numerical_uncertainty_mm'],
             'limit_mm': measurement['limit_mm'], 'depth_mm': _PROBE_DEPTH_MM,
             'euler_bernoulli_mm': measurement['euler_bernoulli_mm']}
 
 
+def _consumed(model, primary, reference, replay):
+    """Values each numerical path reads at run time, taken from the module that uses them.
+
+    primary/reference bind FORCE, MODULUS and POISSON by `from .model import`, so patching or editing one path is not
+    visible in tools.wide_beam_fea.model; each is read from its own module. The bending load axis is a code literal
+    (+Z: primary's unit_traction uses v[2], reference.solve uses axis=2), not a module setting, so the reported
+    resultant direction is that fixed axis and is not separately probed."""
+    paths = {}
+    for name, module in (('primary', primary), ('reference', reference)):
+        paths[name] = {'load_resultant_n': [0.0, 0.0, module.FORCE], 'modulus_mpa': module.MODULUS,
+                       'poisson_ratio': module.POISSON}
+    # model.equilibrium checks the applied load against model.FORCE on both paths.
+    paths['equilibrium'] = {'load_resultant_n': [0.0, 0.0, model.FORCE]}
+    # replay's tensile-patch calibration and Euler-Bernoulli estimate.
+    paths['calibration'] = {'force_n': replay.FORCE, 'modulus_mpa': replay.MODULUS}
+    # model.verdict reads model.LIMIT at call time; replay must call that same function.
+    paths['decision'] = {'limit_mm': model.LIMIT, 'verdict_bound': replay.verdict is model.verdict}
+    return paths
+
+
+def _common(values):
+    """The one value every consumer uses, or None when any two consumers disagree (never a pick of one of them)."""
+    values = list(values)
+    first = values[0]
+    return first if all(v == first for v in values[1:]) else None
+
+
+def consumed_summary(paths, receipt_settings):
+    """Historical top-level keys (modulus_mpa, poisson_ratio, force_n, load_resultant_n, limit_mm,
+    settings_limit_mm), derived from the per-path consumed values rather than copied from a settings document.
+
+    A key is None when the paths that consume it disagree, so a single summary number can never hide a split
+    between primary, reference, equilibrium, calibration or decision. settings_limit_mm is the limit written in the
+    descriptive settings document bound into receipts (it is not consumed by the comparator)."""
+    forces = [paths[name]['load_resultant_n'][2] for name in ('primary', 'reference', 'equilibrium')]
+    forces.append(paths['calibration']['force_n'])
+    vectors = [tuple(paths[name]['load_resultant_n']) for name in ('primary', 'reference', 'equilibrium')]
+    resultant = _common(vectors)
+    return {'modulus_mpa': _common([paths['primary']['modulus_mpa'], paths['reference']['modulus_mpa'],
+                                    paths['calibration']['modulus_mpa']]),
+            'poisson_ratio': _common([paths['primary']['poisson_ratio'], paths['reference']['poisson_ratio']]),
+            'force_n': _common(forces),
+            'load_resultant_n': None if resultant is None or _common(forces) is None else list(resultant),
+            'limit_mm': paths['decision']['limit_mm'] if paths['decision']['verdict_bound'] is True else None,
+            'settings_limit_mm': receipt_settings['limit_mm']}
+
+
 def settings(request):
     from cad_evaluations import wide_beam as grader
-    from tools.wide_beam_fea import model, replay
+    from tools.wide_beam_fea import model, primary, reference, replay
 
     try:
         probe = _probe(model, replay, request['probe'])
@@ -73,15 +135,20 @@ def settings(request):
     except Exception as exc:
         runtime, runtime_error = None, f'{type(exc).__name__}: {exc}'
     load = model.SETTINGS['load']
+    paths = _consumed(model, primary, reference, replay)
+    # The descriptive settings document bound into every receipt; it must describe what the paths consume.
+    recorded = {'modulus_mpa': model.SETTINGS['modulus_mpa'], 'poisson_ratio': model.SETTINGS['poisson_ratio'],
+                'load_resultant_n': list(load['resultant_n']), 'limit_mm': model.SETTINGS['limit_mm']}
     return {'effective': {
         'grader_case': {'contract': grader.CASE['contract'], 'case_id': grader.CASE['case_id'],
                         'receipt_schema': grader.CASE['receipt_schema'], 'case_sha256': grader.CASE_SHA256},
         'settings_sha256': replay.document_sha256(model.SETTINGS),
         'units': model.SETTINGS['units'],
-        'modulus_mpa': model.MODULUS, 'poisson_ratio': model.POISSON, 'force_n': model.FORCE,
-        'load_resultant_n': list(load['resultant_n']), 'load_distribution': load['distribution'],
+        'paths': paths,
+        'receipt_settings': recorded,
+        **consumed_summary(paths, recorded),
+        'load_distribution': load['distribution'],
         'support': model.SETTINGS['support'], 'readout': model.SETTINGS['readout'],
-        'limit_mm': model.LIMIT, 'settings_limit_mm': model.SETTINGS['limit_mm'],
         'geometry_tolerance_mm': model.GEOMETRY_TOL,
         'probe': probe, 'runtime': runtime, 'runtime_error': runtime_error,
     }}
@@ -132,6 +199,7 @@ OPERATIONS = {'settings': settings, 'generate': generate, 'inspect': inspect}
 
 
 def main():
+    _extend_path()
     real_stdout = os.dup(1)
     devnull = os.open(os.devnull, os.O_WRONLY)
     os.dup2(devnull, 1)

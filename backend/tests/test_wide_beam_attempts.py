@@ -693,6 +693,45 @@ def test_run_persists_intent_before_admission_and_owns_grading_and_settlement(wo
     assert w.head() == rev.revision_id
 
 
+def test_settings_mismatch_is_recorded_before_native_job_admission(world, monkeypatch):
+    from engineering.program import wide_beam_product as product
+
+    w = world()
+    assert w.land(1, None, '8').state == 'published'
+    rev = w.stage(2, hexid(1))
+    case = product.native.load_reviewed_case()
+    case_digest = product.native.case_sha256(case)
+    selection = w.attempts.select(rev.revision_id, client=CLIENT, value='0.725', unit='cm',
+                                  permitted=RANGE, case_sha256=case_digest, reviewed_by='engineer-1')
+    assert selection.selected_mm == 7.25
+    brief_id, _ = configure_run(w, monkeypatch, rev)
+    w.attempts.grader = product.ProductGrader()
+    mismatch = {'field': 'primary.load.resultant_n', 'reviewed': [0, 0, 50], 'effective': [0, 0, 0.05],
+                'unit': 'N', 'agrees': False}
+
+    async def probe(reviewed_case):
+        assert reviewed_case == case
+        assert w.attempt(rev.revision_id).state == 'admitted'
+        return {'outcome': 'settings_mismatch', 'reason': mismatch['field'], 'reviewed_case_sha256': case_digest,
+                'settings_check': {'passed': False, 'mismatches': [mismatch]}, 'stages': [{'stage': 'settings'}]}
+
+    def refuse_native(*args, **kwargs):
+        pytest.fail('settings mismatch reached native job admission')
+
+    monkeypatch.setattr(product.native, 'probe_wide_beam_settings', probe)
+    w.svc.jobs.admit = refuse_native
+    result = asyncio.run(w.svc.run(rev.revision_id, brief_id, client=CLIENT))
+    assert result == wba.AttemptRefusal('settings_mismatch', mismatch['field'])
+    attempt = w.attempt(rev.revision_id)
+    assert (attempt.state, attempt.reason) == ('failed', 'settings_mismatch')
+    assert attempt.job_id is None and attempt.grade is None and attempt.step_sha256 is None
+    assert w.head() == hexid(1)
+    settings, failed = w.attempts.journal(rev.revision_id)[-2:]
+    assert (settings['event'], failed['event']) == ('settings_refused', 'failed')
+    assert settings['attempt_id'] == attempt.attempt_id
+    assert settings['detail']['settings_check']['mismatches'] == [mismatch]
+
+
 def test_duplicate_run_and_cancel_during_job_admission(world, monkeypatch):
     w = world()
     rev = w.stage(1)
