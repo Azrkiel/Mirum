@@ -7,7 +7,7 @@ from hashlib import sha256
 from pathlib import Path
 import argparse
 import json
-import extract_session
+from types import ModuleType
 
 BASE = Path(__file__).resolve().parent
 REGISTER = '70db549a165cb0c6921dd64bebda995601474a39d647fa16f1c1237265dfa573'
@@ -31,7 +31,11 @@ def pinned_bytes(path, expected):
 
 def audit(root):
     pins = json.loads(pinned_bytes(BASE / 'raw-reconstruction.json', REGISTER))
-    pinned_bytes(Path(extract_session.__file__), EXTRACTOR)
+    source = BASE / 'extract_session.py'
+    verified = pinned_bytes(source, EXTRACTOR)
+    extract_session = ModuleType('verified_historical_extractor')
+    extract_session.__file__ = str(source)
+    exec(compile(verified, str(source), 'exec'), extract_session.__dict__)
     if json.loads((root / 'program.json').read_bytes())['program_id'] != PROGRAM:
         raise ValueError('program mismatch')
     results = []
