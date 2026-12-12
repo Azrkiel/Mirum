@@ -46,8 +46,29 @@ class ProductGrader:
         return asyncio.run(work())
 
     def verify(self, step, receipt, artifacts):
-        from cad_evaluations.wide_beam import verify
-        return verify(step, receipt, artifacts)
+        from tempfile import TemporaryDirectory
+        attempt_id = Path(artifacts).parents[1].name
+
+        async def audit():
+            with self._lock:
+                if attempt_id in self._cancelled:
+                    raise RuntimeError('cancelled before audit')
+                self._owned[attempt_id] = (asyncio.get_running_loop(), asyncio.current_task())
+            try:
+                with TemporaryDirectory() as scratch:
+                    ctx = native._context(None, Path(scratch))
+                    result = await native._stage(ctx, 'verify', (step, receipt, '--artifacts', artifacts),
+                                                 seconds=ctx.profile.verify_seconds)
+                problem = native._process_problem(result, 'verify')
+                if problem or result.get('returncode') != 0:
+                    raise ValueError(problem[1] if problem else 'raw audit refused')
+                return native._loads(result['stdout'], ctx.profile.output_limit)
+            except asyncio.CancelledError:
+                raise RuntimeError('cancelled during raw audit') from None
+            finally:
+                with self._lock:
+                    self._owned.pop(attempt_id, None)
+        return asyncio.run(audit())
 
     def cancel(self, attempt_id):
         with self._lock:

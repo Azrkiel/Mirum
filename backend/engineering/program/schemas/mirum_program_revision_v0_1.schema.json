@@ -541,6 +541,68 @@
       "title": "NativeVersion",
       "type": "object"
     },
+    "PrivateBuildBundleIdentity": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "private_build",
+          "enum": [
+            "private_build"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "manifest_bytes": {
+          "exclusiveMinimum": 0,
+          "title": "Manifest Bytes",
+          "type": "integer"
+        },
+        "manifest_sha256": {
+          "maxLength": 64,
+          "minLength": 64,
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Manifest Sha256",
+          "type": "string"
+        },
+        "payloads": {
+          "items": {
+            "$ref": "#/$defs/ArtifactIdentity"
+          },
+          "title": "Payloads",
+          "type": "array"
+        },
+        "stored_bytes": {
+          "exclusiveMinimum": 0,
+          "maximum": 268435456,
+          "title": "Stored Bytes",
+          "type": "integer"
+        },
+        "zip_bytes": {
+          "exclusiveMinimum": 0,
+          "maximum": 268435456,
+          "title": "Zip Bytes",
+          "type": "integer"
+        },
+        "zip_sha256": {
+          "maxLength": 64,
+          "minLength": 64,
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Zip Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "payloads",
+        "manifest_sha256",
+        "manifest_bytes",
+        "zip_sha256",
+        "zip_bytes",
+        "stored_bytes",
+        "kind"
+      ],
+      "title": "PrivateBuildBundleIdentity",
+      "type": "object"
+    },
     "ToleranceConvention": {
       "additionalProperties": false,
       "properties": {
@@ -608,13 +670,17 @@
     "bundle": {
       "anyOf": [
         {
+          "$ref": "#/$defs/PrivateBuildBundleIdentity"
+        },
+        {
           "$ref": "#/$defs/BundleIdentity"
         },
         {
           "type": "null"
         }
       ],
-      "default": null
+      "default": null,
+      "title": "Bundle"
     },
     "created_at": {
       "format": "date-time",

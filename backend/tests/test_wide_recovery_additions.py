@@ -224,3 +224,20 @@ def test_busy_native_slot_never_enters_grader(world):
         assert w.svc.settle(rid).state == 'failed'
     finally:
         native_slot.release(owner)
+
+
+def test_restore_rejects_same_size_audit_damage(world, monkeypatch):
+    import asyncio
+    w = world()
+    old = w.land(1)
+    current = w.land(2, old.revision_id, '7.25')
+    monkeypatch.setattr(w.svc, '_restore_record_problem', lambda *args: None)
+    monkeypatch.setattr(w.svc, '_validate_pinned', w.pub.validate)
+    raw = w.archive.root / w.attempt(old.revision_id).archive.location / 'worker.log'
+    data = raw.read_bytes()
+    raw.write_bytes(bytes([data[0] ^ 1]) + data[1:])
+    calls = list(w.grader.calls)
+    result = asyncio.run(w.svc.restore(old.revision_id, expected_head=current.revision_id, client=CLIENT))
+    assert w.head() == current.revision_id
+    assert result.reasons == ('record_altered',)
+    assert w.grader.calls == calls
