@@ -384,6 +384,9 @@ class RevisionService:
         try:
             if not wide:
                 return await self._admit_link_start(rev, brief_id, client, key=key)
+            refusal = await self._settings_gate(revision_id)
+            if refusal is not None:
+                return refusal
             work = asyncio.create_task(self._admit_link_start(rev, brief_id, client, key=key))
             try:
                 return await asyncio.shield(work)
@@ -396,6 +399,28 @@ class RevisionService:
                 self._admitting[revision_id] -= 1
                 if self._admitting[revision_id] <= 0:
                     del self._admitting[revision_id]
+
+    async def _settings_gate(self, revision_id):
+        """Refuse before native job admission when the consumed solver settings disagree with the reviewed case.
+
+        Graders without a settings probe (synthetic test graders) are not gated here; their grade path is not
+        native. Any probe outcome other than 'ok', including an unavailable runtime, fails closed."""
+        probe = getattr(self.wide_beam.grader, 'probe_settings', None)
+        if probe is None:
+            return None
+        try:
+            result = await probe()
+            outcome, reason = result.get('outcome'), result.get('reason')
+        except Exception as exc:  # the settings stage could not establish agreement
+            result, outcome, reason = {}, 'grader_failure', f'settings_probe: {type(exc).__name__}'
+        if outcome == 'ok':
+            return None
+        outcome = outcome if isinstance(outcome, str) and outcome else 'grader_failure'
+        detail = {'outcome': outcome, 'reason': reason, 'reviewed_case_sha256': result.get('reviewed_case_sha256'),
+                  'settings_check': result.get('settings_check')}
+        with self.store.transaction() as db:
+            self.wide_beam.refuse_settings(db, revision_id, outcome, detail)
+        return AttemptRefusal(outcome, reason)
 
     async def _admit_link_start(self, rev, brief_id, client, *, key):
         rs = self.revision_store

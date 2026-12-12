@@ -11,6 +11,7 @@ Three tiers, each labelled by what it can establish:
 import asyncio
 import dataclasses
 import json
+from math import inf, nextafter
 import os
 from pathlib import Path
 import shutil
@@ -100,20 +101,46 @@ if stage == 'settings':
     probe = json.load(sys.stdin)['probe']
     depth = 7.0
     inertia = probe['width_mm'] * depth ** 3 / 12
-    print(json.dumps({'effective': {
-        'grader_case': {'contract': CASE['contract'], 'case_id': CASE['case_id'],
-                        'receipt_schema': CASE['receipt_schema'], 'case_sha256': digest(CASE)},
-        'settings_sha256': 'stub', 'units': {'length': 'mm', 'force': 'N', 'stress': 'MPa'},
-        'modulus_mpa': 70000.0, 'poisson_ratio': 0.3, 'force_n': 50.0, 'load_resultant_n': [0, 0, 50.0],
-        'load_distribution': 'uniform traction on full +X face',
-        'support': 'zero XYZ displacement on full -X face',
-        'readout': 'area-weighted mean +Z displacement over the tip',
-        'limit_mm': 0.5, 'settings_limit_mm': 0.5, 'geometry_tolerance_mm': 1e-6,
-        'probe': {'comparator': {'below': 'pass', 'lower_contact': 'inconclusive',
-                                 'upper_contact': 'inconclusive', 'above': 'fail'},
+    grader_case = {'contract': CASE['contract'], 'case_id': CASE['case_id'],
+                   'receipt_schema': CASE['receipt_schema'], 'case_sha256': digest(CASE)}
+    euler = 50.0 * probe['length_mm'] ** 3 / (3 * 70000.0 * inertia)
+    common = {'units': {'length': 'mm', 'force': 'N', 'stress': 'MPa'},
+              'load_distribution': 'uniform traction on full +X face',
+              'support': 'zero XYZ displacement on full -X face',
+              'readout': 'area-weighted mean +Z displacement over the tip', 'geometry_tolerance_mm': 1e-6,
+              'runtime': {'platform': 'stub'}, 'runtime_error': None}
+    if SCENARIO.get('settings') == 'pre_path_report':
+        # The report shape before per-path consumed values existed: flat copies only.
+        print(json.dumps({'effective': {
+            'grader_case': grader_case, 'settings_sha256': 'stub', **common,
+            'modulus_mpa': 70000.0, 'poisson_ratio': 0.3, 'force_n': 50.0, 'load_resultant_n': [0, 0, 50.0],
+            'limit_mm': 0.5, 'settings_limit_mm': 0.5,
+            'probe': {'comparator': {'below': 'pass', 'lower_contact': 'inconclusive',
+                                     'upper_contact': 'inconclusive', 'above': 'fail'},
+                      'allowance_mm': probe['allowance_floor_mm'], 'limit_mm': probe['limit_mm'],
+                      'depth_mm': depth, 'euler_bernoulli_mm': euler}}}))
+        sys.exit(0)
+    paths = {'primary': {'load_resultant_n': [0.0, 0.0, 50.0], 'modulus_mpa': 70000.0, 'poisson_ratio': 0.3},
+             'reference': {'load_resultant_n': [0.0, 0.0, 50.0], 'modulus_mpa': 70000.0, 'poisson_ratio': 0.3},
+             'equilibrium': {'load_resultant_n': [0.0, 0.0, 50.0]},
+             'calibration': {'force_n': 50.0, 'modulus_mpa': 70000.0},
+             'decision': {'limit_mm': 0.5, 'verdict_bound': True}}
+    for dotted, value in SCENARIO.get('paths', {}).items():
+        name, key = dotted.split('.')
+        paths[name][key] = value
+    effective = {
+        'grader_case': grader_case, 'settings_sha256': 'stub', **common, 'paths': paths,
+        'receipt_settings': {'modulus_mpa': 70000.0, 'poisson_ratio': 0.3, 'load_resultant_n': [0, 0, 50.0],
+                             'limit_mm': 0.5},
+        'modulus_mpa': 70000.0, 'poisson_ratio': 0.3, 'force_n': 50.0, 'load_resultant_n': [0.0, 0.0, 50.0],
+        'limit_mm': 0.5, 'settings_limit_mm': 0.5,
+        'probe': {'comparator': {'below_lower': 'pass', 'lower_contact': 'inconclusive',
+                                 'above_lower': 'inconclusive', 'below_upper': 'inconclusive',
+                                 'upper_contact': 'inconclusive', 'above_upper': 'fail'},
                   'allowance_mm': probe['allowance_floor_mm'], 'limit_mm': probe['limit_mm'], 'depth_mm': depth,
-                  'euler_bernoulli_mm': 50.0 * probe['length_mm'] ** 3 / (3 * 70000.0 * inertia)},
-        'runtime': {'platform': 'stub'}, 'runtime_error': None}}))
+                  'euler_bernoulli_mm': euler}}
+    effective.update(SCENARIO.get('effective', {}))
+    print(json.dumps({'effective': effective}))
 elif stage == 'generate':
     request = json.load(sys.stdin)
     data = ('STUB STEP %r' % request['thickness_mm']).encode()
@@ -220,6 +247,32 @@ def test_dimension_agreement_is_inclusive_and_unrounded(selected, measured, agre
     assert check['rule'] == wb.DIMENSION_AGREEMENT and check['tolerance_mm'] == wb.AGREEMENT_TOLERANCE_MM == 1e-6
 
 
+def test_dimension_agreement_at_adjacent_representable_values():
+    # Use zero as one operand so subtraction yields the registered tolerance exactly.
+    tolerance = wb.AGREEMENT_TOLERANCE_MM
+    for measured, agrees in ((nextafter(tolerance, 0), True), (tolerance, True),
+                              (nextafter(tolerance, inf), False)):
+        check = wb.dimension_agreement(0, measured)
+        assert check['difference_mm'] == measured
+        assert check['agrees'] is agrees
+
+
+@pytest.mark.parametrize('unit, value', [('mm', 7.25), ('cm', 0.725), ('m', 0.00725), ('um', 7250)])
+def test_equivalent_selection_matches_measured_dimensions(unit, value):
+    selection = wb.normalize_selection(value, unit, wb.load_reviewed_case())
+    check = wb.dimension_agreement(selection['thickness_mm'], 7.25)
+    assert (selection['value'], selection['unit']) == (value, unit)
+    assert check['agrees'] and check['difference_mm'] == 0.0
+
+
+@pytest.mark.parametrize('endpoint, outside', [(6.0, 0.0), (8.0, inf)])
+def test_selection_domain_includes_endpoints_and_refuses_adjacent_outside(endpoint, outside):
+    case = wb.load_reviewed_case()
+    assert wb.normalize_selection(endpoint, 'mm', case)['thickness_mm'] == endpoint
+    with pytest.raises(wb.WideBeamRequestError, match='selection_out_of_domain'):
+        wb.normalize_selection(nextafter(endpoint, outside), 'mm', case)
+
+
 def test_equivalent_unit_normalizes_to_the_same_selection():
     case = wb.load_reviewed_case()
     selection = wb.normalize_selection(0.725, 'cm', case)
@@ -257,6 +310,184 @@ def test_profile_is_fixed_and_bounded():
     # The CLI enforces the registered 900 s wall itself; the outer kill must leave it room to write a receipt.
     assert profile.score_seconds > case['runtime']['wall_limit_seconds']
     assert profile.memory_mb * 1024 * 1024 == case['runtime']['container_memory_limit_bytes']
+
+
+# --------------------------------------------------------------------------- settings comparison (no process)
+
+SIX_POINT_COMPARATOR = {'below_lower': 'pass', 'lower_contact': 'inconclusive', 'above_lower': 'inconclusive',
+                        'below_upper': 'inconclusive', 'upper_contact': 'inconclusive', 'above_upper': 'fail'}
+
+
+def _fake_modules(**overrides):
+    """Stand-ins for tools.wide_beam_fea.{model,primary,reference,replay} carrying only the consumed constants.
+
+    Each module owns its own attribute, as `from .model import FORCE` does in the real paths, so one path can be
+    changed without the others."""
+    from types import SimpleNamespace
+
+    def verdict(displacement, uncertainty):
+        raise AssertionError('not called by _consumed')
+
+    model = SimpleNamespace(FORCE=50.0, LIMIT=0.5, verdict=verdict)
+    modules = {'model': model,
+               'primary': SimpleNamespace(FORCE=50.0, MODULUS=70_000.0, POISSON=0.30),
+               'reference': SimpleNamespace(FORCE=50.0, MODULUS=70_000.0, POISSON=0.30),
+               'replay': SimpleNamespace(FORCE=50.0, MODULUS=70_000.0, verdict=verdict)}
+    for dotted, value in overrides.items():
+        name, attribute = dotted.split('.')
+        setattr(modules[name], attribute, value)
+    return modules
+
+
+def _report(case=None, *, modules=None, summary=None, receipt=None, comparator=None):
+    """A worker settings report built the way _wide_beam_worker.settings builds it, from (fake) module constants.
+
+    `summary` overrides the derived top-level keys (to model a worker that copies instead of deriving)."""
+    from engineering.program.adapters import _wide_beam_worker as worker
+
+    case = case or wb.load_reviewed_case()
+    m = modules or _fake_modules()
+    paths = worker._consumed(m['model'], m['primary'], m['reference'], m['replay'])
+    recorded = {'modulus_mpa': 70_000.0, 'poisson_ratio': 0.30, 'load_resultant_n': [0, 0, 50.0], 'limit_mm': 0.5,
+                **(receipt or {})}
+    depth = 7.0
+    return {
+        'grader_case': {key: case[key] for key in ('contract', 'case_id', 'receipt_schema')}
+        | {'case_sha256': wb.case_sha256(wb.load_reviewed_case())},
+        'settings_sha256': 'fixture', 'units': {'length': 'mm', 'force': 'N', 'stress': 'MPa'},
+        'paths': paths, 'receipt_settings': recorded,
+        **worker.consumed_summary(paths, recorded), **(summary or {}),
+        'load_distribution': 'uniform traction on full +X face', 'support': 'zero XYZ displacement on full -X face',
+        'readout': 'area-weighted mean +Z displacement over the tip', 'geometry_tolerance_mm': 1e-6,
+        'probe': {'comparator': dict(SIX_POINT_COMPARATOR, **(comparator or {})), 'points_mm': {}, 'points_hex': {},
+                  'allowance_mm': 0.001, 'limit_mm': 0.5, 'depth_mm': depth,
+                  'euler_bernoulli_mm': 50.0 * 100 ** 3 / (3 * 70000 * (20 * depth ** 3 / 12))},
+        'runtime': {'platform': 'fixture'}, 'runtime_error': None}
+
+
+def _check(report, case=None):
+    case = case or wb.load_reviewed_case()
+    return wb.compare_settings(case, wb.case_sha256(case), report)
+
+
+def _mismatched(check):
+    return [row['field'] for row in check['mismatches']]
+
+
+def test_consistent_report_passes_and_reports_every_consumer():
+    check = _check(_report())
+    assert check['passed'] is True and check['mismatches'] == []
+    fields = [row['field'] for row in check['fields']]
+    for consumer in ('primary.load.resultant_n', 'primary.material.youngs_modulus_mpa', 'primary.material.poisson_ratio',
+                     'reference.load.resultant_n', 'reference.material.youngs_modulus_mpa',
+                     'reference.material.poisson_ratio', 'equilibrium.load.resultant_n', 'calibration.load.magnitude_n',
+                     'calibration.material.youngs_modulus_mpa', 'decision.measurement.limit_mm',
+                     'decision.verdict_binding', 'effective.consumed_summary', 'measurement.comparator'):
+        assert fields.count(consumer) == 1, consumer
+
+
+def test_summary_keys_are_derived_from_consumers_not_copied():
+    """Historical top-level keys survive, but each is the value every consuming path agrees on, or None."""
+    from engineering.program.adapters import _wide_beam_worker as worker
+
+    agreed = _report()
+    assert (agreed['modulus_mpa'], agreed['poisson_ratio'], agreed['force_n']) == (70_000.0, 0.30, 50.0)
+    assert agreed['load_resultant_n'] == [0.0, 0.0, 50.0] and agreed['limit_mm'] == 0.5
+    assert agreed['settings_limit_mm'] == 0.5
+    for dotted, key in (('reference.MODULUS', 'modulus_mpa'), ('replay.MODULUS', 'modulus_mpa'),
+                        ('primary.POISSON', 'poisson_ratio'), ('model.FORCE', 'force_n'),
+                        ('replay.FORCE', 'force_n'), ('primary.FORCE', 'load_resultant_n')):
+        split = _report(modules=_fake_modules(**{dotted: 1.0}))
+        assert split[key] is None, dotted
+    # A comparator that is not model.verdict yields no single decision limit.
+    unbound = _fake_modules()
+    unbound['replay'].verdict = lambda displacement, uncertainty: None
+    assert _report(modules=unbound)['limit_mm'] is None
+    # The receipt's descriptive limit is reported as such and never becomes the decision limit.
+    m = _fake_modules()
+    paths = worker._consumed(m['model'], m['primary'], m['reference'], m['replay'])
+    summary = worker.consumed_summary(paths, {'limit_mm': 0.45})
+    assert summary['settings_limit_mm'] == 0.45 and summary['limit_mm'] == 0.5
+
+
+@pytest.mark.parametrize(('dotted', 'value', 'field', 'reviewed', 'unit'), [
+    ('reference.MODULUS', 70.0, 'reference.material.youngs_modulus_mpa', 70000, 'MPa'),   # GPa in one path only
+    ('primary.POISSON', 0.25, 'primary.material.poisson_ratio', 0.3, '1'),
+    ('primary.FORCE', 0.05, 'primary.load.resultant_n', [0.0, 0.0, 50.0], 'N'),           # kN in one path only
+    ('model.FORCE', 0.05, 'equilibrium.load.resultant_n', [0.0, 0.0, 50.0], 'N'),
+    ('replay.MODULUS', 70.0, 'calibration.material.youngs_modulus_mpa', 70000, 'MPa'),
+    ('model.LIMIT', 0.45, 'decision.measurement.limit_mm', 0.5, 'mm'),
+])
+def test_one_consumer_changed_is_one_named_mismatch(dotted, value, field, reviewed, unit):
+    report = _report(modules=_fake_modules(**{dotted: value}))
+    check = _check(report)
+    assert check['passed'] is False
+    assert check['mismatches'] == [{'field': field, 'reviewed': reviewed, 'effective': report['paths'][
+        field.split('.')[0]][{'N': 'load_resultant_n', 'MPa': 'modulus_mpa', '1': 'poisson_ratio',
+                              'mm': 'limit_mm'}[unit]], 'unit': unit, 'agrees': False}]
+
+
+def test_copied_summary_that_hides_a_split_is_refused():
+    """A worker that reports the reviewed modulus at top level while the reference path consumes 70 MPa."""
+    report = _report(modules=_fake_modules(**{'reference.MODULUS': 70.0}), summary={'modulus_mpa': 70_000.0})
+    check = _check(report)
+    assert _mismatched(check) == ['reference.material.youngs_modulus_mpa', 'effective.consumed_summary']
+    summary = check['mismatches'][1]
+    assert summary['reviewed']['modulus_mpa'] is None and summary['effective']['modulus_mpa'] == 70_000.0
+
+
+def test_receipt_document_disagreeing_with_consumers_is_refused():
+    check = _check(_report(receipt={'modulus_mpa': 69_000.0}))
+    assert _mismatched(check) == ['receipt_settings.material.youngs_modulus_mpa']
+
+
+def test_unbound_comparator_is_refused():
+    modules = _fake_modules()
+    modules['replay'].verdict = lambda displacement, uncertainty: None
+    check = _check(_report(modules=modules))
+    assert _mismatched(check) == ['decision.verdict_binding']
+
+
+@pytest.mark.parametrize('point, status', [('lower_contact', 'pass'), ('above_lower', 'pass'),
+                                            ('upper_contact', 'fail'), ('below_upper', 'fail'),
+                                            ('below_lower', 'inconclusive'), ('above_upper', 'inconclusive')])
+def test_comparator_change_at_any_probed_point_is_refused(point, status):
+    check = _check(_report(comparator={point: status}))
+    assert _mismatched(check) == ['measurement.comparator']
+    assert check['mismatches'][0]['reviewed'] == SIX_POINT_COMPARATOR
+
+
+@pytest.mark.parametrize(('section', 'key', 'value', 'rows'), [
+    ('measurement', 'limit_mm', 0.45, ('decision.measurement.limit_mm', 'receipt_settings.measurement.limit_mm')),
+    ('material', 'youngs_modulus_mpa', 70, ('primary.material.youngs_modulus_mpa',
+                                            'reference.material.youngs_modulus_mpa',
+                                            'calibration.material.youngs_modulus_mpa',
+                                            'receipt_settings.material.youngs_modulus_mpa')),
+    ('load', 'resultant_n', [0, 0, 0.05], ('primary.load.resultant_n', 'reference.load.resultant_n',
+                                           'equilibrium.load.resultant_n', 'receipt_settings.load.resultant_n')),
+])
+def test_reviewed_case_change_is_reported_at_every_consumer(section, key, value, rows):
+    case = wb.load_reviewed_case()
+    case[section][key] = value
+    check = _check(_report(), case)
+    fields = {row['field']: row for row in check['mismatches']}
+    assert 'case_sha256' in fields
+    for name in rows:
+        assert fields[name]['reviewed'] == value, name
+    assert 'effective.consumed_summary' not in fields  # the worker's own derivation is still consistent
+
+
+def test_pre_path_report_shape_is_not_a_settings_report():
+    report = _report()
+    for key in ('paths', 'receipt_settings'):
+        partial = {k: v for k, v in report.items() if k != key}
+        with pytest.raises(KeyError):
+            _check(partial)
+
+
+def test_material_model_row_is_labelled_as_adapter_supported():
+    row = next(r for r in _check(_report())['fields'] if r['field'] == 'material.model')
+    assert row['source'] == 'adapter_supported_model' and row['agrees'] is True
 
 
 # --------------------------------------------------------------------------- fixture tier (stub worker)
@@ -312,6 +543,40 @@ def test_stub_empty_supplied_step_is_missing(stub, workspace):
 
 
 @linux_only
+def test_stub_pre_path_settings_report_starts_no_geometry(stub, workspace):
+    """A flat report of copied constants (no per-path consumed values) is not evidence of what the solver uses."""
+    stages = stub(settings='pre_path_report')
+    outcome = _grade(workspace, selected_thickness=8)
+    assert outcome.outcome == 'evidence_invalid' and outcome.reason.startswith('settings_output_shape: KeyError')
+    assert outcome.publishable is False and outcome.settings_check is None
+    assert stages() == ['settings'] and outcome.step_sha256 is None
+    assert not (Path(outcome.attempt_dir) / 'sealed').exists()
+
+
+@linux_only
+def test_stub_one_path_consuming_another_modulus_refuses_dispatch(stub, workspace):
+    stages = stub(paths={'reference.modulus_mpa': 70.0}, effective={'modulus_mpa': None})
+    outcome = _grade(workspace, selected_thickness=8)
+    assert outcome.outcome == 'settings_mismatch' and outcome.publishable is False
+    assert outcome.settings_check['mismatches'] == [{
+        'field': 'reference.material.youngs_modulus_mpa', 'reviewed': 70000, 'effective': 70.0, 'unit': 'MPa',
+        'agrees': False}]
+    assert outcome.reason == 'effective_settings_disagree_with_reviewed_case: reference.material.youngs_modulus_mpa'
+    assert outcome.effective_settings['modulus_mpa'] is None  # no single modulus is claimed for a split
+    assert stages() == ['settings'] and outcome.step_sha256 is None
+
+
+@linux_only
+def test_stub_copied_summary_over_split_paths_refuses_dispatch(stub, workspace):
+    stages = stub(paths={'reference.modulus_mpa': 70.0})  # top-level modulus_mpa still claims 70000
+    outcome = _grade(workspace, selected_thickness=8)
+    assert outcome.outcome == 'settings_mismatch'
+    assert [row['field'] for row in outcome.settings_check['mismatches']] == [
+        'reference.material.youngs_modulus_mpa', 'effective.consumed_summary']
+    assert stages() == ['settings']
+
+
+@linux_only
 def test_timeout_terminates_the_whole_process_tree(stub, workspace, monkeypatch):
     stub(score='hang')
     monkeypatch.setattr(wb, 'PROFILE', dataclasses.replace(wb.PROFILE, score_seconds=3))
@@ -359,25 +624,45 @@ def test_native_effective_settings_match_reviewed_case():
     assert probe['outcome'] == 'ok', probe
     assert probe['settings_check']['passed'] is True and probe['settings_check']['mismatches'] == []
     effective = probe['effective_settings']
+    # Historical top-level keys, now the value every consuming path agrees on (None if they split).
     assert effective['modulus_mpa'] == 70000 and effective['poisson_ratio'] == 0.3 and effective['limit_mm'] == 0.5
-    assert effective['probe']['comparator'] == {'below': 'pass', 'lower_contact': 'inconclusive',
-                                                'upper_contact': 'inconclusive', 'above': 'fail'}
+    assert effective['force_n'] == 50 and effective['load_resultant_n'] == [0, 0, 50]
+    assert effective['settings_limit_mm'] == 0.5
+    paths = effective['paths']
+    for name in ('primary', 'reference'):
+        assert paths[name] == {'load_resultant_n': [0, 0, 50], 'modulus_mpa': 70000, 'poisson_ratio': 0.3}
+    assert paths['equilibrium'] == {'load_resultant_n': [0, 0, 50]}
+    assert paths['calibration'] == {'force_n': 50, 'modulus_mpa': 70000}
+    assert paths['decision'] == {'limit_mm': 0.5, 'verdict_bound': True}
+    # Intentionally new exact shape: each contact and both of its adjacent doubles are probed separately.
+    assert effective['probe']['comparator'] == {'below_lower': 'pass', 'lower_contact': 'inconclusive',
+                                                'above_lower': 'inconclusive', 'below_upper': 'inconclusive',
+                                                'upper_contact': 'inconclusive', 'above_upper': 'fail'}
 
 
 @native
-@pytest.mark.parametrize(('section', 'key', 'value', 'field'), [
-    ('measurement', 'limit_mm', 0.45, 'measurement.limit_mm'),
-    ('load', 'resultant_n', [0, 0, 0.05], 'load.resultant_n'),            # kN written where N is declared
-    ('material', 'youngs_modulus_mpa', 70, 'material.youngs_modulus_mpa'),  # GPa written where MPa is declared
+@pytest.mark.parametrize(('section', 'key', 'value', 'fields', 'effective'), [
+    ('measurement', 'limit_mm', 0.45,
+     ('decision.measurement.limit_mm', 'receipt_settings.measurement.limit_mm', 'measurement.limit_mm (comparator)'),
+     0.5),
+    ('load', 'resultant_n', [0, 0, 0.05],                                   # kN written where N is declared
+     ('primary.load.resultant_n', 'reference.load.resultant_n', 'equilibrium.load.resultant_n',
+      'receipt_settings.load.resultant_n'), [0, 0, 50]),
+    ('material', 'youngs_modulus_mpa', 70,                                  # GPa written where MPa is declared
+     ('primary.material.youngs_modulus_mpa', 'reference.material.youngs_modulus_mpa',
+      'calibration.material.youngs_modulus_mpa', 'receipt_settings.material.youngs_modulus_mpa'), 70000),
 ])
-def test_native_settings_mismatch_refuses_dispatch(workspace, section, key, value, field):
+def test_native_settings_mismatch_refuses_dispatch(workspace, section, key, value, fields, effective):
+    """Every consumer of the changed value is named with the reviewed and consumed numbers (formerly one
+    aggregate row per value: 'measurement.limit_mm', 'load.resultant_n', 'material.youngs_modulus_mpa')."""
     case = wb.load_reviewed_case()
     case[section][key] = value
     outcome = _grade(workspace, selected_thickness=8, reviewed_case=case)
     assert outcome.outcome == 'settings_mismatch' and outcome.publishable is False
-    fields = {row['field']: row for row in outcome.settings_check['mismatches']}
-    assert field in fields and fields[field]['reviewed'] == value
-    assert 'case_sha256' in fields
+    rows = {row['field']: row for row in outcome.settings_check['mismatches']}
+    for field in fields:
+        assert rows[field]['reviewed'] == value and rows[field]['effective'] == effective, field
+    assert 'case_sha256' in rows and 'effective.consumed_summary' not in rows
     assert [stage['stage'] for stage in outcome.stages] == ['settings']
     assert outcome.step_sha256 is None and not (Path(outcome.attempt_dir) / 'sealed').exists()
 
