@@ -41,6 +41,21 @@ class ProductGrader:
                     self._owned.pop(order.attempt_id, None)
             if result.step_sha256 != order.step_sha256 or result.reviewed_case_sha256 != order.case_sha256:
                 raise ValueError('native result does not bind to order')
+            if result.attempt_id != order.attempt_id:
+                raise ValueError('native result belongs to another attempt')
+            if result.outcome == 'delivery_mismatch':
+                from .wide_beam_attempts import Grade
+                # Inspection can refuse before a score directory or receipt exists.
+                # Retain the actual evidence, never synthesize a scientific receipt.
+                if result.artifacts_dir is None:
+                    out.mkdir()
+                else:
+                    shutil.move(result.artifacts_dir, out)
+                shutil.copyfile(step, out / 'sealed-input.step')
+                (out / 'native-outcome.json').write_text(json.dumps(result.as_record(), sort_keys=True), encoding='utf-8')
+                return Grade(status='delivery_mismatch', reason=result.reason, step_sha256=result.step_sha256,
+                             case_sha256=result.reviewed_case_sha256, measured_mm=result.measured_thickness_mm,
+                             receipt_sha256=result.receipt_sha256)
             if not result.scientific:
                 raise ValueError(f'{result.outcome}: {result.reason}')
             shutil.move(result.artifacts_dir, out)

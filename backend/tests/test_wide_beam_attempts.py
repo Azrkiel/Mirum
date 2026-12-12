@@ -1,6 +1,6 @@
 """H3: durable wide-beam attempts bound to RevisionService settlement.
 
-Every grade in this file comes from FixtureGrader, a SYNTHETIC stand-in for the score/verify entry points of
+The wrong-delivery product regression uses native STEP inspection. Other fixture grades come from FixtureGrader, a SYNTHETIC stand-in for the score/verify entry points of
 cad_evaluations.wide_beam. No solver runs here and no result below is a native solver computation; the
 two-solver replay and the five native controls are a separate, pinned-image activity. The fixture values only
 approximate the committed controls so that pass, fail and inconclusive are exercised through settlement.
@@ -253,6 +253,39 @@ def test_selected_7_25_delivered_8mm_genuine_pass_is_a_delivery_mismatch_and_kee
     assert attempt.grade.status == 'pass' and attempt.audit.ok and attempt.archive is not None
     assert (attempt.selected_mm, attempt.grade.measured_mm) == (7.25, 8.0)
     assert attempt.summary()['thickness_difference_mm'] == 0.75
+
+
+def test_product_retains_wrong_delivery_without_solving(world, monkeypatch):
+    import sys, json
+    from pathlib import Path
+    from engineering.program import wide_beam_product as product
+    from .test_wide_beam_worker import _PINNED
+    if _PINNED is not None:
+        pytest.skip(_PINNED)
+    w = world()
+    assert w.land(1, None, '8').state == 'published'
+    data = (Path(__file__).resolve().parents[2] / 'docs/cad-evaluations/wide-beam-evidence/8mm.step').read_bytes()
+    grader = product.ProductGrader()
+    monkeypatch.setattr(sys.modules[__name__], 'CASE', grader.case_sha256())
+    monkeypatch.setattr(sys.modules[__name__], 'step_bytes', lambda _: data)
+    w.attempts.grader = grader
+    rid = w.candidate(2, hexid(1), thickness='7.25', delivered='8')
+    w.grade(rid)
+    out = w.svc.settle(rid)
+    a = w.attempt(rid)
+    assert out.reason == 'wide_beam_delivery_mismatch', a.grade
+    assert a.state == 'withheld' and w.head() == hexid(1)
+    assert a.grade.status == 'delivery_mismatch' and a.audit is None
+    assert a.grade.measured_mm == pytest.approx(8, abs=1e-6)
+    assert a.grade.step_sha256 == sha(data) and a.grade.case_sha256 == grader.case_sha256()
+    assert a.archive and w.archive.validate(a.archive) is None
+    folder = w.archive.root / a.attempt_id
+    assert (folder / 'sealed-input.step').read_bytes() == data
+    record = json.loads((folder / 'native-outcome.json').read_bytes())
+    assert record['attempt_id'] == a.attempt_id and record['step_sha256'] == sha(data)
+    assert record['dimension_check']['difference_mm'] == pytest.approx(.75, abs=1e-6)
+    assert not record['publishable'] and not (folder / 'receipt.json').exists()
+    assert all(s['stage'] != 'score' for s in record['stages'])
 
 
 # ---------------------------------------------------------------- verdicts through settlement (D1, D2)
