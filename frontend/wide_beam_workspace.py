@@ -36,7 +36,10 @@ __all__ = [
 # reviewed plan; these constants only drive display, the preview estimate and the consistency re-check.
 CONTRACT = 'mirum-cad-wide-beam-v1'
 CASE_ID = 'wide-cantilever-50n'
-RECEIPT_SCHEMA = 'mirum-cad-wide-beam-score/1'
+RECEIPT_SCHEMA = 'mirum-cad-wide-beam-score/2'
+_HISTORICAL_CASE = '8f18af1208e73733b9c3aaf07d4b3ed83d9c959f47e368f32d935b13684e0820'
+_SIGNED_CASE = 'cf3a0dcf5f15e32f9b1e155c68ba41f8e1f76b2f8680e90582e7b1e399ea1806'
+_SIGNED_METHOD = 'mirum-wide-beam-fea-solver/2-signed-affine-mapping-nonuniform-readout'
 LENGTH_MM = 100.0
 WIDTH_MM = 20.0
 DEPTH_RANGE_MM = (Decimal(6), Decimal(8))
@@ -227,7 +230,11 @@ def candidate_diagnostics(attempt, *, revision_id, reviewed_case_sha256):
     status = receipt.get('status')
     base['receipt_status'] = status
     binding = receipt.get('binding') if isinstance(receipt.get('binding'), dict) else {}
-    if receipt.get('schema') != RECEIPT_SCHEMA or binding.get('contract') != CONTRACT \
+    historical = (reviewed_case_sha256 == _HISTORICAL_CASE
+                  and receipt.get('schema') == 'mirum-cad-wide-beam-score/1')
+    current = (reviewed_case_sha256 == _SIGNED_CASE and receipt.get('schema') == RECEIPT_SCHEMA
+               and binding.get('solver_version') == _SIGNED_METHOD)
+    if not (historical or current) or binding.get('contract') != CONTRACT \
             or binding.get('case_id') != CASE_ID:
         return out('binding_mismatch', 'The receipt does not belong to the mirum-cad-wide-beam-v1 '
                                        'wide-cantilever-50n case.')

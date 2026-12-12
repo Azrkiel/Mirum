@@ -231,7 +231,11 @@ def test_wrong_design_is_refused_before_any_grade(stub, workspace):
 
 def test_reviewed_case_digest_matches_committed_receipts():
     committed = json.loads((EVIDENCE / 'borderline.json').read_text(encoding='utf-8'))
-    assert wb.case_sha256(wb.load_reviewed_case()) == committed['binding']['case_sha256']
+    current = wb.load_reviewed_case()
+    assert current['receipt_schema'] == 'mirum-cad-wide-beam-score/2'
+    assert committed['schema'] == 'mirum-cad-wide-beam-score/1'
+    assert wb.case_sha256(dict(current, receipt_schema=committed['schema'])) == committed['binding']['case_sha256']
+    assert wb.case_sha256(current) == 'cf3a0dcf5f15e32f9b1e155c68ba41f8e1f76b2f8680e90582e7b1e399ea1806'
 
 
 @pytest.mark.parametrize(('selected', 'measured', 'agrees'), [
