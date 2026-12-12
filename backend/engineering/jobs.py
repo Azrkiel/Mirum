@@ -9,9 +9,11 @@ from .admission import AdmissionBusy, ClientFairness, native_slot
 from .briefs import RevisionConflict
 from .bundles import run_budget
 from .capabilities import CAPABILITY
-from .contracts import EngineeringRun, Lifecycle, Outcome, ContractModel, Text, Sha256, CapabilityReference
+from .contracts import (EngineeringRun, Lifecycle, Outcome, ContractModel, Text, Sha256,
+                        RunCapabilityReference, WideBeamRunCapability)
 from pydantic import AwareDatetime
 from typing import Literal, NamedTuple
+from .program.wide_beam_bridge import BACKEND as WIDE_BEAM_BACKEND, WideBeamBriefContent, study_enabled
 from .search import search, _controlled, _Stopped
 from .store import SQLiteBriefRepository
 
@@ -21,7 +23,7 @@ TERMINAL = {Lifecycle.COMPLETED, Lifecycle.CANCELLED, Lifecycle.UNAVAILABLE}
 class ExpiredRun(ContractModel):
     schema_version: Literal['engineering_expired_run_v1']
     job_id: Text
-    capability: CapabilityReference
+    capability: RunCapabilityReference
     brief_sha256: Sha256
     fixed_requirements_sha256: Sha256
     lifecycle: Lifecycle
@@ -138,6 +140,11 @@ class JobController:
             if previous:
                 return self._replay(previous, brief_id, backend)
         brief = SQLiteBriefRepository(self.store).read_brief(brief_id)
+        capability = brief.content.capability
+        if isinstance(brief.content, WideBeamBriefContent):
+            if not study_enabled() or backend != WIDE_BEAM_BACKEND:
+                raise UnavailableCapability('Wide-beam private build requires the enabled OCCT study')
+            capability = WideBeamRunCapability.model_validate(capability.model_dump())
         owner = object()
         with self.store.transaction() as db:
             row = db.execute('SELECT brief,record,backend FROM jobs WHERE key=?', (key,)).fetchone()
@@ -157,7 +164,7 @@ class JobController:
             try:
                 now = datetime.now(timezone.utc)
                 job = EngineeringRun(schema_version='engineering_run_v1', job_id=uuid4().hex,
-                    capability=brief.content.capability, brief_sha256=brief.brief_sha256,
+                    capability=capability, brief_sha256=brief.brief_sha256,
                     fixed_requirements_sha256=brief.fixed_requirements_sha256,
                     lifecycle=Lifecycle.ADMITTED, outcome=Outcome.NOT_EVALUATED, attempts=(), created_at=now, updated_at=now)
                 db.execute('INSERT INTO jobs(id,brief,key,record,deadline,reserved,backend) VALUES (?,?,?,?,?,?,?)',
@@ -230,7 +237,7 @@ class JobController:
                 lifecycle, outcome, failures, bundle = Lifecycle.CANCELLED, Outcome.NOT_EVALUATED, ('Cancellation requested before terminal commit',), None
             elif time.time() >= row['deadline']:
                 lifecycle, outcome, failures, bundle = Lifecycle.UNAVAILABLE, Outcome.NOT_EVALUATED, ('Overall engineering deadline exceeded',), None
-            if outcome == Outcome.ACCEPTED:
+            if outcome in (Outcome.ACCEPTED, Outcome.GEOMETRY_BUILT):
                 if self.publisher is None or bundle is None:
                     raise ValueError('Durable complete publication is required')
                 # publish() already validated every byte once; re-check cheaply (no byte reads).
@@ -263,6 +270,9 @@ class JobController:
         token = process_owner.set(self.process_owner)
         try:
             self._update(job.job_id, lifecycle=Lifecycle.RUNNING)
+            if isinstance(brief.content, WideBeamBriefContent):
+                await self._run_wide_beam(job, brief, deadline, backend)
+                return
             async def progress(event):
                 if event.attempt:
                     current = self.read(job.job_id)
@@ -301,6 +311,23 @@ class JobController:
             finally:
                 process_owner.reset(token)
                 native_slot.release(owner)
+
+    async def _run_wide_beam(self, job, brief, deadline, backend):
+        from .wide_beam_build import build_wide_beam
+
+        if backend != WIDE_BEAM_BACKEND or self.publisher is None:
+            raise UnavailableCapability('Wide-beam private build requires OCCT and a durable publisher')
+
+        def cancelled():
+            return self._cancelled(job.job_id)
+
+        build = await _controlled(build_wide_beam(brief), cancelled=cancelled,
+                                  deadline=deadline-min(1, self.seconds*.1))
+        self._update(job.job_id, lifecycle=Lifecycle.PACKAGING, attempts=(build.attempt,),
+                     selected_candidate_sha256=build.attempt.candidate.candidate_sha256)
+        bundle = await _controlled(self.publisher.publish_private_build(job.job_id, brief, build),
+                                   cancelled=cancelled, deadline=deadline-.5)
+        self._terminal(job.job_id, Lifecycle.COMPLETED, outcome=Outcome.GEOMETRY_BUILT, bundle=bundle)
 
     async def wait(self, job_id):
         task = self.tasks.get(job_id)

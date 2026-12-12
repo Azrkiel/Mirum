@@ -16,11 +16,12 @@ from datetime import datetime, timezone
 
 from pydantic import ValidationError
 
+from engineering import contracts
 from engineering.admission import AdmissionBusy
 from engineering.capabilities import CAPABILITY
 
 from .revisions import (
-    JournalEntry, ProgramRevision, RevisionPayload, RevisionRefusal, can_transition,
+    JournalEntry, ProgramRevision, RevisionPayload, RevisionRefusal, RevisionView, can_transition,
 )
 
 __all__ = ['MAX_PROGRAMS', 'MAX_REVISIONS_PER_PROGRAM', 'MAX_STAGED_PER_PROGRAM', 'MAX_PAYLOAD_BYTES',
@@ -74,8 +75,31 @@ def _utc(ts: float) -> datetime:
     return datetime.fromtimestamp(ts, tz=timezone.utc)
 
 
+_PRIVATE_BUILD_BUNDLE = getattr(contracts, 'PrivateBuildBundleIdentity', None)
+if _PRIVATE_BUILD_BUNDLE is not None:
+    class WideBeamPublishedRevision(ProgramRevision):
+        """Retain the build envelope's discriminator in the persisted revision."""
+
+        bundle: _PRIVATE_BUILD_BUNDLE
+
+    class WideBeamPublishedRevisionView(RevisionView):
+        revision: WideBeamPublishedRevision
+
+
+def revision_view(revision, **fields):
+    model = RevisionView
+    if _PRIVATE_BUILD_BUNDLE is not None and isinstance(revision, WideBeamPublishedRevision):
+        model = WideBeamPublishedRevisionView
+    return model(revision=revision, **fields)
+
+
 def published_revision(revision, seq, bundle, now):
-    return ProgramRevision.model_validate(dict(
+    model = ProgramRevision
+    if _PRIVATE_BUILD_BUNDLE is not None and isinstance(bundle, _PRIVATE_BUILD_BUNDLE):
+        if revision.lock.capability_id != 'wide_beam':
+            raise ValueError('Private build bundle requires a wide-beam revision')
+        model = WideBeamPublishedRevision
+    return model.model_validate(dict(
         revision.model_dump(), state='published', published_seq=seq, bundle=bundle, updated_at=now))
 
 
@@ -109,8 +133,11 @@ class RevisionStore:
 
     def retire(self, db, program_id: str) -> None:
         """Remove one history after the operator has durably archived and rechecked it."""
+        from .wide_beam_attempts import retire_program
+
         db.execute('DELETE FROM program_evidence WHERE revision_id IN '
                    '(SELECT id FROM program_revisions WHERE program_id=?)', (program_id,))
+        retire_program(db, program_id)
         # SQLite rolls back the trigger change with the data on interruption.
         db.execute('DROP TRIGGER program_journal_no_delete')
         db.execute('DELETE FROM program_journal WHERE program_id=?', (program_id,))
@@ -221,8 +248,8 @@ class RevisionStore:
         row is not running or the head is not ``expected_head``."""
         if revision.state != 'running':
             raise ValueError('promote takes the running record')
-        row = db.execute('SELECT state FROM program_revisions WHERE id=?', (revision.revision_id,)).fetchone()
-        if row is None or row['state'] != 'running':
+        row = db.execute('SELECT state, cancel FROM program_revisions WHERE id=?', (revision.revision_id,)).fetchone()
+        if row is None or row['state'] != 'running' or row['cancel']:
             return None
         cur = db.execute('UPDATE programs SET head=?, head_seq=head_seq+1, updated=? WHERE id=? AND head IS ?',
                          (revision.revision_id, self.clock(), revision.program_id, expected_head))
@@ -252,7 +279,7 @@ class RevisionStore:
         if cur.rowcount != 1:
             return RevisionRefusal(('stale_parent',))
         seq = db.execute('SELECT head_seq FROM programs WHERE id=?', (revision.program_id,)).fetchone()[0]
-        restored = ProgramRevision.model_validate(dict(revision.model_dump(), published_seq=seq))
+        restored = type(revision).model_validate(dict(revision.model_dump(), published_seq=seq))
         self._insert(db, restored, None, self.clock())
         self.append_journal(db, restored.program_id, restored.revision_id, 'restored', detail)
         return restored
@@ -267,7 +294,16 @@ class RevisionStore:
 
     def _load(self, row) -> ProgramRevision:
         try:
-            rev = ProgramRevision.model_validate_json(row['record'])
+            data = json.loads(row['record'])
+            bundle = data.get('bundle') if isinstance(data, dict) else None
+            if isinstance(bundle, dict) and bundle.get('kind') == 'private_build':
+                if _PRIVATE_BUILD_BUNDLE is None:
+                    raise ValueError('Wide-beam build contracts are unavailable')
+                rev = WideBeamPublishedRevision.model_validate_json(row['record'])
+                if rev.lock.capability_id != 'wide_beam' or rev.state != 'published':
+                    raise ValueError('Private build bundle requires a published wide-beam revision')
+            else:
+                rev = ProgramRevision.model_validate_json(row['record'])
         except (ValidationError, ValueError, TypeError) as exc:
             raise RuntimeError('Program revision record is altered') from exc
         if rev.revision_id != row['id'] or rev.program_id != row['program_id']:

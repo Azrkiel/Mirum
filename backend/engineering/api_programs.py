@@ -251,9 +251,13 @@ def create_program_runtime(engineering):
 
         archive_dir = os.environ.get(ARCHIVE_DIR_ENV)
         archive = PublicationArchive(engineering.store, archive_dir) if archive_dir else None
+        wide_options = {}
+        if os.environ.get('MIRUM_WIDE_BEAM_STUDY') == '1':
+            from .program.wide_beam_product import open_attempts
+            wide_options['wide_beam'] = open_attempts(engineering.store)
         service = RevisionService(engineering.store, engineering.jobs, engineering.publisher,
                                   engineering.briefs, adapter_factory=registered,
-                                  publication_archive=archive)
+                                  publication_archive=archive, **wide_options)
         engineering.jobs.generators.setdefault(BAY_ID, EquipmentBayAdapter())
         engineering.jobs.generators.setdefault((BAY_ID, 'mirum-native'), EquipmentBayAdapter(backend='mirum-native'))
         engineering.jobs.generators.setdefault(PLATE_ID, EditablePlateAdapter())

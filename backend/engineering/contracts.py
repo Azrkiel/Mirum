@@ -260,7 +260,21 @@ class GeneratorBriefContent(ContractModel):
         return self.fixed_requirements_sha256
 
 
-from .program.wide_beam_bridge import WideBeamBriefContent
+from .program import wide_beam_bridge
+from .program.wide_beam_bridge import WideBeamBriefContent, WideBeamCandidate
+
+
+class WideBeamRunCapability(CapabilityReference):
+    """Run identity for the private program capability outside the public registry."""
+
+    @model_validator(mode='after')
+    def supported_versions(self):
+        if self.model_dump() != wide_beam_bridge.capability_reference().model_dump():
+            raise ValueError('Unregistered wide-beam build capability or policy')
+        return self
+
+
+RunCapabilityReference = CapabilityReference | WideBeamRunCapability
 
 AnyContent = Annotated[BriefContent | GeneratorBriefContent | WideBeamBriefContent, Field(discriminator='schema_version')]
 
@@ -448,6 +462,7 @@ class Outcome(str, Enum):
     ACCEPTED = 'accepted'
     REJECTED = 'rejected'
     NOT_EVALUATED = 'not_evaluated'
+    GEOMETRY_BUILT = 'geometry_built'
 
 
 class Measurement(ContractModel):
@@ -541,15 +556,75 @@ class GeneratorCheckResult(ContractModel):
         return self
 
 
+class WideBeamGeometryCheck(ContractModel):
+    """Independent OCCT inspection of the exact private STEP snapshot."""
+    schema_version: Literal['wide_beam_geometry_check_v1'] = 'wide_beam_geometry_check_v1'
+    check_id: Literal['wide_beam_step_geometry'] = 'wide_beam_step_geometry'
+    state: Literal[CheckState.PASSED] = CheckState.PASSED
+    method: Literal['occt_step_reread'] = 'occt_step_reread'
+    method_version: Literal['1'] = '1'
+    brief_sha256: Sha256
+    candidate_sha256: Sha256
+    measurements: tuple[Measurement, ...]
+    limits: tuple[ComparisonLimit, ...]
+    artifacts: tuple[ArtifactIdentity, ...] = Field(min_length=1, max_length=1)
+
+    @model_validator(mode='after')
+    def evidence_shape(self):
+        if self.artifacts[0].path != 'model.step':
+            raise ValueError('Wide-beam geometry evidence must identify its STEP snapshot')
+        _evidence_common(self)
+        measured = {m.name: m for m in self.measurements}
+        volume = measured.get('volume_mm3')
+        if (set(measured) != {limit.name for limit in self.limits} | {'volume_mm3'}
+                or volume is None or volume.unit != 'mm3' or volume.value <= 0):
+            raise ValueError('Wide-beam evidence requires geometry measurements and a positive volume')
+        return self
+
+
+def wide_beam_geometry_limits(candidate: WideBeamCandidate) -> tuple[ComparisonLimit, ...]:
+    case, case_sha256 = wide_beam_bridge._document()
+    spec = candidate.content.specification
+    if case_sha256 != spec.case_sha256:
+        raise ValueError('Wide-beam geometry policy differs from the reviewed case')
+    geometry = case['geometry']
+    return (
+        *(ComparisonLimit(name=name, unit='mm', value=0.0, comparison='eq',
+                          tolerance=geometry['datum_tolerance_mm'])
+          for name in ('origin_x_mm', 'origin_y_mm', 'origin_z_mm')),
+        *(ComparisonLimit(name=name, unit='mm', value=getattr(spec, name), comparison='eq',
+                          tolerance=geometry['dimension_tolerance_mm'])
+          for name in ('length_mm', 'width_mm', 'thickness_mm')),
+        ComparisonLimit(name='max_topology_tolerance_mm', unit='mm', comparison='le',
+                        value=geometry['topology_tolerance_mm']),
+    )
+
+
 class AttemptRecord(ContractModel):
     ordinal: int = Field(ge=0, lt=4)
-    candidate: CandidateSpec | GeneratorCandidate
+    candidate: CandidateSpec | GeneratorCandidate | WideBeamCandidate
     outcome: Outcome
-    checks: tuple[CheckResult | GeneratorCheckResult, ...]
+    checks: tuple[CheckResult | GeneratorCheckResult | WideBeamGeometryCheck, ...]
     failures: tuple[Text, ...] = ()
 
     @model_validator(mode='after')
     def consistent_evidence(self):
+        if isinstance(self.candidate, WideBeamCandidate):
+            if (self.ordinal != 0 or self.outcome != Outcome.GEOMETRY_BUILT or self.failures
+                    or len(self.checks) != 1 or not isinstance(self.checks[0], WideBeamGeometryCheck)):
+                raise ValueError('Wide-beam builds require one passing private geometry check')
+            check = self.checks[0]
+            measured = {m.name: m.value for m in check.measurements}
+            if (check.brief_sha256 != self.candidate.brief_sha256
+                    or check.candidate_sha256 != self.candidate.candidate_sha256
+                    or check.limits != wide_beam_geometry_limits(self.candidate)
+                    or any((not limit.value - limit.tolerance <= measured[limit.name] <= limit.value + limit.tolerance
+                            if limit.comparison == 'eq' else not 0 <= measured[limit.name] <= limit.value)
+                           for limit in check.limits)):
+                raise ValueError('Wide-beam geometry evidence does not match the reviewed selection')
+            return self
+        if self.outcome == Outcome.GEOMETRY_BUILT:
+            raise ValueError('Private geometry build is restricted to wide beam')
         generator = isinstance(self.candidate, GeneratorCandidate)
         if generator and (self.ordinal != 0 or any(not isinstance(c, GeneratorCheckResult)
                                                    or c.capability_id != self.candidate.content.capability.id
@@ -576,6 +651,8 @@ class AttemptRecord(ContractModel):
 
 
 MAX_BUNDLE_BYTES = 256 * 1024**2
+WIDE_BEAM_BUILD_PAYLOADS = frozenset({'brief.json', 'selected_spec.json', 'model.step',
+                                      'attempts.json', 'report.json', 'report.md'})
 
 
 class BundleIdentity(ContractModel):
@@ -600,16 +677,31 @@ class BundleIdentity(ContractModel):
                      and all(p.startswith(GENERATOR_PREFIX) for p in set(paths) - base))
         if not generated and (len(paths) != len(expected) or set(paths) != expected):
             raise ValueError('Bundle requires all eight payloads; manifest/ZIP hashes stay external')
+        self._check_stored_bytes()
+        return self
+
+    def _check_stored_bytes(self):
         minimum = sum(p.bytes for p in self.payloads) + self.manifest_bytes + self.zip_bytes
         if minimum > self.stored_bytes:
             raise ValueError('Stored size must include payload, manifest, archive and retained metadata')
+
+
+class PrivateBuildBundleIdentity(BundleIdentity):
+    kind: Literal['private_build']
+
+    @model_validator(mode='after')
+    def complete_payload(self):
+        paths = [p.path for p in self.payloads]
+        if len(paths) != len(WIDE_BEAM_BUILD_PAYLOADS) or set(paths) != WIDE_BEAM_BUILD_PAYLOADS:
+            raise ValueError('Private build bundle requires the exact wide-beam payload set')
+        self._check_stored_bytes()
         return self
 
 
 class EngineeringRun(ContractModel):
     schema_version: Literal['engineering_run_v1']
     job_id: Text
-    capability: CapabilityReference
+    capability: RunCapabilityReference
     brief_sha256: Sha256
     fixed_requirements_sha256: Sha256
     lifecycle: Lifecycle
@@ -618,7 +710,7 @@ class EngineeringRun(ContractModel):
     created_at: AwareDatetime
     updated_at: AwareDatetime
     selected_candidate_sha256: Sha256 | None = None
-    bundle: BundleIdentity | None = None
+    bundle: PrivateBuildBundleIdentity | BundleIdentity | None = None
     failures: tuple[Text, ...] = ()
 
     @model_validator(mode='after')
@@ -629,8 +721,13 @@ class EngineeringRun(ContractModel):
             raise ValueError('Attempt ordinals must be contiguous')
         if any(a.candidate.brief_sha256 != self.brief_sha256
                or a.candidate.fixed_requirements_sha256 != self.fixed_requirements_sha256
-               or a.candidate.content.capability != self.capability for a in self.attempts):
+               or a.candidate.content.capability.model_dump() != self.capability.model_dump() for a in self.attempts):
             raise ValueError('Run attempts do not belong to this reviewed brief/version')
+        if isinstance(self.capability, WideBeamRunCapability):
+            self._check_wide_beam_run()
+            return self
+        if self.outcome == Outcome.GEOMETRY_BUILT or isinstance(self.bundle, PrivateBuildBundleIdentity):
+            raise ValueError('Only wide-beam runs can commit a private build')
         if any(a.outcome == Outcome.ACCEPTED for a in self.attempts[:-1]):
             raise ValueError('No attempt may follow an accepted candidate')
         generator = any(isinstance(a.candidate, GeneratorCandidate) for a in self.attempts)
@@ -675,3 +772,20 @@ class EngineeringRun(ContractModel):
         if self.lifecycle in (Lifecycle.UNAVAILABLE, Lifecycle.CANCELLED) and not self.failures:
             raise ValueError('Unavailable/cancelled runs require a reason')
         return self
+
+    def _check_wide_beam_run(self):
+        if len(self.attempts) > 1 or any(not isinstance(a.candidate, WideBeamCandidate) for a in self.attempts):
+            raise ValueError('A wide-beam run has at most one private build attempt')
+        if self.lifecycle == Lifecycle.COMPLETED:
+            if (self.outcome != Outcome.GEOMETRY_BUILT or self.failures or not self.attempts
+                    or not isinstance(self.bundle, PrivateBuildBundleIdentity)
+                    or self.selected_candidate_sha256 != self.attempts[0].candidate.candidate_sha256
+                    or max(self.bundle.zip_bytes, self.bundle.stored_bytes) > CAPABILITY.resources.run_bytes):
+                raise ValueError('Completed wide-beam run requires a committed private geometry build')
+            step, = self.attempts[0].checks[0].artifacts
+            if step not in self.bundle.payloads:
+                raise ValueError('Published STEP differs from the inspected STEP')
+        elif self.outcome != Outcome.NOT_EVALUATED or self.bundle is not None:
+            raise ValueError('Private geometry build commits only on completion')
+        if self.lifecycle in (Lifecycle.UNAVAILABLE, Lifecycle.CANCELLED) and not self.failures:
+            raise ValueError('Unavailable/cancelled runs require a reason')

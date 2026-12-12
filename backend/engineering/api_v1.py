@@ -398,6 +398,8 @@ def attach_v1_routes(app,limiter):
         record=job.model_dump(mode='json')
         # What a passing run means, next to every outcome: clients never read 'accepted' alone.
         capability_id=record['capability']['id']
+        if capability_id == 'wide_beam':
+            return dict(record,claim='private_build_only',delivery='revision_only',artifacts={})
         descriptor=get_generator(capability_id)
         record['claim']='checked_design' if capability_id==CAPABILITY.id else (descriptor.claim if descriptor else None)
         if record.get('expired'): return dict(record,delivery='expired',artifacts={})
@@ -430,6 +432,9 @@ def attach_v1_routes(app,limiter):
         value=runtime(request)
         client=client_key(request)
         # The revision admission key space is internal: a public key there could pre-empt a native revision's job.
+        public_brief = await asyncio.to_thread(value.briefs.read_brief, body.brief_id)
+        if public_brief.content.capability.id == 'wide_beam':
+            raise HTTPException(409, 'Use the reviewed program revision route')
         if body.idempotency_key.startswith(RESERVED_KEY_PREFIX): raise ValueError('Reserved idempotency key prefix')
         # Admission (cleanup, quota, slot claim, insert) is blocking: run it in a worker thread,
         # then create the asyncio task on the loop. If this request is cancelled in between, the
@@ -457,6 +462,8 @@ def attach_v1_routes(app,limiter):
         value=runtime(request)
         job=await asyncio.to_thread(value.jobs.read,job_id)
         if getattr(job,'expired',False): raise ArtifactExpired('Expired')
+        if job.capability.id == 'wide_beam':
+            raise HTTPException(409, 'Private candidate. Download a published program revision by ID.')
         if format not in ALL_FORMATS: raise KeyError(format)
         if job.lifecycle not in ('completed','unavailable','cancelled'):
             raise HTTPException(409,'Artifacts are not committed yet')
