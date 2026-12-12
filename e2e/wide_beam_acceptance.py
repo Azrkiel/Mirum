@@ -248,13 +248,16 @@ def stage_catalogue_draft(api, check):
     value = json.loads(body) if body else {}
     out = {'status': status, 'source_sha256': sha256(source).hexdigest(),
            'response': {key: value.get(key) for key in ('revision_id', 'state', 'review_fields', 'code', 'kind')}}
-    staged = value.get('revision_id') if status == 201 else None
-    check('catalogue.staged', status == 201, out['response'])
+    revision = value.get('revision') or {}
+    staged = revision.get('revision_id') if status == 201 else None
+    out['response'].update(revision_id=staged, state=revision.get('state'))
+    check('catalogue.staged', isinstance(staged, str) and bool(re.fullmatch('[a-f0-9]{32}', staged))
+          and revision.get('state') == 'staged', out['response'])
     if staged:
         fields = value.get('review_fields') or []
         check('catalogue.stock_requires_review', fields[-2:] == ['specification.stock_mm',
                                                                  'specification.objective'], fields)
-        row = api_json(api, f'/revisions/{staged}')
+        row = api_json(api, f'/revisions/{staged}')['revision']
         out['status_after'] = {key: row.get(key) for key in ('state', 'reason', 'is_current')}
         check('catalogue.left_unreviewed', row.get('state') == 'staged' and row.get('is_current') is not True,
               out['status_after'])
