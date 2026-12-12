@@ -1,7 +1,7 @@
 {
   "contract": "mirum-cad-wide-beam-v1",
   "case_id": "wide-cantilever-50n",
-  "receipt_schema": "mirum-cad-wide-beam-score/1",
+  "receipt_schema": "mirum-cad-wide-beam-score/2",
   "geometry": {
     "kind": "uniform_rectangular_prism",
     "frame": "right_handed_positive_xyz_lower_corner",

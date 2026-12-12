@@ -152,7 +152,7 @@ def score(step, out):
     before = own.ru_utime + child.ru_utime, own.ru_stime + child.ru_stime
     out.mkdir()  # A fresh output directory prevents stale output reuse and clobbering.
     record = {"schema": CASE["receipt_schema"],
-              "binding": {"contract": CASE["contract"], "case_id": CASE["case_id"], "case_sha256": CASE_SHA256,
+              "binding": {"solver_version": replay.SOLVER_VERSION, "contract": CASE["contract"], "case_id": CASE["case_id"], "case_sha256": CASE_SHA256,
                           "sources_sha256": source_hashes(), "settings": replay.SETTINGS}}
     try:
         submit(step, out, start, record)
@@ -182,7 +182,10 @@ def verify(step, receipt, artifacts=None):
     digest = record.pop("receipt_sha256", None)
     if digest != replay.document_sha256(record):
         raise replay.EvidenceError("receipt_digest")
-    if (record.get("schema") != CASE["receipt_schema"] or binding.get("contract") != CASE["contract"]
+    if record.get("schema") == "mirum-cad-wide-beam-score/1":
+        raise replay.EvidenceError("historical_schema")
+    if (binding.get("solver_version") != replay.SOLVER_VERSION
+            or record.get("schema") != CASE["receipt_schema"] or binding.get("contract") != CASE["contract"]
             or binding.get("case_id") != CASE["case_id"] or binding.get("case_sha256") != CASE_SHA256
             or binding.get("sources_sha256") != source_hashes()
             or replay.document_sha256(binding.get("settings")) != replay.document_sha256(replay.SETTINGS)):

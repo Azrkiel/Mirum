@@ -14,7 +14,9 @@ def test_authorization_is_reviewed_not_a_change_in_physics(monkeypatch):
     monkeypatch.setenv('MIRUM_WIDE_BEAM_STUDY','1')
     def brief(data):return wb.content_from_program(compile_source(data).ir)
     original=brief(SOURCE.read_bytes())
-    assert original.brief_sha256=='ff8cf176ab04315518a071552f74622934f13bfebda0432a9a405a44c27d9a62'
+    # Receipt schema /2 is part of the reviewed case. A /1 approval cannot carry forward.
+    assert original.brief_sha256 != 'ff8cf176ab04315518a071552f74622934f13bfebda0432a9a405a44c27d9a62'
+    assert original.brief_sha256 == '0b2224c0b20828d64ffbcbae5aaa3d32424835e26bd88f52f79809195ee88585'
     both=brief(source());single=brief(source('8'))
     assert both.fixed_requirements_sha256==single.fixed_requirements_sha256==original.fixed_requirements_sha256
     assert len({both.brief_sha256,single.brief_sha256,original.brief_sha256})==3

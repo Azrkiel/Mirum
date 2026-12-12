@@ -27,6 +27,34 @@ def test_brief_identifies_separate_case():
     assert brief["runtime"]["image_id"].startswith("sha256:")
 
 
+def test_signed_affine_receipt_identity(tmp_path):
+    from cad_evaluations import wide_beam as grader
+    out = tmp_path / 'out'
+    step = tmp_path / 'candidate.step'
+    step.write_bytes(b'not a STEP')
+    record = grader.score(step, out)
+    assert record['schema'] == 'mirum-cad-wide-beam-score/2'
+    assert record['binding']['solver_version'] == replay.SOLVER_VERSION
+
+
+@pytest.mark.parametrize('field', ['schema', 'solver_version'])
+def test_wrong_identity_precedes_verdict_checks(tmp_path, field):
+    from cad_evaluations import wide_beam as grader
+    step = tmp_path / 'candidate.step'
+    step.write_bytes(b'not a STEP')
+    record = grader.score(step, tmp_path / 'out')
+    if field == 'schema':
+        record['schema'] = 'mirum-cad-wide-beam-score/1'
+    else:
+        record['binding']['solver_version'] = 'wrong-method'
+    del record['receipt_sha256']
+    record['receipt_sha256'] = replay.document_sha256(record)
+    receipt = tmp_path / 'modified.json'
+    receipt.write_text(json.dumps(record))
+    with pytest.raises(replay.EvidenceError, match='stale_case_or_solver|historical_schema'):
+        grader.verify(step, receipt)
+
+
 def test_generated_endpoint_matches_archived_bytes(tmp_path):
     generated = tmp_path / "generated.step"
     result = cli("fixture", "reference", generated)
