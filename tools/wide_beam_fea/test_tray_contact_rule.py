@@ -104,6 +104,8 @@ class ContactRuleTests(unittest.TestCase):
             object.__setattr__(evidence, name, value)
         fit = study.evaluate(fit=evidence).fit
         self.assertEqual(fit.scope, 'inspected_bay_fit')
+        object.__setattr__(evidence, 'offsets', (MountOffset(MOUNT, .35),))
+        self.assertIn(study.evaluate(fit=evidence).fit.status, ('invalid', 'fail'))
         self.assertIn(getattr(fit, 'contact_rule', None), RULES, 'bay fit contact rule not recorded')
         if fit.status == 'pass':
             self.assertTrue(fit.margin >= 0 or fit.reason,
