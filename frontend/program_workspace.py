@@ -245,6 +245,8 @@ def _review(client, revision, current_source):
                 'contract', 'case_id', 'case_sha256', 'length_mm', 'width_mm', 'material_model',
                 'youngs_modulus_mpa', 'poisson_ratio', 'support_region', 'load_region', 'tip_force_n',
                 'readout', 'max_tip_deflection_mm', 'thickness_min_mm', 'thickness_max_mm', 'thickness_mm')]
+            if any(r['id'] == 'permission.stock_mm' for r in ir['requirements']['requirements']):
+                fields.extend(['specification.stock_mm', 'specification.objective'])
         elif ir['capability']['id'] == 'equipment_bay':
             fields = ['specification.' + name for name in
                       ('length_mm', 'module_count', 'preferred_angle_rad', 'supplier', 'width_mm')]

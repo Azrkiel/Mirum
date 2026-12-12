@@ -518,7 +518,18 @@ class RevisionService:
             with self.store.transaction() as db:
                 attempts.release_admission(db, revision_id, reason='step_unavailable')
             return
-        await attempts.execute(attempt.attempt_id, step, job_id=rev.job_id)
+        from ..admission import native_slot, AdmissionBusy
+        owner = object()
+        try:
+            native_slot.claim(owner)
+        except AdmissionBusy:
+            with self.store.transaction() as db:
+                attempts.release_admission(db, revision_id, reason='native_capacity_busy')
+            return
+        try:
+            await attempts.execute(attempt.attempt_id, step, job_id=rev.job_id)
+        finally:
+            native_slot.release(owner)
 
     def _read_candidate_step(self, job_id, bundle):
         identity = bundle_step(bundle)
@@ -621,7 +632,32 @@ class RevisionService:
             return None
         return preview, evidence_sha256(evidence)
 
+    def _validated_attempt(self, revision_id):
+        # Hash after prospective publication copying, without holding the SQLite write lock.
+        service = self.wide_beam
+        if service is None or service.archive is None:
+            return None
+        with self.store.transaction() as db:
+            got = self.revision_store.get(db, revision_id)
+            if not got or got[0].state != 'running' or not is_wide_beam(got[0]) or got[1]:
+                return None
+            row = service.latest(db, revision_id)
+            if not row or row[1] or row[0].state != 'complete' or not row[0].archive:
+                return None
+            attempt = row[0]
+            _, _, _, run = self._settle_inputs(db, revision_id)
+            if not run or not run.bundle:
+                return None
+        try:
+            if service.archive.validate(attempt.archive) is None:
+                self._read_candidate_step(attempt.job_id, run.bundle)
+                return attempt
+        except (ValueError, OSError, KeyError) as exc:
+            self.last_settle_error = exc
+        return None
+
     def _settle(self, revision_id, recovered, validation_problem, archived=None):
+        validated = self._validated_attempt(revision_id)
         with self.store.transaction() as db:
             rev, cancel, _payload, run = self._settle_inputs(db, revision_id)
             if rev.state != 'running':
@@ -630,6 +666,8 @@ class RevisionService:
             if wide and not cancel and self.wide_beam is not None:
                 got = self.wide_beam.latest(db, revision_id)
                 cancel = got is not None and (got[1] or got[0].state == 'cancelled')
+                if got and got[0].state == 'complete' and got[0].archive and got[0] != validated:
+                    validation_problem = validation_problem or 'wide_beam_archive_missing'
             if run and run.lifecycle not in TERMINAL and not (cancel and wide):
                 return rev
             result = self._decide(db, rev, cancel, run, validation_problem, archived)

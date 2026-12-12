@@ -250,6 +250,8 @@ def _resolve_schema(program: Program, guard: _Deadline) -> CapabilitySchema:
 
 def _normalize(program: Program, schema: CapabilitySchema, guard: _Deadline) -> dict:
     fields = schema.fields
+    if fields is _WIDE_BEAM_FIELDS and (program.get('stock_mm') or program.get('objective')):
+        fields = {**fields, **{key: ('string', ('specification', key), None) for key in ('stock_mm', 'objective')}}
     if fields is FIELDS:
         assumptions = program.get('assumptions')
         if assumptions is not None and isinstance(assumptions.value, String) and assumptions.value.value == MODEL:
@@ -519,6 +521,7 @@ def _compile_wide_beam(program: Program, data: bytes, source_id: str | None, gua
             raise _error('MEL-S015', f'{name} must be {reference[key]!r} for the registered wide-beam case',
                          program.get(name).span, name)
     by_key = {path[-1]: name for name, (_, path, _) in _WIDE_BEAM_FIELDS.items() if path[:1] == ('specification',)}
+    by_key.update({k: k for k in bridge.STOCK_KEYS if program.get(k)})
     try:
         content = bridge.content_for(payload['specification'])
     except bridge.WideBeamRefusal as exc:

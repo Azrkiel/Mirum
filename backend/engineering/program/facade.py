@@ -531,21 +531,9 @@ class ProgramInterface:
                 raise _fail(api.error('review_mismatch'))
             spec = brief.content.specification
             permitted = {'kind':'range', 'low_mm':spec.thickness_min_mm, 'high_mm':spec.thickness_max_mm}
-            # Optional owner-supplied study addendum. Never widen the reviewed geometry range.
-            from pathlib import Path
-            import json
-            stock = Path(self.service.store.root).parent / 'stock-reviews' / (rev.revision_id + '.json')
-            if stock.exists():
-                record = json.loads(stock.read_bytes())
-                values = record.get('values_mm')
-                if (any(record.get(k) != getattr(rev, k) for k in ('revision_id', 'program_id', 'parent',
-                        'brief_sha256', 'fixed_requirements_sha256'))
-                        or record.get('objective') != 'minimum_nominal_volume_among_audited_passes'
-                        or record.get('selected_mm') != spec.thickness_mm or not isinstance(values, list)
-                        or spec.thickness_mm not in values or not all(type(v) in (int, float) and
-                        spec.thickness_min_mm <= v <= spec.thickness_max_mm for v in values)):
-                    raise _fail(api.error('review_mismatch'))
-                permitted = {'kind':'catalogue', 'values_mm':values}
+            from .wide_beam_bridge import StockSpecification
+            if isinstance(spec, StockSpecification):
+                permitted = {'kind': 'catalogue', 'values_mm': spec.values_mm}
             choice = attempts.select(rev.revision_id, client=client, value=str(spec.thickness_mm), unit='mm',
                 permitted=permitted,
                 case_sha256=spec.case_sha256, reviewed_by=brief.review.reviewed_by)

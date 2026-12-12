@@ -67,9 +67,9 @@ def native_versions(monkeypatch):
             NativeVersion(name='OCP', version=ocp.__version__))
 
 
-def verify(store, monkeypatch, *, delivered, expected, native_versions=()):
+def verify(store, monkeypatch, *, delivered, expected, native_versions=(), thickness=b"8"):
     monkeypatch.setenv('MIRUM_WIDE_BEAM_STUDY', '1')
-    compiled = compile_source(SOURCE.read_bytes())
+    compiled = compile_source(SOURCE.read_bytes().replace(b'thickness = 8 mm;', b'thickness = '+thickness+b' mm;'))
     candidate, = wide.candidates(compiled.brief_content)
     probe = ProbeResult(backend='occt', mode='native', available=True, native_versions=native_versions)
     lock = execution_lock_v0_2(compiled.ir, backend_lock(wide.wide_beam_description(), probe))
@@ -90,7 +90,7 @@ def verify(store, monkeypatch, *, delivered, expected, native_versions=()):
     # Simulate a private producer asserting the reviewed size; challenge it with the actual STEP below.
     names = ('origin_x_mm','origin_y_mm','origin_z_mm','length_mm','width_mm','thickness_mm','max_topology_tolerance_mm','volume_mm3')
     measures = tuple(Measurement(name=n, value=v, unit='mm3' if n=='volume_mm3' else 'mm')
-                     for n,v in zip(names,(0,0,0,100,20,8,1e-7,16000)))
+                     for n,v in zip(names,(0,0,0,100,20,candidate.thickness_mm,1e-7,2000*candidate.thickness_mm)))
     check = WideBeamGeometryCheck(brief_sha256=candidate.brief_sha256, candidate_sha256=candidate.candidate_sha256,
                                   measurements=measures, limits=wide_beam_geometry_limits(candidate),
                                   artifacts=(next(a for a in payloads if a.path==STEP),))
@@ -121,6 +121,10 @@ def verify(store, monkeypatch, *, delivered, expected, native_versions=()):
                                            method_version=method_version()) == {
         'verified': None, 'failed': DELIVERED_CHECK_FAILED, 'unavailable': DELIVERED_EVIDENCE_UNAVAILABLE,
     }[record.verdict]
+    if record.verdict == 'verified':
+        from engineering.program.replay import check_plan
+        plan = check_plan(compiled.ir, lock, revision.model_dump(mode='json'))
+        assert sha256(canonical_json(plan).encode()).hexdigest() == record.check_plan_sha256
     return record
 
 
@@ -157,3 +161,12 @@ def test_digest_mismatch_is_rejected_before_native_inspection(store, monkeypatch
     record = verify(store, monkeypatch, delivered=delivered, expected=step)
     assert record.verdict == 'unavailable'
     assert record.step_sha256 is None
+
+
+def test_passing_8mm_control_is_wrong_for_725_review(store, monkeypatch, native_versions):
+    step = (CONTROL / '8mm.step').read_bytes()
+    record = verify(store, monkeypatch, delivered=step, expected=step, native_versions=native_versions, thickness=b'7.25')
+    assert record.verdict == 'failed'
+    check, = record.checks
+    assert check.reason == 'limit_exceeded'
+    assert next(row.value for row in check.measurements if row.name == 'thickness_error') == pytest.approx(.75)
