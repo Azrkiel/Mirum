@@ -1,7 +1,10 @@
 """Isolated browser acceptance replay of the historical wide-beam session (H4 §14/§14.1, Appendix A).
 
     python e2e/wide_beam_acceptance.py --seed-db CAPTURE.sqlite3 --seed-bundles BUNDLES_DIR \
-        [--seed-archive WIDE_BEAM_ARCHIVE_DIR] --out NEW_EMPTY_DIR
+        --seed-archive WIDE_BEAM_ARCHIVE_DIR --out NEW_EMPTY_DIR
+
+(--seed-archive stays optional on the command line so the fixture can still be inspected, but a run without
+it fails: recorded attempt rows are only accepted once bound to their archived receipts.)
 
 What it does, all on loopback and all against a disposable copy under --out:
 
@@ -171,7 +174,9 @@ def expected_verdict(low, high):
     return 'pass' if high < LIMIT_MM else 'fail' if low > LIMIT_MM else 'inconclusive'
 
 
-def replay_api(api, check, record):
+def replay_api(api, check, record, receipts=None):
+    """Replay the history through the API. ``receipts`` (from ``validate_archives``) are the archived receipts
+    of each revision's displayed attempt; when given, the displayed evidence must equal them."""
     history = api_json(api, f'/programs/{fx.PROGRAM}/history')
     rows = {row['revision_id']: row for row in history['revisions']}
     check('history.head_is_recorded_head', history['head_revision_id'] == fx.HEAD, history['head_revision_id'])
@@ -201,6 +206,15 @@ def replay_api(api, check, record):
         check(f'{rid}.margin_is_limit_minus_mean', isinstance(last.get('signed_margin_mm'), float) and
               abs(last['signed_margin_mm'] - (LIMIT_MM - last['displacement_mm'])) <= 1e-12,
               last.get('signed_margin_mm'))
+        if receipts is not None:
+            sealed = receipts.get(rid)
+            shown = {'attempt_id': last.get('attempt_id'), 'status': last.get('verdict'),
+                     'receipt_sha256': last.get('receipt_sha256'), 'step_sha256': last.get('step_sha256'),
+                     'measurement': {key: last.get(key) for key in DISPLAYED_MEASUREMENT}}
+            expected = None if sealed is None else dict(
+                sealed, measurement={key: (sealed['measurement'] or {}).get(key) for key in DISPLAYED_MEASUREMENT})
+            check(f'{rid}.displayed_evidence_is_archived_receipt', expected is not None and shown == expected,
+                  {'displayed': shown, 'archived': expected})
         status, headers, body = http('GET', api.base + f'/revisions/{rid}/artifacts/step')
         entry = {'state': row['state'], 'reason': row.get('reason'), 'verdict': last.get('verdict'),
                  'selected_mm': last.get('selected_mm'), 'measured_mm': last.get('measured_mm'),
@@ -266,22 +280,170 @@ def stage_catalogue_draft(api, check):
     return staged, out
 
 
+RECEIPT_NAME = 'receipt.json'
+MAX_RECEIPT_BYTES = 16 << 20
+# Displayed attempt fields and the archived receipt measurement fields they must equal.
+DISPLAYED_MEASUREMENT = ('displacement_mm', 'limit_mm', 'signed_margin_mm', 'numerical_uncertainty_mm',
+                         'displacement_interval_mm')
+
+
+def receipt_digest(document):
+    """The receipt's self-digest: the canonical form shared by every historical receipt schema
+    (``mirum-local-wide-beam-fea-pilot/1`` and ``mirum-cad-wide-beam-score/1``), computed without the
+    ``receipt_sha256`` member itself."""
+    body = {key: value for key, value in document.items() if key != 'receipt_sha256'}
+    return sha256(json.dumps(body, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()).hexdigest()
+
+
+def archived_receipt(archive, identity):
+    """Read ``receipt.json`` from a sealed attempt directory, only through the manifest ``identity`` names.
+
+    Read-only. The manifest bytes must hash to the recorded manifest digest and the receipt bytes to the
+    manifest's entry, so the parsed receipt is the one that was sealed, independent of when ``validate`` ran."""
+    from engineering.program.wide_beam_attempts import _MANIFEST
+    if not re.fullmatch('[0-9a-f]{32}', identity.location or ''):
+        return None, 'archive_location_invalid'
+    directory = Path(archive.root) / identity.location
+    try:
+        manifest = (directory / _MANIFEST).read_bytes()
+    except OSError:
+        return None, 'archive_missing'
+    if sha256(manifest).hexdigest() != identity.manifest_sha256:
+        return None, 'archive_altered'
+    try:
+        entries = [entry for entry in json.loads(manifest)['files'] if entry['path'] == RECEIPT_NAME]
+    except (ValueError, KeyError, TypeError):
+        return None, 'archive_altered'
+    if len(entries) != 1:
+        return None, 'receipt_not_archived' if not entries else 'archive_altered'
+    try:
+        if (directory / RECEIPT_NAME).stat().st_size > MAX_RECEIPT_BYTES:
+            return None, 'receipt_too_large'
+        data = (directory / RECEIPT_NAME).read_bytes()
+    except OSError:
+        return None, 'receipt_missing'
+    if sha256(data).hexdigest() != entries[0].get('sha256'):
+        return None, 'receipt_altered'
+    try:
+        document = json.loads(data)
+    except ValueError:
+        return None, 'receipt_invalid'
+    if not isinstance(document, dict):
+        return None, 'receipt_invalid'
+    return document, None
+
+
+def receipt_mismatches(attempt, document, published_sha):
+    """Every way the attempt record (and, for a published attempt, the published STEP) departs from the
+    archived receipt. Equality only; nothing is regraded and no tolerance is applied."""
+    from engineering.program.wide_beam_attempts import grade_from_receipt
+    problems = []
+    digest = document.get('receipt_sha256')
+    try:
+        recomputed = receipt_digest(document)
+    except (TypeError, ValueError):
+        recomputed = None
+    if digest is None or digest != recomputed:
+        problems.append('receipt_self_digest')
+    archived = grade_from_receipt(document)
+    binding = document.get('binding') if isinstance(document.get('binding'), dict) else {}
+    step = binding.get('step_sha256')
+    grade = attempt.grade
+    if grade is None:
+        problems.append('attempt_grade_missing')
+    else:
+        for name, recorded, sealed in (('receipt_sha256', grade.receipt_sha256, digest),
+                                       ('status', grade.status, archived.status),
+                                       ('measurement', grade.measurement, archived.measurement),
+                                       ('grade_step_sha256', grade.step_sha256, step),
+                                       ('case_sha256', grade.case_sha256, archived.case_sha256),
+                                       ('measured_mm', grade.measured_mm, archived.measured_mm)):
+            if recorded != sealed:
+                problems.append(name)
+    if step is None or attempt.step_sha256 != step:
+        problems.append('attempt_step_sha256')
+    audit = attempt.audit
+    if audit is not None and audit.ok and (audit.receipt_sha256 != digest or audit.step_sha256 != step
+                                           or audit.status != archived.status):
+        problems.append('audit')
+    if published_sha is not None and step != published_sha:
+        problems.append('published_step_sha256')
+    return problems
+
+
 def validate_archives(app, prepared, check):
-    """Re-hash every historical attempt's sealed evidence with the product validator, when it was copied."""
+    """Bind every historical attempt record, and each published STEP, to its sealed archived receipt.
+
+    The product validator re-hashes each sealed directory; then the archived ``receipt.json`` (read through the
+    sealed manifest) must agree with the attempt record and its audit, and a published attempt's receipt must
+    bind the published ``model.step`` digest recorded for the revision and copied with its bundle. Without the
+    archive nothing can be audited, so the run fails rather than reporting recorded rows as audited evidence."""
     if not prepared['attempt_archive_locations']:
+        check('archive.supplied', False, 'no attempt archive (--seed-archive); recorded attempt rows cannot be '
+                                         'bound to archived receipts, so no evidence is audited')
         return None
+    from engineering.program.wide_beam_attempts import VERDICTS, grade_from_receipt
     attempts = app.state.programs.service.wide_beam
-    results = {}
-    for rid, *_ in fx.HISTORICAL:
+    copies = prepared.get('published_step_copies') or {}
+    results, displayed = {}, {}
+    for rid, _, verdict, step_sha in fx.HISTORICAL:
+        copied = (copies.get(rid) or {}).get('sha256') if step_sha else None
+        if step_sha is not None:
+            check(f'archive.{rid}.published_step_copy_is_recorded_step', copied == step_sha,
+                  {'recorded': step_sha, 'copied': copied})
+        bound = {}
+        published = []
         for attempt in attempts.attempts_for(rid):
+            aid = attempt.attempt_id
             if attempt.archive is None:
-                results[attempt.attempt_id] = 'no_archive_recorded'
-                check(f'archive.{attempt.attempt_id}', False, 'no_archive_recorded')
+                results[aid] = 'no_archive_recorded'
+                check(f'archive.{aid}', False, 'no_archive_recorded')
                 continue
             problem = attempts.archive.validate(attempt.archive)
-            results[attempt.attempt_id] = problem or 'valid'
-            check(f'archive.{attempt.attempt_id}', problem is None, problem)
-    return results
+            results[aid] = problem or 'valid'
+            if not check(f'archive.{aid}', problem is None, problem):
+                continue
+            document, problem = archived_receipt(attempts.archive, attempt.archive)
+            if document is None:
+                if problem == 'receipt_not_archived' and (attempt.grade is None or (
+                        attempt.grade.receipt_sha256 is None and attempt.grade.status not in VERDICTS)):
+                    # A sealed attempt that never produced a receipt claims no verdict: nothing to bind.
+                    results[aid] = 'valid_no_receipt'
+                    continue
+                results[aid] = problem
+                check(f'archive.{aid}.receipt_bound', False, problem)
+                continue
+            is_published = attempt.state == 'published'
+            if is_published:
+                published.append(aid)
+            mismatches = receipt_mismatches(attempt, document, step_sha if is_published else None)
+            if is_published and copied != step_sha:
+                mismatches.append('published_step_copy')
+            if mismatches:
+                results[aid] = 'receipt_mismatch: ' + ','.join(mismatches)
+            check(f'archive.{aid}.receipt_bound', not mismatches,
+                  {'mismatches': mismatches, 'receipt_sha256': document.get('receipt_sha256')})
+            if not mismatches:
+                bound[aid] = document
+        recorded = attempts.attempts_for(rid)
+        last = recorded[-1] if recorded else None
+        document = bound.get(last.attempt_id) if last is not None else None
+        status = None if document is None else grade_from_receipt(document).status
+        check(f'archive.{rid}.displayed_attempt_receipt_bound', document is not None and status == verdict,
+              {'attempt_id': None if last is None else last.attempt_id, 'archived_status': status,
+               'recorded': verdict})
+        if step_sha is not None:
+            check(f'archive.{rid}.published_attempt_receipt_binds_published_step',
+                  bool(published) and all(aid in bound for aid in published), published)
+        else:
+            check(f'archive.{rid}.no_published_attempt', not published, published)
+        if document is not None:
+            binding = document.get('binding') if isinstance(document.get('binding'), dict) else {}
+            displayed[rid] = {'attempt_id': last.attempt_id, 'status': status,
+                              'receipt_sha256': document.get('receipt_sha256'),
+                              'step_sha256': binding.get('step_sha256'),
+                              'measurement': grade_from_receipt(document).measurement}
+    return {'attempts': results, 'displayed_receipts': displayed}
 
 
 # ------------------------------------------------------------------------------------------ browser replay
@@ -410,6 +572,9 @@ CLAIMS = (
     'verdicts, intervals and revision bindings (see checks).',
     'Each recorded verdict is reproduced from its own recorded interval against the 0.500 mm limit; nothing was '
     'regraded.',
+    'Every attempt record (receipt digest, verdict, measurement, STEP binding and audit) equals the receipt.json '
+    'sealed in its archived evidence manifest, the evidence displayed for each revision equals that archived '
+    'receipt, and each published model.step digest is the STEP the archived receipt was graded on.',
     'The accepted head download in the browser, before and after a refresh and in a second session, is byte-identical '
     'to the recorded 7.25 mm STEP digest; the earlier 8 mm published revision still serves its own recorded STEP '
     'through the API; the fail and inconclusive revisions serve no STEP.',
@@ -451,21 +616,23 @@ def main(argv=None):
         record['fixture'] = prepared
         check('fixture.copy_matches_seed_outside_rebased_cells', True, sorted(prepared['seed_table_digests']))
         if not prepared['attempt_archive_locations']:
-            limitations.append('Attempt evidence archives were not supplied (--seed-archive); the replay shows '
-                               'recorded attempt rows, not re-hashed raw evidence.')
+            limitations.append('Attempt evidence archives were not supplied (--seed-archive); recorded attempt '
+                               'rows could not be bound to archived receipts, so the run fails (archive.supplied).')
         database = out / 'volume' / 'engineering.sqlite3'
         before = table_digests(database)
         original_jobs = job_snapshot(database)
         deadline = prepared['prepared_at'] + prepared['delivery_window_seconds'] - SAFETY_SECONDS
         with fx.fixture_app(out) as app, ApiServer(app) as api:
-            record['archive_validation'] = validate_archives(app, prepared, check)
-            history = replay_api(api, check, record)
+            validation = validate_archives(app, prepared, check)
+            record['archive_validation'] = validation
+            receipts = None if validation is None else validation['displayed_receipts']
+            history = replay_api(api, check, record, receipts)
             record['history_head'] = history['head_revision_id']
             with StudyUi(api.port, out / 'streamlit.log') as ui:
                 drive_browser(ui.url, out, check, record)
             staged, record['catalogue_draft'] = stage_catalogue_draft(api, check)
             record['refusals'] = probe_refusals(api, check, staged)
-            replay_api(api, check, {})  # history unchanged after staging and probes
+            replay_api(api, check, {}, receipts)  # history unchanged after staging and probes
             traffic = list(app.state.fixture_traffic)
             stage_path = f'{fx.API}/programs/{fx.PROGRAM}/revisions'
             # A 405 here is the fixture guard's refusal: the request never reached a product handler.
