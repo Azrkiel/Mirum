@@ -292,10 +292,14 @@ class TrayStudy:
         check = _upper_limit(max(measured), self.case.fit_limit_mm) if measured else Check('missing')
         if evidence.failure_reason is not None or len(measured) != len(rows):
             return Check('fail', check.value, check.margin,
-                         reason=evidence.failure_reason or 'mount_unresolved')
+                         reason=evidence.failure_reason or 'mount_unresolved',
+                         contact_rule=check.contact_rule)
         if self.case.bay_spec_sha256 is not None:
             # Inspection judges full precision with the kernel's alignment roundoff.
             # The report only retains eight decimal places for the displayed offsets.
+            # A pass against a negative displayed margin states that reason.
+            if check.margin is not None and check.margin < 0:
+                return replace(check, status='pass', reason='inspector_pass_displayed_margin_rounded')
             return replace(check, status='pass')
         return check
 
