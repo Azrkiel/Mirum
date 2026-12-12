@@ -210,7 +210,7 @@ def test_candidates_across_the_range_plan_with_case_identities(thickness):
     case = plan.case
     assert case is not None
     assert case.contract == 'mirum-cad-wide-beam-v1' and case.case_id == 'wide-cantilever-50n'
-    assert case.receipt_schema == 'mirum-cad-wide-beam-score/1'
+    assert case.receipt_schema == 'mirum-cad-wide-beam-score/2'
     assert case.protocol == 'docs/cad-evaluations/wide-beam-cli-protocol.md'
     protocol = REPO / case.protocol
     assert case.protocol_sha256 == hashlib.sha256(protocol.read_bytes()).hexdigest()
