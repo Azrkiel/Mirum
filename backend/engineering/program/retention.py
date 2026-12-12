@@ -125,6 +125,67 @@ def _same_evidence(revision, origin):
             and all(getattr(revision, field) == getattr(origin, field) for field in fields))
 
 
+def _scientific_history(db, program_id):
+    from .wide_beam_attempts import Attempt, Selection
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='wide_beam_attempts'").fetchone():
+        return {}
+    attempts = [Attempt.from_dict(json.loads(row[0])).to_dict() for row in db.execute(
+        'SELECT record FROM wide_beam_attempts WHERE program_id=? ORDER BY created,id', (program_id,))]
+    selections = [Selection.from_dict(json.loads(row[0])).to_dict() for row in db.execute(
+        'SELECT record FROM wide_beam_selections WHERE program_id=? ORDER BY revision_id', (program_id,))]
+    journal = [dict(row) for row in db.execute(
+        'SELECT * FROM wide_beam_attempt_journal WHERE program_id=? ORDER BY seq', (program_id,))]
+    if not (attempts or selections or journal):
+        return {}
+    return {'wide_beam': dict(attempts=attempts, selections=selections, journal=journal)}
+
+
+def _scientific_files(snapshot, root, *, copy_from=None):
+    from .wide_beam_attempts import Attempt, DirectoryArchive, Selection
+    from shutil import copyfileobj
+    records = snapshot.get('wide_beam', {})
+    selected = {s['revision_id']: Selection.from_dict(s) for s in records.get('selections', [])}
+    outstanding = {rid for rid, row in _origins(snapshot).items() if row['lock']['capability_id'] == 'wide_beam'}
+    dest = DirectoryArchive(root / 'wide-beam')
+    for row in records.get('attempts', []):
+        attempt = Attempt.from_dict(row)
+        identity = attempt.archive
+        rid = attempt.revision_id
+        if attempt.program_id != snapshot['program']['id'] or rid not in selected or selected[rid].sha256 != attempt.selection_sha256:
+            raise ValueError('archived selection mismatch')
+        if attempt.state == 'published':
+            if rid not in outstanding or identity is None or not attempt.audit or not attempt.audit.ok or not attempt.grade or attempt.grade.status != 'pass':
+                raise ValueError('missing published scientific evidence')
+            receipt = snapshot['evidence'][rid]
+            if attempt.step_sha256 != receipt['step_sha256'] or attempt.audit.step_sha256 != attempt.step_sha256:
+                raise ValueError('archived scientific STEP mismatch')
+            outstanding.remove(rid)
+        if identity is None:
+            continue
+        if identity.location != attempt.attempt_id:
+            raise ValueError('foreign scientific archive')
+        if copy_from is not None:
+            source = DirectoryArchive(copy_from)
+            paths, problem = source._entries(identity)
+            if problem or source.validate(identity) is not None:
+                raise ValueError('invalid scientific archive')
+            folder = dest.root / identity.location
+            folder.mkdir(parents=True)
+            for path in [p for p, _ in paths] + [source.root / identity.location / 'manifest.json']:
+                if path.is_symlink() or path.parent.is_symlink():
+                    raise ValueError('unexpected archive link')
+                with path.open('rb') as src, (folder / path.name).open('xb') as out:
+                    copyfileobj(src, out, 1024 * 1024)
+                    out.flush()
+                    os.fsync(out.fileno())
+            _sync(folder)
+            _sync(folder.parent)
+        if dest.validate(identity) is not None:
+            raise ValueError('damaged retired scientific evidence')
+    if outstanding:
+        raise ValueError('missing wide-beam attempts')
+
+
 def _snapshot(db, rs, evidence, program_id, now):
     program = rs.program(db, program_id)
     if program is None:
@@ -159,6 +220,7 @@ def _snapshot(db, rs, evidence, program_id, now):
         'revisions': [rev.model_dump(mode='json') for rev in revisions],
         'journal': [entry.model_dump(mode='json') for entry in rs.journal(db, program_id)],
         'evidence': records,
+        **_scientific_history(db, program_id),
     }
 
 
@@ -202,6 +264,7 @@ def _checked_archive(path, expected_id):
         if (snapshot['schema_version'] != VERSION or snapshot['program']['id'] != expected_id
                 or set(snapshot['replays']) != set(_origins(snapshot))):
             raise ValueError('invalid archived program history')
+        _scientific_files(snapshot, path)
         return snapshot
     except (KeyError, TypeError) as exc:
         raise ValueError('invalid archived program history') from exc
@@ -217,7 +280,7 @@ def _replay_bytes(path, snapshot, rid):
     return data
 
 
-def _save_archive(destination, snapshot, replay_paths):
+def _save_archive(destination, snapshot, replay_paths, *, scientific_root):
     required = set(_origins(snapshot))
     with TemporaryDirectory(dir=destination.parent, prefix='.retire-') as temp:
         staged = Path(temp)
@@ -242,6 +305,7 @@ def _save_archive(destination, snapshot, replay_paths):
                 raise ValueError('archive replay names the wrong revision')
             digests[rid] = sha256(data).hexdigest()
             _write(staged / f'{rid}.zip', data)
+        _scientific_files(snapshot, staged, copy_from=scientific_root)
         _write(staged / 'history.json', _encoded(dict(snapshot, replays=digests)))
         _sync(staged)
         if destination.exists():
@@ -283,7 +347,7 @@ def retire_program(store, program_id, archive_root, *, replay_paths=(), clock=ti
     elif snapshot is None:
         raise KeyError('unknown program')
     else:
-        _save_archive(destination, snapshot, replay_paths)
+        _save_archive(destination, snapshot, replay_paths, scientific_root=store.root / 'wide-beam-study' / 'archive')
     if snapshot is not None:
         with store.transaction() as db:
             if _snapshot(db, rs, evidence, program_id, now) != snapshot:

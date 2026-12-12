@@ -1009,7 +1009,19 @@ class RevisionService:
         except Exception as exc:
             return RevisionRefusal((self._artifact_reason(exc),))
         self._crash_point('restore_after_validate')
+        if is_wide_beam(target):
+            with self.store.transaction() as db:
+                pinned = self.wide_beam.latest(db, target.evidence_revision_id)
+            if not pinned or not pinned[0].archive:
+                return RevisionRefusal(('record_altered',))
+            try:
+                if await asyncio.to_thread(self.wide_beam.archive.validate, pinned[0].archive) is not None:
+                    return RevisionRefusal(('record_altered',))
+            except (OSError, ValueError, KeyError):
+                return RevisionRefusal(('record_altered',))
         with self.store.transaction() as db:
+            if is_wide_beam(target) and self.wide_beam.latest(db, target.evidence_revision_id) != pinned:
+                return RevisionRefusal(('record_altered',))
             rs.compact(db, now=self.clock())
             try:
                 self.publisher.quick_check(target.job_id, target.bundle)
