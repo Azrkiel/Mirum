@@ -499,6 +499,11 @@ class RevisionService:
         except Exception as exc:  # the revision stays running; recovery (task 5) or a later settle finishes it
             self.last_settle_error = exc
 
+    def _remaining_study_time(self, attempt):
+        budget = min(420.0, getattr(self.jobs, 'seconds', 420.0))
+        elapsed = self.clock() - attempt.created_at
+        return budget - elapsed if elapsed >= 0 else 0.0
+
     async def _grade_wide_beam(self, revision_id) -> None:
         attempts = self.wide_beam
         if attempts is None:
@@ -530,12 +535,17 @@ class RevisionService:
                 attempts.release_admission(db, revision_id, reason='native_capacity_busy')
             return
         try:
-            await attempts.execute(attempt.attempt_id, step, job_id=rev.job_id)
+            remaining = self._remaining_study_time(attempt)
+            if remaining <= 0:
+                return
+            await asyncio.wait_for(attempts.execute(attempt.attempt_id, step, job_id=rev.job_id), remaining)
             if self.verifier is not None:
                 try:
-                    await self._verify_if_accepted(revision_id)
+                    await asyncio.wait_for(self._verify_if_accepted(revision_id), self._remaining_study_time(attempt))
                 except Exception as exc:
                     self.last_settle_error = exc
+        except asyncio.TimeoutError as exc:
+            self.last_settle_error = exc
         finally:
             native_slot.release(owner)
 
@@ -732,6 +742,10 @@ class RevisionService:
         return finish('failed', 'failed', 'job_unavailable')
 
     def _verified_publication(self, db, rev, run, validation_problem):
+        if is_wide_beam(rev) and self.wide_beam is not None:
+            row = self.wide_beam.latest(db, rev.revision_id)
+            if row and self._remaining_study_time(row[0]) <= 0:
+                return 'wide_beam_deadline', None
         problem = self._acceptance_problem(rev, run) or validation_problem
         evidence = None
         if problem is None and is_wide_beam(rev):
