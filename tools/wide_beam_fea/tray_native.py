@@ -1,27 +1,9 @@
 """Bind bounded kernel controls and declared measurements to one tray study.
 
-Each adapter returns evidence for TrayStudy.evaluate() bound to the study's
-exact binding, and retains the raw record it was built from. None of them is an
-independent check of the source it adapts:
-
-- bay_fit_evidence accepts offsets from a caller-supplied equipment-bay
-  inspection report. It refuses reports for other STEP bytes, design inputs,
-  occurrence revisions or mount coverage. It also refuses reports whose row or
-  overall outcomes contradict their own offsets. The study then judges those same
-  offsets against its own fit limit. That is a second disposition of one
-  measurement, not a second measurement.
-- solve_bar_control runs the vendored axial-bar conduction solver. Its field
-  is a closed-form-referenced control placed on the declared axis. It does not
-  solve the declared tray exposure.
-- solve_beam_stiffness_control runs the vendored Euler-Bernoulli cantilever
-  over caller sensitivity cases. The study's payload weight, stock thickness and
-  joint compliances bind those cases. The cantilever is an idealization of the
-  connector support path, not a tray model.
-- The measured_* adapters accept caller-declared readings with stated expanded
-  uncertainties and apply those uncertainties conservatively. Instrument and
-  calibration identifiers are recorded, not verified.
-
-No adapter establishes physical, assembly or product assurance.
+Bay fit rereads the study STEP with the equipment-bay inspector. The bay
+definition revision is the catalog's only supplier revision identifier.
+The beam and bar solve idealized controls. Readings and their instrument and
+calibration identifiers are caller declarations. All results are local.
 """
 
 from __future__ import annotations
@@ -31,7 +13,7 @@ from hashlib import sha256
 from math import fsum, isclose
 
 from backend.vendor.mirum_kernel import structural, thermal
-from backend.vendor.mirum_kernel.design import ALIGNMENT_ROUNDOFF_MM, Design, tray_hole_id
+from backend.vendor.mirum_kernel.design import Design, tray_hole_id
 
 from .tray_study import (
     FitEvidence, Mount, MountOffset, Region, StiffnessEvidence, TrayStudy,
@@ -43,13 +25,10 @@ from .tray_thermal import TemperatureField
 MAX_REPORT_BYTES = 1024 ** 2
 MAX_SENSITIVITY_CASES = 8
 MAX_READINGS = 64
-BAY_FRAME = 'assembly XY, projected along +Z'
-BEAM_SCHEMA = 'mirum-tray-beam-stiffness-control/1'
+BEAM_SCHEMA = 'mirum-tray-beam-stiffness-control/2'
 MEASURED_FIT_SCHEMA = 'mirum-tray-measured-fit/1'
 MEASURED_STIFFNESS_SCHEMA = 'mirum-tray-measured-stiffness/1'
 _BINDING_RELATIVE_TOLERANCE = 1e-9
-_ROW_KEYS = frozenset({'occurrence_id', 'module_hole_id', 'tray_hole_id', 'offset_mm', 'tolerance_mm',
-                       'outcome', 'definition_id', 'revision'})
 
 
 def _refuse(subject: str, detail: str) -> None:
@@ -79,98 +58,67 @@ def _require_study(study: object, subject: str) -> TrayStudy:
 # --------------------------------------------------------------------------- assembly fit
 
 
-def bay_fit_evidence(study: TrayStudy, design: Design, report: dict) -> FitEvidence:
-    """Adapt one equipment-bay inspection report for the study's exact candidate.
+@dataclass(frozen=True, init=False)
+class InspectedBayFit(FitEvidence):
+    """Construction always derives the evidence from a fresh read of the candidate."""
 
-    Raises ValueError for any binding, coverage or self-consistency defect.
-    Unresolved rows become missing offsets. The study reports them as fit failures.
-    """
-    subject = 'bay fit report'
-    study = _require_study(study, subject)
-    if not isinstance(design, Design):
-        _refuse(subject, 'expected a parsed equipment-bay Design')
-    if not isinstance(report, dict):
-        _refuse(subject, 'report must be a record')
-    raw = _record_bytes(report, subject)
-    case = study.case
+    scope = 'inspected_bay_fit'
 
-    if (type(report.get('schema_version')) is not int or report['schema_version'] != 1
-            or report.get('units') != 'mm' or report.get('frame') != BAY_FRAME):
-        _refuse(subject, 'schema version, units or frame')
-    if (report.get('assembly_id') != design.id or report.get('tray_occurrence_id') != design.tray.id
-            or case.tray_occurrence != design.tray.id):
-        _refuse(subject, 'assembly or tray occurrence')
-    if report.get('inputs') != design.inputs:
-        _refuse(subject, 'design or substitution input digests')
-    if report.get('step') != {'bytes': study.binding.step_size, 'sha256': study.binding.step_sha256}:
-        _refuse(subject, 'STEP bytes differ from the study binding')
+    def __init__(self, study: TrayStudy, design: Design, report: dict | None = None):
+        subject = 'bay fit report'
+        study = _require_study(study, subject)
+        case = study.case
+        if not isinstance(design, Design):
+            _refuse(subject, 'expected a parsed equipment-bay Design')
+        if (case.bay_spec_sha256 != design.source_sha256
+                or case.bay_substitution_sha256 != design.substitution_sha256
+                or case.bay_rotation_override_deg != design.rotation_override_deg):
+            _refuse(subject, 'design, substitution or rotation differs from the study')
+        if case.fit_limit_mm != design.alignment_tolerance:
+            _refuse(subject, 'fit limit differs from the design tolerance')
+        if case.tray_occurrence != design.tray.id:
+            _refuse(subject, 'tray occurrence')
 
-    declared = {row.id: row for row in case.occurrences}
-    for occurrence in design.occurrences:
-        row = declared.get(occurrence.id)
-        expected = ('@'.join(occurrence.definition), occurrence.definition[1])
-        if row is None or (row.part_revision, row.supplier_revision) != expected:
-            _refuse(subject, f'declared revisions for occurrence {occurrence.id!r}')
+        declared = {row.id: row for row in case.occurrences}
+        for occurrence in design.occurrences:
+            row = declared.get(occurrence.id)
+            if row is None or (row.part_revision, row.supplier_revision) != (
+                    '@'.join(occurrence.definition), occurrence.definition[1]):
+                _refuse(subject, f'declared revisions for occurrence {occurrence.id!r}')
 
-    pattern = {Mount(Region(module.id, hole), Region(design.tray.id, tray_hole_id(module.id, hole)))
-               for module in design.modules for hole, _ in design.module_holes}
-    if set(case.mounts) != pattern:
-        _refuse(subject, 'study mounts differ from the design mounting pattern')
+        # Only the declared bay bores and envelope have a geometry witness.
+        pattern = {Mount(Region(module.id, hole), Region(design.tray.id, tray_hole_id(module.id, hole)))
+                   for module in design.modules for hole, _ in design.module_holes}
+        if set(case.mounts) != pattern:
+            _refuse(subject, 'study mounts differ from the design mounting pattern')
 
-    envelope, diagnostics, mounting = report.get('envelope'), report.get('diagnostics'), report.get('mounting')
-    if not isinstance(envelope, dict) or envelope.get('outcome') not in ('pass', 'fail', 'unresolved'):
-        _refuse(subject, 'envelope outcome')
-    if not isinstance(diagnostics, list) or not all(
-            isinstance(row, dict) and _named(row.get('code')) for row in diagnostics):
-        _refuse(subject, 'diagnostics')
-    rows = mounting.get('correspondences') if isinstance(mounting, dict) else None
-    if not isinstance(rows, list) or len(rows) != len(pattern):
-        _refuse(subject, 'correspondence coverage')
+        from backend.vendor.mirum_kernel.inspection import inspect_step
 
-    modules = {module.id: module for module in design.modules}
-    offsets: dict[Mount, float | None] = {}
-    mismatched = False
-    row_outcomes = []
-    for row in rows:
-        if not isinstance(row, dict) or not _ROW_KEYS <= row.keys():
-            _refuse(subject, 'correspondence fields')
-        if not all(_named(row[key]) for key in ('occurrence_id', 'module_hole_id', 'tray_hole_id')):
-            _refuse(subject, 'correspondence identifiers')
-        mount = Mount(Region(row['occurrence_id'], row['module_hole_id']),
-                      Region(design.tray.id, row['tray_hole_id']))
-        if mount not in pattern or mount in offsets:
-            _refuse(subject, 'correspondence identity or duplicate')
-        offset, outcome = row['offset_mm'], row['outcome']
-        if row['tolerance_mm'] != design.alignment_tolerance:
-            _refuse(subject, 'row tolerance differs from the design')
-        if offset is None:
-            consistent = outcome == 'unresolved'
-        elif _nonnegative(offset):
-            consistent = outcome == ('pass' if offset <= design.alignment_tolerance + ALIGNMENT_ROUNDOFF_MM
-                                     else 'fail')
-        else:
-            _refuse(subject, 'offset must be finite and nonnegative or null')
-        if not consistent:
-            _refuse(subject, 'row outcome contradicts its offset')
-        if (row['definition_id'], row['revision']) != modules[mount.part.occurrence_id].definition:
-            mismatched = True
-        offsets[mount] = offset
-        row_outcomes.append(outcome)
+        inspected = inspect_step(design, study.step)
+        raw = _record_bytes(inspected, subject)
+        if report is not None and _record_bytes(report, subject) != raw:
+            _refuse(subject, 'submitted report differs from fresh STEP inspection')
 
-    passed = (not diagnostics and envelope['outcome'] == 'pass' and not mismatched
-              and all(outcome == 'pass' for outcome in row_outcomes))
-    if report.get('outcome') != ('pass' if passed else 'fail'):
-        _refuse(subject, 'overall outcome contradicts rows, envelope or diagnostics')
+        rows = inspected['mounting']['correspondences']
+        offsets = {Mount(Region(row['occurrence_id'], row['module_hole_id']),
+                         Region(design.tray.id, row['tray_hole_id'])): row['offset_mm'] for row in rows}
+        if len(rows) != len(pattern) or offsets.keys() != pattern:
+            _refuse(subject, 'inspected mount coverage')
 
-    reason = None
-    if diagnostics:
-        reason = f"native_diagnostic:{diagnostics[0]['code']}"
-    elif envelope['outcome'] != 'pass':
-        reason = f"envelope_{envelope['outcome']}"
-    elif mismatched:
-        reason = 'definition_revision_mismatch'
-    return FitEvidence(study.binding, tuple(MountOffset(mount, offsets[mount]) for mount in case.mounts),
-                       _content_id('equipment-bay-report', raw), reason, raw)
+        reason = None
+        if inspected['diagnostics']:
+            reason = f"native_diagnostic:{inspected['diagnostics'][0]['code']}"
+        elif inspected['envelope']['outcome'] != 'pass':
+            reason = f"envelope_{inspected['envelope']['outcome']}"
+        elif inspected['outcome'] != 'pass':
+            reason = 'mount_alignment_failed'
+        super().__init__(study.binding, tuple(MountOffset(m, offsets[m]) for m in case.mounts),
+                         _content_id('equipment-bay-report', raw), reason, raw)
+
+
+def bay_fit_evidence(study: TrayStudy, design: Design, report: dict | None = None) -> FitEvidence:
+    """Inspect the exact STEP and optionally reconcile a submitted inspection report."""
+    return InspectedBayFit(study, design, report)
 
 
 # --------------------------------------------------------------------------- thermal control
@@ -201,6 +149,10 @@ def solve_bar_control(study: TrayStudy, source: Region, case: thermal.Case, *, o
         _refuse(subject, 'expected a thermal.Case')
     if not _finite(origin_mm):
         _refuse(subject, 'origin must be finite')
+    exposure = declared.exposure
+    if (exposure.time_s is not None or case.power_w != exposure.heat_in_w
+            or case.sink_k != exposure.sink_temperature_k):
+        _refuse(subject, 'bar requires matching steady exposure power and sink temperature')
     report = thermal.run(case)
     raw = _record_bytes(report, subject)
     if report.get('verdict') != 'passed':
@@ -224,6 +176,10 @@ def solve_bar_control(study: TrayStudy, source: Region, case: thermal.Case, *, o
 # --------------------------------------------------------------------------- stiffness control
 
 
+class BeamStiffnessEvidence(StiffnessEvidence):
+    scope = 'beam_idealization'
+
+
 @dataclass(frozen=True)
 class StiffnessControl:
     """Kernel verdict over all sensitivity cases, evidence only when all passed, and the raw run."""
@@ -242,8 +198,8 @@ def solve_beam_stiffness_control(study: TrayStudy, cases: tuple[structural.Case,
     thickness. The beam force acts along gravity. Joints act as parallel axial
     springs in series with the beam, so their displacement adds along gravity.
     Euler-Bernoulli sections stay rigid, so the tip centroid value stands in for
-    the connector area mean. The chassis displacement is supplied by the caller
-    in the same frame and component.
+    the connector area mean. The beam tip and springs already give chassis-relative motion.
+    Record the supplied datum translation separately and evaluate in the chassis frame.
     """
     subject = 'beam stiffness control'
     study = _require_study(study, subject)
@@ -278,7 +234,7 @@ def solve_beam_stiffness_control(study: TrayStudy, cases: tuple[structural.Case,
             rows.append(dict(case=asdict(row), state='refused', diagnostic=str(error)))
             continue
         along = result['samples'][-1]['tip_displacement_mm'] + joint_mm
-        rows.append(dict(case=asdict(row), state=result['state'], result=result, signed_connector_mm=sign * along))
+        rows.append(dict(case=asdict(row), state=result['state'], result=result, signed_relative_connector_mm=sign * along))
         if result['state'] == 'passed' and _finite(sign * along):
             signed.append(sign * along)
     verdict = 'passed' if len(signed) == len(cases) else 'failed'
@@ -291,12 +247,20 @@ def solve_beam_stiffness_control(study: TrayStudy, cases: tuple[structural.Case,
     raw = _record_bytes(report, subject)
     if verdict != 'passed':
         return StiffnessControl(verdict, None, raw)
-    evidence = StiffnessEvidence(study.binding, (min(signed), max(signed)), chassis_displacement_mm,
-                                 _content_id('beam-stiffness-control', raw), raw)
+    evidence = BeamStiffnessEvidence(study.binding, (min(signed), max(signed)), 0.0,
+                                     _content_id('beam-stiffness-control', raw), raw)
     return StiffnessControl(verdict, evidence, raw)
 
 
 # --------------------------------------------------------------------------- declared measurements
+
+
+class DeclaredFitReading(FitEvidence):
+    scope = 'declared_reading'
+
+
+class DeclaredStiffnessReading(StiffnessEvidence):
+    scope = 'declared_reading'
 
 
 @dataclass(frozen=True)
@@ -345,7 +309,7 @@ def measured_fit_evidence(study: TrayStudy, readings: tuple[tuple[Mount, Reading
                              readings=[dict(mount=asdict(mount),
                                             reading=None if by_mount[mount] is None else asdict(by_mount[mount]))
                                        for mount in mounts]), subject)
-    return FitEvidence(study.binding, tuple(offsets), _content_id('declared-measurement', raw), None, raw)
+    return DeclaredFitReading(study.binding, tuple(offsets), _content_id('declared-measurement', raw), None, raw)
 
 
 def measured_stiffness_evidence(study: TrayStudy, connector: tuple[Reading, ...],
@@ -369,5 +333,5 @@ def measured_stiffness_evidence(study: TrayStudy, connector: tuple[Reading, ...]
         _refuse(subject, 'interval is not finite')
     raw = _record_bytes(dict(schema=MEASURED_STIFFNESS_SCHEMA, binding=asdict(study.binding),
                              connector=[asdict(row) for row in connector], chassis=asdict(chassis)), subject)
-    return StiffnessEvidence(study.binding, (low, high), chassis.value_mm,
+    return DeclaredStiffnessReading(study.binding, (low, high), chassis.value_mm,
                              _content_id('declared-measurement', raw), raw)

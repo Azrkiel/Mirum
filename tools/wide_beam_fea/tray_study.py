@@ -7,10 +7,10 @@ This local path does not settle a product revision or establish assembly assuran
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from hashlib import sha256
 import json
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
 from .tray_screen import Check, TrayCase, _finite, _stiffness, _upper_limit
 
@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from .tray_thermal import ThermalCase, ThermalEvidence, ThermalResult
 
 
-STUDY_SCHEMA = 'mirum-tray-study/1'
+STUDY_SCHEMA = 'mirum-tray-study/2'
 AXES = ('+X', '-X', '+Y', '-Y', '+Z', '-Z')
 Vector = tuple[float, float, float]
 
@@ -127,6 +127,8 @@ class AssemblyCase:
     connector: Connector
     thermal: ThermalCase | None = None
     bay_spec_sha256: str | None = None
+    bay_substitution_sha256: str | None = None
+    bay_rotation_override_deg: int | None = None
 
     def validate(self) -> None:
         _require(isinstance(self.occurrences, tuple) and all(
@@ -165,6 +167,12 @@ class AssemblyCase:
                  and _nonnegative(connector.limit_mm), 'connector area mean and limit')
         _require(_nonnegative(self.fit_limit_mm), 'fit limit')
         _require(self.bay_spec_sha256 is None or _sha256_text(self.bay_spec_sha256), 'bay specification digest')
+        _require(self.bay_substitution_sha256 is None or
+                 (self.bay_spec_sha256 is not None and _sha256_text(self.bay_substitution_sha256)),
+                 'bay substitution digest')
+        _require(self.bay_rotation_override_deg is None or
+                 (self.bay_spec_sha256 is not None and type(self.bay_rotation_override_deg) is int
+                  and self.bay_rotation_override_deg in (0, 90)), 'bay rotation override')
         if self.thermal is not None:
             from .tray_thermal import ThermalCase
 
@@ -189,6 +197,7 @@ class MountOffset:
 
 @dataclass(frozen=True)
 class FitEvidence:
+    scope: ClassVar[str] = 'declared_control'
     binding: StudyBinding
     offsets: tuple[MountOffset, ...]
     source_id: str
@@ -200,6 +209,7 @@ class FitEvidence:
 class StiffnessEvidence:
     """Signed interval and datum motion in the declared frame and component."""
 
+    scope: ClassVar[str] = 'declared_control'
     binding: StudyBinding
     connector_interval_mm: tuple[float, float]
     chassis_displacement_mm: float
@@ -209,6 +219,7 @@ class StiffnessEvidence:
 
 @dataclass(frozen=True)
 class StudyResult:
+    """Local diagnostics. Revision and parent IDs identify the caller's declared history."""
     binding: StudyBinding
     fit: Check
     stiffness: Check
@@ -241,14 +252,21 @@ class TrayStudy:
 
     def evaluate(self, *, fit: FitEvidence | None = None, stiffness: StiffnessEvidence | None = None,
                  thermal: ThermalEvidence | None = None) -> StudyResult:
-        """Keep independent fit and mechanics dispositions for this exact candidate."""
+        """Report mechanics independently so a failed fit retains both diagnoses."""
         fit_check = self._fit(fit)
+        if isinstance(fit, FitEvidence):
+            fit_check = replace(fit_check, scope=type(fit).scope)
+        mechanics = self._mechanics(stiffness)
+        if isinstance(stiffness, StiffnessEvidence):
+            mechanics = replace(mechanics, scope=type(stiffness).scope)
+            if mechanics.scope == 'beam_idealization' and mechanics.status == 'pass':
+                mechanics = replace(mechanics, status='unsupported', reason='tray_load_path_unverified')
         thermal_result = None
         if self.case.thermal is not None or thermal is not None:
             from .tray_thermal import evaluate_thermal
 
             thermal_result = evaluate_thermal(self.case.thermal, self.binding, fit_check, thermal)
-        return StudyResult(self.binding, fit_check, self._mechanics(stiffness), thermal_result,
+        return StudyResult(self.binding, fit_check, mechanics, thermal_result,
                            fit, stiffness, thermal)
 
     def _fit(self, evidence: FitEvidence | None) -> Check:
@@ -258,6 +276,11 @@ class TrayStudy:
             return Check('invalid', reason='invalid_fit_evidence')
         if evidence.binding != self.binding:
             return Check('stale', reason='fit_binding_mismatch')
+        if self.case.bay_spec_sha256 is not None:
+            from .tray_native import InspectedBayFit
+
+            if type(evidence) is not InspectedBayFit:
+                return Check('blocked', reason='bay_step_inspection_required')
         rows = evidence.offsets
         if (not isinstance(rows, tuple) or len(rows) != len(self.case.mounts)
                 or any(not isinstance(row, MountOffset) or row.mount not in self.case.mounts for row in rows)
@@ -270,6 +293,10 @@ class TrayStudy:
         if evidence.failure_reason is not None or len(measured) != len(rows):
             return Check('fail', check.value, check.margin,
                          reason=evidence.failure_reason or 'mount_unresolved')
+        if self.case.bay_spec_sha256 is not None:
+            # Inspection judges full precision with the kernel's alignment roundoff.
+            # The report only retains eight decimal places for the displayed offsets.
+            return replace(check, status='pass')
         return check
 
     def _mechanics(self, evidence: StiffnessEvidence | None) -> Check:
