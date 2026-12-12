@@ -1,9 +1,11 @@
 """Validate and reduce one bench remount from its original calibrated channels."""
 
 from datetime import datetime
-from math import isclose, isfinite
+from fractions import Fraction
+from math import isclose
 import re
 from statistics import linear_regression
+from sys import float_info
 
 
 def fields(value, keys, label):
@@ -18,7 +20,7 @@ def label(value, name):
 
 
 def number(value, name, *, minimum=None, positive=False):
-    if (type(value) not in (int, float) or not isfinite(value)
+    if (type(value) not in (int, float) or not -float_info.max <= value <= float_info.max
             or (minimum is not None and value < minimum) or (positive and value <= 0)):
         raise ValueError(f'{name}: invalid number')
     return value
@@ -46,7 +48,7 @@ def in_range(value, interval, name):
         raise ValueError(f'{name}: {value} outside registered range {interval}')
 
 
-def validate_setup(plan, verify_artifact):
+def validate_setup(plan, verify_certificate):
     fixture = plan['fixture']
     fields(fixture, 'tips lever_mm ambient_range_degC max_reference_mm max_rotation_rad '
                     'max_residual_mm max_hysteresis_mm', 'fixture')
@@ -65,11 +67,15 @@ def validate_setup(plan, verify_artifact):
     sensors = plan['sensors']
     if not isinstance(sensors, dict) or sensors.keys() != units.keys():
         raise ValueError('sensor channels must match fixture')
+    devices = set()
     for channel, sensor in sensors.items():
         label(channel, 'channel')
         fields(sensor, 'device_id raw_unit unit raw_range resolution scale offset certificate '
                        'calibrated_at valid_until', f'{channel} sensor')
         label(sensor['device_id'], 'device ID')
+        if sensor['device_id'] in devices:
+            raise ValueError('device ID shared by sensor channels')
+        devices.add(sensor['device_id'])
         label(sensor['raw_unit'], 'raw unit')
         if sensor['unit'] != units[channel]:
             raise ValueError(f'{channel}: expected calibrated {units[channel]}')
@@ -81,7 +87,7 @@ def validate_setup(plan, verify_artifact):
         calibrated, expires = utc(sensor['calibrated_at']), utc(sensor['valid_until'])
         if not calibrated <= utc(plan['frozen_at']) < expires:
             raise ValueError(f'{channel}: calibration invalid at plan lock')
-        verify_artifact(sensor['certificate'])
+        verify_certificate(sensor)
 
     steps = plan['steps']
     if not isinstance(steps, list):
@@ -138,6 +144,8 @@ def calibrated_frames(capture, plan, sealed):
                 raise ValueError(f'{channel}: calibration invalid at capture')
             raw = number(frame['raw'][channel], f'{channel} raw reading')
             in_range(raw, sensor['raw_range'], f'{channel} raw reading')
+            if Fraction(str(raw)) % Fraction(str(sensor['resolution'])):
+                raise ValueError(f'{channel}: raw reading off resolution grid')
             reading[channel] = number(raw * sensor['scale'] + sensor['offset'], channel)
         yield reading
 

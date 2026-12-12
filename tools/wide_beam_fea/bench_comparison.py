@@ -22,7 +22,7 @@ def disposition(low, high, tolerance_mm):
 
 def discrepancy_interval(predicted, observed, prediction_gradient, observation_gradient, covariance,
                          *, coverage_factor):
-    if not all(map(isfinite, (predicted, observed, coverage_factor))) or coverage_factor <= 0:
+    if not all(map(isfinite, (predicted, observed, coverage_factor))) or coverage_factor < 1:
         raise ValueError('invalid comparison inputs')
     p, o, cov = (np.asarray(x, dtype=float) for x in (prediction_gradient, observation_gradient, covariance))
     if (p.ndim != 1 or not p.size or p.shape != o.shape or cov.shape != (p.size, p.size)
@@ -40,14 +40,14 @@ def discrepancy_interval(predicted, observed, prediction_gradient, observation_g
     with np.errstate(over='ignore', invalid='ignore'):
         gradient = p - o
         variance = float(gradient @ cov @ gradient)
-    if not isfinite(variance) or variance < 0:
+    if not isfinite(variance) or variance <= 0:
         raise ValueError('invalid propagated variance')
     standard = sqrt(variance)
     discrepancy = predicted - observed
     radius = coverage_factor * standard
     interval = (discrepancy - radius, discrepancy + radius)
-    if not all(map(isfinite, interval)):
-        raise ValueError('nonfinite discrepancy interval')
+    if not all(map(isfinite, interval)) or interval[0] >= interval[1]:
+        raise ValueError('nonfinite or collapsed discrepancy interval')
     return discrepancy, standard, interval
 
 
@@ -59,5 +59,7 @@ def compare(predicted_mm, observed_mm, prediction_gradient, observation_gradient
         predicted_mm, observed_mm, prediction_gradient, observation_gradient, covariance,
         coverage_factor=coverage_factor,
     )
-    return dict(discrepancy_mm=discrepancy, standard_mm=standard, interval_mm=interval, mesh_mm=mesh_mm,
-                disposition=disposition(*interval, tolerance_mm))
+    envelope = (interval[0] - mesh_mm, interval[1] + mesh_mm)
+    return dict(discrepancy_mm=discrepancy, standard_mm=standard, interval_mm=interval,
+                mesh_mm=mesh_mm, decision_bounds_mm=envelope,
+                disposition=disposition(*envelope, tolerance_mm))
