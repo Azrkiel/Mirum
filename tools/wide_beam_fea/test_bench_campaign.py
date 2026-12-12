@@ -126,6 +126,9 @@ def test_audited_report_reduces_calibrated_comparable_conditions(campaign, tmp_p
     assert evaluation['displacement']['standard_mm'] == pytest.approx(sqrt(.003**2 + .001**2 + 2e-8))
     assert evaluation['displacement']['mesh_mm'] == 0.003
     assert evaluation['slope']['observed_mm_per_N'] == pytest.approx(0.0099)
+    assert result['screen_scope'] == {'displacement': 'each_load', 'slope': 'reported_not_screened',
+                                      'mesh': 'widens_decision_bounds_only'}
+    assert any('widens the decision bounds' in text for text in result['limitations'])
     assert result['decision'] == 'withheld_for_independent_review'
 
 
