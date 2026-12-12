@@ -267,3 +267,24 @@ def test_native_reread_is_reserved(world, monkeypatch):
     asyncio.run(w.svc._grade_wide_beam(rid))
     assert seen == [True]
     assert native_slot.owner is None
+
+
+def test_deadline_covers_settlement_after_grading(world):
+    w = world()
+    base = w.land(1)
+    rid = w.candidate(2, base.revision_id, thickness='7.25')
+    w.grade(rid)
+    w.clock.t += 421
+    result = w.svc.settle(rid)
+    assert (result.state, result.reason) == ('failed', 'wide_beam_deadline')
+    assert w.head() == base.revision_id
+    assert w.attempt(rid).state != 'published'
+
+
+def test_expired_admission_does_not_start_grader(world):
+    w = world()
+    rid = w.candidate(1)
+    w.clock.t += 421
+    w.grade(rid)
+    assert not w.grader.calls
+    assert w.svc.settle(rid).reason == 'wide_beam_deadline'
