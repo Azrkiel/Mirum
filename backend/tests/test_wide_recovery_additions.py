@@ -337,3 +337,87 @@ def test_expiry_after_publication_checks(world, monkeypatch):
         return result
     monkeypatch.setattr(w.svc, '_verified_publication', advance)
     assert w.svc.settle(rid).reason == 'wide_beam_deadline'
+
+
+def test_recovery_reclaims_interrupted_attempt_scratch(world):
+    w = world()
+    base = w.land(1)
+    rid = w.candidate(2, base.revision_id)
+    attempt = w.attempt(rid)
+    order = w.attempts.claim(attempt.attempt_id, step_sha256=sha(b'input'), step_bytes=5)
+    scratch = w.tmp / 'work' / attempt.attempt_id / order.lease
+    scratch.mkdir(parents=True)
+    (scratch / 'receipt.json').write_bytes(b'{')
+    w.start()
+    assert not scratch.parent.exists()
+    assert w.attempt(rid).state == 'interrupted'
+    _assert_only_head(w, base, rid)
+
+
+def test_archive_quota_includes_manifest_bytes(tmp_path):
+    from engineering.program.wide_beam_attempts import DirectoryArchive
+
+    source = tmp_path / 'source'
+    source.mkdir()
+    (source / 'receipt.json').write_bytes(b'{}')
+    archive = DirectoryArchive(tmp_path / 'archive', max_bytes=2)
+    with pytest.raises(ValueError, match='archive_capacity'):
+        archive.seal('a' * 32, source)
+    assert archive.used_bytes() == 0
+    assert archive.locations() == []
+
+
+def test_grade_and_reread_inherit_durable_controller_owner(world, monkeypatch):
+    from process_runner import process_owner
+
+    w = world()
+    rid = w.candidate(1)
+    owner = 'a' * 32
+    w.svc.jobs.process_owner = owner
+    seen = []
+    score = w.grader.score
+
+    def grade(*args):
+        seen.append(process_owner.get())
+        return score(*args)
+
+    async def reread(revision_id):
+        seen.append(process_owner.get())
+
+    monkeypatch.setattr(w.grader, 'score', grade)
+    monkeypatch.setattr(w.svc, '_verify_if_accepted', reread)
+    monkeypatch.setattr(w.svc, 'verifier', object())
+    w.grade(rid)
+    assert seen == [owner, owner]
+    assert process_owner.get() is None
+
+
+def test_resource_profile_measures_scratch_and_reports_budget(tmp_path, caplog):
+    import json
+    import logging
+
+    from engineering.program.wide_beam_resources import AttemptResources, current_resources, stage
+
+    resources = AttemptResources('a' * 32, 'b' * 32, 420, tmp_path, None)
+    token = current_resources.set(resources)
+    try:
+        with stage('archive'):
+            resources.scratch.mkdir(parents=True)
+            path = resources.scratch / 'receipt.json'
+            path.write_bytes(b'{}')
+        path.unlink()
+        with stage('cleanup'):
+            resources.scratch.rmdir()
+    finally:
+        current_resources.reset(token)
+    with caplog.at_level(logging.INFO):
+        resources.finish(state='cancelled', reason='cancelled', job_id='c' * 32,
+                         bundle_bytes=0, archive_bytes=0, job_reserved_bytes=0, native_slot_busy=False)
+    report = json.loads(caplog.messages[-1].split(' ', 1)[1])
+    assert report['budget_seconds'] == 420
+    assert report['peak_scratch_bytes_sampled'] == 2
+    assert report['scratch_bytes_after_cleanup'] == 0
+    assert report['native_slot_busy'] is False
+    assert report['state'] == 'cancelled'
+    assert [row['stage'] for row in report['stages']] == ['archive', 'cleanup']
+    assert all(0 <= row['wall_seconds'] <= report['wall_seconds'] for row in report['stages'])

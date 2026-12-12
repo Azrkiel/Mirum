@@ -79,6 +79,18 @@ def test_solver_failure_cannot_grade(tmp_path, monkeypatch):
     assert "measurement" not in result
 
 
+def current_schema_copy(record):
+    """Negative-test fixture only: relabel an archived receipt to the current identity so that the
+    checks behind the schema gate are reachable. Never written to evidence directories."""
+    record = json.loads(json.dumps(record))
+    record.pop("receipt_sha256", None)
+    record["schema"] = replay.SCHEMA
+    record["binding"].update(solver_version=replay.SOLVER_VERSION, sources_sha256=replay.source_hashes(),
+                             runtime=replay.runtime())
+    record["receipt_sha256"] = replay.document_sha256(record)
+    return record
+
+
 def test_rejects_stale_steps_and_changed_mesh_artifacts(tmp_path):
     evidence = Path(__file__).resolve().parents[2] / "docs/cad-evaluations/wide-beam-evidence"
     archive = evidence / "8mm.json"
@@ -87,7 +99,13 @@ def test_rejects_stale_steps_and_changed_mesh_artifacts(tmp_path):
     step.write_bytes(current.read_bytes() + b"\n")
     with pytest.raises(replay.EvidenceError, match="stale_step"):
         replay.verify(step, archive)
-    record = json.loads(archive.read_text(encoding="utf-8"))
+    # The archived schema /1 receipt is never accepted by the changed solver; it has its own audit path.
+    with pytest.raises(replay.EvidenceError, match="historical_schema"):
+        replay.verify(current, archive)
+    archived = json.loads(archive.read_text(encoding="utf-8"))
+    relabelled = tmp_path / "relabelled.json"
+    relabelled.write_text(json.dumps(current_schema_copy(archived)), encoding="utf-8")
+    record = current_schema_copy(archived)
     changed = tmp_path / "receipt.json"
     record["binding"]["step_sha256"] = replay.file_sha256(step)
     record.pop("receipt_sha256")
@@ -101,8 +119,8 @@ def test_rejects_stale_steps_and_changed_mesh_artifacts(tmp_path):
     changed.write_text(json.dumps(record), encoding="utf-8")
     with pytest.raises(replay.EvidenceError, match="receipt_digest"):
         replay.verify(current, changed)
-    artifact = record["primary"][0]["artifact"]["path"]
+    artifact = archived["primary"][0]["artifact"]["path"]
     (tmp_path / "candidate.step").write_bytes(current.read_bytes())
     (tmp_path / artifact).write_bytes(b"changed")
     with pytest.raises(replay.EvidenceError, match=f"artifact_digest: {artifact}"):
-        replay.verify(current, archive, artifacts=tmp_path)
+        replay.verify(current, relabelled, artifacts=tmp_path)

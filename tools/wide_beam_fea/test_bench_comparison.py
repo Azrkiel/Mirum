@@ -3,13 +3,14 @@ import pytest
 from tools.wide_beam_fea.bench_comparison import compare, disposition
 
 
-def test_shared_force_cancels_and_mesh_is_separate():
-    result = compare(.5, .498, [1, 0], [1, 1], [[.09, 0], [0, .000001]],
+def test_measured_force_enters_prediction_and_mesh_is_separate():
+    result = compare(.5, .498, [.01, 0], [0, 1], [[.09, 0], [0, .000001]],
                      coverage_factor=2, mesh_mm=.002628, tolerance_mm=.01)
-    assert result['standard_mm'] == pytest.approx(.001)
-    assert result['interval_mm'] == pytest.approx([0, .004])
+    standard = (.003**2 + .001**2)**.5
+    assert result['standard_mm'] == pytest.approx(standard)
+    assert result['interval_mm'] == pytest.approx([.002 - 2*standard, .002 + 2*standard])
     assert result['mesh_mm'] == .002628
-    assert result['disposition'] == 'within'
+    assert result['disposition'] == 'inconclusive'
 
 
 def test_handbook_examples():
