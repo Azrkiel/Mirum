@@ -750,8 +750,11 @@ class WideBeamAttempts:
                 f"SELECT id FROM wide_beam_attempts WHERE state IN {_ACTIVE_SQL} AND state != 'complete'")}
             # Terminal state can precede the final write and cleanup on a cancelled worker.
             with self._worker_lock:
-                pending = len(reserving | self._workers)
+                reserving.update(self._workers)
             try:
+                # The manifest is the final write. Sealed directories already count
+                # toward used_bytes; unfinished workers still need a reservation.
+                pending = sum(not (self.archive.root / aid / _MANIFEST).is_file() for aid in reserving)
                 used = self.archive.used_bytes()
             except OSError:
                 return AttemptRefusal('archive_unavailable')
@@ -791,7 +794,7 @@ class WideBeamAttempts:
 
     # -------------------------------------------------------------- worker handoff
 
-    def claim(self, attempt_id, *, step_sha256, step_bytes, job_id=None):
+    def claim(self, attempt_id, *, step_sha256, step_bytes, job_id=None, _register=False):
         """Seal the delivered STEP identity and lease the attempt to exactly one worker."""
         with self.store.transaction() as db:
             got = self._get(db, attempt_id)
@@ -814,6 +817,11 @@ class WideBeamAttempts:
             self._write(db, new, expected_state='admitted')
             self._journal(db, new.program_id, new.revision_id, new.attempt_id, 'dispatched',
                           {'job_id': rev.job_id, 'step_sha256': step_sha256, 'step_bytes': int(step_bytes)})
+            # Always acquire store before worker lock. Register before the transaction
+            # becomes visible so cancellation cannot miss the worker.
+            if _register:
+                with self._worker_lock:
+                    self._workers.add(attempt_id)
         return WorkOrder(attempt_id=new.attempt_id, lease=new.lease, program_id=new.program_id,
                          revision_id=new.revision_id, expected_parent=new.expected_parent,
                          case_sha256=new.case_sha256, selected_mm=new.selected_mm, step_sha256=new.step_sha256,
@@ -885,11 +893,10 @@ class WideBeamAttempts:
         lives under ``work_root/<attempt>/<lease>`` and is removed on every exit path."""
         step = bytes(step)
         digest = _sha256(step)
-        with self._worker_lock:
-            order = self.claim(attempt_id, step_sha256=digest, step_bytes=len(step), job_id=job_id)
-            if isinstance(order, AttemptRefusal):
-                return order
-            self._workers.add(attempt_id)
+        order = self.claim(attempt_id, step_sha256=digest, step_bytes=len(step), job_id=job_id,
+                           _register=True)
+        if isinstance(order, AttemptRefusal):
+            return order
         work = asyncio.create_task(asyncio.to_thread(self._execute, order, step))
         try:
             return await asyncio.shield(work)
