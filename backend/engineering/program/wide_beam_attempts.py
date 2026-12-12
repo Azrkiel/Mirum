@@ -27,6 +27,8 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+from contextlib import contextmanager
+from contextvars import copy_context
 import hashlib
 import json
 import math
@@ -794,9 +796,34 @@ class WideBeamAttempts:
 
     # -------------------------------------------------------------- worker handoff
 
+    @contextmanager
+    def _claim_transaction(self, attempt_id, register):
+        # Acquire store first. Keep registration private until commit or rollback;
+        # a concurrent retry cannot register before rollback cleanup finishes.
+        locked = added = False
+        try:
+            with self.store.transaction() as db:
+                def enroll():
+                    nonlocal locked, added
+                    if register:
+                        self._worker_lock.acquire()
+                        locked = True
+                        if attempt_id in self._workers:
+                            raise RuntimeError('worker already registered')
+                        self._workers.add(attempt_id)
+                        added = True
+                yield db, enroll
+        except BaseException:
+            if added:
+                self._workers.discard(attempt_id)
+            raise
+        finally:
+            if locked:
+                self._worker_lock.release()
+
     def claim(self, attempt_id, *, step_sha256, step_bytes, job_id=None, _register=False):
         """Seal the delivered STEP identity and lease the attempt to exactly one worker."""
-        with self.store.transaction() as db:
+        with self._claim_transaction(attempt_id, _register) as (db, enroll):
             got = self._get(db, attempt_id)
             if got is None:
                 return AttemptRefusal('unknown_attempt')
@@ -819,9 +846,7 @@ class WideBeamAttempts:
                           {'job_id': rev.job_id, 'step_sha256': step_sha256, 'step_bytes': int(step_bytes)})
             # Always acquire store before worker lock. Register before the transaction
             # becomes visible so cancellation cannot miss the worker.
-            if _register:
-                with self._worker_lock:
-                    self._workers.add(attempt_id)
+            enroll()
         return WorkOrder(attempt_id=new.attempt_id, lease=new.lease, program_id=new.program_id,
                          revision_id=new.revision_id, expected_parent=new.expected_parent,
                          case_sha256=new.case_sha256, selected_mm=new.selected_mm, step_sha256=new.step_sha256,
@@ -897,7 +922,18 @@ class WideBeamAttempts:
                            _register=True)
         if isinstance(order, AttemptRefusal):
             return order
-        work = asyncio.create_task(asyncio.to_thread(self._execute, order, step))
+        try:
+            # Submit synchronously: once accepted, cleanup belongs to _execute.
+            work = asyncio.get_running_loop().run_in_executor(None, copy_context().run, self._execute, order, step)
+        except BaseException:
+            try:
+                with self.store.transaction() as db:
+                    got = self._get(db, attempt_id)
+                    if got and got[0].lease == order.lease and got[0].state == 'dispatched':
+                        self._finalize(db, got[0], 'interrupted', 'interrupted_dispatched')
+            finally:
+                self._release_worker(attempt_id)
+            raise
         try:
             return await asyncio.shield(work)
         except asyncio.CancelledError:
@@ -906,7 +942,12 @@ class WideBeamAttempts:
                 if got is not None and got[0].state in ('dispatched', 'graded') and not got[1]:
                     self._finalize(db, got[0], 'interrupted', 'interrupted_' + got[0].state)
             self.reap(order.revision_id)
-            await work
+            while not work.done():
+                try:
+                    await asyncio.shield(work)
+                except asyncio.CancelledError:
+                    continue
+            work.result()
             raise
 
     def _execute(self, order: WorkOrder, step: bytes):
@@ -1230,10 +1271,12 @@ class DirectoryArchive:
                                    'files': entries}).encode()
             if copied + len(manifest) > self.attempt_limit or used + copied + len(manifest) > self.max_bytes:
                 raise ValueError('archive_capacity')
-            with (target / _MANIFEST).open('xb') as out:
+            temporary = target / ('.manifest-' + uuid.uuid4().hex)
+            with temporary.open('xb') as out:
                 out.write(manifest)
                 out.flush()
                 os.fsync(out.fileno())
+            os.replace(temporary, target / _MANIFEST)
         except BaseException:
             shutil.rmtree(target, ignore_errors=True)
             raise
