@@ -188,6 +188,20 @@ def test_unsupported_selection_unit_is_refused():
 
 # --- stale, foreign and tampered evidence ------------------------------------------------------------------
 
+def test_current_schema_is_bound_to_solver_and_cannot_downgrade():
+    current = 'cf3a0dcf5f15e32f9b1e155c68ba41f8e1f76b2f8680e90582e7b1e399ea1806'
+    rec = attempt(CAND, 8, PASS_8, 'pass', case_sha=current)
+    def status():
+        return wb.build_view(history(), rec, revision_id=CAND, reviewed_case_sha256=current).candidate.kind
+    assert status() == 'binding_mismatch'
+    rec['receipt']['schema'] = 'mirum-cad-wide-beam-score/2'
+    assert status() == 'binding_mismatch'
+    rec['receipt']['binding']['solver_version'] = 'mirum-wide-beam-fea-solver/2-signed-affine-mapping-nonuniform-readout'
+    assert status() == 'pass'
+    rec['receipt']['binding']['solver_version'] = 'wrong'
+    assert status() == 'binding_mismatch'
+
+
 def test_historical_receipt_cannot_be_reused_for_a_new_candidate():
     rec = attempt(CAND, 6.56162, BORDER, 'inconclusive', step=step_of('fresh-export'))
     rec['receipt']['binding']['step_sha256'] = BORDERLINE_STEP
