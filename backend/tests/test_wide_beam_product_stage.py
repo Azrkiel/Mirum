@@ -6,6 +6,24 @@ from tests.test_program_interface_parity import V1, http_headers, parity_app
 SOURCE=Path(__file__).parents[1]/'engineering/fixtures/wide_beam/beam.mir'
 
 
+def test_disable_study_preserves_staged_history_without_allowing_new_admission(tmp_path, monkeypatch):
+    headers = http_headers(CLIENT)
+    monkeypatch.setenv('MIRUM_WIDE_BEAM_STUDY', '1')
+    with parity_app(tmp_path, monkeypatch, 'native', strict=True) as w:
+        pid = w.c.post(f'{V1}/programs', headers=headers).json()['program_id']
+        staged = stage(w, pid, SOURCE.read_bytes())
+        assert staged.status_code == 201, staged.text
+        history = f'{V1}/programs/{pid}/history'
+        before = w.c.get(history, headers=headers).json()
+        assert staged.json()['revision']['revision_id'] in str(before)
+    monkeypatch.setenv('MIRUM_WIDE_BEAM_STUDY', '0')
+    with parity_app(tmp_path, monkeypatch, 'native', strict=True) as w:
+        assert w.c.get(history, headers=headers).json() == before
+        refused = stage(w, pid, SOURCE.read_bytes())
+        assert refused.status_code in (400, 403, 409, 422), refused.text
+        assert w.c.get(history, headers=headers).json() == before
+
+
 def test_wide_beam_stage_is_reviewable_without_dispatch(tmp_path,monkeypatch):
     monkeypatch.setenv('MIRUM_WIDE_BEAM_STUDY','1')
     with parity_app(tmp_path,monkeypatch,'native',strict=True) as w:
