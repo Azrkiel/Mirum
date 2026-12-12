@@ -703,7 +703,11 @@ async def _attempt(ctx, state, directory: Path, case, case_digest, reviewed, sel
         grader_depth = receipt['geometry']['dimensions_mm'][2]
     except (KeyError, IndexError, TypeError):
         raise _Stop('evidence_invalid', 'receipt_geometry_absent') from None
-    if not _number(grader_depth) or not dimension_agreement(thickness, grader_depth)['agrees']:
+    if not _number(grader_depth):
+        raise _Stop('evidence_invalid', 'receipt_geometry_invalid')
+    if not dimension_agreement(thickness, grader_depth)['agrees']:
+        # Preserve the earlier inspection separately from the depth that caused refusal.
+        state['measured_thickness_mm'] = grader_depth
         raise _Stop('delivery_mismatch', 'graded_thickness_differs_from_selection')
 
     audit = await _audit(ctx, sealed, digest, score_dir, receipt)

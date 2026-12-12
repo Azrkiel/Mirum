@@ -519,6 +519,16 @@ def test_stub_tampered_artifacts_withhold_a_pass(stub, workspace):
 
 
 @linux_only
+def test_stub_postscore_mismatch_exposes_both_depths(stub, workspace):
+    stages = stub(measured_mm=7.25)
+    outcome = _grade(workspace, selected_thickness=7.25, step=b'STEP 8')
+    assert outcome.outcome == 'delivery_mismatch' and outcome.receipt_sha256
+    assert outcome.dimension_check['measured_mm'] == 7.25
+    assert outcome.measured_thickness_mm == 8
+    assert not outcome.publishable and 'verify' not in stages()
+
+
+@linux_only
 def test_stub_receipt_for_other_bytes_is_refused(stub, workspace):
     stages = stub(receipt_step_sha256='f' * 64)
     outcome = _grade(workspace, selected_thickness=8)

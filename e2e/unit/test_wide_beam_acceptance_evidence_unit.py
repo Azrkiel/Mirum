@@ -118,6 +118,19 @@ def run_validate(monkeypatch, archive, attempt, published_sha=DELIVERED_SHA):
     return check
 
 
+def test_postscore_refusal_binds_receipt_without_claiming_its_verdict():
+    record = receipt(thickness=8.0)
+    item = attempt_from(record, None)
+    grade = dataclasses.replace(item.grade, status='delivery_mismatch', measurement=None,
+                                reason='graded_thickness_differs_from_selection')
+    item = dataclasses.replace(item, grade=grade, state='withheld', audit=None,
+                               reason='wide_beam_delivery_mismatch')
+    assert not wba.receipt_mismatches(item, record, None)
+    assert wba.receipt_mismatches(dataclasses.replace(item, state='published'), record, DELIVERED_SHA)
+    assert wba.receipt_mismatches(dataclasses.replace(item, selected_mm=8.0), record, None)
+    assert wba.receipt_mismatches(dataclasses.replace(item, step_sha256=OTHER_SHA), record, None)
+
+
 def test_consistent_archive_and_attempt_pass(tmp_path, monkeypatch):
     """Control: an untouched record whose archived receipt and published STEP agree stays green."""
     record = receipt()
