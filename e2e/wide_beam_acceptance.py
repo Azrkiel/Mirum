@@ -348,6 +348,9 @@ def receipt_mismatches(attempt, document, published_sha):
     archived = grade_from_receipt(document)
     binding = document.get('binding') if isinstance(document.get('binding'), dict) else {}
     step = binding.get('step_sha256')
+    case = binding.get('case_sha256')
+    if case is None or attempt.case_sha256 != case:
+        problems.append('attempt_case_sha256')
     grade = attempt.grade
     if grade is None:
         problems.append('attempt_grade_missing')
@@ -406,6 +409,9 @@ def validate_archives(app, prepared, check):
         published = []
         for attempt in attempts.attempts_for(rid):
             aid = attempt.attempt_id
+            is_published = attempt.state == 'published'
+            if is_published:
+                published.append(aid)
             if attempt.archive is None:
                 results[aid] = 'no_archive_recorded'
                 check(f'archive.{aid}', False, 'no_archive_recorded')
@@ -416,7 +422,7 @@ def validate_archives(app, prepared, check):
                 continue
             document, problem = archived_receipt(attempts.archive, attempt.archive)
             if document is None:
-                if problem == 'receipt_not_archived' and (attempt.grade is None or (
+                if not is_published and problem == 'receipt_not_archived' and (attempt.grade is None or (
                         attempt.grade.receipt_sha256 is None and attempt.grade.status not in VERDICTS)):
                     # A sealed attempt that never produced a receipt claims no verdict: nothing to bind.
                     results[aid] = 'valid_no_receipt'
@@ -424,9 +430,6 @@ def validate_archives(app, prepared, check):
                 results[aid] = problem
                 check(f'archive.{aid}.receipt_bound', False, problem)
                 continue
-            is_published = attempt.state == 'published'
-            if is_published:
-                published.append(aid)
             mismatches = receipt_mismatches(attempt, document, step_sha if is_published else None)
             if is_published and copied != step_sha:
                 mismatches.append('published_step_copy')
