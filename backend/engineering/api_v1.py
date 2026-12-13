@@ -432,10 +432,10 @@ def attach_v1_routes(app,limiter):
         value=runtime(request)
         client=client_key(request)
         # The revision admission key space is internal: a public key there could pre-empt a native revision's job.
+        if body.idempotency_key.startswith(RESERVED_KEY_PREFIX): raise ValueError('Reserved idempotency key prefix')
         public_brief = await asyncio.to_thread(value.briefs.read_brief, body.brief_id)
         if public_brief.content.capability.id == 'wide_beam':
             raise HTTPException(409, 'Use the reviewed program revision route')
-        if body.idempotency_key.startswith(RESERVED_KEY_PREFIX): raise ValueError('Reserved idempotency key prefix')
         # Admission (cleanup, quota, slot claim, insert) is blocking: run it in a worker thread,
         # then create the asyncio task on the loop. If this request is cancelled in between, the
         # already-admitted job is still started on the loop rather than leaking its slot.
