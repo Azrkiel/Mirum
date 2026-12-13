@@ -131,6 +131,22 @@ def test_postscore_refusal_binds_receipt_without_claiming_its_verdict():
     assert wba.receipt_mismatches(dataclasses.replace(item, step_sha256=OTHER_SHA), record, None)
 
 
+def test_changed_attempt_case_is_refused():
+    record = receipt()
+    changed = dataclasses.replace(attempt_from(record, None), case_sha256=OTHER_SHA)
+    assert 'attempt_case_sha256' in wba.receipt_mismatches(changed, record, DELIVERED_SHA)
+
+
+def test_publication_without_receipt_is_counted_and_refused(tmp_path, monkeypatch):
+    archive, identity = seal(tmp_path, receipt())
+    item = dataclasses.replace(attempt_from(receipt(), identity), grade=None, audit=None)
+    monkeypatch.setattr(wba, 'archived_receipt', lambda *_: (None, 'receipt_not_archived'))
+    check = run_validate(monkeypatch, archive, item, published_sha=None)
+    failures = {row['check']: row['detail'] for row in check.rows if not row['passed']}
+    assert failures[f'archive.{RID}.no_published_attempt'] == [ATTEMPT]
+    assert failures[f'archive.{ATTEMPT}.receipt_bound'] == 'receipt_not_archived'
+
+
 def test_consistent_archive_and_attempt_pass(tmp_path, monkeypatch):
     """Control: an untouched record whose archived receipt and published STEP agree stays green."""
     record = receipt()
