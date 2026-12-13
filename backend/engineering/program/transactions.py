@@ -37,7 +37,7 @@ from .planning import (
     adapter_for_program,
     PlanRefusal, ProgramReview, authorize_run, lock_program, open_review, plan_program,
 )
-from .hashing import execution_lock_v0_2_sha256, semantic_sha256
+from .hashing import execution_lock_v0_2_sha256, semantic_sha256, source_sha256
 from .ir import load_execution_lock_json, load_program_json
 from .revision_store import RevisionStore, published_revision, revision_view
 from .revisions import (
@@ -347,7 +347,10 @@ class RevisionService:
             pass  # an unknown brief id is reported by authorize_run as not_finalized
         try:
             compiled = await asyncio.to_thread(compile_source, payload.source, source_id=payload.source_id)
-        except MelError:
+        except MelError as exc:
+            # A deadline is not evidence of tampering. Never admit on an incomplete compile.
+            if exc.diagnostic.code == 'MEL-S018' and source_sha256(payload.source) == rev.source_sha256:
+                return PlanRefusal('unavailable', ('deadline_exceeded',))
             return RevisionRefusal(('record_altered',))
         if compiled.source_sha256 != rev.source_sha256 or compiled.semantic_sha256 != rev.semantic_sha256:
             return RevisionRefusal(('record_altered',))
