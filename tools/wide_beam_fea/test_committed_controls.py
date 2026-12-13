@@ -20,13 +20,33 @@ CONTROLS = (
 )
 
 
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f'duplicate key: {key}')
+        result[key] = value
+    return result
+
+
 class CommittedControlTests(unittest.TestCase):
     def test_archived_geometry_receipts_and_decisions(self):
-        manifest = json.loads((ARCHIVE / "verification.json").read_text())
+        # External trust anchor: git show 2d64f4d3338f44287b6e5b9c3e68f06c589fadfa:
+        # docs/cad-evaluations/wide-beam-cli-evidence/verification.json | sha256sum
+        raw = (ARCHIVE / "verification.json").read_bytes()
+        self.assertEqual(sha256(raw).hexdigest(),
+                         '7725a72692c1dfa7d8b98d4e6f51382965bc8a1179a25705bba5d9af05e00208',
+                         'historical manifest identity')
+        manifest = json.loads(raw)
+        self.assertCountEqual(manifest['samples'], [name for name, *_ in CONTROLS])
         for name, step, depth, expected in CONTROLS:
             with self.subTest(control=name):
-                receipt = json.loads((ARCHIVE / f"{name}.json").read_text())
+                receipt = json.loads((ARCHIVE / f"{name}.json").read_bytes(), object_pairs_hook=unique_object)
                 sample = manifest["samples"][name]
+                self.assertEqual(receipt['schema'], 'mirum-cad-wide-beam-score/1', 'historical schema')
+                self.assertEqual(receipt['binding']['case_id'], 'wide-cantilever-50n', 'case designation')
+                self.assertEqual(receipt['binding']['case_sha256'], manifest['case_sha256'], 'case identity')
+                self.assertEqual(receipt['measurement'], sample['measurement'], 'measurement disagreement')
                 digest = receipt.pop("receipt_sha256")
                 canonical = json.dumps(receipt, sort_keys=True, separators=(",", ":"), allow_nan=False)
                 self.assertEqual(sha256(canonical.encode()).hexdigest(), digest)

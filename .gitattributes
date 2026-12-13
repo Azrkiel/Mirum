@@ -2,6 +2,7 @@
 analysis/tests/mock_avl text eol=lf
 analysis/tests/mock_xfoil text eol=lf
 *.sh text eol=lf
+docs/cad-evaluations/wide-beam-cli-evidence/verification.json -text
 
 # Unified diff context lines intentionally retain their leading space.
 output/cem-glider/*.patch -whitespace
