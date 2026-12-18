@@ -1,0 +1,9 @@
+# Quick checks (CI's lint job and the pre-commit hook) use these rules.
+# They catch only mistakes that break code when it runs: syntax errors, names that
+# are never defined, and comparisons or statements that can't be right. The wider
+# pyflakes set (`F`) still reports about 530 existing problems, mostly unused or
+# re-imported names; turn rules on here as that backlog is cleaned up.
+target-version = "py310"
+
+[lint]
+select = ["E9", "F63", "F7", "F82"]

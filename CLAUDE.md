@@ -49,9 +49,25 @@ If you touch `backend/compiler.py`, `backend/main.py` endpoints, `backend/schema
 - Sandbox invariants you must NOT regress: `_ALLOWED_MODULES = {"cadquery", "cq", "math", "cad_utils", "cad_aero"}`, `_BANNED_BUILTINS` (eval/exec/open/getattr/etc.), 1.5GB `RLIMIT_AS`, 30s default timeout (`CADQUERY_TIMEOUT_S`, clamped to 5-60s), no `GEMINI_API_KEY_HEAVY` in subprocess `env`.
 - Path-safety reference pattern: `backend/main.py:870-873` (resolve + startswith `_WORK_DIR`).
 
+## Testing (every change)
+
+Tests are part of the change, not a later pass. `AGENTS.md` points Codex sessions here.
+
+- **A change that alters behaviour ships its tests in the same PR.** Docs-only changes need none.
+- **Bug fix:** write the regression test first and run it on the old code to see it fail (say so in the PR body), then fix. If a Hypothesis test found the bug, pin the failing input with `@example(...)`.
+- **Geometry and numeric code** (`cad_utils`, `cad_aero`, CEM, regen, units, kernel adapters): one or two exact example tests plus a Hypothesis property test of what must always hold (closed-form volume, Euler count, validity, determinism, rigid-motion invariance, round trips). See `backend/tests/test_property_*.py`. Set each property's CI budget with `examples(n)` from `backend/tests/hypothesis_profiles.py` (about 25 when every example builds CAD, 200 for pure logic) and leave seeds, deadlines and the database to the shared profiles (`HYPOTHESIS_PROFILE=ci` by default, `dev` to explore locally).
+- **Pure logic** (spec validation, proposers, routing, hashing): unit tests for the stated cases, plus a property test where a rule is obvious (totality, round trip, order independence).
+- **API endpoints and schemas:** an offline API test with fixtures (see `test_engineering_api_*.py`), plus the security review in `.claude/rules/worktree-merge-gate.md`.
+- **Agent prompts and pipeline behaviour:** the eval-harness regression slice, run by hand with a live key. The offline gate can't judge LLM output.
+- **Native kernel:** `cargo test` and the seeded fuzz in `Azrkiel/mirum-kernel`; update `test_property_native_kernel.py` in the pin-bump PR when the CLI contract changes.
+- **Never get green by weakening.** A new skip, a looser tolerance or a changed expected value goes under "Behaviour changes" in the PR body. A known bug you aren't fixing is `pytest.mark.xfail(strict=True, reason=...)`, never a skip.
+- **Before pushing:** run the test files you touched (`python -m pytest -q <files>`) and `pre-commit run --all-files` if `.pre-commit-config.yaml` exists. CAD tests need the gate image (`Dockerfile.verify`); CI runs them.
+- **Done means green on the head commit:** don't call a change done, or mark a PR ready, until every CI check passes on its latest commit.
+- **PR body:** fill the Tests section of `.github/pull_request_template.md`: what was added, which rule each property checks, and where it ran (locally, quick checks, CAD gate).
+
 ## Workflow defaults
 
-- **TDD when adding features** (per superpowers). Eval harness in `backend/eval_harness/` is the regression net for pipeline behaviour.
+- **TDD when adding features** (per superpowers), with the tests the Testing section below asks for. Eval harness in `backend/eval_harness/` is the regression net for pipeline behaviour.
 - **Verification before completion**: run the actual change end-to-end (`docker compose up`, hit the endpoint, eyeball the GLB) before claiming done. Type checks alone aren't sufficient for pipeline changes.
 - **Plan-first for non-trivial work**: use `superpowers:writing-plans` or enter plan mode. The `output/mirum-implementation-todo.md` already breaks the roadmap into Tier 1/2/3 — pick from there when "what's next" is unclear.
 - **Commits**: only when explicitly asked. Don't `--no-verify`. Don't commit `.env` or anything in `output/wiki-*` without confirmation.

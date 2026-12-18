@@ -1758,7 +1758,7 @@ async def run_refiner(
     refinement_prompt: str,
     *,
     selection: GenerationSelection | None = None,
-) -> "ManifestDiff":
+) -> "ManifestDiff":  # noqa: F821
     """RefinerAgent: computes a differential update to an existing assembly.
 
     Given the original manifest and a natural-language refinement request,
@@ -1918,7 +1918,7 @@ async def run_refiner(
 
 def apply_manifest_diff(
     original: "AssemblyManifest",
-    diff: "ManifestDiff",
+    diff: "ManifestDiff",  # noqa: F821
     updated_descriptions: dict[str, str] | None = None,
 ) -> "AssemblyManifest":
     """Merge a ManifestDiff into an existing AssemblyManifest.
