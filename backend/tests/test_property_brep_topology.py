@@ -27,14 +27,14 @@ Invariants (see the PR description for why each should hold):
 from __future__ import annotations
 
 import math
-import os
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
 import cadquery as cq
 import pytest
-from hypothesis import HealthCheck, assume, given, note, settings
+from hypothesis import assume, given, note, settings
+from tests.hypothesis_profiles import examples
 from hypothesis import strategies as st
 from OCP.BRep import BRep_Tool
 from OCP.BRepGProp import BRepGProp
@@ -50,12 +50,10 @@ from OCP.TopTools import TopTools_IndexedMapOfShape
 import cad_utils
 from verification import geometry
 
-# database=None: the offline gate's working directory is read-only.
-# derandomize=True: the gate must be reproducible. Set
-# MIRUM_HYPOTHESIS_EXAMPLES higher locally to explore more inputs.
-_EXAMPLES = int(os.environ.get("MIRUM_HYPOTHESIS_EXAMPLES", "25"))
-PROPERTY = settings(max_examples=_EXAMPLES, deadline=None, database=None, derandomize=True,
-                    suppress_health_check=[HealthCheck.too_slow, HealthCheck.filter_too_much])
+# Seed, database and deadline come from the profile (tests/hypothesis_profiles.py);
+# HYPOTHESIS_PROFILE=dev explores more inputs locally.
+_EXAMPLES = examples(25)
+PROPERTY = settings(max_examples=_EXAMPLES)
 
 REL = 1e-6
 

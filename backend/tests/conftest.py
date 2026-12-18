@@ -1,5 +1,13 @@
-"""Shared fixtures for the CEM native-tool tests."""
+"""Shared fixtures for the CEM native-tool tests, and the Hypothesis profiles for property tests."""
 import pytest
+
+try:
+    from tests import hypothesis_profiles
+except ModuleNotFoundError as exc:  # suites that install no Hypothesis (the schema-tests job)
+    if exc.name != 'hypothesis':
+        raise
+else:
+    hypothesis_profiles.load()
 
 ELF_MAGIC = b'\x7fELF'
 
