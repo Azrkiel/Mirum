@@ -385,10 +385,8 @@ def test_bearing_housing_is_a_closed_cup():
 # Known bugs, kept as minimal failing examples
 # ---------------------------------------------------------------------------
 
-@pytest.mark.xfail(strict=True, reason=(
-    "make_shaft cuts the keyway twice as deep as keyway_depth: the slot rectangle is "
-    "centred at y = R - depth with height 2*depth, so its floor is at R - 2*depth."))
 def test_shaft_keyway_depth_matches_request():
+    """Regression: the keyway used to be cut twice as deep as keyway_depth."""
     d, length, width, depth = 20.0, 50.0, 6.0, 3.0
     shaft = single_solid(cad_utils.make_shaft(d, length, keyway_width=width, keyway_depth=depth,
                                               chamfer_end=0))
@@ -398,12 +396,11 @@ def test_shaft_keyway_depth_matches_request():
 
 @PROPERTY
 @given(r=dim(3, 40), width_frac=dim(0.1, 0.8), depth_frac=dim(0.0, 1.0), length=dim(1, 80))
-@pytest.mark.xfail(strict=True, reason="same keyway depth bug, found by the volume property")
 def test_shaft_keyway_volume(r, width_frac, depth_frac, length):
     a = r * width_frac
     d_min = r - math.sqrt(r * r - a * a) + 0.05 * r
-    assume(d_min < 0.45 * r)
-    depth = d_min + depth_frac * (0.45 * r - d_min)
+    assume(d_min < 0.9 * r)
+    depth = d_min + depth_frac * (0.9 * r - d_min)
     # Removed cross-section: circle cap above the floor y = r - depth over |x| <= a.
     removed = a * math.sqrt(r * r - a * a) + r * r * math.asin(a / r) - 2 * a * (r - depth)
     shaft = single_solid(cad_utils.make_shaft(2 * r, length, keyway_width=2 * a, keyway_depth=depth,
@@ -412,15 +409,32 @@ def test_shaft_keyway_volume(r, width_frac, depth_frac, length):
     assert shaft.Volume() == approx((math.pi * r * r - removed) * length)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "make_bearing_housing ignores bearing_width: the docstring says the bore depth "
-    "matches it, but the bore always runs housing_length - lip_thickness deep."))
-def test_bearing_housing_bore_depth_matches_bearing_width():
-    bearing_od, bearing_width, housing_od, housing_length = 22.0, 7.0, 30.0, 20.0
-    solid = single_solid(cad_utils.make_bearing_housing(bearing_od, bearing_width, housing_od,
-                                                        housing_length, lip_thickness=2.0))
-    expected = math.pi / 4 * (housing_od ** 2 * housing_length - bearing_od ** 2 * bearing_width)
+def test_shaft_rejects_keyway_deeper_than_the_shaft():
+    with pytest.raises(ValueError, match="keyway_depth"):
+        cad_utils.make_shaft(10.0, 20.0, keyway_width=3.0, keyway_depth=10.0)
+
+
+@PROPERTY
+@given(bore=dim(5, 120), wall_frac=dim(0.05, 0.6), width=dim(2, 60), lip=dim(0.5, 10),
+       spare_frac=dim(0.0, 1.0))
+def test_bearing_housing_bore_depth_matches_bearing_width(bore, wall_frac, width, lip, spare_frac):
+    """Regression: the bore used to ignore bearing_width and always run
+    housing_length - lip_thickness deep. The bore is bearing_width deep from the open
+    end, so the cup's volume is the cylinder minus that bore, whatever the lip."""
+    housing_od = bore * (1 + wall_frac)
+    housing_length = width + lip + spare_frac * width
+    solid = single_solid(cad_utils.make_bearing_housing(bore, width, housing_od, housing_length,
+                                                        lip_thickness=lip))
+    assert_closed_manifold(solid, genus=0)
+    expected = math.pi / 4 * (housing_od ** 2 * housing_length - bore ** 2 * width)
     assert solid.Volume() == approx(expected)
+    bb = solid.BoundingBox()
+    assert bb.zmin == pytest.approx(0, abs=1e-6) and bb.zmax == pytest.approx(housing_length)
+
+
+def test_bearing_housing_rejects_a_bearing_that_does_not_fit_above_the_lip():
+    with pytest.raises(ValueError, match="bearing_width"):
+        cad_utils.make_bearing_housing(22.0, 19.0, 30.0, 20.0, lip_thickness=2.0)
 
 
 @pytest.mark.xfail(strict=True, reason=(
