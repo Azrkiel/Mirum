@@ -14,10 +14,15 @@ Stdlib only. Subcommands:
       Fail unless every shard exited 0 and the union of executed IDs equals the
       collected set exactly (nothing lost, nothing duplicated, nothing extra).
       Print the skipped test IDs and reasons from the shard reports.
+  hints REPORT.json...
+      Print a HINTS dict (seconds per test file, from "file_seconds" in the shard
+      reports) to paste below, so the next runs balance by measured time.
 
 Sharding is by whole file (so module/class fixtures stay together): files are
-sorted by weight (HINTS, else collected test count) and greedily placed on the
-lightest shard (LPT). The result depends only on the collected set.
+sorted by weight and greedily placed on the lightest shard (LPT). A file's weight
+is its HINTS entry in seconds; a file with no entry is weighted by its collected
+test count times the seconds per test of the hinted files (so a new file still
+lands sensibly). The result depends only on the collected set and HINTS.
 """
 import argparse
 import json
@@ -30,8 +35,8 @@ from pathlib import Path
 BASE_ARGS = ["-q", "-p", "no:cacheprovider", "--tb=short",
              "--ignore-glob=backend/tests/test_regen_*.py"]
 
-# Optional per-file weights (seconds-ish) measured from CI junit output.
-# Files not listed fall back to their collected test count.
+# Per-file weights in seconds, measured in CI with `ci_shard.py hints` from the shard
+# reports. Refresh when shards drift apart; stale or missing entries only cost balance.
 HINTS: dict = {}
 
 _ID_RE = re.compile(r"^\S+\.py::.+$")
@@ -51,7 +56,11 @@ def assign(ids, total, hints=None):
     by_file = {}
     for i in ids:
         by_file.setdefault(file_of(i), []).append(i)
-    weights = {f: float(hints.get(f, len(v))) for f, v in by_file.items()}
+    hinted = [f for f in by_file if f in hints]
+    hinted_tests = sum(len(by_file[f]) for f in hinted)
+    rate = (sum(float(hints[f]) for f in hinted) / hinted_tests) if hinted_tests else 1.0
+    rate = rate if rate > 0 else 1.0
+    weights = {f: float(hints[f]) if f in hints else len(v) * rate for f, v in by_file.items()}
     shards = [[] for _ in range(total)]
     loads = [0.0] * total
     for f in sorted(by_file, key=lambda f: (-weights[f], f)):
@@ -92,6 +101,22 @@ def check(all_ids, runs):
     return problems
 
 
+def hints_from(runs):
+    """Merge "file_seconds" from shard reports into a HINTS dict (seconds, 1 decimal, at least 0.1)."""
+    out = {}
+    for r in runs:
+        for f, t in ((r or {}).get("file_seconds") or {}).items():
+            out[f] = out.get(f, 0.0) + float(t)
+    return {f: max(0.1, round(t, 1)) for f, t in sorted(out.items())}
+
+
+def format_hints(hints):
+    lines = ["HINTS: dict = {"]
+    lines += [f"    {f!r}: {t}," for f, t in hints.items()]
+    lines.append("}")
+    return "\n".join(lines)
+
+
 def _collect():
     p = subprocess.run([sys.executable, "-m", "pytest", *BASE_ARGS, "--collect-only"],
                        capture_output=True, text=True)
@@ -106,8 +131,11 @@ class _Recorder:
     def __init__(self) -> None:
         self.outcomes = {}
         self.skipped: dict[str, str] = {}
+        self.file_seconds: dict[str, float] = {}
 
     def pytest_runtest_logreport(self, report) -> None:
+        f = file_of(report.nodeid)
+        self.file_seconds[f] = self.file_seconds.get(f, 0.0) + float(getattr(report, "duration", 0.0) or 0.0)
         if report.outcome == "skipped":
             longrepr = report.longrepr
             if isinstance(longrepr, tuple) and len(longrepr) == 3 and isinstance(longrepr[2], str):
@@ -144,7 +172,9 @@ def _run(shard, total, out):
     Path(out).mkdir(parents=True, exist_ok=True)
     (Path(out) / f"shard-{shard}.json").write_text(
         json.dumps({"shard": shard, "exit_code": code, "ids": sorted(rec.outcomes),
-                    "counts": counts, "skipped": skipped}), encoding="utf-8")
+                    "counts": counts, "skipped": skipped,
+                    "file_seconds": {f: round(t, 2) for f, t in sorted(rec.file_seconds.items())}}),
+        encoding="utf-8")
     return code
 
 
@@ -160,6 +190,8 @@ def main(argv=None):
     k = sub.add_parser("check")
     k.add_argument("--all", required=True)
     k.add_argument("reports", nargs="+")
+    h = sub.add_parser("hints")
+    h.add_argument("reports", nargs="+")
     a = ap.parse_args(argv)
 
     if a.cmd == "collect":
@@ -167,6 +199,9 @@ def main(argv=None):
         return 0
     if a.cmd == "run":
         return _run(a.shard, a.total, a.out)
+    if a.cmd == "hints":
+        print(format_hints(hints_from(json.loads(Path(p).read_text(encoding="utf-8")) for p in a.reports)))
+        return 0
     all_ids = [ln for ln in Path(a.all).read_text(encoding="utf-8").splitlines() if ln]
     runs = []
     for p in a.reports:
