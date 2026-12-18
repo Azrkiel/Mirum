@@ -1,0 +1,60 @@
+name: Property tests, nightly search
+
+# Runs every backend/tests/test_property_*.py file with HYPOTHESIS_PROFILE=nightly: random
+# inputs and 10x the examples the fixed-seed PR runs use, to find failures those runs never
+# try. Same offline sandbox as the CI gate. A failure prints a @reproduce_failure line: paste
+# it above the test to replay it, then pin the input with @example and fix it in a normal PR.
+on:
+  schedule:
+    - cron: "17 9 * * *"  # every day at 09:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: property-nightly
+  cancel-in-progress: false
+
+jobs:
+  files:
+    name: Find the property test files
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      files: ${{ steps.list.outputs.files }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: List backend/tests/test_property_*.py
+        id: list
+        run: |
+          files=$(python3 -c 'import glob, json; print(json.dumps(sorted(glob.glob("backend/tests/test_property_*.py"))))')
+          echo "$files"
+          echo "files=$files" >> "$GITHUB_OUTPUT"
+
+  search:
+    name: Nightly search, ${{ matrix.file }}
+    needs: files
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        file: ${{ fromJSON(needs.files.outputs.files) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the native verification image
+        run: docker build -f Dockerfile.verify -t mirum-integration-verify .
+      - name: Search with random inputs (offline, real CAD, no provider network)
+        env:
+          FILE: ${{ matrix.file }}
+        run: |
+          docker run --rm --network none --read-only --init \
+            --cap-drop ALL --security-opt no-new-privileges \
+            --memory 4g --cpus 2 --tmpfs /tmp:rw,exec,size=1g,mode=1777 \
+            -e MIRUM_NATIVE_GATE_IMAGE=1 -e MIRUM_NATIVE_REQUIRE_BINARY=1 -e MIRUM_NATIVE_KERNEL=1 \
+            -e MIRUM_NATIVE_BIN=/opt/mirum-native/bin/mirum-native -e GEMINI_API_KEY_HEAVY=offline-fixture-never-sent \
+            -e GEMINI_API_KEY= -e GOOGLE_API_KEY= \
+            -e HYPOTHESIS_PROFILE=nightly \
+            mirum-integration-verify \
+            python -m pytest -q -p no:cacheprovider --tb=short --hypothesis-show-statistics "$FILE"

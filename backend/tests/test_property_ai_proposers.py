@@ -14,9 +14,9 @@ from __future__ import annotations
 
 import asyncio
 import json
-import os
 
-from hypothesis import HealthCheck, given, settings, strategies as st
+from hypothesis import given, settings, strategies as st
+from tests.hypothesis_profiles import examples
 
 from engineering import grounding, proposal_contract as pc
 from engineering.capabilities import DRAGSTER, REGEN
@@ -25,9 +25,8 @@ from engineering.limits import AiCallBudget
 from engineering.proposer import ProviderReply, ProviderSettings
 from engineering.regen_proposer import FIELD_KINDS, AiProposer, RegenFields, _parse
 
-EXAMPLES = int(os.environ.get('MIRUM_HYPOTHESIS_EXAMPLES', '200'))
-PROPERTY = settings(max_examples=EXAMPLES, deadline=None, database=None, derandomize=True,
-                    suppress_health_check=[HealthCheck.too_slow])
+EXAMPLES = examples(200)
+PROPERTY = settings(max_examples=EXAMPLES)  # seed, deadline and database come from the profile
 STATES = {'proposed', 'clarification_required', 'unsupported', 'unavailable'}
 
 

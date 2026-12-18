@@ -26,19 +26,19 @@ import tempfile
 from pathlib import Path
 
 import pytest
-from hypothesis import HealthCheck, assume, given, settings, strategies as st
+from hypothesis import assume, given, settings, strategies as st
+from tests.hypothesis_profiles import examples
 
 from engineering.program.adapters.native_pin import BINARY_PATH
 from vendor.mirum_editable_plate import DIAMETER, LINEAR_TOL, MAX_LENGTH, Plate, PlateError
 
 GATE = os.environ.get('MIRUM_NATIVE_GATE_IMAGE') == '1' and os.environ.get('MIRUM_NATIVE_REQUIRE_BINARY') == '1'
 BIN = os.environ.get('MIRUM_NATIVE_BIN') or (BINARY_PATH if GATE else None)
-EXAMPLES = int(os.environ.get('MIRUM_HYPOTHESIS_EXAMPLES', '25'))
+EXAMPLES = examples(25)
 
 pytestmark = pytest.mark.skipif(os.name != 'posix', reason='the native kernel is a posix binary')
 
-PROPERTY = settings(max_examples=EXAMPLES, deadline=None, database=None, derandomize=True,
-                    suppress_health_check=[HealthCheck.too_slow])
+PROPERTY = settings(max_examples=EXAMPLES)  # seed, deadline and database come from the profile
 
 
 @pytest.fixture(scope='module')
