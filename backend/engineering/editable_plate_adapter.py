@@ -6,7 +6,7 @@ import json
 import os
 from pathlib import Path
 
-from vendor.mirum_editable_plate import AXIS_TOL, LINEAR_TOL, PART_ID, VOLUME_TOL
+from vendor.mirum_editable_plate import AXIS_TOL, LINEAR_TOL, PART_ID, VOLUME_RELATIVE_TOL, VOLUME_TOL
 
 from .capabilities import EDITABLE_PLATE
 from .contracts import ArtifactIdentity, CheckState, GeneratorCheckResult, Measurement, Outcome
@@ -35,6 +35,7 @@ def describe():
             ToleranceConvention(name='length', value=LINEAR_TOL, unit='mm', source=METHOD),
             ToleranceConvention(name='axis', value=AXIS_TOL, unit='relative', source=METHOD),
             ToleranceConvention(name='volume', value=VOLUME_TOL, unit='mm3', source=METHOD),
+            ToleranceConvention(name='volume_relative', value=VOLUME_RELATIVE_TOL, unit='relative', source=METHOD),
         ),
         capabilities=('editable_plate@1.0.0',),
         operations=tuple(f'capability.{op}@{PLATE_OPERATION_VERSION}' for op in ('build', 'inspect', 'export')))

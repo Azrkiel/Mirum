@@ -693,6 +693,8 @@ EDITABLE_PLATE = GeneratorDescriptor(
         _inline('length_mm', 1e-6, 'backend/vendor/mirum_editable_plate.py'),
         _inline('axis_component', 1e-8, 'backend/vendor/mirum_editable_plate.py'),
         _inline('volume_mm3', 1e-5, 'backend/vendor/mirum_editable_plate.py'),
+        _ref('volume_relative', 'vendor.mirum_editable_plate', 'VOLUME_RELATIVE_TOL', 1e-9,
+             'backend/vendor/mirum_editable_plate.py:VOLUME_RELATIVE_TOL'),
         _inline('diagnostics', 0, 'backend/engineering/editable_plate.py'),
     ),
     runtime_limits=(),
