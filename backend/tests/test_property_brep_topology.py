@@ -432,6 +432,24 @@ def test_bearing_housing_bore_depth_matches_bearing_width(bore, wall_frac, width
     assert bb.zmin == pytest.approx(0, abs=1e-6) and bb.zmax == pytest.approx(housing_length)
 
 
+def test_bearing_housing_accepts_an_exact_fit_despite_rounding():
+    """Regression: Hypothesis found width=2, lip=2.00001, housing_length=width+lip, where
+    housing_length - lip rounds to just under width and the exact fit was rejected."""
+    width, lip = 2.0, 2.00001
+    housing_length = width + lip
+    assert housing_length - lip < width  # the rounding this guards against
+    solid = single_solid(cad_utils.make_bearing_housing(5.0, width, 7.5, housing_length,
+                                                        lip_thickness=lip))
+    assert_closed_manifold(solid, genus=0)
+    bb = solid.BoundingBox()
+    assert bb.zmax == pytest.approx(housing_length)
+
+
+def test_bearing_housing_still_rejects_a_bearing_just_past_the_tolerance():
+    with pytest.raises(ValueError, match="bearing_width"):
+        cad_utils.make_bearing_housing(5.0, 2.0 + 1e-6, 7.5, 4.0, lip_thickness=2.0)
+
+
 def test_bearing_housing_rejects_a_bearing_that_does_not_fit_above_the_lip():
     with pytest.raises(ValueError, match="bearing_width"):
         cad_utils.make_bearing_housing(22.0, 19.0, 30.0, 20.0, lip_thickness=2.0)
