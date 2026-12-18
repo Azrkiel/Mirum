@@ -20,23 +20,21 @@ from __future__ import annotations
 
 import json
 import math
-import os
 from decimal import Decimal
 
 import pytest
-from hypothesis import HealthCheck, assume, given, settings
+from hypothesis import assume, given, settings
+from tests.hypothesis_profiles import examples
 from hypothesis import strategies as st
 
 from engineering.program.errors import ProgramError
 from engineering.program.hashing import canonical_json, source_sha256
 from engineering.program.units import CANONICAL_UNIT, UNITS, normalize
 
-# database=None: the offline gate runs with a read-only working directory.
-# derandomize=True: the gate must be reproducible; raise
-# MIRUM_HYPOTHESIS_EXAMPLES locally to explore more inputs.
-_EXAMPLES = int(os.environ.get("MIRUM_HYPOTHESIS_EXAMPLES", "200"))
-PROPERTY = settings(max_examples=_EXAMPLES, deadline=None, database=None, derandomize=True,
-                    suppress_health_check=[HealthCheck.too_slow])
+# Seed, database and deadline come from the profile (tests/hypothesis_profiles.py);
+# HYPOTHESIS_PROFILE=dev explores more inputs locally.
+_EXAMPLES = examples(200)
+PROPERTY = settings(max_examples=_EXAMPLES)
 
 LINEAR_UNITS = sorted(u for u in UNITS if u not in {"degC"})
 CANONICAL_UNITS = sorted(set(CANONICAL_UNIT.values()))
