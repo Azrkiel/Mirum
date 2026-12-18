@@ -274,11 +274,8 @@ jobs:
       - name: Shard timings (paste into HINTS in scripts/ci_shard.py when shards drift apart)
         if: needs.changes.outputs.code != 'false'
         run: |
-          {
-            echo '```python'
-            python3 scripts/ci_shard.py hints reports/shard-*.json
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          python3 scripts/ci_shard.py hints reports/shard-*.json | tee hints.txt
+          { echo '```python'; cat hints.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-python@v5
         if: needs.changes.outputs.code != 'false' && github.event_name == 'pull_request'
         with:
@@ -294,5 +291,6 @@ jobs:
           python -m coverage json --rcfile=scripts/coverage-ci.ini -o reports/coverage.json
           # HEAD is the merge commit the gate measured, so the diff's line numbers match.
           git diff -U0 --no-color "$BASE" HEAD -- '*.py' \
-            | python scripts/ci_diff_coverage.py reports/coverage.json >> "$GITHUB_STEP_SUMMARY"
-          echo "Whole gate: $(python -m coverage report --rcfile=scripts/coverage-ci.ini --format=total)% of measured lines ran" >> "$GITHUB_STEP_SUMMARY"
+            | python scripts/ci_diff_coverage.py reports/coverage.json | tee diff-coverage.md
+          echo "Whole gate: $(python -m coverage report --rcfile=scripts/coverage-ci.ini --format=total)% of measured lines ran" | tee -a diff-coverage.md
+          cat diff-coverage.md >> "$GITHUB_STEP_SUMMARY"
