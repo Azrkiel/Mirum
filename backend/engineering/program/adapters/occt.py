@@ -452,8 +452,8 @@ class MeasureOutcome:
     mesh_error is set when a GLB was supplied but was unparsable or out of budget; mesh is then an
     empty MeshSummary so the evaluator fails the preview closed (empty mesh), never silently skips it.
     """
-    table: 'FaceTable | None'
-    mesh: 'MeshSummary | None'
+    table: 'FaceTable | None'  # noqa: F821
+    mesh: 'MeshSummary | None'  # noqa: F821
     reason: str | None = None
     mesh_error: str | None = None
 
