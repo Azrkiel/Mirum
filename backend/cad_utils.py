@@ -891,11 +891,15 @@ def make_shaft(
             raise ValueError(
                 f"keyway_width ({keyway_width}) must be less than shaft diameter ({diameter})."
             )
-        # Position the keyway slot at the top of the shaft
-        slot_y_offset = diameter / 2.0 - keyway_depth
+        if keyway_depth >= diameter:
+            raise ValueError(
+                f"keyway_depth ({keyway_depth}) must be less than shaft diameter ({diameter})."
+            )
+        # Slot rectangle centred on the top of the shaft (y = R), 2*depth tall, so its
+        # floor sits keyway_depth below the outer surface.
         keyway = (
             cq.Workplane("XY")
-            .center(0, slot_y_offset)
+            .center(0, diameter / 2.0)
             .rect(keyway_width, keyway_depth * 2)
             .extrude(length)
         )
@@ -1051,20 +1055,30 @@ def make_bearing_housing(
     Args:
         bearing_OD: Outer diameter of the bearing outer race (mm).
             This becomes the bore diameter of the housing.
-        bearing_width: Width of the bearing (mm). The bore depth matches this.
+        bearing_width: Width of the bearing (mm). The bore depth matches this,
+            measured from the open end (z = housing_length).
         housing_OD: Outer diameter of the housing body (mm).
         housing_length: Total length of the housing (mm).
-        lip_thickness: Axial thickness of the retaining lip at the closed end (mm).
+        lip_thickness: Minimum axial thickness of the retaining lip at the closed
+            end (mm). The lip is housing_length - bearing_width thick.
 
     Returns:
         cq.Workplane containing the bearing housing solid.
 
     Raises:
-        ValueError: If bearing_OD >= housing_OD.
+        ValueError: If bearing_OD >= housing_OD, or if the bearing does not fit
+            above the lip (bearing_width > housing_length - lip_thickness).
     """
     if bearing_OD >= housing_OD:
         raise ValueError(
             f"bearing_OD ({bearing_OD}) must be less than housing_OD ({housing_OD})."
+        )
+    if bearing_width <= 0:
+        raise ValueError(f"bearing_width ({bearing_width}) must be positive.")
+    if bearing_width > housing_length - lip_thickness:
+        raise ValueError(
+            f"bearing_width ({bearing_width}) must be at most housing_length - "
+            f"lip_thickness ({housing_length} - {lip_thickness})."
         )
 
     # Outer cylinder
@@ -1074,12 +1088,12 @@ def make_bearing_housing(
         .extrude(housing_length)
     )
 
-    # Bore for the bearing (full-depth through hole at bearing_OD)
+    # Bore for the bearing: bearing_width deep from the open end
     bore = (
         cq.Workplane("XY")
-        .workplane(offset=lip_thickness)
+        .workplane(offset=housing_length - bearing_width)
         .circle(bearing_OD / 2.0)
-        .extrude(housing_length - lip_thickness)
+        .extrude(bearing_width)
     )
 
     result = outer.cut(bore)
