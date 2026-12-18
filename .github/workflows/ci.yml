@@ -233,8 +233,5 @@ jobs:
       - name: Shard timings (paste into HINTS in scripts/ci_shard.py when shards drift apart)
         if: needs.changes.outputs.code != 'false'
         run: |
-          {
-            echo '```python'
-            python3 scripts/ci_shard.py hints reports/shard-*.json
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          python3 scripts/ci_shard.py hints reports/shard-*.json | tee hints.txt
+          { echo '```python'; cat hints.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
