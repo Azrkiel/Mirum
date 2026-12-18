@@ -8,11 +8,11 @@ and random point clouds through the whole chamber.
 from __future__ import annotations
 
 import math
-import os
 
 import numpy as np
 import pytest
-from hypothesis import HealthCheck, assume, given, settings, strategies as st
+from hypothesis import assume, given, settings, strategies as st
+from tests.hypothesis_profiles import examples
 from pydantic import ValidationError
 
 pytest.importorskip('scipy')
@@ -21,9 +21,8 @@ from engineering import regen_geometry as rg  # noqa: E402
 from engineering.regen_presets import EXAMPLES  # noqa: E402
 from engineering.regen_spec import RegenChamberSpec, inner_radius  # noqa: E402
 
-EXAMPLES_N = int(os.environ.get('MIRUM_HYPOTHESIS_EXAMPLES', '25'))
-PROPERTY = settings(max_examples=EXAMPLES_N, deadline=None, database=None, derandomize=True,
-                    suppress_health_check=[HealthCheck.too_slow, HealthCheck.filter_too_much])
+EXAMPLES_N = examples(25)
+PROPERTY = settings(max_examples=EXAMPLES_N)  # seed, deadline and database come from the profile
 BASE = dict(EXAMPLES['small'])
 # Scale ranges around the preset that keep most draws inside the supported envelope (about 9 in 10 are valid).
 SCALES = {'chamber_radius_mm': (.9, 1.15), 'chamber_length_mm': (1, 1.5), 'convergent_length_mm': (1, 1.6),
