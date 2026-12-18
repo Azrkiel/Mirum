@@ -150,15 +150,39 @@ def test_native_plate_accepts_exactly_what_the_python_reference_accepts(binary, 
         assert verdict in {(d['code'], d['field']) for d in report['diagnostics']}
 
 
-@PROPERTY
-@given(spec=valid_plates())
-def test_native_plate_step_passes_the_occt_reinspection(binary, spec):
+def occt_reinspection(binary, spec):
     pytest.importorskip('OCP')
     from vendor.mirum_editable_plate import inspect_step
     _, report, step = run_plate(binary, spec)
-    occt = inspect_step(Plate(**spec), step)
+    return report, inspect_step(Plate(**spec), step)
+
+
+# Up to 500 x 500 x 50 mm, where the inspection's absolute 1e-5 mm3 volume tolerance is still meaningful.
+@PROPERTY
+@given(spec=st.one_of(
+    st.builds(plate_spec, st.floats(26.01, 500), st.floats(36.01, 500), st.floats(0.01, 50), st.just('edge-driven')),
+    st.builds(plate_spec, st.floats(66.01, 500), st.floats(36.01, 500), st.floats(0.01, 50), st.just('datum-driven'))))
+def test_native_plate_step_passes_the_occt_reinspection(binary, spec):
+    report, occt = occt_reinspection(binary, spec)
     assert occt['diagnostics'] == [] and occt['outcome'] == 'pass'
     assert occt['volume_mm3'] == pytest.approx(report['volume_mm3'], rel=1e-9)
+
+
+# Minimal case the property search found (it shrank no further): a valid plate near the 5000 mm limit.
+LARGE_PLATE = plate_spec(4497.0, 2249.0, 4483.0, 'edge-driven')
+
+
+def test_large_plate_volume_agrees_with_occt_to_one_part_in_a_billion(binary):
+    report, occt = occt_reinspection(binary, LARGE_PLATE)
+    assert occt['volume_mm3'] == pytest.approx(report['volume_mm3'], rel=1e-9)
+
+
+@pytest.mark.xfail(strict=True, reason='inspect_step compares volumes with an absolute 1e-5 mm3 tolerance '
+                   '(VOLUME_TOL), so it rejects a valid 4.5e10 mm3 plate whose OCCT volume agrees with the native '
+                   'volume to 1e-9 relative; the native adapter would reject the build')
+def test_large_valid_plate_passes_the_occt_reinspection(binary):
+    _, occt = occt_reinspection(binary, LARGE_PLATE)
+    assert occt['diagnostics'] == [] and occt['outcome'] == 'pass'
 
 
 @PROPERTY
@@ -199,11 +223,12 @@ def test_native_bay_agrees_with_the_python_kernel(binary, spec):
     from vendor.mirum_kernel.exchange import bom_record
     (code, report, step), design, supplier = run_bay(binary, spec)
     assert code == 0 and report['outcome'] == 'built' and report['diagnostics'] == [], report.get('diagnostics')
-    search = search_layout(design, substitution=supplier)
+    # The adapter receives the Python search and BOM from the bay worker as JSON, so compare JSON values.
+    search = json.loads(json.dumps(search_layout(design, substitution=supplier)))
     rotation = selected_rotation(search)
     assert _same(report['search'], search)
     assert report['rotation_deg'] == rotation
-    bom = bom_record(parse_design(design, substitution=supplier, rotation_deg=rotation))
+    bom = json.loads(json.dumps(bom_record(parse_design(design, substitution=supplier, rotation_deg=rotation))))
     assert canonical_json(report['bom']) == canonical_json(bom)
     assert step and report['step'] == {'bytes': len(step), 'sha256': hashlib.sha256(step).hexdigest()}
 
