@@ -72,13 +72,14 @@ class NativePlateAdapter:
     # ------------------------------------------------------------------ description
 
     def describe(self) -> BackendDescription:
-        from vendor.mirum_editable_plate import AXIS_TOL, LINEAR_TOL, VOLUME_TOL
+        from vendor.mirum_editable_plate import AXIS_TOL, LINEAR_TOL, VOLUME_RELATIVE_TOL, VOLUME_TOL
         method = 'editable-plate-occt-v1'
         tolerances = (
             ToleranceConvention(name='native_length', value=_NATIVE_LENGTH_TOL, unit='mm', source=_NATIVE_METHOD),
             ToleranceConvention(name='length', value=LINEAR_TOL, unit='mm', source=method),
             ToleranceConvention(name='axis', value=AXIS_TOL, unit='relative', source=method),
             ToleranceConvention(name='volume', value=VOLUME_TOL, unit='mm3', source=method),
+            ToleranceConvention(name='volume_relative', value=VOLUME_RELATIVE_TOL, unit='relative', source=method),
         )
         return make_description(self.backend, mode='native', adapter_version=ADAPTER_VERSION,
                                 tolerances=tolerances)
@@ -188,10 +189,10 @@ class NativePlateAdapter:
 
     @staticmethod
     def _disagreements(native: dict, occt: dict) -> list[dict]:
-        from vendor.mirum_editable_plate import LINEAR_TOL, VOLUME_TOL
+        from vendor.mirum_editable_plate import LINEAR_TOL, volume_tolerance
         found = []
         volume, envelope = occt.get('volume_mm3'), occt.get('envelope_mm')
-        if _finite(volume) and abs(volume - native['volume_mm3']) > VOLUME_TOL:
+        if _finite(volume) and abs(volume - native['volume_mm3']) > volume_tolerance(native['volume_mm3']):
             found.append({'code': 'native_disagreement', 'field': 'volume_mm3',
                           'message': 'the native and OCCT volumes differ'})
         if (isinstance(envelope, list) and len(envelope) == 3 and all(_finite(v) for v in envelope)
