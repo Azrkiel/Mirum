@@ -1,0 +1,7 @@
+# coverage.py for the changed-line report: installed in the gate image (Python 3.10) to
+# measure the shards, and in the CI sum job (Python 3.11) to combine them. Install with:
+#   pip install --require-hashes --only-binary=:all: -r requirements-coverage.txt
+coverage==7.16.2 \
+    --hash=sha256:191803c4996b499fcd78c2ad5e5f767dcc53cb4dc6de6d6a741b443a1821ef02 \
+    --hash=sha256:db5f8394e17f877a625b257f2ba0ce8e728a499c2c1579ad66220272cd3df510 \
+    --hash=sha256:11d28e9123a9156cb405d8d27b44256c9a58fb5decc2073a8f17862057e3aa0f
