@@ -34,6 +34,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/workspace:/workspace/backend \
 COPY requirements-glider.lock /tmp/requirements-glider.lock
 RUN python -m pip install --no-cache-dir -c /tmp/requirements-linux.lock -c /tmp/mirum-verification.lock -r /tmp/requirements-glider.lock \
     && python -m pip check
+# Property-based tests (Hypothesis) are test-only, so they stay out of the release lock sources.
+COPY requirements-verify-test.txt /tmp/requirements-verify-test.txt
+RUN python -m pip install --no-cache-dir -c /tmp/requirements-linux.lock -r /tmp/requirements-verify-test.txt \
+    && python -m pip check
 RUN groupadd --gid 10001 caduser && useradd --uid 10001 --gid 10001 \
     --no-create-home --home-dir /tmp --shell /usr/sbin/nologin caduser
 # The canonical browser/Python geometry regressions execute model.js with Node.

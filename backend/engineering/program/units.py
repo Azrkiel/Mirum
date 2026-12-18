@@ -53,7 +53,10 @@ def normalize(value: float, unit: str, expected: Dimension, *, field: str | None
         raise ProgramError('IR006', f'unit {unit!r} is a {dim} unit, expected {expected}', field, span)
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ProgramError('IR010', 'quantity value must be a number', field, span)
-    value = float(value)
+    try:
+        value = float(value)
+    except OverflowError:  # an int too large for a float (JSON keeps big literals as int)
+        raise ProgramError('IR007', 'quantity value is not finite', field, span) from None
     if not math.isfinite(value):
         raise ProgramError('IR007', 'quantity value is not finite', field, span)
     if unit == 'deg':
