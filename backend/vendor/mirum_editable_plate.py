@@ -22,7 +22,8 @@ PATTERN_ID = "plate.bores"
 INTENTS = ("edge-driven", "datum-driven")
 LINEAR_TOL = 1e-6  # mm
 AXIS_TOL = 1e-8  # unit-vector component
-VOLUME_TOL = 1e-5  # mm³
+VOLUME_TOL = 1e-5  # mm³, the allowance for small plates
+VOLUME_RELATIVE_TOL = 1e-9  # of the expected volume; the allowance for large plates
 DIAMETER = 6.0
 Y_OFFSET = 15.0
 EDGE_MARGIN = 10.0
@@ -120,6 +121,14 @@ def build_step(plate: Plate) -> bytes:
     if count != 1 or labels != 2:
         raise PlateError("step_export_failed", "step", "STEP metadata could not be normalized")
     return data
+
+
+def volume_tolerance(expected):
+    """Allowed volume error: VOLUME_TOL, or VOLUME_RELATIVE_TOL of the volume when that is larger.
+
+    A fixed 1e-5 mm³ is below floating-point resolution for plates near MAX_LENGTH (about 1e10 mm³ and up),
+    so the allowance grows with the part."""
+    return max(VOLUME_TOL, VOLUME_RELATIVE_TOL * abs(expected))
 
 
 def _near(actual, expected, tolerance=LINEAR_TOL):
@@ -245,7 +254,7 @@ def _measure(plate, solid, report, add):
     volume = solid.Volume()
     report["volume_mm3"] = volume
     expected_volume = (plate.width_mm * plate.height_mm - 4 * pi * (DIAMETER / 2)**2) * plate.thickness_mm
-    if not _near(volume, expected_volume, VOLUME_TOL):
+    if not _near(volume, expected_volume, volume_tolerance(expected_volume)):
         add("volume_mismatch", PART_ID, "delivered solid volume differs from the reviewed plate")
 
 
@@ -264,7 +273,8 @@ def inspect_step(plate: Plate, step: bytes) -> dict:
         "pattern": {"id": PATTERN_ID, "intent": plate.intent, "y_reference": plate.datum_ref,
                     "x_references": [LEFT_ID, RIGHT_ID] if plate.intent == "edge-driven" else [plate.datum_ref]},
         "units": "mm",
-        "tolerances": {"length_mm": LINEAR_TOL, "axis_component": AXIS_TOL, "volume_mm3": VOLUME_TOL},
+        "tolerances": {"length_mm": LINEAR_TOL, "axis_component": AXIS_TOL, "volume_mm3": VOLUME_TOL,
+                       "volume_relative": VOLUME_RELATIVE_TOL},
         "reader": "OCCT STEPControl_Reader",
         "versions": {"python": python_version(), "cadquery": version("cadquery"), "cadquery-ocp": version("cadquery-ocp")},
         "step": {"sha256": sha256(step).hexdigest(), "bytes": len(step)},
