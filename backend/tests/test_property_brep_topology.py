@@ -171,6 +171,19 @@ def mass_props(shape):
     return props
 
 
+def outline_area(wire, n=2000):
+    """Area enclosed by a closed planar wire in XY, by the shoelace formula over dense
+    samples of its edges. Independent of the kernel's surface and volume integration."""
+    pts = []
+    for edge in wire.Edges():
+        seg = [edge.positionAt(i / n) for i in range(n + 1)]
+        if pts and (seg[0] - pts[-1]).Length > (seg[-1] - pts[-1]).Length:
+            seg.reverse()
+        pts.extend(seg[1:] if pts else seg)
+    twice = sum(a.x * b.y - b.x * a.y for a, b in zip(pts, pts[1:] + pts[:1]))
+    return abs(twice) / 2
+
+
 def precise_volume(shape, eps=1e-7):
     """Volume by adaptive integration to relative error eps.
 
@@ -282,7 +295,7 @@ def gears(draw):
 def naca_codes(draw):
     m = draw(st.integers(0, 9))
     p = draw(st.integers(0, 9))
-    t = draw(st.integers(8, 40))   # thinner sections: see the NACA 0001 xfail below
+    t = draw(st.integers(1, 40))
     return f"{m}{p}{t:02d}"
 
 
@@ -329,7 +342,9 @@ def test_naca_airfoil_is_closed_manifold_prism(code, chord, span):
         # (camber offsets the leading edge slightly ahead of x = 0, so only check here)
         assert bb.xlen == pytest.approx(chord, rel=1e-2)
         t = int(code[2:]) / 100
-        assert precise_volume(solid) == pytest.approx(0.6808833 * t * chord ** 2 * span, rel=1e-2)
+        # Measure the outline itself, not the kernel's volume integral (see the xfail below).
+        area = outline_area(cad_utils.make_naca_wire(code, chord))
+        assert area == pytest.approx(0.6808833 * t * chord ** 2, rel=1e-2)
 
 
 @PROPERTY
@@ -409,10 +424,11 @@ def test_bearing_housing_bore_depth_matches_bearing_width():
 
 
 @pytest.mark.xfail(strict=True, reason=(
-    "make_naca_wire's interpolating B-spline strays from its points on very thin sections: "
-    "for NACA 0001 the section area is about 6% below the NACA formula 0.6809 t c^2, although "
-    "the polygon through the same 81 points is within 0.03%. Thicker sections (8% and up) pass."))
-def test_naca_0001_section_area_matches_formula():
+    "OCCT's volume integral is not reliable on this thin B-spline prism. For NACA 0001 "
+    "(chord 20, span 10) the default and the adaptive settings give 26.87 and 25.70 mm^3 for "
+    "the same solid, so at least one is off by 2% or more; the NACA formula gives 27.24. "
+    "Anything that reads an airfoil's volume from the kernel inherits this error."))
+def test_kernel_volume_of_thin_naca_section_matches_formula():
     chord, span = 20.0, 10.0
     solid = single_solid(cad_utils.make_naca_airfoil("0001", chord, span))
     assert precise_volume(solid) == pytest.approx(0.6808833 * 0.01 * chord ** 2 * span, rel=1e-2)
