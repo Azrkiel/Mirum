@@ -156,10 +156,9 @@ def single_solid(obj) -> cq.Solid:
 def assert_closed_manifold(solid, genus=None) -> Topology:
     assert solid.isValid(), "BRepCheck_Analyzer reports an invalid shape"
     topo = topology(solid)
-    note(f"topology: {topo}")
-    assert topo.bad_edges == (), f"edges not used exactly once each way: {topo.bad_edges[:5]}"
-    assert topo.face_components == topo.shells, "face adjacency graph is disconnected"
-    assert topo.euler % 2 == 0, f"odd Euler characteristic {topo.euler}"
+    assert topo.bad_edges == (), f"edges not used exactly once each way: {topo.bad_edges[:5]} ({topo})"
+    assert topo.face_components == topo.shells, f"face adjacency graph is disconnected ({topo})"
+    assert topo.euler % 2 == 0, f"odd Euler characteristic ({topo})"
     if genus is not None:
         assert topo.genus == genus, f"genus {topo.genus}, expected {genus} ({topo})"
     assert solid.Volume() > 0
@@ -170,6 +169,18 @@ def mass_props(shape):
     props = GProp_GProps()
     BRepGProp.VolumeProperties_s(shape.wrapped, props)
     return props
+
+
+def precise_volume(shape, eps=1e-7):
+    """Volume by adaptive integration to relative error eps.
+
+    Shape.Volume() (and certify_geometry) use OCCT's fixed-order integration,
+    which is exact for planes and quadrics but can be about 1% low on thin
+    B-spline faces such as a NACA 0001 section.
+    """
+    props = GProp_GProps()
+    BRepGProp.VolumeProperties_s(shape.wrapped, props, eps)
+    return props.Mass()
 
 
 def certify(shape) -> dict:
@@ -318,7 +329,7 @@ def test_naca_airfoil_is_closed_manifold_prism(code, chord, span):
         # (camber offsets the leading edge slightly ahead of x = 0, so only check here)
         assert bb.xlen == pytest.approx(chord, rel=1e-2)
         t = int(code[2:]) / 100
-        assert solid.Volume() == pytest.approx(0.6808833 * t * chord ** 2 * span, rel=1e-2)
+        assert precise_volume(solid) == pytest.approx(0.6808833 * t * chord ** 2 * span, rel=1e-2)
 
 
 @PROPERTY
