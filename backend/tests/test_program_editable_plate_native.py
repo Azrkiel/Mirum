@@ -91,7 +91,8 @@ def accepted(world, revision, *, width, x, margin, notes=None):
     assert report['envelope_mm'] == pytest.approx([width, 50, 6], abs=1e-6)
     assert report['datum']['id'] == 'plate.datum'
     assert report['datum']['origin_mm'] == [0, 0, 0]
-    assert report['tolerances'] == {'length_mm': 1e-6, 'axis_component': 1e-8, 'volume_mm3': 1e-5}
+    assert report['tolerances'] == {'length_mm': 1e-6, 'axis_component': 1e-8, 'volume_mm3': 1e-5,
+                                   'volume_relative': 1e-9}
     assert report['pitch_x_mm'] == pytest.approx(2 * x, abs=1e-6)
     assert report['side_margins_mm'] == pytest.approx([margin, margin], abs=1e-6)
     assert len(report['bores']) == 4
