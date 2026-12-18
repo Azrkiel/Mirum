@@ -13,7 +13,44 @@ env:
   # Placeholder key — no live Gemini calls in CI test suite
   GEMINI_API_KEY_HEAVY: ci-placeholder-not-used
 
+# A new push to a pull request cancels that PR's older run, which nobody will read.
+# Every other run gets a group of its own (its run id), so runs on main are never
+# cancelled or held back behind another commit.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  changes:
+    name: Code or docs-only change
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      code: ${{ steps.classify.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Decide whether the native CAD gate needs to run
+        id: classify
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Pushes (main included) always run the gate. A pull request skips it only when
+          # every changed file is documentation (scripts/ci_docs_only.py says which).
+          docs=false
+          if [ "$EVENT" = pull_request ] && git diff --name-only "$BASE...$HEAD" > changed.txt; then
+            cat changed.txt
+            docs=$(python3 scripts/ci_docs_only.py < changed.txt)
+          fi
+          if [ "$docs" = true ]; then code=false; else code=true; fi
+          echo "docs_only=$docs code=$code"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
   schema-tests:
     name: Schema gate (worktree-merge-gate § a)
     runs-on: ubuntu-latest
@@ -98,6 +135,8 @@ jobs:
 
   native-image:
     name: Native gate image and test collection
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -126,7 +165,7 @@ jobs:
           retention-days: 1
 
   native-shard:
-    name: Native gate shard ${{ matrix.shard }}/3
+    name: Native gate shard ${{ matrix.shard }}/4
     needs: native-image
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -135,7 +174,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2]
+        shard: [0, 1, 2, 3]
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -145,7 +184,7 @@ jobs:
       - name: Run this shard offline with real CAD and no provider network
         run: |
           mkdir -p out && chmod 777 out
-          docker run --rm --network none --read-only --init             --cap-drop ALL --security-opt no-new-privileges             --memory 4g --cpus 2 --tmpfs /tmp:rw,exec,size=1g,mode=1777             -v "$PWD/out:/out"             -e MIRUM_NATIVE_GATE_IMAGE=1 -e MIRUM_NATIVE_REQUIRE_BINARY=1 -e MIRUM_NATIVE_KERNEL=1             -e MIRUM_NATIVE_BIN=/opt/mirum-native/bin/mirum-native -e GEMINI_API_KEY_HEAVY=offline-fixture-never-sent             -e GEMINI_API_KEY= -e GOOGLE_API_KEY=             mirum-integration-verify             python scripts/ci_shard.py run --shard ${{ matrix.shard }} --total 3 --out /out
+          docker run --rm --network none --read-only --init             --cap-drop ALL --security-opt no-new-privileges             --memory 4g --cpus 2 --tmpfs /tmp:rw,exec,size=1g,mode=1777             -v "$PWD/out:/out"             -e MIRUM_NATIVE_GATE_IMAGE=1 -e MIRUM_NATIVE_REQUIRE_BINARY=1 -e MIRUM_NATIVE_KERNEL=1             -e MIRUM_NATIVE_BIN=/opt/mirum-native/bin/mirum-native -e GEMINI_API_KEY_HEAVY=offline-fixture-never-sent             -e GEMINI_API_KEY= -e GOOGLE_API_KEY=             mirum-integration-verify             python scripts/ci_shard.py run --shard ${{ matrix.shard }} --total 4 --out /out
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -156,7 +195,7 @@ jobs:
 
   native-integration-sum:
     name: Native CAD and offline API regression gate
-    needs: [native-image, native-shard]
+    needs: [changes, native-image, native-shard]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -164,22 +203,38 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+      - name: Docs-only pull request, so there is no CAD gate to check
+        if: needs.changes.result == 'success' && needs.changes.outputs.code == 'false'
+        run: echo "Only documentation changed (see the changes job); the native gate did not run."
       - name: Require image build and every shard to have succeeded
+        if: needs.changes.outputs.code != 'false'
         env:
+          CHANGES: ${{ needs.changes.result }}
           IMAGE: ${{ needs.native-image.result }}
           SHARDS: ${{ needs.native-shard.result }}
         run: |
-          echo "image=$IMAGE shards=$SHARDS"
-          [ "$IMAGE" = success ] && [ "$SHARDS" = success ]
+          echo "changes=$CHANGES image=$IMAGE shards=$SHARDS"
+          [ "$CHANGES" = success ] && [ "$IMAGE" = success ] && [ "$SHARDS" = success ]
       - uses: actions/download-artifact@v4
+        if: needs.changes.outputs.code != 'false'
         with:
           name: native-collected
           path: reports
       - uses: actions/download-artifact@v4
+        if: needs.changes.outputs.code != 'false'
         with:
           pattern: native-shard-*
           path: reports
           merge-multiple: true
       - name: Union of executed tests must equal the collected set
+        if: needs.changes.outputs.code != 'false'
         run: |
-          python3 scripts/ci_shard.py check --all reports/collected.txt             reports/shard-0.json reports/shard-1.json reports/shard-2.json
+          python3 scripts/ci_shard.py check --all reports/collected.txt             reports/shard-0.json reports/shard-1.json reports/shard-2.json reports/shard-3.json
+      - name: Shard timings (paste into HINTS in scripts/ci_shard.py when shards drift apart)
+        if: needs.changes.outputs.code != 'false'
+        run: |
+          {
+            echo '```python'
+            python3 scripts/ci_shard.py hints reports/shard-*.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

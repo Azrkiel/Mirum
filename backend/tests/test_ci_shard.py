@@ -120,6 +120,7 @@ def test_run_writes_sorted_skip_details(tmp_path: Path, monkeypatch: pytest.Monk
             {"id": first, "reason": "requires CAD"},
             {"id": last, "reason": "offline"},
         ],
+        "file_seconds": {file: 0.0},
     }
 
 
@@ -210,3 +211,43 @@ def test_main_check_prints_sorted_skips_across_shards(
         "skipped_total=2",
         "OK: shards cover the collected set exactly",
     ]
+
+
+def test_recorder_sums_every_phase_per_file() -> None:
+    rec = ci_shard._Recorder()
+    for when, dur in (("setup", 0.25), ("call", 1.5), ("teardown", 0.25)):
+        rec.pytest_runtest_logreport(SimpleNamespace(
+            when=when, outcome="passed", nodeid="backend/tests/test_a.py::test_x", longrepr=None, duration=dur))
+    rec.pytest_runtest_logreport(SimpleNamespace(
+        when="call", outcome="passed", nodeid="backend/tests/test_b.py::T::test_y[1]", longrepr=None, duration=3.0))
+    assert rec.file_seconds == {"backend/tests/test_a.py": 2.0, "backend/tests/test_b.py": 3.0}
+
+
+def test_hints_merge_shard_reports_round_and_floor() -> None:
+    runs = [{"file_seconds": {"b.py": 12.34, "a.py": 0.01}}, {"file_seconds": {"c.py": 5}}, None, {}]
+    assert ci_shard.hints_from(runs) == {"a.py": 0.1, "b.py": 12.3, "c.py": 5.0}
+
+
+def test_hints_output_is_a_pasteable_dict(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    p = tmp_path / "shard-0.json"
+    p.write_text(json.dumps({"file_seconds": {"backend/tests/test_a.py": 61.04}}), encoding="utf-8")
+    assert ci_shard.main(["hints", str(p)]) == 0
+    ns: dict = {}
+    exec(capsys.readouterr().out, ns)
+    assert ns["HINTS"] == {"backend/tests/test_a.py": 61.0}
+
+
+def test_unhinted_file_is_weighted_by_the_hinted_seconds_per_test() -> None:
+    # Hinted: slow.py (2 tests, 100 s) and x.py (1 test, 90 s), so 63.3 s per test.
+    # new.py has 3 tests and no hint, so it weighs 190 s and gets a shard to itself.
+    # Weighted by its bare count (3) it would have been treated as nearly free.
+    ids = ["slow.py::t0", "slow.py::t1", "x.py::t0", "new.py::t0", "new.py::t1", "new.py::t2"]
+    shards = ci_shard.assign(ids, 2, {"slow.py": 100.0, "x.py": 90.0})
+    files = sorted(sorted({ci_shard.file_of(i) for i in s}) for s in shards)
+    assert files == [["new.py"], ["slow.py", "x.py"]]
+
+
+def test_no_hints_keeps_count_weighting() -> None:
+    ids = ["a.py::t0", "a.py::t1", "a.py::t2", "b.py::t0", "c.py::t0"]
+    files = sorted(sorted({ci_shard.file_of(i) for i in s}) for s in ci_shard.assign(ids, 2, {}))
+    assert files == [["a.py"], ["b.py", "c.py"]]
