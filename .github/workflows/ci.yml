@@ -216,14 +216,19 @@ jobs:
       - name: Load the verification image
         run: gunzip -c mirum-integration-verify.tar.gz | docker load
       - name: Run this shard offline with real CAD and no provider network
+        env:
+          # Pull requests measure coverage for the changed-line report; pushes skip it.
+          COV: ${{ github.event_name == 'pull_request' && 'yes' || '' }}
         run: |
           mkdir -p out && chmod 777 out
-          docker run --rm --network none --read-only --init             --cap-drop ALL --security-opt no-new-privileges             --memory 4g --cpus 2 --tmpfs /tmp:rw,exec,size=1g,mode=1777             -v "$PWD/out:/out"             -e MIRUM_NATIVE_GATE_IMAGE=1 -e MIRUM_NATIVE_REQUIRE_BINARY=1 -e MIRUM_NATIVE_KERNEL=1             -e MIRUM_NATIVE_BIN=/opt/mirum-native/bin/mirum-native -e GEMINI_API_KEY_HEAVY=offline-fixture-never-sent             -e GEMINI_API_KEY= -e GOOGLE_API_KEY=             mirum-integration-verify             python scripts/ci_shard.py run --shard ${{ matrix.shard }} --total 4 --out /out
+          docker run --rm --network none --read-only --init             --cap-drop ALL --security-opt no-new-privileges             --memory 4g --cpus 2 --tmpfs /tmp:rw,exec,size=1g,mode=1777             -v "$PWD/out:/out"             -e MIRUM_NATIVE_GATE_IMAGE=1 -e MIRUM_NATIVE_REQUIRE_BINARY=1 -e MIRUM_NATIVE_KERNEL=1             -e MIRUM_NATIVE_BIN=/opt/mirum-native/bin/mirum-native -e GEMINI_API_KEY_HEAVY=offline-fixture-never-sent             -e GEMINI_API_KEY= -e GOOGLE_API_KEY=             -e COVERAGE_FILE=/out/coverage.shard-${{ matrix.shard }}             mirum-integration-verify             python ${COV:+-m coverage run --rcfile=scripts/coverage-ci.ini} scripts/ci_shard.py run --shard ${{ matrix.shard }} --total 4 --out /out
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: native-shard-${{ matrix.shard }}
-          path: out/shard-${{ matrix.shard }}.json
+          path: |
+            out/shard-${{ matrix.shard }}.json
+            out/coverage.shard-${{ matrix.shard }}
           retention-days: 1
           if-no-files-found: warn
 
@@ -237,6 +242,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # the changed-line report diffs against the base commit
       - name: Docs-only pull request, so there is no CAD gate to check
         if: needs.changes.result == 'success' && needs.changes.outputs.code == 'false'
         run: echo "Only documentation changed (see the changes job); the native gate did not run."
@@ -272,3 +279,20 @@ jobs:
             python3 scripts/ci_shard.py hints reports/shard-*.json
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-python@v5
+        if: needs.changes.outputs.code != 'false' && github.event_name == 'pull_request'
+        with:
+          python-version: "3.11"
+      - name: Changed-line coverage (report only, never fails the gate)
+        if: needs.changes.outputs.code != 'false' && github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r requirements-coverage.txt
+          python -m coverage combine --rcfile=scripts/coverage-ci.ini --keep reports/coverage.shard-*
+          python -m coverage json --rcfile=scripts/coverage-ci.ini -o reports/coverage.json
+          # HEAD is the merge commit the gate measured, so the diff's line numbers match.
+          git diff -U0 --no-color "$BASE" HEAD -- '*.py' \
+            | python scripts/ci_diff_coverage.py reports/coverage.json >> "$GITHUB_STEP_SUMMARY"
+          echo "Whole gate: $(python -m coverage report --rcfile=scripts/coverage-ci.ini --format=total)% of measured lines ran" >> "$GITHUB_STEP_SUMMARY"
