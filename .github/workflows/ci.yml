@@ -51,6 +51,23 @@ jobs:
           echo "docs_only=$docs code=$code"
           echo "code=$code" >> "$GITHUB_OUTPUT"
 
+  lint:
+    name: Lint (ruff)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install the pinned ruff
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r requirements-lint.txt
+      - name: Syntax errors and undefined names (rules in ruff.toml)
+        run: ruff check --output-format=github .
+
   schema-tests:
     name: Schema gate (worktree-merge-gate § a)
     runs-on: ubuntu-latest
@@ -77,7 +94,7 @@ jobs:
       - name: PicoGK Dockerfile, lock and workflow checks (full checkout; fails if files are missing)
         run: |
           pip install --require-hashes --only-binary=:all: -r picogk-builder/requirements-test.txt
-          python -m pytest -q --tb=short -p no:cacheprovider backend/tests/test_picogk_dockerfiles.py backend/tests/test_b13_step12_workflow.py backend/tests/test_e05_live_workflow.py backend/tests/test_f09_live_workflow.py backend/tests/test_run_release_md.py
+          python -m pytest -q --tb=short -p no:cacheprovider backend/tests/test_picogk_dockerfiles.py backend/tests/test_quick_checks_config.py backend/tests/test_b13_step12_workflow.py backend/tests/test_e05_live_workflow.py backend/tests/test_f09_live_workflow.py backend/tests/test_run_release_md.py
 
   chatgpt-stage-1:
     name: ChatGPT Stage 1 offline
@@ -132,6 +149,23 @@ jobs:
 
       - name: Run Phase 3 integration tests
         run: python backend/tests/test_aero_integration.py
+
+  # One check name for every fast job, so a merge rule can require "Quick checks"
+  # without listing each job. Add any new fast job to `needs` (test_quick_checks_config.py checks).
+  quick-checks:
+    name: Quick checks
+    needs: [lint, schema-tests, chatgpt-stage-1, airfoil-unit-tests, aero-integration-tests]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Every quick job must have succeeded
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "$RESULTS"
+          python3 -c 'import json, os, sys; r = json.loads(os.environ["RESULTS"]); sys.exit(0 if r and all(x == "success" for x in r) else 1)'
 
   native-image:
     name: Native gate image and test collection
