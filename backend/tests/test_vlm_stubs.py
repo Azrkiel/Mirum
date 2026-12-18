@@ -164,7 +164,7 @@ class TestRenderingModule(unittest.TestCase):
 
 class TestCheckG2VlmZebra(unittest.IsolatedAsyncioTestCase):
 
-    async def _call_with_mock_vision(self, vision_response: dict) -> "G2CheckResult":  # type: ignore[name-defined]
+    async def _call_with_mock_vision(self, vision_response: dict) -> "G2CheckResult":  # type: ignore[name-defined]  # noqa: F821
         """Run check_g2_vlm_zebra() with a mocked Gemini Vision response."""
         from continuity_check import check_g2_vlm_zebra
 
@@ -257,7 +257,7 @@ class TestCheckCurvatureViaVlm(unittest.IsolatedAsyncioTestCase):
         self,
         vision_response: dict,
         image_path: str,
-    ) -> "GaussianCurvatureResult":  # type: ignore[name-defined]
+    ) -> "GaussianCurvatureResult":  # type: ignore[name-defined]  # noqa: F821
         """Run check_curvature_via_vlm() with a mocked Gemini Vision response."""
         from geometry_analysis import check_curvature_via_vlm
 

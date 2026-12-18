@@ -1067,7 +1067,8 @@ def make_bearing_housing(
 
     Raises:
         ValueError: If bearing_OD >= housing_OD, or if the bearing does not fit
-            above the lip (bearing_width > housing_length - lip_thickness).
+            above the lip (bearing_width > housing_length - lip_thickness, beyond a
+            rounding tolerance of one part in a billion of housing_length).
     """
     if bearing_OD >= housing_OD:
         raise ValueError(
@@ -1075,7 +1076,11 @@ def make_bearing_housing(
         )
     if bearing_width <= 0:
         raise ValueError(f"bearing_width ({bearing_width}) must be positive.")
-    if bearing_width > housing_length - lip_thickness:
+    # An exact fit (bearing_width + lip_thickness == housing_length) must pass even when
+    # the subtraction rounds a few ulps short, so allow a tolerance far below any real
+    # machining tolerance.
+    fit_tolerance = 1e-9 * max(abs(housing_length), 1.0)
+    if bearing_width > housing_length - lip_thickness + fit_tolerance:
         raise ValueError(
             f"bearing_width ({bearing_width}) must be at most housing_length - "
             f"lip_thickness ({housing_length} - {lip_thickness})."

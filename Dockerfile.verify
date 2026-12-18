@@ -24,6 +24,10 @@ COPY requirements-dragster-ui.txt /tmp/requirements-dragster-ui.txt
 RUN python -m pip install --no-cache-dir -c /tmp/requirements-linux.lock \
     -c /tmp/mirum-verification.lock -r /tmp/requirements-dragster-ui.txt \
     && python -m pip check
+# coverage.py measures the shards for CI's changed-line report (test-only, hash-pinned).
+COPY requirements-coverage.txt /tmp/requirements-coverage.txt
+RUN python -m pip install --no-cache-dir --require-hashes --only-binary=:all: -r /tmp/requirements-coverage.txt \
+    && python -m pip check
 RUN apt-get update && apt-get install -y --no-install-recommends xfoil libosmesa6 libgles2 \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /workspace

@@ -205,7 +205,7 @@ def _step_to_mesh(step_path: str):
         return None
 
 
-def _look_at_matrix(mesh) -> "np.ndarray":  # type: ignore[name-defined]
+def _look_at_matrix(mesh) -> "np.ndarray":  # type: ignore[name-defined]  # noqa: F821
     """Compute a camera-to-world pose matrix centred on the mesh bounding box."""
     import numpy as np  # noqa: PLC0415
 
@@ -235,7 +235,7 @@ def _look_at_matrix(mesh) -> "np.ndarray":  # type: ignore[name-defined]
     return pose
 
 
-def _normals_to_zebra(normals_rgb: "np.ndarray", n_stripes: int) -> "np.ndarray":  # type: ignore[name-defined]
+def _normals_to_zebra(normals_rgb: "np.ndarray", n_stripes: int) -> "np.ndarray":  # type: ignore[name-defined]  # noqa: F821
     """Convert a rendered normal-colour image to a zebra-stripe image.
 
     Parameters
