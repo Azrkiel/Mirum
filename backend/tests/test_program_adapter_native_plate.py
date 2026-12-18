@@ -271,7 +271,8 @@ def test_real_bore_ids_are_stable_across_the_edits(real):
 def test_real_native_report_matches_the_occt_report_shape_and_p05_tolerances(real):
     report = real.native_builds['edge', 80][1].evaluation['report']
     occt_report = real.occt_builds[80][1].evaluation['report']
-    assert report['tolerances'] == {'length_mm': 1e-6, 'axis_component': 1e-8, 'volume_mm3': 1e-5}
+    assert report['tolerances'] == {'length_mm': 1e-6, 'axis_component': 1e-8, 'volume_mm3': 1e-5,
+                                   'volume_relative': 1e-9}
     assert report['tolerances'] == occt_report['tolerances']
     assert report['envelope_mm'] == pytest.approx(occt_report['envelope_mm'], abs=1e-6)
     assert report['datum'] == occt_report['datum']

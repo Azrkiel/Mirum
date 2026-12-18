@@ -1,0 +1,6 @@
+# Test-only tools for the offline native gate (Dockerfile.verify) and local dev.
+# Not part of any release image, so deliberately not a source of
+# scripts/make_release_lock.py. hypothesis 6.168.5 is the last release that
+# supports the gate's Python 3.10.
+hypothesis==6.168.5
+sortedcontainers==2.4.0
