@@ -157,7 +157,7 @@ def occt_reinspection(binary, spec):
     return report, inspect_step(Plate(**spec), step)
 
 
-# Up to 500 x 500 x 50 mm, where the inspection's absolute 1e-5 mm3 volume tolerance is still meaningful.
+# Up to 500 x 500 x 50 mm, which keeps each OCCT run quick. The large plate below covers the far end of the range.
 @PROPERTY
 @given(spec=st.one_of(
     st.builds(plate_spec, st.floats(26.01, 500), st.floats(36.01, 500), st.floats(0.01, 50), st.just('edge-driven')),
@@ -177,9 +177,8 @@ def test_large_plate_volume_agrees_with_occt_to_one_part_in_a_billion(binary):
     assert occt['volume_mm3'] == pytest.approx(report['volume_mm3'], rel=1e-9)
 
 
-@pytest.mark.xfail(strict=True, reason='inspect_step compares volumes with an absolute 1e-5 mm3 tolerance '
-                   '(VOLUME_TOL), so it rejects a valid 4.5e10 mm3 plate whose OCCT volume agrees with the native '
-                   'volume to 1e-9 relative; the native adapter would reject the build')
+# inspect_step used to compare volumes with only the absolute 1e-5 mm3 tolerance, so it rejected this valid
+# 4.5e10 mm3 plate. The allowance now grows with the volume (volume_tolerance in mirum_editable_plate).
 def test_large_valid_plate_passes_the_occt_reinspection(binary):
     _, occt = occt_reinspection(binary, LARGE_PLATE)
     assert occt['diagnostics'] == [] and occt['outcome'] == 'pass'
