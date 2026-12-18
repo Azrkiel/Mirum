@@ -23,7 +23,7 @@ from engineering.capabilities import DRAGSTER, REGEN
 from engineering.dragster_proposer import DIGIT_REASON, RulesProposer
 from engineering.limits import AiCallBudget
 from engineering.proposer import ProviderReply, ProviderSettings
-from engineering.regen_proposer import FIELD_KINDS, AiProposer, RegenFields
+from engineering.regen_proposer import FIELD_KINDS, AiProposer, RegenFields, _parse
 
 EXAMPLES = int(os.environ.get('MIRUM_HYPOTHESIS_EXAMPLES', '200'))
 PROPERTY = settings(max_examples=EXAMPLES, deadline=None, database=None, derandomize=True,
@@ -130,7 +130,16 @@ def test_regen_proposer_is_total_sound_and_grounded(data):
     proposal, provider = propose(prompt, [reply])
     pc.conform('regen_chamber', proposal)                    # never a non-conforming envelope
     assert proposal.state in STATES
-    assert provider.calls <= 1                               # a parseable reply needs no repair call
+    try:
+        _parse(reply)
+        parses = True
+    except (ValueError, TypeError):                          # e.g. a blank feature name breaks the schema
+        parses = False
+    if parses:
+        assert provider.calls <= 1                           # a parseable reply needs no repair call
+    else:                                                    # the same bad reply twice: one repair, then give up
+        assert provider.calls in (0, 2)
+        assert provider.calls == 0 or proposal.reason_id == 'unavailable.nonconforming'
     if proposal.state != 'proposed':
         return
     spec = proposal.payload['specification']
