@@ -91,10 +91,13 @@ def brute_force_parts(geometry, points, md):
 
 @settings(PROPERTY, max_examples=max(5, EXAMPLES_N // 2))
 @given(spec=specs(), seed=st.integers(0, 2 ** 32 - 1), n=st.integers(1, 40), md=st.floats(0.05, 6.0),
-       block=st.sampled_from([64, 512, 4096, rg._ELEMENT_BUDGET]))
-def test_coolant_distance_is_exact_for_every_batch_size(spec, seed, n, md, block):
+       scale=st.floats(1.0, 60.0))
+def test_coolant_distance_is_exact_for_every_batch_size(spec, seed, n, md, scale):
     points = points_in(spec, seed, n)
-    expected = brute_force_parts(rg.RegenGeometry(spec), points, md)
+    reference = rg.RegenGeometry(spec)
+    expected = brute_force_parts(reference, points, md)
+    # One channel's nodes must fit in a batch; any batch at least that large must give the same distances.
+    block = int((reference.steps + 1) * scale)
     saved = rg._ELEMENT_BUDGET
     rg._ELEMENT_BUDGET = block
     try:
@@ -103,6 +106,19 @@ def test_coolant_distance_is_exact_for_every_batch_size(spec, seed, n, md, block
         rg._ELEMENT_BUDGET = saved
     for family in expected:
         np.testing.assert_allclose(actual[family], expected[family], rtol=0, atol=1e-12)
+
+
+@settings(PROPERTY, max_examples=max(5, EXAMPLES_N // 3))
+@given(spec=specs())
+def test_a_batch_smaller_than_one_channel_fails_closed(spec):
+    steps = rg.RegenGeometry(spec).steps
+    saved = rg._ELEMENT_BUDGET
+    rg._ELEMENT_BUDGET = steps
+    try:
+        with pytest.raises(rg.BudgetExceeded, match='reference_batch_budget'):
+            rg.RegenGeometry(spec)
+    finally:
+        rg._ELEMENT_BUDGET = saved
 
 
 @settings(PROPERTY, max_examples=max(5, EXAMPLES_N // 2))
