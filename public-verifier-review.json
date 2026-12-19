@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "security_concerns": [],
+  "logic_errors": [],
+  "summary": "No demonstrated defects within the stated scope (externally pinned ZIP, fresh private extraction, no concurrent writers, python -I -B). Byte checks: verify() pins SHA256SUMS, requires the manifest to exactly match a flat, symlink- and reparse-free snapshot, and requires the public source tree to equal source.json minus tools/handbook_audit/ (1648 files). Any extra entry such as .git fails closed. Trace records: trace() checks the commit (COMMIT for R20, PUBLIC for native/), the image, exit as a strict int 0, oom, the slot schedule, the parent chain, the lock, receipt self-digests, archive manifests, geometry, the interval-derived verdict, the publication state, and the accepted and retained heads. Selection equality: study and integrated passed and skipped lists are compared as sorted multisets against the bundle, and the union of 891 forces the 76 and 815 sets to be disjoint. Citation links: there are exactly 43 IDs (NOT IMPLEMENTED rows plus the fixed B20, B21 and B208 ranges), each path is an allowed, already byte-verified source file outside the audit tooling, each sha256 matches, each line is in range, related_tests is a subset of the selections, and acceptance is HOLD. The JSON reader rejects duplicate keys and NaN/Infinity. The mutation tests each reach the intended failure label (head, receipt digest, execution lock, controls, study, clauses, review, source, native runtime, test selection, citation reference, manifest pin), and boolean exit values are correctly rejected. Non-blocking hardening: item['line'] is range-checked but not type-checked, so true or 1.5 would pass; consider type(line) is int, matching the exit checks. Outputs correctly disclaim solver execution, approval, and substantive clause acceptance (HOLD).",
+  "files": {
+    "test_verify_public.py": "dcfc36a3d5ad6251bb48b8c46a595d4e62a6289e988fdde764e510f56303c2ed",
+    "test_verify_r20.py": "7ef47cf477dfdb35e5b89b42c3f93d7ab69fa84db180ef9f3219529cc080011a",
+    "verify_public.py": "2c6beae162f686a66be7232fb6412518fc9cfcdf425d6344170614452423dd4f",
+    "verify_r20.py": "f3728845b043130e2d19d80a6691c549a3c10c1ed1c1c2101955942cc2995360"
+  }
+}

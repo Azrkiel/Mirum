@@ -1,0 +1,527 @@
+{
+  "source_commit": "f828d27cb4aa9310510fb2102c3fb47de611fe1f",
+  "baseline": "2247025ecaad5ee5828ddba7ffed638d8b17a88e",
+  "scope": "Targeted addendum. Related tests are not per-clause acceptance. No original disposition overwritten.",
+  "items": {
+    "B16.05": {
+      "scope": "software partial",
+      "source": "backend/cad_evaluations/study_binding.py",
+      "line": 319,
+      "sha256": "dd28405c70747575eb6c6bdade1956a8a8312f732e3c353a6d1251ff70f131fb",
+      "related_tests": [
+        "backend.tests.test_study_http_native::test_two_downloads_http_with_native_grade"
+      ],
+      "remaining": "All frozen rows retained. Require a live ledger including missing STEP; fixture denominator is not a live frequency.",
+      "acceptance": "HOLD"
+    },
+    "B16.06": {
+      "scope": "software partial",
+      "source": "backend/cad_evaluations/study_binding.py",
+      "line": 319,
+      "sha256": "dd28405c70747575eb6c6bdade1956a8a8312f732e3c353a6d1251ff70f131fb",
+      "related_tests": [
+        "backend.tests.test_study_http_native::test_two_downloads_http_with_native_grade"
+      ],
+      "remaining": "All frozen rows retained. Require a live ledger including unsupported design; fixture denominator is not a live frequency.",
+      "acceptance": "HOLD"
+    },
+    "B16.07": {
+      "scope": "software partial",
+      "source": "backend/cad_evaluations/study_binding.py",
+      "line": 319,
+      "sha256": "dd28405c70747575eb6c6bdade1956a8a8312f732e3c353a6d1251ff70f131fb",
+      "related_tests": [
+        "backend.tests.test_study_http_native::test_two_downloads_http_with_native_grade"
+      ],
+      "remaining": "All frozen rows retained. Require a live ledger including infrastructure interruption; fixture denominator is not a live frequency.",
+      "acceptance": "HOLD"
+    },
+    "B16.08": {
+      "scope": "software partial",
+      "source": "backend/cad_evaluations/study_binding.py",
+      "line": 319,
+      "sha256": "dd28405c70747575eb6c6bdade1956a8a8312f732e3c353a6d1251ff70f131fb",
+      "related_tests": [
+        "backend.tests.test_study_http_native::test_two_downloads_http_with_native_grade"
+      ],
+      "remaining": "All frozen rows retained. Require a live ledger including measured failure; fixture denominator is not a live frequency.",
+      "acceptance": "HOLD"
+    },
+    "B19.04": {
+      "scope": "software partial",
+      "source": "backend/cad_evaluations/study_binding.py",
+      "line": 120,
+      "sha256": "dd28405c70747575eb6c6bdade1956a8a8312f732e3c353a6d1251ff70f131fb",
+      "related_tests": [
+        "backend.tests.test_study_http_native::test_two_downloads_http_with_native_grade"
+      ],
+      "remaining": "Check three plate submissions in a signed-in campaign, not just the frozen slot count.",
+      "acceptance": "HOLD"
+    },
+    "B19.05": {
+      "scope": "software partial",
+      "source": "backend/cad_evaluations/study_binding.py",
+      "line": 120,
+      "sha256": "dd28405c70747575eb6c6bdade1956a8a8312f732e3c353a6d1251ff70f131fb",
+      "related_tests": [
+        "backend.tests.test_study_http_native::test_three_tray_repeats_grade_natively_over_http"
+      ],
+      "remaining": "Three tray fixture grades are not three signed-in deliveries.",
+      "acceptance": "HOLD"
+    },
+    "B22.03": {
+      "scope": "software partial",
+      "source": "backend/cad_evaluations/study_binding.py",
+      "line": 324,
+      "sha256": "dd28405c70747575eb6c6bdade1956a8a8312f732e3c353a6d1251ff70f131fb",
+      "related_tests": [
+        "backend.tests.test_study_http_native::test_study_generate_download_and_finish_through_main"
+      ],
+      "remaining": "Live reviewed runs, browser attribution and full delivery ledger needed.",
+      "acceptance": "HOLD"
+    },
+    "B64.09": {
+      "scope": "gap",
+      "source": "tools/wide_beam_fea/interval_campaign.py",
+      "line": 519,
+      "sha256": "802c016612dbdf93884ebd675b838f9caeddf96b4789a3791b8037918f0e4bbe",
+      "related_tests": [],
+      "remaining": "No curved-mesh sampling qualification; do not extrapolate the rectangular control.",
+      "acceptance": "HOLD"
+    },
+    "B91.01": {
+      "scope": "software partial",
+      "source": "tools/wide_beam_fea/interval_campaign.py",
+      "line": 163,
+      "sha256": "802c016612dbdf93884ebd675b838f9caeddf96b4789a3791b8037918f0e4bbe",
+      "related_tests": [
+        "tools.wide_beam_fea.test_interval_campaign::test_held_out_separation_applies_to_non_held_out_cases"
+      ],
+      "remaining": "Protocol only: independently attest split before tuning.",
+      "acceptance": "HOLD"
+    },
+    "B91.02": {
+      "scope": "software partial",
+      "source": "tools/wide_beam_fea/interval_campaign.py",
+      "line": 245,
+      "sha256": "802c016612dbdf93884ebd675b838f9caeddf96b4789a3791b8037918f0e4bbe",
+      "related_tests": [
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>0]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>1]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>2]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>3]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>4]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>5]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>6]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>7]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>8]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>9]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>10]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>11]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>12]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>13]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>14]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>15]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>16]"
+      ],
+      "remaining": "Protocol only: execute registered endpoint controls.",
+      "acceptance": "HOLD"
+    },
+    "B91.03": {
+      "scope": "software partial",
+      "source": "tools/wide_beam_fea/interval_campaign.py",
+      "line": 246,
+      "sha256": "802c016612dbdf93884ebd675b838f9caeddf96b4789a3791b8037918f0e4bbe",
+      "related_tests": [
+        "tools.wide_beam_fea.test_interval_campaign::test_held_out_separation_applies_to_non_held_out_cases"
+      ],
+      "remaining": "Protocol only: supply genuinely unseen interior cases.",
+      "acceptance": "HOLD"
+    },
+    "B91.04": {
+      "scope": "software partial",
+      "source": "tools/wide_beam_fea/interval_campaign.py",
+      "line": 252,
+      "sha256": "802c016612dbdf93884ebd675b838f9caeddf96b4789a3791b8037918f0e4bbe",
+      "related_tests": [
+        "tools.wide_beam_fea.test_interval_campaign::test_near_threshold_predictions_for_fixture"
+      ],
+      "remaining": "Protocol only: verify both sides with real reference fields.",
+      "acceptance": "HOLD"
+    },
+    "B91.05": {
+      "scope": "software partial",
+      "source": "tools/wide_beam_fea/interval_campaign.py",
+      "line": 26,
+      "sha256": "802c016612dbdf93884ebd675b838f9caeddf96b4789a3791b8037918f0e4bbe",
+      "related_tests": [
+        "tools.wide_beam_fea.test_interval_campaign::test_lower_bound_is_not_applied_to_other_cases"
+      ],
+      "remaining": "Protocol only: confirm exclusion from held-out totals.",
+      "acceptance": "HOLD"
+    },
+    "B91.06": {
+      "scope": "software partial",
+      "source": "tools/wide_beam_fea/interval_campaign.py",
+      "line": 263,
+      "sha256": "802c016612dbdf93884ebd675b838f9caeddf96b4789a3791b8037918f0e4bbe",
+      "related_tests": [
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_cli_is_exclusive_and_pins_exact_plan_bytes"
+      ],
+      "remaining": "Protocol only: establish external timestamp and custody.",
+      "acceptance": "HOLD"
+    },
+    "B91.07": {
+      "scope": "software partial",
+      "source": "tools/wide_beam_fea/interval_campaign.py",
+      "line": 128,
+      "sha256": "802c016612dbdf93884ebd675b838f9caeddf96b4789a3791b8037918f0e4bbe",
+      "related_tests": [
+        "tools.wide_beam_fea.test_interval_campaign::test_over_budget_attempt_counts_cost_and_cannot_supply_comparison"
+      ],
+      "remaining": "Protocol only: record enforced limits and measured resources.",
+      "acceptance": "HOLD"
+    },
+    "B91.08": {
+      "scope": "software partial",
+      "source": "tools/wide_beam_fea/interval_campaign.py",
+      "line": 173,
+      "sha256": "802c016612dbdf93884ebd675b838f9caeddf96b4789a3791b8037918f0e4bbe",
+      "related_tests": [
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>0]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>1]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>2]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>3]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>4]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>5]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>6]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>7]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>8]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>9]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>10]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>11]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>12]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>13]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>14]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>15]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>16]"
+      ],
+      "remaining": "Protocol only: independently approve allowance before campaign.",
+      "acceptance": "HOLD"
+    },
+    "B91.09": {
+      "scope": "software partial",
+      "source": "tools/wide_beam_fea/interval_campaign.py",
+      "line": 644,
+      "sha256": "802c016612dbdf93884ebd675b838f9caeddf96b4789a3791b8037918f0e4bbe",
+      "related_tests": [
+        "tools.wide_beam_fea.test_interval_campaign::test_reference_half_width_must_cover_richardson_remainder",
+        "tools.wide_beam_fea.test_interval_campaign::test_reference_half_width_covering_remainder_is_usable"
+      ],
+      "remaining": "Protocol only: substantiate reference resolution and uncertainty.",
+      "acceptance": "HOLD"
+    },
+    "B92.01": {
+      "scope": "software partial",
+      "source": "tools/wide_beam_fea/interval_campaign.py",
+      "line": 895,
+      "sha256": "802c016612dbdf93884ebd675b838f9caeddf96b4789a3791b8037918f0e4bbe",
+      "related_tests": [
+        "tools.wide_beam_fea.test_interval_campaign::test_report_preserves_denominators_and_offline_audit"
+      ],
+      "remaining": "Harness only; need paired candidate and independent reference intervals.",
+      "acceptance": "HOLD"
+    },
+    "B92.02": {
+      "scope": "software partial",
+      "source": "tools/wide_beam_fea/interval_campaign.py",
+      "line": 128,
+      "sha256": "802c016612dbdf93884ebd675b838f9caeddf96b4789a3791b8037918f0e4bbe",
+      "related_tests": [
+        "tools.wide_beam_fea.test_interval_campaign::test_summary_splits_disagreement_direction_and_pairs_costs"
+      ],
+      "remaining": "Harness only; need measured per-attempt time.",
+      "acceptance": "HOLD"
+    },
+    "B92.03": {
+      "scope": "software partial",
+      "source": "tools/wide_beam_fea/interval_campaign.py",
+      "line": 787,
+      "sha256": "802c016612dbdf93884ebd675b838f9caeddf96b4789a3791b8037918f0e4bbe",
+      "related_tests": [
+        "tools.wide_beam_fea.test_interval_campaign::test_failed_reference_attempt_is_gated_and_counted"
+      ],
+      "remaining": "Harness only; need complete failure ledger.",
+      "acceptance": "HOLD"
+    },
+    "B92.04": {
+      "scope": "software partial",
+      "source": "tools/wide_beam_fea/interval_campaign.py",
+      "line": 559,
+      "sha256": "802c016612dbdf93884ebd675b838f9caeddf96b4789a3791b8037918f0e4bbe",
+      "related_tests": [
+        "tools.wide_beam_fea.test_interval_campaign::test_interval_rules[candidate0-reference0-decisions0-reference_within_candidate-agreement]",
+        "tools.wide_beam_fea.test_interval_campaign::test_interval_rules[candidate1-reference1-decisions1-partial_overlap-agreement]",
+        "tools.wide_beam_fea.test_interval_campaign::test_interval_rules[candidate2-reference2-decisions2-miss-definite_disagreement]",
+        "tools.wide_beam_fea.test_interval_campaign::test_interval_rules[candidate3-reference3-decisions3-miss-candidate_inconclusive]",
+        "tools.wide_beam_fea.test_interval_campaign::test_interval_rules[candidate4-reference4-decisions4-miss-reference_unresolved]",
+        "tools.wide_beam_fea.test_interval_campaign::test_interval_rules[candidate5-reference5-decisions5-partial_overlap-reference_unresolved]"
+      ],
+      "remaining": "Harness only; need paired decisions.",
+      "acceptance": "HOLD"
+    },
+    "B92.05": {
+      "scope": "software partial",
+      "source": "tools/wide_beam_fea/interval_campaign.py",
+      "line": 559,
+      "sha256": "802c016612dbdf93884ebd675b838f9caeddf96b4789a3791b8037918f0e4bbe",
+      "related_tests": [
+        "tools.wide_beam_fea.test_interval_campaign::test_summary_splits_disagreement_direction_and_pairs_costs"
+      ],
+      "remaining": "Harness only; need resolved opposite-side evidence.",
+      "acceptance": "HOLD"
+    },
+    "B92.06": {
+      "scope": "software partial",
+      "source": "tools/wide_beam_fea/interval_campaign.py",
+      "line": 886,
+      "sha256": "802c016612dbdf93884ebd675b838f9caeddf96b4789a3791b8037918f0e4bbe",
+      "related_tests": [
+        "tools.wide_beam_fea.test_interval_campaign::test_report_preserves_denominators_and_offline_audit"
+      ],
+      "remaining": "Harness only; need miss numerator and paired denominator.",
+      "acceptance": "HOLD"
+    },
+    "B92.07": {
+      "scope": "software partial",
+      "source": "tools/wide_beam_fea/interval_campaign.py",
+      "line": 838,
+      "sha256": "802c016612dbdf93884ebd675b838f9caeddf96b4789a3791b8037918f0e4bbe",
+      "related_tests": [
+        "tools.wide_beam_fea.test_interval_campaign::test_report_preserves_denominators_and_offline_audit"
+      ],
+      "remaining": "Harness only; need inconclusive rate.",
+      "acceptance": "HOLD"
+    },
+    "B92.08": {
+      "scope": "software partial",
+      "source": "tools/wide_beam_fea/interval_campaign.py",
+      "line": 880,
+      "sha256": "802c016612dbdf93884ebd675b838f9caeddf96b4789a3791b8037918f0e4bbe",
+      "related_tests": [
+        "tools.wide_beam_fea.test_interval_campaign::test_report_preserves_denominators_and_offline_audit"
+      ],
+      "remaining": "Harness only; need unscored ledger.",
+      "acceptance": "HOLD"
+    },
+    "B92.09": {
+      "scope": "software partial",
+      "source": "tools/wide_beam_fea/interval_campaign.py",
+      "line": 868,
+      "sha256": "802c016612dbdf93884ebd675b838f9caeddf96b4789a3791b8037918f0e4bbe",
+      "related_tests": [
+        "tools.wide_beam_fea.test_interval_campaign::test_summary_splits_disagreement_direction_and_pairs_costs"
+      ],
+      "remaining": "Harness only; need independent resource reconciliation.",
+      "acceptance": "HOLD"
+    },
+    "B92.10": {
+      "scope": "software partial",
+      "source": "tools/wide_beam_fea/interval_campaign.py",
+      "line": 565,
+      "sha256": "802c016612dbdf93884ebd675b838f9caeddf96b4789a3791b8037918f0e4bbe",
+      "related_tests": [
+        "tools.wide_beam_fea.test_interval_campaign::test_interval_rules[candidate0-reference0-decisions0-reference_within_candidate-agreement]",
+        "tools.wide_beam_fea.test_interval_campaign::test_interval_rules[candidate1-reference1-decisions1-partial_overlap-agreement]",
+        "tools.wide_beam_fea.test_interval_campaign::test_interval_rules[candidate2-reference2-decisions2-miss-definite_disagreement]",
+        "tools.wide_beam_fea.test_interval_campaign::test_interval_rules[candidate3-reference3-decisions3-miss-candidate_inconclusive]",
+        "tools.wide_beam_fea.test_interval_campaign::test_interval_rules[candidate4-reference4-decisions4-miss-reference_unresolved]",
+        "tools.wide_beam_fea.test_interval_campaign::test_interval_rules[candidate5-reference5-decisions5-partial_overlap-reference_unresolved]"
+      ],
+      "remaining": "Harness only; need reference resolution audit.",
+      "acceptance": "HOLD"
+    },
+    "B92.11": {
+      "scope": "software partial",
+      "source": "tools/wide_beam_fea/interval_campaign.py",
+      "line": 175,
+      "sha256": "802c016612dbdf93884ebd675b838f9caeddf96b4789a3791b8037918f0e4bbe",
+      "related_tests": [
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>0]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>1]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>2]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>3]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>4]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>5]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>6]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>7]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>8]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>9]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>10]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>11]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>12]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>13]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>14]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>15]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>16]"
+      ],
+      "remaining": "Harness only; need new method pin for any change.",
+      "acceptance": "HOLD"
+    },
+    "B92.12": {
+      "scope": "software partial",
+      "source": "tools/wide_beam_fea/interval_campaign.py",
+      "line": 937,
+      "sha256": "802c016612dbdf93884ebd675b838f9caeddf96b4789a3791b8037918f0e4bbe",
+      "related_tests": [
+        "tools.wide_beam_fea.test_interval_campaign::test_report_preserves_denominators_and_offline_audit"
+      ],
+      "remaining": "Harness only; need actual independent decision, not a placeholder.",
+      "acceptance": "HOLD"
+    },
+    "B92.13": {
+      "scope": "software partial",
+      "source": "tools/wide_beam_fea/interval_campaign.py",
+      "line": 176,
+      "sha256": "802c016612dbdf93884ebd675b838f9caeddf96b4789a3791b8037918f0e4bbe",
+      "related_tests": [
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>0]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>1]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>2]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>3]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>4]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>5]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>6]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>7]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>8]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>9]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>10]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>11]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>12]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>13]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>14]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>15]",
+        "tools.wide_beam_fea.test_interval_campaign::test_freeze_rejects_invalid_preregistration[<lambda>16]"
+      ],
+      "remaining": "Harness only; need preserved v1 records and separate interpretation.",
+      "acceptance": "HOLD"
+    },
+    "B20.06": {
+      "scope": "policy only",
+      "source": "docs/plans/checked-engineering-v1/phase-3-framework-language/NATIVE-KERNEL-ROADMAP.md",
+      "line": 236,
+      "sha256": "09e0701878bbbd52a4f153603c00caaa658a177f8931257fa56cabb3730c72a1",
+      "related_tests": [],
+      "remaining": "Policy citation only; missing release pin conformance.",
+      "acceptance": "HOLD"
+    },
+    "B20.07": {
+      "scope": "policy only",
+      "source": "docs/plans/checked-engineering-v1/phase-3-framework-language/NATIVE-KERNEL-ROADMAP.md",
+      "line": 236,
+      "sha256": "09e0701878bbbd52a4f153603c00caaa658a177f8931257fa56cabb3730c72a1",
+      "related_tests": [],
+      "remaining": "Policy citation only; missing independent reader.",
+      "acceptance": "HOLD"
+    },
+    "B20.08": {
+      "scope": "policy only",
+      "source": "docs/plans/checked-engineering-v1/phase-3-framework-language/NATIVE-KERNEL-ROADMAP.md",
+      "line": 237,
+      "sha256": "09e0701878bbbd52a4f153603c00caaa658a177f8931257fa56cabb3730c72a1",
+      "related_tests": [],
+      "remaining": "Policy citation only; missing edit survival comparison.",
+      "acceptance": "HOLD"
+    },
+    "B20.09": {
+      "scope": "policy only",
+      "source": "docs/plans/checked-engineering-v1/phase-3-framework-language/NATIVE-KERNEL-ROADMAP.md",
+      "line": 238,
+      "sha256": "09e0701878bbbd52a4f153603c00caaa658a177f8931257fa56cabb3730c72a1",
+      "related_tests": [],
+      "remaining": "Policy citation only; missing measured unique capability or performance benefit.",
+      "acceptance": "HOLD"
+    },
+    "B20.10": {
+      "scope": "policy only",
+      "source": "docs/plans/checked-engineering-v1/phase-3-framework-language/NATIVE-KERNEL-ROADMAP.md",
+      "line": 239,
+      "sha256": "09e0701878bbbd52a4f153603c00caaa658a177f8931257fa56cabb3730c72a1",
+      "related_tests": [],
+      "remaining": "Policy citation only; missing clean release E2E.",
+      "acceptance": "HOLD"
+    },
+    "B20.11": {
+      "scope": "policy only",
+      "source": "docs/plans/checked-engineering-v1/phase-3-framework-language/NATIVE-KERNEL-ROADMAP.md",
+      "line": 234,
+      "sha256": "09e0701878bbbd52a4f153603c00caaa658a177f8931257fa56cabb3730c72a1",
+      "related_tests": [],
+      "remaining": "Policy citation only; missing owner promotion decision.",
+      "acceptance": "HOLD"
+    },
+    "B21.04": {
+      "scope": "policy only",
+      "source": "docs/plans/checked-engineering-v1/phase-3-framework-language/NATIVE-KERNEL-ROADMAP.md",
+      "line": 94,
+      "sha256": "09e0701878bbbd52a4f153603c00caaa658a177f8931257fa56cabb3730c72a1",
+      "related_tests": [],
+      "remaining": "Policy citation only; missing frozen corpus.",
+      "acceptance": "HOLD"
+    },
+    "B21.05": {
+      "scope": "policy only",
+      "source": "docs/plans/checked-engineering-v1/phase-3-framework-language/NATIVE-KERNEL-ROADMAP.md",
+      "line": 94,
+      "sha256": "09e0701878bbbd52a4f153603c00caaa658a177f8931257fa56cabb3730c72a1",
+      "related_tests": [],
+      "remaining": "Policy citation only; missing published binary gate.",
+      "acceptance": "HOLD"
+    },
+    "B208.01": {
+      "scope": "policy only",
+      "source": "docs/plans/checked-engineering-v1/phase-3-framework-language/NATIVE-KERNEL-ROADMAP.md",
+      "line": 234,
+      "sha256": "09e0701878bbbd52a4f153603c00caaa658a177f8931257fa56cabb3730c72a1",
+      "related_tests": [],
+      "remaining": "Policy citation only; missing retained product route.",
+      "acceptance": "HOLD"
+    },
+    "B208.02": {
+      "scope": "policy only",
+      "source": "docs/plans/checked-engineering-v1/phase-3-framework-language/NATIVE-KERNEL-ROADMAP.md",
+      "line": 218,
+      "sha256": "09e0701878bbbd52a4f153603c00caaa658a177f8931257fa56cabb3730c72a1",
+      "related_tests": [],
+      "remaining": "Policy citation only; missing timing on common edits.",
+      "acceptance": "HOLD"
+    },
+    "B208.03": {
+      "scope": "policy only",
+      "source": "docs/plans/checked-engineering-v1/phase-3-framework-language/NATIVE-KERNEL-ROADMAP.md",
+      "line": 218,
+      "sha256": "09e0701878bbbd52a4f153603c00caaa658a177f8931257fa56cabb3730c72a1",
+      "related_tests": [],
+      "remaining": "Policy citation only; missing peak memory comparison.",
+      "acceptance": "HOLD"
+    },
+    "B208.04": {
+      "scope": "policy only",
+      "source": "docs/plans/checked-engineering-v1/phase-3-framework-language/NATIVE-KERNEL-ROADMAP.md",
+      "line": 237,
+      "sha256": "09e0701878bbbd52a4f153603c00caaa658a177f8931257fa56cabb3730c72a1",
+      "related_tests": [],
+      "remaining": "Policy citation only; missing matched edit survival.",
+      "acceptance": "HOLD"
+    },
+    "B208.05": {
+      "scope": "policy only",
+      "source": "docs/plans/checked-engineering-v1/phase-3-framework-language/NATIVE-KERNEL-ROADMAP.md",
+      "line": 217,
+      "sha256": "09e0701878bbbd52a4f153603c00caaa658a177f8931257fa56cabb3730c72a1",
+      "related_tests": [],
+      "remaining": "Policy citation only; missing functional comparison.",
+      "acceptance": "HOLD"
+    }
+  }
+}

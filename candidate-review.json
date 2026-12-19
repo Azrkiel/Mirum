@@ -1,0 +1,132 @@
+{
+  "scope": "Independent re-review of L1\u2013L8 and S1\u2013S4 against the supplied main.py, process_runner.py, wide_beam_product.py, transactions.py, study_binding.py, delivered.py and the app.py tail, plus the supplied runtime facts (pinned SQLite 3.40.1 probe; regression 76 study + 815 other passed, 1 opt-in skipped; source pin f828d27cb4aa9310510fb2102c3fb47de611fe1f). This decides public candidate publication of a HOLD research snapshot only. It is not an execution, engineering or production approval. I ran nothing and did not check the pinned tree against these excerpts.",
+  "publication_blockers": [],
+  "publication_conditions": [
+    "Label the release as a HOLD research snapshot, not a production or engineering release.",
+    "Cite f828d27 as the only tested revision. State that the bench GREEN run (uncommitted changes over 658b2d0) and the absent native MQ13 run are not evidence for this revision.",
+    "State the documented limits: tagged-only process cleanup, synthetic or opt-in test coverage, study routes only for gated single-operator builds, and the compatibility breaks (tray beam schema /2, InspectedBayFit design argument, wide-beam job key, PROCESS_TREE_UNAVAILABLE).",
+    "Before tagging, confirm the files published at f828d27 are the ones reviewed here. Excerpts cannot establish this."
+  ],
+  "findings": {
+    "L1": {
+      "classification": "refuted_on_pinned_runtime",
+      "severity": "low",
+      "publication_blocker": false,
+      "production_hold": true,
+      "basis": "Taking the supplied probe to mean json_extract on the BLOB grade returned the value 'unavailable', it worked on the pinned SQLite 3.40.1. The original premise, that this works only on 3.45 or later, is reversed. The remaining risk is portability across SQLite versions, because 3.45+ handles BLOB arguments under JSONB rules.",
+      "caveat": "Do not apply the recommended TEXT-storage fix alone. snapshot() compares encoded(grade) (bytes) with r['grade']. With TEXT storage that comparison fails and every snapshot raises 'noncanonical grade'. Change both together, or keep BLOB storage and only add CAST(grade AS TEXT) inside json_extract."
+    },
+    "L2": {
+      "classification": "largely_resolved",
+      "severity": "low",
+      "publication_blocker": false,
+      "production_hold": true,
+      "basis": "generate() calls _generation_plans.lookup(plan_id, _plan_binding(...)). PlanBinding carries a digest of the ChatGPT session header, the provider, the model and body.prompt. dispatch() then requires body.prompt to equal a frozen slot prompt and the selection session to match the claiming session. GenerationPlans.lookup is not supplied, so it is unconfirmed that it compares the whole binding, including the prompt.",
+      "residual": "Confirm that lookup checks binding equality, prompt included."
+    },
+    "L3": {
+      "classification": "confirmed_risk",
+      "severity": "medium",
+      "publication_blocker": false,
+      "production_hold": true,
+      "basis": "The failure mode is closed (refusal), but it can stop a study campaign. main.py says the backend runs at /app and that the named volumes /app/tmp_parts and /app/telemetry_logs sit under it. '.jsonl' is in _INPUT_TYPES. Any telemetry, debug or log JSON or JSONL written under the backend tree causes 'product drift'. If that drift happens mid-stream, observe() fails and the slot sits dispatched until it is expired as budget_limit, so infrastructure drift is charged to the model. The full-tree hash also runs on every /study/slots poll.",
+      "residual": "Exclude runtime volume directories from the digest, or digest once at attach time. Separately, check that no stream receipt can turn product drift into a model outcome."
+    },
+    "L4": {
+      "classification": "resolved",
+      "severity": "info",
+      "publication_blocker": false,
+      "production_hold": false,
+      "basis": "open_attempts() wires ProductGrader, which implements probe_settings via native.probe_wide_beam_settings. Refusing CliGrader is intended behaviour. The _settings_gate docstring is slightly stale: a missing probe is gated unless synthetic_grader is set.",
+      "residual": "Confirm that no non-test grader declares synthetic=True (wide_beam_attempts.py was not supplied)."
+    },
+    "L5": {
+      "classification": "refuted",
+      "severity": "info",
+      "publication_blocker": false,
+      "production_hold": false,
+      "basis": "_settings_gate compares reviewed_case_sha256 with attempt.case_sha256 and validates settings_check before it calls record_settings_check. A mismatch therefore returns AttemptRefusal('case_mismatch' or 'settings_mismatch'). Other exceptions from record_settings_check (code not supplied) would still release the admission and surface as a 500."
+    },
+    "L6": {
+      "classification": "confirmed_low",
+      "severity": "low",
+      "publication_blocker": false,
+      "production_hold": true,
+      "basis": "The retry loop is unbounded, but it re-reads each pass and continues only while a complete attempt row keeps changing, so a livelock is unlikely. A related point: with archival configured, the non-wide _cancel_sync path calls settle() on the event-loop thread and can block on _archive_lock while a worker thread is saving an archive."
+    },
+    "L7": {
+      "classification": "refuted",
+      "severity": "info",
+      "publication_blocker": false,
+      "production_hold": false,
+      "basis": "In the supplied tail of app.py, 'return run_id' sits in the else-branch of 'if has_error', not inside a finally block, so exceptions are not swallowed. Error paths return None implicitly, and callers must handle that."
+    },
+    "L8": {
+      "classification": "unverified_hygiene",
+      "severity": "low",
+      "publication_blocker": false,
+      "production_hold": false,
+      "basis": "The test file was not supplied. The pinned regression passed, so SciPy is present there. Public users without SciPy may still hit a collection error. Adding importorskip and a slow marker is recommended."
+    },
+    "S1": {
+      "classification": "confirmed_documented_limitation",
+      "severity": "medium",
+      "publication_blocker": false,
+      "production_hold": true,
+      "basis": "_reap uses pidfd SIGKILL only on processes carrying MIRUM_PROCESS_TOKEN. Children still start with start_new_session=True, but no group kill is issued. The CLEANUP_SCOPE label and the ProcessRunner docstring state the escape honestly. CliGrader._kill and _abandon were not supplied.",
+      "residual": "While the direct child is unreaped, killpg on its session cannot hit a reused PID and is safe as an extra measure. A cgroup or container boundary is needed before production."
+    },
+    "S2": {
+      "classification": "premise_corrected",
+      "severity": "low",
+      "publication_blocker": false,
+      "production_hold": true,
+      "basis": "ProcessRunner.run() does not call _secret_free_env. An explicit env is passed through unfiltered (dict(env, MIRUM_PROCESS_TOKEN=...)). The default _minimal_env() is allowlist plus denylist: it drops MIRUM_ACCESS_TOKEN (TOKEN), MIRUM_CHATGPT_URL (_URL) and GEMINI_/GOOGLE_ variables. delivered._measure_wide_beam builds its env from _minimal_env(), which is safe.",
+      "residual": "Audit every caller that passes env= (the native wide-beam _stage, regen, dragster), or apply _secret_free_env inside run()."
+    },
+    "S3": {
+      "classification": "unverified",
+      "severity": "low",
+      "publication_blocker": false,
+      "production_hold": true,
+      "basis": "_stage_failed stores the PID, the process_owner token and the grader class name through record_stage_failure. The serialization in wide_beam_attempts.py and the evidence routes were not supplied. This concerns stored data in deployment, not the published source."
+    },
+    "S4": {
+      "classification": "accepted",
+      "severity": "info",
+      "publication_blocker": false,
+      "production_hold": false,
+      "basis": "The ledger stores only a SHA-256 digest of the session handle. Study routes depend on the global gate, which is open when MIRUM_ACCESS_TOKEN is unset, but claim() fails closed in that case because resolve_selection requires the token, so no slot can progress."
+    }
+  },
+  "new_observations": [
+    {
+      "id": "N1",
+      "severity": "medium",
+      "production_hold": true,
+      "finding": "/plan returns 'routed' with no plan_id when _route_event matches, and generate() then refuses study attempts that lack a plan_id. If the frozen plate or tray prompts ('Build this single part ... {brief}') match a checked capability such as editable_plate, those slots cannot run.",
+      "recommendation": "Assert in the pinned image that every frozen slot prompt returns route=null."
+    },
+    {
+      "id": "N2",
+      "severity": "low",
+      "production_hold": true,
+      "finding": "This is pre-existing and outside the diff: _require_admin compares the bearer token with '!=' rather than hmac.compare_digest.",
+      "recommendation": "Use a constant-time comparison."
+    }
+  ],
+  "production_holds": [
+    "L1 (portability; coupled snapshot fix)",
+    "L2 (lookup binding)",
+    "L3",
+    "L6",
+    "S1",
+    "S2",
+    "S3",
+    "N1",
+    "N2",
+    "No native or GREEN evidence for f828d27",
+    "Coverage is largely synthetic or opt-in"
+  ],
+  "summary": "No publication blockers for a public HOLD research snapshot, provided the release is labelled as such, pins f828d27 as the only tested revision, and carries the documented limits. Against the fuller context: L5 and L7 are refuted, L4 is resolved (ProductGrader implements probe_settings), L1 is refuted on the pinned SQLite 3.40.1 (but a TEXT-only fix would break snapshot), and L2 is largely resolved pending the GenerationPlans.lookup source. L3 is confirmed as a campaign risk, because the runtime volumes sit under the hashed /app tree and drift can be charged as budget_limit. S1 is a confirmed, documented limitation. S2's premise is corrected: an explicit env is not filtered at all. New: N1 (frozen prompts may route and block study slots). Production deployment stays on hold."
+}

@@ -1,0 +1,102 @@
+{
+  "passed": true,
+  "logic_errors": [
+    {
+      "id": "L1",
+      "severity": "medium",
+      "location": "backend/cad_evaluations/study_binding.py (_delivered, record)",
+      "finding": "Grades are written with encoded(grade), which returns ASCII bytes, so SQLite stores them as BLOBs. When regrade is true, the queries then call json_extract(grade,'$.status') on that BLOB. On SQLite before 3.45 (for example Debian bookworm's 3.40.x, which a Python 3.10 Linux image would likely use), json_extract raises 'JSON cannot hold BLOB values'. That would break the documented operator regrade path whenever a grade already exists. The synthetic regrade test may pass only because the test runtime has SQLite 3.45 or later.",
+      "recommendation": "Store the grade as TEXT (encoded(grade).decode('ascii')) or wrap the column in CAST(grade AS TEXT). Then run test_operator_regrade_only_for_missing_or_unavailable_grade in the pinned Linux image."
+    },
+    {
+      "id": "L2",
+      "severity": "medium",
+      "location": "backend/cad_evaluations/study_binding.py (dispatch) and backend/main.py (generate)",
+      "finding": "dispatch only checks that plan_id is non-empty and stores it. It does not check that the plan was produced from the frozen slot prompt or by the claiming session. The plan lookup in main.generate is not in this diff, so it is unverified whether a plan made from a modified prompt in the same session could drive a frozen slot.",
+      "recommendation": "Confirm that the existing plan lookup binds plan_id to the prompt and session, or bind the plan's prompt digest in dispatch."
+    },
+    {
+      "id": "L3",
+      "severity": "medium",
+      "location": "backend/cad_evaluations/study_binding.py (transaction, product_digest)",
+      "finding": "Every ledger transaction (claim, dispatch, observe, fail, deliver, snapshot, slots polling, and stream receipts) re-hashes every .py/.json/.md/.txt/etc. file under backend/, excluding only tests, __pycache__, dotfiles and backend/output. If the running backend writes any matching file elsewhere under backend/ (caches, logs, generated JSON), the study refuses every later operation as 'product drift' mid-campaign. The repeated full-tree hashing also costs time on every request.",
+      "recommendation": "Confirm nothing writes matching files under backend/ at runtime. Consider computing the digest once at attach time and comparing against that value."
+    },
+    {
+      "id": "L4",
+      "severity": "medium",
+      "location": "backend/engineering/program/transactions.py (_settings_gate) and wide_beam_attempts.py (CliGrader)",
+      "finding": "A grader without probe_settings that does not declare synthetic=True is now refused at admission, and settle refuses publication with 'wide_beam_settings_unchecked'. CliGrader in this diff has no probe_settings, and the test explicitly expects it to be refused. If CliGrader is the production grader, wide-beam studies are fully disabled. This fails closed, but it is a functional regression unless another production grader provides the probe.",
+      "recommendation": "Identify the production grader and confirm it implements probe_settings. Confirm that no non-test grader sets synthetic=True."
+    },
+    {
+      "id": "L5",
+      "severity": "low",
+      "location": "backend/engineering/program/transactions.py (_settings_gate \u2192 record_settings_check)",
+      "finding": "If the probe returns outcome 'ok' but reviewed_case_sha256 does not match the attempt, record_settings_check raises ValueError inside the transaction. _run releases the admission and re-raises, so the API probably returns an unhandled error instead of an AttemptRefusal.",
+      "recommendation": "Map this case to AttemptRefusal('settings_mismatch', ...)."
+    },
+    {
+      "id": "L6",
+      "severity": "low",
+      "location": "backend/engineering/program/transactions.py (settle loop)",
+      "finding": "settle retries in a 'while True' loop whenever _settle returns _ATTEMPT_CHANGED, with no upper bound. Attempt churn could keep it looping while it holds _archive_lock.",
+      "recommendation": "Bound the retries, or defer to the owned settle task after one retry."
+    },
+    {
+      "id": "L7",
+      "severity": "low",
+      "location": "frontend/app.py (stream_pipeline)",
+      "finding": "'return run_id' was added after progress_ph.empty(). If this is inside a finally block, which the surrounding context suggests, it swallows every exception. That includes Streamlit's rerun and stop control-flow exceptions and the new 'Study generation cannot follow a route' ValueError.",
+      "recommendation": "Move the return out of the finally block."
+    },
+    {
+      "id": "L8",
+      "severity": "low",
+      "location": "tools/wide_beam_fea/test_ritz_certificate.py",
+      "finding": "This test runs the full degree (30,12,12) certificate in the default suite, including an exact rational energy sum over a large trial basis. It also imports SciPy without importorskip. Expect a long runtime, or a collection failure where SciPy is absent.",
+      "recommendation": "Mark it slow or opt-in and add pytest.importorskip('scipy')."
+    }
+  ],
+  "security_concerns": [
+    {
+      "id": "S1",
+      "severity": "medium",
+      "location": "backend/process_runner.py and wide_beam_attempts.py (CliGrader._kill / _abandon)",
+      "finding": "Cleanup that used to kill the whole process group (killpg) has been replaced by a scan for processes tagged with the run's token. A descendant that starts with a fresh environment is no longer killed on timeout or cancel. _abandon then only closes the pipes and reaps the direct child, so an untagged solver descendant can keep running and holding CPU and memory. The new CLEANUP_SCOPE label documents this limitation but does not mitigate it.",
+      "recommendation": "Keep a group kill for the still-unreaped direct child's own session as an extra measure, or run the CLI under a cgroup or container boundary."
+    },
+    {
+      "id": "S2",
+      "severity": "low",
+      "location": "backend/process_runner.py (_secret_free_env)",
+      "finding": "An explicitly supplied child environment is filtered with a denylist (_ENV_DENY patterns), not an allowlist. Secret names that don't match a pattern would pass through to a child that parses untrusted geometry. An explicit MIRUM_ENGINEERING_OWNER also passes through when there is no current owner.",
+      "recommendation": "Check that _ENV_DENY covers names such as MIRUM_ACCESS_TOKEN and any session or cookie variables, or apply an allowlist."
+    },
+    {
+      "id": "S3",
+      "severity": "low",
+      "location": "backend/engineering/program/wide_beam_attempts.py (Grade.runtime, stage_failed journal)",
+      "finding": "Host PID, process owner and raw exception text are now stored durably. The client report hides the stage_failed runtime and error keys and reduces grader and audit reasons to a leading code. Grade.runtime is a new field, though, and this diff does not show that attempt.summary() and the evidence routes leave it out.",
+      "recommendation": "Confirm that no client-facing route serializes Grade.runtime."
+    },
+    {
+      "id": "S4",
+      "severity": "info",
+      "location": "frontend/study_ui.py",
+      "finding": "The raw ChatGPT session handle is kept in Streamlit session_state (review['session']) and sent in a header on fail and finish calls. That is server-side state and expected for binding, but the handle now lives longer in that state.",
+      "recommendation": "None required. Keep the study UI limited to gated single-operator builds, as the code intends."
+    }
+  ],
+  "observations": [
+    "Sensitive data: no real credentials, tokens, API keys, emails or personal identifiers were found. Secret-looking values ('parent-secret-value', 'postgres://user:parent-secret@host/db', 'explicit-secret', 'xyzzy-host-detail /srv/private/run', 'S'*43 session handles) are synthetic test fixtures.",
+    "User paths: no user-specific absolute paths. The docs use $env:TEMP, $PWD, /workspace, /results and /tmp. PINNED_IMAGE is a public image digest, not a secret.",
+    "Handbook plaintext: the docs cite handbook sections (\u00a7\u00a78, 9, 14, 16\u201320, Appendices A/B) by number only. No verbatim handbook passages were found.",
+    "Synthetic vs. real tests: test_study_binding, test_study_stream, test_study_ui, test_mq13_lifecycle (FixtureGrader declares synthetic=True), the lightweight test_mq13_trace cases, and the bench, interval and tray tests use synthetic or offline fixtures. Real-kernel tests are gated by real_kernel (pidfd and same PID namespace). The native MQ13 trace is opt-in (MIRUM_MQ13_NATIVE=1). test_study_http_native uses native STEP grading with an offline connection service. ritz_certificate is a numerical regression, not a physical test.",
+    "Provenance claims in the docs are self-limited. bench-protocol.md says its GREEN run was on uncommitted changes over 658b2d0 and has no pinned revision. mq13-trace.md says no native run covers these edits. tray-section-20-controls.md records no run. None of these can serve as release evidence for this candidate.",
+    "The study routes are attached only when MIRUM_STUDY_ROOT and MIRUM_STUDY_PIN are set. They depend on the app-wide access gate being in place.",
+    "Compatibility breaks are documented: stored tray beam evidence with schema /2 now evaluates as invalid, InspectedBayFit needs a design argument, and the wide-beam job key now includes the attempt ID. ProcessRunner returns PROCESS_TREE_UNAVAILABLE on hosts without pidfds or a matching PID namespace.",
+    "The study ledger stores only a SHA-256 digest of the session handle, and the test asserts the raw handle is absent from snapshots."
+  ],
+  "summary": "Candidate-only release-safety review, not an engineering approval or a production promotion decision. I found no credentials, sensitive personal data, user-specific paths or handbook plaintext. Secret-like strings are synthetic test fixtures. There are no confirmed hard blockers, but several items need verification before promotion. The most important are: L1, where JSON grades stored as BLOBs plus json_extract may break operator regrade on SQLite before 3.45 (likely in the pinned Linux image); L2, where plan_id is not shown to be bound to the frozen prompt; L3, where per-request backend hashing can lock the study after runtime file writes; L4, where the production grader may lack probe_settings, which would disable wide-beam admission; and S1, where removing the group kill lets untagged descendants survive cleanup. The tests are largely synthetic or opt-in, and the documented native and GREEN results do not cover this revision."
+}
