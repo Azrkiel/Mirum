@@ -73,6 +73,9 @@ def bundle_with(base, step, *, wide=True):
 class FixtureGrader:
     """Synthetic score/verify with the CLI's call shape. Never a solver result."""
 
+    # Declared synthetic: the settings gate and publication do not demand a native settings probe.
+    synthetic = True
+
     def __init__(self, case=CASE):
         self.case = case
         self.calls = []
@@ -658,6 +661,8 @@ def test_crash_between_grade_and_audit_recovers_as_interrupted_without_a_new_gra
         raise RuntimeError('injected crash before completion')
 
     monkeypatch.setattr(w.attempts, 'record_completion', crash)
+    # A process crash never reaches the in-process stage diagnostic.
+    monkeypatch.setattr(w.attempts, 'record_stage_failure', crash)
     with pytest.raises(RuntimeError):
         w.grade(rid)
     assert w.attempt(rid).state == 'graded'
@@ -814,7 +819,8 @@ def configure_run(w, monkeypatch, rev, *, step=None):
         assert (bid, client) == (brief_id, CLIENT)
         attempt = w.attempt(rev.revision_id)
         assert attempt.state == 'admitted' and attempt.brief_id == bid
-        assert key == 'program-revision:wide-beam:' + rev.revision_id
+        # One job key per attempt: a reused key would replay an earlier (possibly cancelled) job.
+        assert key == 'program-revision:wide-beam:' + rev.revision_id + ':' + attempt.attempt_id
         with w.host.transaction() as db:
             db.execute('INSERT INTO briefs(id, record) VALUES (?,?)', (bid, '{}'))
             db.execute('INSERT INTO jobs(id, brief, record, key) VALUES (?,?,?,?)',

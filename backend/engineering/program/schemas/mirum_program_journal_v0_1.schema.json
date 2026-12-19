@@ -8,7 +8,7 @@
     },
     "detail": {
       "patternProperties": {
-        "^[a-z_]{1,32}$": {
+        "^([a-z_]{1,32}|wide_beam_eligibility_sha256)$": {
           "anyOf": [
             {
               "type": "string"

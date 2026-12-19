@@ -54,13 +54,14 @@ __all__ = [
     'SelectionError', 'Selection', 'Grade', 'Audit', 'ArchiveIdentity', 'Attempt', 'WorkOrder', 'AttemptRefusal',
     'is_wide_beam', 'to_mm', 'normalize_permitted', 'permits', 'allowance', 'decide', 'thickness_agrees',
     'recomputed_status', 'grade_from_receipt', 'retire_program', 'WideBeamAttempts', 'DirectoryArchive',
-    'CliGrader',
+    'CliGrader', 'ELIGIBILITY_VERSION', 'settings_check_sha256', 'eligibility_sha256',
 ]
 
 WIDE_BEAM_CAPABILITY = 'wide_beam'
 SELECTION_VERSION = 'mirum_wide_beam_selection_v0_1'
 ATTEMPT_VERSION = 'mirum_wide_beam_attempt_v0_1'
 ARCHIVE_VERSION = 'mirum_wide_beam_archive_v0_1'
+ELIGIBILITY_VERSION = 'mirum_wide_beam_eligibility_v0_1'
 AGREEMENT_RULE = 'wide_beam_thickness_agreement_v1'
 AGREEMENT_TOLERANCE_MM = 0.000001  # the case's digital dimension tolerance, applied inclusively
 DEPTH_RANGE_MM = (6.0, 8.0)        # registered qualified thickness interval, inclusive
@@ -76,7 +77,10 @@ FINAL_STATES = ('published', 'withheld', 'failed', 'cancelled', 'stale', 'interr
 WITHHELD_PROBLEMS = frozenset({'wide_beam_fail', 'wide_beam_inconclusive', 'wide_beam_delivery_mismatch',
                                'wide_beam_missing', 'wide_beam_invalid'})
 JOURNAL_EVENTS = ('selected', 'admitted', 'duplicate', 'dispatched', 'graded', 'completed', 'late_output_refused',
-                  'cancel_requested', 'settings_refused') + FINAL_STATES
+                  'cancel_requested', 'settings_refused', 'stage_failed', 'settings_checked',
+                  'eligible') + FINAL_STATES
+# Journal detail keys never returned to a client: raw exception text and host process identities.
+_CLIENT_HIDDEN = frozenset({'error', 'runtime_pid', 'runtime_owner'})
 UNITS = {'mm': Decimal(1), 'cm': Decimal(10), 'm': Decimal(1000), 'in': Decimal('25.4')}
 DEFAULT_ARCHIVE_BYTES = 256 * 1024 * 1024
 _NAMED_FAILURES = ('case_mismatch', 'receipt_reused', 'worker_unavailable')
@@ -111,6 +115,35 @@ def _text(value, limit: int = _TEXT) -> str:
     return str(value).encode('ascii', 'replace').decode('ascii')[:limit]
 
 
+_REASON_CODE = re.compile(r'[A-Za-z_][A-Za-z0-9_]{0,63}')
+
+
+def _client_grade_reason(status, reason):
+    """Client view of a grade reason. A grader failure can carry exception text or CLI stderr; keep only its
+    leading code (``code`` or ``code: detail``), else the bare status. Other statuses are receipt codes."""
+    if reason is None or status != 'grader_failure':
+        return reason
+    code = reason.split(':', 1)[0].strip()
+    return code if _REASON_CODE.fullmatch(code) else 'grader_failure'
+
+
+def _client_audit_reason(reason):
+    """Client view of an audit reason. A failed audit carries exception text or verify CLI stderr; keep only
+    its leading code (``code`` or ``code: detail``), else 'audit_failed'."""
+    if reason is None:
+        return None
+    code = reason.split(':', 1)[0].strip()
+    return code if _REASON_CODE.fullmatch(code) else 'audit_failed'
+
+
+class EligibilityRefused(ValueError):
+    """The publication transaction cannot bind an eligibility record; ``reason`` is a settlement reason."""
+
+    def __init__(self, reason: str):
+        super().__init__(reason)
+        self.reason = reason
+
+
 def _opt_text(value, what: str):
     if value is None:
         return None
@@ -125,6 +158,36 @@ def _canonical(data) -> str:
 
 def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+def _strict_loads(data):
+    """JSON with duplicate keys and non-finite constants refused (no last-wins, no NaN)."""
+    def pairs(items):
+        out = {}
+        for key, value in items:
+            if key in out:
+                raise ValueError('duplicate JSON key')
+            out[key] = value
+        return out
+
+    def constant(name):
+        raise ValueError(f'non-finite JSON constant {name}')
+
+    return json.loads(data, object_pairs_hook=pairs, parse_constant=constant)
+
+
+def settings_check_sha256(check) -> str | None:
+    """Digest of a probe's settings_check, or None when it is not a canonical JSON object."""
+    if not isinstance(check, dict):
+        return None
+    try:
+        return _sha256(_canonical(check).encode())
+    except (TypeError, ValueError):
+        return None
+
+
+def eligibility_sha256(record: dict) -> str:
+    return _sha256(_canonical(record).encode())
 
 
 def _exact_keys(data, names, what: str) -> dict:
@@ -303,23 +366,40 @@ class Grade:
     case_sha256: str | None = None
     measured_mm: float | None = None
     measurement: dict | None = None
+    # Receiptless failures name the worker stage and the runtime that produced them.
+    stage: str | None = None
+    runtime: dict | None = None
 
     @classmethod
-    def failure(cls, reason) -> 'Grade':
-        return cls(status='grader_failure', reason=_text(reason))
+    def failure(cls, reason, *, stage=None, runtime=None) -> 'Grade':
+        return cls(status='grader_failure', reason=_text(reason), stage=stage,
+                   runtime=None if runtime is None else dict(runtime))
 
     @classmethod
     def from_dict(cls, data) -> 'Grade':
+        if isinstance(data, dict):  # records written before stage and runtime existed
+            data = {'stage': None, 'runtime': None, **data}
         _exact_keys(data, [f.name for f in dataclasses.fields(cls)], 'grade')
         if data['status'] not in GRADE_STATUSES:
             raise ValueError('grade status')
         measured = data['measured_mm']
+        runtime = data['runtime']
+        if runtime is not None:
+            if not isinstance(runtime, dict) or len(runtime) > 8:
+                raise ValueError('grade runtime')
+            for key, value in runtime.items():
+                _opt_text(key, 'runtime key')
+                if isinstance(value, str):
+                    _opt_text(value, 'runtime value')
+                elif value is not None and (isinstance(value, bool) or not isinstance(value, int)):
+                    raise ValueError('grade runtime')
         return cls(status=data['status'], reason=_opt_text(data['reason'], 'reason'),
                    step_sha256=_hex(data['step_sha256'], 64, 'step_sha256', optional=True),
                    receipt_sha256=_hex(data['receipt_sha256'], 64, 'receipt_sha256', optional=True),
                    case_sha256=_hex(data['case_sha256'], 64, 'case_sha256', optional=True),
                    measured_mm=None if measured is None else _finite(measured, 'measured_mm'),
-                   measurement=None if data['measurement'] is None else _measurement(data['measurement']))
+                   measurement=None if data['measurement'] is None else _measurement(data['measurement']),
+                   stage=_opt_text(data['stage'], 'stage'), runtime=None if runtime is None else dict(runtime))
 
 
 @dataclass(frozen=True)
@@ -794,6 +874,109 @@ class WideBeamAttempts:
                 released += 1
         return released
 
+    def record_stage_failure(self, attempt_id, *, stage, error, runtime, reason='stage_failed') -> Attempt | None:
+        """Journal an in-process stage failure and fail the attempt it left non-terminal.
+
+        One transaction: the diagnostic (failed stage, error type and text, runtime identity)
+        and the terminal attempt state commit together. A complete attempt keeps its
+        evidence and settles through the normal gates; a cancelled or working one is not touched.
+        An already terminal attempt (for example interrupted by a deadline) gains the diagnostic only.
+        """
+        with self.store.transaction() as db:
+            got = self._get(db, attempt_id)
+            if got is None:
+                return None
+            attempt, cancel = got
+            reclassified = None
+            if (reason == 'deadline' and attempt.state == 'interrupted' and not cancel
+                    and attempt.reason in ('interrupted_dispatched', 'interrupted_graded')):
+                reclassified = attempt.reason
+                attempt = self._evolve(attempt, reason=attempt.reason.replace('interrupted_', 'deadline_', 1))
+                self._write(db, attempt, expected_state='interrupted')
+            detail = {'stage': stage, 'error_type': type(error).__name__, 'error': _text(error),
+                      'attempt_state': attempt.state}
+            if reclassified is not None:
+                # The row's reason changed in this transaction: journal the transition alongside it.
+                detail.update(previous_reason=reclassified, attempt_reason=attempt.reason)
+            detail.update({'runtime_' + key: value for key, value in runtime.items()})
+            self._journal(db, attempt.program_id, attempt.revision_id, attempt.attempt_id, 'stage_failed', detail)
+            if attempt.state in ('admitted', 'dispatched', 'graded') and not cancel and not self.is_working(
+                    attempt_id):
+                return self._finalize(db, attempt, 'failed', reason)
+            return attempt
+
+    # -------------------------------------------------------------- effective settings
+
+    @property
+    def synthetic_grader(self) -> bool:
+        """True only for a grader that explicitly declares itself synthetic (test fixtures). Any other grader
+        must pass a recorded effective-settings probe before admission and publication."""
+        return getattr(self.grader, 'synthetic', False) is True
+
+    def record_settings_check(self, db, attempt: Attempt, result: dict) -> None:
+        """Journal the passing effective-settings check of an admitted attempt (caller's transaction)."""
+        check = result.get('settings_check')
+        digest = settings_check_sha256(check)
+        if (digest is None or check.get('passed') is not True or check.get('mismatches') != []
+                or result.get('reviewed_case_sha256') != attempt.case_sha256):
+            raise ValueError('only a passing settings check for this case is recorded')
+        self._journal(db, attempt.program_id, attempt.revision_id, attempt.attempt_id, 'settings_checked',
+                      {'basis': 'probe', 'passed': True, 'reviewed_case_sha256': attempt.case_sha256,
+                       'settings_check': check, 'settings_check_sha256': digest})
+
+    def settings_check_for(self, db, attempt: Attempt) -> dict | None:
+        """The recorded passing settings check of this attempt and case, or None (absent or altered)."""
+        row = db.execute("SELECT seq, detail FROM wide_beam_attempt_journal WHERE attempt_id=? "
+                         "AND event='settings_checked' ORDER BY seq DESC LIMIT 1", (attempt.attempt_id,)).fetchone()
+        if row is None:
+            return None
+        try:
+            detail = _strict_loads(row['detail'])
+        except ValueError:
+            return None
+        check = detail.get('settings_check') if isinstance(detail, dict) else None
+        if (not isinstance(check, dict) or detail.get('basis') != 'probe' or detail.get('passed') is not True
+                or check.get('passed') is not True or check.get('mismatches') != []
+                or detail.get('reviewed_case_sha256') != attempt.case_sha256
+                or detail.get('settings_check_sha256') != settings_check_sha256(check)):
+            return None
+        return dict(detail, journal_seq=row['seq'])
+
+    def record_eligibility(self, db, attempt, evidence_hash):
+        """Bind the checked decision to the publication transaction, not to a later report."""
+        probe = self.settings_check_for(db, attempt)
+        if probe is None:
+            if self.synthetic_grader:
+                return None
+            raise EligibilityRefused('wide_beam_settings_unchecked')
+        selection = self.selection(db, attempt.revision_id)
+        if selection is None or selection.sha256 != attempt.selection_sha256:
+            raise EligibilityRefused('wide_beam_selection_mismatch')
+        grade = attempt.grade
+        # The same selection, operands and tolerance publication_problem applied.
+        selected, measured, tolerance = selection.selected_mm, grade.measured_mm, selection.agreement_tolerance_mm
+        if measured is None or not thickness_agrees(selected, measured, tolerance):
+            raise EligibilityRefused('wide_beam_delivery_mismatch')
+        record = dict(schema_version=ELIGIBILITY_VERSION, job_id=attempt.job_id,
+                      selection_sha256=attempt.selection_sha256, case_sha256=attempt.case_sha256,
+                      step_sha256=attempt.step_sha256, receipt_sha256=grade.receipt_sha256,
+                      audit_receipt_sha256=attempt.audit.receipt_sha256, verdict=grade.status,
+                      archive_manifest_sha256=attempt.archive.manifest_sha256, evidence_hash=evidence_hash,
+                      dimension=dict(rule=AGREEMENT_RULE, selected_mm=selected, measured_mm=measured,
+                                     difference_mm=abs(selected - measured), tolerance_mm=tolerance,
+                                     agrees=True),
+                      settings={key: probe[key] for key in ('basis', 'passed', 'settings_check_sha256', 'journal_seq')})
+        self._journal(db, attempt.program_id, attempt.revision_id, attempt.attempt_id, 'eligible', record)
+        return eligibility_sha256(record)
+
+    def _runtime(self) -> dict:
+        try:
+            from process_runner import process_owner
+            owner = process_owner.get()
+        except ImportError:
+            owner = None
+        return {'grader': type(self.grader).__name__, 'owner': owner, 'pid': os.getpid()}
+
     # -------------------------------------------------------------- worker handoff
 
     @contextmanager
@@ -903,6 +1086,8 @@ class WideBeamAttempts:
                     'completion_conflict')
             if attempt.state != 'graded':
                 return AttemptRefusal('not_graded')
+            if archive is not None and archive.location != attempt.attempt_id:
+                return AttemptRefusal('archive_mismatch')
             new = self._evolve(attempt, state='complete', audit=audit, archive=archive)
             self._write(db, new, expected_state='graded')
             self._journal(db, new.program_id, new.revision_id, new.attempt_id, 'completed',
@@ -937,22 +1122,27 @@ class WideBeamAttempts:
         try:
             return await asyncio.shield(work)
         except asyncio.CancelledError:
-            with self.store.transaction() as db:
-                got = self._get(db, attempt_id)
-                if got is not None and got[0].state in ('dispatched', 'graded') and not got[1]:
-                    self._finalize(db, got[0], 'interrupted', 'interrupted_' + got[0].state)
-            self.reap(order.revision_id)
-            while not work.done():
+            try:
                 try:
-                    await asyncio.shield(work)
-                except asyncio.CancelledError:
-                    continue
-            if work.cancelled():
-                # The shield prevents caller cancellation from cancelling this future.
-                # An executor shutdown can cancel queued work before its finally runs.
-                self._release_worker(attempt_id)
-            else:
-                work.result()
+                    with self.store.transaction() as db:
+                        got = self._get(db, attempt_id)
+                        if (got is not None and got[0].lease == order.lease
+                                and got[0].state in ('dispatched', 'graded') and not got[1]):
+                            self._finalize(db, got[0], 'interrupted', 'interrupted_' + got[0].state)
+                finally:
+                    self.reap(order.revision_id, attempt_id=attempt_id)
+            finally:
+                while not work.done():
+                    try:
+                        await asyncio.wait({work})
+                    except asyncio.CancelledError:
+                        continue
+                if work.cancelled():
+                    # Executor shutdown can cancel queued work before its finally runs.
+                    self._release_worker(attempt_id)
+                elif (failure := work.exception()) is not None:
+                    # Recorded separately: the cancellation (or a wait_for deadline) still propagates.
+                    self.last_error = failure
             raise
 
     def _execute(self, order: WorkOrder, step: bytes):
@@ -983,9 +1173,14 @@ class WideBeamAttempts:
             if scratch is not None and self.archive is not None and (scratch / 'score').is_dir():
                 with stage('archive'):
                     archive = self._seal(order, scratch / 'score')
-            result = self.record_completion(order, audit, archive)
+            try:
+                result = self.record_completion(order, audit, archive)
+            except BaseException:
+                if archive is not None:
+                    self._discard_unreferenced_archive(archive)
+                raise
             if isinstance(result, AttemptRefusal) and archive is not None:
-                self.archive.discard(archive.location)
+                self._discard_unreferenced_archive(archive)
             return result
         finally:
             with stage('cleanup'):
@@ -993,30 +1188,41 @@ class WideBeamAttempts:
                 if scratch is not None:
                     shutil.rmtree(scratch.parent, ignore_errors=True)
 
+    def _discard_unreferenced_archive(self, archive):
+        try:
+            with self.store.transaction() as db:
+                got = self._get(db, archive.location)
+            # Preserve the archive if completion committed before raising.
+            if got is None or got[0].archive != archive:
+                self.archive.discard(archive.location)
+        except Exception as exc:
+            self.last_error = exc  # Startup retries orphan cleanup if the store is unavailable.
+
     def _score(self, order: WorkOrder, step: bytes):
         if self.grader is None or self.work_root is None:
-            return Grade.failure('worker_unavailable'), None
+            return Grade.failure('worker_unavailable', stage='worker', runtime=self._runtime()), None
         if not step:
             return Grade(status='missing', reason='empty_or_absent_step'), None
         if len(step) > MAX_STEP_BYTES:
             return Grade(status='invalid', reason='step_size_limit'), None
         try:
-            effective = self.grader.case_sha256()
+            attempt_probe = getattr(self.grader, 'case_sha256_for_attempt', None)
+            effective = (self.grader.case_sha256() if attempt_probe is None else attempt_probe(order.attempt_id))
         except Exception as exc:  # the worker cannot state what it would solve: never dispatch
-            return Grade.failure(f'case_unavailable: {type(exc).__name__}'), None
+            return Grade.failure(f'case_unavailable: {type(exc).__name__}', stage='case', runtime=self._runtime()), None
         if effective != order.case_sha256:
-            return Grade.failure('case_mismatch'), None
+            return Grade.failure('case_mismatch', stage='case', runtime=self._runtime()), None
         scratch = self.work_root / order.attempt_id / order.lease
         try:
             scratch.mkdir(parents=True, exist_ok=False)
             snapshot = scratch / 'candidate-input.step'
             snapshot.write_bytes(step)
         except OSError as exc:
-            return Grade.failure(f'scratch_unavailable: {type(exc).__name__}'), scratch
+            return Grade.failure(f'scratch_unavailable: {type(exc).__name__}', stage='scratch', runtime=self._runtime()), scratch
         try:
             receipt = self.grader.score(order, snapshot, scratch / 'score')
         except Exception as exc:
-            return Grade.failure(f'{type(exc).__name__}: {exc}'), scratch
+            return Grade.failure(f'{type(exc).__name__}: {exc}', stage='score', runtime=self._runtime()), scratch
         if isinstance(receipt, Grade) and receipt.status == 'delivery_mismatch':
             return receipt, scratch
         return grade_from_receipt(receipt), scratch
@@ -1064,13 +1270,20 @@ class WideBeamAttempts:
                 self._journal(db, attempt.program_id, attempt.revision_id, attempt.attempt_id, 'cancel_requested')
         return bool(found)
 
-    def reap(self, revision_id) -> None:
+    def is_working(self, attempt_id) -> bool:
+        with self._worker_lock:
+            return attempt_id in self._workers
+
+    def reap(self, revision_id, *, attempt_id=None) -> None:
         """Terminate owned worker processes of the revision's attempts (after the cancel commit)."""
         cancel = getattr(self.grader, 'cancel', None)
-        with self.store.transaction() as db:
-            ids = [row[0] for row in db.execute(
-                "SELECT id FROM wide_beam_attempts WHERE revision_id=? AND state IN "
-                "('dispatched','graded','cancelled','interrupted')", (revision_id,))]
+        if attempt_id is None:
+            with self.store.transaction() as db:
+                ids = [row[0] for row in db.execute(
+                    "SELECT id FROM wide_beam_attempts WHERE revision_id=? AND state IN "
+                    "('dispatched','graded','cancelled','interrupted')", (revision_id,))]
+        else:
+            ids = [attempt_id]  # The lease holder already knows which worker to stop.
         with self._worker_lock:
             for attempt_id in ids:
                 if attempt_id in self._workers:
@@ -1094,6 +1307,8 @@ class WideBeamAttempts:
         if cancel or attempt.state == 'cancelled':
             return 'wide_beam_cancelled'
         if attempt.state == 'interrupted':
+            if attempt.reason in ('deadline_dispatched', 'deadline_graded'):
+                return 'wide_beam_deadline'
             return 'wide_beam_interrupted'
         if attempt.state == 'failed':
             return 'wide_beam_' + (attempt.reason or 'attempt_failed')
@@ -1128,9 +1343,33 @@ class WideBeamAttempts:
         if (audit is None or not audit.ok or audit.status != grade.status or audit.receipt_sha256 is None
                 or audit.receipt_sha256 != grade.receipt_sha256 or audit.step_sha256 != grade.step_sha256):
             return 'wide_beam_audit_failed'
-        if attempt.archive is None or self.archive is None or self.archive.check(attempt.archive) is not None:
+        if (attempt.archive is None or self.archive is None or attempt.archive.location != attempt.attempt_id
+                or self.archive.check(attempt.archive) is not None):
             return 'wide_beam_archive_missing'
+        if grade.status == 'pass' and not self.synthetic_grader and self.settings_check_for(db, attempt) is None:
+            return 'wide_beam_settings_unchecked'
         return None if grade.status == 'pass' else 'wide_beam_' + grade.status
+
+    def validate_archive(self, attempt) -> str | None:
+        """Check the archive outside SQLite.
+
+        Injected archives must implement ``matches_receipt(identity, grade) -> bool``
+        for audited verdicts. It binds the sealed receipt and declared artifacts to
+        the audited grade. An archive without this check cannot support publication.
+        """
+        identity = attempt.archive
+        if self.archive is None or identity is None or identity.location != attempt.attempt_id:
+            return 'archive_invalid'
+        problem = self.archive.validate(identity)
+        if problem is not None:
+            return problem
+        grade, audit = attempt.grade, attempt.audit
+        if (grade is not None and grade.status in VERDICTS and audit is not None and audit.ok
+                and audit.receipt_sha256 == grade.receipt_sha256):
+            matches = getattr(self.archive, 'matches_receipt', None)
+            if not callable(matches) or matches(identity, grade) is not True:
+                return 'archive_invalid'
+        return None
 
     def settled(self, db, revision) -> None:
         """Record the terminal attempt state of a terminal revision in the same transaction."""
@@ -1162,7 +1401,7 @@ class WideBeamAttempts:
                     pending.append(attempt)
         for attempt in pending:
             try:
-                problem = self.archive.validate(attempt.archive)  # full digests, outside any transaction
+                problem = self.validate_archive(attempt)  # full digests, outside any transaction
             except Exception:
                 problem = 'archive_invalid'
             if problem is None:
@@ -1209,9 +1448,22 @@ class WideBeamAttempts:
         with self.store.transaction() as db:
             self._owned_revision(db, revision_id, client)
             selection = self.selection(db, revision_id)
+        journal = self.journal(revision_id)
+        for entry in journal:
+            detail = entry['detail']
+            if entry['event'] == 'stage_failed':
+                entry['detail'] = {k: v for k, v in detail.items() if k not in _CLIENT_HIDDEN}
+            elif entry['event'] == 'graded' and isinstance(detail, dict) and 'reason' in detail:
+                entry['detail'] = dict(detail, reason=_client_grade_reason(detail.get('status'), detail['reason']))
+            elif entry['event'] == 'completed' and isinstance(detail, dict) and 'audit_reason' in detail:
+                entry['detail'] = dict(detail, audit_reason=_client_audit_reason(detail['audit_reason']))
+        attempts = []
+        for attempt in self.attempts_for(revision_id):
+            summary = attempt.summary()
+            summary['grade_reason'] = _client_grade_reason(summary['verdict'], summary['grade_reason'])
+            attempts.append(summary)
         return {'selection': None if selection is None else dict(selection.to_dict(), sha256=selection.sha256),
-                'attempts': [a.summary() for a in self.attempts_for(revision_id)],
-                'journal': self.journal(revision_id)}
+                'attempts': attempts, 'journal': journal}
 
 
 # ------------------------------------------------------------------ evidence archive
@@ -1332,6 +1584,36 @@ class DirectoryArchive:
                 return 'archive_altered'
         return None
 
+    def matches_receipt(self, identity: ArchiveIdentity, grade: Grade) -> bool:
+        """Bind the sealed manifest to the receipt and the files the CLI audited."""
+        paths, problem = self._entries(identity)
+        if problem is not None:
+            return False
+        archived = {path.name: entry['sha256'] for path, entry in paths}
+        try:
+            if 'receipt.json' not in archived:
+                return False
+            data = (self._dir(identity.location) / 'receipt.json').read_bytes()
+            if _sha256(data) != archived['receipt.json']:
+                return False
+            receipt = _strict_loads(data)
+            if not isinstance(receipt, dict) or grade_from_receipt(receipt) != grade:
+                return False
+            receipt.pop('receipt_sha256', None)
+            if _sha256(_canonical(receipt).encode()) != grade.receipt_sha256:
+                return False
+            # Same artifact declarations consumed by cad_evaluations.wide_beam.verify.
+            expected = [{'path': 'candidate.step', 'sha256': grade.step_sha256}]
+            if 'worker_log' in receipt:
+                expected.append(receipt['worker_log'])
+            levels = [*receipt.get('primary', ()), *receipt.get('reference', ()),
+                      receipt.get('tensile_patch', {})]
+            for level in levels:
+                expected.extend(value for value in level.values() if isinstance(value, dict) and 'sha256' in value)
+            return all(archived[entry['path']] == entry['sha256'] for entry in expected)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError):
+            return False
+
     def discard(self, location) -> None:
         shutil.rmtree(self._dir(location), ignore_errors=True)
 
@@ -1346,78 +1628,126 @@ class DirectoryArchive:
 class CliGrader:
     """Adapter over ``python -m cad_evaluations.wide_beam`` (brief / score / verify) in the pinned environment.
 
-    Each call is a separate process group, so a cancel can terminate the scorer and its solver worker. The
-    caller supplies ``env`` (PYTHONPATH with the repository root and backend) and ``cwd`` as for the CLI tests.
+    Each call carries a process token and the current durable owner. The caller supplies ``env``
+    (PYTHONPATH with the repository root and backend) and ``cwd`` as for the CLI tests.
     Exit semantics follow the CLI: score exits 0 for every scientific status and 1 for grader_failure, with a
     receipt in both cases; verify exits 2 on an audit failure."""
 
     def __init__(self, *, command=None, env=None, cwd=None, timeout_s=960.0):
         self.command = list(command or [sys.executable, '-m', 'cad_evaluations.wide_beam'])
         self.env, self.cwd, self.timeout_s = env, cwd, timeout_s
-        self._procs: dict[str, subprocess.Popen] = {}
+        self._procs: dict[str, tuple[subprocess.Popen, str]] = {}
         self._cancelled: set[str] = set()
         self._lock = threading.Lock()
-        self._case: str | None = None
+
 
     def _run(self, key, args):
+        from process_runner import (_minimal_env, _observe, _pidfds_available, _same_pid_namespace,
+                                    _secret_free_env, process_owner)
+        if os.name == 'posix' and (not _pidfds_available() or not _same_pid_namespace()):
+            raise RuntimeError('Linux pidfds and a matching /proc PID namespace required')
+        token = uuid.uuid4().hex
+        # The child parses untrusted geometry: never hand it the parent's secrets, even from an explicit env.
+        env = dict(_minimal_env() if self.env is None else _secret_free_env(self.env), MIRUM_PROCESS_TOKEN=token)
+        if process_owner.get() is not None:
+            env['MIRUM_ENGINEERING_OWNER'] = process_owner.get()
         with self._lock:
             if key in self._cancelled:
                 raise RuntimeError('wide_beam_attempt_cancelled')
             process = subprocess.Popen([*self.command, *map(str, args)], stdout=subprocess.PIPE,
-                                       stderr=subprocess.PIPE, env=self.env, cwd=self.cwd, start_new_session=True)
-            self._procs[key] = process
+                                       stderr=subprocess.PIPE, env=env, cwd=self.cwd, start_new_session=True)
+            owned = process, token
+            self._procs[key] = owned
         try:
+            _observe(token, 'spawned')
             out, err = process.communicate(timeout=self.timeout_s)
         except subprocess.TimeoutExpired:
-            self._kill(process)
-            process.communicate()
+            self._kill(*owned)
+            try:
+                process.communicate(timeout=1)
+            except subprocess.TimeoutExpired:
+                self._abandon(process)
             raise TimeoutError('wide_beam_cli_timeout') from None
         finally:
-            with self._lock:
-                if self._procs.get(key) is process:
-                    del self._procs[key]
+            try:
+                _observe(token, 'cleanup')
+                _, remaining, complete = self._cleanup(*owned)
+                if process.poll() is not None:
+                    _observe(token, 'reaped')
+            finally:
+                with self._lock:
+                    if self._procs.get(key) is owned:
+                        del self._procs[key]
+        if not complete or remaining or process.returncode is None:
+            raise RuntimeError('wide_beam_cli_cleanup_unverified')
         return process.returncode, out.decode('utf-8', 'replace'), err.decode('utf-8', 'replace')
 
+    def _cleanup(self, process, token):
+        if os.name != 'posix':
+            return [], None, False
+        return self._kill(process, token)
+
     @staticmethod
-    def _kill(process) -> None:
-        killpg = getattr(os, 'killpg', None)
-        try:
-            if killpg is not None:
-                killpg(process.pid, signal.SIGKILL)
-            else:
+    def _abandon(process) -> None:
+        """Stop reading pipes still held open by an untagged descendant, then reap without a signal."""
+        if os.name == 'posix':
+            for pipe in (process.stdout, process.stderr):
+                try:
+                    if pipe is not None:
+                        pipe.close()
+                except OSError:
+                    pass
+        threading.Thread(target=process.wait, name='wide-beam-cli-reaper', daemon=True).start()
+
+    @staticmethod
+    def _kill(process, token, *, blocking=True):
+        if os.name == 'posix':
+            from process_runner import signal_process_tag_once, sweep_process_tag
+            needle = b'MIRUM_PROCESS_TOKEN=' + token.encode('ascii')
+            # Non-blocking callers (event loop, under the worker lock) signal once.
+            # The worker thread that owns the call then runs the bounded sweep.
+            if blocking:
+                return sweep_process_tag(needle)
+            signalled, _ = signal_process_tag_once(needle)
+            return signalled, None, False
+        else:
+            try:
                 process.kill()
-        except (ProcessLookupError, PermissionError):
-            pass
+            except (ProcessLookupError, PermissionError):
+                pass
 
     def case_sha256(self) -> str:
         """The case digest the pinned grader will actually solve (effective, not copied from review)."""
-        if self._case is None:
-            code, out, err = self._run('brief', ['brief'])
-            if code != 0:
-                raise RuntimeError(f'wide_beam_brief_exit_{code}: {_text(err)}')
-            self._case = json.loads(out)['case_sha256']
-        return self._case
+        return self.case_sha256_for_attempt('brief')
+
+    def case_sha256_for_attempt(self, attempt_id) -> str:
+        """Run an uncached brief under the attempt's cancellation key."""
+        code, out, err = self._run(attempt_id, ['brief'])
+        if code != 0:
+            raise RuntimeError(f'wide_beam_brief_exit_{code}: {_text(err)}')
+        return _strict_loads(out)['case_sha256']
 
     def score(self, order, step, out):
         code, _stdout, err = self._run(order.attempt_id, ['score', step, out])
         receipt = Path(out) / 'receipt.json'
         if not receipt.is_file():
             raise RuntimeError(f'wide_beam_score_exit_{code}: {_text(err)}')
-        return json.loads(receipt.read_text(encoding='utf-8'))
+        return _strict_loads(receipt.read_text(encoding='utf-8'))
 
     def verify(self, step, receipt, artifacts):
         attempt_id = Path(artifacts).parents[1].name
         code, out, err = self._run(attempt_id, ['verify', step, receipt, '--artifacts', artifacts])
         if code != 0:
-            raise ValueError(_text(err.strip() or f'wide_beam_verify_exit_{code}'))
-        return json.loads(out)
+            detail = err.strip()
+            raise ValueError(_text(f'wide_beam_verify_exit_{code}' + (f': {detail}' if detail else '')))
+        return _strict_loads(out)
 
     def cancel(self, attempt_id) -> None:
         with self._lock:
             self._cancelled.add(attempt_id)
-            process = self._procs.get(attempt_id)
-        if process is not None and process.poll() is None:
-            self._kill(process)
+            owned = self._procs.get(attempt_id)
+        if owned is not None:
+            self._kill(*owned, blocking=False)
 
     def release(self, attempt_id) -> None:
         with self._lock:

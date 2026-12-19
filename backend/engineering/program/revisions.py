@@ -56,7 +56,7 @@ _TEXT_CHARS = 240
 Id32 = Annotated[str, StringConstraints(min_length=32, max_length=32, pattern=r'^[0-9a-f]{32}$')]
 Hash64 = _Sha256
 Seq = Annotated[int, Field(ge=1, le=_MAX_INT)]
-DetailKey = Annotated[str, StringConstraints(min_length=1, max_length=32, pattern=r'^[a-z_]{1,32}$')]
+DetailKey = Annotated[str, StringConstraints(min_length=1, max_length=32, pattern=r'^([a-z_]{1,32}|wide_beam_eligibility_sha256)$')]
 DetailScalar = str | int | bool | None
 
 

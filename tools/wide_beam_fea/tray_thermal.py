@@ -4,9 +4,23 @@ from __future__ import annotations
 
 from bisect import bisect_left
 from dataclasses import dataclass, replace
+from fractions import Fraction
 
 from .tray_screen import Check, TrayCase, _clearance, _energy, _finite, _upper_limit
 from .tray_study import AXES, Region, StudyBinding, _declared, _named, _nonnegative, _require
+
+
+@dataclass(frozen=True)
+class HeatWindow:
+    """A declared averaging interval and control volume for heat accounting."""
+
+    start_s: float
+    end_s: float
+    control_volume_id: str
+
+    def valid_for(self, end_s: float | None) -> bool:
+        return (_nonnegative(self.start_s) and _finite(self.end_s)
+                and self.start_s < self.end_s == end_s and _named(self.control_volume_id))
 
 
 @dataclass(frozen=True)
@@ -18,6 +32,7 @@ class Exposure:
     heat_in_w: float
     material_model_id: str
     time_s: float | None  # None denotes steady state.
+    heat_input_window: HeatWindow | None = None
 
 
 @dataclass(frozen=True)
@@ -64,6 +79,9 @@ class ThermalCase:
                  and _declared(exposure.heat_region, occurrences) and _declared(exposure.sink_region, occurrences)
                  and _nonnegative(exposure.sink_temperature_k) and _nonnegative(exposure.heat_in_w)
                  and (exposure.time_s is None or _nonnegative(exposure.time_s)), 'thermal exposure')
+        window = exposure.heat_input_window
+        _require(window is None or (isinstance(window, HeatWindow) and window.valid_for(exposure.time_s)),
+                 'heat input averaging window')
         _require(all(map(_nonnegative, (self.energy_limit_w, self.transfer_limit_k, self.registration_limit_mm,
                                        self.coupling_limit_mm, self.minimum_gap_mm))), 'thermal limits')
 
@@ -89,16 +107,29 @@ class FieldWitness:
 
 
 @dataclass(frozen=True)
+class HeatInventory:
+    """Declared stored energies at two times, relative to the same reference in J."""
+
+    start_s: float
+    end_s: float
+    start_energy_j: float
+    end_energy_j: float
+    control_volume_id: str | None = None
+
+
+@dataclass(frozen=True)
 class ThermalEvidence:
     binding: StudyBinding
     tray_motion_mm: float
     neighbor_motion_mm: float
     heat_out_w: float
-    storage_rate_w: float
+    storage_rate_w: float | None  # Steady state requires explicit zero; transient uses the inventory.
     tray: FieldWitness
     neighbor: FieldWitness
     source_id: str = 'caller_declared_thermal_state'
     raw_report: bytes | None = None
+    inventory: HeatInventory | None = None
+    heat_output_window: HeatWindow | None = None
 
 
 @dataclass(frozen=True)
@@ -170,6 +201,46 @@ def _combine(first: Check, second: Check) -> Check:
     return max((first, second), key=lambda check: check.value)
 
 
+def _heat_balance(case: ThermalCase, evidence: ThermalEvidence) -> Check:
+    time = case.exposure.time_s
+    storage = evidence.storage_rate_w
+    inventory = evidence.inventory
+    input_window = case.exposure.heat_input_window
+    output_window = evidence.heat_output_window
+    scope = 'declared_heat_balance' if time is None else 'interval_heat_balance'
+    if time is None:
+        if inventory is not None or output_window is not None or (_finite(storage) and storage != 0):
+            return Check('invalid', reason='steady_state_storage', scope=scope)
+    else:
+        if inventory is None:
+            return Check('missing', reason='heat_inventory_required', scope=scope)
+        if (not isinstance(inventory, HeatInventory) or not _nonnegative(inventory.start_s)
+                or not _finite(inventory.end_s) or not inventory.start_s < inventory.end_s == time
+                or not all(map(_finite, (inventory.start_energy_j, inventory.end_energy_j)))):
+            return Check('invalid', reason='invalid_heat_inventory', scope=scope)
+        if input_window is None or output_window is None or inventory.control_volume_id is None:
+            return Check('missing', reason='heat_accounting_window_required', scope=scope)
+        inventory_window = HeatWindow(inventory.start_s, inventory.end_s, inventory.control_volume_id)
+        if (not isinstance(output_window, HeatWindow) or not output_window.valid_for(time)
+                or input_window != output_window or input_window != inventory_window):
+            return Check('invalid', reason='heat_accounting_window_mismatch', scope=scope)
+        if storage is not None:
+            return Check('invalid', reason='storage_rate_from_inventory_required', scope=scope)
+        # Subtract exactly before rounding so a large baseline cannot erase the change.
+        stored_change = Fraction(inventory.end_energy_j) - Fraction(inventory.start_energy_j)
+        try:
+            # The change itself must be representable, as before exact subtraction.
+            float(stored_change)
+            storage = float(stored_change / (Fraction(inventory.end_s) - Fraction(inventory.start_s)))
+        except OverflowError:
+            storage = None
+        if not _finite(storage):
+            return Check('invalid', reason='invalid_heat_inventory', scope=scope)
+    check = _energy(TrayCase(heat_in_w=case.exposure.heat_in_w, heat_out_w=evidence.heat_out_w,
+                             storage_rate_w=storage, energy_limit_w=case.energy_limit_w))
+    return replace(check, scope=scope)
+
+
 def evaluate_thermal(case: ThermalCase | None, binding: StudyBinding, fit: Check,
                      evidence: ThermalEvidence | None) -> ThermalResult:
     def unavailable(status: str, reason: str) -> ThermalResult:
@@ -186,11 +257,7 @@ def evaluate_thermal(case: ThermalCase | None, binding: StudyBinding, fit: Check
         return unavailable('invalid', 'invalid_thermal_evidence')
     if evidence.binding != binding:
         return unavailable('stale', 'stale_thermal_evidence')
-    energy = _energy(TrayCase(heat_in_w=case.exposure.heat_in_w, heat_out_w=evidence.heat_out_w,
-                              storage_rate_w=evidence.storage_rate_w, energy_limit_w=case.energy_limit_w))
-    if (case.exposure.time_s is None and _finite(evidence.storage_rate_w) and evidence.storage_rate_w != 0):
-        energy = replace(energy, status='invalid', reason='steady_state_storage')
-    energy = replace(energy, scope='declared_heat_balance')
+    energy = _heat_balance(case, evidence)
 
     motion = {case.tray.target.occurrence_id: evidence.tray_motion_mm,
               case.neighbor.target.occurrence_id: evidence.neighbor_motion_mm}

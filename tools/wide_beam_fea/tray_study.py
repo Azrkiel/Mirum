@@ -15,6 +15,8 @@ from typing import TYPE_CHECKING, ClassVar
 from .tray_screen import Check, TrayCase, _finite, _stiffness, _upper_limit
 
 if TYPE_CHECKING:
+    from backend.vendor.mirum_kernel.design import Design
+
     from .tray_thermal import ThermalCase, ThermalEvidence, ThermalResult
 
 
@@ -217,6 +219,19 @@ class StiffnessEvidence:
     raw_report: bytes | None = None
 
 
+def _evidence_scope(evidence: object) -> str | None:
+    """Scope for an exact, module-defined evidence type; caller subclasses get none."""
+    from .tray_native import (
+        BeamStiffnessEvidence, DeclaredFitReading, DeclaredStiffnessReading, InspectedBayFit,
+    )
+
+    return {
+        FitEvidence: 'declared_control', DeclaredFitReading: 'declared_reading',
+        InspectedBayFit: 'inspected_bay_fit', StiffnessEvidence: 'declared_control',
+        DeclaredStiffnessReading: 'declared_reading', BeamStiffnessEvidence: 'beam_idealization',
+    }.get(type(evidence))
+
+
 @dataclass(frozen=True)
 class StudyResult:
     """Local diagnostics. Revision and parent IDs identify the caller's declared history."""
@@ -245,20 +260,33 @@ class TrayStudy:
         _require(isinstance(self.step, bytes) and bool(self.step), 'immutable STEP bytes')
         _require(isinstance(self.case, AssemblyCase), 'assembly case')
         self.case.validate()
-        case_bytes = _canonical_bytes({'schema': STUDY_SCHEMA, 'case': asdict(self.case)})
+        case_record = asdict(self.case)
+        if self.case.thermal is not None and self.case.thermal.exposure.heat_input_window is None:
+            # Preserve bindings issued before the optional accounting window was added.
+            del case_record['thermal']['exposure']['heat_input_window']
+        case_bytes = _canonical_bytes({'schema': STUDY_SCHEMA, 'case': case_record})
         object.__setattr__(self, 'binding', StudyBinding(self.revision_id, self.parent_revision_id,
                                                       sha256(self.step).hexdigest(), len(self.step),
                                                       sha256(case_bytes).hexdigest()))
 
     def evaluate(self, *, fit: FitEvidence | None = None, stiffness: StiffnessEvidence | None = None,
-                 thermal: ThermalEvidence | None = None) -> StudyResult:
-        """Report mechanics independently so a failed fit retains both diagnoses."""
-        fit_check = self._fit(fit)
-        if isinstance(fit, FitEvidence):
-            fit_check = replace(fit_check, scope=type(fit).scope)
+                 thermal: ThermalEvidence | None = None, design: Design | None = None) -> StudyResult:
+        """Report mechanics independently so a failed fit retains both diagnoses.
+
+        An inspected bay fit keeps its scope only after the study STEP is read
+        again against the supplied original equipment-bay Design and reproduces
+        every evidence field. Scope labels come from exact evidence types only.
+        """
+        fit_check = self._fit(fit, design)
+        fit_scope = _evidence_scope(fit)
+        if fit_scope is not None and (fit_scope != 'inspected_bay_fit' or fit_check.status not in (
+                'invalid', 'stale', 'blocked')):
+            fit_check = replace(fit_check, scope=fit_scope)
         mechanics = self._mechanics(stiffness)
-        if isinstance(stiffness, StiffnessEvidence):
-            mechanics = replace(mechanics, scope=type(stiffness).scope)
+        scope = _evidence_scope(stiffness)
+        if scope is not None:
+            if scope != 'beam_idealization' or mechanics.status not in ('invalid', 'stale'):
+                mechanics = replace(mechanics, scope=scope)
             if mechanics.scope == 'beam_idealization' and mechanics.status == 'pass':
                 mechanics = replace(mechanics, status='unsupported', reason='tray_load_path_unverified')
         thermal_result = None
@@ -269,18 +297,25 @@ class TrayStudy:
         return StudyResult(self.binding, fit_check, mechanics, thermal_result,
                            fit, stiffness, thermal)
 
-    def _fit(self, evidence: FitEvidence | None) -> Check:
+    def _fit(self, evidence: FitEvidence | None, design: Design | None = None) -> Check:
         if evidence is None:
             return Check('missing', reason='fit_evidence_missing')
         if not isinstance(evidence, FitEvidence) or not _named(evidence.source_id):
             return Check('invalid', reason='invalid_fit_evidence')
+        if _evidence_scope(evidence) is None:
+            return Check('invalid', reason='unrecognized_fit_evidence_type')
         if evidence.binding != self.binding:
             return Check('stale', reason='fit_binding_mismatch')
-        if self.case.bay_spec_sha256 is not None:
-            from .tray_native import InspectedBayFit
+        from .tray_native import InspectedBayFit
 
-            if type(evidence) is not InspectedBayFit:
-                return Check('blocked', reason='bay_step_inspection_required')
+        if self.case.bay_spec_sha256 is not None and type(evidence) is not InspectedBayFit:
+            return Check('blocked', reason='bay_step_inspection_required')
+        if type(evidence) is InspectedBayFit:
+            # The record is never trusted by type: read the STEP again on the original Design.
+            if design is None:
+                return Check('blocked', reason='bay_design_required')
+            if not evidence.matches_inspection(self, design):
+                return Check('invalid', reason='bay_report_mismatch')
         rows = evidence.offsets
         if (not isinstance(rows, tuple) or len(rows) != len(self.case.mounts)
                 or any(not isinstance(row, MountOffset) or row.mount not in self.case.mounts for row in rows)
@@ -311,11 +346,21 @@ class TrayStudy:
             return Check('missing', reason='stiffness_evidence_missing')
         if not isinstance(evidence, StiffnessEvidence) or not _named(evidence.source_id):
             return Check('invalid', reason='invalid_stiffness_evidence')
+        if _evidence_scope(evidence) is None:
+            return Check('invalid', reason='unrecognized_stiffness_evidence_type')
         if evidence.binding != self.binding:
             return Check('stale', reason='stiffness_binding_mismatch')
+        if type(evidence).scope == 'beam_idealization':
+            from .tray_native import BeamStiffnessEvidence
+
+            if type(evidence) is not BeamStiffnessEvidence or not evidence.matches_report(self):
+                return Check('invalid', reason='beam_report_mismatch')
         interval = evidence.connector_interval_mm
         if not isinstance(interval, tuple) or len(interval) != 2:
             return Check('invalid', reason='invalid_connector_interval')
-        return _stiffness(TrayCase(connector_low_mm=interval[0], connector_high_mm=interval[1],
-                                   chassis_displacement_mm=evidence.chassis_displacement_mm,
-                                   connector_limit_mm=self.case.connector.limit_mm))
+        check = _stiffness(TrayCase(connector_low_mm=interval[0], connector_high_mm=interval[1],
+                                    chassis_displacement_mm=evidence.chassis_displacement_mm,
+                                    connector_limit_mm=self.case.connector.limit_mm))
+        if check.status == 'fail':
+            return replace(check, reason='connector_deflection_exceeds_limit')
+        return check

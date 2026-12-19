@@ -8,7 +8,7 @@ from pathlib import Path
 import threading
 import time
 
-from process_runner import _token_pids, process_observer
+from process_runner import CLEANUP_SCOPE, _token_pids, process_observer
 
 current_resources = ContextVar('wide_beam_resources', default=None)
 _logger = logging.getLogger(__name__)
@@ -79,6 +79,8 @@ class _ProcessSample:
                 sum(self.cpu_ticks.values()) / os.sysconf('SC_CLK_TCK') if self.cpu_ticks else None),
             'peak_worker_rss_bytes_sampled': self.peak_rss if self.cpu_ticks else None,
             'cleanup_unverifiable': self.cleanup_unverifiable,
+            # Counts token-tagged processes only; an untagged descendant is not observed.
+            'cleanup_scope': CLEANUP_SCOPE,
             'owned_processes_after_cleanup': (
                 None if self.cleanup_unverifiable else self.process_count_after_cleanup),
         }

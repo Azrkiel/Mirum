@@ -35,7 +35,18 @@ def _minimal_env() -> dict:
     return out
 
 
-process_owner = ContextVar('mirum_process_owner', default=None)
+def _secret_free_env(env) -> dict:
+    """Copy of a caller-supplied env without names matching the secret patterns (allowlist not applied)."""
+    out = {}
+    for name, value in env.items():
+        upper = str(name).upper()
+        if any(bad in upper for bad in _ENV_DENY) or upper.endswith(_ENV_DENY_SUFFIX):
+            continue
+        out[name] = value
+    return out
+
+
+process_owner =ContextVar('mirum_process_owner', default=None)
 process_observer = ContextVar('mirum_process_observer', default=None)
 
 
@@ -50,70 +61,198 @@ def _observe(token, event):
 
 
 UNVERIFIABLE = 'unverifiable'
+# Every cleanup result here covers processes that still carry their tag in the
+# initial environment. A descendant started with a fresh environment is not
+# found, so "nothing remaining" never means "no lingering solver".
+CLEANUP_SCOPE = 'tagged_processes_only'
 
 
 def recover_process_owner(owner):
     """Reap only descendants tagged by a former exclusive volume owner.
 
-    Returns None after a scan that ran and found nothing left, or UNVERIFIABLE when /proc cannot be
-    listed, so an orphaned solver outside our sessions could not be looked for.
+    Returns None after a complete scan found no remaining tagged process, or
+    UNVERIFIABLE when a process that might carry the owner tag could not be
+    inspected. Untagged descendants are outside this check (CLEANUP_SCOPE).
     """
     needle = b'MIRUM_ENGINEERING_OWNER=' + owner.encode('ascii')
-    for _ in range(_KILL_ROUNDS):
-        pids = _tagged_pids(needle)
-        if pids is None:
-            logging.getLogger(__name__).warning('process owner recovery unverifiable: /proc is not listable')
-            return UNVERIFIABLE
-        if not pids:
-            return
-        for pid in pids:
-            ProcessRunner._kill_token_process(pid)
-        time.sleep(_KILL_PAUSE)
-    remaining = _tagged_pids(needle)
-    if remaining is None:
-        logging.getLogger(__name__).warning('process owner recovery unverifiable: /proc is not listable')
-        return UNVERIFIABLE
-    if remaining:
+    _, pids, complete = sweep_process_tag(needle)
+    if pids:
         raise RuntimeError('Former engineering volume owner still has live processes')
+    if not complete:
+        logging.getLogger(__name__).warning('process owner recovery unverifiable: incomplete /proc scan')
+        return UNVERIFIABLE
 
 _KILL_ROUNDS = 5      # bounded rescans for token-bearing processes after the first kill
 _KILL_PAUSE = 0.01    # seconds between rescans; yields to the event loop
+_PROC = pathlib.Path('/proc')
+
+
+def _pidfds_available():
+    try:
+        fd = os.pidfd_open(os.getpid())
+        try:
+            signal.pidfd_send_signal(fd, 0)
+        finally:
+            os.close(fd)
+    except (AttributeError, OSError):
+        return False
+    return True
+
+
+def _same_pid_namespace():
+    # A procfs mounted from an ancestor namespace uses a different PID for
+    # pidfd_open. NSpid lists every PID from the procfs mount down to ours.
+    try:
+        status = (_PROC / 'self' / 'status').read_bytes()
+    except OSError:
+        return False
+    own = str(os.getpid()).encode('ascii')
+    return any(line.split() == [b'NSpid:', own] for line in status.splitlines())
+
+
+def _unrestricted_proc():
+    try:
+        mounts = (_PROC / 'self' / 'mountinfo').read_text(encoding='ascii').splitlines()
+    except (OSError, ValueError):
+        return False
+    found = False
+    for line in mounts:
+        fields = line.split()
+        if len(fields) < 10 or '-' not in fields:
+            return False
+        root, target, options = fields[3:6]
+        if target.startswith('/proc/') and target.split('/')[2] in ('self', 'thread-self'):
+            return False
+        if target.startswith('/proc/') and target.split('/')[2].isdecimal():
+            return False
+        if target != '/proc':
+            continue
+        after = fields[fields.index('-') + 1:]
+        if len(after) != 3:
+            return False  # malformed: fail closed as unverifiable, never raise into cleanup
+        fstype, _, super_options = after
+        hidepid = [opt for opt in (options + ',' + super_options).split(',') if opt.startswith('hidepid=')]
+        if fstype != 'proc' or root != '/' or any(opt not in ('hidepid=0', 'hidepid=off') for opt in hidepid):
+            return False
+        found = True
+    return found
+
+
+def _signal_tagged_pid(pid, needle):
+    # Open a stable handle, then recheck ownership. If the PID was reused after
+    # enumeration, the check protects its new holder. If it is reused after
+    # pidfd_open, the handle still names only the original process.
+    try:
+        fd = os.pidfd_open(pid)
+        try:
+            if needle not in (_PROC / str(pid) / 'environ').read_bytes().split(b'\0'):
+                return False
+            signal.pidfd_send_signal(fd, signal.SIGKILL)
+            return True
+        finally:
+            os.close(fd)
+    except (AttributeError, OSError):
+        return False
+
+
+def signal_process_tag_once(needle):
+    """One non-sleeping scan and pidfd signal pass for callers that must not block.
+
+    The owner of the process finishes with sweep_process_tag. Returns the
+    signalled PIDs and whether the scan was complete.
+    """
+    pids, complete = _scan_tagged_pids(needle)
+    return sorted(pid for pid in pids if _signal_tagged_pid(pid, needle)), complete
+
+
+def sweep_process_tag(needle):
+    """Return signalled PIDs, remaining visible matches, and final scan completeness.
+
+    Completeness covers tagged processes only (CLEANUP_SCOPE).
+    """
+    signalled = set()
+    for _ in range(_KILL_ROUNDS):
+        pids, complete = _scan_tagged_pids(needle)
+        if not pids:
+            return sorted(signalled), pids, complete
+        for pid in pids:
+            if _signal_tagged_pid(pid, needle):
+                signalled.add(pid)
+        time.sleep(_KILL_PAUSE)
+    pids, complete = _scan_tagged_pids(needle)
+    return sorted(signalled), pids, complete
 
 
 def _token_pids(token: str) -> 'list[int] | None':
     """Linux only: live pids whose initial environment still carries this call's token.
 
-    None means the scan could not run (no /proc), which is not the same as "none found".
+    None means ownership could not be checked for every relevant process.
     """
-    return _tagged_pids(b"MIRUM_PROCESS_TOKEN=" + token.encode("ascii"))
+    pids, complete = _scan_token_pids(token)
+    return pids if complete else None
 
 
-def _tagged_pids(needle: bytes) -> 'list[int] | None':
+def _scan_token_pids(token):
+    return _scan_tagged_pids(b"MIRUM_PROCESS_TOKEN=" + token.encode("ascii"))
+
+
+def _may_share_worker_uid(entry):
+    # Workers inherit our credentials. Linux may deny environ reads for
+    # unrelated users, and /proc/<pid> ownership can change for a nondumpable
+    # process. The status UIDs distinguish those cases.
+    geteuid = getattr(os, 'geteuid', None)
+    if geteuid is not None:
+        uid = str(geteuid()).encode('ascii')
+        try:
+            for line in (entry / 'status').read_bytes().splitlines():
+                if line.startswith(b'Uid:'):
+                    return uid in line.split()[1:]
+        except (FileNotFoundError, ProcessLookupError):
+            return False
+        except OSError:
+            pass
+    return True
+
+
+def _scan_tagged_pids(needle: bytes) -> tuple[list[int], bool]:
+    """Return visible matches and whether the scan could rule out hidden matches."""
+    if not _same_pid_namespace():
+        return [], False
     try:
-        entries = list(pathlib.Path("/proc").iterdir())
+        entries = list(_PROC.iterdir())
     except OSError:
-        return None   # no /proc: unverifiable; only the owned process group can be reaped
+        return [], False
     own = os.getpid()
     found = []
+    try:
+        complete = _unrestricted_proc()
+    except Exception:  # any unexpected mount table shape is unverifiable, not a cleanup failure
+        complete = False
     for entry in entries:
         if not entry.name.isdecimal() or int(entry.name) == own:
             continue
         try:
             environment = (entry / "environ").read_bytes()
+        except (FileNotFoundError, ProcessLookupError):
+            continue  # exited during enumeration
+        except PermissionError:
+            if _may_share_worker_uid(entry):
+                complete = False
+            continue
         except OSError:
-            continue  # exited, zombie (empty environ), or not readable by us
+            complete = False
+            continue
         if needle in environment.split(b"\0"):
             found.append(int(entry.name))
-    return found
+    return found, complete
 
 
 class ProcessRunner:
-    """Own a bounded set of POSIX sessions. This is lifecycle control, not isolation.
+    """Own a bounded set of Linux sessions. This is lifecycle control, not isolation.
 
     Each call gets a fresh MIRUM_PROCESS_TOKEN in its child environment. After a
-    timeout, an output overflow, or cancellation, the runner SIGKILLs its own
-    session and then any Linux process still carrying that token. Only this
-    call's descendants carry it, so other jobs are never signalled. Pipe drain
+    timeout, an output overflow, or cancellation, the runner SIGKILLs processes
+    carrying that token using pidfds. Pipe drain
     after the kill is bounded by drain_timeout, and transports are closed if EOF
     cannot arrive. A descendant that scrubs its environment escapes the token scan.
     """
@@ -126,32 +265,21 @@ class ProcessRunner:
         self.drain_timeout = drain_timeout
         self._slots = asyncio.Semaphore(max_processes)
         self._tasks = set()
+        self._closers = set()
         self._closed = False
 
     @staticmethod
-    def _kill_group(process):
-        try:
-            os.killpg(process.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
-
-    @staticmethod
-    def _kill_token_process(pid):
-        """SIGKILL a token-bearing process, and its group only when it leads one and is not ours."""
-        try:
-            group = os.getpgid(pid)
-            if group == pid and group != os.getpgrp():
-                os.killpg(group, signal.SIGKILL)
-            os.kill(pid, signal.SIGKILL)
-        except OSError:
-            pass
-
-    @staticmethod
     def _close_transports(process):
-        """Close the pipes and subprocess transport (asyncio's `_transport` handle on CPython)."""
+        """Close pipes even if an unowned descendant holds them open."""
         transport = getattr(process, "_transport", None)
         if transport is not None:
-            transport.close()
+            for fd in (0, 1, 2):
+                pipe = transport.get_pipe_transport(fd)
+                if pipe is not None:
+                    pipe.close()
+            # Closing a live subprocess transport can itself send a numeric PID signal.
+            if process.returncode is not None:
+                transport.close()
 
     @staticmethod
     async def _finish(task):
@@ -184,15 +312,13 @@ class ProcessRunner:
     async def _reap(self, process, token, communication=None):
         """Kill this call's processes, bound the pipe drain, then reap the direct child."""
         _observe(token, 'cleanup')
-        if process.returncode is None:
-            # Unreaped, so its pid cannot be reused and killpg cannot hit another job.
-            self._kill_group(process)
+        needle = b'MIRUM_PROCESS_TOKEN=' + token.encode('ascii')
         for _ in range(_KILL_ROUNDS):
-            pids = _token_pids(token)
+            pids, _ = _scan_tagged_pids(needle)
             if not pids:
-                break  # none found, or no /proc (unverifiable; reported by the observer, not here)
+                break  # The observer reports whether the cleanup scan is verifiable.
             for pid in pids:
-                self._kill_token_process(pid)
+                _signal_tagged_pid(pid, needle)
             await asyncio.sleep(_KILL_PAUSE)
         process.stdin.close()
         if communication is None:
@@ -203,15 +329,38 @@ class ProcessRunner:
             await asyncio.wait_for(process.wait(), self.drain_timeout)
         except asyncio.TimeoutError:
             pass
+        self._close_when_exited(process)
         _observe(token, 'reaped')
+
+    def _close_when_exited(self, process):
+        """Close the subprocess transport once the child has exited.
+
+        Closing it earlier can signal by numeric PID, so a child that outlives the
+        bounded wait is closed by a background waiter, never signalled here.
+        """
+        transport = getattr(process, "_transport", None)
+        if transport is None:
+            return
+        if process.returncode is not None:
+            transport.close()
+            return
+
+        async def close_after_exit():
+            await process.wait()
+            if process.returncode is not None:
+                transport.close()
+
+        closer = asyncio.ensure_future(close_after_exit())
+        self._closers.add(closer)
+        closer.add_done_callback(self._closers.discard)
 
     async def run(self, command, *, input=b"", cwd=None, env=None):
         if self._closed:
             return dict(code="WORKER_CLOSED", message="Worker is closed", returncode=None,
                         stdout="", stderr="")
-        if os.name != "posix":
+        if os.name != "posix" or not _pidfds_available() or not _same_pid_namespace():
             return dict(code="PROCESS_TREE_UNAVAILABLE", returncode=None, stdout="", stderr="",
-                        message="POSIX process groups required; run the worker in Linux/Docker")
+                        message="Linux pidfds and a matching /proc PID namespace required")
         task = asyncio.current_task()
         self._tasks.add(task)
         token = secrets.token_hex(16)

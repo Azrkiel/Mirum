@@ -34,7 +34,7 @@ from engineering.language.diagnostics import HINTS as _MEL_HINTS
 from engineering.language.diagnostics import LEXICAL as _MEL_LEXICAL
 from engineering.language.diagnostics import SEMANTIC as _MEL_SEMANTIC
 from engineering.language.diagnostics import SYNTAX as _MEL_SYNTAX
-from .revisions import BundleDigests, EvidenceSummary, RevisionDiff
+from .revisions import BundleDigests, DetailKey, EvidenceSummary, RevisionDiff
 from .versions import INTERFACE_ERROR_VERSION, PROGRAM_API_VERSION
 
 __all__ = [
@@ -407,8 +407,7 @@ class JournalLine(_Model):
     seq: Annotated[int, Field(ge=1, le=2 ** 53)]
     revision_id: Id32 | None = None
     event: Annotated[str, StringConstraints(max_length=32, pattern=r'^[a-z_]{1,32}$')]
-    detail: dict[Annotated[str, StringConstraints(pattern=r'^[a-z_]{1,32}$')],
-                 str | int | bool | None]
+    detail: dict[DetailKey, str | int | bool | None]
     created_at: Stamp
 
 

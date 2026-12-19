@@ -5,6 +5,7 @@ from hashlib import sha256
 from pathlib import Path
 import unittest
 
+from tools.wide_beam_fea import tray_thermal
 from tools.wide_beam_fea.tray_study import (
     AssemblyCase, Connector, Datum, FitEvidence, Joint, Mount, MountOffset,
     Occurrence, Payload, Region, StiffnessEvidence, Stock, TrayStudy,
@@ -104,6 +105,29 @@ class TrayStudyTests(unittest.TestCase):
         missing_hole = replace(self.fit, offsets=(MountOffset(MOUNT, None),))
         self.assertEqual(self.study.evaluate(fit=missing_hole).fit.status, 'fail')
 
+    def test_scope_labels_come_only_from_an_allowlist_of_exact_types(self):
+        class LabelledFit(FitEvidence):
+            scope = 'inspected_bay_fit'
+
+        class LabelledStiffness(StiffnessEvidence):
+            scope = 'declared_reading'
+
+        class RenamedFit(FitEvidence):
+            pass
+
+        fit = LabelledFit(self.study.binding, self.fit.offsets, 'caller')
+        stiffness = LabelledStiffness(self.study.binding, (1.125, 1.25), 1., 'caller')
+        result = self.study.evaluate(fit=fit, stiffness=stiffness)
+        self.assertEqual((result.fit.status, result.fit.reason), ('invalid', 'unrecognized_fit_evidence_type'))
+        self.assertEqual((result.stiffness.status, result.stiffness.reason),
+                         ('invalid', 'unrecognized_stiffness_evidence_type'))
+        self.assertNotIn(result.fit.scope, ('inspected_bay_fit', 'declared_reading', 'declared_control'))
+        self.assertNotIn(result.stiffness.scope, ('beam_idealization', 'declared_reading', 'declared_control'))
+        renamed = self.study.evaluate(fit=RenamedFit(self.study.binding, self.fit.offsets, 'caller')).fit
+        self.assertEqual(renamed.status, 'invalid')
+        plain = self.study.evaluate(fit=self.fit, stiffness=self.stiffness)
+        self.assertEqual((plain.fit.scope, plain.stiffness.scope), ('declared_control', 'declared_control'))
+
     def test_relative_motion_transfers_profile_and_reports_clearance(self):
         result = self.study.evaluate(fit=self.fit, thermal=self.thermal).thermal
         self.assertEqual(result.tray.source_coordinate_mm, 1.5)
@@ -133,6 +157,65 @@ class TrayStudyTests(unittest.TestCase):
         result = self.study.evaluate(fit=self.fit, thermal=misregistered).thermal
         self.assertEqual(result.registration.status, 'fail')
         self.assertEqual(result.clearance.status, 'blocked')
+
+    def test_transient_balance_uses_storage_over_declared_interval(self):
+        # A 4 J/K control rises by 4 K in two seconds under 12 W in, 4 W out.
+        window = tray_thermal.HeatWindow(1., 3., 'test-volume')
+        transient = replace(CASE.thermal, exposure=replace(CASE.thermal.exposure, time_s=3.,
+                                                           heat_input_window=window))
+        study = replace(self.study, case=replace(CASE, thermal=transient))
+        inventory = tray_thermal.HeatInventory(1., 3., 4. * (302. - 300.), 4. * (306. - 300.), 'test-volume')
+        state = replace(self.thermal, binding=study.binding, heat_out_w=4., storage_rate_w=None,
+                        inventory=inventory, heat_output_window=window)
+        check = study.evaluate(thermal=state).thermal.energy
+        self.assertEqual((check.status, check.value, check.scope), ('pass', 0., 'interval_heat_balance'))
+        missing = study.evaluate(thermal=replace(state, inventory=None, storage_rate_w=8.)).thermal.energy
+        self.assertEqual((missing.status, missing.reason), ('missing', 'heat_inventory_required'))
+        wrong_time = replace(state, inventory=replace(inventory, end_s=2.))
+        self.assertEqual(study.evaluate(thermal=wrong_time).thermal.energy.reason, 'invalid_heat_inventory')
+        for edits in (dict(inventory=replace(inventory, start_s=2., end_energy_j=inventory.start_energy_j + 8.)),
+                      dict(heat_output_window=replace(window, start_s=2.)),
+                      dict(heat_output_window=replace(window, control_volume_id='other-volume')),
+                      dict(inventory=replace(inventory, control_volume_id='other-volume'))):
+            with self.subTest(edits=edits):
+                check = study.evaluate(thermal=replace(state, **edits)).thermal.energy
+                self.assertEqual((check.status, check.reason), ('invalid', 'heat_accounting_window_mismatch'))
+        changed_start = replace(transient, exposure=replace(transient.exposure,
+                                                           heat_input_window=replace(window, start_s=2.)))
+        changed_study = replace(study, case=replace(study.case, thermal=changed_start))
+        self.assertEqual(changed_study.evaluate(thermal=state).thermal.energy.status, 'stale')
+        omitted = replace(state, inventory=replace(inventory, end_energy_j=inventory.start_energy_j))
+        failed = study.evaluate(thermal=omitted).thermal.energy
+        self.assertEqual((failed.status, failed.value), ('fail', 8.))
+        overflow = replace(state, inventory=replace(inventory, start_energy_j=-10**308, end_energy_j=10**308))
+        self.assertEqual(study.evaluate(thermal=overflow).thermal.energy.status, 'invalid')
+
+    def test_transient_balance_requires_a_shared_accounting_window(self):
+        transient = replace(CASE.thermal, exposure=replace(CASE.thermal.exposure, time_s=3.))
+        study = replace(self.study, case=replace(CASE, thermal=transient))
+        for start, energy in ((1., 16.), (2., 8.)):
+            with self.subTest(start=start):
+                inventory = tray_thermal.HeatInventory(start, 3., 0., energy)
+                state = replace(self.thermal, binding=study.binding, heat_out_w=4., storage_rate_w=None,
+                                inventory=inventory)
+                check = study.evaluate(thermal=state).thermal.energy
+                self.assertEqual((check.status, check.reason), ('missing', 'heat_accounting_window_required'))
+
+    def test_transient_balance_preserves_a_one_joule_change_at_large_baseline(self):
+        window = tray_thermal.HeatWindow(0, 1, 'test-volume')
+        exposure = replace(CASE.thermal.exposure, time_s=1, heat_input_window=window)
+        study = replace(self.study, case=replace(CASE, thermal=replace(CASE.thermal, exposure=exposure)))
+        for start in (2**53, float(2**53)):
+            with self.subTest(start_type=type(start)):
+                inventory = tray_thermal.HeatInventory(0, 1, start, 2**53 + 1, 'test-volume')
+                state = replace(self.thermal, binding=study.binding, storage_rate_w=None,
+                                inventory=inventory, heat_output_window=window)
+                check = study.evaluate(thermal=state).thermal.energy
+                self.assertEqual((check.status, check.value, check.margin), ('fail', -1., -.875))
+
+    def test_steady_case_keeps_its_original_binding(self):
+        self.assertEqual(self.study.binding.case_sha256,
+                         '9072c95f21f51ff31027e5ca011c9fa1721d82e1ceba4a3c04e6b312a2e0cd7a')
 
     def test_contact_takes_precedence_over_transfer_and_gap_requirements(self):
         for motion in (1.25, 1.5):

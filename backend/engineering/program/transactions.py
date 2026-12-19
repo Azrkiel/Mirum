@@ -17,10 +17,13 @@ Importing this module loads no native kernel, web framework or client library.
 from __future__ import annotations
 
 import asyncio
+import logging
+import os
 import threading
 import time
 import uuid
 from collections import Counter
+from contextlib import ExitStack, nullcontext
 from datetime import datetime, timezone
 from hashlib import sha256
 
@@ -43,11 +46,13 @@ from .revision_store import RevisionStore, published_revision, revision_view
 from .revisions import (
     ProgramRevision, RevisionDiff, RevisionRefusal, build_payload, diff, evidence_from_run,
 )
-from .wide_beam_attempts import MAX_STEP_BYTES, AttemptRefusal, bundle_step, is_wide_beam
+from .wide_beam_attempts import (MAX_STEP_BYTES, AttemptRefusal, EligibilityRefused, bundle_step, is_wide_beam,
+                                 settings_check_sha256)
 
 __all__ = ['RevisionService']
 
 _DEFAULT = object()  # RevisionService(verifier=...) sentinel: build the real DeliveredVerifier
+_ATTEMPT_CHANGED = object()
 _CRASH_POINTS = ('after_admit_before_link', 'after_link_before_start', 'before_settle_commit',
                  'restore_after_validate')
 
@@ -60,6 +65,36 @@ def _built_for_publication(rev, run) -> bool:
     """The private wide-beam build has its own terminal outcome."""
     expected = 'geometry_built' if is_wide_beam(rev) else 'accepted'
     return run.lifecycle.value == 'completed' and run.outcome.value == expected
+
+
+def _log_drained(exc: BaseException) -> None:
+    logging.getLogger(__name__).warning('owned work failed while draining for cancellation: %s',
+                                        type(exc).__name__)
+
+
+async def _await_owned(work, *, cancel=False, record=_log_drained):
+    """Drain owned work before propagating cancellation, including repeated cancellation.
+
+    The cancellation always propagates (a wait_for deadline stays a timeout). A failure
+    of the drained work is handed to ``record`` instead of replacing it.
+    """
+    try:
+        return await asyncio.shield(work)
+    except asyncio.CancelledError:
+        if cancel and not work.done():
+            work.cancel()
+        while not work.done():
+            try:
+                await asyncio.wait({work})
+            except asyncio.CancelledError:
+                continue
+        if not work.cancelled() and (failure := work.exception()) is not None:
+            record(failure)
+        raise
+
+
+class _ShutdownBeforePublication(Exception):
+    """Roll back a wide-beam settlement interrupted before commit."""
 
 
 class RevisionService:
@@ -86,6 +121,12 @@ class RevisionService:
         self._archive_lock = threading.Lock()
         self.revision_store = RevisionStore(store, clock=clock)
         self._tasks: dict[str, asyncio.Task] = {}
+        self._runs: set[asyncio.Task] = set()
+        self._grading: dict[str, tuple[asyncio.Task, asyncio.Task]] = {}
+        self._pending_grade: set[str] = set()
+        self._publication_commit = threading.Lock()
+        self._close_task: asyncio.Task | None = None
+        self._closing = False
         self._admitting: Counter = Counter()
         self._admit_lock = threading.Lock()
         self.last_settle_error: BaseException | None = None
@@ -93,6 +134,10 @@ class RevisionService:
         self.recover()
 
     # ------------------------------------------------------------------ seams
+
+    def _record_drained(self, exc: BaseException) -> None:
+        """A drained task failed after cancellation: keep it as a diagnostic, never as the outcome."""
+        self.last_settle_error = exc
 
     def _crash_point(self, name: str) -> None:
         """Crash-injection seam. A no-op unless a test overrides it (names in _CRASH_POINTS)."""
@@ -322,6 +367,16 @@ class RevisionService:
     # ------------------------------------------------------------------ run
 
     async def run(self, revision_id, brief_id, *, client):
+        if self._close_task is not None:
+            raise RuntimeError('Revision service is closed')
+        work = asyncio.create_task(self._run(revision_id, brief_id, client=client))
+        self._runs.add(work)
+        try:
+            return await _await_owned(work, cancel=True, record=self._record_drained)
+        finally:
+            self._runs.discard(work)
+
+    async def _run(self, revision_id, brief_id, *, client):
         rs = self.revision_store
         with self.store.transaction() as db:
             rs.compact(db, now=self.clock())
@@ -386,29 +441,24 @@ class RevisionService:
                 rs.append_journal(db, rev.program_id, revision_id, 'admit_intent', {'brief_id': brief_id})
                 self._admitting[revision_id] += 1
         try:
-            if not wide:
-                return await self._admit_link_start(rev, brief_id, client, key=key)
-            try:
-                refusal = await self._settings_gate(revision_id, attempt, client)
-            except asyncio.CancelledError:
-                # No job thread exists yet. Do not leave a durable reservation behind.
-                with self.store.transaction() as db:
-                    self.wide_beam.release_admission(db, revision_id)
-                raise
-            if refusal is not None:
-                return refusal
-            work = asyncio.create_task(self._admit_link_start(rev, brief_id, client, key=key))
-            try:
-                return await asyncio.shield(work)
-            except asyncio.CancelledError:
-                # The admission thread may already own a native slot; finish linking or release it.
-                while not work.done():
-                    try:
-                        await asyncio.shield(work)
-                    except asyncio.CancelledError:
-                        continue
-                work.result()
-                raise
+            if wide:
+                try:
+                    refusal = await self._settings_gate(revision_id, attempt, client)
+                except (asyncio.CancelledError, Exception):
+                    # No job thread exists yet. Release the durable reservation.
+                    with self.store.transaction() as db:
+                        self.wide_beam.release_admission(db, revision_id)
+                    raise
+                if refusal is not None:
+                    return refusal
+            # A wide-beam job key names one attempt. JobController.admit replays any job already
+            # persisted under a key, including one cancelled by a shutdown during admission; a
+            # rerun under a revision-wide key would link that cancelled job. A duplicate request
+            # returns the same active attempt and so still replays its own job.
+            job_key = key + ':' + attempt.attempt_id if wide else key
+            work = asyncio.create_task(self._admit_link_start(rev, brief_id, client, key=job_key))
+            # The admission thread can already own a native slot. Finish linking or release it.
+            return await _await_owned(work, record=self._record_drained)
         finally:
             with self._admit_lock:
                 self._admitting[revision_id] -= 1
@@ -421,13 +471,20 @@ class RevisionService:
         Graders without a settings probe (synthetic test graders) are not gated here; their grade path is not
         native. Any probe outcome other than 'ok', including an unavailable runtime, fails closed."""
         probe = getattr(self.wide_beam.grader, 'probe_settings', None)
-        if probe is None:
+        if probe is None and self.wide_beam.synthetic_grader:
             return None
+        from process_runner import process_owner
+        token = process_owner.set(getattr(self.jobs, 'process_owner', None))
         try:
-            result = await probe()
+            result = (await probe() if probe is not None else
+                      {'outcome': 'settings_unavailable', 'reason': 'no_settings_probe'})
             outcome, reason = result.get('outcome'), result.get('reason')
         except Exception as exc:  # the settings stage could not establish agreement
             result, outcome, reason = {}, 'grader_failure', f'settings_probe: {type(exc).__name__}'
+        finally:
+            process_owner.reset(token)
+        if settings_check_sha256(result) is None:
+            result, outcome, reason = {}, 'settings_mismatch', 'settings_check'
         if outcome == 'ok':
             check = result.get('settings_check')
             if result.get('reviewed_case_sha256') != attempt.case_sha256:
@@ -443,6 +500,7 @@ class RevisionService:
                     if (current is None or current[1] or current[0].attempt_id != attempt.attempt_id
                             or current[0].state != 'admitted'):
                         return AttemptRefusal('attempt_unavailable')
+                    self.wide_beam.record_settings_check(db, current[0], result)
                 return None
         outcome = outcome if isinstance(outcome, str) and outcome else 'grader_failure'
         detail = {'outcome': outcome, 'reason': reason, 'reviewed_case_sha256': result.get('reviewed_case_sha256'),
@@ -474,6 +532,18 @@ class RevisionService:
                     self.wide_beam.release_admission(db, revision_id)
             raise
         holds_slot = admitted.owner is not None
+        if self._close_task is not None:
+            try:
+                if holds_slot:
+                    try:
+                        self._release_slot(admitted)
+                    finally:
+                        await self.jobs.wait(admitted.job.job_id)
+            finally:
+                if wide:
+                    with self.store.transaction() as db:
+                        self.wide_beam.release_admission(db, revision_id)
+            return rev
         started = False
         try:
             self._crash_point('after_admit_before_link')
@@ -517,24 +587,32 @@ class RevisionService:
     def _release_slot(self, admitted) -> None:
         """Cancel an admitted job and start it so its task ends and the native slot is released."""
         try:
-            self.jobs.cancel(admitted.job.job_id)
-        except KeyError:
-            pass
-        try:
-            self.jobs.start(admitted)
-        except Exception:
-            pass  # start() already released the slot on failure
+            try:
+                self.jobs.cancel(admitted.job.job_id)
+            except KeyError:
+                pass
+        finally:
+            try:
+                self.jobs.start(admitted)
+            except Exception:
+                pass  # start() already released the slot on failure
 
     def _own_settle(self, revision_id, job_id) -> None:
+        if self._close_task is not None:
+            return
         existing = self._tasks.get(revision_id)
         if existing is not None and not existing.done():
             return
+        self._pending_grade.add(revision_id)
         self._tasks[revision_id] = asyncio.create_task(self._settle_when_done(revision_id, job_id))
 
     async def _settle_when_done(self, revision_id, job_id) -> None:
         try:
-            await self.jobs.wait(job_id)
-            await self._grade_wide_beam(revision_id)
+            try:
+                await self.jobs.wait(job_id)
+                await self._grade_wide_beam(revision_id)
+            finally:
+                self._pending_grade.discard(revision_id)
             with self.store.transaction() as db:
                 record = self.revision_store.get(db, revision_id)
                 wide = record is not None and is_wide_beam(record[0])
@@ -548,13 +626,8 @@ class RevisionService:
             if self.publication_archive is None:
                 self.settle(revision_id)
             else:
-                work = asyncio.create_task(asyncio.to_thread(self.settle, revision_id))
-                try:
-                    await asyncio.shield(work)
-                finally:
-                    # Shutdown must let the owned disk operation leave the store before closing it.
-                    if not work.done():
-                        await work
+                await _await_owned(asyncio.create_task(asyncio.to_thread(self.settle, revision_id)),
+                                   record=self._record_drained)
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # the revision stays running; recovery (task 5) or a later settle finishes it
@@ -566,9 +639,17 @@ class RevisionService:
         return budget - elapsed if elapsed >= 0 else 0.0
 
     async def _grade_wide_beam(self, revision_id) -> None:
-        attempts = self.wide_beam
-        if attempts is None:
+        if self.wide_beam is None or self._close_task is not None or revision_id in self._grading:
             return
+        work = asyncio.create_task(self._grade_wide_beam_work(revision_id))
+        self._grading[revision_id] = work, asyncio.current_task()
+        try:
+            await _await_owned(work, cancel=True, record=self._record_drained)
+        finally:
+            del self._grading[revision_id]
+
+    async def _grade_wide_beam_work(self, revision_id) -> None:
+        attempts = self.wide_beam
         with self.store.transaction() as db:
             rev, cancel, _payload, run = self._settle_inputs(db, revision_id)
             if (not is_wide_beam(rev) or rev.state != 'running' or cancel or not run
@@ -602,12 +683,13 @@ class RevisionService:
         revision_id = rev.revision_id
         try:
             with stage('read_step'):
-                step = await asyncio.to_thread(self._read_candidate_step, rev.job_id, bundle)
+                work = asyncio.create_task(asyncio.to_thread(self._read_candidate_step, rev.job_id, bundle))
+                step = await _await_owned(work, record=self._record_drained)
         except (KeyError, ValueError, OSError) as exc:
-            self.last_settle_error = exc
-            with self.store.transaction() as db:
-                attempts.release_admission(db, revision_id, reason='step_unavailable')
-            facts['outcome'] = 'step_unavailable'
+            self._stage_failed(attempt, 'read_step', exc, facts, reason='step_unavailable')
+            return
+        except Exception as exc:
+            self._stage_failed(attempt, 'read_step', exc, facts)
             return
         from ..admission import native_slot, AdmissionBusy
         owner = object()
@@ -625,8 +707,7 @@ class RevisionService:
         try:
             remaining = self._remaining_study_time(attempt)
             if remaining <= 0:
-                facts['outcome'] = 'deadline_before_grade'
-                return
+                raise asyncio.TimeoutError('deadline before grading')
             facts['outcome'] = 'grading'
             with stage('grade'):
                 await asyncio.wait_for(attempts.execute(attempt.attempt_id, step, job_id=rev.job_id), remaining)
@@ -639,14 +720,31 @@ class RevisionService:
                 except Exception as exc:
                     self.last_settle_error = exc
         except asyncio.TimeoutError as exc:
-            facts['outcome'] = 'deadline'
-            self.last_settle_error = exc
+            self._stage_failed(attempt, 'deadline', exc, facts, reason='deadline')
         except asyncio.CancelledError:
             facts['outcome'] = 'cancelled'
             raise
+        except Exception as exc:
+            self._stage_failed(attempt, 'grade', exc, facts)
         finally:
             process_owner.reset(token)
             native_slot.release(owner)
+
+    def _stage_failed(self, attempt, stage_name, exc, facts, *, reason='stage_failed') -> None:
+        """Record a failed grading stage so settlement can finish the revision in this process.
+
+        Without the diagnostic the original failure propagates and the revision stays running
+        for startup recovery, as after a crash.
+        """
+        facts['outcome'] = reason
+        self.last_settle_error = exc
+        runtime = {'pid': os.getpid(), 'owner': getattr(self.jobs, 'process_owner', None),
+                   'grader': type(self.wide_beam.grader).__name__}
+        try:
+            self.wide_beam.record_stage_failure(attempt.attempt_id, stage=stage_name, error=exc,
+                                                runtime=runtime, reason=reason)
+        except Exception as diagnostic:
+            raise exc from diagnostic
 
     def _finish_resources(self, resources, rev, attempt, bundle, facts) -> None:
         """Log one resource report per admitted attempt. Instrumentation never changes the outcome."""
@@ -728,17 +826,42 @@ class RevisionService:
         transaction. Recheck the exact record and verification evidence at promotion.
         Both normal execution and startup recovery use this path.
         """
-        if self.publication_archive is None:
-            return self._settle(revision_id, recovered, validation_problem)
-        with self._archive_lock:
-            archived = self._prepare_archive(revision_id, validation_problem)
-            result = self._settle(revision_id, recovered, validation_problem, archived)
-            if result.state not in ('staged', 'running', 'published'):
+        with self._archive_lock if self.publication_archive is not None else nullcontext():
+            while True:
+                with self.store.transaction() as db:
+                    rev, cancel, payload, run = self._settle_inputs(db, revision_id)
+                    attempt = self._attempt_row(db, rev)
+                    if rev.state != 'running' or self._defer_settle(rev, cancel, run, attempt):
+                        return rev
+                    capture = self._prepare_archive(db, rev, cancel, payload, run, validation_problem)
                 try:
-                    self.publication_archive.discard(result)
-                except (OSError, ValueError) as exc:
-                    self.last_settle_error = exc
-            return result
+                    archived = self._save_archive(capture)
+                    result = self._settle(revision_id, recovered, validation_problem, archived, attempt)
+                    if result is not _ATTEMPT_CHANGED:
+                        return result
+                finally:
+                    if capture is not None:
+                        self._discard_uncommitted(capture[0])
+
+    def _attempt_row(self, db, rev):
+        if rev.state == 'running' and is_wide_beam(rev) and self.wide_beam is not None:
+            return self.wide_beam.latest(db, rev.revision_id)
+        return None
+
+    def _defer_settle(self, rev, cancel, run, attempt):
+        if not is_wide_beam(rev):
+            return False
+        if self._closing:
+            return True
+        if cancel or not run or not _built_for_publication(rev, run):
+            return False
+        if attempt is not None and (attempt[1] or attempt[0].state == 'cancelled'):
+            return False
+        rid = rev.revision_id
+        with self._admit_lock:
+            admitting = rid in self._admitting
+        return ((admitting and rid not in self._tasks) or rid in self._pending_grade or rid in self._grading
+                or (attempt is not None and self.wide_beam.is_working(attempt[0].attempt_id)))
 
     def _settle_inputs(self, db, revision_id):
         got = self.revision_store.get(db, revision_id) if type(revision_id) is str else None
@@ -757,25 +880,38 @@ class RevisionService:
                     run = False
         return rev, cancel, payload, run
 
-    def _prepare_archive(self, revision_id, validation_problem):
-        with self.store.transaction() as db:
-            rev, cancel, payload, run = self._settle_inputs(db, revision_id)
-            if (rev.state != 'running' or cancel or payload is None or not run
-                    or not _built_for_publication(rev, run)):
-                return None
-            program = self.revision_store.program(db, rev.program_id)
-            if program['head'] != rev.parent:
-                return None
-            problem, evidence = self._verified_publication(db, rev, run, validation_problem)
-            if problem is not None:
-                return None
-            preview = published_revision(rev, program['head_seq'] + 1, run.bundle, max(self._now(), rev.updated_at))
+    def _prepare_archive(self, db, rev, cancel, payload, run, validation_problem):
+        if (self.publication_archive is None or cancel or payload is None or not run
+                or not _built_for_publication(rev, run)):
+            return None
+        program = self.revision_store.program(db, rev.program_id)
+        if program['head'] != rev.parent:
+            return None
+        problem, evidence = self._verified_publication(db, rev, run, validation_problem)
+        if problem is not None:
+            return None
+        preview = published_revision(rev, program['head_seq'] + 1, run.bundle, max(self._now(), rev.updated_at))
+        return preview, payload, evidence
+
+    def _save_archive(self, capture):
+        if capture is None:
+            return None
+        preview, payload, evidence = capture
         try:
             self.publication_archive.save(preview, payload, evidence, self.publisher)
         except (OSError, KeyError, ValueError) as exc:
             self.last_settle_error = exc
             return None
         return preview, evidence_sha256(evidence)
+
+    def _discard_uncommitted(self, preview):
+        try:
+            with self.store.transaction() as db:
+                committed = self.revision_store.get(db, preview.revision_id)
+            if committed is None or committed[0].state != 'published':
+                self.publication_archive.discard(preview)
+        except Exception as exc:
+            self.last_settle_error = exc
 
     def _file_versions(self, attempt):
         # Single-owner local filesystem. Bind the outside-lock digest pass to
@@ -804,50 +940,60 @@ class RevisionService:
     def _validated_attempt(self, revision_id):
         # Hash after prospective publication copying, without holding the SQLite write lock.
         service = self.wide_beam
-        if service is None or service.archive is None:
-            return None
+        if service is None:
+            return None, None
         with self.store.transaction() as db:
             got = self.revision_store.get(db, revision_id)
             if not got or got[0].state != 'running' or not is_wide_beam(got[0]) or got[1]:
-                return None
+                return None, None
             row = service.latest(db, revision_id)
-            if not row or row[1] or row[0].state != 'complete' or not row[0].archive:
-                return None
+            if not row or row[1] or row[0].state != 'complete' or not row[0].archive or service.archive is None:
+                return row, None
             attempt = row[0]
             _, _, _, run = self._settle_inputs(db, revision_id)
             if not run or not run.bundle:
-                return None
+                return row, None
         try:
             stamps = self._file_versions(attempt)
-            if service.archive.validate(attempt.archive) is None:
+            if service.validate_archive(attempt) is None:
                 self.publisher.validate(attempt.job_id, run.bundle)
                 self._read_candidate_step(attempt.job_id, run.bundle)
-                return attempt, stamps
+                return row, (attempt, stamps)
         except (ValueError, OSError, KeyError) as exc:
             self.last_settle_error = exc
-        return None
+        return row, None
 
-    def _settle(self, revision_id, recovered, validation_problem, archived=None):
-        validated = self._validated_attempt(revision_id)
-        with self.store.transaction() as db:
-            rev, cancel, _payload, run = self._settle_inputs(db, revision_id)
-            if rev.state != 'running':
-                return rev
-            wide = is_wide_beam(rev)
-            if wide and not cancel and self.wide_beam is not None:
-                got = self.wide_beam.latest(db, revision_id)
-                cancel = got is not None and (got[1] or got[0].state == 'cancelled')
-                if got and got[0].state == 'complete' and got[0].archive and (not validated or got[0] != validated[0]):
-                    validation_problem = validation_problem or 'wide_beam_archive_missing'
-            if run and run.lifecycle not in TERMINAL and not (cancel and wide):
-                return rev
-            result = self._decide(db, rev, cancel, run, validation_problem, archived, validated)
-            self._settle_attempt(db, result)
-            if recovered:
-                self.revision_store.append_journal(db, result.program_id, result.revision_id,
-                                                   'recovered', {'state': result.state})
-            self._crash_point('before_settle_commit')
-            return result
+    def _settle(self, revision_id, recovered, validation_problem, archived, initial_attempt):
+        checked, validated = (None, None) if self._closing else self._validated_attempt(revision_id)
+        try:
+            # The store commits on context exit. Keep the publication gate held through that exit.
+            with ExitStack() as commit, self.store.transaction() as db:
+                rev, cancel, _payload, run = self._settle_inputs(db, revision_id)
+                wide = is_wide_beam(rev)
+                got = self._attempt_row(db, rev)
+                if rev.state != 'running' or self._defer_settle(rev, cancel, run, got):
+                    return rev
+                if got is not None:
+                    cancel = cancel or got[1] or got[0].state == 'cancelled'
+                    if not cancel and got[0].state == 'complete' and (got != checked or got != initial_attempt):
+                        return _ATTEMPT_CHANGED
+                    if not cancel and got[0].state == 'complete' and got[0].archive and not validated:
+                        validation_problem = validation_problem or 'wide_beam_archive_missing'
+                if run and run.lifecycle not in TERMINAL and not (cancel and wide):
+                    return rev
+                result = self._decide(db, rev, cancel, run, validation_problem, archived, validated)
+                self._settle_attempt(db, result)
+                if recovered:
+                    self.revision_store.append_journal(db, result.program_id, result.revision_id,
+                                                       'recovered', {'state': result.state})
+                self._crash_point('before_settle_commit')
+                if wide and result.state == 'published':
+                    commit.enter_context(self._publication_commit)
+                    if self._close_task is not None or self._closing:
+                        raise _ShutdownBeforePublication
+                return result
+        except _ShutdownBeforePublication:
+            return rev
 
     def _decide(self, db, rev, cancel, run, validation_problem, archived, validated) -> ProgramRevision:
         rs = self.revision_store
@@ -885,12 +1031,29 @@ class RevisionService:
                 if (preview != published_revision(rev, program['head_seq'] + 1, run.bundle, now)
                         or evidence_hash != detail['evidence_hash']):
                     return finish('failed', 'failed', 'archive_unavailable')
+            savepoint = False
             if is_wide_beam(rev):
                 if not validated or not self._unchanged(*validated):
                     return finish('failed', 'failed', 'wide_beam_archive_missing')
                 if self._remaining_study_time(validated[0]) <= 0:
                     return finish('failed', 'failed', 'wide_beam_deadline')
+                # An eligibility record exists only for a revision this transaction actually publishes.
+                db.execute('SAVEPOINT wide_beam_eligibility')
+                savepoint = True
+                try:
+                    digest = self.wide_beam.record_eligibility(db, validated[0], detail.get('evidence_hash'))
+                except EligibilityRefused as refused:
+                    # Fail closed in this transaction: a raise here would roll back and retry every settle.
+                    db.execute('ROLLBACK TO wide_beam_eligibility')
+                    db.execute('RELEASE wide_beam_eligibility')
+                    return finish('failed', 'failed', refused.reason)
+                if digest is not None:
+                    detail['wide_beam_eligibility_sha256'] = digest
             promoted = rs.promote(db, rev, expected_head=rev.parent, bundle=run.bundle, now=now, detail=detail)
+            if savepoint:
+                if promoted is None:
+                    db.execute('ROLLBACK TO wide_beam_eligibility')
+                db.execute('RELEASE wide_beam_eligibility')
             if promoted is None:
                 return finish('conflict', 'conflict', 'stale_parent')
             return promoted
@@ -909,10 +1072,11 @@ class RevisionService:
             problem = ('wide_beam_unavailable' if self.wide_beam is None
                        else self.wide_beam.publication_problem(db, rev, run.bundle))
         if problem is None and self.verifier is not None:
-            # The verified row must still match the job, bundle and current method version.
+            # The verified row must still match the job, bundle and current method version. Both scopes resolve
+            # the version through the same call-time binding; a wide-beam row must also carry its own check.
             problem = self.verifier.evidence.match_problem(
                 db, rev.revision_id, job_id=rev.job_id, bundle=run.bundle,
-                method_version=None if is_wide_beam(rev) else delivered.method_version())
+                method_version=delivered.method_version(), require_wide_beam_check=is_wide_beam(rev))
             if problem is None:
                 evidence = self.verifier.evidence.get(db, rev.revision_id)
         return problem, evidence
@@ -1197,7 +1361,7 @@ class RevisionService:
         self._crash_point('restore_after_validate')
         if is_wide_beam(target):
             try:
-                if await asyncio.to_thread(self.wide_beam.archive.validate, pinned[0].archive) is not None:
+                if await asyncio.to_thread(self.wide_beam.validate_archive, pinned[0]) is not None:
                     return RevisionRefusal(('record_altered',))
             except (OSError, ValueError, KeyError):
                 return RevisionRefusal(('record_altered',))
@@ -1279,8 +1443,27 @@ class RevisionService:
     # ------------------------------------------------------------------ shutdown
 
     async def close(self) -> None:
-        tasks = [t for t in self._tasks.values() if not t.done()]
+        if self._close_task is None:
+            self._close_task = asyncio.create_task(self._finish_close())
+        await _await_owned(self._close_task, record=self._record_drained)
+
+    def _mark_closing(self):
+        with self._publication_commit:
+            self._closing = True
+
+    async def _finish_close(self):
+        if self._publication_commit.acquire(blocking=False):
+            try:
+                self._closing = True
+            finally:
+                self._publication_commit.release()
+        else:
+            await asyncio.to_thread(self._mark_closing)
+        tasks = self._runs | set(self._tasks.values())
+        tasks.update(work for work, owner in self._grading.values() if owner not in tasks)
         for task in tasks:
-            task.cancel()
+            if not task.done():
+                task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
         self._tasks.clear()
+        self._pending_grade.clear()
