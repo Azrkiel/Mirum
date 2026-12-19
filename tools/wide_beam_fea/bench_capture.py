@@ -13,10 +13,32 @@ def fields(value, keys, label):
         raise ValueError(f'{label}: expected fields {keys}')
 
 
-def label(value, name):
+# Build U+FFFE and U+FFFF with chr() so the source holds no literal noncharacters.
+_NONCHARACTERS = chr(0xFFFE) + chr(0xFFFF) + r'\uD800-\uDFFF'
+# Identifiers: no C0 control at all.
+_FORBIDDEN_ID = re.compile(r'[\x00-\x1F' + _NONCHARACTERS + ']')
+# Free text: XML 1.0 admits tab, line feed and carriage return.
+_FORBIDDEN_TEXT = re.compile(r'[\x00-\x08\x0B\x0C\x0E-\x1F' + _NONCHARACTERS + ']')
+
+
+def _checked(value, name, forbidden):
     if not isinstance(value, str) or not value.strip() or value.strip() != value:
         raise ValueError(f'{name}: expected nonblank text')
+    if forbidden.search(value):
+        # C0 controls, noncharacters and lone surrogates cannot be published
+        # in XML and do not belong in identifiers or record text.
+        raise ValueError(f'{name}: forbidden control or noncharacter code point')
     return value
+
+
+def label(value, name):
+    """Identifier or code: no C0 control characters, including tab and newline."""
+    return _checked(value, name, _FORBIDDEN_ID)
+
+
+def free_text(value, name):
+    """Descriptive text: may span lines and contain tabs."""
+    return _checked(value, name, _FORBIDDEN_TEXT)
 
 
 def number(value, name, *, minimum=None, positive=False):

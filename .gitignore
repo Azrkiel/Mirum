@@ -49,3 +49,7 @@ bin/xfoil
 
 # R4 e2e browser suite output (screenshots, evidence.json)
 e2e/artifacts/
+
+# H6 bench campaign data and pytest basetemp (docs/cad-evaluations/bench-protocol.md)
+tools/wide_beam_fea/bench-local/
+tools/wide_beam_fea/.bench-test/

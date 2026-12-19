@@ -90,26 +90,42 @@ class ContactRuleTests(unittest.TestCase):
         self.assertEqual((stiffness.scope, stiffness.interval), ('declared_reading', (0., .25)))
         self.assert_contact_disposition(stiffness, 'measured_stiffness_evidence')
 
-    def test_inspected_bay_fit_never_passes_with_an_unexplained_negative_margin(self):
+    def test_forged_inspected_bay_fit_cannot_claim_inspected_scope(self):
         from tools.wide_beam_fea.tray_native import InspectedBayFit
 
         case = replace(CASE, bay_spec_sha256='a' * 64)
         study = TrayStudy(case, 'r1', 'parent', STEP.read_bytes())
-        # Simulate an inspector pass whose eight-decimal displayed offset sits just above
-        # the tolerance (kernel roundoff). Bypass __init__ so no kernel build is needed.
+        # Bypassing __init__ yields a record no fresh STEP inspection reproduces.
         evidence = object.__new__(InspectedBayFit)
-        for name, value in (('binding', study.binding), ('offsets', (MountOffset(MOUNT, .25000001),)),
+        for name, value in (('binding', study.binding), ('offsets', (MountOffset(MOUNT, 0.),)),
                             ('source_id', 'equipment-bay-report:control'), ('failure_reason', None),
                             ('raw_report', b'{}')):
             object.__setattr__(evidence, name, value)
         fit = study.evaluate(fit=evidence).fit
+        self.assertNotEqual(fit.status, 'pass')
+        self.assertNotEqual(fit.scope, 'inspected_bay_fit')
+
+    def test_inspected_bay_fit_never_passes_with_an_unexplained_negative_margin(self):
+        from copy import deepcopy
+        from unittest.mock import patch
+
+        from backend.vendor.mirum_kernel import inspection
+        from tools.wide_beam_fea.test_tray_native import bay_fixture
+        from tools.wide_beam_fea.tray_native import bay_fit_evidence
+
+        study, design, report = bay_fixture()
+        # An inspector pass whose eight-decimal displayed offset sits just above the
+        # tolerance (kernel roundoff). The same report is returned on re-inspection.
+        rounded = deepcopy(report)
+        rounded['mounting']['correspondences'][0]['offset_mm'] = design.alignment_tolerance + 4e-9
+        with patch.object(inspection, 'inspect_step', side_effect=lambda *_: deepcopy(rounded)):
+            evidence = bay_fit_evidence(study, design, rounded)
+            fit = study.evaluate(fit=evidence, design=design).fit
         self.assertEqual(fit.scope, 'inspected_bay_fit')
-        object.__setattr__(evidence, 'offsets', (MountOffset(MOUNT, .35),))
-        self.assertIn(study.evaluate(fit=evidence).fit.status, ('invalid', 'fail'))
         self.assertIn(getattr(fit, 'contact_rule', None), RULES, 'bay fit contact rule not recorded')
-        if fit.status == 'pass':
-            self.assertTrue(fit.margin >= 0 or fit.reason,
-                            f'bay fit passes with margin {fit.margin} and no stated reason')
+        self.assertEqual((fit.status, fit.reason), ('pass', 'inspector_pass_displayed_margin_rounded'))
+        # Outside the patched inspector, the fresh STEP read no longer reproduces the report.
+        self.assertEqual(study.evaluate(fit=evidence, design=design).fit.status, 'invalid')
 
 
 if __name__ == '__main__':

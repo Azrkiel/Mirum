@@ -107,7 +107,9 @@ def method_version() -> str:
     return compute_method_version(METHOD_SOURCES)
 
 
-_current_method_version = method_version
+def _current_method_version() -> str:
+    """Call-time lookup of the module's method_version (match_problem's parameter shadows the name)."""
+    return method_version()
 
 
 @functools.lru_cache(maxsize=1)
@@ -260,9 +262,11 @@ class EvidenceStore:
         row = db.execute('SELECT * FROM program_evidence WHERE revision_id=?', (revision_id,)).fetchone()
         return None if row is None else self._decode(row, revision_id)
 
-    def match_problem(self, db, revision_id: str, *, job_id, bundle, method_version=None) -> str | None:
+    def match_problem(self, db, revision_id: str, *, job_id, bundle, method_version=None,
+                      require_wide_beam_check=False) -> str | None:
         """None only for a verified row bound to this job, this bundle and the current method version.
 
+        With ``require_wide_beam_check`` a verified row lacking the wide-beam geometry check is stale.
         Usable inside an existing store transaction. Otherwise one of DELIVERED_REASONS."""
         try:
             record = self.get(db, revision_id)
@@ -278,6 +282,8 @@ class EvidenceStore:
                 bundle is None or record.manifest_sha256 != bundle.manifest_sha256))):
             return DELIVERED_EVIDENCE_STALE
         wide_beam = next((check for check in record.checks if check.check_id == _WIDE_BEAM_CHECK), None)
+        if wide_beam is None and require_wide_beam_check and record.verdict == 'verified':
+            return DELIVERED_EVIDENCE_STALE
         if wide_beam is not None:
             if wide_beam.method_version != _wide_beam_method_version() or (
                     record.verdict == 'verified' and not any(

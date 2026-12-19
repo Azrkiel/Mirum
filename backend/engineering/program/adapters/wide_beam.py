@@ -375,34 +375,14 @@ def _child_env(tag: str, scratch: Path) -> dict:
 
 
 def _sweep(tag: str) -> list[int] | None:
-    """Kill any process still carrying this attempt's tag. None when /proc cannot be read (not verifiable)."""
+    """Kill processes carrying the attempt tag and report any unverifiable cleanup.
+
+    The result covers tagged processes only (process_runner.CLEANUP_SCOPE).
+    """
+    from process_runner import sweep_process_tag
     needle = b'MIRUM_WIDE_BEAM_ATTEMPT=' + tag.encode('ascii')
-    own, killed = os.getpid(), []
-    for _ in range(5):
-        try:
-            entries = list(Path('/proc').iterdir())
-        except OSError:
-            return None
-        found = []
-        for entry in entries:
-            if not entry.name.isdecimal() or int(entry.name) == own:
-                continue
-            try:
-                if needle in (entry / 'environ').read_bytes().split(b'\0'):
-                    found.append(int(entry.name))
-            except OSError:
-                continue
-        if not found:
-            break
-        for pid in found:
-            try:
-                os.kill(pid, signal.SIGKILL)
-            except OSError:
-                pass
-            if pid not in killed:
-                killed.append(pid)
-        time.sleep(0.01)
-    return killed
+    killed, remaining, complete = sweep_process_tag(needle)
+    return killed if complete and not remaining else None
 
 
 @dataclass
@@ -420,7 +400,7 @@ def _context(python, scratch: Path) -> _Context:
 
 
 async def _stage(ctx: _Context, stage: str, args=(), *, request=None, seconds: float):
-    from process_runner import ProcessRunner
+    from process_runner import CLEANUP_SCOPE, ProcessRunner
 
     runner = ProcessRunner(max_processes=1, timeout=seconds, output_limit=ctx.profile.output_limit,
                            memory_mb=ctx.profile.memory_mb)
@@ -432,7 +412,8 @@ async def _stage(ctx: _Context, stage: str, args=(), *, request=None, seconds: f
         await runner.close()
         lingering = _sweep(ctx.tag)
         entry = {'stage': stage, 'deadline_seconds': seconds, 'elapsed_seconds': time.monotonic() - started,
-                 'lingering_pids_killed': None if lingering is None else len(lingering)}
+                 'lingering_pids_killed': None if lingering is None else len(lingering),
+                 'cleanup_scope': CLEANUP_SCOPE}
         if isinstance(result, dict):
             entry.update(returncode=result.get('returncode'), code=result.get('code'),
                          stderr_tail=(result.get('stderr') or '')[-2000:])

@@ -515,6 +515,16 @@ def test_match_problem_stale_for_an_old_method_version_row(hw, monkeypatch):
         assert hw.verifier.evidence.match_problem(db, REV1, job_id=JOB, bundle=hw.pub.bundle) == DELIVERED_EVIDENCE_STALE
 
 
+def test_match_problem_can_require_the_wide_beam_check_on_a_verified_row(hw):
+    record = hw.verify(hw.good())
+    assert record.verdict == 'verified' and all(c.check_id != dv._WIDE_BEAM_CHECK for c in record.checks)
+    evidence = hw.verifier.evidence
+    with hw.store.transaction() as db:
+        assert evidence.match_problem(db, REV1, job_id=JOB, bundle=hw.pub.bundle) is None
+        assert evidence.match_problem(db, REV1, job_id=JOB, bundle=hw.pub.bundle,
+                                      require_wide_beam_check=True) == DELIVERED_EVIDENCE_STALE
+
+
 def test_match_problem_maps_every_verdict_to_a_d7_reason(hw, compiled, lock):
     def row_problem(world, record):
         with world.store.transaction() as db:

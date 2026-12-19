@@ -47,7 +47,7 @@ UNVERIFIABLE = (None, 'unverifiable')  # the report's accepted encodings of "not
 
 
 def _proc(monkeypatch, *, readable):
-    """Make Path('/proc').iterdir raise OSError (unreadable) or yield nothing (readable, no processes)."""
+    """Simulate a procfs in the same namespace, with or without readable process entries."""
     original = pathlib.Path.iterdir
     proc = pathlib.Path('/proc')
 
@@ -59,6 +59,8 @@ def _proc(monkeypatch, *, readable):
         return original(self)
 
     monkeypatch.setattr(pathlib.Path, 'iterdir', iterdir)
+    monkeypatch.setattr(process_runner, '_same_pid_namespace', lambda: True)
+    monkeypatch.setattr(process_runner, '_unrestricted_proc', lambda: True)
 
 
 def _reaped(sample, token=TOKEN):
