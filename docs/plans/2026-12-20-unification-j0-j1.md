@@ -237,6 +237,32 @@ Fixed before the corpus is written (none of these is changed after the freeze):
 - [ ] **J1-7 Eval-set L1 share (reported)** (deps: J1-6) No model call is allowed, and the repository holds no recorded model scripts for the eval prompts (`backend/eval_harness/runs/baseline.jsonl` keeps only status and time). The share is recorded as "not measured offline" with that reason, and `scripts/j1_gate.py --eval-run <jsonl>` is ready to compute it from a J3 run that records scripts and reviewed records.
 - [ ] **J1-8 PR** (deps: J1-6) Push `unification/j1-intent-check` (based on the J0 branch), open the PR (base: the J0 branch until J0 merges), subscribe, stop.
 
+## 6a. Owner instructions added during the work (2026-12-20)
+
+- 07:28Z: carry on without asking about steps the task needs; add mathematical test cases so the code can be verified with discrete mathematics, and run them after the work.
+- 07:29Z: if a gate fails, the lead (this session) decides the fix and carries on. The failure, the decision and the reasoning are recorded next to the gate result in section 8 and in that phase's PR. This never permits tuning a frozen corpus, loosening a threshold, or weakening the re-read, typed refusals, the evidence rule or byte-identical replay.
+
+## 6b. Discrete verification
+
+J0 (`scripts/verify_assurance_exhaustive.py`, evidence `docs/evidence/j0-exhaustive.json`, a J0 gate row). For every family and every required-check list a descriptor can produce, all 2^n pass/not-pass assignments are enumerated (n = 20 for the beam: 1,048,576 assignments) and compared with an independent bitmask oracle written from the definition in section 5:
+
+- E1 `assess()` equals the oracle on every assignment (correctness).
+- E2 no assignment exceeds the ceiling (a level never exceeds its claim).
+- E3 monotonicity on every covering pair (P minus one check never has a higher level), which gives monotonicity for every subset pair by transitivity.
+- E4 all passed reaches the ceiling; any single non-passed check falls below it.
+- E5 every non-passed form (failed, not_evaluated, unavailable, missing, duplicated, an unknown string) gives the same level as `failed`, so the binary enumeration covers all six forms.
+- Mutation row: four deliberately broken ladders (raised ceiling, not_evaluated counted as passed, a check moved up a rung, an L4 check moved to L3) must each fail the verification. If one passed, the proof would have no teeth.
+
+What this does not prove: that `RUNG_TABLE` assigns each check to the right rung (that is an engineering judgement, written in section 5 and reviewed in the PR), or that a family's own verifier computes each check state correctly (that stays with the family's existing tests and golden pins).
+
+J1 (`backend/tests/test_intent_check.py`, a J1 gate row): exhaustive and boundary cases over finite domains:
+
+- Tolerance boundaries: for stated values on a grid, measured = stated ± tol passes and ± tol·(1 + 1e-9) fails, checked at the exact float boundary.
+- Unit slips: for every stated envelope on a grid, measured = stated × f for f in {25.4, 1/25.4, 1000, 1/1000} always fails and carries the matching hint; any other factor outside the tolerance band fails without a hint.
+- Envelope assignment: for every permutation of the three extents and every subset of stated dimensions (size 0 to 3), the matcher passes exactly when a one-to-one assignment within tolerance exists, compared with brute force over all 3! assignments.
+- Hole matching: for every multiset of up to 6 measured holes over a set of diameters and every requirement list up to 3 entries, `hole_count` and `hole_diameters` equal a brute-force count.
+- Reader agreement: symmetric, and fails whenever either reader fails.
+
 ## 7. Requirement map
 
 | Owner requirement | Task |
@@ -257,6 +283,7 @@ Fixed before the corpus is written (none of these is changed after the freeze):
 | Catch 60 of 60; zero L1 with a failed measurement | J1-6 |
 | Report the share of the eval set reaching L1 | J1-7 |
 | Record each gate in the repo before moving on | J0-7, J1-6, section 8 |
+| Mathematical test cases, verified after the work (owner, 07:28Z) | section 6b, J0-7, J1-6 |
 | No live calls, no merge or deploy, one PR per phase | J0-8, J1-8 |
 
 ## 8. Gate record
