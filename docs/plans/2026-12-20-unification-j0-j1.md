@@ -266,6 +266,9 @@ J1 (`backend/tests/test_intent_check.py`, a J1 gate row): exhaustive and boundar
 - Envelope assignment: for every permutation of the three extents and every subset of stated dimensions (size 0 to 3), the matcher passes exactly when a one-to-one assignment within tolerance exists, compared with brute force over all 3! assignments.
 - Hole matching: for every multiset of up to 6 measured holes over a set of diameters and every requirement list up to 3 entries, `hole_count` and `hole_diameters` equal a brute-force count.
 - Reader agreement: symmetric, and fails whenever either reader fails.
+- Mutation row (`scripts/verify_intent_mutations.py`, evidence `docs/evidence/j1-mutations.json`): 7 planted bugs (tolerance doubled, an exact hole count read as "at least", a one-way slip hint, an unavailable reader ignored, reader agreement loosened tenfold, outer cylinders counted as holes, half cylinders counted as holes) each make the suite fail. One mutant (dropping the finite check in `matches`) survives because it is equivalent: NaN and infinity already fail the inequality.
+
+What the J1 checks do not prove: that REA extracts the right numbers from a prompt (a model output, measured in J3), that every way of naming a dimension is classified (unclassified names are refused, not guessed), or that the two readers cannot share an OCCT defect (FreeCAD 1.0 is built on OCCT too, so the second read is an independent import and measurement path, not an independent kernel).
 
 ## 7. Requirement map
 
