@@ -21,6 +21,7 @@ import asyncio
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -107,6 +108,13 @@ async def raw_reread(source: str) -> dict:
                                 for r in (occt, freecad)))
 
 
+def code_commit() -> str:
+    """The commit this gate ran on. The gate image has no git, so a container run passes MIRUM_SOURCE_SHA."""
+    if shutil.which('git') is None:
+        return os.environ.get('MIRUM_SOURCE_SHA', '')
+    return subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+
+
 async def run_all(corpus: Path, parallel: int) -> list[dict]:
     semaphore = asyncio.Semaphore(parallel)
     directories = sorted(p for p in (corpus / 'cases').iterdir() if p.is_dir())
@@ -136,7 +144,7 @@ def main() -> int:
             entry['caught'] += 1
             first = r['failed_checks'][0] if r['failed_checks'] else 'none'
             entry['caught_by'][first] = entry['caught_by'].get(first, 0) + 1
-    head = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    head = code_commit()
     gate = dict(
         gate='J1', corpus=str(args.corpus.relative_to(ROOT)) if args.corpus.is_relative_to(ROOT) else str(args.corpus),
         corpus_sha256=digest, scratch=args.scratch, code_commit=head, python=sys.version.split()[0],

@@ -1,0 +1,28 @@
+{
+  "density_kg_m3": null,
+  "dimensions": [],
+  "holes": [],
+  "mass_limit_kg": null,
+  "material_class": null,
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "1095e1a787c51a217648f5611b5b8bfa4f9feb626dc66df1f7f45d68ee190df5",
+  "unmeasurable": [
+    {
+      "item": "chamber_length_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "exit_radius_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "throat_radius_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "wall_thickness_mm",
+      "reason": "unclassified_dimension"
+    }
+  ]
+}

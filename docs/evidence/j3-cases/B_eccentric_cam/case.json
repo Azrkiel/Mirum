@@ -1,0 +1,6 @@
+{
+  "cls": "j3_live",
+  "error": "A profile could not be extruded into a solid. while building 'eccentric_cam' after 3 attempts. Make sure the described cross-section is a closed outline.",
+  "id": "B_eccentric_cam",
+  "part": "B"
+}

@@ -1,0 +1,31 @@
+{
+  "density_kg_m3": null,
+  "dimensions": [
+    {
+      "kind": "diameter",
+      "name": "base_diameter_mm",
+      "value_mm": 28.0
+    },
+    {
+      "kind": "height",
+      "name": "height_mm",
+      "value_mm": 200.0
+    }
+  ],
+  "holes": [],
+  "mass_limit_kg": null,
+  "material_class": null,
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "a7f5ee729e77eba9039ebea9c1ae2ef0dc797bb5f470aa17b3e1b85f9e8d85d5",
+  "unmeasurable": [
+    {
+      "item": "forward_x_offset_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "spout_outlet_diameter_mm",
+      "reason": "unclassified_dimension"
+    }
+  ]
+}

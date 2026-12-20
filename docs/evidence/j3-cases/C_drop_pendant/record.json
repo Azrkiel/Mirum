@@ -1,0 +1,30 @@
+{
+  "density_kg_m3": null,
+  "dimensions": [
+    {
+      "kind": "diameter",
+      "name": "base_diameter_mm",
+      "value_mm": 20.0
+    }
+  ],
+  "holes": [],
+  "mass_limit_kg": null,
+  "material_class": null,
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "8c3858692dcf148e35172fa63ed7c5922caca13b1138e0a3bba27fcbb4dbe628",
+  "unmeasurable": [
+    {
+      "item": "rounded_tip_size_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "thickness_at_widest_point_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "tip_height_above_base_mm",
+      "reason": "unclassified_dimension"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "cls": "j3_live",
+  "error": "The lofted surface could not be built. while building 'cat_sculpture' after 3 attempts. Try describing fewer, more evenly spaced cross-sections, or a simpler profile.",
+  "id": "C_csv_cat_20m",
+  "part": "C"
+}

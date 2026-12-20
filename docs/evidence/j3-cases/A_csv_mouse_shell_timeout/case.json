@@ -1,0 +1,6 @@
+{
+  "cls": "j3_live",
+  "error": "Two shapes failed to combine \u2014 they may not actually overlap. while building 'mouse_outer_shell' after 3 attempts. Check that the features you described intersect the main body.",
+  "id": "A_csv_mouse_shell_timeout",
+  "part": "A"
+}

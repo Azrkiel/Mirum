@@ -1,0 +1,34 @@
+{
+  "density_kg_m3": null,
+  "dimensions": [
+    {
+      "kind": "height",
+      "name": "height_mm",
+      "value_mm": 100.0
+    }
+  ],
+  "holes": [],
+  "mass_limit_kg": null,
+  "material_class": null,
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "dad14f342212f608a4643099a7d965bd3e0493cf70fe04f5e82a4fdf900faca5",
+  "unmeasurable": [
+    {
+      "item": "bottom_circumscribed_diameter_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "mid_height_circumscribed_diameter_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "mid_height_from_bottom_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "top_circumscribed_diameter_mm",
+      "reason": "unclassified_dimension"
+    }
+  ]
+}

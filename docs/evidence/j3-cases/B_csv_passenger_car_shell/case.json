@@ -1,0 +1,6 @@
+{
+  "cls": "j3_live",
+  "error": "Two shapes failed to combine \u2014 they may not actually overlap. while building 'car_body_shell' after 3 attempts. Check that the features you described intersect the main body.",
+  "id": "B_csv_passenger_car_shell",
+  "part": "B"
+}

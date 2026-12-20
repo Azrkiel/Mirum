@@ -1,0 +1,52 @@
+{
+  "density_kg_m3": null,
+  "dimensions": [],
+  "holes": [],
+  "mass_limit_kg": null,
+  "material_class": null,
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "eb44e93ae158187d5bc11e34d72dd43486a5e7adc3d1bf4938e8215adf4cf2e4",
+  "unmeasurable": [
+    {
+      "item": "cabin_section_dim_1_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "cabin_section_dim_2_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "cabin_x_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "nose_section_dim_1_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "nose_section_dim_2_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "nose_x_mm",
+      "reason": "non_positive_value"
+    },
+    {
+      "item": "tail_section_dim_1_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "tail_section_dim_2_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "tail_x_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "wall_thickness_mm",
+      "reason": "unclassified_dimension"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "density_kg_m3": null,
+  "dimensions": [],
+  "holes": [],
+  "mass_limit_kg": null,
+  "material_class": null,
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "14bf7a05943e3b36c0bfc50bd4cb3f6c9a385974c1ce6d7be6fbc3142e73027e",
+  "unmeasurable": [
+    {
+      "item": "chord_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "skin_thickness_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "span_mm",
+      "reason": "unclassified_dimension"
+    }
+  ]
+}
