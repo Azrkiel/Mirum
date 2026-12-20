@@ -1,0 +1,114 @@
+{
+ "backend/engineering/fixtures/editable_plate/datum.mir": {
+  "brief_sha256": "eb9179a3c16d2daf36f679a5afb4adfa330624c84c6e34cd4846cdce09537208",
+  "format_sha256": "5aa1266872c682d72f1a594850a74ca8a02460723605b8367bb16c0f32ba742c",
+  "ir_sha256": "7183e0215713f1a7cc72b4c27600e92156610f0ab9f2b8d8deef5583be30dd57",
+  "language_version": "0.1",
+  "semantic_sha256": "18e3f886470f2beb6f7a7132e8ed482f9fcb99403d92f5f354f038dee1e102bf",
+  "source_sha256": "5aa1266872c682d72f1a594850a74ca8a02460723605b8367bb16c0f32ba742c"
+ },
+ "backend/engineering/fixtures/editable_plate/edge.mir": {
+  "brief_sha256": "0ab68566222588e8bf703f04f7f95265fb21b103fb15ddbf3c12d73a690cf03d",
+  "format_sha256": "500cf9b3c935bba4373b16174d95d5fa97e3a54fc7038e7030e0c15a7c233253",
+  "ir_sha256": "2345d6e9c0c04882b0925dea4051651a93a51b72fd36b74d115b0c0b3d298727",
+  "language_version": "0.1",
+  "semantic_sha256": "bf4c11c18dcc96e466a2e541d55385ee27798f7a741e06b8234ea2547ea5149f",
+  "source_sha256": "500cf9b3c935bba4373b16174d95d5fa97e3a54fc7038e7030e0c15a7c233253"
+ },
+ "backend/engineering/fixtures/equipment_bay/nominal.mir": {
+  "brief_sha256": "4b6bae3f4426d2e22b1ad74fc841b19379517e9da1038afca4b852a6c87b2f8d",
+  "format_sha256": "f96e1c351dfb2a96cbcd9567384322d19959067453d851365df558d608199235",
+  "ir_sha256": "92ec5e12e9269c6ce372062aba562adf87d853c6175dbd74a0a12d6402b56415",
+  "language_version": "0.1",
+  "semantic_sha256": "6e721d2fcbef9e0fd5b15e88b582b8829747049390c8d790b76f457a6f43314e",
+  "source_sha256": "f96e1c351dfb2a96cbcd9567384322d19959067453d851365df558d608199235"
+ },
+ "backend/engineering/fixtures/picogk/reference.mir": {
+  "brief_sha256": "15ce895d5f8c3ea0330ec2694b1322d6941ddb5d10bee03cd6d66b8ee3372be7",
+  "format_sha256": "b27866d47e9d036e60517e3a33f5bc3dea24752910cba509e10207595dac5bdd",
+  "ir_sha256": "6fc57b1e365c82e3ca7fbdd22077c4070d249afbf2e78c418299b6f3e7c4cb73",
+  "language_version": "0.1",
+  "semantic_sha256": "657c5bd472d7919e67e2bc480892d908ec5a708e8e7d16991bb2f405455d9b78",
+  "source_sha256": "b27866d47e9d036e60517e3a33f5bc3dea24752910cba509e10207595dac5bdd"
+ },
+ "backend/engineering/fixtures/structural/cantilever.mir": {
+  "brief_sha256": "4cd8af568c987b096d13627ff26210cdb97f71b7f1266a009109c97c35cf0a99",
+  "format_sha256": "b0dd8bb9073c98d2c30022a7e475c2814bf7334614acbec33c84cdc6ade8d5d3",
+  "ir_sha256": "e4f331d0fb2d6fb8775e5642cc64c7000df6728f305ea973f0c910a156bfc2bd",
+  "language_version": "0.1",
+  "semantic_sha256": "bb56efc286e64dcad01151f5f93f2db4a12146faba913845128fa7aa25d2545a",
+  "source_sha256": "b0dd8bb9073c98d2c30022a7e475c2814bf7334614acbec33c84cdc6ade8d5d3"
+ },
+ "backend/engineering/fixtures/thermal/bar.mir": {
+  "brief_sha256": "d157bf4ef05465920731b5932eb8c4668202a3c35ad990990bb5e665ec5b852d",
+  "format_sha256": "8eef767775cc5164da8ee11c238001b3680e04bc5800147d95a5672d53a4b6f3",
+  "ir_sha256": "67ba347fc4d828fbcaf81b748d9f4c248ab243aa03b341eb3df8b5c216b0443d",
+  "language_version": "0.1",
+  "semantic_sha256": "8aa711c656cea924ee2f175fd2fbb2e266c4b4fbe932422a7d5624feb43b8791",
+  "source_sha256": "8eef767775cc5164da8ee11c238001b3680e04bc5800147d95a5672d53a4b6f3"
+ },
+ "backend/tests/fixtures/program/f06/beam_5_10.mir": {
+  "brief_sha256": "c14262b80eaf79f72d8493bcb27ba269c39bb1721fa595964572c85616eadecb",
+  "format_sha256": "f12e7fe1658d43c1dbd13343ff4bd164278cc6a81f882fd050b2478afeeaefb1",
+  "ir_sha256": "aed73f6087604bd4246b18e61d1a0e634c6f60223fb34240661b232e46379688",
+  "language_version": "0.1",
+  "semantic_sha256": "da169ebe7ed3e523f8fd6dec6296c74146613d7ca8fd3c949742e9c164fcd836",
+  "source_sha256": "c71317884bcae749e3bc34e68115c83d5d2aad0a431ca130259813c95144d77a"
+ },
+ "backend/tests/fixtures/program/f06/beam_heights.mir": {
+  "brief_sha256": "6e03ca96683b1ad6c4edda4795c573d5a63fa808bd1ecf1a0c47c221db48c060",
+  "format_sha256": "e34055cf6730b50ec8af123e878bf907cc7811492d2cae5e1e86115b5fbf41bc",
+  "ir_sha256": "12c6bf30e3a481787436c7cb9b1b23dca43a4a2d85df12115eca95fe754c347e",
+  "language_version": "0.1",
+  "semantic_sha256": "615e7c3d60728f364625a145bc8443e792fdb26deb56cc36e55fb69cef39c215",
+  "source_sha256": "d0eb86ec8f78435e5c888e89ed88f1d6d577fb17b571d3ab6db965d9bb7e5905"
+ },
+ "backend/tests/fixtures/program/f06/beam_tip60.mir": {
+  "brief_sha256": "6eb11773ed50a6a4ee67b502d4781163eaab862310bfd91f5d7936b28d758235",
+  "format_sha256": "8e16cd72de508da8dfdad94ec8e0ea4361dd2331e05bc158470f6cd2d7fbe698",
+  "ir_sha256": "e54e67c05ee8be6b43b3c2d26ba4557cb020cd4255204baab775cfa7d15aad15",
+  "language_version": "0.1",
+  "semantic_sha256": "8811c6b0c339fd99fbe9937cf5721a6fb345fa84b987d1d21b079308410e126a",
+  "source_sha256": "71a8f7a728786be8ade607adb0814be63112eccfc2f8220cc0a5ed9bb98972af"
+ },
+ "backend/tests/fixtures/program/f06/beam_whitespace.mir": {
+  "brief_sha256": "f5a1f7e246eeef16f097335779bfeef9f3dbdb903016b31b49f1d757d65a9a29",
+  "format_sha256": "a2b74ab80108385f428926e2243058b922a7bd8a1c3a835160e61ccc8b5ccd63",
+  "ir_sha256": "275ea0a7db5194e98fe4100e4bed0801a38b5ca6ed663a2f45352405e4b343ca",
+  "language_version": "0.1",
+  "semantic_sha256": "4d81808ade568a03fd196034652f3c4d1257b94623be178707202f91cd36c068",
+  "source_sha256": "4e86956a1ad910788a34aeb223012e81f7e4a3be5862a72277bf76e02f5dfdf9"
+ },
+ "backend/tests/fixtures/program/f08/beam.mir": {
+  "brief_sha256": "f5a1f7e246eeef16f097335779bfeef9f3dbdb903016b31b49f1d757d65a9a29",
+  "format_sha256": "a2b74ab80108385f428926e2243058b922a7bd8a1c3a835160e61ccc8b5ccd63",
+  "ir_sha256": "22f17f7d8af207dde6fa53e699d174ae54b2ba36a18e762775f743e46b8eee6b",
+  "language_version": "0.1",
+  "semantic_sha256": "4d81808ade568a03fd196034652f3c4d1257b94623be178707202f91cd36c068",
+  "source_sha256": "b79bff31b61c50864c32d498ea99bebfbf58d3fd2af7206cc85900db4c3ce69f"
+ },
+ "backend/tests/fixtures/program/f08/beam_5_10.mir": {
+  "brief_sha256": "c14262b80eaf79f72d8493bcb27ba269c39bb1721fa595964572c85616eadecb",
+  "format_sha256": "f12e7fe1658d43c1dbd13343ff4bd164278cc6a81f882fd050b2478afeeaefb1",
+  "ir_sha256": "aed73f6087604bd4246b18e61d1a0e634c6f60223fb34240661b232e46379688",
+  "language_version": "0.1",
+  "semantic_sha256": "da169ebe7ed3e523f8fd6dec6296c74146613d7ca8fd3c949742e9c164fcd836",
+  "source_sha256": "c71317884bcae749e3bc34e68115c83d5d2aad0a431ca130259813c95144d77a"
+ },
+ "backend/tests/fixtures/program/p03/beam.mir": {
+  "brief_sha256": "f5a1f7e246eeef16f097335779bfeef9f3dbdb903016b31b49f1d757d65a9a29",
+  "format_sha256": "a2b74ab80108385f428926e2243058b922a7bd8a1c3a835160e61ccc8b5ccd63",
+  "ir_sha256": "22f17f7d8af207dde6fa53e699d174ae54b2ba36a18e762775f743e46b8eee6b",
+  "language_version": "0.1",
+  "semantic_sha256": "4d81808ade568a03fd196034652f3c4d1257b94623be178707202f91cd36c068",
+  "source_sha256": "b79bff31b61c50864c32d498ea99bebfbf58d3fd2af7206cc85900db4c3ce69f"
+ },
+ "docs/plans/checked-engineering-v1/phase-3-framework-language/examples/beam.mir": {
+  "brief_sha256": "f5a1f7e246eeef16f097335779bfeef9f3dbdb903016b31b49f1d757d65a9a29",
+  "format_sha256": "a2b74ab80108385f428926e2243058b922a7bd8a1c3a835160e61ccc8b5ccd63",
+  "ir_sha256": "22f17f7d8af207dde6fa53e699d174ae54b2ba36a18e762775f743e46b8eee6b",
+  "language_version": "0.1",
+  "semantic_sha256": "4d81808ade568a03fd196034652f3c4d1257b94623be178707202f91cd36c068",
+  "source_sha256": "b79bff31b61c50864c32d498ea99bebfbf58d3fd2af7206cc85900db4c3ce69f"
+ }
+}

@@ -1,0 +1,33 @@
+language mirum "0.2";
+design fixture {
+  sketch p {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [["circle", 0 mm, 0 mm, 200 mm]];
+  }
+  extrude plate {
+    profile = p;
+    distance = 5 mm;
+  }
+  sketch c {
+    plane = "XY";
+    offset = 5 mm;
+    profile = [["circle", 150 mm, 0 mm, 2 mm]];
+  }
+  extrude boss {
+    profile = c;
+    distance = 3 mm;
+  }
+  pattern copies {
+    target = boss;
+    arrangement = "polar";
+    count = 4;
+    axis = "Z";
+    step = 20 deg;
+  }
+  boolean body {
+    operation = "union";
+    target = plate;
+    tool = copies;
+  }
+}

@@ -231,7 +231,44 @@ def build(ir: dict):
             found = solids(shapes[sid])
             if len(found) != 1:
                 raise StepFailure('MEL-X004', sid, f'the step produced {len(found)} solids, not 1')
+            if not O['BRepCheck_Analyzer'](shapes[sid]).IsValid():
+                raise StepFailure('MEL-X004', sid, 'the step produced an invalid solid')
+            _postcheck(op, sid, a, shapes)
     return shapes, sketches
+
+
+def _volume(shape) -> float:
+    props = O['GProp_GProps']()
+    O['BRepGProp'].VolumeProperties_s(shape, props, VOLUME_EPS, False)
+    return props.Mass()
+
+
+def _postcheck(op: str, sid: str, a: dict, shapes: dict) -> None:
+    """Mathematical post-conditions a kernel result must meet; a result that breaks one is a kernel failure
+    (MEL-X002), never accepted. OCCT can return its input unchanged instead of failing (for example a shell
+    thicker than the body), so every modifying step must change the volume in the direction it implies."""
+    if op not in ('boolean', 'fillet', 'chamfer', 'shell'):
+        return
+    result = _volume(shapes[sid])
+    target = _volume(_target(a, 'target', shapes))
+    scale = max(abs(target), 1.0)
+    if result <= 0:
+        raise StepFailure('MEL-X002', sid, 'the step produced a solid without volume')
+    if op == 'boolean':
+        tool = _volume(_target(a, 'tool', shapes))
+        kind = a['operation']['text']
+        slack = 1e-9 * max(scale, abs(tool))
+        if kind == 'union' and result < max(target, 0) - slack:
+            raise StepFailure('MEL-X002', sid, 'union is smaller than its target')
+        if kind == 'subtract' and result > target + slack:
+            raise StepFailure('MEL-X002', sid, 'subtraction is larger than its target')
+        if kind == 'intersect' and result > min(target, tool) + slack:
+            raise StepFailure('MEL-X002', sid, 'intersection is larger than an operand')
+        return
+    if abs(result - target) <= 1e-9 * scale:
+        raise StepFailure('MEL-X002', sid, f'the kernel returned the body unchanged ({op} not applied)')
+    if op == 'shell' and result >= target:
+        raise StepFailure('MEL-X002', sid, 'the shell did not remove material')
 
 
 def _target(a, key, shapes):

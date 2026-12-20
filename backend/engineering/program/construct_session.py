@@ -1,0 +1,84 @@
+"""Accepted revisions of a MEL 0.2 construction design (LANGUAGE-0.2.md section 10).
+
+A proposal (a whole new source) is compiled, checked with the backend's ``supports()`` and built. Only a
+proposal that passes all three becomes the accepted revision. Any failure returns one typed diagnostic with
+its span and leaves the last accepted revision exactly as it was. Nothing here falls back to another backend.
+"""
+from __future__ import annotations
+
+import tempfile
+from dataclasses import dataclass, field
+from pathlib import Path
+
+__all__ = ['ConstructRevision', 'Proposal', 'ConstructSession']
+
+
+@dataclass(frozen=True)
+class ConstructRevision:
+    number: int
+    source: bytes
+    source_sha256: str
+    ir_sha256: str
+    fixed_requirements_sha256: str
+    step_sha256: str | None
+    measured: dict | None
+
+
+@dataclass(frozen=True)
+class Proposal:
+    accepted: bool
+    revision: ConstructRevision | None  # the accepted revision after this proposal (new or unchanged)
+    diagnostic: dict | None = None  # code, category, message, hint, span, and field or step
+
+
+@dataclass
+class ConstructSession:
+    backend: str = 'occt'
+    build: bool = True
+    workdir: Path | None = None
+    revisions: list = field(default_factory=list)
+
+    @property
+    def current(self) -> ConstructRevision | None:
+        return self.revisions[-1] if self.revisions else None
+
+    def _refuse(self, diagnostic: dict) -> Proposal:
+        return Proposal(False, self.current, diagnostic)
+
+    def propose(self, source: bytes | str) -> Proposal:
+        from engineering.language.diagnostics import MelError
+        from engineering.language.semantic import compile_construction
+        from .adapters.occt import OcctConstructAdapter, construct_supports
+        data = source.encode('utf-8') if isinstance(source, str) else bytes(source)
+        try:
+            compiled = compile_construction(data)
+        except MelError as exc:
+            d = exc.diagnostic
+            return self._refuse({'code': d.code, 'category': d.category, 'message': d.message, 'hint': d.hint,
+                                 'field': d.field, 'span': {'line': d.span.start.line, 'column': d.span.start.column,
+                                                            'end_line': d.span.end.line,
+                                                            'end_column': d.span.end.column}})
+        support = construct_supports(compiled.ir, self.backend)
+        if not support.supported:
+            return self._refuse(_from_construct(support.diagnostics[0]))
+        step_sha, measured = None, None
+        if self.build:
+            if self.backend != 'occt':  # pragma: no cover - construct_supports refuses every other backend
+                return self._refuse({'code': 'MEL-X001', 'category': 'execution', 'message': 'no construct adapter',
+                                     'hint': '', 'step': None, 'span': None})
+            out = Path(tempfile.mkdtemp(prefix='mel02-rev-', dir=self.workdir))
+            result = OcctConstructAdapter().build_sync(compiled.ir, out)
+            if not result.ok:
+                return self._refuse(_from_construct(result.diagnostics[0]))
+            step_sha, measured = result.step_sha256, dict(result.measured)
+        revision = ConstructRevision(len(self.revisions) + 1, data, compiled.source_sha256, compiled.ir_sha256,
+                                     compiled.fixed_requirements_sha256, step_sha, measured)
+        self.revisions.append(revision)
+        return Proposal(True, revision)
+
+
+def _from_construct(d) -> dict:
+    span = None if d.span is None else {'line': d.span.line, 'column': d.span.column, 'end_line': d.span.end_line,
+                                        'end_column': d.span.end_column}
+    return {'code': d.code, 'category': d.category, 'message': d.message, 'hint': d.hint, 'step': d.step,
+            'backend': d.backend, 'span': span}

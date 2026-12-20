@@ -1,0 +1,17 @@
+language mirum "0.2";
+design fixture {
+  sketch a {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [["start", 0 mm, 0 mm], ["line", "du", 18 mm, "horizontal"], ["line", "vertical", "dv", 18 mm], ["line", "horizontal", "u", 0 mm], ["close"]];
+  }
+  sketch b {
+    plane = "XY";
+    offset = 12 mm;
+    profile = [["start", 0 mm, 0 mm], ["line", "du", 13 mm, "horizontal"], ["line", "vertical", "dv", 13 mm], ["line", "horizontal", "u", 0 mm], ["close"]];
+  }
+  loft body {
+    profiles = [a, b];
+    mode = "ruled";
+  }
+}

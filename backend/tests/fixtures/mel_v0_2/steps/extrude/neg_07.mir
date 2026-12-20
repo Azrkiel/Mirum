@@ -1,0 +1,7 @@
+language mirum "0.2";
+design fixture {
+  extrude b {
+    profile = nothing;
+    distance = 1 mm;
+  }
+}
