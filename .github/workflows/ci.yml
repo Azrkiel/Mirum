@@ -277,6 +277,8 @@ jobs:
           digest=$(docker image inspect --format '{{.Id}}' mirum-integration-verify)
           echo "image $digest"
           docker run --rm --network none --read-only --init             --cap-drop ALL --security-opt no-new-privileges             --memory 8g --cpus 4 --tmpfs /tmp:rw,exec,size=2g,mode=1777             -v "$PWD/out:/out" -e MIRUM_IMAGE_DIGEST="$digest"             mirum-integration-verify             python scripts/mel_speed_s1.py all --out /out/S1-gate.json
+          # The whole JSON also goes into the log (gzip, base64, one line), for readers who cannot download artifacts.
+          echo "MEL-SPEED-S1-JSON-GZ-B64 $(gzip -9c out/S1-gate.json | base64 -w0)"
       - uses: actions/upload-artifact@v4
         with:
           name: mel-speed-s1
