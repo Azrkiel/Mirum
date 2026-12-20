@@ -21,6 +21,8 @@ class PlanBinding:
 class GenerationPlan:
     requirements: DesignRequirements | None = field(repr=False)
     manifest: AssemblyManifest = field(repr=False)
+    # J1: the typed record shown in the plan preview. Generating from this plan is the review.
+    record: object | None = field(default=None, repr=False)
 
 
 class GenerationPlans:

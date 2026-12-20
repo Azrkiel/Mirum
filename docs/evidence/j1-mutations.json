@@ -1,0 +1,46 @@
+{
+  "all_pass": true,
+  "check": "intent_mutations",
+  "mutants": {
+    "agreement_tolerance_loosened": {
+      "applied": true,
+      "equivalent": false,
+      "killed": true
+    },
+    "exact_count_as_at_least": {
+      "applied": true,
+      "equivalent": false,
+      "killed": true
+    },
+    "half_cylinder_as_hole": {
+      "applied": true,
+      "equivalent": false,
+      "killed": true
+    },
+    "no_finite_check": {
+      "applied": true,
+      "equivalent": true,
+      "killed": false
+    },
+    "outer_cylinders_as_holes": {
+      "applied": true,
+      "equivalent": false,
+      "killed": true
+    },
+    "slip_hint_one_direction": {
+      "applied": true,
+      "equivalent": false,
+      "killed": true
+    },
+    "tolerance_doubled": {
+      "applied": true,
+      "equivalent": false,
+      "killed": true
+    },
+    "unavailable_ignored": {
+      "applied": true,
+      "equivalent": false,
+      "killed": true
+    }
+  }
+}

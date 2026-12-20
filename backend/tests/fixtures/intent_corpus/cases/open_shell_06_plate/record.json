@@ -1,0 +1,34 @@
+{
+  "density_kg_m3": 7850.0,
+  "dimensions": [
+    {
+      "kind": "length",
+      "name": "length_mm",
+      "value_mm": 156.4
+    },
+    {
+      "kind": "thickness",
+      "name": "thickness_mm",
+      "value_mm": 10.5
+    },
+    {
+      "kind": "width",
+      "name": "width_mm",
+      "value_mm": 105.9
+    }
+  ],
+  "holes": [
+    {
+      "count": 2,
+      "diameter_mm": 10.0,
+      "origin": "prompt",
+      "text": "two 10 mm through holes"
+    }
+  ],
+  "mass_limit_kg": 1.4334000000000002,
+  "material_class": "steel",
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "1389e448b080ddb619675cb17e62153ddb95ac882d1f5462c8bcb44423b8f9eb",
+  "unmeasurable": []
+}

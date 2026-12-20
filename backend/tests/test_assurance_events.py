@@ -117,12 +117,14 @@ def _completes(events):
     return found[0]
 
 
-def test_driven_success_is_l0_in_j0(pipeline):
+def test_driven_success_without_a_reviewed_record_is_l0(pipeline):
+    # J1: without a plan preview the record is unreviewed, so intent_check cannot pass (plan D9).
     done = _completes(pipeline())
     assert done['status'] == 'done' and done['assurance_level'] == 'L0'
     states = {c['id']: c['state'] for c in done['assurance_detail']['checks']}
-    assert states == {'sandbox_execution': 'passed', 'geometry_certificate': 'passed',
-                      'intent_check': 'not_evaluated'}
+    assert states['sandbox_execution'] == 'passed' and states['geometry_certificate'] == 'passed'
+    assert states['intent_check'] in ('not_evaluated', 'unavailable')
+    assert done['requirements_record']['reviewed'] is False
 
 
 def test_driven_machinist_failure_is_none(pipeline, monkeypatch):
