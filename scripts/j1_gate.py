@@ -74,6 +74,9 @@ async def run_case(directory: Path, semaphore: asyncio.Semaphore) -> dict:
             occt, freecad = await read_both(delivery['step'])
             intent = check_intent(record, occt, freecad)
             states['intent_check'] = intent['state']
+        raw_readers = None
+        if case['cls'] == 'open_shell':
+            raw_readers = await raw_reread(source)
     fields = freeform_event_fields(delivery is not None, **states)
     failed_checks = sorted([k for k, v in states.items() if v == 'failed'] +
                            [f'intent_check.{k}' for k in (intent or {}).get('failures', [])])
@@ -83,7 +86,25 @@ async def run_case(directory: Path, semaphore: asyncio.Semaphore) -> dict:
                 intent_checks={k: v['state'] for k, v in (intent or {}).get('checks', {}).items()},
                 readers={k: (intent or {}).get('checks', {}).get(k, {}).get('version')
                          for k in ('reader_occt_xde', 'reader_freecad')},
-                seconds=round(time.time() - started, 2))
+                raw_reread=raw_readers, seconds=round(time.time() - started, 2))
+
+
+async def raw_reread(source: str) -> dict:
+    """Reader independence: export the model's raw STEP in the sandbox (no acceptance) and read it."""
+    import tempfile
+    from compiler import _WORK_DIR, execute_cad_script
+    from verification.step_readers import read_occt, read_freecad
+    _WORK_DIR.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='j1-raw-', dir=_WORK_DIR) as stage:
+        path = Path(stage) / 'raw.step'
+        script = source + f"\nimport cadquery as _cq\n_cq.exporters.export(result, {str(path)!r}, exportType='STEP')\n"
+        outcome = await execute_cad_script(script)
+        if not isinstance(outcome, dict) or outcome.get('status') != 'success' or not path.is_file():
+            return dict(exported=False)
+        occt, freecad = await read_occt(str(path)), await read_freecad(str(path))
+        return dict(exported=True, occt=occt.get('failure'), freecad=freecad.get('failure'),
+                    refused=all(r.get('ok') is False and r.get('failure') in ('open_shell', 'not_one_solid')
+                                for r in (occt, freecad)))
 
 
 async def run_all(corpus: Path, parallel: int) -> list[dict]:
@@ -126,6 +147,9 @@ def main() -> int:
                  missed=[r['id'] for r in seeded if r not in caught]),
             dict(row='no_l1_with_failure', passed=not l1_with_failure, count=len(l1_with_failure),
                  cases=[r['id'] for r in l1_with_failure]),
+            dict(row='readers_refuse_raw_open_shells',
+                 passed=all((r['raw_reread'] or {}).get('refused') for r in rows if r['cls'] == 'open_shell'),
+                 cases=[dict(id=r['id'], **(r['raw_reread'] or {})) for r in rows if r['cls'] == 'open_shell']),
             dict(row='controls_reach_l1', passed=len(controls_l1) == len(controls) and controls,
                  reached=len(controls_l1), controls=len(controls),
                  missed=[dict(id=r['id'], level=r['level'], intent=r['intent_checks'], stage=r['stage_error'])
