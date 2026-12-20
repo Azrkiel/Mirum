@@ -51,7 +51,8 @@ def run_stream(events):
 def test_structural_opt_in_reaches_backend():
     _, requests, _ = run_stream([{'step':'complete','status':'done','glb':base64.b64encode(b'new').decode()}])
     assert requests.post.call_args.kwargs['json'] == {
-        'prompt': 'box', 'provider': 'gemini', 'plan_id': 'fixture-plan', 'run_aero': True, 'run_struct': True,
+        'prompt': 'box', 'provider': 'gemini', 'plan_id': 'fixture-plan', 'record_reviewed': False,
+        'run_aero': True, 'run_struct': True,
     }
 
 
@@ -319,7 +320,9 @@ def test_chatgpt_preview_approval_freezes_model_and_session(browser_generation, 
     clarification, plan, generation = calls[1:]
     assert clarification[1] == {'prompt': PROMPT, 'provider': 'chatgpt', 'model': 'alternate'}
     assert plan[1] == {**clarification[1], 'prompt': enriched}
-    assert generation[1] == {**plan[1], 'plan_id': 'fixture-preview', 'run_aero': False, 'run_struct': False}
+    # J1: approving a shown plan reviews its requirements record.
+    assert generation[1] == {**plan[1], 'plan_id': 'fixture-preview', 'record_reviewed': True,
+                             'run_aero': False, 'run_struct': False}
     assert clarification[2] == plan[2] == generation[2]
     assert generation[2]['X-Mirum-ChatGPT-Session'] == FIXTURE_HANDLE
     assert FIXTURE_HANDLE not in json.dumps([body for _, body, _ in calls])

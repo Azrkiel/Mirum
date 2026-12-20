@@ -138,7 +138,7 @@ _HOLE_PATTERNS = (
     re.compile(_COUNT + r'\s+' + _ADJ + r'holes?\s*(?:,|of|with|each)?\s*(?:a\s+)?(?:diameter\s+(?:of\s+)?)?(?:[Øø⌀]\s*)?'
                + _NUM + r'\s*mm\b'),
     # four holes (count only)
-    re.compile(_COUNT + r'\s+' + _ADJ + r'holes?\b'),
+    re.compile(_COUNT + r'\s+' + _ADJ + r'holes?\b(?!\s*(?:saw|punch|pattern|cutter|plug)s?\b)'),
 )
 _MASS_PATTERNS = (
     re.compile(r'(?:under|below|less than|at most|no more than|not (?:to )?exceed(?:ing)?|max(?:imum)?(?: of)?|'
