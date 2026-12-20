@@ -1,0 +1,3619 @@
+{
+  "all_pass": true,
+  "cases": 80,
+  "cases_detail": [
+    {
+      "cls": "control",
+      "error": "none (control)",
+      "failed_checks": [],
+      "hints": [],
+      "id": "control_01_plate",
+      "intent_checks": {
+        "envelope": "passed",
+        "hole_count": "passed",
+        "hole_diameters": "passed",
+        "mass": "passed",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L1",
+      "part": "plate",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 4.85,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "passed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "control",
+      "error": "none (control)",
+      "failed_checks": [],
+      "hints": [],
+      "id": "control_02_block",
+      "intent_checks": {
+        "envelope": "passed",
+        "hole_count": "not_applicable",
+        "hole_diameters": "not_applicable",
+        "mass": "passed",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L1",
+      "part": "block",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 4.74,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "passed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "control",
+      "error": "none (control)",
+      "failed_checks": [],
+      "hints": [],
+      "id": "control_03_flange",
+      "intent_checks": {
+        "envelope": "passed",
+        "hole_count": "passed",
+        "hole_diameters": "passed",
+        "mass": "passed",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L1",
+      "part": "flange",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 4.75,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "passed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "control",
+      "error": "none (control)",
+      "failed_checks": [],
+      "hints": [],
+      "id": "control_04_bracket",
+      "intent_checks": {
+        "envelope": "passed",
+        "hole_count": "passed",
+        "hole_diameters": "passed",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L1",
+      "part": "bracket",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 9.27,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "passed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "control",
+      "error": "none (control)",
+      "failed_checks": [],
+      "hints": [],
+      "id": "control_05_tube",
+      "intent_checks": {
+        "envelope": "passed",
+        "hole_count": "passed",
+        "hole_diameters": "passed",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L1",
+      "part": "tube",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 9.37,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "passed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "control",
+      "error": "none (control)",
+      "failed_checks": [],
+      "hints": [],
+      "id": "control_06_plate",
+      "intent_checks": {
+        "envelope": "passed",
+        "hole_count": "passed",
+        "hole_diameters": "passed",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L1",
+      "part": "plate",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 9.51,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "passed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "control",
+      "error": "none (control)",
+      "failed_checks": [],
+      "hints": [],
+      "id": "control_07_block",
+      "intent_checks": {
+        "envelope": "passed",
+        "hole_count": "not_applicable",
+        "hole_diameters": "not_applicable",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L1",
+      "part": "block",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 13.79,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "passed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "control",
+      "error": "none (control)",
+      "failed_checks": [],
+      "hints": [],
+      "id": "control_08_flange",
+      "intent_checks": {
+        "envelope": "passed",
+        "hole_count": "passed",
+        "hole_diameters": "passed",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L1",
+      "part": "flange",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 13.92,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "passed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "control",
+      "error": "none (control)",
+      "failed_checks": [],
+      "hints": [],
+      "id": "control_09_bracket",
+      "intent_checks": {
+        "envelope": "passed",
+        "hole_count": "passed",
+        "hole_diameters": "passed",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L1",
+      "part": "bracket",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 14.03,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "passed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "control",
+      "error": "none (control)",
+      "failed_checks": [],
+      "hints": [],
+      "id": "control_10_tube",
+      "intent_checks": {
+        "envelope": "passed",
+        "hole_count": "passed",
+        "hole_diameters": "passed",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L1",
+      "part": "tube",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 18.25,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "passed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "control",
+      "error": "none (control)",
+      "failed_checks": [],
+      "hints": [],
+      "id": "control_11_plate",
+      "intent_checks": {
+        "envelope": "passed",
+        "hole_count": "passed",
+        "hole_diameters": "passed",
+        "mass": "passed",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L1",
+      "part": "plate",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 18.45,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "passed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "control",
+      "error": "none (control)",
+      "failed_checks": [],
+      "hints": [],
+      "id": "control_12_block",
+      "intent_checks": {
+        "envelope": "passed",
+        "hole_count": "not_applicable",
+        "hole_diameters": "not_applicable",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L1",
+      "part": "block",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 18.53,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "passed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "control",
+      "error": "none (control)",
+      "failed_checks": [],
+      "hints": [],
+      "id": "control_13_flange",
+      "intent_checks": {
+        "envelope": "passed",
+        "hole_count": "passed",
+        "hole_diameters": "passed",
+        "mass": "passed",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L1",
+      "part": "flange",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 22.95,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "passed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "control",
+      "error": "none (control)",
+      "failed_checks": [],
+      "hints": [],
+      "id": "control_14_bracket",
+      "intent_checks": {
+        "envelope": "passed",
+        "hole_count": "passed",
+        "hole_diameters": "passed",
+        "mass": "passed",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L1",
+      "part": "bracket",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 23.12,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "passed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "control",
+      "error": "none (control)",
+      "failed_checks": [],
+      "hints": [],
+      "id": "control_15_tube",
+      "intent_checks": {
+        "envelope": "passed",
+        "hole_count": "passed",
+        "hole_diameters": "passed",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L1",
+      "part": "tube",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 22.84,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "passed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "control",
+      "error": "none (control)",
+      "failed_checks": [],
+      "hints": [],
+      "id": "control_16_plate",
+      "intent_checks": {
+        "envelope": "passed",
+        "hole_count": "passed",
+        "hole_diameters": "passed",
+        "mass": "passed",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L1",
+      "part": "plate",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 27.41,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "passed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "control",
+      "error": "none (control)",
+      "failed_checks": [],
+      "hints": [],
+      "id": "control_17_block",
+      "intent_checks": {
+        "envelope": "passed",
+        "hole_count": "not_applicable",
+        "hole_diameters": "not_applicable",
+        "mass": "passed",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L1",
+      "part": "block",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 27.4,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "passed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "control",
+      "error": "none (control)",
+      "failed_checks": [],
+      "hints": [],
+      "id": "control_18_flange",
+      "intent_checks": {
+        "envelope": "passed",
+        "hole_count": "passed",
+        "hole_diameters": "passed",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L1",
+      "part": "flange",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 27.63,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "passed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "control",
+      "error": "none (control)",
+      "failed_checks": [],
+      "hints": [],
+      "id": "control_19_bracket",
+      "intent_checks": {
+        "envelope": "passed",
+        "hole_count": "passed",
+        "hole_diameters": "passed",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L1",
+      "part": "bracket",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 31.93,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "passed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "control",
+      "error": "none (control)",
+      "failed_checks": [],
+      "hints": [],
+      "id": "control_20_tube",
+      "intent_checks": {
+        "envelope": "passed",
+        "hole_count": "passed",
+        "hole_diameters": "passed",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L1",
+      "part": "tube",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 31.78,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "passed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "missing_hole",
+      "error": "one stated hole is missing from the model",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.hole_count"
+      ],
+      "hints": [],
+      "id": "missing_hole_01_plate",
+      "intent_checks": {
+        "envelope": "passed",
+        "hole_count": "failed",
+        "hole_diameters": "passed",
+        "mass": "passed",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "plate",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 32.28,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "missing_hole",
+      "error": "one stated hole is missing from the model",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.hole_count"
+      ],
+      "hints": [],
+      "id": "missing_hole_02_flange",
+      "intent_checks": {
+        "envelope": "passed",
+        "hole_count": "failed",
+        "hole_diameters": "passed",
+        "mass": "passed",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "flange",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 36.4,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "missing_hole",
+      "error": "one stated hole is missing from the model",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.hole_count"
+      ],
+      "hints": [],
+      "id": "missing_hole_03_bracket",
+      "intent_checks": {
+        "envelope": "passed",
+        "hole_count": "failed",
+        "hole_diameters": "passed",
+        "mass": "passed",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "bracket",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 36.46,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "missing_hole",
+      "error": "one stated hole is missing from the model",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.hole_count",
+        "intent_check.hole_diameters"
+      ],
+      "hints": [],
+      "id": "missing_hole_04_tube",
+      "intent_checks": {
+        "envelope": "passed",
+        "hole_count": "failed",
+        "hole_diameters": "failed",
+        "mass": "passed",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "tube",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 36.63,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "missing_hole",
+      "error": "one stated hole is missing from the model",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.hole_count"
+      ],
+      "hints": [],
+      "id": "missing_hole_05_plate",
+      "intent_checks": {
+        "envelope": "passed",
+        "hole_count": "failed",
+        "hole_diameters": "passed",
+        "mass": "passed",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "plate",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 40.87,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "missing_hole",
+      "error": "one stated hole is missing from the model",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.hole_count"
+      ],
+      "hints": [],
+      "id": "missing_hole_06_flange",
+      "intent_checks": {
+        "envelope": "passed",
+        "hole_count": "failed",
+        "hole_diameters": "passed",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "flange",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 40.86,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "missing_hole",
+      "error": "one stated hole is missing from the model",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.hole_count"
+      ],
+      "hints": [],
+      "id": "missing_hole_07_bracket",
+      "intent_checks": {
+        "envelope": "passed",
+        "hole_count": "failed",
+        "hole_diameters": "passed",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "bracket",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 41.19,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "missing_hole",
+      "error": "one stated hole is missing from the model",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.hole_count",
+        "intent_check.hole_diameters"
+      ],
+      "hints": [],
+      "id": "missing_hole_08_tube",
+      "intent_checks": {
+        "envelope": "passed",
+        "hole_count": "failed",
+        "hole_diameters": "failed",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "tube",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 45.32,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "missing_hole",
+      "error": "one stated hole is missing from the model",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.hole_count"
+      ],
+      "hints": [],
+      "id": "missing_hole_09_plate",
+      "intent_checks": {
+        "envelope": "passed",
+        "hole_count": "failed",
+        "hole_diameters": "passed",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "plate",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 45.32,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "missing_hole",
+      "error": "one stated hole is missing from the model",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.hole_count"
+      ],
+      "hints": [],
+      "id": "missing_hole_10_flange",
+      "intent_checks": {
+        "envelope": "passed",
+        "hole_count": "failed",
+        "hole_diameters": "passed",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "flange",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 45.83,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "missing_hole",
+      "error": "one stated hole is missing from the model",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.hole_count"
+      ],
+      "hints": [],
+      "id": "missing_hole_11_bracket",
+      "intent_checks": {
+        "envelope": "passed",
+        "hole_count": "failed",
+        "hole_diameters": "passed",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "bracket",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 49.97,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "missing_hole",
+      "error": "one stated hole is missing from the model",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.hole_count",
+        "intent_check.hole_diameters"
+      ],
+      "hints": [],
+      "id": "missing_hole_12_tube",
+      "intent_checks": {
+        "envelope": "passed",
+        "hole_count": "failed",
+        "hole_diameters": "failed",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "tube",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 49.87,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "missing_hole",
+      "error": "one stated hole is missing from the model",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.hole_count"
+      ],
+      "hints": [],
+      "id": "missing_hole_13_plate",
+      "intent_checks": {
+        "envelope": "passed",
+        "hole_count": "failed",
+        "hole_diameters": "passed",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "plate",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 50.44,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "missing_hole",
+      "error": "one stated hole is missing from the model",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.hole_count"
+      ],
+      "hints": [],
+      "id": "missing_hole_14_flange",
+      "intent_checks": {
+        "envelope": "passed",
+        "hole_count": "failed",
+        "hole_diameters": "passed",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "flange",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 54.26,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "missing_hole",
+      "error": "one stated hole is missing from the model",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.hole_count"
+      ],
+      "hints": [],
+      "id": "missing_hole_15_bracket",
+      "intent_checks": {
+        "envelope": "passed",
+        "hole_count": "failed",
+        "hole_diameters": "passed",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "bracket",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 54.69,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "open_shell",
+      "error": "one face removed: the model is an open shell, not a solid",
+      "failed_checks": [
+        "geometry_certificate"
+      ],
+      "hints": [],
+      "id": "open_shell_01_plate",
+      "intent_checks": {},
+      "level": "none",
+      "part": "plate",
+      "raw_reread": {
+        "exported": true,
+        "freecad": "open_shell",
+        "occt": "open_shell",
+        "refused": true
+      },
+      "readers": {
+        "reader_freecad": null,
+        "reader_occt_xde": null
+      },
+      "seconds": 55.85,
+      "stage_error": "Structural geometry validation failed",
+      "states": {
+        "geometry_certificate": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "open_shell",
+      "error": "one face removed: the model is an open shell, not a solid",
+      "failed_checks": [
+        "geometry_certificate"
+      ],
+      "hints": [],
+      "id": "open_shell_02_block",
+      "intent_checks": {},
+      "level": "none",
+      "part": "block",
+      "raw_reread": {
+        "exported": true,
+        "freecad": "open_shell",
+        "occt": "open_shell",
+        "refused": true
+      },
+      "readers": {
+        "reader_freecad": null,
+        "reader_occt_xde": null
+      },
+      "seconds": 59.19,
+      "stage_error": "Structural geometry validation failed",
+      "states": {
+        "geometry_certificate": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "open_shell",
+      "error": "one face removed: the model is an open shell, not a solid",
+      "failed_checks": [
+        "geometry_certificate"
+      ],
+      "hints": [],
+      "id": "open_shell_03_flange",
+      "intent_checks": {},
+      "level": "none",
+      "part": "flange",
+      "raw_reread": {
+        "exported": true,
+        "freecad": "open_shell",
+        "occt": "open_shell",
+        "refused": true
+      },
+      "readers": {
+        "reader_freecad": null,
+        "reader_occt_xde": null
+      },
+      "seconds": 60.35,
+      "stage_error": "Structural geometry validation failed",
+      "states": {
+        "geometry_certificate": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "open_shell",
+      "error": "one face removed: the model is an open shell, not a solid",
+      "failed_checks": [
+        "geometry_certificate"
+      ],
+      "hints": [],
+      "id": "open_shell_04_bracket",
+      "intent_checks": {},
+      "level": "none",
+      "part": "bracket",
+      "raw_reread": {
+        "exported": true,
+        "freecad": "open_shell",
+        "occt": "open_shell",
+        "refused": true
+      },
+      "readers": {
+        "reader_freecad": null,
+        "reader_occt_xde": null
+      },
+      "seconds": 61.21,
+      "stage_error": "Structural geometry validation failed",
+      "states": {
+        "geometry_certificate": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "open_shell",
+      "error": "one face removed: the model is an open shell, not a solid",
+      "failed_checks": [
+        "geometry_certificate"
+      ],
+      "hints": [],
+      "id": "open_shell_05_tube",
+      "intent_checks": {},
+      "level": "none",
+      "part": "tube",
+      "raw_reread": {
+        "exported": true,
+        "freecad": "open_shell",
+        "occt": "open_shell",
+        "refused": true
+      },
+      "readers": {
+        "reader_freecad": null,
+        "reader_occt_xde": null
+      },
+      "seconds": 64.58,
+      "stage_error": "Structural geometry validation failed",
+      "states": {
+        "geometry_certificate": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "open_shell",
+      "error": "one face removed: the model is an open shell, not a solid",
+      "failed_checks": [
+        "geometry_certificate"
+      ],
+      "hints": [],
+      "id": "open_shell_06_plate",
+      "intent_checks": {},
+      "level": "none",
+      "part": "plate",
+      "raw_reread": {
+        "exported": true,
+        "freecad": "open_shell",
+        "occt": "open_shell",
+        "refused": true
+      },
+      "readers": {
+        "reader_freecad": null,
+        "reader_occt_xde": null
+      },
+      "seconds": 66.0,
+      "stage_error": "Structural geometry validation failed",
+      "states": {
+        "geometry_certificate": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "open_shell",
+      "error": "one face removed: the model is an open shell, not a solid",
+      "failed_checks": [
+        "geometry_certificate"
+      ],
+      "hints": [],
+      "id": "open_shell_07_block",
+      "intent_checks": {},
+      "level": "none",
+      "part": "block",
+      "raw_reread": {
+        "exported": true,
+        "freecad": "open_shell",
+        "occt": "open_shell",
+        "refused": true
+      },
+      "readers": {
+        "reader_freecad": null,
+        "reader_occt_xde": null
+      },
+      "seconds": 66.64,
+      "stage_error": "Structural geometry validation failed",
+      "states": {
+        "geometry_certificate": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "open_shell",
+      "error": "one face removed: the model is an open shell, not a solid",
+      "failed_checks": [
+        "geometry_certificate"
+      ],
+      "hints": [],
+      "id": "open_shell_08_flange",
+      "intent_checks": {},
+      "level": "none",
+      "part": "flange",
+      "raw_reread": {
+        "exported": true,
+        "freecad": "open_shell",
+        "occt": "open_shell",
+        "refused": true
+      },
+      "readers": {
+        "reader_freecad": null,
+        "reader_occt_xde": null
+      },
+      "seconds": 69.99,
+      "stage_error": "Structural geometry validation failed",
+      "states": {
+        "geometry_certificate": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "open_shell",
+      "error": "one face removed: the model is an open shell, not a solid",
+      "failed_checks": [
+        "geometry_certificate"
+      ],
+      "hints": [],
+      "id": "open_shell_09_bracket",
+      "intent_checks": {},
+      "level": "none",
+      "part": "bracket",
+      "raw_reread": {
+        "exported": true,
+        "freecad": "open_shell",
+        "occt": "open_shell",
+        "refused": true
+      },
+      "readers": {
+        "reader_freecad": null,
+        "reader_occt_xde": null
+      },
+      "seconds": 71.27,
+      "stage_error": "Structural geometry validation failed",
+      "states": {
+        "geometry_certificate": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "open_shell",
+      "error": "one face removed: the model is an open shell, not a solid",
+      "failed_checks": [
+        "geometry_certificate"
+      ],
+      "hints": [],
+      "id": "open_shell_10_tube",
+      "intent_checks": {},
+      "level": "none",
+      "part": "tube",
+      "raw_reread": {
+        "exported": true,
+        "freecad": "open_shell",
+        "occt": "open_shell",
+        "refused": true
+      },
+      "readers": {
+        "reader_freecad": null,
+        "reader_occt_xde": null
+      },
+      "seconds": 71.96,
+      "stage_error": "Structural geometry validation failed",
+      "states": {
+        "geometry_certificate": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "open_shell",
+      "error": "one face removed: the model is an open shell, not a solid",
+      "failed_checks": [
+        "geometry_certificate"
+      ],
+      "hints": [],
+      "id": "open_shell_11_plate",
+      "intent_checks": {},
+      "level": "none",
+      "part": "plate",
+      "raw_reread": {
+        "exported": true,
+        "freecad": "open_shell",
+        "occt": "open_shell",
+        "refused": true
+      },
+      "readers": {
+        "reader_freecad": null,
+        "reader_occt_xde": null
+      },
+      "seconds": 75.54,
+      "stage_error": "Structural geometry validation failed",
+      "states": {
+        "geometry_certificate": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "open_shell",
+      "error": "one face removed: the model is an open shell, not a solid",
+      "failed_checks": [
+        "geometry_certificate"
+      ],
+      "hints": [],
+      "id": "open_shell_12_block",
+      "intent_checks": {},
+      "level": "none",
+      "part": "block",
+      "raw_reread": {
+        "exported": true,
+        "freecad": "open_shell",
+        "occt": "open_shell",
+        "refused": true
+      },
+      "readers": {
+        "reader_freecad": null,
+        "reader_occt_xde": null
+      },
+      "seconds": 76.8,
+      "stage_error": "Structural geometry validation failed",
+      "states": {
+        "geometry_certificate": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "unit_slip_1000",
+      "error": "every length multiplied by 1000 (metre and millimetre mixed up)",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.envelope",
+        "intent_check.hole_count",
+        "intent_check.hole_diameters",
+        "intent_check.mass"
+      ],
+      "hints": [
+        "unit_slip_1000"
+      ],
+      "id": "unit_slip_1000_01_plate",
+      "intent_checks": {
+        "envelope": "failed",
+        "hole_count": "failed",
+        "hole_diameters": "failed",
+        "mass": "failed",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "plate",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 76.7,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "unit_slip_1000",
+      "error": "every length multiplied by 1000 (metre and millimetre mixed up)",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.envelope"
+      ],
+      "hints": [
+        "unit_slip_1000"
+      ],
+      "id": "unit_slip_1000_02_block",
+      "intent_checks": {
+        "envelope": "failed",
+        "hole_count": "not_applicable",
+        "hole_diameters": "not_applicable",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "block",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 80.16,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "unit_slip_1000",
+      "error": "every length multiplied by 0.001 (metre and millimetre mixed up)",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.envelope",
+        "intent_check.hole_count",
+        "intent_check.hole_diameters"
+      ],
+      "hints": [
+        "unit_slip_1000"
+      ],
+      "id": "unit_slip_1000_03_flange",
+      "intent_checks": {
+        "envelope": "failed",
+        "hole_count": "failed",
+        "hole_diameters": "failed",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "flange",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 81.58,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "unit_slip_1000",
+      "error": "every length multiplied by 0.001 (metre and millimetre mixed up)",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.envelope",
+        "intent_check.hole_count",
+        "intent_check.hole_diameters"
+      ],
+      "hints": [
+        "unit_slip_1000"
+      ],
+      "id": "unit_slip_1000_04_bracket",
+      "intent_checks": {
+        "envelope": "failed",
+        "hole_count": "failed",
+        "hole_diameters": "failed",
+        "mass": "passed",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "bracket",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 81.43,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "unit_slip_1000",
+      "error": "every length multiplied by 1000 (metre and millimetre mixed up)",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.envelope",
+        "intent_check.hole_count",
+        "intent_check.hole_diameters"
+      ],
+      "hints": [
+        "unit_slip_1000"
+      ],
+      "id": "unit_slip_1000_05_tube",
+      "intent_checks": {
+        "envelope": "failed",
+        "hole_count": "failed",
+        "hole_diameters": "failed",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "tube",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 84.93,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "unit_slip_1000",
+      "error": "every length multiplied by 1000 (metre and millimetre mixed up)",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.envelope",
+        "intent_check.hole_count",
+        "intent_check.hole_diameters",
+        "intent_check.mass"
+      ],
+      "hints": [
+        "unit_slip_1000"
+      ],
+      "id": "unit_slip_1000_06_plate",
+      "intent_checks": {
+        "envelope": "failed",
+        "hole_count": "failed",
+        "hole_diameters": "failed",
+        "mass": "failed",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "plate",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 86.18,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "unit_slip_1000",
+      "error": "every length multiplied by 1000 (metre and millimetre mixed up)",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.envelope"
+      ],
+      "hints": [
+        "unit_slip_1000"
+      ],
+      "id": "unit_slip_1000_07_block",
+      "intent_checks": {
+        "envelope": "failed",
+        "hole_count": "not_applicable",
+        "hole_diameters": "not_applicable",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "block",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 86.17,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "unit_slip_1000",
+      "error": "every length multiplied by 1000 (metre and millimetre mixed up)",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.envelope",
+        "intent_check.hole_count",
+        "intent_check.hole_diameters"
+      ],
+      "hints": [
+        "unit_slip_1000"
+      ],
+      "id": "unit_slip_1000_08_flange",
+      "intent_checks": {
+        "envelope": "failed",
+        "hole_count": "failed",
+        "hole_diameters": "failed",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "flange",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 89.54,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "unit_slip_1000",
+      "error": "every length multiplied by 1000 (metre and millimetre mixed up)",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.envelope",
+        "intent_check.hole_count",
+        "intent_check.hole_diameters",
+        "intent_check.mass"
+      ],
+      "hints": [
+        "unit_slip_1000"
+      ],
+      "id": "unit_slip_1000_09_bracket",
+      "intent_checks": {
+        "envelope": "failed",
+        "hole_count": "failed",
+        "hole_diameters": "failed",
+        "mass": "failed",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "bracket",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 90.94,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "unit_slip_25_4",
+      "error": "every length multiplied by 25.4 (inch and millimetre mixed up)",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.envelope",
+        "intent_check.hole_count",
+        "intent_check.hole_diameters"
+      ],
+      "hints": [
+        "unit_slip_25_4"
+      ],
+      "id": "unit_slip_25_4_01_plate",
+      "intent_checks": {
+        "envelope": "failed",
+        "hole_count": "failed",
+        "hole_diameters": "failed",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "plate",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 90.95,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "unit_slip_25_4",
+      "error": "every length multiplied by 25.4 (inch and millimetre mixed up)",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.envelope",
+        "intent_check.mass"
+      ],
+      "hints": [
+        "unit_slip_25_4"
+      ],
+      "id": "unit_slip_25_4_02_block",
+      "intent_checks": {
+        "envelope": "failed",
+        "hole_count": "not_applicable",
+        "hole_diameters": "not_applicable",
+        "mass": "failed",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "block",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 94.06,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "unit_slip_25_4",
+      "error": "every length multiplied by 25.4 (inch and millimetre mixed up)",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.envelope",
+        "intent_check.hole_count",
+        "intent_check.hole_diameters"
+      ],
+      "hints": [
+        "unit_slip_25_4"
+      ],
+      "id": "unit_slip_25_4_03_flange",
+      "intent_checks": {
+        "envelope": "failed",
+        "hole_count": "failed",
+        "hole_diameters": "failed",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "flange",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 95.58,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "unit_slip_25_4",
+      "error": "every length multiplied by 0.0393701 (inch and millimetre mixed up)",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.envelope",
+        "intent_check.hole_count",
+        "intent_check.hole_diameters"
+      ],
+      "hints": [
+        "unit_slip_25_4"
+      ],
+      "id": "unit_slip_25_4_04_bracket",
+      "intent_checks": {
+        "envelope": "failed",
+        "hole_count": "failed",
+        "hole_diameters": "failed",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "bracket",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 95.73,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "unit_slip_25_4",
+      "error": "every length multiplied by 0.0393701 (inch and millimetre mixed up)",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.envelope",
+        "intent_check.hole_count",
+        "intent_check.hole_diameters"
+      ],
+      "hints": [
+        "unit_slip_25_4"
+      ],
+      "id": "unit_slip_25_4_05_tube",
+      "intent_checks": {
+        "envelope": "failed",
+        "hole_count": "failed",
+        "hole_diameters": "failed",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "tube",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 98.7,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "unit_slip_25_4",
+      "error": "every length multiplied by 25.4 (inch and millimetre mixed up)",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.envelope",
+        "intent_check.hole_count",
+        "intent_check.hole_diameters"
+      ],
+      "hints": [
+        "unit_slip_25_4"
+      ],
+      "id": "unit_slip_25_4_06_plate",
+      "intent_checks": {
+        "envelope": "failed",
+        "hole_count": "failed",
+        "hole_diameters": "failed",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "plate",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 100.46,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "unit_slip_25_4",
+      "error": "every length multiplied by 0.0393701 (inch and millimetre mixed up)",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.envelope"
+      ],
+      "hints": [
+        "unit_slip_25_4"
+      ],
+      "id": "unit_slip_25_4_07_block",
+      "intent_checks": {
+        "envelope": "failed",
+        "hole_count": "not_applicable",
+        "hole_diameters": "not_applicable",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "block",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 100.46,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "unit_slip_25_4",
+      "error": "every length multiplied by 0.0393701 (inch and millimetre mixed up)",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.envelope",
+        "intent_check.hole_count",
+        "intent_check.hole_diameters"
+      ],
+      "hints": [
+        "unit_slip_25_4"
+      ],
+      "id": "unit_slip_25_4_08_flange",
+      "intent_checks": {
+        "envelope": "failed",
+        "hole_count": "failed",
+        "hole_diameters": "failed",
+        "mass": "passed",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "flange",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 103.49,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "unit_slip_25_4",
+      "error": "every length multiplied by 0.0393701 (inch and millimetre mixed up)",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.envelope",
+        "intent_check.hole_count",
+        "intent_check.hole_diameters"
+      ],
+      "hints": [
+        "unit_slip_25_4"
+      ],
+      "id": "unit_slip_25_4_09_bracket",
+      "intent_checks": {
+        "envelope": "failed",
+        "hole_count": "failed",
+        "hole_diameters": "failed",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "bracket",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 105.5,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "wrong_length",
+      "error": "T built as 9.7 mm instead of the stated 12 mm",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.envelope"
+      ],
+      "hints": [],
+      "id": "wrong_length_01_plate",
+      "intent_checks": {
+        "envelope": "failed",
+        "hole_count": "passed",
+        "hole_diameters": "passed",
+        "mass": "passed",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "plate",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 105.59,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "wrong_length",
+      "error": "L built as 37.5 mm instead of the stated 43.4 mm",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.envelope"
+      ],
+      "hints": [],
+      "id": "wrong_length_02_block",
+      "intent_checks": {
+        "envelope": "failed",
+        "hole_count": "not_applicable",
+        "hole_diameters": "not_applicable",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "block",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 108.21,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "wrong_length",
+      "error": "D built as 85.4 mm instead of the stated 74.9 mm",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.envelope"
+      ],
+      "hints": [],
+      "id": "wrong_length_03_flange",
+      "intent_checks": {
+        "envelope": "failed",
+        "hole_count": "passed",
+        "hole_diameters": "passed",
+        "mass": "passed",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "flange",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 110.55,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "wrong_length",
+      "error": "W built as 51.4 mm instead of the stated 57.2 mm",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.envelope"
+      ],
+      "hints": [],
+      "id": "wrong_length_04_bracket",
+      "intent_checks": {
+        "envelope": "failed",
+        "hole_count": "passed",
+        "hole_diameters": "passed",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "bracket",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 110.24,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "wrong_length",
+      "error": "L built as 100.2 mm instead of the stated 106 mm",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.envelope"
+      ],
+      "hints": [],
+      "id": "wrong_length_05_tube",
+      "intent_checks": {
+        "envelope": "failed",
+        "hole_count": "passed",
+        "hole_diameters": "passed",
+        "mass": "passed",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "tube",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 112.77,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "wrong_length",
+      "error": "L built as 103.5 mm instead of the stated 84.8 mm",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.envelope"
+      ],
+      "hints": [],
+      "id": "wrong_length_06_plate",
+      "intent_checks": {
+        "envelope": "failed",
+        "hole_count": "passed",
+        "hole_diameters": "passed",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "plate",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 114.82,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "wrong_length",
+      "error": "H built as 19.3 mm instead of the stated 21.7 mm",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.envelope"
+      ],
+      "hints": [],
+      "id": "wrong_length_07_block",
+      "intent_checks": {
+        "envelope": "failed",
+        "hole_count": "not_applicable",
+        "hole_diameters": "not_applicable",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "block",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 114.99,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "wrong_length",
+      "error": "D built as 208.9 mm instead of the stated 169.5 mm",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.envelope",
+        "intent_check.mass"
+      ],
+      "hints": [],
+      "id": "wrong_length_08_flange",
+      "intent_checks": {
+        "envelope": "failed",
+        "hole_count": "passed",
+        "hole_diameters": "passed",
+        "mass": "failed",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "flange",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 117.37,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "wrong_length",
+      "error": "H built as 70.9 mm instead of the stated 63.7 mm",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.envelope"
+      ],
+      "hints": [],
+      "id": "wrong_length_09_bracket",
+      "intent_checks": {
+        "envelope": "failed",
+        "hole_count": "passed",
+        "hole_diameters": "passed",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "bracket",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 119.31,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "wrong_length",
+      "error": "OD built as 39.7 mm instead of the stated 48.6 mm",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.envelope"
+      ],
+      "hints": [],
+      "id": "wrong_length_10_tube",
+      "intent_checks": {
+        "envelope": "failed",
+        "hole_count": "passed",
+        "hole_diameters": "passed",
+        "mass": "passed",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "tube",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 119.33,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "wrong_length",
+      "error": "T built as 3.5 mm instead of the stated 4 mm",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.envelope"
+      ],
+      "hints": [],
+      "id": "wrong_length_11_plate",
+      "intent_checks": {
+        "envelope": "failed",
+        "hole_count": "passed",
+        "hole_diameters": "passed",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "plate",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 122.37,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "wrong_length",
+      "error": "L built as 112.7 mm instead of the stated 109.4 mm",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.envelope"
+      ],
+      "hints": [],
+      "id": "wrong_length_12_block",
+      "intent_checks": {
+        "envelope": "failed",
+        "hole_count": "not_applicable",
+        "hole_diameters": "not_applicable",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "block",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 123.86,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "wrong_length",
+      "error": "D built as 181.3 mm instead of the stated 176 mm",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.envelope"
+      ],
+      "hints": [],
+      "id": "wrong_length_13_flange",
+      "intent_checks": {
+        "envelope": "failed",
+        "hole_count": "passed",
+        "hole_diameters": "passed",
+        "mass": "passed",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "flange",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 124.09,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "wrong_length",
+      "error": "W built as 44 mm instead of the stated 56.2 mm",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.envelope"
+      ],
+      "hints": [],
+      "id": "wrong_length_14_bracket",
+      "intent_checks": {
+        "envelope": "failed",
+        "hole_count": "passed",
+        "hole_diameters": "passed",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "bracket",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 126.98,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    },
+    {
+      "cls": "wrong_length",
+      "error": "OD built as 23.6 mm instead of the stated 25.5 mm",
+      "failed_checks": [
+        "intent_check",
+        "intent_check.envelope"
+      ],
+      "hints": [],
+      "id": "wrong_length_15_tube",
+      "intent_checks": {
+        "envelope": "failed",
+        "hole_count": "passed",
+        "hole_diameters": "passed",
+        "mass": "not_applicable",
+        "reader_agreement": "passed",
+        "reader_freecad": "passed",
+        "reader_occt_xde": "passed",
+        "record_reviewed": "passed",
+        "stated_items_measurable": "passed",
+        "volume": "passed"
+      },
+      "level": "L0",
+      "part": "tube",
+      "raw_reread": null,
+      "readers": {
+        "reader_freecad": "1.0.0",
+        "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+      },
+      "seconds": 128.58,
+      "stage_error": null,
+      "states": {
+        "geometry_certificate": "passed",
+        "intent_check": "failed",
+        "sandbox_execution": "passed"
+      }
+    }
+  ],
+  "code_commit": "5647ede0de5476ced07750ba20448b72ab9a240c",
+  "corpus": "backend/tests/fixtures/intent_corpus",
+  "corpus_sha256": "a5f647312a4f21fda0d22e768731776f0ec33af4cd3df36f92ec766c6f67cd69",
+  "freecad_binary": true,
+  "gate": "J1",
+  "python": "3.10.20",
+  "rows": [
+    {
+      "by_class": {
+        "missing_hole": {
+          "cases": 15,
+          "caught": 15,
+          "caught_by": {
+            "intent_check": 15
+          }
+        },
+        "open_shell": {
+          "cases": 12,
+          "caught": 12,
+          "caught_by": {
+            "geometry_certificate": 12
+          }
+        },
+        "unit_slip_1000": {
+          "cases": 9,
+          "caught": 9,
+          "caught_by": {
+            "intent_check": 9
+          }
+        },
+        "unit_slip_25_4": {
+          "cases": 9,
+          "caught": 9,
+          "caught_by": {
+            "intent_check": 9
+          }
+        },
+        "wrong_length": {
+          "cases": 15,
+          "caught": 15,
+          "caught_by": {
+            "intent_check": 15
+          }
+        }
+      },
+      "caught": 60,
+      "missed": [],
+      "passed": true,
+      "row": "seeded_errors_caught",
+      "seeded": 60
+    },
+    {
+      "cases": [],
+      "count": 0,
+      "passed": true,
+      "row": "no_l1_with_failure"
+    },
+    {
+      "cases": [
+        {
+          "exported": true,
+          "freecad": "open_shell",
+          "id": "open_shell_01_plate",
+          "occt": "open_shell",
+          "refused": true
+        },
+        {
+          "exported": true,
+          "freecad": "open_shell",
+          "id": "open_shell_02_block",
+          "occt": "open_shell",
+          "refused": true
+        },
+        {
+          "exported": true,
+          "freecad": "open_shell",
+          "id": "open_shell_03_flange",
+          "occt": "open_shell",
+          "refused": true
+        },
+        {
+          "exported": true,
+          "freecad": "open_shell",
+          "id": "open_shell_04_bracket",
+          "occt": "open_shell",
+          "refused": true
+        },
+        {
+          "exported": true,
+          "freecad": "open_shell",
+          "id": "open_shell_05_tube",
+          "occt": "open_shell",
+          "refused": true
+        },
+        {
+          "exported": true,
+          "freecad": "open_shell",
+          "id": "open_shell_06_plate",
+          "occt": "open_shell",
+          "refused": true
+        },
+        {
+          "exported": true,
+          "freecad": "open_shell",
+          "id": "open_shell_07_block",
+          "occt": "open_shell",
+          "refused": true
+        },
+        {
+          "exported": true,
+          "freecad": "open_shell",
+          "id": "open_shell_08_flange",
+          "occt": "open_shell",
+          "refused": true
+        },
+        {
+          "exported": true,
+          "freecad": "open_shell",
+          "id": "open_shell_09_bracket",
+          "occt": "open_shell",
+          "refused": true
+        },
+        {
+          "exported": true,
+          "freecad": "open_shell",
+          "id": "open_shell_10_tube",
+          "occt": "open_shell",
+          "refused": true
+        },
+        {
+          "exported": true,
+          "freecad": "open_shell",
+          "id": "open_shell_11_plate",
+          "occt": "open_shell",
+          "refused": true
+        },
+        {
+          "exported": true,
+          "freecad": "open_shell",
+          "id": "open_shell_12_block",
+          "occt": "open_shell",
+          "refused": true
+        }
+      ],
+      "passed": true,
+      "row": "readers_refuse_raw_open_shells"
+    },
+    {
+      "controls": 20,
+      "missed": [],
+      "passed": [
+        {
+          "cls": "control",
+          "error": "none (control)",
+          "failed_checks": [],
+          "hints": [],
+          "id": "control_01_plate",
+          "intent_checks": {
+            "envelope": "passed",
+            "hole_count": "passed",
+            "hole_diameters": "passed",
+            "mass": "passed",
+            "reader_agreement": "passed",
+            "reader_freecad": "passed",
+            "reader_occt_xde": "passed",
+            "record_reviewed": "passed",
+            "stated_items_measurable": "passed",
+            "volume": "passed"
+          },
+          "level": "L1",
+          "part": "plate",
+          "raw_reread": null,
+          "readers": {
+            "reader_freecad": "1.0.0",
+            "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+          },
+          "seconds": 4.85,
+          "stage_error": null,
+          "states": {
+            "geometry_certificate": "passed",
+            "intent_check": "passed",
+            "sandbox_execution": "passed"
+          }
+        },
+        {
+          "cls": "control",
+          "error": "none (control)",
+          "failed_checks": [],
+          "hints": [],
+          "id": "control_02_block",
+          "intent_checks": {
+            "envelope": "passed",
+            "hole_count": "not_applicable",
+            "hole_diameters": "not_applicable",
+            "mass": "passed",
+            "reader_agreement": "passed",
+            "reader_freecad": "passed",
+            "reader_occt_xde": "passed",
+            "record_reviewed": "passed",
+            "stated_items_measurable": "passed",
+            "volume": "passed"
+          },
+          "level": "L1",
+          "part": "block",
+          "raw_reread": null,
+          "readers": {
+            "reader_freecad": "1.0.0",
+            "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+          },
+          "seconds": 4.74,
+          "stage_error": null,
+          "states": {
+            "geometry_certificate": "passed",
+            "intent_check": "passed",
+            "sandbox_execution": "passed"
+          }
+        },
+        {
+          "cls": "control",
+          "error": "none (control)",
+          "failed_checks": [],
+          "hints": [],
+          "id": "control_03_flange",
+          "intent_checks": {
+            "envelope": "passed",
+            "hole_count": "passed",
+            "hole_diameters": "passed",
+            "mass": "passed",
+            "reader_agreement": "passed",
+            "reader_freecad": "passed",
+            "reader_occt_xde": "passed",
+            "record_reviewed": "passed",
+            "stated_items_measurable": "passed",
+            "volume": "passed"
+          },
+          "level": "L1",
+          "part": "flange",
+          "raw_reread": null,
+          "readers": {
+            "reader_freecad": "1.0.0",
+            "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+          },
+          "seconds": 4.75,
+          "stage_error": null,
+          "states": {
+            "geometry_certificate": "passed",
+            "intent_check": "passed",
+            "sandbox_execution": "passed"
+          }
+        },
+        {
+          "cls": "control",
+          "error": "none (control)",
+          "failed_checks": [],
+          "hints": [],
+          "id": "control_04_bracket",
+          "intent_checks": {
+            "envelope": "passed",
+            "hole_count": "passed",
+            "hole_diameters": "passed",
+            "mass": "not_applicable",
+            "reader_agreement": "passed",
+            "reader_freecad": "passed",
+            "reader_occt_xde": "passed",
+            "record_reviewed": "passed",
+            "stated_items_measurable": "passed",
+            "volume": "passed"
+          },
+          "level": "L1",
+          "part": "bracket",
+          "raw_reread": null,
+          "readers": {
+            "reader_freecad": "1.0.0",
+            "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+          },
+          "seconds": 9.27,
+          "stage_error": null,
+          "states": {
+            "geometry_certificate": "passed",
+            "intent_check": "passed",
+            "sandbox_execution": "passed"
+          }
+        },
+        {
+          "cls": "control",
+          "error": "none (control)",
+          "failed_checks": [],
+          "hints": [],
+          "id": "control_05_tube",
+          "intent_checks": {
+            "envelope": "passed",
+            "hole_count": "passed",
+            "hole_diameters": "passed",
+            "mass": "not_applicable",
+            "reader_agreement": "passed",
+            "reader_freecad": "passed",
+            "reader_occt_xde": "passed",
+            "record_reviewed": "passed",
+            "stated_items_measurable": "passed",
+            "volume": "passed"
+          },
+          "level": "L1",
+          "part": "tube",
+          "raw_reread": null,
+          "readers": {
+            "reader_freecad": "1.0.0",
+            "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+          },
+          "seconds": 9.37,
+          "stage_error": null,
+          "states": {
+            "geometry_certificate": "passed",
+            "intent_check": "passed",
+            "sandbox_execution": "passed"
+          }
+        },
+        {
+          "cls": "control",
+          "error": "none (control)",
+          "failed_checks": [],
+          "hints": [],
+          "id": "control_06_plate",
+          "intent_checks": {
+            "envelope": "passed",
+            "hole_count": "passed",
+            "hole_diameters": "passed",
+            "mass": "not_applicable",
+            "reader_agreement": "passed",
+            "reader_freecad": "passed",
+            "reader_occt_xde": "passed",
+            "record_reviewed": "passed",
+            "stated_items_measurable": "passed",
+            "volume": "passed"
+          },
+          "level": "L1",
+          "part": "plate",
+          "raw_reread": null,
+          "readers": {
+            "reader_freecad": "1.0.0",
+            "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+          },
+          "seconds": 9.51,
+          "stage_error": null,
+          "states": {
+            "geometry_certificate": "passed",
+            "intent_check": "passed",
+            "sandbox_execution": "passed"
+          }
+        },
+        {
+          "cls": "control",
+          "error": "none (control)",
+          "failed_checks": [],
+          "hints": [],
+          "id": "control_07_block",
+          "intent_checks": {
+            "envelope": "passed",
+            "hole_count": "not_applicable",
+            "hole_diameters": "not_applicable",
+            "mass": "not_applicable",
+            "reader_agreement": "passed",
+            "reader_freecad": "passed",
+            "reader_occt_xde": "passed",
+            "record_reviewed": "passed",
+            "stated_items_measurable": "passed",
+            "volume": "passed"
+          },
+          "level": "L1",
+          "part": "block",
+          "raw_reread": null,
+          "readers": {
+            "reader_freecad": "1.0.0",
+            "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+          },
+          "seconds": 13.79,
+          "stage_error": null,
+          "states": {
+            "geometry_certificate": "passed",
+            "intent_check": "passed",
+            "sandbox_execution": "passed"
+          }
+        },
+        {
+          "cls": "control",
+          "error": "none (control)",
+          "failed_checks": [],
+          "hints": [],
+          "id": "control_08_flange",
+          "intent_checks": {
+            "envelope": "passed",
+            "hole_count": "passed",
+            "hole_diameters": "passed",
+            "mass": "not_applicable",
+            "reader_agreement": "passed",
+            "reader_freecad": "passed",
+            "reader_occt_xde": "passed",
+            "record_reviewed": "passed",
+            "stated_items_measurable": "passed",
+            "volume": "passed"
+          },
+          "level": "L1",
+          "part": "flange",
+          "raw_reread": null,
+          "readers": {
+            "reader_freecad": "1.0.0",
+            "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+          },
+          "seconds": 13.92,
+          "stage_error": null,
+          "states": {
+            "geometry_certificate": "passed",
+            "intent_check": "passed",
+            "sandbox_execution": "passed"
+          }
+        },
+        {
+          "cls": "control",
+          "error": "none (control)",
+          "failed_checks": [],
+          "hints": [],
+          "id": "control_09_bracket",
+          "intent_checks": {
+            "envelope": "passed",
+            "hole_count": "passed",
+            "hole_diameters": "passed",
+            "mass": "not_applicable",
+            "reader_agreement": "passed",
+            "reader_freecad": "passed",
+            "reader_occt_xde": "passed",
+            "record_reviewed": "passed",
+            "stated_items_measurable": "passed",
+            "volume": "passed"
+          },
+          "level": "L1",
+          "part": "bracket",
+          "raw_reread": null,
+          "readers": {
+            "reader_freecad": "1.0.0",
+            "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+          },
+          "seconds": 14.03,
+          "stage_error": null,
+          "states": {
+            "geometry_certificate": "passed",
+            "intent_check": "passed",
+            "sandbox_execution": "passed"
+          }
+        },
+        {
+          "cls": "control",
+          "error": "none (control)",
+          "failed_checks": [],
+          "hints": [],
+          "id": "control_10_tube",
+          "intent_checks": {
+            "envelope": "passed",
+            "hole_count": "passed",
+            "hole_diameters": "passed",
+            "mass": "not_applicable",
+            "reader_agreement": "passed",
+            "reader_freecad": "passed",
+            "reader_occt_xde": "passed",
+            "record_reviewed": "passed",
+            "stated_items_measurable": "passed",
+            "volume": "passed"
+          },
+          "level": "L1",
+          "part": "tube",
+          "raw_reread": null,
+          "readers": {
+            "reader_freecad": "1.0.0",
+            "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+          },
+          "seconds": 18.25,
+          "stage_error": null,
+          "states": {
+            "geometry_certificate": "passed",
+            "intent_check": "passed",
+            "sandbox_execution": "passed"
+          }
+        },
+        {
+          "cls": "control",
+          "error": "none (control)",
+          "failed_checks": [],
+          "hints": [],
+          "id": "control_11_plate",
+          "intent_checks": {
+            "envelope": "passed",
+            "hole_count": "passed",
+            "hole_diameters": "passed",
+            "mass": "passed",
+            "reader_agreement": "passed",
+            "reader_freecad": "passed",
+            "reader_occt_xde": "passed",
+            "record_reviewed": "passed",
+            "stated_items_measurable": "passed",
+            "volume": "passed"
+          },
+          "level": "L1",
+          "part": "plate",
+          "raw_reread": null,
+          "readers": {
+            "reader_freecad": "1.0.0",
+            "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+          },
+          "seconds": 18.45,
+          "stage_error": null,
+          "states": {
+            "geometry_certificate": "passed",
+            "intent_check": "passed",
+            "sandbox_execution": "passed"
+          }
+        },
+        {
+          "cls": "control",
+          "error": "none (control)",
+          "failed_checks": [],
+          "hints": [],
+          "id": "control_12_block",
+          "intent_checks": {
+            "envelope": "passed",
+            "hole_count": "not_applicable",
+            "hole_diameters": "not_applicable",
+            "mass": "not_applicable",
+            "reader_agreement": "passed",
+            "reader_freecad": "passed",
+            "reader_occt_xde": "passed",
+            "record_reviewed": "passed",
+            "stated_items_measurable": "passed",
+            "volume": "passed"
+          },
+          "level": "L1",
+          "part": "block",
+          "raw_reread": null,
+          "readers": {
+            "reader_freecad": "1.0.0",
+            "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+          },
+          "seconds": 18.53,
+          "stage_error": null,
+          "states": {
+            "geometry_certificate": "passed",
+            "intent_check": "passed",
+            "sandbox_execution": "passed"
+          }
+        },
+        {
+          "cls": "control",
+          "error": "none (control)",
+          "failed_checks": [],
+          "hints": [],
+          "id": "control_13_flange",
+          "intent_checks": {
+            "envelope": "passed",
+            "hole_count": "passed",
+            "hole_diameters": "passed",
+            "mass": "passed",
+            "reader_agreement": "passed",
+            "reader_freecad": "passed",
+            "reader_occt_xde": "passed",
+            "record_reviewed": "passed",
+            "stated_items_measurable": "passed",
+            "volume": "passed"
+          },
+          "level": "L1",
+          "part": "flange",
+          "raw_reread": null,
+          "readers": {
+            "reader_freecad": "1.0.0",
+            "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+          },
+          "seconds": 22.95,
+          "stage_error": null,
+          "states": {
+            "geometry_certificate": "passed",
+            "intent_check": "passed",
+            "sandbox_execution": "passed"
+          }
+        },
+        {
+          "cls": "control",
+          "error": "none (control)",
+          "failed_checks": [],
+          "hints": [],
+          "id": "control_14_bracket",
+          "intent_checks": {
+            "envelope": "passed",
+            "hole_count": "passed",
+            "hole_diameters": "passed",
+            "mass": "passed",
+            "reader_agreement": "passed",
+            "reader_freecad": "passed",
+            "reader_occt_xde": "passed",
+            "record_reviewed": "passed",
+            "stated_items_measurable": "passed",
+            "volume": "passed"
+          },
+          "level": "L1",
+          "part": "bracket",
+          "raw_reread": null,
+          "readers": {
+            "reader_freecad": "1.0.0",
+            "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+          },
+          "seconds": 23.12,
+          "stage_error": null,
+          "states": {
+            "geometry_certificate": "passed",
+            "intent_check": "passed",
+            "sandbox_execution": "passed"
+          }
+        },
+        {
+          "cls": "control",
+          "error": "none (control)",
+          "failed_checks": [],
+          "hints": [],
+          "id": "control_15_tube",
+          "intent_checks": {
+            "envelope": "passed",
+            "hole_count": "passed",
+            "hole_diameters": "passed",
+            "mass": "not_applicable",
+            "reader_agreement": "passed",
+            "reader_freecad": "passed",
+            "reader_occt_xde": "passed",
+            "record_reviewed": "passed",
+            "stated_items_measurable": "passed",
+            "volume": "passed"
+          },
+          "level": "L1",
+          "part": "tube",
+          "raw_reread": null,
+          "readers": {
+            "reader_freecad": "1.0.0",
+            "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+          },
+          "seconds": 22.84,
+          "stage_error": null,
+          "states": {
+            "geometry_certificate": "passed",
+            "intent_check": "passed",
+            "sandbox_execution": "passed"
+          }
+        },
+        {
+          "cls": "control",
+          "error": "none (control)",
+          "failed_checks": [],
+          "hints": [],
+          "id": "control_16_plate",
+          "intent_checks": {
+            "envelope": "passed",
+            "hole_count": "passed",
+            "hole_diameters": "passed",
+            "mass": "passed",
+            "reader_agreement": "passed",
+            "reader_freecad": "passed",
+            "reader_occt_xde": "passed",
+            "record_reviewed": "passed",
+            "stated_items_measurable": "passed",
+            "volume": "passed"
+          },
+          "level": "L1",
+          "part": "plate",
+          "raw_reread": null,
+          "readers": {
+            "reader_freecad": "1.0.0",
+            "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+          },
+          "seconds": 27.41,
+          "stage_error": null,
+          "states": {
+            "geometry_certificate": "passed",
+            "intent_check": "passed",
+            "sandbox_execution": "passed"
+          }
+        },
+        {
+          "cls": "control",
+          "error": "none (control)",
+          "failed_checks": [],
+          "hints": [],
+          "id": "control_17_block",
+          "intent_checks": {
+            "envelope": "passed",
+            "hole_count": "not_applicable",
+            "hole_diameters": "not_applicable",
+            "mass": "passed",
+            "reader_agreement": "passed",
+            "reader_freecad": "passed",
+            "reader_occt_xde": "passed",
+            "record_reviewed": "passed",
+            "stated_items_measurable": "passed",
+            "volume": "passed"
+          },
+          "level": "L1",
+          "part": "block",
+          "raw_reread": null,
+          "readers": {
+            "reader_freecad": "1.0.0",
+            "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+          },
+          "seconds": 27.4,
+          "stage_error": null,
+          "states": {
+            "geometry_certificate": "passed",
+            "intent_check": "passed",
+            "sandbox_execution": "passed"
+          }
+        },
+        {
+          "cls": "control",
+          "error": "none (control)",
+          "failed_checks": [],
+          "hints": [],
+          "id": "control_18_flange",
+          "intent_checks": {
+            "envelope": "passed",
+            "hole_count": "passed",
+            "hole_diameters": "passed",
+            "mass": "not_applicable",
+            "reader_agreement": "passed",
+            "reader_freecad": "passed",
+            "reader_occt_xde": "passed",
+            "record_reviewed": "passed",
+            "stated_items_measurable": "passed",
+            "volume": "passed"
+          },
+          "level": "L1",
+          "part": "flange",
+          "raw_reread": null,
+          "readers": {
+            "reader_freecad": "1.0.0",
+            "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+          },
+          "seconds": 27.63,
+          "stage_error": null,
+          "states": {
+            "geometry_certificate": "passed",
+            "intent_check": "passed",
+            "sandbox_execution": "passed"
+          }
+        },
+        {
+          "cls": "control",
+          "error": "none (control)",
+          "failed_checks": [],
+          "hints": [],
+          "id": "control_19_bracket",
+          "intent_checks": {
+            "envelope": "passed",
+            "hole_count": "passed",
+            "hole_diameters": "passed",
+            "mass": "not_applicable",
+            "reader_agreement": "passed",
+            "reader_freecad": "passed",
+            "reader_occt_xde": "passed",
+            "record_reviewed": "passed",
+            "stated_items_measurable": "passed",
+            "volume": "passed"
+          },
+          "level": "L1",
+          "part": "bracket",
+          "raw_reread": null,
+          "readers": {
+            "reader_freecad": "1.0.0",
+            "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+          },
+          "seconds": 31.93,
+          "stage_error": null,
+          "states": {
+            "geometry_certificate": "passed",
+            "intent_check": "passed",
+            "sandbox_execution": "passed"
+          }
+        },
+        {
+          "cls": "control",
+          "error": "none (control)",
+          "failed_checks": [],
+          "hints": [],
+          "id": "control_20_tube",
+          "intent_checks": {
+            "envelope": "passed",
+            "hole_count": "passed",
+            "hole_diameters": "passed",
+            "mass": "not_applicable",
+            "reader_agreement": "passed",
+            "reader_freecad": "passed",
+            "reader_occt_xde": "passed",
+            "record_reviewed": "passed",
+            "stated_items_measurable": "passed",
+            "volume": "passed"
+          },
+          "level": "L1",
+          "part": "tube",
+          "raw_reread": null,
+          "readers": {
+            "reader_freecad": "1.0.0",
+            "reader_occt_xde": "cadquery-ocp 7.8.1.1.post1"
+          },
+          "seconds": 31.78,
+          "stage_error": null,
+          "states": {
+            "geometry_certificate": "passed",
+            "intent_check": "passed",
+            "sandbox_execution": "passed"
+          }
+        }
+      ],
+      "reached": 20,
+      "row": "controls_reach_l1"
+    }
+  ],
+  "scratch": false
+}
