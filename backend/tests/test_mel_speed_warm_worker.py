@@ -115,6 +115,7 @@ def test_unanswered_request_is_x005_and_kills_the_worker(tmp_path):
         result = OcctConstructAdapter(worker=worker).build_sync(_ir(SAMPLE[0]), Path(tempfile.mkdtemp(dir=tmp_path)))
         assert not result.ok and result.diagnostics[0].code == 'MEL-X005' and result.measured is None
         assert worker.pid is None
+        worker._timeout = 120  # the restarted worker imports OCP again, which takes longer than 1 s on CI
         later = OcctConstructAdapter(worker=worker).build_sync(_ir(SAMPLE[0]), Path(tempfile.mkdtemp(dir=tmp_path)))
         assert later.ok and worker.restarts == 1
     finally:
