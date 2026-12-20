@@ -1,0 +1,51 @@
+{
+  "density_kg_m3": 7850.0,
+  "dimensions": [
+    {
+      "kind": "length",
+      "name": "base_length_mm",
+      "value_mm": 50.0
+    },
+    {
+      "kind": "width",
+      "name": "base_width_mm",
+      "value_mm": 30.0
+    },
+    {
+      "kind": "thickness",
+      "name": "thickness_mm",
+      "value_mm": 1.5
+    }
+  ],
+  "holes": [
+    {
+      "count": 2,
+      "diameter_mm": 5.0,
+      "origin": "prompt",
+      "text": "two 5mm mounting holes"
+    }
+  ],
+  "mass_limit_kg": null,
+  "material_class": "steel",
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "1409748533fb1b845e6470d560bb30f96db01f77ffa6d28ac43098a88563d6d4",
+  "unmeasurable": [
+    {
+      "item": "bend_radius_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "flange_height_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "flange_width_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "mounting_hole_center_spacing_mm",
+      "reason": "unclassified_dimension"
+    }
+  ]
+}

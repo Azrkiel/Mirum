@@ -1,0 +1,36 @@
+{
+  "density_kg_m3": null,
+  "dimensions": [],
+  "holes": [],
+  "mass_limit_kg": null,
+  "material_class": null,
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "1220e92923d91cccd919a7406ffe1df12af62991dbb15bb86739ef74db4106c0",
+  "unmeasurable": [
+    {
+      "item": "cowl_thickness_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "fan_face_radius_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "highlight_radius_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "intake_length_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "lip_radius_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "throat_radius_mm",
+      "reason": "unclassified_dimension"
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "density_kg_m3": null,
+  "dimensions": [
+    {
+      "kind": "diameter",
+      "name": "diameter_mm",
+      "value_mm": 6.35
+    },
+    {
+      "kind": "length",
+      "name": "length_mm",
+      "value_mm": 76.2
+    }
+  ],
+  "holes": [],
+  "mass_limit_kg": null,
+  "material_class": null,
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "1bff13fc864faaf6a823921e2b1dc6fb7415634b8061833ebac7a14f1364dc5c",
+  "unmeasurable": [
+    {
+      "item": "thread_pitch_mm",
+      "reason": "unclassified_dimension"
+    }
+  ]
+}

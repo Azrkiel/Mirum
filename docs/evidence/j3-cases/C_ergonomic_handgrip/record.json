@@ -1,0 +1,46 @@
+{
+  "density_kg_m3": null,
+  "dimensions": [
+    {
+      "kind": "length",
+      "name": "total_length_mm",
+      "value_mm": 110.0
+    }
+  ],
+  "holes": [],
+  "mass_limit_kg": null,
+  "material_class": null,
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "d7a4966646e58cfc6ca73a4d927bc10be7075cc4434fdea18c8f4d99a745e8d4",
+  "unmeasurable": [
+    {
+      "item": "first_end_oval_major_dimension_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "first_end_oval_minor_dimension_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "midpoint_oval_major_dimension_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "midpoint_oval_minor_dimension_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "midpoint_position_from_first_end_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "opposite_end_oval_major_dimension_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "opposite_end_oval_minor_dimension_mm",
+      "reason": "unclassified_dimension"
+    }
+  ]
+}

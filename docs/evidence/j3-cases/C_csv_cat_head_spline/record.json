@@ -1,0 +1,27 @@
+{
+  "density_kg_m3": null,
+  "dimensions": [
+    {
+      "kind": "height",
+      "name": "overall_height_mm",
+      "value_mm": 220.0
+    },
+    {
+      "kind": "length",
+      "name": "overall_length_mm",
+      "value_mm": 220.0
+    },
+    {
+      "kind": "width",
+      "name": "overall_width_mm",
+      "value_mm": 150.0
+    }
+  ],
+  "holes": [],
+  "mass_limit_kg": null,
+  "material_class": null,
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "00b02e0185c03896d7ade27d4e369d1bfb0366c8e87f53750159297c439c0755",
+  "unmeasurable": []
+}

@@ -1,0 +1,42 @@
+{
+  "density_kg_m3": 7850.0,
+  "dimensions": [
+    {
+      "kind": "length",
+      "name": "base_length_mm",
+      "value_mm": 120.0
+    },
+    {
+      "kind": "width",
+      "name": "base_width_mm",
+      "value_mm": 80.0
+    }
+  ],
+  "holes": [
+    {
+      "count": 4,
+      "diameter_mm": 3.0,
+      "origin": "prompt",
+      "text": "four 3mm mounting holes"
+    }
+  ],
+  "mass_limit_kg": null,
+  "material_class": "steel",
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "ed823d1e8f787bfdbe7474e2784da8a599ea0bd375d06070ea64d4f9badf0de7",
+  "unmeasurable": [
+    {
+      "item": "flange_height_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "mounting_hole_center_offset_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "sheet_thickness_mm",
+      "reason": "unclassified_dimension"
+    }
+  ]
+}

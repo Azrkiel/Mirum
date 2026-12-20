@@ -1,0 +1,27 @@
+{
+  "density_kg_m3": null,
+  "dimensions": [
+    {
+      "kind": "diameter",
+      "name": "base_diameter_mm",
+      "value_mm": 100.0
+    },
+    {
+      "kind": "length",
+      "name": "length_mm",
+      "value_mm": 250.0
+    }
+  ],
+  "holes": [],
+  "mass_limit_kg": null,
+  "material_class": null,
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "8858bd0f1d096ce26c2418f292be6ff2114ff6b1a946ec1b6b5a090a4a0d34d4",
+  "unmeasurable": [
+    {
+      "item": "shoulder_length_mm",
+      "reason": "unclassified_dimension"
+    }
+  ]
+}

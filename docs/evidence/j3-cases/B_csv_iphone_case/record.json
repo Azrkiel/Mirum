@@ -1,0 +1,27 @@
+{
+  "density_kg_m3": null,
+  "dimensions": [
+    {
+      "kind": "depth",
+      "name": "depth_mm",
+      "value_mm": 7.874
+    },
+    {
+      "kind": "height",
+      "name": "height_mm",
+      "value_mm": 149.606
+    },
+    {
+      "kind": "width",
+      "name": "width_mm",
+      "value_mm": 71.374
+    }
+  ],
+  "holes": [],
+  "mass_limit_kg": null,
+  "material_class": null,
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "ff48d7d951d289a71ed732cbe7511090b5ea464faee7de871926c3969d50a90d",
+  "unmeasurable": []
+}

@@ -1,0 +1,17 @@
+{
+  "density_kg_m3": null,
+  "dimensions": [
+    {
+      "kind": "diameter",
+      "name": "diameter_mm",
+      "value_mm": 76.2
+    }
+  ],
+  "holes": [],
+  "mass_limit_kg": null,
+  "material_class": null,
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "9fd95ad557ab9fd7e3f1f2d8d21bdf7e2dd645591394d61add6dd02c4e1be5d5",
+  "unmeasurable": []
+}

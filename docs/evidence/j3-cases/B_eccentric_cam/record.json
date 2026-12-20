@@ -1,0 +1,37 @@
+{
+  "density_kg_m3": null,
+  "dimensions": [
+    {
+      "kind": "thickness",
+      "name": "thickness_mm",
+      "value_mm": 12.0
+    }
+  ],
+  "holes": [
+    {
+      "count": null,
+      "diameter_mm": 10.0,
+      "origin": "key_dimensions",
+      "text": ""
+    }
+  ],
+  "mass_limit_kg": null,
+  "material_class": null,
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "1eaa998a2911373fc2e1ed65b516e68738f4f6a0e0cc0afe502d6504992c5853",
+  "unmeasurable": [
+    {
+      "item": "base_circle_diameter_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "bore_center_offset_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "peak_lift_mm",
+      "reason": "unclassified_dimension"
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "density_kg_m3": null,
+  "dimensions": [
+    {
+      "kind": "length",
+      "name": "total_length_mm",
+      "value_mm": 420.0
+    }
+  ],
+  "holes": [],
+  "mass_limit_kg": null,
+  "material_class": null,
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "839193d75f8c63d7dbee2faec05ae2e74d8d7b89b14e174a82aa80150dfdc8c5",
+  "unmeasurable": [
+    {
+      "item": "floor_profile_depth_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "floor_profile_width_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "midpoint_from_floor_end_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "midpoint_profile_diameter_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "seat_attachment_profile_depth_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "seat_attachment_profile_width_mm",
+      "reason": "unclassified_dimension"
+    }
+  ]
+}
