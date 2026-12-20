@@ -152,7 +152,8 @@ jobs:
 
   mel-frontend-windows:
     # MEL speed S1: the 0.2 front end's p95 on the frozen inputs, on Windows (the Linux number comes from the
-    # native gate shards, which run the same test). Pure Python, no CAD.
+    # mel-speed-s1 job in the gate image; the native gate shards run the same test but only report a miss,
+    # because CAD tests share their runner). Pure Python, no CAD.
     name: MEL front-end timing (Windows)
     runs-on: windows-latest
     timeout-minutes: 15
@@ -170,6 +171,7 @@ jobs:
       - name: Time the front end on the frozen S1 inputs
         env:
           PYTHONPATH: .;backend
+          MEL_SPEED_TIMING_STRICT: "1"
         run: python -m pytest -q -s -rxX -p no:cacheprovider backend/tests/test_mel_speed_frontend.py
 
   # One check name for every fast job, so a merge rule can require "Quick checks"
