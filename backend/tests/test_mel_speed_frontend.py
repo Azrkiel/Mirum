@@ -2,7 +2,7 @@
 
 * p95 over 20 timed compiles of each of the 154 corpus programs is at most 5 ms;
 * p95 over 50 timed compiles of the largest accepted file under 64 KiB (frozen ``largest.mir``) is at most
-  150 ms. Not met at S1: reported as an expected failure with its numbers (see that test's docstring).
+  200 ms (the owner's amended target; 150 ms was proposed; see that test's docstring).
 
 Pure Python (no OCP), so it runs on the Linux gate shards and on the Windows front-end job. It prints one
 ``MEL-SPEED-FRONTEND {json}`` line that the S1 evidence copies from the CI log, and writes the same JSON to
@@ -50,10 +50,10 @@ def test_frontend_p95_within_targets():
 
 
 def test_largest_file_p95_within_target():
-    """The 150 ms (proposed) largest-file target. It is not met at S1 (about 140 to 250 ms on 4 x86 cores,
-    about 50 ms of it in the lexer's position bookkeeping and about 90 ms in lowering), and meeting it needs
-    changes to the language package, which MEL 0.3 owns; S1 adds only timers there. So a miss is reported as
-    an expected failure with the measured numbers (non-strict: a fast machine passes), never hidden."""
+    """The largest-file target: 200 ms p95, set by the owner on 2026-12-20 after S1 measured 168.9 ms in the gate
+    image and 191.1 ms on Windows CI against the proposed 150 ms. Windows has little margin (about 9 ms at the
+    time), and the lexer and lowering belong to MEL 0.3, so a miss of 200 ms is reported as an expected failure
+    with the measured number (non-strict, never hidden) instead of turning unrelated PRs red."""
     import pytest
     s1 = _script()
     from engineering.program.timing import frontend_timing
@@ -64,5 +64,4 @@ def test_largest_file_p95_within_target():
     p95_ms = s1.p95(totals) / 1e6
     print(f'MEL-SPEED-LARGEST p95_ms={p95_ms:.3f} target_ms={s1.LARGEST_P95_MS} os={platform.system()}')
     if p95_ms > s1.LARGEST_P95_MS:
-        pytest.xfail(f'largest-file p95 {p95_ms:.1f} ms > {s1.LARGEST_P95_MS} ms (S1 item 2 not met; see '
-                     'evidence/mel-speed/S1.md)')
+        pytest.xfail(f'largest-file p95 {p95_ms:.1f} ms > {s1.LARGEST_P95_MS} ms (see evidence/mel-speed/S1.md)')

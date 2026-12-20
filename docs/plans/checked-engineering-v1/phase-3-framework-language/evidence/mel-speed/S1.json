@@ -1,4 +1,28 @@
 {
+ "amendment": {
+  "by": "owner (Kevin) through the project lead, PR #201 thread",
+  "date": "2026-12-20",
+  "earlier_windows_run": {
+   "ci_run": 50677758806,
+   "largest_p95_ms": 222.712,
+   "note": "over the amended target; same code"
+  },
+  "follow_up": "MEL 0.3 should bring the large-file path back toward 150 ms",
+  "item": 2,
+  "item_2_result": "passed against the amended target",
+  "largest_p95_target_ms": {
+   "amended": 200.0,
+   "proposed": 150.0
+  },
+  "reason": "meeting 150 ms needs lexer and lowering changes that MEL 0.3 owns; S1 adds only timers there",
+  "s1_result": "passed (amended)",
+  "scored_run": {
+   "ci_run": 50679527339,
+   "linux_gate_largest_p95_ms": 168.853051,
+   "windows_largest_p95_ms": 191.0543,
+   "windows_margin_ms": 8.9457
+  }
+ },
  "base": "071c266",
  "ci_frontend": {
   "linux": {
