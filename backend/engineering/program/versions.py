@@ -26,3 +26,10 @@ DELIVERED_EVIDENCE_VERSION = 'mirum_delivered_evidence_v0_1'
 # F08: one runtime through Python, CLI, HTTP and MCP.
 PROGRAM_API_VERSION = 'mirum_program_api_v0_1'
 INTERFACE_ERROR_VERSION = 'mirum_interface_error_v0_1'
+# MEL 0.2 (J2): construction designs.
+MEL_LANGUAGE_VERSION_V0_2 = '0.2'
+MEL_COMPILER_VERSION_V0_2 = 'mirum_mel_compiler_v0_2'
+PROGRAM_IR_VERSION_V0_2 = 'mirum_program_ir_v0_2'
+CONSTRUCTION_GRAPH_VERSION_V0_2 = 'mirum_construction_graph_v0_2'
+CHECK_PLAN_VERSION_V0_2 = 'mirum_check_plan_v0_2'
+CONSTRUCT_REGISTRY_VERSION = 'mirum_operation_registry_v0_8'

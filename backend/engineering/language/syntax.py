@@ -49,3 +49,107 @@ class Program:
 
     def get(self, name: str) -> Assignment | None:
         return next((a for a in self.assignments if a.name == name), None)
+
+
+# ---------------------------------------------------------------- MEL 0.2 (LANGUAGE-0.2.md)
+# Comments never take part in equality either: a tree is equal to the tree of its formatted source.
+
+@dataclass(frozen=True)
+class Notes:
+    """Comments attached to a statement or list item: own-line comments above it, one after it."""
+    leading: tuple[str, ...] = ()
+    trailing: str | None = None
+
+
+_NO_NOTES = Notes()
+
+
+@dataclass(frozen=True)
+class Ref:
+    parts: tuple[str, ...]
+    span: Span = field(compare=False, repr=False)
+
+    @property
+    def text(self) -> str:
+        return '.'.join(self.parts)
+
+
+@dataclass(frozen=True)
+class ListV2:
+    items: tuple['ValueV2', ...]
+    span: Span = field(compare=False, repr=False)
+    item_notes: tuple[Notes, ...] = field(default=(), compare=False, repr=False)
+    closing: tuple[str, ...] = field(default=(), compare=False, repr=False)  # own-line comments before ]
+
+
+ValueV2 = Union[Quantity, String, ListV2, Ref]
+
+
+@dataclass(frozen=True)
+class Field:
+    name: str
+    value: ValueV2
+    span: Span = field(compare=False, repr=False)  # name through ';'
+    name_span: Span = field(compare=False, repr=False)
+    notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
+
+
+@dataclass(frozen=True)
+class LetDecl:
+    name: str
+    value: ValueV2
+    span: Span = field(compare=False, repr=False)
+    name_span: Span = field(compare=False, repr=False)
+    notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
+
+
+@dataclass(frozen=True)
+class NameDecl:
+    name: str
+    target: Ref
+    span: Span = field(compare=False, repr=False)
+    name_span: Span = field(compare=False, repr=False)
+    notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
+
+
+@dataclass(frozen=True)
+class StepDecl:
+    kind: str
+    name: str
+    fields: tuple[Field, ...]
+    span: Span = field(compare=False, repr=False)  # kind through '}'
+    kind_span: Span = field(compare=False, repr=False)
+    name_span: Span = field(compare=False, repr=False)
+    notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)  # header line
+    close_notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)  # the closing brace
+
+    def get(self, name: str) -> Field | None:
+        return next((f for f in self.fields if f.name == name), None)
+
+
+@dataclass(frozen=True)
+class RequireDecl:
+    fields: tuple[Field, ...]
+    span: Span = field(compare=False, repr=False)
+    notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
+    close_notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
+
+    def get(self, name: str) -> Field | None:
+        return next((f for f in self.fields if f.name == name), None)
+
+
+ItemV2 = Union[Field, LetDecl, NameDecl, StepDecl, RequireDecl]
+
+
+@dataclass(frozen=True)
+class ProgramV2:
+    version: str
+    design: str
+    items: tuple[ItemV2, ...]
+    span: Span = field(compare=False, repr=False)
+    design_span: Span = field(compare=False, repr=False)
+    block_span: Span = field(compare=False, repr=False)
+    header_notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
+    design_notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
+    close_notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
+    end_comments: tuple[str, ...] = field(default=(), compare=False, repr=False)

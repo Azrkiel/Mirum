@@ -480,8 +480,11 @@ def compile_source(source: bytes | str, *, source_id: str | None = None, deadlin
         raise _error('MEL-S016', 'source_id must be a relative label of [A-Za-z0-9._-] segments, at most '
                      '128 characters', _ZERO, 'source_id')
     from .lexer import decode
+    from .parser import V0_2, sniff_version
     decode(source)  # size, BOM and UTF-8 checks before any encoding below
     data = source.encode('utf-8') if isinstance(source, str) else bytes(source)
+    if sniff_version(data) == V0_2:
+        return _compile_v0_2_capability(data, source_id, guard)
     program = parse(data)
     guard.check(program.design_span, 'design')  # security review LOW-1 (PR #138): parse counts too
     return _compile_program(program, data, source_id, guard)
@@ -493,3 +496,75 @@ def lower_program(program: Program, source: bytes, *, source_id: str | None = No
         raise _error('MEL-S016', 'source_id must be a relative label of [A-Za-z0-9._-] segments, at most '
                      '128 characters', _ZERO, 'source_id')
     return _compile_program(program, bytes(source), source_id, _Deadline(time.monotonic, MAX_DEADLINE_S)).ir
+
+
+# ---------------------------------------------------------------- MEL 0.2 (LANGUAGE-0.2.md)
+
+def _to_v0_1_value(value):
+    from .syntax import ListV2, Ref
+    if isinstance(value, Ref):
+        return None
+    if isinstance(value, ListV2):
+        items = tuple(_to_v0_1_value(v) for v in value.items)
+        return None if any(i is None for i in items) else ListValue(items, value.span)
+    return value
+
+
+def _compile_v0_2_capability(data: bytes, source_id: str | None, guard: _Deadline) -> CompiledProgram:
+    """A "0.2" capability design compiles exactly like v0.1 (same capability schemas and codes)."""
+    import dataclasses
+
+    from .parser import parse_v0_2
+    from .syntax import Assignment, Field, StepDecl
+    program = parse_v0_2(data)
+    guard.check(program.design_span, 'design')
+    construction = next((i for i in program.items if not isinstance(i, Field)), None)
+    if construction is not None:
+        at = construction.span if not isinstance(construction, StepDecl) else construction.kind_span
+        if any(isinstance(i, Field) for i in program.items):
+            raise make('MEL-C001', at, 'capability fields and construction items in one design')
+        raise make('MEL-X001', at, 'construction designs run on a construct backend through '
+                   'compile_construction; this interface compiles capability designs only')
+    assignments, seen = [], set()
+    for f in program.items:
+        if f.name in seen:
+            raise make('MEL-P006', f.name_span, f'{f.name!r} is assigned more than once')
+        seen.add(f.name)
+        value = _to_v0_1_value(f.value)
+        if value is None:
+            raise _error('MEL-S008', f'{f.name} must be a quantity, a string or a list; capability designs '
+                         'have no references', f.span, f.name)
+        assignments.append(Assignment(f.name, value, f.span, f.name_span))
+    legacy = Program(program.version, program.design, tuple(assignments), program.span, program.design_span,
+                     program.block_span)
+    compiled = _compile_program(legacy, data, source_id, guard)
+    return dataclasses.replace(compiled, language_version='0.2')
+
+
+def compile_construction(source: bytes | str, *, source_id: str | None = None,
+                         deadline_s: float = MAX_DEADLINE_S, clock=time.monotonic):
+    """Compile a MEL 0.2 construction design to ProgramIR v0.2 (``lower_construct``).
+
+    Raises MelError with one diagnostic; never returns partial IR."""
+    from .lexer import decode
+    from .lower_construct import compile_construction_program
+    from .parser import V0_2, parse_v0_2, sniff_version
+    from .syntax import Field
+    limit = _check_deadline_arg(deadline_s)
+    if source_id is not None and not _valid_source_id(source_id):
+        raise _error('MEL-S016', 'source_id must be a relative label of [A-Za-z0-9._-] segments, at most '
+                     '128 characters', _ZERO, 'source_id')
+    decode(source)
+    data = source.encode('utf-8') if isinstance(source, str) else bytes(source)
+    if sniff_version(data) != V0_2:
+        parse(data)  # reports the v0.1 frontend's own error first (header, lexical, syntax)
+        raise make('MEL-P003', _ZERO, 'construction designs need language mirum "0.2"')
+    start = clock()
+    program = parse_v0_2(data)
+    if program.items and all(isinstance(i, Field) for i in program.items):
+        raise make('MEL-C001', program.items[0].span, 'this is a capability design; compile it with '
+                   'compile_source')
+    remaining = limit - (clock() - start)
+    if remaining <= 0:
+        raise make('MEL-R006', program.design_span, f'compile deadline of {limit:g} s exceeded')
+    return compile_construction_program(program, data, source_id=source_id, deadline_s=remaining, clock=clock)
