@@ -213,7 +213,7 @@ def resolve(shape, refs: list[str], signatures: dict, step: str, want: str):
 
 # ---------------------------------------------------------------- steps
 
-def build(ir: dict, times: list | None = None):
+def build(ir: dict, times: list | None = None, cache: 'StepCache | None' = None):
     global O
     O = _occ()
     steps = ir['construction']['steps']
@@ -225,6 +225,8 @@ def build(ir: dict, times: list | None = None):
         try:
             if op == 'sketch':
                 sketches[sid] = G.sketch_from_args(a)
+                continue
+            if cache is not None and cache.reuse(sid, shapes, signatures):
                 continue
             t0 = time.perf_counter_ns()
             shapes[sid] = _step(op, sid, a, shapes, sketches, signatures)
@@ -241,7 +243,144 @@ def build(ir: dict, times: list | None = None):
             if not O['BRepCheck_Analyzer'](shapes[sid]).IsValid():
                 raise StepFailure('MEL-X004', sid, 'the step produced an invalid solid')
             _postcheck(op, sid, a, shapes)
+        if cache is not None:
+            cache.store(sid, shapes[sid], signatures.get(sid))
     return shapes, sketches
+
+
+# ---------------------------------------------------------------- step cache (MEL speed S2)
+# Live shapes are kept in this process only. A B-rep written out and read back does not give the same STEP
+# bytes (a negative zero becomes positive; evidence/mel-speed/S2.md), so nothing is serialized or shared
+# between processes. The cache holds an in-memory copy of each step's shape and hands out copies. Each entry carries its step hash, the build-environment key and the cache version, and a
+# fingerprint (SHA-256 of the shape's B-rep text without triangulation, its selector signatures and that
+# metadata). An entry is used only if all of them match what this build expects; otherwise it is dropped and
+# the step is rebuilt.
+
+CACHE_VERSION = 'mirum_step_cache_v0_1'
+CACHE_MAX_ENTRIES = 512
+TOLERANCE_POLICY = (f'selector_tol={TOL};volume_eps={VOLUME_EPS};shell_join=1e-6;loft=1e-6;'
+                    'unify_same_domain=edges,faces,concat_bsplines')
+_CACHE: dict = {}  # step hash -> entry; insertion order is least recently used first
+
+
+def environment() -> dict:
+    """This worker's build environment: the OCP wheel's content hash (its RECORD lists every file's hash),
+    the C library and the tolerance policy."""
+    import platform
+    from importlib import metadata
+    record = ''
+    for name in ('cadquery-ocp', 'cadquery_ocp'):
+        try:
+            record = metadata.distribution(name).read_text('RECORD') or ''
+            break
+        except metadata.PackageNotFoundError:
+            continue
+    lib, ver = platform.libc_ver()
+    return {'ocp_wheel_sha256': hashlib.sha256(record.encode('utf-8')).hexdigest(),
+            'c_library': f'{lib or "unknown"} {ver or "unknown"}', 'tolerance_policy': TOLERANCE_POLICY}
+
+
+def _fingerprint(shape, signatures, meta: dict) -> str:
+    import io
+    from OCP.BRepTools import BRepTools
+    from OCP.TopTools import TopTools_FormatVersion
+    stream = io.BytesIO()
+    # No triangles and no normals: geometry and topology only. Written to memory, never read back as a shape.
+    BRepTools.Write_s(shape, stream, False, False, TopTools_FormatVersion.TopTools_FormatVersion_VERSION_3)
+    data = stream.getvalue()
+    extra = json.dumps({'signatures': signatures, 'meta': meta}, sort_keys=True, default=list).encode('utf-8')
+    return hashlib.sha256(data + b'\0' + extra).hexdigest()
+
+
+def _copy(shape):
+    """An independent copy of a shape (new topology, copied geometry, no mesh). OCCT operations such as
+    booleans change their input shapes in place (tolerances, curves on surfaces), so the cache keeps its own
+    copy, taken right after the step is built and checked, and hands out a fresh copy on every reuse."""
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_Copy
+    return BRepBuilderAPI_Copy(shape, True, False).Shape()
+
+
+class StepCache:
+    """One build's view of the process cache: which step has which hash, and what was reused or rebuilt."""
+
+    def __init__(self, step_hashes: dict, env_key: str):
+        self.hashes, self.env_key = step_hashes, env_key
+        self.reused: list = []
+        self.rebuilt: list = []
+        self.rejected: list = []
+
+    def _meta(self, sid):
+        return {'step_hash': self.hashes[sid], 'env_key': self.env_key, 'cache_version': CACHE_VERSION}
+
+    def reuse(self, sid, shapes, signatures) -> bool:
+        key = self.hashes.get(sid)
+        entry = _CACHE.get(key)
+        if entry is None:
+            self.rebuilt.append(sid)
+            return False
+        reason = None
+        if entry['meta'] != self._meta(sid):
+            reason = 'version'
+        else:
+            try:
+                if _fingerprint(entry['shape'], entry['signatures'], entry['meta']) != entry['fingerprint']:
+                    reason = 'fingerprint'
+            except Exception:  # an entry that cannot even be fingerprinted is never used
+                reason = 'fingerprint'
+        if reason is not None:
+            del _CACHE[key]
+            self.rejected.append({'step': sid, 'reason': reason})
+            self.rebuilt.append(sid)
+            return False
+        _CACHE[key] = _CACHE.pop(key)  # most recently used
+        shapes[sid] = _copy(entry['shape'])  # the entry itself is never handed out, so it is never modified
+        if entry['signatures'] is not None:
+            signatures[sid] = entry['signatures']
+        self.reused.append(sid)
+        return True
+
+    def store(self, sid, shape, sigs) -> None:
+        key = self.hashes.get(sid)
+        if key is None or key in _CACHE:
+            return
+        meta = self._meta(sid)
+        try:
+            pristine = _copy(shape)
+            fingerprint = _fingerprint(pristine, sigs, meta)
+        except Exception:  # not cacheable: the build goes on, the step is simply not stored
+            return
+        _CACHE[key] = {'shape': pristine, 'signatures': sigs, 'meta': meta, 'fingerprint': fingerprint}
+        while len(_CACHE) > CACHE_MAX_ENTRIES:
+            del _CACHE[next(iter(_CACHE))]
+
+    def report(self) -> dict:
+        return {'reused': self.reused, 'rebuilt': self.rebuilt, 'rejected': self.rejected,
+                'entries': len(_CACHE)}
+
+
+def _tamper(request: dict) -> dict:
+    """Test hook (only when MIRUM_CONSTRUCT_CACHE_TEST_HOOKS=1 in this worker's environment): damage one
+    cached entry so a test can show that it is detected and rebuilt, never used."""
+    import os
+    if os.environ.get('MIRUM_CONSTRUCT_CACHE_TEST_HOOKS') != '1':
+        return {'ok': False, 'error': {'code': 'hooks_off'}}
+    entry = _CACHE.get(request.get('step_hash'))
+    if entry is None:
+        return {'ok': False, 'error': {'code': 'no_entry'}}
+    how = request.get('how')
+    if how == 'shape':  # a different solid under the same key
+        entry['shape'] = O['BRepPrimAPI'].BRepPrimAPI_MakeBox(1.0, 2.0, 3.0).Shape()
+    elif how == 'signatures':
+        entry['signatures'] = {'poisoned': [['face_point', [0.0, 0.0, 0.0]]]}
+    elif how == 'env':  # built under another OCP wheel or tolerance policy
+        entry['meta'] = dict(entry['meta'], env_key='0' * 64)
+    elif how == 'cache_version':
+        entry['meta'] = dict(entry['meta'], cache_version='mirum_step_cache_v0_0')
+    elif how == 'step_hash':
+        entry['meta'] = dict(entry['meta'], step_hash='f' * 64)
+    else:
+        return {'ok': False, 'error': {'code': 'unknown_tamper'}}
+    return {'ok': True}
 
 
 def _volume(shape) -> float:
@@ -469,7 +608,10 @@ def run_request(request: dict) -> dict:
     try:
         t0 = time.perf_counter_ns()
         step_times: list = []
-        shapes, _ = build(ir, step_times)
+        cache = None
+        if isinstance(request.get('step_hashes'), dict) and isinstance(request.get('env_key'), str):
+            cache = StepCache(request['step_hashes'], request['env_key'])
+        shapes, _ = build(ir, step_times, cache)
         timing.append(['build', time.perf_counter_ns() - t0])
         timing.extend(step_times)
         output = shapes[ir['output']]
@@ -490,6 +632,8 @@ def run_request(request: dict) -> dict:
         result = {'ok': True, 'measured': measured, 'reread': reread_result,
                   'step_sha256': hashlib.sha256(data).hexdigest(), 'step_bytes': len(data),
                   'predicates': verdicts}
+        if cache is not None:
+            result['cache'] = cache.report()
     except StepFailure as exc:
         result = {'ok': False, 'error': {'code': exc.code, 'step': exc.step, 'message': exc.message}}
     sys.stdout.flush()
@@ -525,9 +669,25 @@ def serve() -> int:
     for line in sys.stdin:
         try:
             request = json.loads(line)
-            if not isinstance(request, dict) or 'ir' not in request:
+            if not isinstance(request, dict):
                 return 2
         except ValueError:
+            return 2
+        control = request.get('control')
+        if control is not None:
+            if control == 'environment':
+                result = {'ok': True, 'environment': environment()}
+            elif control == 'cache_clear':
+                _CACHE.clear()
+                result = {'ok': True}
+            elif control == 'cache_tamper':
+                result = _tamper(request)
+            else:
+                return 2
+            sys.stdout.write(json.dumps(result, allow_nan=False) + '\n')
+            sys.stdout.flush()
+            continue
+        if 'ir' not in request:
             return 2
         result = run_request(request)
         if first:
