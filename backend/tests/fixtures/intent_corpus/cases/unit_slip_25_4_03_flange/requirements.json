@@ -1,0 +1,7 @@
+{
+  "key_dimensions": {
+    "outer_diameter_mm": 150.0,
+    "thickness_mm": 18.2
+  },
+  "material_class": "aluminum"
+}

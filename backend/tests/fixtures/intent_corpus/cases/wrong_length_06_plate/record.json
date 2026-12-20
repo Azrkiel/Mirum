@@ -1,0 +1,34 @@
+{
+  "density_kg_m3": 2700.0,
+  "dimensions": [
+    {
+      "kind": "length",
+      "name": "length_mm",
+      "value_mm": 84.8
+    },
+    {
+      "kind": "thickness",
+      "name": "thickness_mm",
+      "value_mm": 5.7
+    },
+    {
+      "kind": "width",
+      "name": "width_mm",
+      "value_mm": 72.1
+    }
+  ],
+  "holes": [
+    {
+      "count": 2,
+      "diameter_mm": 4.0,
+      "origin": "prompt",
+      "text": "two 4 mm through holes"
+    }
+  ],
+  "mass_limit_kg": null,
+  "material_class": "aluminum",
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "f3a3db91ab48240b710246093106a11e82364169023d8f3f5cb59b9d15cfb077",
+  "unmeasurable": []
+}

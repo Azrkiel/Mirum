@@ -1,0 +1,6 @@
+{
+  "cls": "wrong_length",
+  "error": "L built as 100.2 mm instead of the stated 106 mm",
+  "id": "wrong_length_05_tube",
+  "part": "tube"
+}

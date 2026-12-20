@@ -1,0 +1,29 @@
+{
+  "density_kg_m3": 7850.0,
+  "dimensions": [
+    {
+      "kind": "diameter",
+      "name": "outer_diameter_mm",
+      "value_mm": 176.0
+    },
+    {
+      "kind": "thickness",
+      "name": "thickness_mm",
+      "value_mm": 9.5
+    }
+  ],
+  "holes": [
+    {
+      "count": 4,
+      "diameter_mm": 8.0,
+      "origin": "prompt",
+      "text": "four 8 mm bolt holes"
+    }
+  ],
+  "mass_limit_kg": 2.4255,
+  "material_class": "steel",
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "5e1faec2aad2b90ab4268f3bd6011cbf6a12c8bb9e528b71e8198aa077f44c5b",
+  "unmeasurable": []
+}

@@ -1,0 +1,34 @@
+{
+  "density_kg_m3": 2700.0,
+  "dimensions": [
+    {
+      "kind": "height",
+      "name": "height_mm",
+      "value_mm": 43.6
+    },
+    {
+      "kind": "length",
+      "name": "length_mm",
+      "value_mm": 119.1
+    },
+    {
+      "kind": "width",
+      "name": "width_mm",
+      "value_mm": 21.3
+    }
+  ],
+  "holes": [
+    {
+      "count": 2,
+      "diameter_mm": 5.0,
+      "origin": "prompt",
+      "text": "two 5 mm mounting holes"
+    }
+  ],
+  "mass_limit_kg": 0.31360000000000005,
+  "material_class": "aluminum",
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "6e395c4b5248eec9957be87a920949c8a1f0e608c8383b826657dfdcd881433e",
+  "unmeasurable": []
+}

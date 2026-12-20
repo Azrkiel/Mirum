@@ -1,0 +1,29 @@
+{
+  "density_kg_m3": 2700.0,
+  "dimensions": [
+    {
+      "kind": "diameter",
+      "name": "outer_diameter_mm",
+      "value_mm": 127.9
+    },
+    {
+      "kind": "thickness",
+      "name": "thickness_mm",
+      "value_mm": 17.0
+    }
+  ],
+  "holes": [
+    {
+      "count": 4,
+      "diameter_mm": 8.0,
+      "origin": "prompt",
+      "text": "four 8 mm bolt holes"
+    }
+  ],
+  "mass_limit_kg": null,
+  "material_class": "aluminum",
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "814e9f13c2aed19b43b651613ff80035ba2adae14adbaded83ad759ae8cd31a7",
+  "unmeasurable": []
+}
