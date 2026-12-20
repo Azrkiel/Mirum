@@ -278,8 +278,9 @@ def _emit(payload: dict, out: str | None) -> None:
     text = json.dumps(payload, indent=1, sort_keys=True) + '\n'
     if out:
         Path(out).write_text(text, encoding='utf-8')
-    summary = {k: v for k, v in payload.items() if k not in ('rows', 'rss_kb')}
-    print(json.dumps(summary, sort_keys=True)[:4000])
+    def brief(d):
+        return {k: (brief(v) if isinstance(v, dict) else v) for k, v in d.items() if k not in ('rows', 'rss_kb')}
+    print(json.dumps(brief(payload), sort_keys=True))
 
 
 def main(argv=None) -> int:
