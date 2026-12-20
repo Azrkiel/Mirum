@@ -1,0 +1,21 @@
+language mirum "0.2";
+design fixture {
+  sketch c {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [["circle", 0 mm, 0 mm, 1 mm]];
+  }
+  sketch path {
+    plane = "XZ";
+    offset = 0 mm;
+    profile = [["start", 0 mm, 0 mm], ["line", "u", 0 mm, "v", 30 mm]];
+  }
+  extrude rod {
+    profile = c;
+    distance = 5 mm;
+  }
+  sweep b {
+    profile = c;
+    path = rod;
+  }
+}

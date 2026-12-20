@@ -1,0 +1,13 @@
+language mirum "0.2";
+design fixture {
+  sketch path {
+    plane = "XZ";
+    offset = 0 mm;
+    profile = [["start", 0 mm, 0 mm], ["line", "u", 0 mm, "v", 30 mm]];
+  }
+  revolve b {
+    profile = path;
+    axis = "Z";
+    angle = 90 deg;
+  }
+}

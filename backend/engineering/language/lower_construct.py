@@ -502,8 +502,8 @@ class _Compiler:
         profile = self._value(fields, 'profile')
         sketch, segments_ir = self._profile(profile, plane, convert_quantity_exact(offset_value.number,
                                                                                     offset_value.unit)[1])
-        points = len(sketch.points)
-        self._cost(10 + (2 * points) ** 3, item.span)
+        if sketch.form == 'circle':
+            self._cost(10 + 2 ** 3, item.span)
         produces = 'sketch_open' if sketch.form == 'open' else 'sketch_closed'
         args = {'plane': {'kind': 'text', 'text': plane}, 'offset': self._q('length', offset),
                 'form': {'kind': 'text', 'text': sketch.form}, 'segments': {'kind': 'list', 'items': segments_ir}}
@@ -561,6 +561,8 @@ class _Compiler:
             equations += self._constraints(rest, point, idx, entry)
             segs.append((tag, idx, via))
         n_points = len(segs) + 1
+        # Charge the solver's work before running it, so an over-cap sketch never starts solving.
+        self._cost(10 + (2 * n_points) ** 3, profile.span)
         result, issue = solve(equations, 2 * n_points, check=lambda: self._check(profile.span))
         if issue is not None:
             if issue.kind == 'free':
