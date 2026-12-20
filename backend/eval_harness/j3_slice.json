@@ -1,0 +1,449 @@
+{
+  "count": 88,
+  "order": "file order",
+  "prompts": [
+    {
+      "description_sha256": "a78c6786bb1bc89e3651815fc6e76a69c0438073501a972a857b51ac8fb5a1e9",
+      "domain": "A",
+      "id": "A_simple_plate"
+    },
+    {
+      "description_sha256": "b15a1b53468369bcab56524ba8477b47543a8ee16417751b2f860512800f233f",
+      "domain": "A",
+      "id": "A_box_with_corner_holes"
+    },
+    {
+      "description_sha256": "4591f00b47bbf661112a7e2649b6b170db19b251e423b582f44190566ff6ee82",
+      "domain": "A",
+      "id": "A_l_bracket"
+    },
+    {
+      "description_sha256": "bafda326602ae32db85ff1b84eee059f0407aa8853a8e909f38ff97b9f857de8",
+      "domain": "A",
+      "id": "A_chamfered_cube"
+    },
+    {
+      "description_sha256": "e059529c5993f2ba7fedc2c43b5bd822b42e9983a8d3c32e56c13418f7c66504",
+      "domain": "A",
+      "id": "A_stepped_block"
+    },
+    {
+      "description_sha256": "17fed859258d55740f2def4d02b017f569f40fa3b1c8689df51c6b914c6ae4d4",
+      "domain": "A",
+      "id": "A_slotted_bracket"
+    },
+    {
+      "description_sha256": "a181be8e28e579a1f4f74d64257eef1023cdf5dab09106ae2086f848efd51da2",
+      "domain": "A",
+      "id": "A_circular_flange_pattern"
+    },
+    {
+      "description_sha256": "8c0dc350df780ba457c0b6523b3d642ea6c723756d033df8091b0465ae5350a2",
+      "domain": "B",
+      "id": "B_spur_gear"
+    },
+    {
+      "description_sha256": "95a10e0279d2fd9281f55343d21e5f160b38d8a32abec438fdedd12d0179cde0",
+      "domain": "B",
+      "id": "B_v_belt_pulley"
+    },
+    {
+      "description_sha256": "9bf9682d29e3ead9c3d1a9aa18179b6ca5d8fd20df576e67bfd71730df6950ac",
+      "domain": "B",
+      "id": "B_keyed_shaft"
+    },
+    {
+      "description_sha256": "acd103e0381aae6682992e93ea14d93a9683525da32d282497f0a2ad61017de1",
+      "domain": "B",
+      "id": "B_bearing_housing"
+    },
+    {
+      "description_sha256": "cd9642f7f6d24e42cf61ab9e075fe33ae0c992f84aca35f75ff2cf89907ad404",
+      "domain": "B",
+      "id": "B_threaded_rod"
+    },
+    {
+      "description_sha256": "2a3b00986ed320b487cbe1c75f090a4907b9ff0c4adcadf1c70465c3ee1728cc",
+      "domain": "B",
+      "id": "B_hex_bolt_m10"
+    },
+    {
+      "description_sha256": "8c4f2116319c925826cd952cf4da4e93ead66ebda15d47c82fcda3945528ccb4",
+      "domain": "B",
+      "id": "B_eccentric_cam"
+    },
+    {
+      "description_sha256": "16b327303b6d48e7a7f276449202846433b5202f65bcdfe3b0565a97a4c0deef",
+      "domain": "C",
+      "id": "C_tapered_handle"
+    },
+    {
+      "description_sha256": "4a1fab7011a5e21da1af1de0965dcb9855e4e1280a3513c8dfc158032cabf2e9",
+      "domain": "C",
+      "id": "C_water_bottle_grip"
+    },
+    {
+      "description_sha256": "a1cd31e6036efeb0b72aa8ab30153be9ef46fa60279093926f6be144e9b9ea57",
+      "domain": "C",
+      "id": "C_teardrop_pendant"
+    },
+    {
+      "description_sha256": "699b1975d18cd3c9bdeff74bd402a6bf5650b2874d4a60d1866b2182af0f1d9f",
+      "domain": "C",
+      "id": "C_organic_drawer_pull"
+    },
+    {
+      "description_sha256": "ca4d5dd44a6692955c77452f563b98ed2eae57bc49bbad1266a492a0ad4f0f6f",
+      "domain": "C",
+      "id": "C_lofted_perfume_bottle"
+    },
+    {
+      "description_sha256": "a2897a27adf923fe9c4c5a5d84953b535fe511299679024e682dd221358039ce",
+      "domain": "C",
+      "id": "C_table_lamp_base"
+    },
+    {
+      "description_sha256": "326ae5a944a0cc694cfc315d67e896b3bb6aec007aaadf46d427bfae753e9d9a",
+      "domain": "C",
+      "id": "C_drop_pendant"
+    },
+    {
+      "description_sha256": "63c200076d795be2d3efa6aac95f357843a4c7db296bed3f75b98aeb4f43ae30",
+      "domain": "C",
+      "id": "C_round_to_square_transition"
+    },
+    {
+      "description_sha256": "60657520aa63f77019254f308910876834e7a563fbac7ed3ad0e61f36b5c5c9f",
+      "domain": "C",
+      "id": "C_ergonomic_handgrip"
+    },
+    {
+      "description_sha256": "4db2d5b4d1ff6660ade6b5cc81c4bfb7c894d0f7e7f4ac2a0c85bcd2760c6a32",
+      "domain": "C",
+      "id": "C_three_lobe_doorknob"
+    },
+    {
+      "description_sha256": "fce1d1d0602d2d7ab682cd03abc717ea339ba0a4b31cb9423c1c574c914265bb",
+      "domain": "C",
+      "id": "C_blended_chair_leg"
+    },
+    {
+      "description_sha256": "abe0457b3b83f9447e43a8c9e01e650cde10f345031fe6a5a809f02987c81286",
+      "domain": "C",
+      "id": "C_curved_swan_neck"
+    },
+    {
+      "description_sha256": "c040c7201da5c38806e3199dd5b043aca24220370f4108ce89c463632a5f0b95",
+      "domain": "D",
+      "id": "D_naca0012_segment"
+    },
+    {
+      "description_sha256": "51a22841171144831a77f8b082c71688d687bd9a43f31de40d53e1dc390e60cf",
+      "domain": "D",
+      "id": "D_naca2412_with_ribs"
+    },
+    {
+      "description_sha256": "eb40fb3367f8032c78e542f0261e8318c55b258ee7f83a3c1f5e5ee457c74877",
+      "domain": "D",
+      "id": "D_tapered_fin"
+    },
+    {
+      "description_sha256": "1ea139b8347a8dc9d6ccea705b71f1a37044674776c3ee23f48ab7aa845fd24c",
+      "domain": "D",
+      "id": "D_naca4412_segment"
+    },
+    {
+      "description_sha256": "763d460d290110ff7677d9e19bb8188546dd0e994389101e557c800e3b11c6fd",
+      "domain": "D",
+      "id": "D_swept_winglet"
+    },
+    {
+      "description_sha256": "e9911f530ae2c6ea3626a360d594be5011ef825ae715710fbc0a6ff2b0c267ee",
+      "domain": "D",
+      "id": "D_dihedral_wing_panel"
+    },
+    {
+      "description_sha256": "a106c9bc2864a00c602e8610268cc337835f8e2851e4d1c48f0aa810dd3ae5ba",
+      "domain": "D",
+      "id": "D_horizontal_stabilizer"
+    },
+    {
+      "description_sha256": "0c23f3dab9e573578371524a822eb84de956c80e4a6efedbcb2c2aaa895c203b",
+      "domain": "E",
+      "id": "E_l_bracket_sheet"
+    },
+    {
+      "description_sha256": "03ae1cf20f1cdeda2dedcbe36fce2eca68f6b717d40593b113cd48924f1be3bd",
+      "domain": "E",
+      "id": "E_enclosure_panel"
+    },
+    {
+      "description_sha256": "acbdb687c4c2e81e90e571bedb58272dff9acd4232f4f760e1f8753681db66b5",
+      "domain": "E",
+      "id": "E_pcb_tray"
+    },
+    {
+      "description_sha256": "9df751e2a9230e9f53605ead072d01eccd96d5bc24e06abff340a08f3d37d301",
+      "domain": "A",
+      "id": "A_csv_cube_no_load"
+    },
+    {
+      "description_sha256": "a910570f12740e58bd77d1d290a391e392a7c5ab4fb0a6b82b959397d49d9527",
+      "domain": "A",
+      "id": "A_csv_simple_circle"
+    },
+    {
+      "description_sha256": "9ee26a81404424dfd93c84d301833907bbb14cb23b2b7c334096010cf8a33398",
+      "domain": "A",
+      "id": "A_csv_simple_square"
+    },
+    {
+      "description_sha256": "7c52cf5ef32bb11a14e6c9c3ab9ee13d1d489b2b9126a4c4c6756554d366644b",
+      "domain": "A",
+      "id": "A_csv_apartment_building"
+    },
+    {
+      "description_sha256": "8891798bbb16d693217b170a0f57df1759c57013c6890a21a64bd91661bb06b5",
+      "domain": "A",
+      "id": "A_csv_dog_cupcake"
+    },
+    {
+      "description_sha256": "8ab333f406609440c0a0acd70af54d881fee01b96c06819219b8e89553539798",
+      "domain": "A",
+      "id": "A_csv_bus_driver_figurine"
+    },
+    {
+      "description_sha256": "f357aa99367f777e8251aba48c08ad3f52858d0b68793d688ba46b961f0e64b2",
+      "domain": "A",
+      "id": "A_csv_smooth_sphere_3in"
+    },
+    {
+      "description_sha256": "6788c0ef5a445f4d46c5c0fad21babf0369cb965b6665bbba75a7aa1c6cb38a5",
+      "domain": "A",
+      "id": "A_csv_bolt_threads_timeout"
+    },
+    {
+      "description_sha256": "be20ae466a335841564b1f714b2d376cbc18e3015f3249589646cbfd1dc502ca",
+      "domain": "A",
+      "id": "A_csv_mouse_shell_timeout"
+    },
+    {
+      "description_sha256": "da4a02ab8745ce4f4a429342506d1ee5803cce456c664f5fcb2aa8977edb0468",
+      "domain": "B",
+      "id": "B_csv_iphone_case"
+    },
+    {
+      "description_sha256": "a676744f5ea48b2ababd590eced914a60f14adf8a214a1d86468cd57527da5d9",
+      "domain": "B",
+      "id": "B_csv_passenger_car_shell"
+    },
+    {
+      "description_sha256": "b9c60dfc8eb037a0f56cc511f106ed6529f01ed9dafa14b4b7f59fcac035fe53",
+      "domain": "C",
+      "id": "C_csv_cat_20m"
+    },
+    {
+      "description_sha256": "91411371d10dbd7e6d7e68fb470f2a43823b445ff819d0e957c36f34cb1b0535",
+      "domain": "C",
+      "id": "C_csv_cat_head_spline"
+    },
+    {
+      "description_sha256": "7d83f51cd9282f4708f0dbbc00afa7baa4548498afe1e8ac42ff5ad2f222d34c",
+      "domain": "C",
+      "id": "C_csv_cat_leg_cut"
+    },
+    {
+      "description_sha256": "f47e06dae18953336d05f799fc7e9494f3485807e939e5aaf515e18270c6dcb3",
+      "domain": "C",
+      "id": "C_csv_baseball_wires_item"
+    },
+    {
+      "description_sha256": "e25b6f9d782b266019b615e16634d89ae85c62942504ef995352c1c200c564a1",
+      "domain": "C",
+      "id": "C_csv_baseball_stitches"
+    },
+    {
+      "description_sha256": "a170584390a20974fc2399b2c2cb83b427829471a00e91a813ff26e5fee39977",
+      "domain": "C",
+      "id": "C_csv_spoon_funnel"
+    },
+    {
+      "description_sha256": "f443d402cd25127125f50cb1b28dd6e9ede6774aa96dfba692621e2e6bf2fb6a",
+      "domain": "C",
+      "id": "C_csv_pacman"
+    },
+    {
+      "description_sha256": "f51d7677b2e3dd74c62dd1abef70a929f61f3e30385cc29a63000ccc0bde9e0a",
+      "domain": "C",
+      "id": "C_csv_gremlin_chair"
+    },
+    {
+      "description_sha256": "1a62807dd63107767e38bc2cb424f46d2595d46bbd21aa6ba234fe222bb4321a",
+      "domain": "D",
+      "id": "D_csv_f14_jet"
+    },
+    {
+      "description_sha256": "e55604ca70de26eadb557ace848de4122ef93ca1aa5da6a52f08a115fdd4ea39",
+      "domain": "D",
+      "id": "D_multipart_wing_assembly"
+    },
+    {
+      "description_sha256": "44dea21ae11acd344df7baf52e3a7ed3c188e9296029a5231b6b18fb8f386b89",
+      "domain": "D",
+      "id": "D_aero_sweep_naca0012"
+    },
+    {
+      "description_sha256": "82ee002403e493552eb6fe7423996a683a1f8df995a2f31447ddb1ebe7c4e60e",
+      "domain": "D",
+      "id": "D_fuselage_cross_section"
+    },
+    {
+      "description_sha256": "01a4cf545d5ae7fa5eef0bf40521fbe80144c9ae9ed755f41278c78e90bcc45b",
+      "domain": "D",
+      "id": "D_swept_wing_35deg"
+    },
+    {
+      "description_sha256": "68531c51d6f744314193e1556caa123eea1462f85998db4995a0417a93e51c04",
+      "domain": "D",
+      "id": "D_delta_wing_naca0006"
+    },
+    {
+      "description_sha256": "a68374afb09dbcbaab62234d6093f08b0738907fb2f558c121d40ef52d960ba6",
+      "domain": "D",
+      "id": "D_canard_surface"
+    },
+    {
+      "description_sha256": "a3992eab18a1a11b974072cc193f11dcbc9512ffd405eba5be61b7556131fd4b",
+      "domain": "D",
+      "id": "D_dihedral_wing"
+    },
+    {
+      "description_sha256": "b6c16f4f689b55870f09eae4a62a50ec245f67739f51498b516b378d6d770d54",
+      "domain": "D",
+      "id": "D_swept_stabilizer"
+    },
+    {
+      "description_sha256": "1b5d748d12aba744267b3fa847231e2a55fe8e1fdea8e47fba77e90b40877ada",
+      "domain": "D",
+      "id": "D_swept_dihedral_combo"
+    },
+    {
+      "description_sha256": "d0409a5c4c76f8632e17863ad0897208cdf9a0c3cf197df976be9e0e875a9575",
+      "domain": "D",
+      "id": "D_propeller_2blade"
+    },
+    {
+      "description_sha256": "299ac76362a463ebb7b7e889babdc87f219c7209e63a6a92dbd8f9deff490023",
+      "domain": "D",
+      "id": "D_propeller_3blade"
+    },
+    {
+      "description_sha256": "30d635566ad649ff7b869ed0141b7d6e79a5dafd630b118a9e5b79fd6a9484af",
+      "domain": "D",
+      "id": "D_rotor_blade"
+    },
+    {
+      "description_sha256": "c738cdd7c1507c1ba1e28ea1a0d0bb503f23af381be10a0f224222647f8e0ffd",
+      "domain": "D",
+      "id": "D_wind_turbine_blade"
+    },
+    {
+      "description_sha256": "cc292780889fab72ec7fb9862606e1f506508767098680c7e51ab0220bb847ae",
+      "domain": "F",
+      "id": "F_nozzle_basic"
+    },
+    {
+      "description_sha256": "07bffc8c384fb318e93f20cd345355cb3909e543d37e78c215531b4ea3667826",
+      "domain": "F",
+      "id": "F_nozzle_steep_angle"
+    },
+    {
+      "description_sha256": "15bc31e5d40cabb694d5ef0f25308a4c39ae82563c3e22a362d938e8475399d2",
+      "domain": "F",
+      "id": "F_combustion_chamber"
+    },
+    {
+      "description_sha256": "39df4ce69537ac07da4f38a7f44df5ca9bc7831f12a5826815b712f8157a3682",
+      "domain": "F",
+      "id": "F_chamber_with_dome"
+    },
+    {
+      "description_sha256": "d6ae072ce4b29d57e74fb71503281ffc1b89d37ea14151d07f4f4124af6d4e42",
+      "domain": "F",
+      "id": "F_nacelle_inlet"
+    },
+    {
+      "description_sha256": "758f6563e09401ce62a45e6d9ff633ce7c6a50205417eaf9b63d8c5bca1fde27",
+      "domain": "F",
+      "id": "F_nozzle_with_chamber"
+    },
+    {
+      "description_sha256": "3a3fb8224e6955c50af815807dca255b9ef28cf0329bdfb7199bde07ff245566",
+      "domain": "F",
+      "id": "F_afterburner_duct"
+    },
+    {
+      "description_sha256": "9ff659457f50132d86fbe156fee84226f899ced37451808dd5087bdba493713f",
+      "domain": "F",
+      "id": "F_nacelle_cowl_large"
+    },
+    {
+      "description_sha256": "391b23948100803ba7dfdf5910393cfe257d9db6f98779345926c8c0cf3901f1",
+      "domain": "G",
+      "id": "G_nose_cone_ogive"
+    },
+    {
+      "description_sha256": "7bfe989f627b39563ec16b16eddc2ff7a9d612bf2148ed63b7cda812411f5807",
+      "domain": "G",
+      "id": "G_nose_cone_haack"
+    },
+    {
+      "description_sha256": "77049648c169dd79c49e2fb7eb790827f955dcc2c95417ce214214e4dc53c9e3",
+      "domain": "G",
+      "id": "G_fuselage_simple"
+    },
+    {
+      "description_sha256": "86ee4951cb64abc37f1244873226a1785cf6255fe3ca26d944858c07bd4cc667",
+      "domain": "G",
+      "id": "G_fuselage_tapered"
+    },
+    {
+      "description_sha256": "45691f6256dbc36cdcb86c7f69596c8e21cf16f6ba8d0d9aff77af293c47ab59",
+      "domain": "G",
+      "id": "G_pod_body"
+    },
+    {
+      "description_sha256": "9a2c8d2cfec2258126bf1aba216b0f936a7b07961cf2c638a1ee4b19f4536a9f",
+      "domain": "D",
+      "id": "D_wing_full_assembly"
+    },
+    {
+      "description_sha256": "e1168a1ba3f9607ee344d748ade045ca4a077056c4a6d1032feb95ab97ac6fd6",
+      "domain": "D",
+      "id": "D_closure_trainer_wing"
+    },
+    {
+      "description_sha256": "c91854f28f3caee86b357a6c01351af26737dca9c4f60731258728d6f10490b5",
+      "domain": "D",
+      "id": "D_closure_ld_glider"
+    },
+    {
+      "description_sha256": "f7bfd52f705b781e882fde5f06df00b7c11c1202c2df34a459343f3852fad7b6",
+      "domain": "D",
+      "id": "D_closure_stall_stol"
+    },
+    {
+      "description_sha256": "a9becfe8aedaa3452e05e0a38e1460cf5ec455cf324ff4c1ccb30e878facfedd",
+      "domain": "D",
+      "id": "D_closure_unmeetable"
+    },
+    {
+      "description_sha256": "921f9b9a60c83d7177b83fe0e057651f53d75a2189769ba3603221f62b8a66c7",
+      "domain": "D",
+      "id": "D_closure_negative_control"
+    }
+  ],
+  "prompts_file": "backend/eval_harness/prompts.json",
+  "prompts_sha256": "099439ec797f979e4c97e37ba2079ebef9fb6ec1112b7c6bc6f26698e0c2f584",
+  "schema_version": "j3_slice_v1"
+}
