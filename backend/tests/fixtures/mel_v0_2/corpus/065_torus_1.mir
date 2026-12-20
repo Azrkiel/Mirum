@@ -1,0 +1,15 @@
+language mirum "0.2";
+design torus_1 {
+  sketch s {
+    plane = "XZ";
+    offset = 0 mm;
+    profile = [
+      ["circle", 20 mm, 0 mm, 5 mm]
+    ];
+  }
+  revolve body {
+    profile = s;
+    axis = "Z";
+    angle = 360 deg;
+  }
+}

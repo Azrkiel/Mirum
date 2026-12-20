@@ -1,0 +1,22 @@
+language mirum "0.2";
+design sweep_arc_5 {
+  sketch c {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["circle", 0 mm, 0 mm, 0.5 mm]
+    ];
+  }
+  sketch path {
+    plane = "XZ";
+    offset = 0 mm;
+    profile = [
+      ["start", 0 mm, 0 mm],
+      ["arc", "via", 1.6 mm, 3.2 mm, "u", 4 mm, "v", 4 mm]
+    ];
+  }
+  sweep body {
+    profile = c;
+    path = path;
+  }
+}

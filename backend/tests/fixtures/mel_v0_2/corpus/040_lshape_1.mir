@@ -1,0 +1,20 @@
+language mirum "0.2";
+design lshape_1 {
+  sketch s {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 0 mm, 0 mm],
+      ["line", "du", 40 mm, "horizontal"],
+      ["line", "vertical", "v", 8 mm],
+      ["line", "horizontal", "u", 8 mm],
+      ["line", "vertical", "v", 30 mm],
+      ["line", "horizontal", "u", 0 mm],
+      ["close"]
+    ];
+  }
+  extrude body {
+    profile = s;
+    distance = 5 mm;
+  }
+}

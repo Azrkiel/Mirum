@@ -1,0 +1,29 @@
+language mirum "0.2";
+design loft_10 {
+  sketch a {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", -8 mm, -8 mm],
+      ["line", "du", 16 mm, "horizontal"],
+      ["line", "vertical", "dv", 16 mm],
+      ["line", "horizontal", "u", -8 mm],
+      ["close"]
+    ];
+  }
+  sketch b {
+    plane = "XY";
+    offset = 8 mm;
+    profile = [
+      ["start", -16 mm, -16 mm],
+      ["line", "du", 32 mm, "horizontal"],
+      ["line", "vertical", "dv", 32 mm],
+      ["line", "horizontal", "u", -16 mm],
+      ["close"]
+    ];
+  }
+  loft body {
+    profiles = [a, b];
+    mode = "ruled";
+  }
+}

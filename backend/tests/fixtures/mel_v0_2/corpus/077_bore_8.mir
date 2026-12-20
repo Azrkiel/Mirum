@@ -1,0 +1,34 @@
+language mirum "0.2";
+design bore_8 {
+  sketch s {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 0 mm, 0 mm],
+      ["line", "du", 12 mm, "dv", 0 mm],
+      ["line", "du", 0 mm, "dv", 30 mm],
+      ["line", "du", -12 mm, "dv", 0 mm],
+      ["close"]
+    ];
+  }
+  extrude block {
+    profile = s;
+    distance = 6 mm;
+  }
+  sketch c {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["circle", 6 mm, 22 mm, 3.5 mm]
+    ];
+  }
+  extrude pin {
+    profile = c;
+    distance = 6 mm;
+  }
+  boolean body {
+    operation = "subtract";
+    target = block;
+    tool = pin;
+  }
+}

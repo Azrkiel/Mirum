@@ -1,0 +1,41 @@
+language mirum "0.2";
+design pattern_linear_3 {
+  sketch s {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 0 mm, 0 mm],
+      ["line", "du", 70 mm, "horizontal"],
+      ["line", "vertical", "dv", 42 mm],
+      ["line", "horizontal", "u", 0 mm],
+      ["close"]
+    ];
+  }
+  extrude plate {
+    profile = s;
+    distance = 5 mm;
+  }
+  sketch c {
+    plane = "XY";
+    offset = 5 mm;
+    profile = [
+      ["circle", 20 mm, 21 mm, 8 mm]
+    ];
+  }
+  extrude boss {
+    profile = c;
+    distance = 10 mm;
+  }
+  pattern bosses {
+    target = boss;
+    arrangement = "linear";
+    count = 2;
+    direction = "X";
+    spacing = 30 mm;
+  }
+  boolean body {
+    operation = "union";
+    target = plate;
+    tool = bosses;
+  }
+}

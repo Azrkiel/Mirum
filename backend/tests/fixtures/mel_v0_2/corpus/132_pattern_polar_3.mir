@@ -1,0 +1,37 @@
+language mirum "0.2";
+design pattern_polar_3 {
+  sketch d {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["circle", 0 mm, 0 mm, 45 mm]
+    ];
+  }
+  extrude disc {
+    profile = d;
+    distance = 4 mm;
+  }
+  sketch c {
+    plane = "XY";
+    offset = 4 mm;
+    profile = [
+      ["circle", 30 mm, 0 mm, 6 mm]
+    ];
+  }
+  extrude boss {
+    profile = c;
+    distance = 10 mm;
+  }
+  pattern bosses {
+    target = boss;
+    arrangement = "polar";
+    count = 3;
+    axis = "Z";
+    step = 120 deg;
+  }
+  boolean body {
+    operation = "union";
+    target = disc;
+    tool = bosses;
+  }
+}
