@@ -1,0 +1,181 @@
+{
+  "all_pass": true,
+  "base_commit": "b2526e1ae5d3ea39e2427247caa723535b5bd350",
+  "code_commit": "650c4b2552cc9a501cf217cd96d247e5d10f4d46",
+  "gate": "J0",
+  "ladder_version": "mirum_assurance_v1",
+  "python": "3.10.20",
+  "rows": [
+    {
+      "baseline_sha256": "1f4d9d5069fe488c46394f912d7c9ce98839127673e39b386c2ce664821032cf",
+      "ceilings_match_claims": true,
+      "differences": [],
+      "passed": true,
+      "prompts": 88,
+      "routed": 0,
+      "row": "routing"
+    },
+    {
+      "passed": true,
+      "pytest": [
+        "12 passed, 2 warnings in 12.33s"
+      ],
+      "row": "complete_events_carry_level"
+    },
+    {
+      "failures": [],
+      "families": [
+        {
+          "all_passed_level": "L4",
+          "ceiling": "L4",
+          "family": "rectangular_cantilever",
+          "injections": 100,
+          "required_checks": 20
+        },
+        {
+          "all_passed_level": "L4",
+          "ceiling": "L4",
+          "family": "rectangular_plate",
+          "injections": 65,
+          "required_checks": 13
+        },
+        {
+          "all_passed_level": "L1",
+          "ceiling": "L1",
+          "family": "co2_dragster",
+          "injections": 70,
+          "required_checks": 14
+        },
+        {
+          "all_passed_level": "L1",
+          "ceiling": "L1",
+          "family": "regen_chamber",
+          "injections": 65,
+          "required_checks": 13
+        },
+        {
+          "all_passed_level": "L1",
+          "ceiling": "L1",
+          "family": "glider_cem",
+          "injections": 75,
+          "required_checks": 15
+        },
+        {
+          "all_passed_level": "L1",
+          "ceiling": "L1",
+          "family": "equipment_bay",
+          "injections": 15,
+          "required_checks": 3
+        },
+        {
+          "all_passed_level": "L1",
+          "ceiling": "L1",
+          "family": "editable_plate",
+          "injections": 15,
+          "required_checks": 3
+        },
+        {
+          "all_passed_level": "L2",
+          "ceiling": "L2",
+          "family": "thermal_bar",
+          "injections": 20,
+          "required_checks": 4
+        },
+        {
+          "all_passed_level": "L1",
+          "ceiling": "L1",
+          "family": "freeform_cadquery",
+          "injections": 15,
+          "required_checks": 3
+        }
+      ],
+      "passed": true,
+      "row": "fault_injection"
+    },
+    {
+      "beam_golden_pins": {
+        "attempt": {
+          "pinned": {
+            "bytes": 13777,
+            "sha256": "e68f33a80a2eb6fa94491edae6ef4419b2b8ae12d9cac1c05262f08eb13d93c5"
+          },
+          "recomputed": {
+            "bytes": 13777,
+            "sha256": "e68f33a80a2eb6fa94491edae6ef4419b2b8ae12d9cac1c05262f08eb13d93c5"
+          }
+        },
+        "brief": {
+          "pinned": {
+            "bytes": 3024,
+            "sha256": "ed960989d80cdd9f498543931a1b4ce6e6a3e1554d86062a722a510272fb85ee"
+          },
+          "recomputed": {
+            "bytes": 3024,
+            "sha256": "ed960989d80cdd9f498543931a1b4ce6e6a3e1554d86062a722a510272fb85ee"
+          }
+        },
+        "capability": {
+          "pinned": {
+            "bytes": 3486,
+            "sha256": "274022396dbaf425df99abbe10f58cfb9805b54d229380dedd7662f9f6190241"
+          },
+          "recomputed": {
+            "bytes": 3486,
+            "sha256": "274022396dbaf425df99abbe10f58cfb9805b54d229380dedd7662f9f6190241"
+          }
+        },
+        "draft": {
+          "pinned": {
+            "bytes": 2371,
+            "sha256": "e9dcad10fbf27224ff46c75a2aedbab7459868ac33816725799ea45bf3a23f3a"
+          },
+          "recomputed": {
+            "bytes": 2371,
+            "sha256": "e9dcad10fbf27224ff46c75a2aedbab7459868ac33816725799ea45bf3a23f3a"
+          }
+        },
+        "manifest": {
+          "pinned": {
+            "bytes": 1783,
+            "sha256": "6c367da2dd3fb869b54fd6dd5534dd0839e4c6bd5399984d31cbde0db3d51c72"
+          },
+          "recomputed": {
+            "bytes": 1783,
+            "sha256": "6c367da2dd3fb869b54fd6dd5534dd0839e4c6bd5399984d31cbde0db3d51c72"
+          }
+        },
+        "run": {
+          "pinned": {
+            "bytes": 15550,
+            "sha256": "832f7be25a2f9780bc4d2c1406f3fe79aa614ebe38cbc3e8b97c28a52a637785"
+          },
+          "recomputed": {
+            "bytes": 15550,
+            "sha256": "832f7be25a2f9780bc4d2c1406f3fe79aa614ebe38cbc3e8b97c28a52a637785"
+          }
+        }
+      },
+      "beam_golden_pytest": [
+        "3 passed in 0.29s"
+      ],
+      "fixture_changes": [],
+      "fixture_files": 126,
+      "fixture_missing": [],
+      "passed": true,
+      "record_source_changes": [],
+      "row": "golden_bytes"
+    },
+    {
+      "evidence": "docs/evidence/j0-exhaustive.json",
+      "mutations": {
+        "ceiling_one_higher": true,
+        "check_moved_to_a_higher_rung": true,
+        "l4_check_moved_to_l3": true,
+        "not_evaluated_counts_as_passed": true
+      },
+      "passed": true,
+      "row": "exhaustive_ladder_proof",
+      "total_assignments": 2220088
+    }
+  ]
+}
