@@ -1,0 +1,30 @@
+# J3 live-eval image: the verification image plus FreeCAD 1.0.0 (official AppImage, pinned by SHA-256).
+# Build: docker build -f Dockerfile.verify -t mirum-j3-verify . && docker build -f Dockerfile.j3 -t mirum-j3 .
+ARG BASE=mirum-j3-verify:local
+
+# Stage 1: download, verify BEFORE executing, extract. This stage (and the 680 MB AppImage) is not kept.
+FROM ${BASE} AS freecad-fetch
+USER root
+ARG FREECAD_URL=https://github.com/FreeCAD/FreeCAD/releases/download/1.0.0/FreeCAD_1.0.0-conda-Linux-x86_64-py311.AppImage
+ARG FREECAD_SHA256=4b1c53e7f444a7897875064e059be84c0ebb8848dd58bc034dcdd1ccc407dbc7
+RUN set -eux; \
+    mkdir -p /opt/freecad-dl /opt/freecad; \
+    python -c "import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])" \
+        "$FREECAD_URL" /opt/freecad-dl/FreeCAD.AppImage; \
+    echo "${FREECAD_SHA256}  /opt/freecad-dl/FreeCAD.AppImage" | sha256sum -c -; \
+    chmod 0755 /opt/freecad-dl/FreeCAD.AppImage; \
+    cd /opt/freecad; \
+    /opt/freecad-dl/FreeCAD.AppImage --appimage-extract >/dev/null; \
+    rm -rf /opt/freecad-dl; \
+    chown -R root:root /opt/freecad; \
+    chmod -R a+rX /opt/freecad
+
+# Stage 2: the gate image plus the extracted tree and a wrapper. Root-owned, world-readable/executable.
+FROM ${BASE}
+USER root
+COPY --from=freecad-fetch /opt/freecad /opt/freecad
+RUN printf '#!/bin/sh\nexec /opt/freecad/squashfs-root/AppRun freecadcmd "$@"\n' > /usr/local/bin/FreeCADCmd \
+    && chown root:root /usr/local/bin/FreeCADCmd && chmod 0755 /usr/local/bin/FreeCADCmd
+ENV MIRUM_FREECAD_BIN=/usr/local/bin/FreeCADCmd \
+    MIRUM_XFOIL_BIN=/usr/bin/xfoil
+USER 10001:10001

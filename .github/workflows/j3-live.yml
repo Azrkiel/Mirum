@@ -1,0 +1,164 @@
+name: J3 live eval-set run (manual)
+
+# MANUAL ONLY. Spends the owner's Gemini key: all 88 eval prompts through the real free-form path, at most
+# 530 provider calls in ONE cumulative run (the ledger refuses call 531; retries count). Never runs on push or
+# pull_request, so forks and PRs never see the secret. The secret lives in environment b13-live
+# (required reviewer, main only).
+# NOT used for the 2026-12-20 ChatGPT run: that run was done locally in Docker on the owner's PC with the
+# owner's ChatGPT sign-in. This workflow is for a later Gemini run and needs a NEW owner authorization.
+#
+# Cumulative cap 1: each run id is reserved atomically as a j3-live- tag and never reused.
+#
+# Order: validate inputs and budget, build the verification image and the J3 image (FreeCAD 1.0.0 pinned by
+# SHA-256) at this commit, run the provider-free rehearsal in that same J3 image (no network, no secret), and
+# only then take the reservation, the last step before the first provider call. A rehearsal failure therefore
+# spends neither the reservation nor any call. Uploads safe JSON only: never cases/, rows/ or ledger.jsonl.
+#
+# Residual risk (accepted 2026-11-17 for b13-live, same here): container egress is not restricted to
+# generativelanguage.googleapis.com. The image is built from main only.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Unique run id; reserved atomically as a tag and never reused"
+        required: true
+        type: string
+      authorization:
+        description: "Owner authorization id for this J3 live run"
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: b13-live
+  cancel-in-progress: false
+
+jobs:
+  live:
+    if: github.ref == 'refs/heads/main'
+    environment: b13-live
+    permissions:
+      contents: write   # only to create the atomic reservation tag
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Validate inputs and check the remaining budget
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+          AUTHORIZATION: ${{ inputs.authorization }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[a-z0-9][a-z0-9-]{5,62}$ ]] || { echo "bad run_id"; exit 1; }
+          [[ "$AUTHORIZATION" =~ ^[A-Za-z0-9._-]{6,80}$ ]] || { echo "bad authorization"; exit 1; }
+          used=$(gh api "repos/${GITHUB_REPOSITORY}/git/matching-refs/tags/j3-live-" --jq 'length')
+          [ "$used" -lt 1 ] || { echo "j3-live budget exhausted (${used}/1); needs new owner authorization"; exit 1; }
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Build the verification image and the J3 image (FreeCAD 1.0.0) at this commit
+        run: |
+          set -euo pipefail
+          docker build -f Dockerfile.verify -t mirum-j3-verify .
+          docker build -f Dockerfile.j3 --build-arg BASE=mirum-j3-verify -t mirum-j3-live .
+
+      - name: Provider-free rehearsal in the same image (no secret, no reservation)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/rehearsal"
+          chmod 700 "$RUNNER_TEMP/rehearsal"
+          timeout --signal=TERM --kill-after=10s 1800s docker run --rm --init --network none --read-only \
+            --user "$(id -u):$(id -g)" \
+            --cap-drop ALL --security-opt no-new-privileges \
+            --memory 6g --cpus 2 --pids-limit 256 \
+            --tmpfs /tmp:rw,exec,size=1g,mode=1777 \
+            -v "$RUNNER_TEMP/rehearsal:/out" \
+            -e HOME=/tmp \
+            -e GEMINI_API_KEY_HEAVY= -e GEMINI_API_KEY= -e GOOGLE_API_KEY= \
+            -e GEMINI_API_KEY_PRO= -e GEMINI_API_KEY_LITE= -e GEMINI_API_KEYS= \
+            mirum-j3-live \
+            python scripts/j3_live_eval.py --mode rehearsal --require-freecad --out /out
+
+      - name: Reserve the run atomically (last step before the first provider call)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          used=$(gh api "repos/${GITHUB_REPOSITORY}/git/matching-refs/tags/j3-live-" --jq 'length')
+          [ "$used" -lt 1 ] || { echo "j3-live budget exhausted (${used}/1)"; exit 1; }
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
+            -f "ref=refs/tags/j3-live-${RUN_ID}" -f "sha=${GITHUB_SHA}" >/dev/null \
+            || { echo "run_id ${RUN_ID} already reserved; never repeated"; exit 1; }
+
+      - name: Live run
+        env:
+          KEY: ${{ secrets.B13_GEMINI_API_KEY }}
+          RUN_ID: ${{ inputs.run_id }}
+          AUTHORIZATION: ${{ inputs.authorization }}
+        run: |
+          set -euo pipefail
+          [ -n "$KEY" ] || { echo "secret B13_GEMINI_API_KEY missing"; exit 1; }
+          umask 077
+          cred="$RUNNER_TEMP/provider.env"
+          name="j3-live-${RUN_ID}"
+          trap 'rm -f "$cred"; docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
+          printf 'GEMINI_API_KEY_HEAVY=%s\n' "$KEY" > "$cred"
+          unset KEY
+          mkdir -p "$RUNNER_TEMP/evidence"
+          chmod 700 "$RUNNER_TEMP/evidence"
+          image_id=$(docker image inspect mirum-j3-live --format '{{.Id}}')
+          echo "image_id=$image_id sha=$GITHUB_SHA"
+          status=0
+          timeout --signal=TERM --kill-after=10s 17400s docker run --rm --init --name "$name" --read-only \
+            --user "$(id -u):$(id -g)" \
+            --cap-drop ALL --security-opt no-new-privileges \
+            --memory 6g --cpus 2 --pids-limit 256 \
+            --tmpfs /tmp:rw,exec,size=1g,mode=1777 \
+            -v "$cred:/run/existing-provider.env:ro" \
+            -v "$RUNNER_TEMP/evidence:/out" \
+            -e HOME=/tmp \
+            -e GRPC_DEFAULT_SSL_ROOTS_FILE_PATH=/etc/ssl/certs/ca-certificates.crt \
+            -e GEMINI_API_KEY_HEAVY= -e GEMINI_API_KEY= -e GOOGLE_API_KEY= \
+            -e GEMINI_API_KEY_PRO= -e GEMINI_API_KEY_LITE= -e GEMINI_API_KEYS= \
+            mirum-j3-live \
+            python scripts/j3_live_eval.py --mode live --provider gemini --model registry --cap 530 \
+              --out /out --credential-file /run/existing-provider.env \
+              --run-id "$RUN_ID" --authorization "$AUTHORIZATION" \
+              --source-sha "$GITHUB_SHA" --image-id "$image_id" \
+            || status=$?
+          rm -f "$cred"
+          printf '{"run_id":"%s","sha":"%s","image_id":"%s","exit":%d}\n' \
+            "$RUN_ID" "$GITHUB_SHA" "$image_id" "$status" > "$RUNNER_TEMP/evidence/run.json"
+          echo "exit=$status"
+
+      - name: Upload safe evidence (three JSON files only, no cases, rows or ledger)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: j3-${{ inputs.run_id }}
+          path: |
+            ${{ runner.temp }}/rehearsal/j3-rehearsal.json
+            ${{ runner.temp }}/evidence/j3-live.json
+            ${{ runner.temp }}/evidence/run.json
+          retention-days: 90
+          if-no-files-found: warn
+
+      - name: Fail the job unless the live run completed
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/evidence" <<'PY'
+          import json, sys
+          from pathlib import Path
+          root = Path(sys.argv[1])
+          run = json.loads((root / "run.json").read_text())
+          evidence = root / "j3-live.json"
+          verdict = json.loads(evidence.read_text()).get("verdict") if evidence.exists() else None
+          print(f"exit={run['exit']} verdict={verdict}")
+          sys.exit(0 if run["exit"] == 0 and verdict == "complete" else 1)
+          PY
