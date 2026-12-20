@@ -1,0 +1,172 @@
+language mirum "0.2";
+// MEL speed S2: a 20-step design (20 kernel steps: 1 base, 2 boss, 16 holes, 1 fillet).
+design plate20 {
+  sketch base_profile {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 0 mm, 0 mm],
+      ["line", "du", 100 mm, "horizontal"],
+      ["line", "vertical", "dv", 60 mm],
+      ["line", "horizontal", "u", 0 mm],
+      ["close"]
+    ];
+  }
+  extrude base {
+    profile = base_profile;
+    distance = 20 mm;
+  }
+  sketch boss_profile {
+    plane = "XY";
+    offset = 20 mm;
+    profile = [
+      ["start", 35 mm, 20 mm],
+      ["line", "du", 30 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 35 mm],
+      ["close"]
+    ];
+  }
+  extrude boss {
+    profile = boss_profile;
+    distance = 10 mm;
+  }
+  boolean with_boss {
+    operation = "union";
+    target = base;
+    tool = boss;
+  }
+  sketch hole1_profile {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["circle", 10 mm, 10 mm, 3 mm]
+    ];
+  }
+  extrude hole1 {
+    profile = hole1_profile;
+    distance = 20 mm;
+  }
+  boolean drilled1 {
+    operation = "subtract";
+    target = with_boss;
+    tool = hole1;
+  }
+  sketch hole2_profile {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["circle", 30 mm, 10 mm, 3 mm]
+    ];
+  }
+  extrude hole2 {
+    profile = hole2_profile;
+    distance = 20 mm;
+  }
+  boolean drilled2 {
+    operation = "subtract";
+    target = drilled1;
+    tool = hole2;
+  }
+  sketch hole3_profile {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["circle", 70 mm, 10 mm, 3 mm]
+    ];
+  }
+  extrude hole3 {
+    profile = hole3_profile;
+    distance = 20 mm;
+  }
+  boolean drilled3 {
+    operation = "subtract";
+    target = drilled2;
+    tool = hole3;
+  }
+  sketch hole4_profile {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["circle", 90 mm, 10 mm, 3 mm]
+    ];
+  }
+  extrude hole4 {
+    profile = hole4_profile;
+    distance = 20 mm;
+  }
+  boolean drilled4 {
+    operation = "subtract";
+    target = drilled3;
+    tool = hole4;
+  }
+  sketch hole5_profile {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["circle", 10 mm, 50 mm, 3 mm]
+    ];
+  }
+  extrude hole5 {
+    profile = hole5_profile;
+    distance = 20 mm;
+  }
+  boolean drilled5 {
+    operation = "subtract";
+    target = drilled4;
+    tool = hole5;
+  }
+  sketch hole6_profile {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["circle", 30 mm, 50 mm, 3 mm]
+    ];
+  }
+  extrude hole6 {
+    profile = hole6_profile;
+    distance = 20 mm;
+  }
+  boolean drilled6 {
+    operation = "subtract";
+    target = drilled5;
+    tool = hole6;
+  }
+  sketch hole7_profile {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["circle", 70 mm, 50 mm, 3 mm]
+    ];
+  }
+  extrude hole7 {
+    profile = hole7_profile;
+    distance = 20 mm;
+  }
+  boolean drilled7 {
+    operation = "subtract";
+    target = drilled6;
+    tool = hole7;
+  }
+  sketch hole8_profile {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["circle", 90 mm, 50 mm, 3 mm]
+    ];
+  }
+  extrude hole8 {
+    profile = hole8_profile;
+    distance = 20 mm;
+  }
+  boolean drilled8 {
+    operation = "subtract";
+    target = drilled7;
+    tool = hole8;
+  }
+  fillet body {
+    target = drilled8;
+    edges = base.side_edges;
+    radius = 4 mm;
+  }
+}

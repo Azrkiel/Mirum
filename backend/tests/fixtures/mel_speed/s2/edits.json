@@ -1,0 +1,1461 @@
+{
+ "corpus_manifest_sha256": "c661d5eb9e6cc0442010beb678d0cfa4a20fa10ad26f460b637c25ffeb2daff4",
+ "count": 105,
+ "design20_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+ "edits": [
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "body",
+   "edited_sha256": "87c171c478dca1a112cabd0c69f91cf28e6d326838142ddeff0f1e7998fa98ff",
+   "expected_rebuilt": [
+    "body"
+   ],
+   "id": "d20-fillet-3",
+   "new": "radius = 3 mm;",
+   "old": "radius = 4 mm;"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "body",
+   "edited_sha256": "117e7c45c5ccfcb317ccc201b31b7e5a123030547ae512d6c7409055e2f0ed8a",
+   "expected_rebuilt": [
+    "body"
+   ],
+   "id": "d20-fillet-5",
+   "new": "radius = 5 mm;",
+   "old": "radius = 4 mm;"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "body",
+   "edited_sha256": "ba13d6a14b6cb017e6cbb139aa2107b8eabbd28a41bbd87e586c98ca6d9de1ee",
+   "expected_rebuilt": [
+    "body"
+   ],
+   "id": "d20-fillet-2.5",
+   "new": "radius = 2.5 mm;",
+   "old": "radius = 4 mm;"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "base_profile",
+   "edited_sha256": "5fe7d2417ce0b6f4c8f698209cdda9df8ec65d074703d7d591d76ab38db7cc8f",
+   "expected_rebuilt": [
+    "base",
+    "body",
+    "drilled1",
+    "drilled2",
+    "drilled3",
+    "drilled4",
+    "drilled5",
+    "drilled6",
+    "drilled7",
+    "drilled8",
+    "with_boss"
+   ],
+   "id": "d20-base-width",
+   "new": "[\"line\", \"du\", 104 mm, \"horizontal\"],",
+   "old": "[\"line\", \"du\", 100 mm, \"horizontal\"],"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "base_profile",
+   "edited_sha256": "60c0bdacdb95d76f28fd96130cd1a248de2c98d8ab243037550ceb00696560df",
+   "expected_rebuilt": [
+    "base",
+    "body",
+    "drilled1",
+    "drilled2",
+    "drilled3",
+    "drilled4",
+    "drilled5",
+    "drilled6",
+    "drilled7",
+    "drilled8",
+    "with_boss"
+   ],
+   "id": "d20-base-depth",
+   "new": "[\"line\", \"vertical\", \"dv\", 62 mm],",
+   "old": "[\"line\", \"vertical\", \"dv\", 60 mm],"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "boss",
+   "edited_sha256": "03eccf0f499cf7992cbea8c07a0939166c1a32c216b056e678c07227e1b9fcc1",
+   "expected_rebuilt": [
+    "body",
+    "boss",
+    "drilled1",
+    "drilled2",
+    "drilled3",
+    "drilled4",
+    "drilled5",
+    "drilled6",
+    "drilled7",
+    "drilled8",
+    "with_boss"
+   ],
+   "id": "d20-boss-height",
+   "new": "distance = 12 mm;",
+   "old": "distance = 10 mm;"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "boss_profile",
+   "edited_sha256": "c1d8920f0d7fd42d0e072f20c647ab4757457c98b6b73aa15a91465c481ffc01",
+   "expected_rebuilt": [
+    "body",
+    "boss",
+    "drilled1",
+    "drilled2",
+    "drilled3",
+    "drilled4",
+    "drilled5",
+    "drilled6",
+    "drilled7",
+    "drilled8",
+    "with_boss"
+   ],
+   "id": "d20-boss-width",
+   "new": "[\"line\", \"du\", 28 mm, \"horizontal\"],",
+   "old": "[\"line\", \"du\", 30 mm, \"horizontal\"],"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "hole1_profile",
+   "edited_sha256": "118557f565cfc08571ca596724d013e00c932f605a2af4cb5a21bfab295f57ff",
+   "expected_rebuilt": [
+    "body",
+    "drilled1",
+    "drilled2",
+    "drilled3",
+    "drilled4",
+    "drilled5",
+    "drilled6",
+    "drilled7",
+    "drilled8",
+    "hole1"
+   ],
+   "id": "d20-hole1-radius",
+   "new": "[\"circle\", 10 mm, 10 mm, 2.5 mm]",
+   "old": "[\"circle\", 10 mm, 10 mm, 3 mm]"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "hole1_profile",
+   "edited_sha256": "06d53e6e4f7fa10f6266d4a2dd7e552b3c7fdf5c5a91917a806dd3c8710990d6",
+   "expected_rebuilt": [
+    "body",
+    "drilled1",
+    "drilled2",
+    "drilled3",
+    "drilled4",
+    "drilled5",
+    "drilled6",
+    "drilled7",
+    "drilled8",
+    "hole1"
+   ],
+   "id": "d20-hole1-move",
+   "new": "[\"circle\", 12 mm, 10 mm, 3 mm]",
+   "old": "[\"circle\", 10 mm, 10 mm, 3 mm]"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "hole1",
+   "edited_sha256": "cf6f6e13c1346f06d12a72f05c6dbf65c53f7c036e69c2117990cf35e5f7fd2a",
+   "expected_rebuilt": [
+    "body",
+    "drilled1",
+    "drilled2",
+    "drilled3",
+    "drilled4",
+    "drilled5",
+    "drilled6",
+    "drilled7",
+    "drilled8",
+    "hole1"
+   ],
+   "id": "d20-hole1-depth",
+   "new": "distance = 25 mm;",
+   "old": "distance = 20 mm;"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "hole2_profile",
+   "edited_sha256": "48beba588c8f24f8cd816c679f11c08b9472d9a3b8f525d67462a3d0e1a0393e",
+   "expected_rebuilt": [
+    "body",
+    "drilled2",
+    "drilled3",
+    "drilled4",
+    "drilled5",
+    "drilled6",
+    "drilled7",
+    "drilled8",
+    "hole2"
+   ],
+   "id": "d20-hole2-radius",
+   "new": "[\"circle\", 30 mm, 10 mm, 2.5 mm]",
+   "old": "[\"circle\", 30 mm, 10 mm, 3 mm]"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "hole2_profile",
+   "edited_sha256": "0929a9d100cc825f84c2dd84d5014dd6f462c80e4e32e497fe3a2ad31bfc1452",
+   "expected_rebuilt": [
+    "body",
+    "drilled2",
+    "drilled3",
+    "drilled4",
+    "drilled5",
+    "drilled6",
+    "drilled7",
+    "drilled8",
+    "hole2"
+   ],
+   "id": "d20-hole2-move",
+   "new": "[\"circle\", 32 mm, 10 mm, 3 mm]",
+   "old": "[\"circle\", 30 mm, 10 mm, 3 mm]"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "hole2",
+   "edited_sha256": "89cff41f7cfddd85ab1f1cf1fd8f810c8a8c3f565592f4b95f3fa2287d715846",
+   "expected_rebuilt": [
+    "body",
+    "drilled2",
+    "drilled3",
+    "drilled4",
+    "drilled5",
+    "drilled6",
+    "drilled7",
+    "drilled8",
+    "hole2"
+   ],
+   "id": "d20-hole2-depth",
+   "new": "distance = 25 mm;",
+   "old": "distance = 20 mm;"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "hole3_profile",
+   "edited_sha256": "0154503212ff157ae765a1017c24a41bfb7fb2592d158960854023b63dde5838",
+   "expected_rebuilt": [
+    "body",
+    "drilled3",
+    "drilled4",
+    "drilled5",
+    "drilled6",
+    "drilled7",
+    "drilled8",
+    "hole3"
+   ],
+   "id": "d20-hole3-radius",
+   "new": "[\"circle\", 70 mm, 10 mm, 2.5 mm]",
+   "old": "[\"circle\", 70 mm, 10 mm, 3 mm]"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "hole3_profile",
+   "edited_sha256": "308d88f22ed1aef23b09ecbd7f42f8a4928ab0d52e3e4c2ae6bda526042cf9eb",
+   "expected_rebuilt": [
+    "body",
+    "drilled3",
+    "drilled4",
+    "drilled5",
+    "drilled6",
+    "drilled7",
+    "drilled8",
+    "hole3"
+   ],
+   "id": "d20-hole3-move",
+   "new": "[\"circle\", 72 mm, 10 mm, 3 mm]",
+   "old": "[\"circle\", 70 mm, 10 mm, 3 mm]"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "hole3",
+   "edited_sha256": "35c3effba890d93fc7c6a3a5b2cce6b440162b5cf87345f895114e89a5f8d9fe",
+   "expected_rebuilt": [
+    "body",
+    "drilled3",
+    "drilled4",
+    "drilled5",
+    "drilled6",
+    "drilled7",
+    "drilled8",
+    "hole3"
+   ],
+   "id": "d20-hole3-depth",
+   "new": "distance = 25 mm;",
+   "old": "distance = 20 mm;"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "hole4_profile",
+   "edited_sha256": "ddc5483e4edc579caf47c304bb65503246c30dc6c34fe34bf907c18cb2b64417",
+   "expected_rebuilt": [
+    "body",
+    "drilled4",
+    "drilled5",
+    "drilled6",
+    "drilled7",
+    "drilled8",
+    "hole4"
+   ],
+   "id": "d20-hole4-radius",
+   "new": "[\"circle\", 90 mm, 10 mm, 2.5 mm]",
+   "old": "[\"circle\", 90 mm, 10 mm, 3 mm]"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "hole4_profile",
+   "edited_sha256": "68d9ea6b5931ee2fa3c4e0334997365db0e5495858f19bf6868d5ef0cc26e203",
+   "expected_rebuilt": [
+    "body",
+    "drilled4",
+    "drilled5",
+    "drilled6",
+    "drilled7",
+    "drilled8",
+    "hole4"
+   ],
+   "id": "d20-hole4-move",
+   "new": "[\"circle\", 92 mm, 10 mm, 3 mm]",
+   "old": "[\"circle\", 90 mm, 10 mm, 3 mm]"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "hole4",
+   "edited_sha256": "285e78f326f8cb4c484946aebb8c98ced7732f9d77a830a56d83c4e378edf7ab",
+   "expected_rebuilt": [
+    "body",
+    "drilled4",
+    "drilled5",
+    "drilled6",
+    "drilled7",
+    "drilled8",
+    "hole4"
+   ],
+   "id": "d20-hole4-depth",
+   "new": "distance = 25 mm;",
+   "old": "distance = 20 mm;"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "hole5_profile",
+   "edited_sha256": "bc02dac36e1367f575c58fa72540bed351512cdeaec4067bfa7ab98467566d0b",
+   "expected_rebuilt": [
+    "body",
+    "drilled5",
+    "drilled6",
+    "drilled7",
+    "drilled8",
+    "hole5"
+   ],
+   "id": "d20-hole5-radius",
+   "new": "[\"circle\", 10 mm, 50 mm, 2.5 mm]",
+   "old": "[\"circle\", 10 mm, 50 mm, 3 mm]"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "hole5_profile",
+   "edited_sha256": "bcfa6c079e6c619e315f3ca8ad88950575ca0e8382256e1e52f112c0afe424ca",
+   "expected_rebuilt": [
+    "body",
+    "drilled5",
+    "drilled6",
+    "drilled7",
+    "drilled8",
+    "hole5"
+   ],
+   "id": "d20-hole5-move",
+   "new": "[\"circle\", 12 mm, 50 mm, 3 mm]",
+   "old": "[\"circle\", 10 mm, 50 mm, 3 mm]"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "hole5",
+   "edited_sha256": "e89daffe8cf61a83a2d1b25ff768e5f25322c7015ea92a39d90a4e021870f615",
+   "expected_rebuilt": [
+    "body",
+    "drilled5",
+    "drilled6",
+    "drilled7",
+    "drilled8",
+    "hole5"
+   ],
+   "id": "d20-hole5-depth",
+   "new": "distance = 25 mm;",
+   "old": "distance = 20 mm;"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "hole6_profile",
+   "edited_sha256": "97806e53fdb977067de6420206f94875c3c26da147f915b3e462c9bbbc810870",
+   "expected_rebuilt": [
+    "body",
+    "drilled6",
+    "drilled7",
+    "drilled8",
+    "hole6"
+   ],
+   "id": "d20-hole6-radius",
+   "new": "[\"circle\", 30 mm, 50 mm, 2.5 mm]",
+   "old": "[\"circle\", 30 mm, 50 mm, 3 mm]"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "hole6_profile",
+   "edited_sha256": "c1e3f2279831dd60b135b72e68c2577d8bc8dd78abdd494114d4eedbc8442ce5",
+   "expected_rebuilt": [
+    "body",
+    "drilled6",
+    "drilled7",
+    "drilled8",
+    "hole6"
+   ],
+   "id": "d20-hole6-move",
+   "new": "[\"circle\", 32 mm, 50 mm, 3 mm]",
+   "old": "[\"circle\", 30 mm, 50 mm, 3 mm]"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "hole6",
+   "edited_sha256": "b8fa37a370378a66f8b42de538c87d3f89e12bdbbf4d68ded3019a6152a4bf0f",
+   "expected_rebuilt": [
+    "body",
+    "drilled6",
+    "drilled7",
+    "drilled8",
+    "hole6"
+   ],
+   "id": "d20-hole6-depth",
+   "new": "distance = 25 mm;",
+   "old": "distance = 20 mm;"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "hole7_profile",
+   "edited_sha256": "6a1f974ed8ebce78c00a0e1ab4da3de270471ade7c61e047571fd3d22f7e1627",
+   "expected_rebuilt": [
+    "body",
+    "drilled7",
+    "drilled8",
+    "hole7"
+   ],
+   "id": "d20-hole7-radius",
+   "new": "[\"circle\", 70 mm, 50 mm, 2.5 mm]",
+   "old": "[\"circle\", 70 mm, 50 mm, 3 mm]"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "hole7_profile",
+   "edited_sha256": "b686d6afc982465b954541240a9325b25cbf5fdd28a58e1efcf9414a8c332e5c",
+   "expected_rebuilt": [
+    "body",
+    "drilled7",
+    "drilled8",
+    "hole7"
+   ],
+   "id": "d20-hole7-move",
+   "new": "[\"circle\", 72 mm, 50 mm, 3 mm]",
+   "old": "[\"circle\", 70 mm, 50 mm, 3 mm]"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "hole7",
+   "edited_sha256": "52b51f94c28adc795263731dc4f6f6e3a014d0a538343a4c28a1947e9b8d05ca",
+   "expected_rebuilt": [
+    "body",
+    "drilled7",
+    "drilled8",
+    "hole7"
+   ],
+   "id": "d20-hole7-depth",
+   "new": "distance = 25 mm;",
+   "old": "distance = 20 mm;"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "hole8_profile",
+   "edited_sha256": "5d4104c8ba5cacdde6e25829a01aa54d1bf51179040fab20c24dd35204241777",
+   "expected_rebuilt": [
+    "body",
+    "drilled8",
+    "hole8"
+   ],
+   "id": "d20-hole8-radius",
+   "new": "[\"circle\", 90 mm, 50 mm, 2.5 mm]",
+   "old": "[\"circle\", 90 mm, 50 mm, 3 mm]"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "hole8_profile",
+   "edited_sha256": "7dbfeda2be733b213ed05d890331b8c1f6a6a5b582572792018a2e351f045099",
+   "expected_rebuilt": [
+    "body",
+    "drilled8",
+    "hole8"
+   ],
+   "id": "d20-hole8-move",
+   "new": "[\"circle\", 92 mm, 50 mm, 3 mm]",
+   "old": "[\"circle\", 90 mm, 50 mm, 3 mm]"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "hole8",
+   "edited_sha256": "71718bebba2c7b2b5748009d50496dbfaeb0bed1b761135d084e7da5f413c941",
+   "expected_rebuilt": [
+    "body",
+    "drilled8",
+    "hole8"
+   ],
+   "id": "d20-hole8-depth",
+   "new": "distance = 25 mm;",
+   "old": "distance = 20 mm;"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "*",
+   "edited_sha256": "86b1d1b424dd43c2b719bc06efc081ae334ac6dbc76a28c69c803c065f20490f",
+   "expected_rebuilt": [],
+   "id": "d20-rename-base",
+   "new": "plate",
+   "old": "\\bbase\\b"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "*",
+   "edited_sha256": "d91c5d46c7ac1d188038128afb7a06f4860592e02fb7b06b98bc0ebc32891665",
+   "expected_rebuilt": [],
+   "id": "d20-rename-body",
+   "new": "result",
+   "old": "\\bbody\\b"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "*",
+   "edited_sha256": "3edfaec77e85b96417b0106a7185aedf976189b7d72c5d82b8aad1661c31ac61",
+   "expected_rebuilt": [],
+   "id": "d20-rename-hole3",
+   "new": "bore3",
+   "old": "\\bhole3\\b"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "*",
+   "edited_sha256": "a281bd21c9242dde836c5001f1aa5c17ecd5777a5b755733866883e970d36b95",
+   "expected_rebuilt": [],
+   "id": "d20-rename-drilled5",
+   "new": "cut5",
+   "old": "\\bdrilled5\\b"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "*",
+   "edited_sha256": "63e4ca14f9682ab89c28a957507d0124a742ce5cac609852bed68e22e293de9a",
+   "expected_rebuilt": [],
+   "id": "d20-rename-with-boss",
+   "new": "merged",
+   "old": "\\bwith_boss\\b"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "*",
+   "edited_sha256": "96dac7029314c434095a1af56c9058acba9701e4717ff64dd25dd2151d5d250a",
+   "expected_rebuilt": [],
+   "id": "d20-rename-boss",
+   "new": "knob",
+   "old": "\\bboss\\b"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "*",
+   "edited_sha256": "f5e74980eb12ebe9d1d758c09bc3d1170a602ec18fdfc968e60d300ffcc45210",
+   "expected_rebuilt": [],
+   "id": "d20-rename-sketch",
+   "new": "h1p",
+   "old": "\\bhole1_profile\\b"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "*",
+   "edited_sha256": "e40ac3f7ea26347571e7130cecce69e04a9567387696e8e3c9bdfc6720b06d2b",
+   "expected_rebuilt": [],
+   "id": "d20-rename-design",
+   "new": "plate_twenty",
+   "old": "\\bplate20\\b"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "*",
+   "edited_sha256": "43574c98beeb5fe39e603ea59b3edae35ed85161086cef812de6f6dbed9f93b4",
+   "expected_rebuilt": [],
+   "id": "d20-comment",
+   "new": "  // round the four outer corners\n  fillet body {",
+   "old": "(?m)^  fillet body \\{$"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "*",
+   "edited_sha256": "fbae59d8fb276c9e0882a3f069eb39ae81fe1c95cc1622fe7091c0cae1d2db52",
+   "expected_rebuilt": [],
+   "id": "d20-blank-line",
+   "new": "\n  extrude boss {",
+   "old": "(?m)^  extrude boss \\{$"
+  },
+  {
+   "base": "design20.mir",
+   "base_sha256": "e4942de5690a1a707a8eeb70962e35acd14e4434b4de7d1b6dca2a12806d0bf9",
+   "block": "*",
+   "edited_sha256": "344c3121989d3663924ce6ea11f0bf9dc538fec0e74fd09dd3da5d19a670cd30",
+   "expected_rebuilt": [],
+   "id": "d20-comment-top",
+   "new": "design plate20 {\n  // plate with a boss and eight holes",
+   "old": "(?m)^design plate20 \\{$"
+  },
+  {
+   "base": "070_bore_1.mir",
+   "base_sha256": "c3aadfc57a63868bfe230513af75242f7f1c07f8c8a05fe4913c95fb2099c097",
+   "block": "block",
+   "edited_sha256": "abec9836082e3f096054ea43aab2e0d5c653859123411d7317f398eb0f6af9a5",
+   "expected_rebuilt": [
+    "block",
+    "body"
+   ],
+   "id": "070-block-depth",
+   "new": "distance = 12 mm;",
+   "old": "distance = 10 mm;"
+  },
+  {
+   "base": "070_bore_1.mir",
+   "base_sha256": "c3aadfc57a63868bfe230513af75242f7f1c07f8c8a05fe4913c95fb2099c097",
+   "block": "c",
+   "edited_sha256": "2e337aebf5c6ead430ae6f892764901827c8584d55c01df548ee222bb7e93c2a",
+   "expected_rebuilt": [
+    "body",
+    "pin"
+   ],
+   "id": "070-pin-radius",
+   "new": "[\"circle\", 20 mm, 10 mm, 4 mm]",
+   "old": "[\"circle\", 20 mm, 10 mm, 5 mm]"
+  },
+  {
+   "base": "070_bore_1.mir",
+   "base_sha256": "c3aadfc57a63868bfe230513af75242f7f1c07f8c8a05fe4913c95fb2099c097",
+   "block": "pin",
+   "edited_sha256": "c9935e2f11b76007d46f27f893306dfb02373ec4c2f38ce94d28f750dabd9ba6",
+   "expected_rebuilt": [
+    "body",
+    "pin"
+   ],
+   "id": "070-pin-depth",
+   "new": "distance = 9 mm;",
+   "old": "distance = 10 mm;"
+  },
+  {
+   "base": "071_bore_2.mir",
+   "base_sha256": "942e9b48fb2f6d780fca9f6a33851915593fe066021754a3f01a2943266a62ef",
+   "block": "block",
+   "edited_sha256": "32872a129c85f9738b64f4783a020f60f75859250dc404b76248900346ae75ce",
+   "expected_rebuilt": [
+    "block",
+    "body"
+   ],
+   "id": "071-block-depth",
+   "new": "distance = 7 mm;",
+   "old": "distance = 5 mm;"
+  },
+  {
+   "base": "071_bore_2.mir",
+   "base_sha256": "942e9b48fb2f6d780fca9f6a33851915593fe066021754a3f01a2943266a62ef",
+   "block": "c",
+   "edited_sha256": "7dfe64ec0bedfa877abba71ea6afa08188dfb7d655245114ecdccc422f116f9b",
+   "expected_rebuilt": [
+    "body",
+    "pin"
+   ],
+   "id": "071-pin-radius",
+   "new": "[\"circle\", 10 mm, 10 mm, 2 mm]",
+   "old": "[\"circle\", 10 mm, 10 mm, 3 mm]"
+  },
+  {
+   "base": "071_bore_2.mir",
+   "base_sha256": "942e9b48fb2f6d780fca9f6a33851915593fe066021754a3f01a2943266a62ef",
+   "block": "pin",
+   "edited_sha256": "24e7f9f670a82b7e6cbc3b3ac398d63341541932566499bc71e854b9971c5295",
+   "expected_rebuilt": [
+    "body",
+    "pin"
+   ],
+   "id": "071-pin-depth",
+   "new": "distance = 4 mm;",
+   "old": "distance = 5 mm;"
+  },
+  {
+   "base": "072_bore_3.mir",
+   "base_sha256": "c1206b0e270a4d3b7f5edb385362de0c3739b42181c0f1dd403219684e19e181",
+   "block": "block",
+   "edited_sha256": "026fe0e7521df88f71058cc91740a9b0eedf4d32d819218b61addceeab5c9b19",
+   "expected_rebuilt": [
+    "block",
+    "body"
+   ],
+   "id": "072-block-depth",
+   "new": "distance = 10 mm;",
+   "old": "distance = 8 mm;"
+  },
+  {
+   "base": "072_bore_3.mir",
+   "base_sha256": "c1206b0e270a4d3b7f5edb385362de0c3739b42181c0f1dd403219684e19e181",
+   "block": "c",
+   "edited_sha256": "0274214f38eef646d0ff87e596f374b495eac6022c8b41fa06c43c8755a4cf7f",
+   "expected_rebuilt": [
+    "body",
+    "pin"
+   ],
+   "id": "072-pin-radius",
+   "new": "[\"circle\", 45 mm, 10 mm, 5 mm]",
+   "old": "[\"circle\", 45 mm, 10 mm, 6 mm]"
+  },
+  {
+   "base": "072_bore_3.mir",
+   "base_sha256": "c1206b0e270a4d3b7f5edb385362de0c3739b42181c0f1dd403219684e19e181",
+   "block": "pin",
+   "edited_sha256": "2d85e3716aa7cad2208ee853b80e85b9ef8b3a5f5325a0cd6cc21792e9875ae8",
+   "expected_rebuilt": [
+    "body",
+    "pin"
+   ],
+   "id": "072-pin-depth",
+   "new": "distance = 7 mm;",
+   "old": "distance = 8 mm;"
+  },
+  {
+   "base": "073_bore_4.mir",
+   "base_sha256": "4df34fda5c5a4d36a4b8f507625b37fc0e8997afb400d091eed8cd994d9e5975",
+   "block": "block",
+   "edited_sha256": "014975ab58f3718d37cbe624818310dba06cc0fb9b3b27a32c281d6bcba0f402",
+   "expected_rebuilt": [
+    "block",
+    "body"
+   ],
+   "id": "073-block-depth",
+   "new": "distance = 27 mm;",
+   "old": "distance = 25 mm;"
+  },
+  {
+   "base": "073_bore_4.mir",
+   "base_sha256": "4df34fda5c5a4d36a4b8f507625b37fc0e8997afb400d091eed8cd994d9e5975",
+   "block": "c",
+   "edited_sha256": "b487fe43a0854fadc56eed4244ea24f20d59e242c7d4904d174933c033213fb9",
+   "expected_rebuilt": [
+    "body",
+    "pin"
+   ],
+   "id": "073-pin-radius",
+   "new": "[\"circle\", 12.5 mm, 12.5 mm, 9 mm]",
+   "old": "[\"circle\", 12.5 mm, 12.5 mm, 10 mm]"
+  },
+  {
+   "base": "073_bore_4.mir",
+   "base_sha256": "4df34fda5c5a4d36a4b8f507625b37fc0e8997afb400d091eed8cd994d9e5975",
+   "block": "pin",
+   "edited_sha256": "90eb1cfd2a5ec26cc8b4701723a9052111d4adcce4d178c029c22ac8caf24b50",
+   "expected_rebuilt": [
+    "body",
+    "pin"
+   ],
+   "id": "073-pin-depth",
+   "new": "distance = 24 mm;",
+   "old": "distance = 25 mm;"
+  },
+  {
+   "base": "080_union_1.mir",
+   "base_sha256": "2c2c85ae9c33c740e59b1e5972db8f664d2f38e0852cf443133b4eb7729c9f5f",
+   "block": "one",
+   "edited_sha256": "39f19f8d325f6f2d4ba6bbabf4d35680f1dd1105aa88cfea26dccbc08a1a85d6",
+   "expected_rebuilt": [
+    "body",
+    "one"
+   ],
+   "id": "080-one-depth",
+   "new": "distance = 8 mm;",
+   "old": "distance = 10 mm;"
+  },
+  {
+   "base": "080_union_1.mir",
+   "base_sha256": "2c2c85ae9c33c740e59b1e5972db8f664d2f38e0852cf443133b4eb7729c9f5f",
+   "block": "two",
+   "edited_sha256": "0e9578c869705afbd0fb169e575af88b25ff75258237bd28fc17d5ae795bd167",
+   "expected_rebuilt": [
+    "body",
+    "two"
+   ],
+   "id": "080-two-depth",
+   "new": "distance = 12 mm;",
+   "old": "distance = 10 mm;"
+  },
+  {
+   "base": "082_union_2.mir",
+   "base_sha256": "bd418e2c33ec66b98d2a94f3c6211f206463f4ea20339da4af7a1bd87a8f065c",
+   "block": "one",
+   "edited_sha256": "79a64368e2fcaac7f2c5242ea2e89fcd640a0f90cc713e9127d36a522e3996f7",
+   "expected_rebuilt": [
+    "body",
+    "one"
+   ],
+   "id": "082-one-depth",
+   "new": "distance = 8 mm;",
+   "old": "distance = 10 mm;"
+  },
+  {
+   "base": "082_union_2.mir",
+   "base_sha256": "bd418e2c33ec66b98d2a94f3c6211f206463f4ea20339da4af7a1bd87a8f065c",
+   "block": "two",
+   "edited_sha256": "e4fd40a80d67ed2af8935b1120b118cea07e87b68f2d33cc1a649f6f50829d1f",
+   "expected_rebuilt": [
+    "body",
+    "two"
+   ],
+   "id": "082-two-depth",
+   "new": "distance = 12 mm;",
+   "old": "distance = 10 mm;"
+  },
+  {
+   "base": "084_union_3.mir",
+   "base_sha256": "66443777fdb9797cd3f66f233e3ac0c55c1d11a2714f5fc54e37b031b565d28f",
+   "block": "one",
+   "edited_sha256": "c285bd3a96de2c588646a7130619aacb5f5a03e074264d29d30511760af2ca88",
+   "expected_rebuilt": [
+    "body",
+    "one"
+   ],
+   "id": "084-one-depth",
+   "new": "distance = 3 mm;",
+   "old": "distance = 5 mm;"
+  },
+  {
+   "base": "084_union_3.mir",
+   "base_sha256": "66443777fdb9797cd3f66f233e3ac0c55c1d11a2714f5fc54e37b031b565d28f",
+   "block": "two",
+   "edited_sha256": "8fdb9fbcce94509919199c3f6dd6ef58ce1a82d03b22aa272a5ba480252af66c",
+   "expected_rebuilt": [
+    "body",
+    "two"
+   ],
+   "id": "084-two-depth",
+   "new": "distance = 7 mm;",
+   "old": "distance = 5 mm;"
+  },
+  {
+   "base": "081_intersect_1.mir",
+   "base_sha256": "d85393855571a2991cf50f4b4b05d6f028d6cbaa89e820d8bfdcab4e47669fe8",
+   "block": "one",
+   "edited_sha256": "df20b6ffe0eed7393879c08b43908ddc17096e5d49cee76778da90317de27078",
+   "expected_rebuilt": [
+    "body",
+    "one"
+   ],
+   "id": "081-one-depth",
+   "new": "distance = 8 mm;",
+   "old": "distance = 10 mm;"
+  },
+  {
+   "base": "081_intersect_1.mir",
+   "base_sha256": "d85393855571a2991cf50f4b4b05d6f028d6cbaa89e820d8bfdcab4e47669fe8",
+   "block": "two",
+   "edited_sha256": "dae80e785c5aea38988abc0dd0d9d52ea48cd213a900a0ad5b8b42f4c9fdacba",
+   "expected_rebuilt": [
+    "body",
+    "two"
+   ],
+   "id": "081-two-depth",
+   "new": "distance = 12 mm;",
+   "old": "distance = 10 mm;"
+  },
+  {
+   "base": "090_fillet_1.mir",
+   "base_sha256": "dff5f48c04d6a4e488209d57ab6c68cfa7c9e019a990cbe50e5889bea8c22c15",
+   "block": "body",
+   "edited_sha256": "185e95cc834f8529089314b387b80f0bd18878e7f68c455ca9fd3a3627dfcb30",
+   "expected_rebuilt": [
+    "body"
+   ],
+   "id": "090-radius",
+   "new": "radius = 2.5 mm;",
+   "old": "radius = 3 mm;"
+  },
+  {
+   "base": "090_fillet_1.mir",
+   "base_sha256": "dff5f48c04d6a4e488209d57ab6c68cfa7c9e019a990cbe50e5889bea8c22c15",
+   "block": "block",
+   "edited_sha256": "6995dc5f6e5be396357ba49148a293cae8ebc852bac182dfcaadad410c3bf072",
+   "expected_rebuilt": [
+    "block",
+    "body"
+   ],
+   "id": "090-block-depth",
+   "new": "distance = 12 mm;",
+   "old": "distance = 10 mm;"
+  },
+  {
+   "base": "091_chamfer_1.mir",
+   "base_sha256": "c64ef3445a32c1f84aaed647c90588b0409484c1d71fc0cf4319ec789c94661a",
+   "block": "body",
+   "edited_sha256": "f84411b621a153e3d110d37fcc17f17f3fb77f764845de030be386b59cfa5ddf",
+   "expected_rebuilt": [
+    "body"
+   ],
+   "id": "091-distance",
+   "new": "distance = 2.5 mm;",
+   "old": "distance = 3 mm;"
+  },
+  {
+   "base": "091_chamfer_1.mir",
+   "base_sha256": "c64ef3445a32c1f84aaed647c90588b0409484c1d71fc0cf4319ec789c94661a",
+   "block": "block",
+   "edited_sha256": "8f96d6601a606b54b39898d8a6c5b28c72fe86bfb041029d9dfff2b145167369",
+   "expected_rebuilt": [
+    "block",
+    "body"
+   ],
+   "id": "091-block-depth",
+   "new": "distance = 12 mm;",
+   "old": "distance = 10 mm;"
+  },
+  {
+   "base": "092_fillet_2.mir",
+   "base_sha256": "eb806cd1313b944b646648bd69d67a02ffdcafae32b58c8b928e2d1be96f1594",
+   "block": "body",
+   "edited_sha256": "d36a5e72a985e7d33afdf2e305c92041ad9602b9ac917eed9a7d0af437e09551",
+   "expected_rebuilt": [
+    "body"
+   ],
+   "id": "092-radius",
+   "new": "radius = 4 mm;",
+   "old": "radius = 5 mm;"
+  },
+  {
+   "base": "092_fillet_2.mir",
+   "base_sha256": "eb806cd1313b944b646648bd69d67a02ffdcafae32b58c8b928e2d1be96f1594",
+   "block": "block",
+   "edited_sha256": "5bbab71a2c8de6458e21628481446349ce35f349fd9e1911358e84cce849e678",
+   "expected_rebuilt": [
+    "block",
+    "body"
+   ],
+   "id": "092-block-depth",
+   "new": "distance = 7 mm;",
+   "old": "distance = 5 mm;"
+  },
+  {
+   "base": "093_chamfer_2.mir",
+   "base_sha256": "69973217c5b6144167daf85a6ab4ba2638e6454e50cdd4c4ebe2d27c1856aec7",
+   "block": "body",
+   "edited_sha256": "da21c64684e20583f4ca748b333ad24a56010e30d3ed362b76d6a4de40936680",
+   "expected_rebuilt": [
+    "body"
+   ],
+   "id": "093-distance",
+   "new": "distance = 4 mm;",
+   "old": "distance = 5 mm;"
+  },
+  {
+   "base": "093_chamfer_2.mir",
+   "base_sha256": "69973217c5b6144167daf85a6ab4ba2638e6454e50cdd4c4ebe2d27c1856aec7",
+   "block": "block",
+   "edited_sha256": "696e2cf80c625a6270f6c5ca2466f7601b548934dabe3468bb81a767036fd4a0",
+   "expected_rebuilt": [
+    "block",
+    "body"
+   ],
+   "id": "093-block-depth",
+   "new": "distance = 7 mm;",
+   "old": "distance = 5 mm;"
+  },
+  {
+   "base": "110_shell_1.mir",
+   "base_sha256": "7619ca196af77c4a418e62dfa5299309a17e3a809d01ba5b85b0e5bfd70220a8",
+   "block": "body",
+   "edited_sha256": "f0c148846c10dc3bbf2a8974f94e47263bdb4c29b0c2abb6346ab0f0376cf7f5",
+   "expected_rebuilt": [
+    "body"
+   ],
+   "id": "110-thickness",
+   "new": "thickness = 2.5 mm;",
+   "old": "thickness = 2 mm;"
+  },
+  {
+   "base": "110_shell_1.mir",
+   "base_sha256": "7619ca196af77c4a418e62dfa5299309a17e3a809d01ba5b85b0e5bfd70220a8",
+   "block": "block",
+   "edited_sha256": "812409406074e7220162218d4f3b9e89ccc4248a284ae4e5f23ef81a1aae8db4",
+   "expected_rebuilt": [
+    "block",
+    "body"
+   ],
+   "id": "110-block-depth",
+   "new": "distance = 22 mm;",
+   "old": "distance = 20 mm;"
+  },
+  {
+   "base": "111_shell_2.mir",
+   "base_sha256": "7a2fd745c38f01010d78fb14a2e6f371d88fcf3fa312220b334d4e6d36d1b81c",
+   "block": "body",
+   "edited_sha256": "82b31c582eaaee5e0822cb7355553781c73cb6dc49d8695a3bc5a9a4cc894396",
+   "expected_rebuilt": [
+    "body"
+   ],
+   "id": "111-thickness",
+   "new": "thickness = 1.5 mm;",
+   "old": "thickness = 1 mm;"
+  },
+  {
+   "base": "111_shell_2.mir",
+   "base_sha256": "7a2fd745c38f01010d78fb14a2e6f371d88fcf3fa312220b334d4e6d36d1b81c",
+   "block": "block",
+   "edited_sha256": "2a3c25dcb064c516f725baf101d7be43a323aa4691b86760112381ce37c27942",
+   "expected_rebuilt": [
+    "block",
+    "body"
+   ],
+   "id": "111-block-depth",
+   "new": "distance = 22 mm;",
+   "old": "distance = 20 mm;"
+  },
+  {
+   "base": "112_shell_3.mir",
+   "base_sha256": "f4afdcc022dfdd05445ceb3f9894aaba7ca865f6283479d10125ab1411cb77fd",
+   "block": "body",
+   "edited_sha256": "1fc11a02dfb338c73f0d14961c9ba038e985713bd49bbafa8e0d7b30d4be1007",
+   "expected_rebuilt": [
+    "body"
+   ],
+   "id": "112-thickness",
+   "new": "thickness = 3.5 mm;",
+   "old": "thickness = 3 mm;"
+  },
+  {
+   "base": "112_shell_3.mir",
+   "base_sha256": "f4afdcc022dfdd05445ceb3f9894aaba7ca865f6283479d10125ab1411cb77fd",
+   "block": "block",
+   "edited_sha256": "e8def9c6c122cfcdf677cd2f43eb311db81b5ef7e35dd33183946c53fbda95d6",
+   "expected_rebuilt": [
+    "block",
+    "body"
+   ],
+   "id": "112-block-depth",
+   "new": "distance = 12 mm;",
+   "old": "distance = 10 mm;"
+  },
+  {
+   "base": "120_pattern_linear_1.mir",
+   "base_sha256": "caf971508d055c31e0dd1cf0b6426dba6fba6c8c2f359cd74aabcb91edccf4d5",
+   "block": "plate",
+   "edited_sha256": "207462b4b771f6e384eddf4e98883ac6eccaea38e2427eb5218b0c5511a6875a",
+   "expected_rebuilt": [
+    "body",
+    "plate"
+   ],
+   "id": "120-plate-depth",
+   "new": "distance = 6 mm;",
+   "old": "distance = 5 mm;"
+  },
+  {
+   "base": "120_pattern_linear_1.mir",
+   "base_sha256": "caf971508d055c31e0dd1cf0b6426dba6fba6c8c2f359cd74aabcb91edccf4d5",
+   "block": "boss",
+   "edited_sha256": "c90a08fd3090c1d4763e5c9030e8e419700c20b56f5d449b7cb9d3e3033d384a",
+   "expected_rebuilt": [
+    "body",
+    "boss",
+    "bosses"
+   ],
+   "id": "120-boss-height",
+   "new": "distance = 6 mm;",
+   "old": "distance = 5 mm;"
+  },
+  {
+   "base": "120_pattern_linear_1.mir",
+   "base_sha256": "caf971508d055c31e0dd1cf0b6426dba6fba6c8c2f359cd74aabcb91edccf4d5",
+   "block": "bosses",
+   "edited_sha256": "ea152db26cbf77303881ead8aaeef878b0dfc5666602aff5269176bb3d90e7fe",
+   "expected_rebuilt": [
+    "body",
+    "bosses"
+   ],
+   "id": "120-spacing",
+   "new": "spacing = 18 mm;",
+   "old": "spacing = 20 mm;"
+  },
+  {
+   "base": "121_pattern_linear_2.mir",
+   "base_sha256": "b14e290f6f3ed11e0848939a74ed87995b03f3380c155993ab56041cebfb7ca2",
+   "block": "plate",
+   "edited_sha256": "f4e20467bf153808bd664e849da0f0af1f8a5781e6ffe101bbc3b03b0125c5d7",
+   "expected_rebuilt": [
+    "body",
+    "plate"
+   ],
+   "id": "121-plate-depth",
+   "new": "distance = 6 mm;",
+   "old": "distance = 5 mm;"
+  },
+  {
+   "base": "121_pattern_linear_2.mir",
+   "base_sha256": "b14e290f6f3ed11e0848939a74ed87995b03f3380c155993ab56041cebfb7ca2",
+   "block": "boss",
+   "edited_sha256": "2d917910304d3d2f8ee0f484a28402aae404e932080ef584008d0454d6bd5312",
+   "expected_rebuilt": [
+    "body",
+    "boss",
+    "bosses"
+   ],
+   "id": "121-boss-height",
+   "new": "distance = 3 mm;",
+   "old": "distance = 2 mm;"
+  },
+  {
+   "base": "121_pattern_linear_2.mir",
+   "base_sha256": "b14e290f6f3ed11e0848939a74ed87995b03f3380c155993ab56041cebfb7ca2",
+   "block": "bosses",
+   "edited_sha256": "d82053e52c95ded65692f48f1e8c37a66ad28687647a455670471b605b649093",
+   "expected_rebuilt": [
+    "body",
+    "bosses"
+   ],
+   "id": "121-spacing",
+   "new": "spacing = 11 mm;",
+   "old": "spacing = 12 mm;"
+  },
+  {
+   "base": "130_pattern_polar_1.mir",
+   "base_sha256": "da2751410280febdb331093416b09306165c0a0a624e757420028f4ad9ac5aef",
+   "block": "disc",
+   "edited_sha256": "9ec63845812a117b66c6c323e164706431674d838c7b9e6992ba4b04c7522c28",
+   "expected_rebuilt": [
+    "body",
+    "disc"
+   ],
+   "id": "130-disc-depth",
+   "new": "distance = 5 mm;",
+   "old": "distance = 4 mm;"
+  },
+  {
+   "base": "130_pattern_polar_1.mir",
+   "base_sha256": "da2751410280febdb331093416b09306165c0a0a624e757420028f4ad9ac5aef",
+   "block": "boss",
+   "edited_sha256": "7c27204738ab2191c8fa2e1bda295c8abf0cb3f05e87cbf305d37ba0cdc2740f",
+   "expected_rebuilt": [
+    "body",
+    "boss",
+    "bosses"
+   ],
+   "id": "130-boss-height",
+   "new": "distance = 6 mm;",
+   "old": "distance = 5 mm;"
+  },
+  {
+   "base": "130_pattern_polar_1.mir",
+   "base_sha256": "da2751410280febdb331093416b09306165c0a0a624e757420028f4ad9ac5aef",
+   "block": "bosses",
+   "edited_sha256": "16db6386e7d55fc1e7e3791fbb303b65a1e506f662a2ae614cea34c0f2547c75",
+   "expected_rebuilt": [
+    "body",
+    "bosses"
+   ],
+   "id": "130-step",
+   "new": "step = 80 deg;",
+   "old": "step = 90 deg;"
+  },
+  {
+   "base": "131_pattern_polar_2.mir",
+   "base_sha256": "28bb68a03952849eb868115647bd830f5a4891de6fda84a03f4dcf874cb66b32",
+   "block": "disc",
+   "edited_sha256": "66281b118d5514bfea7162255ba1dafc9ae24168f76cc57f517765ceb58d3cd8",
+   "expected_rebuilt": [
+    "body",
+    "disc"
+   ],
+   "id": "131-disc-depth",
+   "new": "distance = 5 mm;",
+   "old": "distance = 4 mm;"
+  },
+  {
+   "base": "131_pattern_polar_2.mir",
+   "base_sha256": "28bb68a03952849eb868115647bd830f5a4891de6fda84a03f4dcf874cb66b32",
+   "block": "boss",
+   "edited_sha256": "5480713f29352879cc26e77e1eec433520f74b7024dfc019ea83e644d03bd841",
+   "expected_rebuilt": [
+    "body",
+    "boss",
+    "bosses"
+   ],
+   "id": "131-boss-height",
+   "new": "distance = 5 mm;",
+   "old": "distance = 4 mm;"
+  },
+  {
+   "base": "131_pattern_polar_2.mir",
+   "base_sha256": "28bb68a03952849eb868115647bd830f5a4891de6fda84a03f4dcf874cb66b32",
+   "block": "bosses",
+   "edited_sha256": "44158acc2c90544768dfa9faed442d6cf8aceec88f7f8988e15d8ab2ead4b7aa",
+   "expected_rebuilt": [
+    "body",
+    "bosses"
+   ],
+   "id": "131-step",
+   "new": "step = 55 deg;",
+   "old": "step = 60 deg;"
+  },
+  {
+   "base": "050_revolve_rect_1.mir",
+   "base_sha256": "8d0870e79a5d191a78adb3b8dacde2e80af72b6ffb34812c74973281a350457f",
+   "block": "body",
+   "edited_sha256": "d0a49954b47945c9de86da6f7485dcbe453acc9beafffe34aef0472fafbca434",
+   "expected_rebuilt": [
+    "body"
+   ],
+   "id": "050-angle",
+   "new": "angle = 270 deg;",
+   "old": "angle = 360 deg;"
+  },
+  {
+   "base": "060_cone_1.mir",
+   "base_sha256": "d56b60576cac7a918fc133d0fc0790998cb3cc9a032c94289c0b3581ada284c0",
+   "block": "body",
+   "edited_sha256": "26e9704d544ee98f6f9ebf6f39e56b8093280c1b45d18561fdffff17472eb733",
+   "expected_rebuilt": [
+    "body"
+   ],
+   "id": "060-angle",
+   "new": "angle = 180 deg;",
+   "old": "angle = 360 deg;"
+  },
+  {
+   "base": "065_torus_1.mir",
+   "base_sha256": "33fe4a80748aeae6ca03463c07668072c0b50cb9826bd6f2b60f14f22387ff49",
+   "block": "s",
+   "edited_sha256": "d4f69d1d8a315d49a5aa0802f40ddb01b9a000094a29735d19c06d9e07801e92",
+   "expected_rebuilt": [
+    "body"
+   ],
+   "id": "065-tube-radius",
+   "new": "[\"circle\", 20 mm, 0 mm, 4 mm]",
+   "old": "[\"circle\", 20 mm, 0 mm, 5 mm]"
+  },
+  {
+   "base": "001_box_1.mir",
+   "base_sha256": "c3f6310d50001eceee97d12a417cb16ce5ce1f8acbb12cdebe4ae41ae3ece01e",
+   "block": "body",
+   "edited_sha256": "ff48b9ccf375276fdcb105026d8fc5a1eaca99214c34c41460f511b007ffbb14",
+   "expected_rebuilt": [
+    "body"
+   ],
+   "id": "001-depth",
+   "new": "distance = 11 mm;",
+   "old": "distance = 10 mm;"
+  },
+  {
+   "base": "002_box_2.mir",
+   "base_sha256": "508d7d0ce168ceec7d7d5d81a2239f100162aa877522ae79c42c2e4e4b3827cd",
+   "block": "body",
+   "edited_sha256": "4bd30ea61c98fd5de899e02956c3cb548a732b9dd02f2a2cd85a1f95b7eeb7ee",
+   "expected_rebuilt": [
+    "body"
+   ],
+   "id": "002-depth",
+   "new": "distance = 4 mm;",
+   "old": "distance = 3 mm;"
+  },
+  {
+   "base": "003_box_3.mir",
+   "base_sha256": "21689b62482f33292a74301a80432c30029030e8b3225fc19a381efb0ae53821",
+   "block": "body",
+   "edited_sha256": "c2441a9ce566f39e44d3b6c902b5f3c807e443d5f100529d433d03b4f630cc53",
+   "expected_rebuilt": [
+    "body"
+   ],
+   "id": "003-depth",
+   "new": "distance = 11 mm;",
+   "old": "distance = 10 mm;"
+  },
+  {
+   "base": "004_box_4.mir",
+   "base_sha256": "244b1b7c507aef3cfea8fa7f684f8da49da3ae26b7feccd4fc5249c91130d1f6",
+   "block": "body",
+   "edited_sha256": "0bf4ac32bcdf647d1adae2ea769a688d97ad94fd1ad1c4f392c99cee15eed740",
+   "expected_rebuilt": [
+    "body"
+   ],
+   "id": "004-depth",
+   "new": "distance = 4 mm;",
+   "old": "distance = 3 mm;"
+  },
+  {
+   "base": "005_box_5.mir",
+   "base_sha256": "d2d79f609fc66469341a568134c330fd64af3106b14cbf4ad00494a7557ea021",
+   "block": "body",
+   "edited_sha256": "ba07d7f13176d947b7843849c1eeb19ceefb0d8f78d42e5b9227695f469e3f08",
+   "expected_rebuilt": [
+    "body"
+   ],
+   "id": "005-depth",
+   "new": "distance = 11 mm;",
+   "old": "distance = 10 mm;"
+  },
+  {
+   "base": "006_box_6.mir",
+   "base_sha256": "ee52a945c61de2aae739ff665f328d063c5d917039172d21c87f73cd9cccc067",
+   "block": "body",
+   "edited_sha256": "bc30748f2240d84e85949991f2da2f9c09cc7118eedd302e586a22caf78f42ea",
+   "expected_rebuilt": [
+    "body"
+   ],
+   "id": "006-depth",
+   "new": "distance = 4 mm;",
+   "old": "distance = 3 mm;"
+  },
+  {
+   "base": "007_box_7.mir",
+   "base_sha256": "37ceb4804f336ebf7b5171494a2ff78a269279e7d0807eccd1113e1d2f5e4444",
+   "block": "body",
+   "edited_sha256": "8ed758ca837273bacfe2a5adab727b3885f91143f6ca2809db971fcd558c601f",
+   "expected_rebuilt": [
+    "body"
+   ],
+   "id": "007-depth",
+   "new": "distance = 11 mm;",
+   "old": "distance = 10 mm;"
+  },
+  {
+   "base": "008_box_8.mir",
+   "base_sha256": "7d6bef3b3f7f11317123d41fbdf4f437cbc42c4c97e85949c707962a4386b528",
+   "block": "body",
+   "edited_sha256": "9c35400ab1e6157571000720fc45111c145ce8c789f6ea14731cbd32c581c805",
+   "expected_rebuilt": [
+    "body"
+   ],
+   "id": "008-depth",
+   "new": "distance = 4 mm;",
+   "old": "distance = 3 mm;"
+  },
+  {
+   "base": "009_box_9.mir",
+   "base_sha256": "ce44051293d87ebf84512db40e73544014ce5bee6afee280045ac8c41bacfb10",
+   "block": "body",
+   "edited_sha256": "ec28c568e114d2298424706b7aa0922f218bc9cb629cd64958e11af959a429d7",
+   "expected_rebuilt": [
+    "body"
+   ],
+   "id": "009-depth",
+   "new": "distance = 11 mm;",
+   "old": "distance = 10 mm;"
+  },
+  {
+   "base": "010_box_10.mir",
+   "base_sha256": "21f73f3d90179bb0b67a829ebc7b7cf3d24474bef86da3ef2085369b4c915797",
+   "block": "body",
+   "edited_sha256": "f7222bf04d0982ab128131587948a945cf56270a16819f215da5174f39287e62",
+   "expected_rebuilt": [
+    "body"
+   ],
+   "id": "010-depth",
+   "new": "distance = 4 mm;",
+   "old": "distance = 3 mm;"
+  },
+  {
+   "base": "090_fillet_1.mir",
+   "base_sha256": "dff5f48c04d6a4e488209d57ab6c68cfa7c9e019a990cbe50e5889bea8c22c15",
+   "block": "*",
+   "edited_sha256": "24f5265d8071bb79c58fbd031f8a67aef2099227c4c7385285337dca2100a2eb",
+   "expected_rebuilt": [],
+   "id": "090-rename-body",
+   "new": "part",
+   "old": "\\bbody\\b"
+  },
+  {
+   "base": "110_shell_1.mir",
+   "base_sha256": "7619ca196af77c4a418e62dfa5299309a17e3a809d01ba5b85b0e5bfd70220a8",
+   "block": "*",
+   "edited_sha256": "0708c41a1a9a614e9001806491255682c9637ae9a86ce6e45b3f7bd16a12d560",
+   "expected_rebuilt": [],
+   "id": "110-rename-block",
+   "new": "cube",
+   "old": "\\bblock\\b"
+  },
+  {
+   "base": "080_union_1.mir",
+   "base_sha256": "2c2c85ae9c33c740e59b1e5972db8f664d2f38e0852cf443133b4eb7729c9f5f",
+   "block": "*",
+   "edited_sha256": "95bb2a915724be4aedc391adba83f81f9ea4da6f4af3d45eea93e14b8ff5360d",
+   "expected_rebuilt": [],
+   "id": "080-rename-one",
+   "new": "first",
+   "old": "\\bone\\b"
+  },
+  {
+   "base": "120_pattern_linear_1.mir",
+   "base_sha256": "caf971508d055c31e0dd1cf0b6426dba6fba6c8c2f359cd74aabcb91edccf4d5",
+   "block": "*",
+   "edited_sha256": "a179595b2de724e917a96c82bdb579bff5a0e9b41785d404533bd648ebc318e2",
+   "expected_rebuilt": [],
+   "id": "120-rename-plate",
+   "new": "base",
+   "old": "\\bplate\\b"
+  }
+ ],
+ "frozen": "2026-12-20",
+ "plan": "MEL speed S2",
+ "protocol": {
+  "corpus": "every corpus program built twice in one warm worker with the cache; the second build reuses every kernel step and equals the cold build",
+  "edits": "one warm worker with the step cache; per edit: clear the cache, build the base, build the edited source; compare its rebuilt steps with the expected set and its STEP bytes, measurements, re-read and verdicts with a cold one-shot build of the edited source",
+  "poison": "for each tamper ['shape', 'signatures', 'env', 'cache_version', 'step_hash'] and each step ['base', 'hole2', 'with_boss', 'drilled4', 'body'] of design20: build, damage that entry, build again; the entry must be rejected and rebuilt and the result must equal the cold build",
+  "timing": "design20 and its d20-fillet-3 edit, 10 repeats each, median: incremental (cache holds the base) against a full build of the edited source in the same warm worker with an empty cache; the one-shot cold build is also reported"
+ },
+ "rule": "expected sets are written by hand from the program structure (kernel steps only)"
+}
