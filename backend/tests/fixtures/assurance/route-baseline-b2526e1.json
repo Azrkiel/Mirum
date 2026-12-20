@@ -1,0 +1,535 @@
+{
+  "prompt_count": 88,
+  "prompt_set_sha256": "099439ec797f979e4c97e37ba2079ebef9fb6ec1112b7c6bc6f26698e0c2f584",
+  "router_version": "capability_router_v1",
+  "routes": [
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "A_simple_plate",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "A_box_with_corner_holes",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "A_l_bracket",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "A_chamfered_cube",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "A_stepped_block",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "A_slotted_bracket",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "A_circular_flange_pattern",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "B_spur_gear",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "B_v_belt_pulley",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "B_keyed_shaft",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "B_bearing_housing",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "B_threaded_rod",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "B_hex_bolt_m10",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "B_eccentric_cam",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "C_tapered_handle",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "C_water_bottle_grip",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "C_teardrop_pendant",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "C_organic_drawer_pull",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "C_lofted_perfume_bottle",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "C_table_lamp_base",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "C_drop_pendant",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "C_round_to_square_transition",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "C_ergonomic_handgrip",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "C_three_lobe_doorknob",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "C_blended_chair_leg",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "C_curved_swan_neck",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "D_naca0012_segment",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "D_naca2412_with_ribs",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "D_tapered_fin",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "D_naca4412_segment",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "D_swept_winglet",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "D_dihedral_wing_panel",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "D_horizontal_stabilizer",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "E_l_bracket_sheet",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "E_enclosure_panel",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "E_pcb_tray",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "A_csv_cube_no_load",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "A_csv_simple_circle",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "A_csv_simple_square",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "A_csv_apartment_building",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "A_csv_dog_cupcake",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "A_csv_bus_driver_figurine",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "A_csv_smooth_sphere_3in",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "A_csv_bolt_threads_timeout",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "A_csv_mouse_shell_timeout",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "B_csv_iphone_case",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "B_csv_passenger_car_shell",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "C_csv_cat_20m",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "C_csv_cat_head_spline",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "C_csv_cat_leg_cut",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "C_csv_baseball_wires_item",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "C_csv_baseball_stitches",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "C_csv_spoon_funnel",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "C_csv_pacman",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "C_csv_gremlin_chair",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "D_csv_f14_jet",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "D_multipart_wing_assembly",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "D_aero_sweep_naca0012",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "D_fuselage_cross_section",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "D_swept_wing_35deg",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "D_delta_wing_naca0006",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "D_canard_surface",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "D_dihedral_wing",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "D_swept_stabilizer",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "D_swept_dihedral_combo",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "D_propeller_2blade",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "D_propeller_3blade",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "D_rotor_blade",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "D_wind_turbine_blade",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "F_nozzle_basic",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "F_nozzle_steep_angle",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "F_combustion_chamber",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "F_chamber_with_dome",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "F_nacelle_inlet",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "F_nozzle_with_chamber",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "F_afterburner_duct",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "F_nacelle_cowl_large",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "G_nose_cone_ogive",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "G_nose_cone_haack",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "G_fuselage_simple",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "G_fuselage_tapered",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "G_pod_body",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "D_wing_full_assembly",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "D_closure_trainer_wing",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "D_closure_ld_glider",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "D_closure_stall_stol",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "D_closure_unmeetable",
+      "reason": "No registered capability matched"
+    },
+    {
+      "assurance": "unverified_geometry",
+      "capability_id": null,
+      "id": "D_closure_negative_control",
+      "reason": "No registered capability matched"
+    }
+  ]
+}
