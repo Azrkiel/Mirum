@@ -145,6 +145,18 @@ def row_complete_events() -> dict:
                 pytest=rc.stdout.strip().splitlines()[-1:])
 
 
+def row_exhaustive() -> dict:
+    """Discrete-math row: every pass/not-pass assignment of every family, plus mutation detection."""
+    out = ROOT / 'docs' / 'evidence' / 'j0-exhaustive.json'
+    rc = subprocess.run([sys.executable, str(ROOT / 'scripts' / 'verify_assurance_exhaustive.py'), '--out', str(out)],
+                        cwd=ROOT, capture_output=True, text=True, env=dict(__import__('os').environ,
+                                                                           PYTHONPATH=str(BACKEND)))
+    data = json.loads(out.read_text(encoding='utf-8'))
+    return dict(row='exhaustive_ladder_proof', passed=rc.returncode == 0 and data['all_pass'],
+                total_assignments=data['total_assignments'], mutations=data['mutations']['mutants'],
+                evidence='docs/evidence/j0-exhaustive.json')
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument('--capture-baseline', type=Path)
@@ -155,7 +167,7 @@ def main() -> int:
         return 0
     head = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=ROOT, check=True, capture_output=True,
                           text=True).stdout.strip()
-    rows = [row_routing(), row_complete_events(), row_fault_injection(), row_golden()]
+    rows = [row_routing(), row_complete_events(), row_fault_injection(), row_golden(), row_exhaustive()]
     from engineering import assurance
     evidence = dict(gate='J0', ladder_version=assurance.LADDER_VERSION, base_commit=BASE_COMMIT,
                     code_commit=head, python=sys.version.split()[0],
