@@ -1,0 +1,27 @@
+{
+  "density_kg_m3": 2700.0,
+  "dimensions": [
+    {
+      "kind": "height",
+      "name": "height_mm",
+      "value_mm": 21.7
+    },
+    {
+      "kind": "length",
+      "name": "length_mm",
+      "value_mm": 66.5
+    },
+    {
+      "kind": "width",
+      "name": "width_mm",
+      "value_mm": 60.5
+    }
+  ],
+  "holes": [],
+  "mass_limit_kg": null,
+  "material_class": "aluminum",
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "1e318123c498633fda9b3d8e5029361911c3f509406961f2839cdc5ff56d15ef",
+  "unmeasurable": []
+}

@@ -1,0 +1,29 @@
+{
+  "density_kg_m3": 7850.0,
+  "dimensions": [
+    {
+      "kind": "diameter",
+      "name": "outer_diameter_mm",
+      "value_mm": 115.4
+    },
+    {
+      "kind": "thickness",
+      "name": "thickness_mm",
+      "value_mm": 8.9
+    }
+  ],
+  "holes": [
+    {
+      "count": 6,
+      "diameter_mm": 5.0,
+      "origin": "prompt",
+      "text": "six 5 mm bolt holes"
+    }
+  ],
+  "mass_limit_kg": null,
+  "material_class": "steel",
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "c8b7c9c74e03bd1c9dfea358351526884891d41547318f2a9b3ae103e8426c7f",
+  "unmeasurable": []
+}

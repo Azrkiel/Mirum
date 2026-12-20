@@ -1,0 +1,34 @@
+{
+  "density_kg_m3": 7850.0,
+  "dimensions": [
+    {
+      "kind": "height",
+      "name": "height_mm",
+      "value_mm": 46.0
+    },
+    {
+      "kind": "length",
+      "name": "length_mm",
+      "value_mm": 80.6
+    },
+    {
+      "kind": "width",
+      "name": "width_mm",
+      "value_mm": 58.1
+    }
+  ],
+  "holes": [
+    {
+      "count": 2,
+      "diameter_mm": 5.0,
+      "origin": "prompt",
+      "text": "two 5 mm mounting holes"
+    }
+  ],
+  "mass_limit_kg": 1.7755,
+  "material_class": "steel",
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "595fbfb2761afe8b6ebf39bfc887215d7e2ac2f54ba911e7cde0dd8956468bd4",
+  "unmeasurable": []
+}

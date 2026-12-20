@@ -1,0 +1,6 @@
+{
+  "cls": "wrong_length",
+  "error": "T built as 9.7 mm instead of the stated 12 mm",
+  "id": "wrong_length_01_plate",
+  "part": "plate"
+}
