@@ -1,0 +1,26 @@
+language mirum "0.2";
+design fixture {
+  sketch s {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [["start", 0 mm, 0 mm], ["line", "du", 40 mm, "horizontal"], ["line", "vertical", "dv", 20 mm], ["line", "horizontal", "u", 0 mm], ["close"]];
+  }
+  extrude one {
+    profile = s;
+    distance = 10 mm;
+  }
+  sketch t {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [["start", 0 mm, 0 mm], ["line", "du", 10 mm, "horizontal"], ["line", "vertical", "dv", 10 mm], ["line", "horizontal", "u", 0 mm], ["close"]];
+  }
+  extrude two {
+    profile = t;
+    distance = 20 mm;
+  }
+  boolean b {
+    operation = "union";
+    target = three;
+    tool = two;
+  }
+}

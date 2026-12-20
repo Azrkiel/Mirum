@@ -503,3 +503,138 @@ def parse_measure_stdout(stdout: Any, *, want_mesh: bool) -> MeasureOutcome:
     except (ValidationError, ValueError):
         return MeasureOutcome(table, empty, None, 'glb_invalid')
     return MeasureOutcome(table, mesh)
+
+
+# ---------------------------------------------------------------- MEL 0.2 construction designs (J2)
+# LANGUAGE-0.2.md section 10: an adapter answers supports() for the whole program before running anything;
+# an unsupported step is MEL-X001 naming the step and the backend, and there is no fallback.
+
+CONSTRUCT_ADAPTER_VERSION = 'occt-construct-0.2.0'
+_CONSTRUCT_WORKER = Path(__file__).with_name('_occt_construct_worker.py')
+_CONSTRUCT_KINDS = ('sketch', 'extrude', 'revolve', 'boolean', 'fillet', 'chamfer', 'shell', 'pattern', 'sweep',
+                    'loft')
+# backend -> construction step kinds it can execute. Only OCCT executes construction steps in 0.2.
+CONSTRUCT_BACKENDS: Mapping[str, frozenset] = {
+    'occt': frozenset(_CONSTRUCT_KINDS), 'mirum-native': frozenset(), 'picogk': frozenset(),
+}
+_CONSTRUCT_TIMEOUT_S = 60
+
+
+@dataclass(frozen=True)
+class ConstructDiagnostic:
+    code: str
+    category: str
+    message: str
+    hint: str
+    step: str | None
+    backend: str
+    span: SourceSpan | None
+
+
+@dataclass(frozen=True)
+class ConstructSupport:
+    backend: str
+    supported: bool
+    diagnostics: tuple = ()
+
+
+@dataclass(frozen=True)
+class ConstructBuild:
+    ok: bool
+    diagnostics: tuple = ()
+    measured: Mapping | None = None
+    reread: Mapping | None = None
+    step_sha256: str | None = None
+    step_path: Path | None = None
+    predicates: tuple = ()
+
+
+def _construct_diagnostic(code: str, message: str, step: str | None, backend: str, span) -> ConstructDiagnostic:
+    from engineering.language.diagnostics import EXECUTION, HINTS
+    return ConstructDiagnostic(code=code, category='execution', message=message or EXECUTION[code],
+                               hint=HINTS.get(code, ''), step=step, backend=backend, span=span)
+
+
+def construct_supports(ir, backend: str) -> ConstructSupport:
+    """Pure support check of a ProgramIR v0.2 for ``backend``: every step's operation must be executable in
+    registry v0_8 and its kind supported by the backend. The first unsupported step is reported."""
+    from ..errors import ProgramError
+    from ..registry import CONSTRUCT_REGISTRY
+    kinds = CONSTRUCT_BACKENDS.get(backend, frozenset())
+    for step in ir.construction.steps:
+        kind = step.operation.split('.', 1)[1]
+        try:
+            CONSTRUCT_REGISTRY.require_executable(step.operation, step.operation_version)
+        except ProgramError as exc:
+            return ConstructSupport(backend, False, (_construct_diagnostic(
+                'MEL-X001', f'step {step.id!r}: {exc.message}', step.id, backend, step.span),))
+        if kind not in kinds:
+            return ConstructSupport(backend, False, (_construct_diagnostic(
+                'MEL-X001', f'step {step.id!r} ({kind}) is not supported by backend {backend!r}', step.id, backend,
+                step.span),))
+    return ConstructSupport(backend, True)
+
+
+class OcctConstructAdapter:
+    """Builds MEL 0.2 construction programs with OCP in an owned subprocess (``_occt_construct_worker.py``):
+    build, STEP export, independent STEP re-read, measurements and the measured requirement predicates.
+    Never decides acceptance; never falls back to another backend."""
+
+    backend = 'occt'
+
+    def __init__(self, *, python: str | None = None, timeout_s: int = _CONSTRUCT_TIMEOUT_S):
+        self._python = python or sys.executable
+        self._timeout = timeout_s
+
+    def supports(self, ir) -> ConstructSupport:
+        return construct_supports(ir, self.backend)
+
+    async def build(self, ir, out_dir: Path) -> ConstructBuild:
+        support = self.supports(ir)
+        if not support.supported:
+            return ConstructBuild(ok=False, diagnostics=support.diagnostics)
+        from process_runner import ProcessRunner
+        from ..ir_v0_2 import canonical_json_v2
+        out_dir = Path(out_dir)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        request = json.dumps({'ir': json.loads(canonical_json_v2(ir)), 'out_dir': str(out_dir)}).encode('utf-8')
+        env = {key: os.environ[key] for key in ('PATH', 'HOME', 'LANG', 'SYSTEMROOT', 'WINDIR', 'USERPROFILE',
+               'TEMP', 'TMP') if key in os.environ}
+        env.update(OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1', PYTHONDONTWRITEBYTECODE='1')
+        runner = ProcessRunner(timeout=self._timeout, output_limit=_WORKER_OUTPUT_LIMIT, memory_mb=_WORKER_MEMORY_MB)
+        try:
+            outcome = await runner.run([self._python, str(_CONSTRUCT_WORKER)], input=request, cwd=str(out_dir),
+                                       env=env)
+        finally:
+            await runner.close()
+        unavailable = ConstructBuild(ok=False, diagnostics=(_construct_diagnostic(
+            'MEL-X005', 'the OCCT construct worker did not return a result', None, self.backend, None),))
+        if not isinstance(outcome, Mapping) or outcome.get('code') or outcome.get('returncode') != 0:
+            return unavailable
+        lines = [line for line in str(outcome.get('stdout', '')).splitlines() if line.startswith('{')]
+        try:
+            report = json.loads(lines[-1], parse_constant=_reject_constant)
+        except (IndexError, ValueError):
+            return unavailable
+        if not report.get('ok'):
+            error = report.get('error') or {}
+            step = error.get('step')
+            span = next((s.span for s in ir.construction.steps if s.id == step), ir.span)
+            code = error.get('code') if error.get('code') in ('MEL-X001', 'MEL-X002', 'MEL-X003', 'MEL-X004') \
+                else 'MEL-X002'
+            return ConstructBuild(ok=False, diagnostics=(_construct_diagnostic(
+                code, f'step {step!r}: {error.get("message", "")}'[:300], step, self.backend, span),))
+        measured, reread = report['measured'], report['reread']
+        diagnostics = ()
+        if measured.get('solids') != 1 or not measured.get('valid') or reread.get('solids') != 1 \
+                or not reread.get('valid'):
+            out = ir.construction.steps[-1]
+            diagnostics = (_construct_diagnostic('MEL-X004', f'output {out.id!r}: built {measured.get("solids")} '
+                                                 f'solid(s), re-read {reread.get("solids")}', out.id, self.backend,
+                                                 out.span),)
+        return ConstructBuild(ok=not diagnostics, diagnostics=diagnostics, measured=measured, reread=reread,
+                              step_sha256=report['step_sha256'], step_path=out_dir / 'model.step',
+                              predicates=tuple(report['predicates']))
+
+    def build_sync(self, ir, out_dir: Path) -> ConstructBuild:
+        return asyncio.run(self.build(ir, out_dir))

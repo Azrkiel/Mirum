@@ -1,0 +1,38 @@
+language mirum "0.2";
+design intersect_4 {
+  sketch s1 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 0 mm, 0 mm],
+      ["line", "du", 40 mm, "horizontal"],
+      ["line", "vertical", "dv", 40 mm],
+      ["line", "horizontal", "u", 0 mm],
+      ["close"]
+    ];
+  }
+  extrude one {
+    profile = s1;
+    distance = 2 mm;
+  }
+  sketch s2 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 10 mm, 10 mm],
+      ["line", "u", 30 mm, "v", 10 mm],
+      ["line", "u", 30 mm, "v", 30 mm],
+      ["line", "u", 10 mm, "v", 30 mm],
+      ["close"]
+    ];
+  }
+  extrude two {
+    profile = s2;
+    distance = 2 mm;
+  }
+  boolean body {
+    operation = "intersect";
+    target = one;
+    tool = two;
+  }
+}

@@ -1,0 +1,3002 @@
+{
+ "built": 154,
+ "corpus_manifest_sha256": "c661d5eb9e6cc0442010beb678d0cfa4a20fa10ad26f460b637c25ffeb2daff4",
+ "elapsed_s": 54.3,
+ "failures": [],
+ "freecad_reread_one_valid_solid": 154,
+ "gate": "G2+G3",
+ "max_bbox_error_mm": 1.0000000116860974e-07,
+ "max_centroid_error_mm": 5.878142417259369e-11,
+ "max_reread_centroid_error_mm": 5.906564126689773e-11,
+ "max_reread_volume_rel_error": 8.967298276313992e-13,
+ "max_volume_rel_error": 1.0643424816400787e-15,
+ "occt_reread_one_valid_solid": 154,
+ "programs": 154,
+ "rows": [
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 0.0,
+   "file": "001_box_1.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 0.0,
+   "reread_volume_rel_error": 3.410605131648481e-16,
+   "step_sha256": "c7b917d68f50206c2b6b4a34861ca965b15db815c1cdec2a210fdbdbc129cf81",
+   "volume": 8000.000000000003,
+   "volume_rel_error": 3.410605131648481e-16
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 1.7763568394002505e-15,
+   "file": "002_box_2.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.7763568394002505e-15,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "3173a0538ee7eb392b9ff20300dd4c48e0042ce35535dd911a2719c966180674",
+   "volume": 271.875,
+   "volume_rel_error": 0.0
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 0.0,
+   "file": "003_box_3.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 0.0,
+   "reread_volume_rel_error": 3.410605131648481e-16,
+   "step_sha256": "c7b917d68f50206c2b6b4a34861ca965b15db815c1cdec2a210fdbdbc129cf81",
+   "volume": 8000.000000000003,
+   "volume_rel_error": 3.410605131648481e-16
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 1.7763568394002505e-15,
+   "file": "004_box_4.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.7763568394002505e-15,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "4168937a82aefe04810daa67533f5d85c68af7654a717baed350435c9667696e",
+   "volume": 271.875,
+   "volume_rel_error": 0.0
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 0.0,
+   "file": "005_box_5.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 0.0,
+   "reread_volume_rel_error": 3.410605131648481e-16,
+   "step_sha256": "008d12e31d3af142a0cc70d71a7c8562267174b7e3b37ee7646450f1efe27bdc",
+   "volume": 8000.000000000003,
+   "volume_rel_error": 3.410605131648481e-16
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 1.7763568394002505e-15,
+   "file": "006_box_6.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.7763568394002505e-15,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "4168937a82aefe04810daa67533f5d85c68af7654a717baed350435c9667696e",
+   "volume": 271.875,
+   "volume_rel_error": 0.0
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 0.0,
+   "file": "007_box_7.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 0.0,
+   "reread_volume_rel_error": 3.410605131648481e-16,
+   "step_sha256": "25d28988ae6aa6fab6f0dde59aba2aa6108816ed937ded04f33fa51f70693f64",
+   "volume": 8000.000000000003,
+   "volume_rel_error": 3.410605131648481e-16
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 1.7763568394002505e-15,
+   "file": "008_box_8.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.7763568394002505e-15,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "b92549e504c911f00afc75f81c834735a4456663074fb134d09988ddb53dad68",
+   "volume": 271.875,
+   "volume_rel_error": 0.0
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 0.0,
+   "file": "009_box_9.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 0.0,
+   "reread_volume_rel_error": 3.410605131648481e-16,
+   "step_sha256": "25d28988ae6aa6fab6f0dde59aba2aa6108816ed937ded04f33fa51f70693f64",
+   "volume": 8000.000000000003,
+   "volume_rel_error": 3.410605131648481e-16
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 1.7763568394002505e-15,
+   "file": "010_box_10.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.7763568394002505e-15,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "27cb5347dbe35059f777891c87d8831f3ebd511e4638e87318ffd2fe6d74e078",
+   "volume": 271.875,
+   "volume_rel_error": 0.0
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 0.0,
+   "file": "011_box_11.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 0.0,
+   "reread_volume_rel_error": 3.410605131648481e-16,
+   "step_sha256": "cd7f27f92aa4ad1f0ddf4198ba67a6a03a73cdd378d1b7490f8a987ecf10f623",
+   "volume": 8000.000000000003,
+   "volume_rel_error": 3.410605131648481e-16
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 1.7763568394002505e-15,
+   "file": "012_box_12.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.7763568394002505e-15,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "27cb5347dbe35059f777891c87d8831f3ebd511e4638e87318ffd2fe6d74e078",
+   "volume": 271.875,
+   "volume_rel_error": 0.0
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 0.0,
+   "file": "013_box_13.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 0.0,
+   "reread_volume_rel_error": 3.410605131648481e-16,
+   "step_sha256": "a6d217861e94eb2fd598dc801d46d5332224e6be7ebcfb24538cf58f9912c7ec",
+   "volume": 8000.000000000003,
+   "volume_rel_error": 3.410605131648481e-16
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 1.7763568394002505e-15,
+   "file": "014_box_14.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.7763568394002505e-15,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "6c1afb0cf5f5d73f43a12a6ab6a93dcff94db0bcd088db56a1a31960e0739ebc",
+   "volume": 271.875,
+   "volume_rel_error": 0.0
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 0.0,
+   "file": "015_box_15.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 0.0,
+   "reread_volume_rel_error": 3.410605131648481e-16,
+   "step_sha256": "a6d217861e94eb2fd598dc801d46d5332224e6be7ebcfb24538cf58f9912c7ec",
+   "volume": 8000.000000000003,
+   "volume_rel_error": 3.410605131648481e-16
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 1.7763568394002505e-15,
+   "file": "016_box_16.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.7763568394002505e-15,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "5ac0946d34d08d0987fee99b83f1662d0d970f66b58b3bd3cbd5dc5b9d83f9d1",
+   "volume": 271.875,
+   "volume_rel_error": 0.0
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 0.0,
+   "file": "017_box_17.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 0.0,
+   "reread_volume_rel_error": 3.410605131648481e-16,
+   "step_sha256": "1d6d99ea63e179e5b1f6e787c8263a34660f9aad4d7db135d41793560abfc460",
+   "volume": 8000.000000000003,
+   "volume_rel_error": 3.410605131648481e-16
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 1.7763568394002505e-15,
+   "file": "018_box_18.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.7763568394002505e-15,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "5ac0946d34d08d0987fee99b83f1662d0d970f66b58b3bd3cbd5dc5b9d83f9d1",
+   "volume": 271.875,
+   "volume_rel_error": 0.0
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 0.0,
+   "file": "019_box_19.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 0.0,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "c08d08e6186543747d48c7777bf79e74a58b6b3a45df467f47c9b7b43b1e3cb1",
+   "volume": 3000.0,
+   "volume_rel_error": 0.0
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 0.0,
+   "file": "020_box_20.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 0.0,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "c1a7598cd12fec286b7a5b2553c07c40c19bd94b673dbd3d0b9becf3af0bb936",
+   "volume": 90000.0,
+   "volume_rel_error": 0.0
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 0.0,
+   "file": "021_box_21.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 0.0,
+   "reread_volume_rel_error": 2.220446049250313e-16,
+   "step_sha256": "e939bba052b03c2317ecdb51eb37f9a190b04e5b18c2cbefdd9618d5821cc4a3",
+   "volume": 512.0000000000001,
+   "volume_rel_error": 2.220446049250313e-16
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 4.263256414560601e-14,
+   "file": "022_box_22.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 4.263256414560601e-14,
+   "reread_volume_rel_error": 3.637978807091713e-16,
+   "step_sha256": "51429ff84e2968898b20f539bb00eb9e7a54af90fdbdc2e1dac6482f6b987f41",
+   "volume": 5000.000000000002,
+   "volume_rel_error": 3.637978807091713e-16
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 0.0,
+   "file": "023_box_23.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 0.0,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "d21ec57f4b2c4d9b7b12a3690c53abbf53a25ad3284bdac06462959d039f069b",
+   "volume": 23100.0,
+   "volume_rel_error": 0.0
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 0.0,
+   "file": "024_box_24.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 0.0,
+   "reread_volume_rel_error": 3.552713678800501e-16,
+   "step_sha256": "99d79057df0438a7436e412bc3b2971e6c1820c9224c8978a3f275ba9a186747",
+   "volume": 2560.000000000001,
+   "volume_rel_error": 3.552713678800501e-16
+  },
+  {
+   "centroid_error_mm": 7.961281762667791e-16,
+   "file": "025_cylinder_1.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 7.961281762667791e-16,
+   "reread_volume_rel_error": 2.895011550061014e-16,
+   "step_sha256": "c214aafa63c3b45ec8b8f5e5563c88d407bc7f5a97cf3bd12236b8962ee69950",
+   "volume": 1570.7963267948962,
+   "volume_rel_error": 2.895011550061014e-16
+  },
+  {
+   "centroid_error_mm": 8.881784197001252e-15,
+   "file": "026_cylinder_2.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 8.881784197001252e-15,
+   "reread_volume_rel_error": 3.474013860073217e-16,
+   "step_sha256": "8ba6d4cd31ffdaa6de9d36fcdbae7cc94bbd75896c32a390faeb9bf842566e5e",
+   "volume": 1963.49540849362,
+   "volume_rel_error": 3.474013860073217e-16
+  },
+  {
+   "centroid_error_mm": 1.7763568394002505e-15,
+   "file": "027_cylinder_3.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.7763568394002505e-15,
+   "reread_volume_rel_error": 2.680566250056495e-16,
+   "step_sha256": "698b09ac24ecba4d6f0bcf9345d65c9b584dd4bad773aa46794e3e3996b6f50c",
+   "volume": 848.2300164692443,
+   "volume_rel_error": 2.680566250056495e-16
+  },
+  {
+   "centroid_error_mm": 1.7763568394002505e-15,
+   "file": "028_cylinder_4.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.7763568394002505e-15,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "c6b02ac4f27369195452c27557782e4db7127aa211d054b655ce14e7f1e65072",
+   "volume": 1077.566280181299,
+   "volume_rel_error": 0.0
+  },
+  {
+   "centroid_error_mm": 1.809382218788134e-15,
+   "file": "029_cylinder_5.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 2.216493218015464e-15,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "074b6b922551a1a2c6e09d1de708685c35ac66dc9f3803b0493c44af125b9435",
+   "volume": 1256.6370614359173,
+   "volume_rel_error": 0.0
+  },
+  {
+   "centroid_error_mm": 7.105427357601002e-15,
+   "file": "030_cylinder_6.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 7.105427357601002e-15,
+   "reread_volume_rel_error": 1.608339750033897e-16,
+   "step_sha256": "c9b36ecda7899ef2578bcdc136556cf6298a230a5e95ab41090f53e47ebad304",
+   "volume": 353.42917352885166,
+   "volume_rel_error": 1.608339750033897e-16
+  },
+  {
+   "centroid_error_mm": 8.881784197001252e-16,
+   "file": "031_cylinder_7.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 8.881784197001252e-16,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "2580257be11114cbf3766faf86f29951d4813ca87f53620109ca87abd8ffe053",
+   "volume": 2290.221044466959,
+   "volume_rel_error": 0.0
+  },
+  {
+   "centroid_error_mm": 3.3296620444916625e-15,
+   "file": "032_cylinder_8.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 4.180354143683145e-15,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "cd574514de8ae1ec1be06d29b00fbbb534f4fbadbb290e55f755030bd8b6c5f7",
+   "volume": 8552.985999398212,
+   "volume_rel_error": 0.0
+  },
+  {
+   "centroid_error_mm": 1.7763568394002505e-15,
+   "file": "033_cylinder_9.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.7763568394002505e-15,
+   "reread_volume_rel_error": 1.4135798584282297e-16,
+   "step_sha256": "fea80b5ac936de7e800cfe429ccfc1e46c3532becfe95eed41d9bfea4097a824",
+   "volume": 804.2477193189869,
+   "volume_rel_error": 1.4135798584282297e-16
+  },
+  {
+   "centroid_error_mm": 4.477617864094371e-15,
+   "file": "034_cylinder_10.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 4.477617864094371e-15,
+   "reread_volume_rel_error": 4.632018480097623e-16,
+   "step_sha256": "4da196c46a49a4ba1acb743f09fdf6b81aa503ad7511eedef3e6ccb28b0451cf",
+   "volume": 1472.6215563702149,
+   "volume_rel_error": 4.632018480097623e-16
+  },
+  {
+   "centroid_error_mm": 0.0,
+   "file": "035_triangle_1.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 2.2595258997171186e-12,
+   "reread_volume_rel_error": 4.259466853303214e-13,
+   "step_sha256": "72629691743ae2b8ff27dabc366ea4947d79b5e84091a1bccecee108240d463b",
+   "volume": 1500.0000000000002,
+   "volume_rel_error": 1.5158245029548803e-16
+  },
+  {
+   "centroid_error_mm": 8.881784197001252e-16,
+   "file": "036_triangle_2.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 3.943512183468556e-13,
+   "reread_volume_rel_error": 2.5579538487363607e-14,
+   "step_sha256": "7e466cfbaa59b4272b6bd9c0a6bb2db3386e567a85120593a378823688795ad3",
+   "volume": 480.0,
+   "volume_rel_error": 0.0
+  },
+  {
+   "centroid_error_mm": 1.7763568394002505e-15,
+   "file": "037_triangle_3.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.7763568394002505e-15,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "81d57df6bfea0dbb4aa2a4f87d155fe26d5bd1202b8a3a2e2292869a283d1762",
+   "volume": 450.0,
+   "volume_rel_error": 0.0
+  },
+  {
+   "centroid_error_mm": 1.7763568394002505e-15,
+   "file": "038_triangle_4.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 4.368061468085216e-12,
+   "reread_volume_rel_error": 2.808409397292769e-13,
+   "step_sha256": "c2bfd7014db120dfa62f1014f367e8828e681228742db4d5ed68e4ce795092e4",
+   "volume": 3300.0,
+   "volume_rel_error": 0.0
+  },
+  {
+   "centroid_error_mm": 0.0,
+   "file": "039_triangle_5.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 7.975842208907125e-13,
+   "reread_volume_rel_error": 1.6421432115344536e-14,
+   "step_sha256": "e0f53d581223db950d4ec72e3326e8b28c3eff67329d3edbc2403f93196203dd",
+   "volume": 1620.0,
+   "volume_rel_error": 0.0
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 1.7763568394002505e-15,
+   "file": "040_lshape_1.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.7763568394002505e-15,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "fb1bbff5b5a23be5f879063496ef31e5520077c8616b7ac5cbc96aed2838b2c7",
+   "volume": 2480.0,
+   "volume_rel_error": 0.0
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 2.6645352591003757e-15,
+   "file": "041_lshape_2.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 2.6645352591003757e-15,
+   "reread_volume_rel_error": 1.5789838572446671e-16,
+   "step_sha256": "6c223e17d7d4c93c9013409f4c37750110d05a2963696e8a4c40d1a217005183",
+   "volume": 1440.0000000000002,
+   "volume_rel_error": 1.5789838572446671e-16
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 3.552713678800501e-15,
+   "file": "042_lshape_3.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 3.552713678800501e-15,
+   "reread_volume_rel_error": 2.1654635756498291e-16,
+   "step_sha256": "0bcda9f42e8f761fc84dd16298d89ca06cf85c8e1c09383aefe2f1dc6b2d0872",
+   "volume": 1049.9999999999998,
+   "volume_rel_error": 2.1654635756498291e-16
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 3.552713678800501e-15,
+   "file": "043_lshape_4.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 3.552713678800501e-15,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "a68360a67968800b0be0a7cd10a8b32023cfdbff7ee62cbcf26ffb37bc8d1ede",
+   "volume": 4550.0,
+   "volume_rel_error": 0.0
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 1.7763568394002505e-15,
+   "file": "044_lshape_5.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.7763568394002505e-15,
+   "reread_volume_rel_error": 1.5789838572446671e-16,
+   "step_sha256": "ec1c428331e084c6d1b8143f97dbd1b1a5976a06bd455e3b1abd79ca53e8871a",
+   "volume": 720.0000000000001,
+   "volume_rel_error": 1.5789838572446671e-16
+  },
+  {
+   "centroid_error_mm": 2.220446049250313e-16,
+   "file": "045_slot_1.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.7763568394002505e-15,
+   "reread_volume_rel_error": 1.2924842278658978e-14,
+   "step_sha256": "58b0627c5668bd9309d01f0fe24846a90656cfd050cc9be89a9d94f853291da3",
+   "volume": 835.6194490192349,
+   "volume_rel_error": 5.442038854172202e-16
+  },
+  {
+   "centroid_error_mm": 3.552713678800501e-15,
+   "file": "046_slot_2.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 5.651229350928178e-17,
+   "reread_volume_rel_error": 3.4229109680682126e-15,
+   "step_sha256": "c79850a42588569f8cb530f90b7d1e907516f400722c3425b9d304373a6ec817",
+   "volume": 2125.6637061435936,
+   "volume_rel_error": 8.557277420170532e-16
+  },
+  {
+   "centroid_error_mm": 2.487511186782202e-16,
+   "file": "047_slot_3.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 3.523974181274691e-16,
+   "reread_volume_rel_error": 2.7196788975485416e-14,
+   "step_sha256": "fcd97658b9d30612f918f1e8222887afeaa4d71be7d80b6a4ad26ddb9632dbe0",
+   "volume": 2056.637061435918,
+   "volume_rel_error": 2.2111210549175136e-16
+  },
+  {
+   "centroid_error_mm": 4.440892098500626e-16,
+   "file": "048_slot_4.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 8.881784197001252e-16,
+   "reread_volume_rel_error": 1.281902485649452e-14,
+   "step_sha256": "910af8a47fe17648ca0f6dd7da4d6f528386a072b43b4cb0ba673a2d196fbd3a",
+   "volume": 3760.2875205865566,
+   "volume_rel_error": 4.83736787037529e-16
+  },
+  {
+   "centroid_error_mm": 8.881784197001252e-16,
+   "file": "049_slot_5.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 3.69753547158123e-17,
+   "reread_volume_rel_error": 7.795274782510724e-15,
+   "step_sha256": "145a4aa2c6f63e6a95b20e80ff957381a37a9260a60de985ee90b963c9a76016",
+   "volume": 19.141592653589804,
+   "volume_rel_error": 5.568053416079089e-16
+  },
+  {
+   "centroid_error_mm": 3.552713678800501e-15,
+   "file": "050_revolve_rect_1.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.5922563525335582e-15,
+   "reread_volume_rel_error": 2.895011550061014e-16,
+   "step_sha256": "e2bb5acdbd4109a50e46210cec6f4680df3fd9fa50eb9564fee1c2ec9cc6d387",
+   "volume": 6283.185307179587,
+   "volume_rel_error": 0.0
+  },
+  {
+   "centroid_error_mm": 5.329070518200751e-15,
+   "file": "051_revolve_rect_2.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.571146893314363e-15,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "216c4cb20397c4e487dabf1120b35dcfc1544383ed3fbfcc55b05c32a821a832",
+   "volume": 4712.3889803846905,
+   "volume_rel_error": 1.9300077000406763e-16
+  },
+  {
+   "centroid_error_mm": 6.740835717053825e-15,
+   "file": "052_revolve_rect_3.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 5.233017201397048e-15,
+   "reread_volume_rel_error": 1.0643424816400787e-15,
+   "step_sha256": "85f977c4b6064e64a94b4dc801b3f4896bf5cde32332aae75c1108867bc9d10d",
+   "volume": 160.22122533307964,
+   "volume_rel_error": 1.0643424816400787e-15
+  },
+  {
+   "centroid_error_mm": 3.552713678800501e-15,
+   "file": "053_revolve_rect_4.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 7.350615263826795e-16,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "df936dcd1433a4e5c85db3e84ef006fa94b521a6702890ce535bf539d96afc06",
+   "volume": 2010.6192982974676,
+   "volume_rel_error": 0.0
+  },
+  {
+   "centroid_error_mm": 8.881784197001252e-16,
+   "file": "054_revolve_rect_5.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 8.881784197001252e-16,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "39469ecac2d64ca06113d74f2a8c0e08faa9c7eb406d9ccaa00219abdf0ae9fe",
+   "volume": 2638.9378290154264,
+   "volume_rel_error": 0.0
+  },
+  {
+   "centroid_error_mm": 6.217248937900877e-15,
+   "file": "055_revolve_rect_6.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 3.806413648058408e-13,
+   "reread_volume_rel_error": 4.4197176330931486e-14,
+   "step_sha256": "0d691c978485febf0caa5ec997780c95c81f8a64e08b1e2a79e63acd00a9a16f",
+   "volume": 2356.194490192346,
+   "volume_rel_error": 5.790023100122029e-16
+  },
+  {
+   "centroid_error_mm": 4.742872761198669e-13,
+   "file": "056_revolve_rect_7.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 5.74651437545981e-13,
+   "reread_volume_rel_error": 2.8950115500610143e-14,
+   "step_sha256": "eed37f3816f568b8e69783540f2f726af3cf750f364b369ef0a3edf6a22d9958",
+   "volume": 785.3981633974482,
+   "volume_rel_error": 1.447505775030507e-16
+  },
+  {
+   "centroid_error_mm": 1.0599854327608682e-11,
+   "file": "057_revolve_rect_8.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.0806577854793886e-11,
+   "reread_volume_rel_error": 3.3283697604868144e-14,
+   "step_sha256": "1574a4aa844441271263949b00de87b9f2eae3da000bc4e0bf44b64faad540f4",
+   "volume": 254.4690049407734,
+   "volume_rel_error": 6.701415625141238e-16
+  },
+  {
+   "centroid_error_mm": 4.65303370065959e-16,
+   "file": "058_revolve_rect_9.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 3.1216555206956743e-16,
+   "reread_volume_rel_error": 1.884773144570973e-16,
+   "step_sha256": "5efb90369f1afb2bdf4d8e10fa006a46689f700e0c3eb20161d56e6f669d21ec",
+   "volume": 9.424777960769378,
+   "volume_rel_error": 1.884773144570973e-16
+  },
+  {
+   "centroid_error_mm": 5.878142417259369e-11,
+   "file": "059_revolve_rect_10.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 5.906564126689773e-11,
+   "reread_volume_rel_error": 8.420347879891751e-14,
+   "step_sha256": "dbc8ca19bda922d495a57e64937a046ae9955e11409124912ff937b041089ce1",
+   "volume": 2748.893571891068,
+   "volume_rel_error": 3.3085846286411595e-16
+  },
+  {
+   "centroid_error_mm": 4.97920235016605e-17,
+   "file": "060_cone_1.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 2.4229507289419416e-12,
+   "reread_volume_rel_error": 4.848420593464684e-13,
+   "step_sha256": "896f617f72b741cb931459a167cb2d18e25abbd41067ffe91118caac484dcd4f",
+   "volume": 2094.395102393196,
+   "volume_rel_error": 2.1712586625457608e-16
+  },
+  {
+   "centroid_error_mm": 3.7997026594550806e-16,
+   "file": "061_cone_2.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.1213252548714081e-12,
+   "reread_volume_rel_error": 8.967298276313992e-13,
+   "step_sha256": "71f59a1c85b00b29d7cb31c6d26bc86452ed425c0ccf585d2a60b9469070abd8",
+   "volume": 130.89969389957474,
+   "volume_rel_error": 2.1712586625457608e-16
+  },
+  {
+   "centroid_error_mm": 1.1580046200244052e-15,
+   "file": "062_cone_3.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.0980105713542798e-13,
+   "reread_volume_rel_error": 1.4602438258507756e-13,
+   "step_sha256": "3020c6e4f4a23dbe39a5143ea22ead828283566f27f473de2510fa8b3332bab1",
+   "volume": 490.8738521234054,
+   "volume_rel_error": 4.632018480097623e-16
+  },
+  {
+   "centroid_error_mm": 1.7763568394002505e-15,
+   "file": "063_cone_4.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 4.289901767151605e-13,
+   "reread_volume_rel_error": 5.688245350315197e-14,
+   "step_sha256": "b5953bc7eaf8360d0e92f17917a9906f691e04f1b37c44e4cf1b7363d176b979",
+   "volume": 125.66370614359175,
+   "volume_rel_error": 3.3925916602277514e-16
+  },
+  {
+   "centroid_error_mm": 1.3322676295501878e-15,
+   "file": "064_cone_5.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.695532603207539e-12,
+   "reread_volume_rel_error": 4.847350789633867e-13,
+   "step_sha256": "e09483d9523a240afa6f379d9f52a18577747dcc6f2997cde1f414970bf5968b",
+   "volume": 718.3775201208663,
+   "volume_rel_error": 4.747650136761868e-16
+  },
+  {
+   "centroid_error_mm": 7.105427357601002e-15,
+   "file": "065_torus_1.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 3.3654509269459287e-15,
+   "reread_volume_rel_error": 1.8430215940013615e-16,
+   "step_sha256": "f680990ffd68728e692f959016501d3d86d144214862b7852927bad6ff13b5ac",
+   "volume": 9869.60440108936,
+   "volume_rel_error": 0.0
+  },
+  {
+   "centroid_error_mm": 1.7763568394002505e-15,
+   "file": "066_torus_2.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 7.105427357601002e-15,
+   "reread_volume_rel_error": 2.879721240627128e-16,
+   "step_sha256": "a517f5a0891dcf03564c3db274c66a458fd3462a7b2ef0d2cec40092875eb982",
+   "volume": 789.5683520871489,
+   "volume_rel_error": 2.879721240627128e-16
+  },
+  {
+   "centroid_error_mm": 4.973799150320701e-14,
+   "file": "067_torus_3.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 4.263256414560601e-14,
+   "reread_volume_rel_error": 4.423251825603268e-16,
+   "step_sha256": "eac61f8202fec9663bbb208fa0ef20c8ba8caa8dc4a032bf023d45189cc1b34a",
+   "volume": 98696.04401089353,
+   "volume_rel_error": 5.897669100804358e-16
+  },
+  {
+   "centroid_error_mm": 3.552713678800501e-15,
+   "file": "068_torus_4.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 9.777260687461925e-16,
+   "reread_volume_rel_error": 2.3997677005226065e-16,
+   "step_sha256": "43ddff8ed66e28c86466d1f7cba65c09e8b927cfd7f0089b3a9646597511d207",
+   "volume": 118.43525281307231,
+   "volume_rel_error": 1.1998838502613033e-16
+  },
+  {
+   "centroid_error_mm": 3.552713678800501e-15,
+   "file": "069_torus_5.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 7.105427357601002e-15,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "4d185800b18ea5b11747bc26eafc96d008a3565d80681934c6a0a8fa2989e9ff",
+   "volume": 16654.957426838293,
+   "volume_rel_error": 0.0
+  },
+  {
+   "centroid_error_mm": 3.552713678800501e-15,
+   "file": "070_bore_1.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 3.552713678800501e-15,
+   "reread_volume_rel_error": 3.781891457233436e-16,
+   "step_sha256": "392dc79bf0d1d0540174c7435ac9f7a82712bb4b7a1604869e09e7f8d5738882",
+   "volume": 7214.601836602555,
+   "volume_rel_error": 3.781891457233436e-16
+  },
+  {
+   "centroid_error_mm": 3.552713678800501e-15,
+   "file": "071_bore_2.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 3.552713678800501e-15,
+   "reread_volume_rel_error": 2.0866534900215665e-16,
+   "step_sha256": "0d21f13107689d0585a0a6e8dddf227dcd7947f00a0b1c04a4d3794a5becb4ea",
+   "volume": 4358.62833058846,
+   "volume_rel_error": 2.0866534900215665e-16
+  },
+  {
+   "centroid_error_mm": 0.0,
+   "file": "072_bore_3.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 0.0,
+   "reread_volume_rel_error": 2.0919414670304853e-16,
+   "step_sha256": "ecfc403a56b5232a67716c94987e1b405f145cc8f0df9770fdced0d4487bf7c5",
+   "volume": 8695.22131576614,
+   "volume_rel_error": 2.0919414670304853e-16
+  },
+  {
+   "centroid_error_mm": 7.105427357601002e-15,
+   "file": "073_bore_4.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 3.552713678800501e-15,
+   "reread_volume_rel_error": 5.851837294254709e-16,
+   "step_sha256": "fc3173e66e616f99787d08dffe540e7b0f18808e89b488cc5e7b832bd8354a04",
+   "volume": 7771.018366025522,
+   "volume_rel_error": 5.851837294254709e-16
+  },
+  {
+   "centroid_error_mm": 3.552713678800501e-15,
+   "file": "074_bore_5.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 3.552713678800501e-15,
+   "reread_volume_rel_error": 1.5549034900048022e-16,
+   "step_sha256": "f4d35f46a3c3e563bdd0466b0843849ef6956c7082ec253f5c3cffa468111726",
+   "volume": 5849.20355262769,
+   "volume_rel_error": 1.5549034900048022e-16
+  },
+  {
+   "centroid_error_mm": 0.0,
+   "file": "075_bore_6.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 0.0,
+   "reread_volume_rel_error": 2.335068453946363e-16,
+   "step_sha256": "9586af628b2e1b3262ce3212585181569611ad6a47bb7f6332351ed9dee88c72",
+   "volume": 3894.938070170254,
+   "volume_rel_error": 2.335068453946363e-16
+  },
+  {
+   "centroid_error_mm": 7.105427357601002e-15,
+   "file": "076_bore_7.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 7.105427357601002e-15,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "44e78e6b803581a628c559400548a54806292e8a6573a67ec2b1702f578e9169",
+   "volume": 42931.41652942297,
+   "volume_rel_error": 0.0
+  },
+  {
+   "centroid_error_mm": 0.0,
+   "file": "077_bore_8.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 0.0,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "3df80d317fcb2b571b8ca04afbbf88677310ba9738dd5aa7a499034bf0271b64",
+   "volume": 1929.0929399611503,
+   "volume_rel_error": 0.0
+  },
+  {
+   "centroid_error_mm": 7.105427357601002e-15,
+   "file": "078_bore_9.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 7.105427357601002e-15,
+   "reread_volume_rel_error": 5.091547901594106e-16,
+   "step_sha256": "44a8cbedc4d643ac44e8f2e7e5b6aeee278a9c4add1f08e77533eb544d5c2b5f",
+   "volume": 14290.266447076752,
+   "volume_rel_error": 5.091547901594106e-16
+  },
+  {
+   "centroid_error_mm": 3.552713678800501e-15,
+   "file": "079_bore_10.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 3.552713678800501e-15,
+   "reread_volume_rel_error": 1.5757881071805983e-16,
+   "step_sha256": "2a3a30c559484756b494fec760661c90be29948059eca41eb09536701b1ea159",
+   "volume": 360.73009183012766,
+   "volume_rel_error": 1.5757881071805983e-16
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 5.329070518200751e-15,
+   "file": "080_union_1.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 5.329070518200751e-15,
+   "reread_volume_rel_error": 3.637978807091713e-16,
+   "step_sha256": "3b10a2a1022415d440569a6589383867261bde9d1abafb46801f1d9c8868518b",
+   "volume": 5000.000000000002,
+   "volume_rel_error": 3.637978807091713e-16
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 1.7763568394002505e-15,
+   "file": "081_intersect_1.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.7763568394002505e-15,
+   "reread_volume_rel_error": 3.410605131648481e-16,
+   "step_sha256": "2103d7f0b3e0d44d8924123ed62c31fa22b3157a9aeda8068e971f1e17c982fe",
+   "volume": 1000.0000000000003,
+   "volume_rel_error": 3.410605131648481e-16
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 1.7763568394002505e-15,
+   "file": "082_union_2.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.7763568394002505e-15,
+   "reread_volume_rel_error": 1.2992781453898976e-16,
+   "step_sha256": "31b75e93792deed9141efe7f10344bcc487cb694e2d44f9c0efd932633e78a8f",
+   "volume": 1750.0000000000002,
+   "volume_rel_error": 1.2992781453898976e-16
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 8.881784197001252e-16,
+   "file": "083_intersect_2.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 8.881784197001252e-16,
+   "reread_volume_rel_error": 3.410605131648481e-16,
+   "step_sha256": "809cb3dac8b553288d3c7f5e1b281103a8ce31c411ee8a15f859b8fdee8c6f79",
+   "volume": 250.00000000000009,
+   "volume_rel_error": 3.410605131648481e-16
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 3.552713678800501e-15,
+   "file": "084_union_3.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 3.552713678800501e-15,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "20f76fc031db66e119f17fccbe9d0a9c0de7d0f0e4caaf0979c4c19004fd2e71",
+   "volume": 2500.0,
+   "volume_rel_error": 0.0
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 4.440892098500626e-16,
+   "file": "085_intersect_3.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 4.440892098500626e-16,
+   "reread_volume_rel_error": 3.410605131648481e-16,
+   "step_sha256": "b125eeabfd670004f9a330f4807bca29fda79d30f739e8cdc22e6d664f4b3d4e",
+   "volume": 500.00000000000017,
+   "volume_rel_error": 3.410605131648481e-16
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 0.0,
+   "file": "086_union_4.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 0.0,
+   "reread_volume_rel_error": 2.842170943040401e-16,
+   "step_sha256": "0c544520782882cdd48d66d1443e66c48f1e1f4fb0b145dc275d3001e9acdadc",
+   "volume": 3200.000000000001,
+   "volume_rel_error": 2.842170943040401e-16
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 3.552713678800501e-15,
+   "file": "087_intersect_4.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 3.552713678800501e-15,
+   "reread_volume_rel_error": 2.842170943040401e-16,
+   "step_sha256": "3acd0d06912d39512ca4cdd1287a2b65a4fe34ad1429697ae1af830092cd7c27",
+   "volume": 800.0000000000002,
+   "volume_rel_error": 2.842170943040401e-16
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 0.0,
+   "file": "088_union_5.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 0.0,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "7213fd4b529736b0b225d817f2c7c77de9872fdcb69b886689558904e996a6a2",
+   "volume": 5250.0,
+   "volume_rel_error": 0.0
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 1.7763568394002505e-15,
+   "file": "089_intersect_5.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.7763568394002505e-15,
+   "reread_volume_rel_error": 1.5158245029548803e-16,
+   "step_sha256": "df124dfc71c402f58bfe5b82ad57a46d9dac2bcd2d17adfaac852c2100f19cc0",
+   "volume": 1500.0000000000002,
+   "volume_rel_error": 1.5158245029548803e-16
+  },
+  {
+   "centroid_error_mm": 3.552713678800501e-15,
+   "file": "090_fillet_1.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 2.1316282072803006e-14,
+   "reread_volume_rel_error": 9.298429558182644e-15,
+   "step_sha256": "8bdd3dc9864996e5ca1fce2ab5abdede2a0009c1237bb5b8e642c172b7de9aba",
+   "volume": 7922.743338823082,
+   "volume_rel_error": 1.1479542664423018e-16
+  },
+  {
+   "centroid_error_mm": 3.552713678800501e-15,
+   "file": "091_chamfer_1.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 3.552713678800501e-15,
+   "reread_volume_rel_error": 2.32607340606887e-16,
+   "step_sha256": "bb3f524827aff8c16d23caa68f4a9d2a4eb3c283657673f6aaa1358dbc3df434",
+   "volume": 7820.000000000004,
+   "volume_rel_error": 4.65214681213774e-16
+  },
+  {
+   "centroid_error_mm": 3.552713678800501e-15,
+   "file": "092_fillet_2.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.2434497875801753e-14,
+   "reread_volume_rel_error": 1.1594626072038585e-14,
+   "step_sha256": "56a29f7239f24aa897d79849104c999b9b50177a051750108064891aa50c480d",
+   "volume": 4392.6990816987245,
+   "volume_rel_error": 0.0
+  },
+  {
+   "centroid_error_mm": 0.0,
+   "file": "093_chamfer_2.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 4.440892098500626e-16,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "c68b22dd269bb1743a7016840133212301c9ce04ab3dc73caab75316603b335f",
+   "volume": 4250.0,
+   "volume_rel_error": 0.0
+  },
+  {
+   "centroid_error_mm": 8.881784197001252e-15,
+   "file": "094_fillet_3.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.2434497875801753e-14,
+   "reread_volume_rel_error": 7.96491578273456e-16,
+   "step_sha256": "5216ecb5139faec2b79f16a950e64d1b41de4003491231f9b304ab29b0d12fba",
+   "volume": 7993.132741228719,
+   "volume_rel_error": 1.137845111819223e-16
+  },
+  {
+   "centroid_error_mm": 7.105427357601002e-15,
+   "file": "095_chamfer_3.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 7.105427357601002e-15,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "ac55c07ce3baab5a9be2f96f8f2c624df7f8c0f8f8d2e0c1183a0fff91b0aa15",
+   "volume": 7984.0,
+   "volume_rel_error": 0.0
+  },
+  {
+   "centroid_error_mm": 1.7763568394002505e-15,
+   "file": "096_fillet_4.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 6.750155989720952e-14,
+   "reread_volume_rel_error": 3.729140410984027e-14,
+   "step_sha256": "aa782ec97498cf82452db2647e42c27ecd34d713c998eb3dcf10a0cd2b675b9c",
+   "volume": 6609.380098815469,
+   "volume_rel_error": 5.504266289275317e-16
+  },
+  {
+   "centroid_error_mm": 1.7763568394002505e-15,
+   "file": "097_chamfer_4.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.7763568394002505e-15,
+   "reread_volume_rel_error": 5.73210946495543e-16,
+   "step_sha256": "bf522d038a3bb31a0b82ff8cc8bcc11b35ff64227af4dde55f400806633e4653",
+   "volume": 4760.000000000003,
+   "volume_rel_error": 5.73210946495543e-16
+  },
+  {
+   "centroid_error_mm": 3.552713678800501e-15,
+   "file": "098_fillet_5.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 4.973799150320701e-14,
+   "reread_volume_rel_error": 7.331275148324776e-15,
+   "step_sha256": "aea39c49495707edd7ddb85d430a65b211673c0d210aff70420e7cc76dd290cb",
+   "volume": 9428.31853071796,
+   "volume_rel_error": 0.0
+  },
+  {
+   "centroid_error_mm": 1.4210854715202004e-14,
+   "file": "099_chamfer_5.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 3.552713678800501e-15,
+   "reread_volume_rel_error": 1.9771623951585397e-16,
+   "step_sha256": "3af6997bee726653933fecb50cbd1e91eafdff27dee3ece5c8ee304ce59db892",
+   "volume": 9200.0,
+   "volume_rel_error": 0.0
+  },
+  {
+   "centroid_error_mm": 8.881784197001252e-16,
+   "file": "100_fillet_6.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 4.440892098500626e-15,
+   "reread_volume_rel_error": 8.165304322715312e-15,
+   "step_sha256": "0e660521c472934a88bbc49f181df74351480a1d73c104e3717957012b841d69",
+   "volume": 570.8495559215388,
+   "volume_rel_error": 0.0
+  },
+  {
+   "centroid_error_mm": 0.0,
+   "file": "101_chamfer_6.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 0.0,
+   "reread_volume_rel_error": 2.0157240730782984e-16,
+   "step_sha256": "5f1bd7733854a56b6ed14d5a7861ae24c6dbbfd3aed4986a64fbe2f00e7d1e74",
+   "volume": 564.0,
+   "volume_rel_error": 0.0
+  },
+  {
+   "centroid_error_mm": 1.4210854715202004e-14,
+   "file": "102_fillet_7.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 2.6290081223123707e-13,
+   "reread_volume_rel_error": 2.8263608264746442e-14,
+   "step_sha256": "d131554ecf9b6eb0ee9182b4c6abba896e9d16338352759aa92e22d6bba72bf3",
+   "volume": 28317.521601036,
+   "volume_rel_error": 2.5694189331587677e-16
+  },
+  {
+   "centroid_error_mm": 7.105427357601002e-15,
+   "file": "103_chamfer_7.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 8.881784197001252e-16,
+   "reread_volume_rel_error": 1.3949305241916078e-16,
+   "step_sha256": "23950a99b9e75b4c294734620d230c72477fe10efc2576ad37fa2ffda1dad86d",
+   "volume": 26080.0,
+   "volume_rel_error": 0.0
+  },
+  {
+   "centroid_error_mm": 1.2434497875801753e-14,
+   "file": "104_fillet_8.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 9.769962616701378e-14,
+   "reread_volume_rel_error": 8.675015021663905e-15,
+   "step_sha256": "ccddfde77b3ef5dc368e048d72d7e3bb3f357e50d8a1d4620122a969991b0d1c",
+   "volume": 1782.2920065876979,
+   "volume_rel_error": 1.2757375031858684e-16
+  },
+  {
+   "centroid_error_mm": 1.7763568394002505e-15,
+   "file": "105_chamfer_8.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.7763568394002505e-15,
+   "reread_volume_rel_error": 1.3705465668669804e-16,
+   "step_sha256": "322af121ae94f9c1e0c0e2970502ac6bd816efd313168cdaeadddf2fbfd18c05",
+   "volume": 1659.0000000000002,
+   "volume_rel_error": 1.3705465668669804e-16
+  },
+  {
+   "centroid_error_mm": 1.7763568394002505e-15,
+   "file": "106_fillet_9.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 4.085620730620576e-14,
+   "reread_volume_rel_error": 1.2091791890926817e-14,
+   "step_sha256": "ceb06c7cb3b2878fea64f53cd69a9c472d520cd00b2b60cd7d8666188056b47c",
+   "volume": 1861.5928947446205,
+   "volume_rel_error": 2.4427862405912757e-16
+  },
+  {
+   "centroid_error_mm": 1.7763568394002505e-15,
+   "file": "107_chamfer_9.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.7763568394002505e-15,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "e22e8848427252efce7f176f93cf37841d89725bdce1979351d00f06bb9d519a",
+   "volume": 1752.0,
+   "volume_rel_error": 0.0
+  },
+  {
+   "centroid_error_mm": 3.552713678800501e-15,
+   "file": "108_fillet_10.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.4210854715202004e-13,
+   "reread_volume_rel_error": 2.8620059454986834e-14,
+   "step_sha256": "92ed38251622989a0b0a1c0302911b7bbdd2e3d9a4b73206729c5141249a8760",
+   "volume": 18939.822368615507,
+   "volume_rel_error": 1.9208093593950894e-16
+  },
+  {
+   "centroid_error_mm": 7.105427357601002e-15,
+   "file": "109_chamfer_10.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 7.105427357601002e-15,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "77ed74beca36f5faa70678d46300990673d1705aea15ed8bea688650848ae0b7",
+   "volume": 16200.0,
+   "volume_rel_error": 0.0
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 8.881784197001252e-15,
+   "file": "110_shell_1.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 8.881784197001252e-15,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "d4f11c20e821ea1617c8e22a7ec48890439657d99c8523ec22250a6e09b0c55a",
+   "volume": 7152.0,
+   "volume_rel_error": 0.0
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 1.7763568394002505e-15,
+   "file": "111_shell_2.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.7763568394002505e-15,
+   "reread_volume_rel_error": 9.864367698187942e-16,
+   "step_sha256": "2c342c502bc9ee326684b1e55764f633cdb2776da7b8edc9418b39fa360525df",
+   "volume": 1844.0000000000018,
+   "volume_rel_error": 9.864367698187942e-16
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 1.3322676295501878e-15,
+   "file": "112_shell_3.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.3322676295501878e-15,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "503cff99dbc5a0f5b07c3ae137ea5a85f261812bcd69b66673d5e1b2840e1274",
+   "volume": 11148.0,
+   "volume_rel_error": 0.0
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 1.2434497875801753e-14,
+   "file": "113_shell_4.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.2434497875801753e-14,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "513f25d7d93d42ead3d2f94c15e29e13a34f732d441cb54bcc625d95e7038735",
+   "volume": 610.5,
+   "volume_rel_error": 0.0
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 7.105427357601002e-15,
+   "file": "114_shell_5.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 7.105427357601002e-15,
+   "reread_volume_rel_error": 2.745644382710727e-16,
+   "step_sha256": "d7a1632c7b0a30aaef292d1b0a61d607534938d93c25513ee1988e8e1d4f0c15",
+   "volume": 53000.000000000015,
+   "volume_rel_error": 2.745644382710727e-16
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 0.0,
+   "file": "115_shell_6.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 0.0,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "64be648742bf54c7795b9b728868a4f1f7c5c21d20fbd15a523ee52e9774d99d",
+   "volume": 1284.0,
+   "volume_rel_error": 0.0
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 5.329070518200751e-15,
+   "file": "116_shell_7.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 5.329070518200751e-15,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "16d5f7d2f5d56b6cc86828e825690f6bdc55d8c3f3b19605721cfe00e22dbb08",
+   "volume": 1364.0,
+   "volume_rel_error": 0.0
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 8.881784197001252e-16,
+   "file": "117_shell_8.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 8.881784197001252e-16,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "57dc179d86313b97710d89b79b2d150c34a4ad69dddc130eb45fe17d68055a20",
+   "volume": 3240.0,
+   "volume_rel_error": 0.0
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 0.0,
+   "file": "118_shell_9.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 0.0,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "0a18c22e5960e3de5db0da63c81f20a0ebaa59bef4a70ff4b485e56b343aebd4",
+   "volume": 4992.0,
+   "volume_rel_error": 0.0
+  },
+  {
+   "bbox_error_mm": 0.0,
+   "centroid_error_mm": 7.105427357601002e-15,
+   "file": "119_shell_10.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 7.105427357601002e-15,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "db75afaeebc645fb129112b428c021eeeb23807caa2cfbe58a115b87cf6f89d9",
+   "volume": 81024.0,
+   "volume_rel_error": 0.0
+  },
+  {
+   "centroid_error_mm": 7.105427357601002e-15,
+   "file": "120_pattern_linear_1.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 7.105427357601002e-15,
+   "reread_volume_rel_error": 3.6918869139857444e-16,
+   "step_sha256": "5ab3525cf963ad141846c9023635ffcb03823a3b9c334200481027e18a480da8",
+   "volume": 9853.982236861553,
+   "volume_rel_error": 3.6918869139857444e-16
+  },
+  {
+   "centroid_error_mm": 7.105427357601002e-15,
+   "file": "121_pattern_linear_2.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 7.105427357601002e-15,
+   "reread_volume_rel_error": 3.4179779926646783e-16,
+   "step_sha256": "158f5c921147e9ecec17d5c2940eadbf4eca6f61713fa8297901203fd9d5ef68",
+   "volume": 7982.743338823084,
+   "volume_rel_error": 3.4179779926646783e-16
+  },
+  {
+   "centroid_error_mm": 8.881784197001252e-16,
+   "file": "122_pattern_linear_3.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 8.881784197001252e-16,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "edd4942fc148e3991d3e63ae9d76b44720c83f404a8b029113c83e314cea1e89",
+   "volume": 18721.238596594936,
+   "volume_rel_error": 0.0
+  },
+  {
+   "centroid_error_mm": 2.1316282072803006e-14,
+   "file": "123_pattern_linear_4.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 2.1316282072803006e-14,
+   "reread_volume_rel_error": 3.1793627848148385e-16,
+   "step_sha256": "8c4458eab6f510de238158b87860bfec7d774b1b26841f5aad1d56d39d260f9f",
+   "volume": 11442.477796076942,
+   "volume_rel_error": 3.1793627848148385e-16
+  },
+  {
+   "centroid_error_mm": 7.105427357601002e-15,
+   "file": "124_pattern_linear_5.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 7.105427357601002e-15,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "1c8ab9c69218e8a01f9556cdc1a819438b98fbab6f288ba3298d6c0eb9d551cb",
+   "volume": 6903.18578948924,
+   "volume_rel_error": 0.0
+  },
+  {
+   "centroid_error_mm": 1.4210854715202004e-14,
+   "file": "125_pattern_linear_6.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.4210854715202004e-14,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "36bec1b97f6dd3deb3bf80f8c0dbcc5aa366180397353b2f8c72d9b000d69249",
+   "volume": 22192.47779607694,
+   "volume_rel_error": 0.0
+  },
+  {
+   "centroid_error_mm": 1.0658141036401503e-14,
+   "file": "126_pattern_linear_7.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.0658141036401503e-14,
+   "reread_volume_rel_error": 1.617706625602539e-16,
+   "step_sha256": "8d46ae9d35f9b371e73d37962bf3f3f83a201158a462bb9b76cd0f8332bcc654",
+   "volume": 5622.123859659495,
+   "volume_rel_error": 1.617706625602539e-16
+  },
+  {
+   "centroid_error_mm": 7.105427357601002e-15,
+   "file": "127_pattern_linear_8.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 7.105427357601002e-15,
+   "reread_volume_rel_error": 2.253328473325819e-16,
+   "step_sha256": "63beb7cf4f9e956ebdf3b8789cdda141e033f92268607c9563bace6e152d304d",
+   "volume": 64579.64473723099,
+   "volume_rel_error": 2.253328473325819e-16
+  },
+  {
+   "centroid_error_mm": 1.0658141036401503e-14,
+   "file": "128_pattern_linear_9.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 0.0,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "3144c34fb5b1dfc4dc32a1d6003ddcfc02426df03d1bed150119890d3c1a3366",
+   "volume": 22930.265120725195,
+   "volume_rel_error": 0.0
+  },
+  {
+   "centroid_error_mm": 2.1316282072803006e-14,
+   "file": "129_pattern_linear_10.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 2.1316282072803006e-14,
+   "reread_volume_rel_error": 4.0129989006131417e-16,
+   "step_sha256": "af6255b419e21853eadb2f179eb54b61907c2ddd15ca860ce04cd04616191d78",
+   "volume": 18130.97335529233,
+   "volume_rel_error": 4.0129989006131417e-16
+  },
+  {
+   "centroid_error_mm": 1.6849273571783682e-15,
+   "file": "130_pattern_polar_1.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.3322676295501878e-15,
+   "reread_volume_rel_error": 1.5317521428894258e-16,
+   "step_sha256": "ba390f789213f4e78724230022472f129084cd5eb03ada9576ee6137c4245b1f",
+   "volume": 11875.220230569417,
+   "volume_rel_error": 0.0
+  },
+  {
+   "centroid_error_mm": 8.881784197001252e-16,
+   "file": "131_pattern_polar_2.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 8.851928553221879e-14,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "48c03194b84a328233227e46d371c74c0379a5ad1553539de880e4da68d41c7b",
+   "volume": 8155.574528719099,
+   "volume_rel_error": 4.460726579446863e-16
+  },
+  {
+   "centroid_error_mm": 3.232447536832833e-15,
+   "file": "132_pattern_polar_3.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.2024704837018137e-13,
+   "reread_volume_rel_error": 2.5228858824061127e-16,
+   "step_sha256": "6ecc085f024045ba6d8ae0fad10d9c27ecb66eeb63330f2f55fb8c33d5a5e93b",
+   "volume": 28839.820559954293,
+   "volume_rel_error": 3.7843288236091686e-16
+  },
+  {
+   "centroid_error_mm": 5.1920942569164196e-15,
+   "file": "133_pattern_polar_4.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.4600670088426872e-14,
+   "reread_volume_rel_error": 3.387299005531608e-16,
+   "step_sha256": "9426a54961f9a4a80f8fb9e38a117e032f8c82759c4d0616eca1cd79d9d8b8e6",
+   "volume": 32220.17425521691,
+   "volume_rel_error": 3.387299005531608e-16
+  },
+  {
+   "centroid_error_mm": 1.7763568394002505e-15,
+   "file": "134_pattern_polar_5.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.8672032254266683e-15,
+   "reread_volume_rel_error": 4.0889993644929586e-16,
+   "step_sha256": "8473d3beb586fd9e370ceadd201b2779abe4da729e7d19a188c0a69fb675d79e",
+   "volume": 4448.495197483145,
+   "volume_rel_error": 4.0889993644929586e-16
+  },
+  {
+   "centroid_error_mm": 1.7763568394002505e-15,
+   "file": "135_sweep_line_1.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.7763568394002505e-15,
+   "reread_volume_rel_error": 1.5078185156567785e-16,
+   "step_sha256": "ef52e91277d54a2f236b50955562106f0341cee2cc0ba3cc9789ac03ee0e7a8d",
+   "volume": 376.9911184307751,
+   "volume_rel_error": 1.5078185156567785e-16
+  },
+  {
+   "centroid_error_mm": 7.961281762667791e-16,
+   "file": "136_sweep_line_2.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 7.961281762667791e-16,
+   "reread_volume_rel_error": 2.895011550061014e-16,
+   "step_sha256": "411ff19b83f4802a070ddcd3d99a13c65f20f79bb2725d236e90c72ce2bd4be5",
+   "volume": 785.3981633974481,
+   "volume_rel_error": 2.895011550061014e-16
+  },
+  {
+   "centroid_error_mm": 4.2972827696218195e-16,
+   "file": "137_sweep_line_3.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 4.2972827696218195e-16,
+   "reread_volume_rel_error": 3.618764437576268e-16,
+   "step_sha256": "8e538465264a726658a905781d997257d3c2246767522ea27f5b275a7e367d59",
+   "volume": 314.1592653589792,
+   "volume_rel_error": 3.618764437576268e-16
+  },
+  {
+   "centroid_error_mm": 2.058674880043388e-15,
+   "file": "138_sweep_line_4.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 2.058674880043388e-15,
+   "reread_volume_rel_error": 0.0,
+   "step_sha256": "acc51a1fd504123ff383f4a670e7b765a833bf8b8aacc28ddbfdb00ae001754d",
+   "volume": 3534.291735288517,
+   "volume_rel_error": 0.0
+  },
+  {
+   "centroid_error_mm": 1.2565154297139818e-16,
+   "file": "139_sweep_line_5.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.2565154297139818e-16,
+   "reread_volume_rel_error": 1.6753539062853094e-16,
+   "step_sha256": "dc0a381a268ccdb6153e362197d95498eae92c918c13b17f25ddedfabf1130f9",
+   "volume": 84.82300164692442,
+   "volume_rel_error": 1.6753539062853094e-16
+  },
+  {
+   "centroid_error_mm": 1.2860823517257813e-12,
+   "file": "140_sweep_arc_1.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.8740564655672642e-12,
+   "reread_volume_rel_error": 5.6154564192229e-14,
+   "step_sha256": "344d3e03294b53b20c2a60da5bb211eed108e1d9da72e7bf7433d6d1ecf09c9c",
+   "volume": 394.78417604357435,
+   "volume_rel_error": 1.4398606203135642e-16
+  },
+  {
+   "centroid_error_mm": 6.430411758628907e-13,
+   "file": "141_sweep_arc_2.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 9.370282327836321e-13,
+   "reread_volume_rel_error": 5.6154564192229e-14,
+   "step_sha256": "ec6fd840cc791c99d30b89b97877640019a7e7cd7d5daea800552ce39b603e2f",
+   "volume": 49.34802200544679,
+   "volume_rel_error": 1.4398606203135642e-16
+  },
+  {
+   "centroid_error_mm": 1.779909553079051e-12,
+   "file": "142_sweep_arc_3.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 2.7000623958883807e-12,
+   "reread_volume_rel_error": 5.676506509524195e-14,
+   "step_sha256": "824f81de1d84b6af2cd74ce2a1d287f8bef614a1ed52522295ed76f32868b833",
+   "volume": 3701.1016504085087,
+   "volume_rel_error": 1.2286810626675746e-16
+  },
+  {
+   "centroid_error_mm": 8.597567102697212e-13,
+   "file": "143_sweep_arc_4.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.3242740237728867e-12,
+   "reread_volume_rel_error": 5.716779944356076e-14,
+   "step_sha256": "abab1d41beef22ef763cea80eb5c890a540d48d5b3a55b43754db1beec557538",
+   "volume": 666.1982970735315,
+   "volume_rel_error": 1.706501475927187e-16
+  },
+  {
+   "centroid_error_mm": 2.4868995751603507e-13,
+   "file": "144_sweep_arc_5.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 3.672617765460018e-13,
+   "reread_volume_rel_error": 5.633454676976819e-14,
+   "step_sha256": "e5475a8172905e19d5719f0fd3b47f0f96e1f7a89c9a128002c60a69cc4138ed",
+   "volume": 4.93480220054468,
+   "volume_rel_error": 1.799825775391955e-16
+  },
+  {
+   "bbox_error_mm": 1e-07,
+   "centroid_error_mm": 4.3850637406909035e-16,
+   "file": "145_loft_1.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 4.3850637406909035e-16,
+   "reread_volume_rel_error": 2.598556290779795e-16,
+   "step_sha256": "129981e30a79d7cf794de727d2ff389c670dd3ac4e8b61a17d701e4b02648414",
+   "volume": 3500.000000000001,
+   "volume_rel_error": 2.598556290779795e-16
+  },
+  {
+   "bbox_error_mm": 1.0000000028043132e-07,
+   "centroid_error_mm": 4.440892098500626e-16,
+   "file": "146_loft_2.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 4.440892098500626e-16,
+   "reread_volume_rel_error": 1.9489172180848461e-16,
+   "step_sha256": "7c4e67b0391b9fac4a9d1f9b8ffee42f2bc29dc266ddcdcdb9364102a7ecb9bd",
+   "volume": 1166.666666666667,
+   "volume_rel_error": 1.9489172180848461e-16
+  },
+  {
+   "bbox_error_mm": 1e-07,
+   "centroid_error_mm": 6.840947561512518e-16,
+   "file": "147_loft_3.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 6.840947561512518e-16,
+   "reread_volume_rel_error": 2.021099337273174e-16,
+   "step_sha256": "37c2ac05de81a5d4a925af8f98d4df73af5c41bad3bb4e7bb88ce84d79ff387c",
+   "volume": 9000.000000000002,
+   "volume_rel_error": 2.021099337273174e-16
+  },
+  {
+   "bbox_error_mm": 1.0000000028043132e-07,
+   "centroid_error_mm": 8.881784197001252e-16,
+   "file": "148_loft_4.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 8.881784197001252e-16,
+   "reread_volume_rel_error": 1.2688263138573217e-16,
+   "step_sha256": "d85b619f5dabca1b25e99aeea2f503106bd375c9d2d47ed10220f2aeae603221",
+   "volume": 448.00000000000006,
+   "volume_rel_error": 1.2688263138573217e-16
+  },
+  {
+   "bbox_error_mm": 1.0000000116860974e-07,
+   "centroid_error_mm": 1.4506097496504815e-15,
+   "file": "149_loft_5.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.4506097496504815e-15,
+   "reread_volume_rel_error": 1.2473070195743015e-16,
+   "step_sha256": "cdb928c4e24bf34a4ea715dc9a265a5ca11369e7703710eddca3022dfeb48e03",
+   "volume": 29166.66666666667,
+   "volume_rel_error": 1.2473070195743015e-16
+  },
+  {
+   "bbox_error_mm": 1.0000000028043132e-07,
+   "centroid_error_mm": 4.440892098500626e-16,
+   "file": "150_loft_6.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 4.440892098500626e-16,
+   "reread_volume_rel_error": 1.1278456123176193e-16,
+   "step_sha256": "d6d34c854e4b94db8ef99131fa20f7f5c88344753c121a8067b363d73c93cd45",
+   "volume": 504.00000000000006,
+   "volume_rel_error": 1.1278456123176193e-16
+  },
+  {
+   "bbox_error_mm": 1.0000000116860974e-07,
+   "centroid_error_mm": 1.7763568394002505e-15,
+   "file": "151_loft_7.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 1.7763568394002505e-15,
+   "reread_volume_rel_error": 3.4647417210397267e-16,
+   "step_sha256": "a4d553ad5843f200cbe096f918dd036dfe727547ff411d2b7ae004a45857251f",
+   "volume": 21000.000000000007,
+   "volume_rel_error": 3.4647417210397267e-16
+  },
+  {
+   "bbox_error_mm": 1.0000000028043132e-07,
+   "centroid_error_mm": 7.99027649542803e-17,
+   "file": "152_loft_8.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 7.99027649542803e-17,
+   "reread_volume_rel_error": 1.4204935991872056e-16,
+   "step_sha256": "19c3f726f13687cc17e5551fc46eb33a25058dc94bfe2ec80902b6cdb4d38c6f",
+   "volume": 800.3333333333335,
+   "volume_rel_error": 1.4204935991872056e-16
+  },
+  {
+   "bbox_error_mm": 1e-07,
+   "centroid_error_mm": 3.605048022141252e-16,
+   "file": "153_loft_9.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 3.605048022141252e-16,
+   "reread_volume_rel_error": 2.9285007033581464e-16,
+   "step_sha256": "043f521587f8a67c59d1350f377c1cc404c5207ef4d798cf3579727216cc1c71",
+   "volume": 3105.6666666666674,
+   "volume_rel_error": 2.9285007033581464e-16
+  },
+  {
+   "bbox_error_mm": 1.0000000116860974e-07,
+   "centroid_error_mm": 8.881784197001252e-16,
+   "file": "154_loft_10.mir",
+   "freecad_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "occt_reread": {
+    "solids": 1,
+    "valid": true
+   },
+   "ok": true,
+   "problems": [],
+   "reread_centroid_error_mm": 8.881784197001252e-16,
+   "reread_volume_rel_error": 3.8064789415719656e-16,
+   "step_sha256": "713376a8ee3d15bc579b31b97a37f35ea871aae55a6b4b50cd5932b485aec804",
+   "volume": 4778.666666666668,
+   "volume_rel_error": 3.8064789415719656e-16
+  }
+ ]
+}

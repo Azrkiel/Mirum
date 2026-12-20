@@ -1,0 +1,17 @@
+language mirum "0.2";
+design triangle_3 {
+  sketch s {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", -5 mm, -5 mm],
+      ["line", "u", 15 mm, "v", -5 mm],
+      ["line", "u", 15 mm, "v", 10 mm],
+      ["close"]
+    ];
+  }
+  extrude body {
+    profile = s;
+    distance = 3 mm;
+  }
+}

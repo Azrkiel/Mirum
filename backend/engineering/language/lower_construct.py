@@ -1,0 +1,1056 @@
+"""MEL 0.2 construction designs -> ProgramIR v0.2 (LANGUAGE-0.2.md).
+
+One pass over the items in source order. Every name is defined above its use, so the statements form a
+DAG by construction. Nothing is evaluated but literal conversion, exact sketch solving and table lookups:
+no I/O, clock (other than the cooperative deadline, which only stops compilation), randomness or
+environment. Every failure is one ``MelError``; caps are checked before any IR is built, so an over-cap
+source never yields partial IR.
+"""
+from __future__ import annotations
+
+import hashlib
+import math
+import time
+import unicodedata
+from dataclasses import dataclass, field
+from decimal import Decimal, localcontext
+from fractions import Fraction
+
+from .diagnostics import MelError, Position, Span, make, snippet
+from .sketch_solver import Equation, Segment, arc_center, cross, segments_intersect, solve
+from .syntax import (Field, LetDecl, ListV2, NameDecl, ProgramV2, Quantity, Ref, RequireDecl, StepDecl,
+                     String)
+
+__all__ = ['CompiledConstruction', 'compile_construction_program', 'UNITS_V0_2', 'convert_quantity',
+           'STEP_FIELDS', 'WORK_UNITS', 'MAX_STEPS', 'MAX_PATTERN_INSTANCES', 'MAX_ALIAS_DEPTH',
+           'MAX_WORK_UNITS', 'selectors_for']
+
+LANGUAGE_VERSION = '0.2'
+COMPILER_VERSION = 'mirum_mel_compiler_v0_2'
+REGISTRY_VERSION = 'mirum_operation_registry_v0_8'
+OPERATION_VERSION = '0.2.0'
+MAX_STEPS = 2000
+MAX_PATTERN_INSTANCES = 256
+MAX_ALIAS_DEPTH = 8
+MAX_WORK_UNITS = 1_000_000
+
+# unit -> (dimension, exact decimal factor to the canonical unit, exact decimal offset)
+UNITS_V0_2: dict[str, tuple[str, str, str]] = {
+    'mm': ('length', '1', '0'), 'cm': ('length', '10', '0'), 'm': ('length', '1000', '0'),
+    'um': ('length', '0.001', '0'), 'in': ('length', '25.4', '0'),
+    'deg': ('angle', '1', '0'),
+    'kg': ('mass', '1', '0'), 'g': ('mass', '0.001', '0'),
+    'kg_per_m3': ('density', '0.000000001', '0'), 'g_per_cm3': ('density', '0.000001', '0'),
+    'K': ('temperature', '1', '0'), 'degC': ('temperature', '1', '273.15'),
+}
+CANONICAL = {'length': 'mm', 'angle': 'deg', 'mass': 'kg', 'density': 'kg_per_mm3', 'temperature': 'K',
+             'dimensionless': '1'}
+# Dimension vectors over (length, mass, time, temperature, angle) (LANGUAGE-0.2.md section 6).
+DIMENSION_VECTORS = {
+    'length': (1, 0, 0, 0, 0), 'mass': (0, 1, 0, 0, 0), 'density': (-3, 1, 0, 0, 0),
+    'temperature': (0, 0, 0, 1, 0), 'angle': (0, 0, 0, 0, 1), 'dimensionless': (0, 0, 0, 0, 0),
+}
+
+PLANES = ('XY', 'YZ', 'XZ')
+AXES = ('X', 'Y', 'Z')
+# plane -> (u axis, v axis, normal), world unit vectors as integer triples.
+PLANE_FRAMES = {
+    'XY': ((1, 0, 0), (0, 1, 0), (0, 0, 1)),
+    'YZ': ((0, 1, 0), (0, 0, 1), (1, 0, 0)),
+    'XZ': ((1, 0, 0), (0, 0, 1), (0, -1, 0)),
+}
+AXIS_VECTORS = {'X': (1, 0, 0), 'Y': (0, 1, 0), 'Z': (0, 0, 1)}
+
+# Field kinds: see _field_value. Every field is required (no defaults).
+STEP_FIELDS: dict[str, dict[str, str]] = {
+    'sketch': {'plane': 'plane', 'offset': 'length', 'profile': 'profile'},
+    'extrude': {'profile': 'sketch_closed', 'distance': 'length_pos'},
+    'revolve': {'profile': 'sketch_closed', 'axis': 'axis', 'angle': 'angle_revolve'},
+    'boolean': {'operation': 'boolean_op', 'target': 'solid', 'tool': 'solid_or_set'},
+    'fillet': {'target': 'solid', 'edges': 'edge_selectors', 'radius': 'length_pos'},
+    'chamfer': {'target': 'solid', 'edges': 'edge_selectors', 'distance': 'length_pos'},
+    'shell': {'target': 'solid', 'remove': 'face_selectors', 'thickness': 'length_pos'},
+    'pattern_linear': {'target': 'solid', 'arrangement': 'arrangement', 'count': 'count',
+                       'direction': 'axis', 'spacing': 'length_pos'},
+    'pattern_polar': {'target': 'solid', 'arrangement': 'arrangement', 'count': 'count',
+                      'axis': 'axis', 'step': 'angle_pos'},
+    'sweep': {'profile': 'sketch_closed', 'path': 'sketch_open'},
+    'loft': {'profiles': 'sketch_list', 'mode': 'loft_mode'},
+}
+CHOICES = {'plane': PLANES, 'axis': AXES, 'boolean_op': ('union', 'subtract', 'intersect'),
+           'arrangement': ('linear', 'polar'), 'loft_mode': ('ruled', 'smooth')}
+PRODUCES = {'sketch': None, 'extrude': 'solid', 'revolve': 'solid', 'boolean': 'solid', 'fillet': 'solid',
+            'chamfer': 'solid', 'shell': 'solid', 'pattern': 'solid_set', 'sweep': 'solid', 'loft': 'solid'}
+REQUIRE_FIELDS = ('mass_max', 'density', 'envelope', 'clearance', 'min_wall', 'safety_factor', 'temperature')
+# Work units (LANGUAGE-0.2.md section 8).
+WORK_UNITS = {'let': 1, 'name': 1, 'require_field': 10, 'boolean': 1000}
+
+
+@dataclass(frozen=True)
+class CompiledConstruction:
+    ir: object  # ProgramIRV0_2
+    ir_bytes: bytes
+    ir_sha256: str
+    source_sha256: str
+    fixed_requirements_sha256: str
+    work_units: int
+    language_version: str = LANGUAGE_VERSION
+    compiler_version: str = COMPILER_VERSION
+
+
+# ---------------------------------------------------------------- helpers
+
+def _err(code: str, span: Span, message: str, field_name: str | None = None) -> MelError:
+    return make(code, span, message, field_name=field_name)
+
+
+@dataclass
+class _Sketch:
+    plane: str
+    offset: Fraction
+    form: str  # 'closed' | 'open' | 'circle'
+    points: list  # exact (u, v) Fractions of the path points, or [centre] for a circle
+    segments: list  # Segment records (closed paths include the closing line)
+    radius: Fraction | None = None
+
+    @property
+    def segment_count(self) -> int:
+        return 1 if self.form == 'circle' else len(self.segments)
+
+
+@dataclass
+class _Symbol:
+    kind: str  # 'let' | 'step' | 'name' | 'require'
+    span: Span
+    value: object = None  # let: the literal syntax value
+    step_kind: str | None = None
+    produces: str | None = None  # 'sketch_closed' | 'sketch_open' | 'solid' | 'solid_set'
+    sketch: _Sketch | None = None
+    selectors: dict = field(default_factory=dict)  # selector -> 'face' | 'edge' | 'edges' | 'faces'
+    target: tuple | None = None  # name: (step, selector or None)
+    depth: int = 0
+
+
+def selectors_for(step_kind: str, sketch: _Sketch | None, angle_full: bool = True) -> dict[str, str]:
+    """The fixed selector set of a step (LANGUAGE-0.2.md section 7.3)."""
+    out: dict[str, str] = {}
+    n = sketch.segment_count if sketch is not None else 0
+    if step_kind == 'extrude':
+        out.update({'start_cap': 'face', 'end_cap': 'face', 'start_edges': 'edges', 'end_edges': 'edges'})
+        for k in range(1, n + 1):
+            out[f'side_{k}'] = 'face'
+            out[f'start_edge_{k}'] = 'edge'
+            out[f'end_edge_{k}'] = 'edge'
+        if sketch.form != 'circle':
+            out['side_edges'] = 'edges'
+            for k in range(1, n + 1):
+                out[f'side_edge_{k}'] = 'edge'
+    elif step_kind == 'revolve':
+        for k in range(1, n + 1):
+            out[f'side_{k}'] = 'face'
+        if not angle_full:
+            out.update({'start_cap': 'face', 'end_cap': 'face'})
+    elif step_kind in ('sweep', 'loft'):
+        out.update({'start_cap': 'face', 'end_cap': 'face'})
+    return out
+
+
+def _decimal_of(number: str) -> Decimal:
+    return Decimal(number)
+
+
+def convert_quantity_exact(number_text: str, unit: str | None) -> tuple[str, Fraction]:
+    """(dimension, exact canonical value) of a literal: the decimal literal times the exact decimal factor
+    (plus the exact offset), as a rational. Raises KeyError for an unknown unit."""
+    if unit is None:
+        return 'dimensionless', Fraction(_decimal_of(number_text))
+    dimension, factor, offset = UNITS_V0_2[unit]
+    with localcontext() as ctx:
+        ctx.prec = 200  # exact for 32-character literals times the table factors
+        exact = _decimal_of(number_text) * Decimal(factor) + Decimal(offset)
+    return dimension, Fraction(exact)
+
+
+def convert_quantity(number_text: str, unit: str | None) -> tuple[str, float]:
+    """(dimension, canonical binary64 value): the exact value rounded to binary64 once."""
+    dimension, exact = convert_quantity_exact(number_text, unit)
+    return dimension, float(exact)
+
+
+class _Compiler:
+    def __init__(self, program: ProgramV2, source: bytes, source_id: str | None, deadline):
+        self.program = program
+        self.source = source
+        self.source_id = source_id
+        self.deadline = deadline
+        self.symbols: dict[str, _Symbol] = {}
+        self.steps: list[dict] = []
+        self.names: list[dict] = []
+        self.work = 0
+        self.pattern_instances = 0
+        self.require: RequireDecl | None = None
+        self.require_values: dict[str, object] = {}  # field -> resolved syntax value
+        self.predicates: list[dict] = []
+        self.let_reads: dict[str, dict] = {}
+        self._reads: set[str] | None = None  # let names read while lowering a require field
+
+    # ------------------------------------------------------------ resources
+    def _cost(self, units: int, span: Span) -> None:
+        self.work += units
+        if self.work > MAX_WORK_UNITS:
+            raise _err('MEL-R005', span, f'the design needs more than {MAX_WORK_UNITS:,} work units')
+
+    def _check(self, span: Span) -> None:
+        self.deadline(span)
+
+    def _span_dict(self, span: Span) -> dict:
+        out = {'line': span.start.line, 'column': span.start.column, 'end_line': span.end.line,
+               'end_column': span.end.column}
+        if self.source_id is not None:
+            out['source_id'] = self.source_id
+        return out
+
+    # ------------------------------------------------------------ names
+    def _declare(self, name: str, span: Span, symbol: _Symbol) -> None:
+        if name in self.symbols or name in ('require', 'design'):
+            raise _err('MEL-C005', span, f'{snippet(name)!r} is already defined')
+        self.symbols[name] = symbol
+
+    def _lookup(self, ref: Ref) -> _Symbol:
+        sym = self.symbols.get(ref.parts[0])
+        if sym is None:
+            raise _err('MEL-C006', ref.span, f'{snippet(ref.parts[0])!r} is not defined above this use')
+        return sym
+
+    def _resolve_target(self, ref: Ref) -> tuple[str, str | None, Span]:
+        """(step name, selector or None) after following aliases; checks depth and selector existence."""
+        if ref.parts[0] == 'require':
+            raise _err('MEL-C007', ref.span, 'a requirement value is not a step or a selector')
+        sym = self._lookup(ref)
+        if len(ref.parts) > 2:
+            raise _err('MEL-C008', ref.span, f'{snippet(ref.text)!r} has more than one selector')
+        if sym.kind == 'name':
+            if len(ref.parts) == 2:
+                if sym.target[1] is not None:
+                    raise _err('MEL-C008', ref.span, f'{ref.parts[0]!r} already names a selector')
+                return self._check_selector(sym.target[0], ref.parts[1], ref.span)
+            return sym.target[0], sym.target[1], ref.span
+        if sym.kind != 'step':
+            raise _err('MEL-C007', ref.span, f'{snippet(ref.parts[0])!r} is a {sym.kind}, not a step')
+        if len(ref.parts) == 1:
+            return ref.parts[0], None, ref.span
+        return self._check_selector(ref.parts[0], ref.parts[1], ref.span)
+
+    def _check_selector(self, step: str, selector: str, span: Span):
+        sym = self.symbols[step]
+        if selector not in sym.selectors:
+            raise _err('MEL-C008', span, f'step {snippet(step)!r} ({sym.step_kind}) has no selector '
+                       f'{snippet(selector)!r}')
+        return step, selector, span
+
+    def _deref(self, value, span_field: str):
+        """Substitute let constants and require reads; leave step references as Ref."""
+        if isinstance(value, Ref):
+            if value.parts[0] == 'require':
+                field_name = value.parts[1]
+                if self.require is None or field_name not in self.require_values:
+                    raise _err('MEL-C006', value.span, f'require.{snippet(field_name)} is not defined above '
+                               'this use')
+                return self.require_values[field_name]
+            sym = self.symbols.get(value.parts[0])
+            if sym is not None and sym.kind == 'let':
+                if len(value.parts) != 1:
+                    raise _err('MEL-C008', value.span, 'a let constant has no selectors')
+                if self._reads is not None:
+                    self._reads.add(value.parts[0])
+                return sym.value
+            return value
+        if isinstance(value, ListV2):
+            return ListV2(tuple(self._deref(item, span_field) for item in value.items), value.span)
+        return value
+
+    # ------------------------------------------------------------ value kinds
+    def _text(self, value, field_name: str) -> str:
+        if not isinstance(value, String):
+            raise _err('MEL-C009', _span(value), f'{field_name} must be a string', field_name)
+        for ch in value.value:
+            if unicodedata.category(ch) in ('Cc', 'Cf', 'Zl', 'Zp'):
+                raise _err('MEL-C021', value.span, f'{field_name} contains U+{ord(ch):04X}', field_name)
+        return value.value
+
+    def _choice(self, value, kind: str, field_name: str) -> str:
+        text = self._text(value, field_name)
+        if text not in CHOICES[kind]:
+            raise _err('MEL-C013', value.span, f'{field_name} must be one of {list(CHOICES[kind])}', field_name)
+        return text
+
+    def _quantity(self, value, dimension: str, field_name: str) -> tuple[float, Span]:
+        if not isinstance(value, Quantity):
+            raise _err('MEL-C009', _span(value), f'{field_name} must be a {dimension} quantity', field_name)
+        try:
+            dim, number = convert_quantity(value.number, value.unit)
+        except KeyError:
+            raise _err('MEL-C011', value.span, f'unknown unit {snippet(value.unit or "")!r}', field_name) from None
+        if dim != dimension:
+            if dim == 'dimensionless':
+                raise _err('MEL-C010', value.span, f'{field_name} needs a {dimension} unit; a bare number is '
+                           'dimensionless', field_name)
+            raise _err('MEL-C010', value.span, f'{field_name} needs a {dimension} unit, not {value.unit!r} '
+                       f'({dim})', field_name)
+        if not math.isfinite(number):
+            raise _err('MEL-C012', value.span, f'{field_name} is not finite after conversion', field_name)
+        return (0.0 if number == 0 else number), value.span
+
+    def _positive(self, value, dimension: str, field_name: str) -> float:
+        number, span = self._quantity(value, dimension, field_name)
+        if not number > 0:
+            raise _err('MEL-C012', span, f'{field_name} must be greater than zero', field_name)
+        return number
+
+    def _q(self, dimension: str, number: float) -> dict:
+        return {'kind': 'quantity', 'dimension': dimension, 'value': number, 'unit': CANONICAL[dimension]}
+
+    # ------------------------------------------------------------ program
+    def run(self) -> CompiledConstruction:
+        from engineering.program.ir_v0_2 import (canonical_ir_bytes, fixed_requirements_sha256,
+                                                 ProgramIRV0_2)
+        from engineering.program.errors import ProgramError
+
+        program = self.program
+        steps = [i for i in program.items if isinstance(i, StepDecl)]
+        if not steps:
+            raise _err('MEL-C020', program.design_span, 'a construction design needs at least one step')
+        for item in program.items:
+            self._check(item.span)
+            if isinstance(item, Field):
+                raise _err('MEL-C001', item.span, 'a construction design cannot contain capability fields')
+            if isinstance(item, LetDecl):
+                self._let(item)
+            elif isinstance(item, NameDecl):
+                self._name(item)
+            elif isinstance(item, RequireDecl):
+                self._require(item)
+            else:
+                self._step(item)
+        last = steps[-1]
+        if self.symbols[last.name].produces != 'solid':
+            raise _err('MEL-C020', last.span, f'the last step {last.name!r} produces '
+                       f'{self.symbols[last.name].produces}, not a solid')
+        from engineering.program.ir_v0_2 import LetReadV2, PredicateV2
+        reads = [{'name': k, 'value': self.let_reads[k]} for k in sorted(self.let_reads)]
+        fixed = fixed_requirements_sha256([PredicateV2.model_validate(p, strict=False) for p in self.predicates],
+                                          [LetReadV2.model_validate(r, strict=False) for r in reads])
+        from engineering.program.hashing import source_sha256
+        record = {
+            'schema_version': 'mirum_program_ir_v0_2', 'language_version': LANGUAGE_VERSION,
+            'compiler_version': COMPILER_VERSION, 'registry_version': REGISTRY_VERSION,
+            'design': program.design,
+            'construction': {'schema_version': 'mirum_construction_graph_v0_2', 'steps': self.steps},
+            'names': self.names, 'output': last.name,
+            'check_plan': {'schema_version': 'mirum_check_plan_v0_2', 'predicates': self.predicates,
+                           'reads': reads, 'fixed_requirements_sha256': fixed},
+            'provenance': {'kind': 'language', 'source_sha256': source_sha256(self.source),
+                           **({'source_id': self.source_id} if self.source_id is not None else {})},
+            'span': self._span_dict(program.block_span),
+        }
+        try:
+            ir = ProgramIRV0_2.model_validate(record, strict=False)
+        except ProgramError as exc:  # pragma: no cover - the compiler only builds valid records
+            raise _err('MEL-S019', program.design_span, f'invalid program record: {exc.message}') from None
+        data = canonical_ir_bytes(ir)
+        return CompiledConstruction(ir=ir, ir_bytes=data, ir_sha256=hashlib.sha256(data).hexdigest(),
+                                    source_sha256=record['provenance']['source_sha256'],
+                                    fixed_requirements_sha256=fixed, work_units=self.work)
+
+    # ------------------------------------------------------------ items
+    def _let(self, item: LetDecl) -> None:
+        self._cost(WORK_UNITS['let'], item.span)
+        self._literal_check(item.value)
+        self._declare(item.name, item.name_span, _Symbol('let', item.name_span, value=item.value))
+
+    def _literal_check(self, value) -> None:
+        if isinstance(value, Ref):
+            raise _err('MEL-C009', value.span, 'a let value is a literal; it cannot reference a name')
+        if isinstance(value, ListV2):
+            for item in value.items:
+                self._literal_check(item)
+        elif isinstance(value, Quantity) and value.unit is not None and value.unit not in UNITS_V0_2:
+            raise _err('MEL-C011', value.span, f'unknown unit {snippet(value.unit)!r}')
+        elif isinstance(value, String):
+            self._text(value, 'let')
+
+    def _name(self, item: NameDecl) -> None:
+        self._cost(WORK_UNITS['name'], item.span)
+        step, selector, _ = self._resolve_target(item.target)
+        depth = 1
+        sym = self.symbols.get(item.target.parts[0])
+        if sym is not None and sym.kind == 'name':
+            depth = sym.depth + 1
+        if depth > MAX_ALIAS_DEPTH:
+            raise _err('MEL-R003', item.target.span, f'alias chain deeper than {MAX_ALIAS_DEPTH}')
+        self._declare(item.name, item.name_span, _Symbol('name', item.name_span, target=(step, selector),
+                                                         depth=depth))
+        self.names.append({'id': item.name, 'target': step if selector is None else f'{step}.{selector}',
+                           'span': self._span_dict(item.span)})
+
+    # ------------------------------------------------------------ steps
+    def _fields(self, item: StepDecl, spec: dict[str, str]) -> dict[str, Field]:
+        out: dict[str, Field] = {}
+        for f in item.fields:
+            if f.name in out:
+                raise _err('MEL-C005', f.name_span, f'field {f.name!r} is set more than once', f.name)
+            out[f.name] = f
+        for f in item.fields:
+            if f.name not in spec:
+                raise _err('MEL-C003', f.name_span, f'{item.kind} has no field {snippet(f.name)!r}', f.name)
+        for name in spec:
+            if name not in out:
+                raise _err('MEL-C004', item.name_span, f'{item.kind} {item.name!r} is missing {name!r} '
+                           '(no defaults)', name)
+        return out
+
+    def _step(self, item: StepDecl) -> None:
+        if item.kind not in PRODUCES:
+            raise _err('MEL-C002', item.kind_span, f'unknown step kind {snippet(item.kind)!r}')
+        if len(self.steps) >= MAX_STEPS:
+            raise _err('MEL-R001', item.span, f'more than {MAX_STEPS} steps')
+        if item.name in self.symbols or item.name in ('require', 'design'):
+            raise _err('MEL-C005', item.name_span, f'{snippet(item.name)!r} is already defined')
+        spec_key = item.kind
+        if item.kind == 'pattern':
+            arrangement = next((f for f in item.fields if f.name == 'arrangement'), None)
+            if arrangement is None:
+                raise _err('MEL-C004', item.name_span, f'pattern {item.name!r} is missing \'arrangement\'',
+                           'arrangement')
+            spec_key = 'pattern_' + self._choice(self._deref(arrangement.value, 'arrangement'), 'arrangement',
+                                                 'arrangement')
+        fields = self._fields(item, STEP_FIELDS[spec_key])
+        handlers = {'sketch': self._step_sketch, 'extrude': self._step_extrude, 'revolve': self._step_revolve,
+                    'boolean': self._step_boolean, 'fillet': self._step_fillet, 'chamfer': self._step_chamfer,
+                    'shell': self._step_shell, 'pattern': self._step_pattern, 'sweep': self._step_sweep,
+                    'loft': self._step_loft}
+        args, inputs, symbol = handlers[item.kind](item, fields)
+        symbol.step_kind = item.kind
+        self._declare(item.name, item.name_span, symbol)
+        self.steps.append({'id': item.name, 'operation': f'construct.{item.kind}',
+                           'operation_version': OPERATION_VERSION, 'args': args,
+                           'inputs': list(dict.fromkeys(inputs)), 'produces': symbol.produces,
+                           'span': self._span_dict(item.span)})
+
+    def _value(self, fields, name):
+        return self._deref(fields[name].value, name)
+
+    def _sketch_ref(self, fields, name: str, want: str) -> tuple[str, _Sketch]:
+        value = self._value(fields, name)
+        if not isinstance(value, Ref):
+            raise _err('MEL-C009', _span(value), f'{name} must reference a sketch', name)
+        step, selector, span = self._resolve_target(value)
+        sym = self.symbols[step]
+        if selector is not None or sym.step_kind != 'sketch':
+            raise _err('MEL-C007', span, f'{name} must reference a sketch', name)
+        if sym.produces != want:
+            label = 'a closed sketch' if want == 'sketch_closed' else 'an open sketch'
+            raise _err('MEL-C007', span, f'{name} must reference {label}', name)
+        return step, sym.sketch
+
+    def _solid_ref(self, fields, name: str, allow_set: bool = False) -> str:
+        value = self._value(fields, name)
+        if not isinstance(value, Ref):
+            raise _err('MEL-C009', _span(value), f'{name} must reference a solid step', name)
+        step, selector, span = self._resolve_target(value)
+        produces = self.symbols[step].produces
+        ok = produces == 'solid' or (allow_set and produces == 'solid_set')
+        if selector is not None or not ok:
+            raise _err('MEL-C007', span, f'{name} must reference a solid' + (' or a pattern' if allow_set else ''),
+                       name)
+        return step
+
+    def _selector_list(self, fields, name: str, want: tuple[str, ...], target: str) -> tuple[list, list]:
+        value = self._value(fields, name)
+        items = list(value.items) if isinstance(value, ListV2) else [value]
+        if not items:
+            raise _err('MEL-C012', _span(value), f'{name} needs at least one selector', name)
+        refs, inputs = [], []
+        for item in items:
+            if not isinstance(item, Ref):
+                raise _err('MEL-C009', _span(item), f'{name} must be selectors such as plate.side_edges', name)
+            step, selector, span = self._resolve_target(item)
+            if selector is None or self.symbols[step].selectors[selector] not in want:
+                kind = 'edge' if 'edge' in want else 'face'
+                raise _err('MEL-C007', span, f'{name} must select {kind}s', name)
+            text = f'{step}.{selector}'
+            if text in refs:
+                raise _err('MEL-C005', span, f'{text} is selected twice', name)
+            refs.append(text)
+            inputs.append(step)
+        return refs, inputs
+
+    def _selected_count(self, refs: list[str]) -> int:
+        count = 0
+        for text in refs:
+            step, selector = text.split('.')
+            sym = self.symbols[step]
+            if sym.selectors[selector] in ('edges', 'faces'):
+                n = sym.sketch.segment_count if sym.sketch is not None else 1
+                count += n
+            else:
+                count += 1
+        return count
+
+    # --- sketch
+    def _step_sketch(self, item, fields):
+        plane = self._choice(self._value(fields, 'plane'), 'plane', 'plane')
+        offset_value = self._value(fields, 'offset')
+        offset, _ = self._quantity(offset_value, 'length', 'offset')
+        profile = self._value(fields, 'profile')
+        sketch, segments_ir = self._profile(profile, plane, convert_quantity_exact(offset_value.number,
+                                                                                    offset_value.unit)[1])
+        if sketch.form == 'circle':
+            self._cost(10 + 2 ** 3, item.span)
+        produces = 'sketch_open' if sketch.form == 'open' else 'sketch_closed'
+        args = {'plane': {'kind': 'text', 'text': plane}, 'offset': self._q('length', offset),
+                'form': {'kind': 'text', 'text': sketch.form}, 'segments': {'kind': 'list', 'items': segments_ir}}
+        return args, [], _Symbol('step', item.name_span, produces=produces, sketch=sketch)
+
+    def _coord(self, value, field_name: str) -> Fraction:
+        """A sketch coordinate as the exact rational of its decimal literal: the solver and every exact
+        predicate work on the decimals as written; each solved coordinate is rounded to binary64 once."""
+        self._quantity(value, 'length', field_name)  # kind, unit and dimension checks
+        return convert_quantity_exact(value.number, value.unit)[1]
+
+    def _profile(self, profile, plane: str, offset: Fraction):
+        if not isinstance(profile, ListV2) or not profile.items:
+            raise _err('MEL-C016', _span(profile), 'profile must be a non-empty list of entries', 'profile')
+        entries = []
+        for entry in profile.items:
+            self._check(_span(entry))
+            if not isinstance(entry, ListV2) or not entry.items or not isinstance(entry.items[0], String):
+                raise _err('MEL-C016', _span(entry), 'each profile entry is a list starting with a tag such as '
+                           '"line"', 'profile')
+            entries.append(entry)
+        tag0 = entries[0].items[0].value
+        if tag0 == 'circle':
+            return self._circle(entries, plane, offset)
+        if tag0 != 'start':
+            raise _err('MEL-C016', entries[0].span, 'a path profile starts with ["start", u, v]', 'profile')
+        start = entries[0]
+        if len(start.items) != 3:
+            raise _err('MEL-C016', start.span, '"start" takes exactly u and v', 'profile')
+        u0, v0 = self._coord(start.items[1], 'profile'), self._coord(start.items[2], 'profile')
+        equations = [Equation(((0, Fraction(1)),), u0, 0), Equation(((1, Fraction(1)),), v0, 0)]
+        segs = []  # (kind, entry index, via (du, dv) or None)
+        closed = False
+        for idx, entry in enumerate(entries[1:], start=1):
+            tag = entry.items[0].value
+            if closed:
+                raise _err('MEL-C016', entry.span, '"close" must be the last entry', 'profile')
+            if tag == 'close':
+                if len(entry.items) != 1:
+                    raise _err('MEL-C016', entry.span, '"close" takes no values', 'profile')
+                closed = True
+                continue
+            if tag not in ('line', 'arc'):
+                raise _err('MEL-C016', entry.span, f'unknown profile entry {snippet(tag)!r}; use start, line, arc, '
+                           'close or circle', 'profile')
+            rest = list(entry.items[1:])
+            via = None
+            if tag == 'arc':
+                if len(rest) < 3 or not isinstance(rest[0], String) or rest[0].value != 'via':
+                    raise _err('MEL-C016', entry.span, 'an arc is ["arc", "via", du, dv, constraints...]',
+                               'profile')
+                via = (self._coord(rest[1], 'profile'), self._coord(rest[2], 'profile'))
+                rest = rest[3:]
+            point = len(segs) + 1
+            equations += self._constraints(rest, point, idx, entry)
+            segs.append((tag, idx, via))
+        n_points = len(segs) + 1
+        # Charge the solver's work before running it, so an over-cap sketch never starts solving.
+        self._cost(10 + (2 * n_points) ** 3, profile.span)
+        result, issue = solve(equations, 2 * n_points, check=lambda: self._check(profile.span))
+        if issue is not None:
+            if issue.kind == 'free':
+                point, coord = divmod(issue.origin, 2)
+                entry = entries[segs[point - 1][1]] if point > 0 else start
+                raise _err('MEL-C014', entry.span, f'sketch under-constrained: point {point} has a free '
+                           f'{"uv"[coord]} coordinate', 'profile')
+            entry = entries[issue.origin]
+            raise _err('MEL-C015', entry.span, f'sketch over-constrained: a {issue.kind} constraint in entry '
+                       f'{issue.origin + 1}', 'profile')
+        pts = [(result[2 * i], result[2 * i + 1]) for i in range(n_points)]
+        segments = []
+        for i, (tag, idx, via) in enumerate(segs):
+            a, b = pts[i], pts[i + 1]
+            v = None if via is None else (a[0] + via[0], a[1] + via[1])
+            segments.append(Segment(tag, a, b, v, idx))
+        if closed and pts[-1] != pts[0]:
+            # "close" adds a straight segment back to the start unless the path already ends there.
+            segments.append(Segment('line', pts[-1], pts[0], None, len(entries) - 1))
+        if not closed and pts[-1] == pts[0]:
+            raise _err('MEL-C016', entries[-1].span, 'the path returns to its start; end it with ["close"]',
+                       'profile')
+        self._validate_path(segments, closed, entries)
+        segments_ir = []
+        for s in segments:
+            coords = [s.start, s.via, s.end] if s.kind == 'arc' else [s.start, s.end]
+            items = [{'kind': 'text', 'text': s.kind}]
+            for p in coords:
+                items += [self._q('length', _f(p[0])), self._q('length', _f(p[1]))]
+            segments_ir.append({'kind': 'list', 'items': items})
+        sketch = _Sketch(plane, offset, 'closed' if closed else 'open', pts, segments)
+        return sketch, segments_ir
+
+    def _constraints(self, rest, point: int, idx: int, entry) -> list[Equation]:
+        u, v, pu, pv = 2 * point, 2 * point + 1, 2 * point - 2, 2 * point - 1
+        one = Fraction(1)
+        out, seen = [], set()
+        k = 0
+        while k < len(rest):
+            tag_value = rest[k]
+            if not isinstance(tag_value, String):
+                raise _err('MEL-C016', _span(tag_value), 'expected a constraint name such as "du"', 'profile')
+            tag = tag_value.value
+            if tag in seen:
+                raise _err('MEL-C015', tag_value.span, f'constraint {snippet(tag)!r} given twice', 'profile')
+            seen.add(tag)
+            if tag in ('horizontal', 'vertical'):
+                if tag == 'horizontal':
+                    out.append(Equation(((v, one), (pv, -one)), Fraction(0), idx))
+                else:
+                    out.append(Equation(((u, one), (pu, -one)), Fraction(0), idx))
+                k += 1
+                continue
+            if tag not in ('u', 'v', 'du', 'dv'):
+                raise _err('MEL-C016', tag_value.span, f'unknown constraint {snippet(tag)!r}; use u, v, du, dv, '
+                           'horizontal or vertical', 'profile')
+            if k + 1 >= len(rest):
+                raise _err('MEL-C016', tag_value.span, f'constraint {tag!r} needs a length', 'profile')
+            q = self._coord(rest[k + 1], 'profile')
+            if tag == 'u':
+                out.append(Equation(((u, one),), q, idx))
+            elif tag == 'v':
+                out.append(Equation(((v, one),), q, idx))
+            elif tag == 'du':
+                out.append(Equation(((u, one), (pu, -one)), q, idx))
+            else:
+                out.append(Equation(((v, one), (pv, -one)), q, idx))
+            k += 2
+        return out
+
+    def _circle(self, entries, plane: str, offset: Fraction):
+        entry = entries[0]
+        if len(entries) != 1:
+            raise _err('MEL-C016', entries[1].span, 'a circle profile has exactly one entry', 'profile')
+        if len(entry.items) != 4:
+            raise _err('MEL-C016', entry.span, 'a circle is ["circle", u, v, r]', 'profile')
+        cu, cv = self._coord(entry.items[1], 'profile'), self._coord(entry.items[2], 'profile')
+        r = self._coord(entry.items[3], 'profile')
+        if not r > 0:
+            raise _err('MEL-C012', _span(entry.items[3]), 'circle radius must be greater than zero', 'profile')
+        sketch = _Sketch(plane, offset, 'circle', [(cu, cv)], [], radius=r)
+        items = [{'kind': 'text', 'text': 'circle'}, self._q('length', _f(cu)), self._q('length', _f(cv)),
+                 self._q('length', _f(r))]
+        return sketch, [{'kind': 'list', 'items': items}]
+
+    def _validate_path(self, segments, closed: bool, entries) -> None:
+        def bad(seg, message):
+            return _err('MEL-C016', entries[seg.origin].span, message, 'profile')
+        if not segments:
+            raise _err('MEL-C016', entries[0].span, 'a path needs at least one segment', 'profile')
+        for s in segments:
+            if s.start == s.end:
+                raise bad(s, 'zero-length segment')
+            if s.kind == 'arc' and (cross(s.start, s.via, s.end) == 0):
+                raise bad(s, 'arc points are collinear')
+        if closed:
+            has_arc = any(s.kind == 'arc' for s in segments)
+            if len(segments) < (2 if has_arc else 3):
+                raise _err('MEL-C016', entries[-1].span, 'a closed path needs at least three segments '
+                           '(two if one is an arc)', 'profile')
+        lines = [s for s in segments if s.kind == 'line']
+        n = len(segments)
+        for i in range(n):
+            for j in range(i + 1, n):
+                a, b = segments[i], segments[j]
+                if a.kind != 'line' or b.kind != 'line':
+                    continue
+                adjacent = j == i + 1 or (closed and i == 0 and j == n - 1)
+                if closed and n == 3 and i == 0 and j == 2:
+                    adjacent = True
+                if adjacent:
+                    # Adjacent lines share one end; they overlap only if collinear and folding back.
+                    shared = a.end if j == i + 1 else a.start
+                    other_a = a.start if j == i + 1 else a.end
+                    other_b = b.end if j == i + 1 else b.start
+                    if cross(shared, other_a, other_b) == 0:
+                        da = (other_a[0] - shared[0], other_a[1] - shared[1])
+                        db = (other_b[0] - shared[0], other_b[1] - shared[1])
+                        if da[0] * db[0] + da[1] * db[1] > 0:
+                            raise bad(b, 'segment folds back over the previous one')
+                    continue
+                if segments_intersect(a.start, a.end, b.start, b.end):
+                    raise bad(b, f'segment {j + 1} crosses segment {i + 1}')
+        del lines
+
+    # --- solids
+    def _step_extrude(self, item, fields):
+        name, sketch = self._sketch_ref(fields, 'profile', 'sketch_closed')
+        distance = self._positive(self._value(fields, 'distance'), 'length', 'distance')
+        self._cost(100 + 10 * sketch.segment_count, item.span)
+        args = {'profile': _ref(name), 'distance': self._q('length', distance)}
+        return args, [name], _Symbol('step', item.name_span, produces='solid', sketch=sketch,
+                                     selectors=selectors_for('extrude', sketch))
+
+    def _step_revolve(self, item, fields):
+        name, sketch = self._sketch_ref(fields, 'profile', 'sketch_closed')
+        axis = self._choice(self._value(fields, 'axis'), 'axis', 'axis')
+        angle, span = self._quantity(self._value(fields, 'angle'), 'angle', 'angle')
+        if not 0 < angle <= 360:
+            raise _err('MEL-C012', span, 'angle must be in (0, 360] deg', 'angle')
+        u_axis, v_axis, _normal = PLANE_FRAMES[sketch.plane]
+        axis_vec = AXIS_VECTORS[axis]
+        if sketch.offset != 0 or axis_vec not in (u_axis, v_axis):
+            raise _err('MEL-C017', fields['axis'].value.span if isinstance(fields['axis'].value, String)
+                       else fields['axis'].span, f'axis {axis} must lie in the sketch plane {sketch.plane} '
+                       'with offset 0', 'axis')
+        perp = 1 if axis_vec == u_axis else 0  # the sketch coordinate measured away from the axis
+        values = [p[perp] for p in _profile_points(sketch)]
+        if any(x > 0 for x in values) and any(x < 0 for x in values):
+            raise _err('MEL-C017', fields['profile'].span, 'the profile lies on both sides of the axis', 'profile')
+        self._cost(100 + 10 * sketch.segment_count, item.span)
+        args = {'profile': _ref(name), 'axis': {'kind': 'text', 'text': axis}, 'angle': self._q('angle', angle)}
+        return args, [name], _Symbol('step', item.name_span, produces='solid', sketch=sketch,
+                                     selectors=selectors_for('revolve', sketch, angle_full=angle == 360))
+
+    def _step_boolean(self, item, fields):
+        op = self._choice(self._value(fields, 'operation'), 'boolean_op', 'operation')
+        target = self._solid_ref(fields, 'target')
+        tool = self._solid_ref(fields, 'tool', allow_set=True)
+        if tool == target:
+            raise _err('MEL-C012', fields['tool'].span, 'tool and target are the same step', 'tool')
+        self._cost(WORK_UNITS['boolean'], item.span)
+        args = {'operation': {'kind': 'text', 'text': op}, 'target': _ref(target), 'tool': _ref(tool)}
+        return args, [target, tool], _Symbol('step', item.name_span, produces='solid')
+
+    def _edge_step(self, item, fields, size_field: str):
+        target = self._solid_ref(fields, 'target')
+        refs, inputs = self._selector_list(fields, 'edges', ('edge', 'edges'), target)
+        size = self._positive(self._value(fields, size_field), 'length', size_field)
+        self._cost(500 + 200 * self._selected_count(refs), item.span)
+        args = {'target': _ref(target), 'edges': {'kind': 'list', 'items': [_ref(r) for r in refs]},
+                size_field: self._q('length', size)}
+        return args, [target, *inputs], _Symbol('step', item.name_span, produces='solid')
+
+    def _step_fillet(self, item, fields):
+        return self._edge_step(item, fields, 'radius')
+
+    def _step_chamfer(self, item, fields):
+        return self._edge_step(item, fields, 'distance')
+
+    def _step_shell(self, item, fields):
+        target = self._solid_ref(fields, 'target')
+        refs, inputs = self._selector_list(fields, 'remove', ('face', 'faces'), target)
+        thickness = self._positive(self._value(fields, 'thickness'), 'length', 'thickness')
+        self._cost(2000 + 200 * self._selected_count(refs), item.span)
+        args = {'target': _ref(target), 'remove': {'kind': 'list', 'items': [_ref(r) for r in refs]},
+                'thickness': self._q('length', thickness)}
+        return args, [target, *inputs], _Symbol('step', item.name_span, produces='solid')
+
+    def _step_pattern(self, item, fields):
+        target = self._solid_ref(fields, 'target')
+        arrangement = self._choice(self._value(fields, 'arrangement'), 'arrangement', 'arrangement')
+        count_value = self._value(fields, 'count')
+        if not isinstance(count_value, Quantity):
+            raise _err('MEL-C009', _span(count_value), 'count must be a whole number', 'count')
+        if count_value.unit is not None:
+            raise _err('MEL-C010', count_value.span, 'count is dimensionless; write it without a unit', 'count')
+        count = float(Fraction(Decimal(count_value.number)))
+        if not count.is_integer() or not 2 <= count <= MAX_PATTERN_INSTANCES:
+            raise _err('MEL-C012', count_value.span, f'count must be a whole number from 2 to '
+                       f'{MAX_PATTERN_INSTANCES}', 'count')
+        count_i = int(count)
+        self.pattern_instances += count_i
+        if self.pattern_instances > MAX_PATTERN_INSTANCES:
+            raise _err('MEL-R002', count_value.span, f'more than {MAX_PATTERN_INSTANCES} pattern instances in total')
+        args = {'target': _ref(target), 'arrangement': {'kind': 'text', 'text': arrangement},
+                'count': self._q('dimensionless', float(count_i))}
+        if arrangement == 'linear':
+            direction = self._choice(self._value(fields, 'direction'), 'axis', 'direction')
+            spacing = self._positive(self._value(fields, 'spacing'), 'length', 'spacing')
+            args['direction'] = {'kind': 'text', 'text': direction}
+            args['spacing'] = self._q('length', spacing)
+        else:
+            axis = self._choice(self._value(fields, 'axis'), 'axis', 'axis')
+            step, span = self._quantity(self._value(fields, 'step'), 'angle', 'step')
+            if not step > 0 or Fraction(step) * count_i > 360:
+                raise _err('MEL-C012', span, 'step must be > 0 deg with count x step <= 360 deg', 'step')
+            args['axis'] = {'kind': 'text', 'text': axis}
+            args['step'] = self._q('angle', step)
+        self._cost(1000 * count_i, item.span)
+        return args, [target], _Symbol('step', item.name_span, produces='solid_set')
+
+    def _step_sweep(self, item, fields):
+        pname, profile = self._sketch_ref(fields, 'profile', 'sketch_closed')
+        tname, path = self._sketch_ref(fields, 'path', 'sketch_open')
+        start = _world(path, path.points[0])
+        first = path.segments[0]
+        if first.kind == 'line':
+            tangent2 = (first.end[0] - first.start[0], first.end[1] - first.start[1])
+        else:
+            c = arc_center(first.start, first.via, first.end)
+            radial = (first.start[0] - c[0], first.start[1] - c[1])
+            tangent2 = (-radial[1], radial[0])
+        tangent = _world_dir(path, tangent2)
+        normal = PLANE_FRAMES[profile.plane][2]
+        if _cross3(tangent, normal) != (0, 0, 0):
+            raise _err('MEL-C017', fields['profile'].span, 'the profile plane must be perpendicular to the '
+                       'path at its start', 'profile')
+        if _dot3(tuple(s - o for s, o in zip(start, _world(profile, (Fraction(0), Fraction(0))))), normal) != 0:
+            raise _err('MEL-C017', fields['profile'].span, 'the profile plane must contain the path start '
+                       'point', 'profile')
+        self._cost(1000 + 100 * (profile.segment_count + path.segment_count), item.span)
+        args = {'profile': _ref(pname), 'path': _ref(tname)}
+        return args, [pname, tname], _Symbol('step', item.name_span, produces='solid',
+                                             selectors=selectors_for('sweep', None))
+
+    def _step_loft(self, item, fields):
+        value = self._value(fields, 'profiles')
+        if not isinstance(value, ListV2):
+            raise _err('MEL-C009', _span(value), 'profiles must be a list of sketches', 'profiles')
+        if len(value.items) < 2:
+            raise _err('MEL-C012', value.span, 'a loft needs at least two profiles', 'profiles')
+        names, sketches = [], []
+        for entry in value.items:
+            if not isinstance(entry, Ref):
+                raise _err('MEL-C009', _span(entry), 'profiles must reference sketches', 'profiles')
+            step, selector, span = self._resolve_target(entry)
+            sym = self.symbols[step]
+            if selector is not None or sym.step_kind != 'sketch' or sym.produces != 'sketch_closed':
+                raise _err('MEL-C007', span, 'profiles must reference closed sketches', 'profiles')
+            if step in names:
+                raise _err('MEL-C005', span, f'{step} is listed twice', 'profiles')
+            names.append(step)
+            sketches.append(sym.sketch)
+        mode = self._choice(self._value(fields, 'mode'), 'loft_mode', 'mode')
+        first = sketches[0]
+        for k, s in enumerate(sketches[1:], start=1):
+            if s.plane != first.plane or not s.offset > sketches[k - 1].offset:
+                raise _err('MEL-C017', _span(value.items[k]), 'loft profiles must share the plane kind and have '
+                           'strictly increasing offsets', 'profiles')
+            if s.segment_count != first.segment_count:
+                raise _err('MEL-C017', _span(value.items[k]), 'loft profiles must have the same number of '
+                           'segments', 'profiles')
+        self._cost(1000 + 100 * sum(s.segment_count for s in sketches), item.span)
+        args = {'profiles': {'kind': 'list', 'items': [_ref(n) for n in names]},
+                'mode': {'kind': 'text', 'text': mode}}
+        return args, names, _Symbol('step', item.name_span, produces='solid', selectors=selectors_for('loft', None))
+
+    # ------------------------------------------------------------ require
+    def _require(self, item: RequireDecl) -> None:
+        if self.require is not None:
+            raise _err('MEL-C005', item.span, 'a design has at most one require block')
+        self.require = item
+        seen: dict[str, Field] = {}
+        for f in item.fields:
+            self._check(f.span)
+            self._cost(WORK_UNITS['require_field'], f.span)
+            if f.name in seen:
+                raise _err('MEL-C005', f.name_span, f'requirement {f.name!r} is set more than once', f.name)
+            if f.name not in REQUIRE_FIELDS:
+                raise _err('MEL-C018', f.name_span, f'unknown requirement {snippet(f.name)!r}; use one of '
+                           f'{list(REQUIRE_FIELDS)}', f.name)
+            seen[f.name] = f
+        if ('mass_max' in seen) != ('density' in seen):
+            missing = 'density' if 'mass_max' in seen else 'mass_max'
+            present = seen['mass_max' if 'mass_max' in seen else 'density']
+            raise _err('MEL-C018', present.span, f'{present.name} needs {missing} in the same require block',
+                       missing)
+        density = None
+        for f in item.fields:
+            reads: set[str] = set()
+            self._reads = reads
+            value = self._require_value(f)
+            self._reads = None
+            if f.name == 'density':
+                density = value
+            self.require_values[f.name] = self._deref_lets_only(f.value)
+            for name in reads:
+                lit = self.symbols[name].value
+                self.let_reads[name] = _literal_ir(lit)
+            self._predicate(f, value, sorted(reads))
+        if density is not None:
+            for p in self.predicates:
+                if p['kind'] == 'mass_le':
+                    p['inputs'] = {'density': density}
+
+    def _deref_lets_only(self, value):
+        if isinstance(value, Ref) and value.parts[0] in self.symbols and self.symbols[value.parts[0]].kind == 'let':
+            return self.symbols[value.parts[0]].value
+        if isinstance(value, ListV2):
+            return ListV2(tuple(self._deref_lets_only(v) for v in value.items), value.span)
+        return value
+
+    def _no_construction(self, value, field_name: str) -> None:
+        """One-way flow: a requirement value may read let constants only (LANGUAGE-0.2.md section 9)."""
+        if isinstance(value, Ref):
+            sym = self.symbols.get(value.parts[0])
+            if value.parts[0] == 'require' or sym is None:
+                raise _err('MEL-C006', value.span, f'{snippet(value.text)!r} is not defined above this use',
+                           field_name)
+            if sym.kind != 'let':
+                raise _err('MEL-C019', value.span, f'requirement {field_name} reads {snippet(value.text)!r}; '
+                           'requirements may read let constants only', field_name)
+        if isinstance(value, ListV2):
+            for v in value.items:
+                self._no_construction(v, field_name)
+
+    def _require_value(self, f: Field):
+        name = f.name
+        if name == 'clearance':
+            value = f.value
+            if not isinstance(value, ListV2) or len(value.items) != 3:
+                raise _err('MEL-C018', _span(value), 'clearance is [step_a, step_b, distance]', name)
+            subjects = []
+            for item in value.items[:2]:
+                if not isinstance(item, Ref) or len(item.parts) != 1:
+                    raise _err('MEL-C018', _span(item), 'clearance subjects are step names', name)
+                sym = self._lookup(item)
+                if sym.kind != 'step' or sym.produces not in ('solid', 'solid_set'):
+                    raise _err('MEL-C018', item.span, 'clearance subjects must be solid steps', name)
+                subjects.append(item.parts[0])
+            if subjects[0] == subjects[1]:
+                raise _err('MEL-C018', value.span, 'clearance needs two different steps', name)
+            self._no_construction(value.items[2], name)
+            distance = self._req_positive(self._deref(value.items[2], name), 'length', name)
+            return {'subjects': subjects, 'limit': self._q('length', distance)}
+        self._no_construction(f.value, name)
+        value = self._deref(f.value, name)
+        if name in ('mass_max', 'density', 'min_wall'):
+            dim = {'mass_max': 'mass', 'density': 'density', 'min_wall': 'length'}[name]
+            return self._q(dim, self._req_positive(value, dim, name))
+        if name == 'safety_factor':
+            return self._q('dimensionless', self._req_positive(value, 'dimensionless', name))
+        if name == 'envelope':
+            if not isinstance(value, ListV2) or len(value.items) != 3:
+                raise _err('MEL-C018', _span(value), 'envelope is [x, y, z] lengths', name)
+            return [self._q('length', self._req_positive(v, 'length', name)) for v in value.items]
+        # temperature
+        if not isinstance(value, ListV2) or len(value.items) != 2:
+            raise _err('MEL-C018', _span(value), 'temperature is [low, high]', name)
+        lo, hi = (self._req_quantity(v, 'temperature', name) for v in value.items)
+        if not 0 <= lo < hi:
+            raise _err('MEL-C018', value.span, 'temperature needs 0 K <= low < high', name)
+        return [self._q('temperature', lo), self._q('temperature', hi)]
+
+    def _req_quantity(self, value, dim: str, name: str) -> float:
+        try:
+            number, _ = self._quantity(value, dim, name)
+        except MelError as exc:
+            if exc.diagnostic.code in ('MEL-C009', 'MEL-C010', 'MEL-C011', 'MEL-C012'):
+                raise _err('MEL-C018', exc.diagnostic.span, exc.diagnostic.message, name) from None
+            raise
+        return number
+
+    def _req_positive(self, value, dim: str, name: str) -> float:
+        number = self._req_quantity(value, dim, name)
+        if not number > 0:
+            raise _err('MEL-C018', _span(value), f'{name} must be greater than zero', name)
+        return number
+
+    def _predicate(self, f: Field, value, reads: list[str]) -> None:
+        span = self._span_dict(f.span)
+        base = {'id': f'require.{f.name}', 'reads': reads, 'span': span}
+        if f.name == 'density':
+            return
+        if f.name == 'mass_max':
+            p = {**base, 'kind': 'mass_le', 'subjects': [], 'limit': value, 'comparison': 'le',
+                 'evaluation': 'measured'}
+        elif f.name == 'envelope':
+            p = {**base, 'kind': 'envelope_le', 'subjects': [], 'limit': {'kind': 'list', 'items': value},
+                 'comparison': 'le', 'evaluation': 'measured'}
+        elif f.name == 'clearance':
+            p = {**base, 'kind': 'clearance_ge', 'subjects': value['subjects'], 'limit': value['limit'],
+                 'comparison': 'ge', 'evaluation': 'measured'}
+        elif f.name == 'min_wall':
+            p = {**base, 'kind': 'min_wall_ge', 'subjects': [], 'limit': value, 'comparison': 'ge',
+                 'evaluation': 'registered_analysis'}
+        elif f.name == 'safety_factor':
+            p = {**base, 'kind': 'safety_factor_ge', 'subjects': [], 'limit': value, 'comparison': 'ge',
+                 'evaluation': 'registered_analysis'}
+        else:
+            p = {**base, 'kind': 'temperature_range', 'subjects': [], 'limit': {'kind': 'list', 'items': value},
+                 'comparison': 'within', 'evaluation': 'registered_analysis'}
+        self.predicates.append(p)
+
+
+# ---------------------------------------------------------------- small pure helpers
+
+def _f(x: Fraction) -> float:
+    v = float(x)
+    return 0.0 if v == 0 else v
+
+
+def _ref(target: str) -> dict:
+    return {'kind': 'ref', 'target': target}
+
+
+def _span(value) -> Span:
+    return value.span
+
+
+def _literal_ir(value) -> dict:
+    if isinstance(value, Quantity):
+        dim, number = convert_quantity(value.number, value.unit)
+        return {'kind': 'quantity', 'dimension': dim, 'value': 0.0 if number == 0 else number,
+                'unit': CANONICAL[dim]}
+    if isinstance(value, String):
+        return {'kind': 'text', 'text': value.value}
+    return {'kind': 'list', 'items': [_literal_ir(v) for v in value.items]}
+
+
+def _profile_points(sketch: _Sketch):
+    if sketch.form == 'circle':
+        (cu, cv), r = sketch.points[0], sketch.radius
+        return [(cu - r, cv), (cu + r, cv), (cu, cv - r), (cu, cv + r)]
+    pts = list(sketch.points)
+    pts += [s.via for s in sketch.segments if s.via is not None]
+    return pts
+
+
+def _world(sketch: _Sketch, p) -> tuple:
+    u_axis, v_axis, normal = PLANE_FRAMES[sketch.plane]
+    return tuple(sketch.offset * n + p[0] * a + p[1] * b for a, b, n in zip(u_axis, v_axis, normal))
+
+
+def _world_dir(sketch: _Sketch, d) -> tuple:
+    u_axis, v_axis, _ = PLANE_FRAMES[sketch.plane]
+    return tuple(d[0] * a + d[1] * b for a, b in zip(u_axis, v_axis))
+
+
+def _cross3(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def _dot3(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+
+def compile_construction_program(program: ProgramV2, source: bytes, *, source_id: str | None = None,
+                                 deadline_s: float = 2.0, clock=time.monotonic) -> CompiledConstruction:
+    start = clock()
+
+    def deadline(span: Span) -> None:
+        if clock() - start > deadline_s:
+            raise _err('MEL-R006', span, f'compile deadline of {deadline_s:g} s exceeded')
+    deadline(program.design_span)
+    if not _design_ok(program.design):
+        raise _err('MEL-S010', program.design_span, 'design name must be lower case: a letter, then letters, '
+                   'digits or _ (at most 64)', 'design')
+    return _Compiler(program, source, source_id, deadline).run()
+
+
+def _design_ok(name: str) -> bool:
+    import re
+    return re.fullmatch('[a-z][a-z0-9_]{0,63}', name) is not None
+
+
+_ZERO = Span(Position(0, 1, 1), Position(0, 1, 1))

@@ -1,0 +1,23 @@
+language mirum "0.2";
+design fillet_5 {
+  sketch s {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 0 mm, 0 mm],
+      ["line", "du", 60 mm, "horizontal"],
+      ["line", "vertical", "dv", 40 mm],
+      ["line", "horizontal", "u", 0 mm],
+      ["close"]
+    ];
+  }
+  extrude block {
+    profile = s;
+    distance = 4 mm;
+  }
+  fillet body {
+    target = block;
+    edges = [block.side_edge_1, block.side_edge_3];
+    radius = 10 mm;
+  }
+}
