@@ -7,6 +7,12 @@
 Pure Python (no OCP), so it runs on the Linux gate shards and on the Windows front-end job. It prints one
 ``MEL-SPEED-FRONTEND {json}`` line that the S1 evidence copies from the CI log, and writes the same JSON to
 ``$MEL_SPEED_FRONTEND_OUT`` when that is set. The inputs are checked against their frozen hashes first.
+
+Timing is only scored where the machine is not shared with other tests: the Windows front-end job sets
+``MEL_SPEED_TIMING_STRICT=1`` and fails on a miss, and the Linux number comes from the ``mel-speed-s1`` job in the
+gate image. On the native gate shards, which run CAD tests beside this one, a miss is reported as an expected
+failure with its numbers (a loaded shard once measured the corpus p95 at 6.8 ms and the largest file at 787 ms,
+three times the dedicated runs), so load on a shared runner cannot turn unrelated PRs red.
 """
 from __future__ import annotations
 
@@ -46,6 +52,10 @@ def test_frontend_p95_within_targets():
     if out:
         Path(out).write_text(json.dumps(result, indent=1, sort_keys=True) + '\n', encoding='utf-8')
     assert result['corpus_samples'] == 154 * 20
+    if result['corpus_p95_ms'] > s1.FRONTEND_P95_MS and os.environ.get('MEL_SPEED_TIMING_STRICT') != '1':
+        import pytest
+        pytest.xfail(f"corpus p95 {result['corpus_p95_ms']:.2f} ms > {s1.FRONTEND_P95_MS} ms on a shared runner "
+                     '(scored only where MEL_SPEED_TIMING_STRICT=1 and in the mel-speed-s1 job)')
     assert result['corpus_p95_ms'] <= s1.FRONTEND_P95_MS, summary
 
 
