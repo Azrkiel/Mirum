@@ -1,0 +1,2245 @@
+language mirum "0.2";
+design largest {
+  // box 1 of 107: 15 mm x 20 mm x 10 mm at u = 0 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s1 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 0 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 0 mm],
+      ["close"]
+    ];
+  }
+  extrude e1 {
+    profile = s1;
+    distance = 10 mm;
+  }
+  // box 2 of 107: 15 mm x 20 mm x 10 mm at u = 10 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s2 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 10 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 10 mm],
+      ["close"]
+    ];
+  }
+  extrude e2 {
+    profile = s2;
+    distance = 10 mm;
+  }
+  boolean b2 {
+    operation = "union";
+    target = e1;
+    tool = e2;
+  }
+  // box 3 of 107: 15 mm x 20 mm x 10 mm at u = 20 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s3 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 20 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 20 mm],
+      ["close"]
+    ];
+  }
+  extrude e3 {
+    profile = s3;
+    distance = 10 mm;
+  }
+  boolean b3 {
+    operation = "union";
+    target = b2;
+    tool = e3;
+  }
+  // box 4 of 107: 15 mm x 20 mm x 10 mm at u = 30 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s4 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 30 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 30 mm],
+      ["close"]
+    ];
+  }
+  extrude e4 {
+    profile = s4;
+    distance = 10 mm;
+  }
+  boolean b4 {
+    operation = "union";
+    target = b3;
+    tool = e4;
+  }
+  // box 5 of 107: 15 mm x 20 mm x 10 mm at u = 40 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s5 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 40 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 40 mm],
+      ["close"]
+    ];
+  }
+  extrude e5 {
+    profile = s5;
+    distance = 10 mm;
+  }
+  boolean b5 {
+    operation = "union";
+    target = b4;
+    tool = e5;
+  }
+  // box 6 of 107: 15 mm x 20 mm x 10 mm at u = 50 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s6 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 50 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 50 mm],
+      ["close"]
+    ];
+  }
+  extrude e6 {
+    profile = s6;
+    distance = 10 mm;
+  }
+  boolean b6 {
+    operation = "union";
+    target = b5;
+    tool = e6;
+  }
+  // box 7 of 107: 15 mm x 20 mm x 10 mm at u = 60 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s7 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 60 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 60 mm],
+      ["close"]
+    ];
+  }
+  extrude e7 {
+    profile = s7;
+    distance = 10 mm;
+  }
+  boolean b7 {
+    operation = "union";
+    target = b6;
+    tool = e7;
+  }
+  // box 8 of 107: 15 mm x 20 mm x 10 mm at u = 70 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s8 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 70 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 70 mm],
+      ["close"]
+    ];
+  }
+  extrude e8 {
+    profile = s8;
+    distance = 10 mm;
+  }
+  boolean b8 {
+    operation = "union";
+    target = b7;
+    tool = e8;
+  }
+  // box 9 of 107: 15 mm x 20 mm x 10 mm at u = 80 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s9 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 80 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 80 mm],
+      ["close"]
+    ];
+  }
+  extrude e9 {
+    profile = s9;
+    distance = 10 mm;
+  }
+  boolean b9 {
+    operation = "union";
+    target = b8;
+    tool = e9;
+  }
+  // box 10 of 107: 15 mm x 20 mm x 10 mm at u = 90 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s10 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 90 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 90 mm],
+      ["close"]
+    ];
+  }
+  extrude e10 {
+    profile = s10;
+    distance = 10 mm;
+  }
+  boolean b10 {
+    operation = "union";
+    target = b9;
+    tool = e10;
+  }
+  // box 11 of 107: 15 mm x 20 mm x 10 mm at u = 100 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s11 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 100 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 100 mm],
+      ["close"]
+    ];
+  }
+  extrude e11 {
+    profile = s11;
+    distance = 10 mm;
+  }
+  boolean b11 {
+    operation = "union";
+    target = b10;
+    tool = e11;
+  }
+  // box 12 of 107: 15 mm x 20 mm x 10 mm at u = 110 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s12 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 110 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 110 mm],
+      ["close"]
+    ];
+  }
+  extrude e12 {
+    profile = s12;
+    distance = 10 mm;
+  }
+  boolean b12 {
+    operation = "union";
+    target = b11;
+    tool = e12;
+  }
+  // box 13 of 107: 15 mm x 20 mm x 10 mm at u = 120 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s13 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 120 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 120 mm],
+      ["close"]
+    ];
+  }
+  extrude e13 {
+    profile = s13;
+    distance = 10 mm;
+  }
+  boolean b13 {
+    operation = "union";
+    target = b12;
+    tool = e13;
+  }
+  // box 14 of 107: 15 mm x 20 mm x 10 mm at u = 130 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s14 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 130 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 130 mm],
+      ["close"]
+    ];
+  }
+  extrude e14 {
+    profile = s14;
+    distance = 10 mm;
+  }
+  boolean b14 {
+    operation = "union";
+    target = b13;
+    tool = e14;
+  }
+  // box 15 of 107: 15 mm x 20 mm x 10 mm at u = 140 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s15 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 140 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 140 mm],
+      ["close"]
+    ];
+  }
+  extrude e15 {
+    profile = s15;
+    distance = 10 mm;
+  }
+  boolean b15 {
+    operation = "union";
+    target = b14;
+    tool = e15;
+  }
+  // box 16 of 107: 15 mm x 20 mm x 10 mm at u = 150 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s16 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 150 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 150 mm],
+      ["close"]
+    ];
+  }
+  extrude e16 {
+    profile = s16;
+    distance = 10 mm;
+  }
+  boolean b16 {
+    operation = "union";
+    target = b15;
+    tool = e16;
+  }
+  // box 17 of 107: 15 mm x 20 mm x 10 mm at u = 160 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s17 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 160 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 160 mm],
+      ["close"]
+    ];
+  }
+  extrude e17 {
+    profile = s17;
+    distance = 10 mm;
+  }
+  boolean b17 {
+    operation = "union";
+    target = b16;
+    tool = e17;
+  }
+  // box 18 of 107: 15 mm x 20 mm x 10 mm at u = 170 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s18 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 170 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 170 mm],
+      ["close"]
+    ];
+  }
+  extrude e18 {
+    profile = s18;
+    distance = 10 mm;
+  }
+  boolean b18 {
+    operation = "union";
+    target = b17;
+    tool = e18;
+  }
+  // box 19 of 107: 15 mm x 20 mm x 10 mm at u = 180 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s19 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 180 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 180 mm],
+      ["close"]
+    ];
+  }
+  extrude e19 {
+    profile = s19;
+    distance = 10 mm;
+  }
+  boolean b19 {
+    operation = "union";
+    target = b18;
+    tool = e19;
+  }
+  // box 20 of 107: 15 mm x 20 mm x 10 mm at u = 190 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s20 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 190 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 190 mm],
+      ["close"]
+    ];
+  }
+  extrude e20 {
+    profile = s20;
+    distance = 10 mm;
+  }
+  boolean b20 {
+    operation = "union";
+    target = b19;
+    tool = e20;
+  }
+  // box 21 of 107: 15 mm x 20 mm x 10 mm at u = 200 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s21 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 200 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 200 mm],
+      ["close"]
+    ];
+  }
+  extrude e21 {
+    profile = s21;
+    distance = 10 mm;
+  }
+  boolean b21 {
+    operation = "union";
+    target = b20;
+    tool = e21;
+  }
+  // box 22 of 107: 15 mm x 20 mm x 10 mm at u = 210 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s22 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 210 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 210 mm],
+      ["close"]
+    ];
+  }
+  extrude e22 {
+    profile = s22;
+    distance = 10 mm;
+  }
+  boolean b22 {
+    operation = "union";
+    target = b21;
+    tool = e22;
+  }
+  // box 23 of 107: 15 mm x 20 mm x 10 mm at u = 220 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s23 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 220 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 220 mm],
+      ["close"]
+    ];
+  }
+  extrude e23 {
+    profile = s23;
+    distance = 10 mm;
+  }
+  boolean b23 {
+    operation = "union";
+    target = b22;
+    tool = e23;
+  }
+  // box 24 of 107: 15 mm x 20 mm x 10 mm at u = 230 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s24 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 230 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 230 mm],
+      ["close"]
+    ];
+  }
+  extrude e24 {
+    profile = s24;
+    distance = 10 mm;
+  }
+  boolean b24 {
+    operation = "union";
+    target = b23;
+    tool = e24;
+  }
+  // box 25 of 107: 15 mm x 20 mm x 10 mm at u = 240 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s25 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 240 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 240 mm],
+      ["close"]
+    ];
+  }
+  extrude e25 {
+    profile = s25;
+    distance = 10 mm;
+  }
+  boolean b25 {
+    operation = "union";
+    target = b24;
+    tool = e25;
+  }
+  // box 26 of 107: 15 mm x 20 mm x 10 mm at u = 250 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s26 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 250 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 250 mm],
+      ["close"]
+    ];
+  }
+  extrude e26 {
+    profile = s26;
+    distance = 10 mm;
+  }
+  boolean b26 {
+    operation = "union";
+    target = b25;
+    tool = e26;
+  }
+  // box 27 of 107: 15 mm x 20 mm x 10 mm at u = 260 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s27 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 260 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 260 mm],
+      ["close"]
+    ];
+  }
+  extrude e27 {
+    profile = s27;
+    distance = 10 mm;
+  }
+  boolean b27 {
+    operation = "union";
+    target = b26;
+    tool = e27;
+  }
+  // box 28 of 107: 15 mm x 20 mm x 10 mm at u = 270 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s28 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 270 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 270 mm],
+      ["close"]
+    ];
+  }
+  extrude e28 {
+    profile = s28;
+    distance = 10 mm;
+  }
+  boolean b28 {
+    operation = "union";
+    target = b27;
+    tool = e28;
+  }
+  // box 29 of 107: 15 mm x 20 mm x 10 mm at u = 280 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s29 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 280 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 280 mm],
+      ["close"]
+    ];
+  }
+  extrude e29 {
+    profile = s29;
+    distance = 10 mm;
+  }
+  boolean b29 {
+    operation = "union";
+    target = b28;
+    tool = e29;
+  }
+  // box 30 of 107: 15 mm x 20 mm x 10 mm at u = 290 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s30 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 290 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 290 mm],
+      ["close"]
+    ];
+  }
+  extrude e30 {
+    profile = s30;
+    distance = 10 mm;
+  }
+  boolean b30 {
+    operation = "union";
+    target = b29;
+    tool = e30;
+  }
+  // box 31 of 107: 15 mm x 20 mm x 10 mm at u = 300 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s31 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 300 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 300 mm],
+      ["close"]
+    ];
+  }
+  extrude e31 {
+    profile = s31;
+    distance = 10 mm;
+  }
+  boolean b31 {
+    operation = "union";
+    target = b30;
+    tool = e31;
+  }
+  // box 32 of 107: 15 mm x 20 mm x 10 mm at u = 310 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s32 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 310 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 310 mm],
+      ["close"]
+    ];
+  }
+  extrude e32 {
+    profile = s32;
+    distance = 10 mm;
+  }
+  boolean b32 {
+    operation = "union";
+    target = b31;
+    tool = e32;
+  }
+  // box 33 of 107: 15 mm x 20 mm x 10 mm at u = 320 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s33 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 320 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 320 mm],
+      ["close"]
+    ];
+  }
+  extrude e33 {
+    profile = s33;
+    distance = 10 mm;
+  }
+  boolean b33 {
+    operation = "union";
+    target = b32;
+    tool = e33;
+  }
+  // box 34 of 107: 15 mm x 20 mm x 10 mm at u = 330 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s34 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 330 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 330 mm],
+      ["close"]
+    ];
+  }
+  extrude e34 {
+    profile = s34;
+    distance = 10 mm;
+  }
+  boolean b34 {
+    operation = "union";
+    target = b33;
+    tool = e34;
+  }
+  // box 35 of 107: 15 mm x 20 mm x 10 mm at u = 340 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s35 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 340 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 340 mm],
+      ["close"]
+    ];
+  }
+  extrude e35 {
+    profile = s35;
+    distance = 10 mm;
+  }
+  boolean b35 {
+    operation = "union";
+    target = b34;
+    tool = e35;
+  }
+  // box 36 of 107: 15 mm x 20 mm x 10 mm at u = 350 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s36 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 350 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 350 mm],
+      ["close"]
+    ];
+  }
+  extrude e36 {
+    profile = s36;
+    distance = 10 mm;
+  }
+  boolean b36 {
+    operation = "union";
+    target = b35;
+    tool = e36;
+  }
+  // box 37 of 107: 15 mm x 20 mm x 10 mm at u = 360 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s37 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 360 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 360 mm],
+      ["close"]
+    ];
+  }
+  extrude e37 {
+    profile = s37;
+    distance = 10 mm;
+  }
+  boolean b37 {
+    operation = "union";
+    target = b36;
+    tool = e37;
+  }
+  // box 38 of 107: 15 mm x 20 mm x 10 mm at u = 370 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s38 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 370 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 370 mm],
+      ["close"]
+    ];
+  }
+  extrude e38 {
+    profile = s38;
+    distance = 10 mm;
+  }
+  boolean b38 {
+    operation = "union";
+    target = b37;
+    tool = e38;
+  }
+  // box 39 of 107: 15 mm x 20 mm x 10 mm at u = 380 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s39 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 380 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 380 mm],
+      ["close"]
+    ];
+  }
+  extrude e39 {
+    profile = s39;
+    distance = 10 mm;
+  }
+  boolean b39 {
+    operation = "union";
+    target = b38;
+    tool = e39;
+  }
+  // box 40 of 107: 15 mm x 20 mm x 10 mm at u = 390 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s40 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 390 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 390 mm],
+      ["close"]
+    ];
+  }
+  extrude e40 {
+    profile = s40;
+    distance = 10 mm;
+  }
+  boolean b40 {
+    operation = "union";
+    target = b39;
+    tool = e40;
+  }
+  // box 41 of 107: 15 mm x 20 mm x 10 mm at u = 400 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s41 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 400 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 400 mm],
+      ["close"]
+    ];
+  }
+  extrude e41 {
+    profile = s41;
+    distance = 10 mm;
+  }
+  boolean b41 {
+    operation = "union";
+    target = b40;
+    tool = e41;
+  }
+  // box 42 of 107: 15 mm x 20 mm x 10 mm at u = 410 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s42 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 410 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 410 mm],
+      ["close"]
+    ];
+  }
+  extrude e42 {
+    profile = s42;
+    distance = 10 mm;
+  }
+  boolean b42 {
+    operation = "union";
+    target = b41;
+    tool = e42;
+  }
+  // box 43 of 107: 15 mm x 20 mm x 10 mm at u = 420 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s43 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 420 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 420 mm],
+      ["close"]
+    ];
+  }
+  extrude e43 {
+    profile = s43;
+    distance = 10 mm;
+  }
+  boolean b43 {
+    operation = "union";
+    target = b42;
+    tool = e43;
+  }
+  // box 44 of 107: 15 mm x 20 mm x 10 mm at u = 430 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s44 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 430 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 430 mm],
+      ["close"]
+    ];
+  }
+  extrude e44 {
+    profile = s44;
+    distance = 10 mm;
+  }
+  boolean b44 {
+    operation = "union";
+    target = b43;
+    tool = e44;
+  }
+  // box 45 of 107: 15 mm x 20 mm x 10 mm at u = 440 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s45 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 440 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 440 mm],
+      ["close"]
+    ];
+  }
+  extrude e45 {
+    profile = s45;
+    distance = 10 mm;
+  }
+  boolean b45 {
+    operation = "union";
+    target = b44;
+    tool = e45;
+  }
+  // box 46 of 107: 15 mm x 20 mm x 10 mm at u = 450 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s46 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 450 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 450 mm],
+      ["close"]
+    ];
+  }
+  extrude e46 {
+    profile = s46;
+    distance = 10 mm;
+  }
+  boolean b46 {
+    operation = "union";
+    target = b45;
+    tool = e46;
+  }
+  // box 47 of 107: 15 mm x 20 mm x 10 mm at u = 460 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s47 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 460 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 460 mm],
+      ["close"]
+    ];
+  }
+  extrude e47 {
+    profile = s47;
+    distance = 10 mm;
+  }
+  boolean b47 {
+    operation = "union";
+    target = b46;
+    tool = e47;
+  }
+  // box 48 of 107: 15 mm x 20 mm x 10 mm at u = 470 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s48 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 470 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 470 mm],
+      ["close"]
+    ];
+  }
+  extrude e48 {
+    profile = s48;
+    distance = 10 mm;
+  }
+  boolean b48 {
+    operation = "union";
+    target = b47;
+    tool = e48;
+  }
+  // box 49 of 107: 15 mm x 20 mm x 10 mm at u = 480 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s49 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 480 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 480 mm],
+      ["close"]
+    ];
+  }
+  extrude e49 {
+    profile = s49;
+    distance = 10 mm;
+  }
+  boolean b49 {
+    operation = "union";
+    target = b48;
+    tool = e49;
+  }
+  // box 50 of 107: 15 mm x 20 mm x 10 mm at u = 490 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s50 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 490 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 490 mm],
+      ["close"]
+    ];
+  }
+  extrude e50 {
+    profile = s50;
+    distance = 10 mm;
+  }
+  boolean b50 {
+    operation = "union";
+    target = b49;
+    tool = e50;
+  }
+  // box 51 of 107: 15 mm x 20 mm x 10 mm at u = 500 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s51 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 500 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 500 mm],
+      ["close"]
+    ];
+  }
+  extrude e51 {
+    profile = s51;
+    distance = 10 mm;
+  }
+  boolean b51 {
+    operation = "union";
+    target = b50;
+    tool = e51;
+  }
+  // box 52 of 107: 15 mm x 20 mm x 10 mm at u = 510 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s52 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 510 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 510 mm],
+      ["close"]
+    ];
+  }
+  extrude e52 {
+    profile = s52;
+    distance = 10 mm;
+  }
+  boolean b52 {
+    operation = "union";
+    target = b51;
+    tool = e52;
+  }
+  // box 53 of 107: 15 mm x 20 mm x 10 mm at u = 520 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s53 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 520 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 520 mm],
+      ["close"]
+    ];
+  }
+  extrude e53 {
+    profile = s53;
+    distance = 10 mm;
+  }
+  boolean b53 {
+    operation = "union";
+    target = b52;
+    tool = e53;
+  }
+  // box 54 of 107: 15 mm x 20 mm x 10 mm at u = 530 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s54 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 530 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 530 mm],
+      ["close"]
+    ];
+  }
+  extrude e54 {
+    profile = s54;
+    distance = 10 mm;
+  }
+  boolean b54 {
+    operation = "union";
+    target = b53;
+    tool = e54;
+  }
+  // box 55 of 107: 15 mm x 20 mm x 10 mm at u = 540 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s55 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 540 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 540 mm],
+      ["close"]
+    ];
+  }
+  extrude e55 {
+    profile = s55;
+    distance = 10 mm;
+  }
+  boolean b55 {
+    operation = "union";
+    target = b54;
+    tool = e55;
+  }
+  // box 56 of 107: 15 mm x 20 mm x 10 mm at u = 550 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s56 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 550 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 550 mm],
+      ["close"]
+    ];
+  }
+  extrude e56 {
+    profile = s56;
+    distance = 10 mm;
+  }
+  boolean b56 {
+    operation = "union";
+    target = b55;
+    tool = e56;
+  }
+  // box 57 of 107: 15 mm x 20 mm x 10 mm at u = 560 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s57 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 560 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 560 mm],
+      ["close"]
+    ];
+  }
+  extrude e57 {
+    profile = s57;
+    distance = 10 mm;
+  }
+  boolean b57 {
+    operation = "union";
+    target = b56;
+    tool = e57;
+  }
+  // box 58 of 107: 15 mm x 20 mm x 10 mm at u = 570 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s58 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 570 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 570 mm],
+      ["close"]
+    ];
+  }
+  extrude e58 {
+    profile = s58;
+    distance = 10 mm;
+  }
+  boolean b58 {
+    operation = "union";
+    target = b57;
+    tool = e58;
+  }
+  // box 59 of 107: 15 mm x 20 mm x 10 mm at u = 580 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s59 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 580 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 580 mm],
+      ["close"]
+    ];
+  }
+  extrude e59 {
+    profile = s59;
+    distance = 10 mm;
+  }
+  boolean b59 {
+    operation = "union";
+    target = b58;
+    tool = e59;
+  }
+  // box 60 of 107: 15 mm x 20 mm x 10 mm at u = 590 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s60 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 590 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 590 mm],
+      ["close"]
+    ];
+  }
+  extrude e60 {
+    profile = s60;
+    distance = 10 mm;
+  }
+  boolean b60 {
+    operation = "union";
+    target = b59;
+    tool = e60;
+  }
+  // box 61 of 107: 15 mm x 20 mm x 10 mm at u = 600 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s61 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 600 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 600 mm],
+      ["close"]
+    ];
+  }
+  extrude e61 {
+    profile = s61;
+    distance = 10 mm;
+  }
+  boolean b61 {
+    operation = "union";
+    target = b60;
+    tool = e61;
+  }
+  // box 62 of 107: 15 mm x 20 mm x 10 mm at u = 610 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s62 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 610 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 610 mm],
+      ["close"]
+    ];
+  }
+  extrude e62 {
+    profile = s62;
+    distance = 10 mm;
+  }
+  boolean b62 {
+    operation = "union";
+    target = b61;
+    tool = e62;
+  }
+  // box 63 of 107: 15 mm x 20 mm x 10 mm at u = 620 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s63 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 620 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 620 mm],
+      ["close"]
+    ];
+  }
+  extrude e63 {
+    profile = s63;
+    distance = 10 mm;
+  }
+  boolean b63 {
+    operation = "union";
+    target = b62;
+    tool = e63;
+  }
+  // box 64 of 107: 15 mm x 20 mm x 10 mm at u = 630 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s64 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 630 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 630 mm],
+      ["close"]
+    ];
+  }
+  extrude e64 {
+    profile = s64;
+    distance = 10 mm;
+  }
+  boolean b64 {
+    operation = "union";
+    target = b63;
+    tool = e64;
+  }
+  // box 65 of 107: 15 mm x 20 mm x 10 mm at u = 640 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s65 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 640 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 640 mm],
+      ["close"]
+    ];
+  }
+  extrude e65 {
+    profile = s65;
+    distance = 10 mm;
+  }
+  boolean b65 {
+    operation = "union";
+    target = b64;
+    tool = e65;
+  }
+  // box 66 of 107: 15 mm x 20 mm x 10 mm at u = 650 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s66 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 650 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 650 mm],
+      ["close"]
+    ];
+  }
+  extrude e66 {
+    profile = s66;
+    distance = 10 mm;
+  }
+  boolean b66 {
+    operation = "union";
+    target = b65;
+    tool = e66;
+  }
+  // box 67 of 107: 15 mm x 20 mm x 10 mm at u = 660 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s67 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 660 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 660 mm],
+      ["close"]
+    ];
+  }
+  extrude e67 {
+    profile = s67;
+    distance = 10 mm;
+  }
+  boolean b67 {
+    operation = "union";
+    target = b66;
+    tool = e67;
+  }
+  // box 68 of 107: 15 mm x 20 mm x 10 mm at u = 670 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s68 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 670 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 670 mm],
+      ["close"]
+    ];
+  }
+  extrude e68 {
+    profile = s68;
+    distance = 10 mm;
+  }
+  boolean b68 {
+    operation = "union";
+    target = b67;
+    tool = e68;
+  }
+  // box 69 of 107: 15 mm x 20 mm x 10 mm at u = 680 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s69 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 680 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 680 mm],
+      ["close"]
+    ];
+  }
+  extrude e69 {
+    profile = s69;
+    distance = 10 mm;
+  }
+  boolean b69 {
+    operation = "union";
+    target = b68;
+    tool = e69;
+  }
+  // box 70 of 107: 15 mm x 20 mm x 10 mm at u = 690 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s70 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 690 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 690 mm],
+      ["close"]
+    ];
+  }
+  extrude e70 {
+    profile = s70;
+    distance = 10 mm;
+  }
+  boolean b70 {
+    operation = "union";
+    target = b69;
+    tool = e70;
+  }
+  // box 71 of 107: 15 mm x 20 mm x 10 mm at u = 700 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s71 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 700 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 700 mm],
+      ["close"]
+    ];
+  }
+  extrude e71 {
+    profile = s71;
+    distance = 10 mm;
+  }
+  boolean b71 {
+    operation = "union";
+    target = b70;
+    tool = e71;
+  }
+  // box 72 of 107: 15 mm x 20 mm x 10 mm at u = 710 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s72 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 710 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 710 mm],
+      ["close"]
+    ];
+  }
+  extrude e72 {
+    profile = s72;
+    distance = 10 mm;
+  }
+  boolean b72 {
+    operation = "union";
+    target = b71;
+    tool = e72;
+  }
+  // box 73 of 107: 15 mm x 20 mm x 10 mm at u = 720 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s73 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 720 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 720 mm],
+      ["close"]
+    ];
+  }
+  extrude e73 {
+    profile = s73;
+    distance = 10 mm;
+  }
+  boolean b73 {
+    operation = "union";
+    target = b72;
+    tool = e73;
+  }
+  // box 74 of 107: 15 mm x 20 mm x 10 mm at u = 730 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s74 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 730 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 730 mm],
+      ["close"]
+    ];
+  }
+  extrude e74 {
+    profile = s74;
+    distance = 10 mm;
+  }
+  boolean b74 {
+    operation = "union";
+    target = b73;
+    tool = e74;
+  }
+  // box 75 of 107: 15 mm x 20 mm x 10 mm at u = 740 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s75 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 740 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 740 mm],
+      ["close"]
+    ];
+  }
+  extrude e75 {
+    profile = s75;
+    distance = 10 mm;
+  }
+  boolean b75 {
+    operation = "union";
+    target = b74;
+    tool = e75;
+  }
+  // box 76 of 107: 15 mm x 20 mm x 10 mm at u = 750 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s76 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 750 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 750 mm],
+      ["close"]
+    ];
+  }
+  extrude e76 {
+    profile = s76;
+    distance = 10 mm;
+  }
+  boolean b76 {
+    operation = "union";
+    target = b75;
+    tool = e76;
+  }
+  // box 77 of 107: 15 mm x 20 mm x 10 mm at u = 760 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s77 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 760 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 760 mm],
+      ["close"]
+    ];
+  }
+  extrude e77 {
+    profile = s77;
+    distance = 10 mm;
+  }
+  boolean b77 {
+    operation = "union";
+    target = b76;
+    tool = e77;
+  }
+  // box 78 of 107: 15 mm x 20 mm x 10 mm at u = 770 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s78 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 770 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 770 mm],
+      ["close"]
+    ];
+  }
+  extrude e78 {
+    profile = s78;
+    distance = 10 mm;
+  }
+  boolean b78 {
+    operation = "union";
+    target = b77;
+    tool = e78;
+  }
+  // box 79 of 107: 15 mm x 20 mm x 10 mm at u = 780 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s79 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 780 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 780 mm],
+      ["close"]
+    ];
+  }
+  extrude e79 {
+    profile = s79;
+    distance = 10 mm;
+  }
+  boolean b79 {
+    operation = "union";
+    target = b78;
+    tool = e79;
+  }
+  // box 80 of 107: 15 mm x 20 mm x 10 mm at u = 790 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s80 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 790 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 790 mm],
+      ["close"]
+    ];
+  }
+  extrude e80 {
+    profile = s80;
+    distance = 10 mm;
+  }
+  boolean b80 {
+    operation = "union";
+    target = b79;
+    tool = e80;
+  }
+  // box 81 of 107: 15 mm x 20 mm x 10 mm at u = 800 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s81 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 800 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 800 mm],
+      ["close"]
+    ];
+  }
+  extrude e81 {
+    profile = s81;
+    distance = 10 mm;
+  }
+  boolean b81 {
+    operation = "union";
+    target = b80;
+    tool = e81;
+  }
+  // box 82 of 107: 15 mm x 20 mm x 10 mm at u = 810 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s82 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 810 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 810 mm],
+      ["close"]
+    ];
+  }
+  extrude e82 {
+    profile = s82;
+    distance = 10 mm;
+  }
+  boolean b82 {
+    operation = "union";
+    target = b81;
+    tool = e82;
+  }
+  // box 83 of 107: 15 mm x 20 mm x 10 mm at u = 820 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s83 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 820 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 820 mm],
+      ["close"]
+    ];
+  }
+  extrude e83 {
+    profile = s83;
+    distance = 10 mm;
+  }
+  boolean b83 {
+    operation = "union";
+    target = b82;
+    tool = e83;
+  }
+  // box 84 of 107: 15 mm x 20 mm x 10 mm at u = 830 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s84 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 830 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 830 mm],
+      ["close"]
+    ];
+  }
+  extrude e84 {
+    profile = s84;
+    distance = 10 mm;
+  }
+  boolean b84 {
+    operation = "union";
+    target = b83;
+    tool = e84;
+  }
+  // box 85 of 107: 15 mm x 20 mm x 10 mm at u = 840 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s85 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 840 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 840 mm],
+      ["close"]
+    ];
+  }
+  extrude e85 {
+    profile = s85;
+    distance = 10 mm;
+  }
+  boolean b85 {
+    operation = "union";
+    target = b84;
+    tool = e85;
+  }
+  // box 86 of 107: 15 mm x 20 mm x 10 mm at u = 850 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s86 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 850 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 850 mm],
+      ["close"]
+    ];
+  }
+  extrude e86 {
+    profile = s86;
+    distance = 10 mm;
+  }
+  boolean b86 {
+    operation = "union";
+    target = b85;
+    tool = e86;
+  }
+  // box 87 of 107: 15 mm x 20 mm x 10 mm at u = 860 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s87 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 860 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 860 mm],
+      ["close"]
+    ];
+  }
+  extrude e87 {
+    profile = s87;
+    distance = 10 mm;
+  }
+  boolean b87 {
+    operation = "union";
+    target = b86;
+    tool = e87;
+  }
+  // box 88 of 107: 15 mm x 20 mm x 10 mm at u = 870 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s88 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 870 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 870 mm],
+      ["close"]
+    ];
+  }
+  extrude e88 {
+    profile = s88;
+    distance = 10 mm;
+  }
+  boolean b88 {
+    operation = "union";
+    target = b87;
+    tool = e88;
+  }
+  // box 89 of 107: 15 mm x 20 mm x 10 mm at u = 880 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s89 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 880 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 880 mm],
+      ["close"]
+    ];
+  }
+  extrude e89 {
+    profile = s89;
+    distance = 10 mm;
+  }
+  boolean b89 {
+    operation = "union";
+    target = b88;
+    tool = e89;
+  }
+  // box 90 of 107: 15 mm x 20 mm x 10 mm at u = 890 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s90 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 890 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 890 mm],
+      ["close"]
+    ];
+  }
+  extrude e90 {
+    profile = s90;
+    distance = 10 mm;
+  }
+  boolean b90 {
+    operation = "union";
+    target = b89;
+    tool = e90;
+  }
+  // box 91 of 107: 15 mm x 20 mm x 10 mm at u = 900 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s91 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 900 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 900 mm],
+      ["close"]
+    ];
+  }
+  extrude e91 {
+    profile = s91;
+    distance = 10 mm;
+  }
+  boolean b91 {
+    operation = "union";
+    target = b90;
+    tool = e91;
+  }
+  // box 92 of 107: 15 mm x 20 mm x 10 mm at u = 910 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s92 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 910 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 910 mm],
+      ["close"]
+    ];
+  }
+  extrude e92 {
+    profile = s92;
+    distance = 10 mm;
+  }
+  boolean b92 {
+    operation = "union";
+    target = b91;
+    tool = e92;
+  }
+  // box 93 of 107: 15 mm x 20 mm x 10 mm at u = 920 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s93 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 920 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 920 mm],
+      ["close"]
+    ];
+  }
+  extrude e93 {
+    profile = s93;
+    distance = 10 mm;
+  }
+  boolean b93 {
+    operation = "union";
+    target = b92;
+    tool = e93;
+  }
+  // box 94 of 107: 15 mm x 20 mm x 10 mm at u = 930 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s94 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 930 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 930 mm],
+      ["close"]
+    ];
+  }
+  extrude e94 {
+    profile = s94;
+    distance = 10 mm;
+  }
+  boolean b94 {
+    operation = "union";
+    target = b93;
+    tool = e94;
+  }
+  // box 95 of 107: 15 mm x 20 mm x 10 mm at u = 940 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s95 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 940 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 940 mm],
+      ["close"]
+    ];
+  }
+  extrude e95 {
+    profile = s95;
+    distance = 10 mm;
+  }
+  boolean b95 {
+    operation = "union";
+    target = b94;
+    tool = e95;
+  }
+  // box 96 of 107: 15 mm x 20 mm x 10 mm at u = 950 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s96 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 950 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 950 mm],
+      ["close"]
+    ];
+  }
+  extrude e96 {
+    profile = s96;
+    distance = 10 mm;
+  }
+  boolean b96 {
+    operation = "union";
+    target = b95;
+    tool = e96;
+  }
+  // box 97 of 107: 15 mm x 20 mm x 10 mm at u = 960 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s97 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 960 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 960 mm],
+      ["close"]
+    ];
+  }
+  extrude e97 {
+    profile = s97;
+    distance = 10 mm;
+  }
+  boolean b97 {
+    operation = "union";
+    target = b96;
+    tool = e97;
+  }
+  // box 98 of 107: 15 mm x 20 mm x 10 mm at u = 970 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s98 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 970 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 970 mm],
+      ["close"]
+    ];
+  }
+  extrude e98 {
+    profile = s98;
+    distance = 10 mm;
+  }
+  boolean b98 {
+    operation = "union";
+    target = b97;
+    tool = e98;
+  }
+  // box 99 of 107: 15 mm x 20 mm x 10 mm at u = 980 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s99 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 980 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 980 mm],
+      ["close"]
+    ];
+  }
+  extrude e99 {
+    profile = s99;
+    distance = 10 mm;
+  }
+  boolean b99 {
+    operation = "union";
+    target = b98;
+    tool = e99;
+  }
+  // box 100 of 107: 15 mm x 20 mm x 10 mm at u = 990 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s100 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 990 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 990 mm],
+      ["close"]
+    ];
+  }
+  extrude e100 {
+    profile = s100;
+    distance = 10 mm;
+  }
+  boolean b100 {
+    operation = "union";
+    target = b99;
+    tool = e100;
+  }
+  // box 101 of 107: 15 mm x 20 mm x 10 mm at u = 1000 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s101 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 1000 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 1000 mm],
+      ["close"]
+    ];
+  }
+  extrude e101 {
+    profile = s101;
+    distance = 10 mm;
+  }
+  boolean b101 {
+    operation = "union";
+    target = b100;
+    tool = e101;
+  }
+  // box 102 of 107: 15 mm x 20 mm x 10 mm at u = 1010 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s102 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 1010 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 1010 mm],
+      ["close"]
+    ];
+  }
+  extrude e102 {
+    profile = s102;
+    distance = 10 mm;
+  }
+  boolean b102 {
+    operation = "union";
+    target = b101;
+    tool = e102;
+  }
+  // box 103 of 107: 15 mm x 20 mm x 10 mm at u = 1020 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s103 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 1020 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 1020 mm],
+      ["close"]
+    ];
+  }
+  extrude e103 {
+    profile = s103;
+    distance = 10 mm;
+  }
+  boolean b103 {
+    operation = "union";
+    target = b102;
+    tool = e103;
+  }
+  // box 104 of 107: 15 mm x 20 mm x 10 mm at u = 1030 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s104 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 1030 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 1030 mm],
+      ["close"]
+    ];
+  }
+  extrude e104 {
+    profile = s104;
+    distance = 10 mm;
+  }
+  boolean b104 {
+    operation = "union";
+    target = b103;
+    tool = e104;
+  }
+  // box 105 of 107: 15 mm x 20 mm x 10 mm at u = 1040 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s105 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 1040 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 1040 mm],
+      ["close"]
+    ];
+  }
+  extrude e105 {
+    profile = s105;
+    distance = 10 mm;
+  }
+  boolean b105 {
+    operation = "union";
+    target = b104;
+    tool = e105;
+  }
+  // box 106 of 107: 15 mm x 20 mm x 10 mm at u = 1050 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s106 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 1050 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 1050 mm],
+      ["close"]
+    ];
+  }
+  extrude e106 {
+    profile = s106;
+    distance = 10 mm;
+  }
+  boolean b106 {
+    operation = "union";
+    target = b105;
+    tool = e106;
+  }
+  // box 107 of 107: 15 mm x 20 mm x 10 mm at u = 1060 mm, unioned into the chain. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  sketch s107 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 1060 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 1060 mm],
+      ["close"]
+    ];
+  }
+  extrude e107 {
+    profile = s107;
+    distance = 10 mm;
+  }
+  boolean b107 {
+    operation = "union";
+    target = b106;
+    tool = e107;
+  }
+}

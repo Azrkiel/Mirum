@@ -1,0 +1,43 @@
+{
+ "corpus": {
+  "manifest": "backend/tests/fixtures/mel_v0_2/corpus/manifest.json",
+  "manifest_sha256": "c661d5eb9e6cc0442010beb678d0cfa4a20fa10ad26f460b637c25ffeb2daff4",
+  "programs": 154
+ },
+ "frontend": {
+  "largest_repeats": 50,
+  "repeats_per_program": 20,
+  "statistic": "p95 over all timed compiles (nearest-rank)",
+  "warmup_compiles_per_program": 1
+ },
+ "frozen": "2026-12-20",
+ "largest": {
+  "boxes": 107,
+  "bytes": 63935,
+  "comment_bytes": 204,
+  "comments": 107,
+  "file": "largest.mir",
+  "rule": "most boxes under the 10,000-token cap, then one comment per box up to 64,000 bytes",
+  "sha256": "d0c79394eccaceaa8802e3aaced911b4cb00e7d16054b1de5ff11bf887bc47da",
+  "tokens": 9944
+ },
+ "memory": {
+  "baseline": "worker RSS after build 1",
+  "builds": 100,
+  "final": "worker RSS after build 100",
+  "kill_test": "SIGKILL the worker, then rebuild program 1 and compare with its cold build",
+  "sequence": "the first 100 corpus programs in manifest order"
+ },
+ "negatives": {
+  "dir": "backend/tests/fixtures/mel_v0_2/steps",
+  "expected_sha256": "2836213ffc14c695e16a7689b594d7db2226fb4245afb53b747555d3a891e99c"
+ },
+ "plan": "MEL speed S1",
+ "stages": {
+  "cold": "one fresh worker process per build",
+  "order": "corpus manifest order",
+  "reproducible_step": true,
+  "serial": true,
+  "warm": "one warm worker for all 154 builds; its first build includes the OCP import"
+ }
+}
