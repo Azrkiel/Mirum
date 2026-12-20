@@ -171,7 +171,7 @@ The normal is u × v. A point (u, v) on a sketch is the world point origin + off
 | `["start", u, v]` | First point, explicit coordinates. Must be the first entry of a path. |
 | `["line", c...]` | Straight segment from the previous point to a new point constrained by `c...`. |
 | `["arc", "via", du, dv, c...]` | Three-point arc from the previous point, through (previous + (du, dv)), to a new point constrained by `c...`. |
-| `["close"]` | Straight segment from the last point back to the start. Last entry of a closed path. |
+| `["close"]` | Closes the path: a straight segment from the last point back to the start, or nothing when the last point already is the start (for example after an arc that ends there). Last entry of a closed path. |
 | `["circle", u, v, r]` | A full circle, centre (u, v), radius r > 0. The only entry of a circle profile. |
 
 Constraints `c...` on the new end point (each at most once per entry):
@@ -184,8 +184,9 @@ Constraints `c...` on the new end point (each at most once per entry):
 | `"vertical"` | u equals the previous point's u |
 
 All coordinates are lengths. Every constraint is a linear equation in the unknown point coordinates, so a profile
-is a linear system. The compiler solves it exactly over the rationals (every binary64 input is an exact
-rational), in source order, then rounds each coordinate to binary64 once:
+is a linear system. The compiler solves it exactly over the rationals (every decimal literal, times its exact unit
+factor, is an exact rational), in source order, then rounds each coordinate to binary64 once. The exact checks
+below (collinear arcs, crossings, the sweep and revolve preconditions) use the same exact values:
 
 - fewer independent equations than unknowns: **under-constrained**, MEL-C014, naming the first point that still
   has a free coordinate and which one (u or v);
@@ -194,8 +195,8 @@ rational), in source order, then rounds each coordinate to binary64 once:
 
 Both carry the span of the entry that introduced the offending equation. A path without `["close"]` is open
 (usable only as a sweep path); a path with it is closed. Further structure rules (MEL-C016): `start` exactly
-once and first; at least two segments in an open path and three in a closed path (a closed path of one line and
-one arc, or two arcs, also counts); no zero-length segment; no collinear arc; no two non-adjacent line segments
+once and first; at least one segment in an open path and three in a closed path (two when one of them is an
+arc); an open path may not end at its start (end it with `["close"]`); no zero-length segment; no collinear arc; no two non-adjacent line segments
 of a closed path that intersect. Arc-arc and arc-line intersections are checked by the kernel at build
 (MEL-X002).
 
@@ -312,8 +313,11 @@ as in 0.1. Lexical (L) and syntax (P) codes are unchanged; P003 accepts `"0.1"` 
 | MEL-X004 | execution | Result is not exactly one valid solid |
 | MEL-X005 | execution | Backend unavailable |
 
-Execution diagnostics carry the span of the step. An adapter answers `supports()` for the whole program before
-running anything; an unsupported step is MEL-X001 and there is no fallback to another backend. A failed
+Execution diagnostics carry the span of the step. After each step the adapter checks that the result is one valid
+solid and checks the step's mathematical post-conditions: a union never loses volume, a subtraction or an
+intersection never gains it, and a fillet, chamfer or shell must change the volume (a shell must reduce it). A
+kernel result that breaks one is MEL-X002, never accepted; OCCT can return its input unchanged instead of failing.
+An adapter answers `supports()` for the whole program before running anything; an unsupported step is MEL-X001 and there is no fallback to another backend. A failed
 proposal (any diagnostic) never replaces the last accepted revision.
 
 ## 11. The 0.2 formatter
