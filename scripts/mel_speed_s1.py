@@ -33,7 +33,11 @@ FROZEN_MANIFEST_SHA256 = '03e07d33c32d5c57842292dac8d702abb0ca3b986c36b2739a51b4
 
 # (proposed) targets from the task; actuals are reported either way.
 FRONTEND_P95_MS = 5.0
-LARGEST_P95_MS = 150.0
+# The task proposed 150 ms. The owner's decision of 2026-12-20 (S1 PR #201) set 200 ms for files under 64 KiB on
+# Linux and Windows after the measured 168.9 ms (gate image) and 191.1 ms (Windows CI); MEL 0.3 owns the lexer and
+# lowering and is asked to bring the large-file path back toward 150 ms.
+LARGEST_P95_MS_PROPOSED = 150.0
+LARGEST_P95_MS = 200.0
 WARM_SPEEDUP_MIN = 0.30
 MEMORY_GROWTH_MAX = 0.10
 
