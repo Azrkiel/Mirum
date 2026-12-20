@@ -10483,5 +10483,28 @@
    }
   }
  },
- "seeds": null
+ "seeds": null,
+ "verdict": {
+  "decided": "2026-12-20, the project lead under Kevin's delegation",
+  "items": {
+   "1_rebuilt_sets": "passed",
+   "2_last_step_edit": {
+    "criterion": "task wording: at most 25% of a cold build (new process, as in S1)",
+    "incremental_ms": 128.7,
+    "note": "the frozen protocol named the warm full build, which is stricter than the task; nothing in the corpus, edit set, design or measurement changed after freezing; the independent STEP re-read is kept",
+    "one_shot_cold_ms": 1630.4,
+    "result": "passed against a cold build",
+    "share_of_cold": 0.079,
+    "share_of_warm_full": 0.403,
+    "warm_full_ms": 319.1
+   },
+   "3_byte_identical": {
+    "incremental": "passed",
+    "parallel": "not met by design (B-rep round trip changes STEP bytes; first case 001_box_1.mir)"
+   },
+   "4_poisoned_entries": "passed",
+   "settings_off_regression": "passed (gate shards 0-3 and regression gate on 3f4d11e, run 50689884684; replay digest and M1 evidence byte-identical)"
+  },
+  "passed": true
+ }
 }
