@@ -46,6 +46,6 @@ K51: the native backend stays behind `MIRUM_ENGINEERING_PROGRAMS` (default off),
 
 | Phase | State | Evidence |
 |---|---|---|
-| S1 fast first answer (stage timings, `check`, warm OCCT worker behind `MIRUM_OCCT_WARM_WORKER`, default off) | open PR; not passed: the largest-file front-end target (150 ms, proposed) is missed | [S1.md](evidence/mel-speed/S1.md), [S1.json](evidence/mel-speed/S1.json), plan [2026-12-20-mel-speed-s1.md](../../2026-12-20-mel-speed-s1.md) |
+| S1 fast first answer (stage timings, `check`, warm OCCT worker behind `MIRUM_OCCT_WARM_WORKER`, default off) | PR #201 open; not passed: largest-file front-end p95 168.9 ms Linux gate, 191.1 ms Windows, target 150 ms (proposed); items 1, 3, 4, 5 passed | [S1.md](evidence/mel-speed/S1.md), [S1.json](evidence/mel-speed/S1.json), plan [2026-12-20-mel-speed-s1.md](../../2026-12-20-mel-speed-s1.md) |
 | S2 step cache and incremental rebuild | not started (needs S1 passed) | - |
 | S3 cached checks and incremental recheck | not started (needs S2 passed and R5's gate on main; R5 is not on main at `071c266`) | - |
