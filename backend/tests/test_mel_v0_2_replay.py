@@ -25,7 +25,21 @@ def test_golden_covers_beam_plate_bay_and_thermal():
         assert part in names
 
 
-@pytest.mark.parametrize('rel', sorted(GOLDEN))
+# The CAD gate image copies backend/ but not docs/. A golden entry outside backend/ is checked through a
+# byte-identical copy under backend/ (same source hash), which test_v0_1_source_replays_byte_identical replays.
+IN_BACKEND = sorted(rel for rel in GOLDEN if rel.startswith('backend/'))
+
+
+def test_every_golden_source_outside_backend_has_a_byte_identical_copy_in_backend():
+    backend_hashes = {GOLDEN[rel]['source_sha256']: rel for rel in IN_BACKEND}
+    for rel in GOLDEN:
+        if not rel.startswith('backend/'):
+            copy = backend_hashes.get(GOLDEN[rel]['source_sha256'])
+            assert copy is not None, rel
+            assert GOLDEN[rel] == GOLDEN[copy]
+
+
+@pytest.mark.parametrize('rel', IN_BACKEND)
 def test_v0_1_source_replays_byte_identical(rel):
     data = (ROOT / rel).read_bytes()
     compiled = compile_source(data, source_id='replay')
