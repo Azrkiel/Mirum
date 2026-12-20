@@ -810,6 +810,19 @@ async def _apply_diff_and_export(
 _ASSURANCE_UNVERIFIED = "unverified_geometry"
 
 
+def _complete_event(payload: dict, **checks: str) -> str:
+    """The only builder of a free-form ``complete`` SSE line (unification J0).
+
+    ``checks`` holds the free-form ladder checks that ran (``sandbox_execution``,
+    ``geometry_certificate``, ``intent_check``); a check not given never ran. The level is
+    computed from those states only; an event that delivers no model earns none.
+    ``assurance`` keeps its old value beside the new keys.
+    """
+    from engineering.assurance import freeform_event_fields
+    delivered = isinstance(payload.get("glb"), str) and bool(payload["glb"])
+    return f"data: {json.dumps({**payload, **freeform_event_fields(delivered, **checks)})}\n\n"
+
+
 def _rules_draft(capability_id: str, prompt: str) -> dict | None:
     """Rules-only draft for a routed capability; None when it has no installed proposer.
 
@@ -841,6 +854,7 @@ def _route_event(prompt: str) -> dict | None:
         return None
     event = {'step': 'route', 'status': 'done', 'workflow': decision.capability_id,
              'capability_id': decision.capability_id, 'assurance': decision.assurance,
+             'assurance_ceiling': decision.assurance_ceiling,
              'reason': decision.reason,
              'detail': ('Routed to the deterministic CO2 dragster workflow'
                         if decision.capability_id == 'co2_dragster'
@@ -859,7 +873,7 @@ def _provider_failure(exc: ChatGPTGenerationError) -> str:
         "provider_error": exc.code,
         "message": _safe_error(exc),
     }
-    return f"data: {json.dumps(payload)}\n\n"
+    return _complete_event(payload)
 
 
 async def _pipeline(
@@ -936,15 +950,14 @@ async def _pipeline(
                 {"part_id": part.part_id, "script_excerpt": (e.script or "")[:1500]},
             )
             yield _event(label, "error", _user_error(e))
-            error_complete = {
+            yield _complete_event({
                 "step": "complete",
                 "assurance": _ASSURANCE_UNVERIFIED,
                 "status": "error",
                 "message": _user_error(e),
                 "detail": _safe_error(e),   # operator-grade, redacted
                 "script": e.script,
-            }
-            yield f"data: {json.dumps(error_complete)}\n\n"
+            }, sandbox_execution="failed")
             return
         except Exception as e:
             logger.exception("Machinist failed (single-part)")
@@ -954,14 +967,13 @@ async def _pipeline(
                 {"part_id": part.part_id},
             )
             yield _event(label, "error", _safe_error(e))
-            error_complete = {
+            yield _complete_event({
                 "step": "complete",
                 "assurance": _ASSURANCE_UNVERIFIED,
                 "status": "error",
                 "message": _safe_error(e),
                 "script": getattr(e, "script", ""),
-            }
-            yield f"data: {json.dumps(error_complete)}\n\n"
+            }, sandbox_execution="failed")
             return
         _warn = _verification_warning(_cert)
         if _warn:
@@ -993,14 +1005,13 @@ async def _pipeline(
             )
             safe_tb = _safe_error(result["traceback"])
             yield _event("export", "error", safe_tb)
-            error_complete = {
+            yield _complete_event({
                 "step": "complete",
                 "assurance": _ASSURANCE_UNVERIFIED,
                 "status": "error",
                 "message": safe_tb,
                 "script": final_script,
-            }
-            yield f"data: {json.dumps(error_complete)}\n\n"
+            }, sandbox_execution="failed")
             return
     else:
         # Multi-part path: concurrent manufacturing + assembler
@@ -1076,29 +1087,27 @@ async def _pipeline(
                     )
                     await _drain_part_tasks()
                     yield _event("machinist", "error", _user_error(e))
-                    error_complete = {
+                    yield _complete_event({
                         "step": "complete",
                         "assurance": _ASSURANCE_UNVERIFIED,
                         "status": "error",
                         "message": _user_error(e),
                         "detail": _safe_error(e),   # operator-grade, redacted
                         "script": e.script,
-                    }
-                    yield f"data: {json.dumps(error_complete)}\n\n"
+                    }, sandbox_execution="failed")
                     return
                 except Exception as e:
                     logger.exception("Machinist failed (multi-part)")
                     debug_log_error("machinist_multi", e, None)
                     await _drain_part_tasks()
                     yield _event("machinist", "error", _safe_error(e))
-                    error_complete = {
+                    yield _complete_event({
                         "step": "complete",
                         "assurance": _ASSURANCE_UNVERIFIED,
                         "status": "error",
                         "message": _safe_error(e),
                         "script": getattr(e, "script", ""),
-                    }
-                    yield f"data: {json.dumps(error_complete)}\n\n"
+                    }, sandbox_execution="failed")
                     return
         finally:
             # SSE disconnects and failed parts retain ownership until every
@@ -1119,27 +1128,25 @@ async def _pipeline(
                 {"script_excerpt": (e.script or "")[:1500]},
             )
             yield _event("assembler", "error", _safe_error(e))
-            error_complete = {
+            yield _complete_event({
                 "step": "complete",
                 "assurance": _ASSURANCE_UNVERIFIED,
                 "status": "error",
                 "message": _safe_error(e),
                 "script": e.script,
-            }
-            yield f"data: {json.dumps(error_complete)}\n\n"
+            }, sandbox_execution="failed")
             return
         except Exception as e:
             logger.exception("Assembler failed")
             debug_log_error("assembler", e, None)
             yield _event("assembler", "error", _safe_error(e))
-            error_complete = {
+            yield _complete_event({
                 "step": "complete",
                 "assurance": _ASSURANCE_UNVERIFIED,
                 "status": "error",
                 "message": _safe_error(e),
                 "script": getattr(e, "script", ""),
-            }
-            yield f"data: {json.dumps(error_complete)}\n\n"
+            }, sandbox_execution="failed")
             return
 
         yield _event("script", "done", final_script)
@@ -1159,14 +1166,13 @@ async def _pipeline(
             )
             safe_tb = _safe_error(result["traceback"])
             yield _event("assembler", "error", safe_tb)
-            error_complete = {
+            yield _complete_event({
                 "step": "complete",
                 "assurance": _ASSURANCE_UNVERIFIED,
                 "status": "error",
                 "message": safe_tb,
                 "script": final_script,
-            }
-            yield f"data: {json.dumps(error_complete)}\n\n"
+            }, sandbox_execution="failed")
             return
         # Joint relations are re-measured on the accepted STEP itself; a
         # placement that only "ran" is not evidence the joints hold.
@@ -1180,7 +1186,9 @@ async def _pipeline(
             failures = "; ".join(assembly_joint_report.get("failures", [])[:5]) or "unavailable"
             msg = _safe_error(f"Assembly joint verification failed: {failures}")
             yield _event("assembler", "error", msg)
-            yield f"data: {json.dumps({'step': 'complete', 'assurance': _ASSURANCE_UNVERIFIED, 'status': 'error', 'message': msg, 'script': final_script})}\n\n"
+            yield _complete_event({'step': 'complete', 'assurance': _ASSURANCE_UNVERIFIED, 'status': 'error',
+                                   'message': msg, 'script': final_script},
+                                  sandbox_execution="passed", geometry_certificate="failed")
             return
         yield _event("assembler", "done")
 
@@ -1204,14 +1212,13 @@ async def _pipeline(
         )
         msg = "Script succeeded but .glb file was not created."
         yield _event("export", "error", msg)
-        error_complete = {
+        yield _complete_event({
             "step": "complete",
             "assurance": _ASSURANCE_UNVERIFIED,
             "status": "error",
             "message": msg,
             "script": final_script,
-        }
-        yield f"data: {json.dumps(error_complete)}\n\n"
+        }, sandbox_execution="failed")
         return
 
     if single:
@@ -1573,7 +1580,9 @@ async def _pipeline(
     if geometry_certificate is None or geometry_certificate.get("passed") is not True:
         message = "Required geometry validation failed or was unavailable."
         yield _event("geometry", "error", message)
-        yield f"data: {json.dumps({'step': 'complete', 'assurance': _ASSURANCE_UNVERIFIED, 'status': 'error', 'message': message, 'script': final_script})}\n\n"
+        yield _complete_event({'step': 'complete', 'assurance': _ASSURANCE_UNVERIFIED, 'status': 'error',
+                               'message': message, 'script': final_script},
+                              sandbox_execution="passed", geometry_certificate="failed")
         return
 
     # Bill of materials (assemblies): identical parts collapse into quantities;
@@ -1641,7 +1650,7 @@ async def _pipeline(
             "parts": _part_verification,
         },
     }
-    yield f"data: {json.dumps(complete_payload)}\n\n"
+    yield _complete_event(complete_payload, sandbox_execution="passed", geometry_certificate="passed")
 
 
 @app.post("/route")

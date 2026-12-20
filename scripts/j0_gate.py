@@ -114,11 +114,11 @@ def _fixture_hashes(ref: str | None) -> dict:
 def row_golden() -> dict:
     sys.path.insert(0, str(BACKEND / 'tests'))
     import test_engineering_beam_golden as golden  # noqa: E402
-    pins = {}
-    for name, (size, digest) in golden.PINS.items():
-        data = golden.__dict__[f'_{name}_bytes']() if f'_{name}_bytes' in golden.__dict__ else None
-        pins[name] = dict(bytes=size, sha256=digest, recomputed=None if data is None else
-                          dict(bytes=len(data), sha256=hashlib.sha256(data).hexdigest()))
+    built = golden._bytes()
+    pins = {name: dict(pinned=dict(bytes=size, sha256=digest),
+                       recomputed=dict(bytes=len(built[name]), sha256=hashlib.sha256(built[name]).hexdigest()))
+            for name, (size, digest) in golden.PINS.items()}
+    pins_equal = all(p['pinned'] == p['recomputed'] for p in pins.values())
     pytest_rc = subprocess.run([sys.executable, '-m', 'pytest', '-q', '-p', 'no:cacheprovider',
                                 str(BACKEND / 'tests' / 'test_engineering_beam_golden.py')],
                                cwd=ROOT, capture_output=True, text=True)
@@ -130,7 +130,7 @@ def row_golden() -> dict:
          'backend/engineering/capabilities.py', 'backend/tests/fixtures'], cwd=ROOT, check=True,
         capture_output=True, text=True).stdout.split()
     tracked_changes = [n for n in tracked_changes if '/fixtures/assurance/' not in n]
-    return dict(row='golden_bytes', passed=pytest_rc.returncode == 0 and not changed and not missing
+    return dict(row='golden_bytes', passed=pins_equal and pytest_rc.returncode == 0 and not changed and not missing
                 and not tracked_changes,
                 beam_golden_pins=pins, beam_golden_pytest=pytest_rc.stdout.strip().splitlines()[-1:],
                 fixture_files=len(before), fixture_changes=changed, fixture_missing=missing,
