@@ -1,0 +1,14 @@
+language mirum "0.2";
+design cylinder_8 {
+  sketch s {
+    plane = "XY";
+    offset = -5 mm;
+    profile = [
+      ["circle", 0 mm, 0 mm, 33 mm]
+    ];
+  }
+  extrude body {
+    profile = s;
+    distance = 2.5 mm;
+  }
+}

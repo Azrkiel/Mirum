@@ -159,17 +159,22 @@ def _decimal_of(number: str) -> Decimal:
     return Decimal(number)
 
 
-def convert_quantity(number_text: str, unit: str | None) -> tuple[str, float]:
-    """(dimension, canonical binary64 value) of a literal: exact decimal product, one rounding.
-
-    Raises KeyError for an unknown unit."""
+def convert_quantity_exact(number_text: str, unit: str | None) -> tuple[str, Fraction]:
+    """(dimension, exact canonical value) of a literal: the decimal literal times the exact decimal factor
+    (plus the exact offset), as a rational. Raises KeyError for an unknown unit."""
     if unit is None:
-        return 'dimensionless', float(Fraction(_decimal_of(number_text)))
+        return 'dimensionless', Fraction(_decimal_of(number_text))
     dimension, factor, offset = UNITS_V0_2[unit]
     with localcontext() as ctx:
         ctx.prec = 200  # exact for 32-character literals times the table factors
         exact = _decimal_of(number_text) * Decimal(factor) + Decimal(offset)
-    return dimension, float(Fraction(exact))
+    return dimension, Fraction(exact)
+
+
+def convert_quantity(number_text: str, unit: str | None) -> tuple[str, float]:
+    """(dimension, canonical binary64 value): the exact value rounded to binary64 once."""
+    dimension, exact = convert_quantity_exact(number_text, unit)
+    return dimension, float(exact)
 
 
 class _Compiler:
@@ -492,9 +497,11 @@ class _Compiler:
     # --- sketch
     def _step_sketch(self, item, fields):
         plane = self._choice(self._value(fields, 'plane'), 'plane', 'plane')
-        offset, _ = self._quantity(self._value(fields, 'offset'), 'length', 'offset')
+        offset_value = self._value(fields, 'offset')
+        offset, _ = self._quantity(offset_value, 'length', 'offset')
         profile = self._value(fields, 'profile')
-        sketch, segments_ir = self._profile(profile, plane, Fraction(offset))
+        sketch, segments_ir = self._profile(profile, plane, convert_quantity_exact(offset_value.number,
+                                                                                    offset_value.unit)[1])
         points = len(sketch.points)
         self._cost(10 + (2 * points) ** 3, item.span)
         produces = 'sketch_open' if sketch.form == 'open' else 'sketch_closed'
@@ -503,8 +510,10 @@ class _Compiler:
         return args, [], _Symbol('step', item.name_span, produces=produces, sketch=sketch)
 
     def _coord(self, value, field_name: str) -> Fraction:
-        number, _ = self._quantity(value, 'length', field_name)
-        return Fraction(number)
+        """A sketch coordinate as the exact rational of its decimal literal: the solver and every exact
+        predicate work on the decimals as written; each solved coordinate is rounded to binary64 once."""
+        self._quantity(value, 'length', field_name)  # kind, unit and dimension checks
+        return convert_quantity_exact(value.number, value.unit)[1]
 
     def _profile(self, profile, plane: str, offset: Fraction):
         if not isinstance(profile, ListV2) or not profile.items:
@@ -568,8 +577,12 @@ class _Compiler:
             a, b = pts[i], pts[i + 1]
             v = None if via is None else (a[0] + via[0], a[1] + via[1])
             segments.append(Segment(tag, a, b, v, idx))
-        if closed:
+        if closed and pts[-1] != pts[0]:
+            # "close" adds a straight segment back to the start unless the path already ends there.
             segments.append(Segment('line', pts[-1], pts[0], None, len(entries) - 1))
+        if not closed and pts[-1] == pts[0]:
+            raise _err('MEL-C016', entries[-1].span, 'the path returns to its start; end it with ["close"]',
+                       'profile')
         self._validate_path(segments, closed, entries)
         segments_ir = []
         for s in segments:
@@ -640,8 +653,7 @@ class _Compiler:
             raise _err('MEL-C016', entries[0].span, 'a path needs at least one segment', 'profile')
         for s in segments:
             if s.start == s.end:
-                raise bad(s, 'zero-length segment' if not (closed and s is segments[-1])
-                          else '"close" would add a zero-length segment: the path already ends at the start')
+                raise bad(s, 'zero-length segment')
             if s.kind == 'arc' and (cross(s.start, s.via, s.end) == 0):
                 raise bad(s, 'arc points are collinear')
         if closed:
@@ -657,6 +669,8 @@ class _Compiler:
                 if a.kind != 'line' or b.kind != 'line':
                     continue
                 adjacent = j == i + 1 or (closed and i == 0 and j == n - 1)
+                if closed and n == 3 and i == 0 and j == 2:
+                    adjacent = True
                 if adjacent:
                     # Adjacent lines share one end; they overlap only if collinear and folding back.
                     shared = a.end if j == i + 1 else a.start

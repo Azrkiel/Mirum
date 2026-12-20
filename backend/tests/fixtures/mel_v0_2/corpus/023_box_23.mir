@@ -1,0 +1,18 @@
+language mirum "0.2";
+design box_23 {
+  sketch s {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 0 cm, 0 cm],
+      ["line", "du", 5.5 cm, "horizontal"],
+      ["line", "vertical", "dv", 3.5 cm],
+      ["line", "horizontal", "u", 0 cm],
+      ["close"]
+    ];
+  }
+  extrude body {
+    profile = s;
+    distance = 1.2 cm;
+  }
+}

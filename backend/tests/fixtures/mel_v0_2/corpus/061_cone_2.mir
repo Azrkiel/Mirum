@@ -1,0 +1,18 @@
+language mirum "0.2";
+design cone_2 {
+  sketch s {
+    plane = "XZ";
+    offset = 0 mm;
+    profile = [
+      ["start", 0 mm, 0 mm],
+      ["line", "du", 5 mm, "horizontal"],
+      ["line", "u", 0 mm, "v", 5 mm],
+      ["close"]
+    ];
+  }
+  revolve body {
+    profile = s;
+    axis = "Z";
+    angle = 360 deg;
+  }
+}

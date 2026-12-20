@@ -1,0 +1,23 @@
+language mirum "0.2";
+design chamfer_10 {
+  sketch s {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 0 mm, 0 mm],
+      ["line", "du", 70 mm, "horizontal"],
+      ["line", "vertical", "dv", 50 mm],
+      ["line", "horizontal", "u", 0 mm],
+      ["close"]
+    ];
+  }
+  extrude block {
+    profile = s;
+    distance = 6 mm;
+  }
+  chamfer body {
+    target = block;
+    edges = block.side_edges;
+    distance = 20 mm;
+  }
+}

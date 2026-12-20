@@ -1,0 +1,19 @@
+language mirum "0.2";
+design revolve_rect_10 {
+  sketch s {
+    plane = "XZ";
+    offset = 0 mm;
+    profile = [
+      ["start", 10 mm, 0 mm],
+      ["line", "du", 15 mm, "horizontal"],
+      ["line", "vertical", "dv", 5 mm],
+      ["line", "horizontal", "u", 10 mm],
+      ["close"]
+    ];
+  }
+  revolve body {
+    profile = s;
+    axis = "Z";
+    angle = 120 deg;
+  }
+}
