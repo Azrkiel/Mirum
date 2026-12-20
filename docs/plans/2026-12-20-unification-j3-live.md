@@ -121,7 +121,7 @@ Ledger rules: the header binds run id, cap, provider, model, slice SHA-256 and p
 | J3-2 slice freeze | frozen 2026-12-20, before any provider call | 88 prompts, SHA-256 above |
 | J3-5 rehearsal | **passed** 2026-12-20 | Image `sha256:77d48fcf…` built from `6e7ec7e`, FreeCAD 1.0.0, no network. Full path, pause and resume, `record_reviewed` and stop-at-cap all passed (9 of 9 calls). Offline replay 5 of 5 equal. Independent Codex audit: `CAP VERDICT: HOLDS`. |
 | J3-7 live run | **complete** 2026-12-20 | Run `j3-live-20261220-a`, authorization `owner-20261220-chatgpt-530`, source `6e7ec7e`, `gpt-6.2-sol` through the owner's ChatGPT plan. Docker on an internal network that reaches only the ChatGPT service. **88 of 88 prompts have a final row. 463 of 530 calls, no pause, cap not reached.** Evidence `docs/evidence/j3-live.json`. |
-| J3-8 replay | **80 of 80 equal** | `j1_gate.py --scratch` on the 80 saved cases (`docs/evidence/j3-cases/`) gives the live level and intent states for every one (`docs/evidence/j3-replay.json`). The other 8 have no case under J3-D7 (4 multi-part, 2 more multi-part with failed parts, 1 provider timeout, 1 more multi-part). |
+| J3-8 replay | **80 of 80 equal** | `j1_gate.py --scratch` on the 80 saved cases (`docs/evidence/j3-cases/`) gives the live level and intent states for every one (`docs/evidence/j3-replay.json`). The other 8 have no case under J3-D7: 3 delivered assemblies, 4 multi-part plans with a failed part, and 1 provider timeout. |
 
 ## 9. Result
 
