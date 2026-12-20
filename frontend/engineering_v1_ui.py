@@ -147,6 +147,21 @@ def _plate_result(files):
     for line in view['lines']: st.caption(line)
 
 
+def _assurance_block(job):
+    """J0: the server's assurance level for this job and the checks behind it."""
+    from route_labels import blocked_text, level_label, level_rows
+    block = job.get('assurance') if isinstance(job, dict) else None
+    if not isinstance(block, dict): return
+    label = level_label(block.get('level'))
+    if not label: return
+    st.markdown('**' + _plain(label) + '**')
+    blocked = blocked_text(block.get('detail'))
+    if blocked: st.caption(_plain(blocked))
+    rows = level_rows(block.get('detail'))
+    if rows:
+        with st.expander('Assurance checks'): st.dataframe(rows, hide_index=True, use_container_width=True)
+
+
 def _result(client, state, entry):
     cid = entry['id']
     try: job = client.request('GET', '/jobs/' + state.job_id)
@@ -168,6 +183,7 @@ def _result(client, state, entry):
         return
     kind, text = outcome_message(entry, job)
     getattr(st, kind)(text)
+    _assurance_block(job)
     for reason in job.get('failures', []) or []: st.text(str(reason))
     attempts = job.get('attempts') or []
     if attempts:

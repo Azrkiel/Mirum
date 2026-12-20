@@ -109,6 +109,8 @@ for key, default in [
     ("downloads", {}),         # {"step": True, "glb": True}
     ("bom", None),             # bill of materials for assemblies
     ("assurance", None),       # U7b: checked_design | unverified_geometry
+    ("assurance_level", None),   # J0: none | L0..L4, earned from the event's own checks
+    ("assurance_detail", None),  # J0: ladder detail (ceiling, every check with rung and state)
     ("struct_report", None),         # Phase 6: StructuralReport dict from /generate complete event
 ]:
     if key not in st.session_state:
@@ -347,6 +349,7 @@ def stream_pipeline(prompt: str, progress_ph, selection: GenerationSelection, pl
     bom = None
     terminal_done = False
     assurance = None
+    assurance_level = assurance_detail = None
     staged_manifest = staged_scripts = None
     params = {}
     aero_report = None
@@ -410,6 +413,8 @@ def stream_pipeline(prompt: str, progress_ph, selection: GenerationSelection, pl
                         downloads = ev.get("downloads", {}) or {}
                         bom = ev.get("bom")
                         assurance = ev.get("assurance")
+                        assurance_level = ev.get("assurance_level")
+                        assurance_detail = ev.get("assurance_detail")
                         if isinstance(geometry_cert, dict) and geometry_cert.get("scope") == "structural_solid_set_v1":
                             import hashlib
                             if (geometry_cert.get("passed") is not True
@@ -483,6 +488,8 @@ def stream_pipeline(prompt: str, progress_ph, selection: GenerationSelection, pl
     st.session_state.downloads = downloads
     st.session_state.bom = bom
     st.session_state.assurance = assurance
+    st.session_state.assurance_level = assurance_level
+    st.session_state.assurance_detail = assurance_detail
     if script_code:
         st.session_state.script_version += 1
 
@@ -1370,6 +1377,18 @@ with result_col:
                 _label = assurance_label(st.session_state.get("assurance"))
                 if _label:
                     st.markdown(f"**{_label}**")
+                from route_labels import blocked_text, level_label, level_rows
+                _level = level_label(st.session_state.get("assurance_level"))
+                if _level:
+                    st.markdown(f"**{_level}**")
+                    _detail = st.session_state.get("assurance_detail")
+                    _blocked = blocked_text(_detail)
+                    if _blocked:
+                        st.caption(_blocked)
+                    _rows = level_rows(_detail)
+                    if _rows:
+                        with st.expander("Assurance checks"):
+                            st.dataframe(_rows, hide_index=True, use_container_width=True)
                 if not st.session_state.get("geometry_certificate"):
                     st.caption("Unverified preview — no current structural acceptance evidence is attached.")
             else:
