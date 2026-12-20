@@ -45,7 +45,7 @@
   "MEL-S010": 1
  },
  "gate": "G7",
- "max_seconds": 0.0109,
+ "max_seconds": 0.0124,
  "over_deadline": [],
  "seed": 20261220,
  "sources": 10000
