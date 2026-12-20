@@ -159,6 +159,8 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: Keep LF line endings (the inputs are frozen by their exact bytes)
+        run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
