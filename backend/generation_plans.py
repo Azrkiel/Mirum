@@ -2,7 +2,7 @@
 
 import secrets
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from threading import Lock
 from typing import Literal
 
@@ -54,7 +54,9 @@ class GenerationPlans:
             return None
         plan = entry[2]
         # A generation can refine its manifest. Keep the preview intact for retries.
-        return GenerationPlan(
-            plan.requirements.model_copy(deep=True) if plan.requirements is not None else None,
-            plan.manifest.model_copy(deep=True),
+        # replace() carries every other field, including the reviewed record (frozen, so shared).
+        return replace(
+            plan,
+            requirements=plan.requirements.model_copy(deep=True) if plan.requirements is not None else None,
+            manifest=plan.manifest.model_copy(deep=True),
         )
