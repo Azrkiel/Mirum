@@ -143,6 +143,19 @@ def generator_entry(c):
         review_fields=[],review_fields_prefix='specification.')
 
 
+def job_assurance(job,capability_id):
+    """Assurance block for a job view (unification J0, plan D6): only an accepted run's final
+    attempt can earn a level, from its own check states against its own required list."""
+    from .assurance import run_fields
+    attempts=getattr(job,'attempts',None) or ()
+    outcome=getattr(getattr(job,'outcome',None),'value',None)
+    if not attempts: return run_fields(capability_id,'not_evaluated',(),())
+    last=attempts[-1]
+    content=last.candidate.content
+    required=content.required_checks if hasattr(content,'required_checks') else CAPABILITY.required_checks
+    return run_fields(capability_id,outcome,tuple(required),[(c.check_id,c.state.value) for c in last.checks])
+
+
 def create_runtime(generators=None):
     """``generators``: ``{capability id: runner getter}``; getters are late-bound (the app owns the runners)."""
     root=Path(os.environ.get('MIRUM_ENGINEERING_DATA_DIR','/tmp/mirum/engineering'))
@@ -400,6 +413,8 @@ def attach_v1_routes(app,limiter):
         capability_id=record['capability']['id']
         descriptor=get_generator(capability_id)
         record['claim']='checked_design' if capability_id==CAPABILITY.id else (descriptor.claim if descriptor else None)
+        # J0: the level is computed from the delivered attempt's own checks; the stored record is unchanged.
+        record['assurance']=job_assurance(job,capability_id)
         if record.get('expired'): return dict(record,delivery='expired',artifacts={})
         with value.store._lock:
             row=value.store.db.execute('SELECT expires FROM jobs WHERE id=?',(job.job_id,)).fetchone()
@@ -409,7 +424,7 @@ def attach_v1_routes(app,limiter):
             expires=min(expires,publication_expiry) if expires is not None else publication_expiry
         except KeyError: pass
         if expires is not None and time.time()>=expires:
-            return dict(compact_run(record),claim=record['claim'],delivery='expired',artifacts={},artifact_expires_at=expires)
+            return dict(compact_run(record),claim=record['claim'],assurance=record['assurance'],delivery='expired',artifacts={},artifact_expires_at=expires)
         delivery='pending'
         formats={}
         if record['lifecycle'] in ('completed','unavailable','cancelled'):

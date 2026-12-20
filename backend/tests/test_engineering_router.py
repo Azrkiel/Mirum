@@ -224,3 +224,27 @@ def test_import_hygiene():
     env = dict(os.environ, PYTHONPATH=str(BACKEND) + os.pathsep + os.environ.get('PYTHONPATH', ''))
     r = subprocess.run([sys.executable, '-c', code], env=env, capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+# --- J0: the router maps each family's claim to a ceiling level (never an earned level) ---
+
+def test_route_ceiling_follows_the_claim():
+    from engineering.assurance import ceiling_for_claim
+    for cap, prompts in POSITIVE.items():
+        for p in prompts:
+            d = route(p)
+            assert d.capability_id == cap
+            assert d.assurance_ceiling == ceiling_for_claim(d.assurance) is not None
+    for item in PROMPTS:
+        d = route(item['description'])
+        if d.capability_id is None:
+            assert d.assurance_ceiling is None
+
+
+def test_eval_set_matches_the_frozen_b2526e1_baseline():
+    frozen = json.loads((BACKEND / 'tests' / 'fixtures' / 'assurance' / 'route-baseline-b2526e1.json')
+                        .read_text(encoding='utf-8'))
+    assert frozen['router_version'] == ROUTER_VERSION and frozen['prompt_count'] == len(PROMPTS)
+    now = [dict(id=i['id'], capability_id=(d := route(i['description'])).capability_id,
+                reason=d.reason, assurance=d.assurance) for i in PROMPTS]
+    assert now == frozen['routes']
