@@ -425,8 +425,11 @@ class _Compiler:
             spec_key = 'pattern_' + self._choice(self._deref(arrangement.value, 'arrangement'), 'arrangement',
                                                  'arrangement')
         fields = self._fields(item, STEP_FIELDS[spec_key])
-        handler = getattr(self, '_step_' + item.kind)
-        args, inputs, symbol = handler(item, fields)
+        handlers = {'sketch': self._step_sketch, 'extrude': self._step_extrude, 'revolve': self._step_revolve,
+                    'boolean': self._step_boolean, 'fillet': self._step_fillet, 'chamfer': self._step_chamfer,
+                    'shell': self._step_shell, 'pattern': self._step_pattern, 'sweep': self._step_sweep,
+                    'loft': self._step_loft}
+        args, inputs, symbol = handlers[item.kind](item, fields)
         symbol.step_kind = item.kind
         self._declare(item.name, item.name_span, symbol)
         self.steps.append({'id': item.name, 'operation': f'construct.{item.kind}',
