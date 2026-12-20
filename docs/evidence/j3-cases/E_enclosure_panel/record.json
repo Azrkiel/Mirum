@@ -1,0 +1,36 @@
+{
+  "density_kg_m3": 2700.0,
+  "dimensions": [],
+  "holes": [],
+  "mass_limit_kg": null,
+  "material_class": "aluminum",
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "4229ce9fc021bad916d6e4d66c84b22ab5b41dd535ee305933e29ffc49904bdf",
+  "unmeasurable": [
+    {
+      "item": "bend_angle_deg",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "bend_radius_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "flange_height_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "panel_length_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "panel_width_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "sheet_thickness_mm",
+      "reason": "unclassified_dimension"
+    }
+  ]
+}

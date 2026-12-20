@@ -1,0 +1,22 @@
+{
+  "density_kg_m3": null,
+  "dimensions": [
+    {
+      "kind": "height",
+      "name": "overall_height_mm",
+      "value_mm": 60.0
+    }
+  ],
+  "holes": [],
+  "mass_limit_kg": null,
+  "material_class": null,
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "778ad0d9cebbb8085010f68184a8c025d802c20cd5d108e11769ca5de9041aaf",
+  "unmeasurable": [
+    {
+      "item": "leg_diameter_mm",
+      "reason": "unclassified_dimension"
+    }
+  ]
+}

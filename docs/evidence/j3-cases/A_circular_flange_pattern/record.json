@@ -1,0 +1,38 @@
+{
+  "density_kg_m3": null,
+  "dimensions": [
+    {
+      "kind": "diameter",
+      "name": "outer_diameter_mm",
+      "value_mm": 60.0
+    },
+    {
+      "kind": "thickness",
+      "name": "thickness_mm",
+      "value_mm": 6.0
+    }
+  ],
+  "holes": [
+    {
+      "count": 6,
+      "diameter_mm": null,
+      "origin": "prompt",
+      "text": "six m5 clearance holes"
+    }
+  ],
+  "mass_limit_kg": null,
+  "material_class": null,
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "fa6c0eb66e60874b1b636547ba9d1ab6e04cac2602dbd6cdaba3d049fbb7e71a",
+  "unmeasurable": [
+    {
+      "item": "bolt_circle_diameter_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "six m5 clearance holes",
+      "reason": "thread_size_without_diameter"
+    }
+  ]
+}

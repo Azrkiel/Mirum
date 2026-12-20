@@ -109,13 +109,37 @@ Ledger rules: the header binds run id, cap, provider, model, slice SHA-256 and p
   - Rehearsal: L1 plate, wrong dimension, repair loop, unmeasurable item, multi-part, provider failure, pause and resume, and a capped run that stops at exactly the cap.
 - [x] **J3-4 Image and workflow** (deps section 5; owns `Dockerfile.j3`, `.github/workflows/j3-live.yml`, `backend/tests/test_j3_live_workflow.py`; acceptance: workflow test green)
   - Like `f09-live.yml`: dispatch only, `main` only, environment `b13-live`, rehearsal before the atomic `j3-live-` tag, cumulative cap of one run, safe JSON upload only.
-- [ ] **J3-5 Rehearsal in the J3 image** (deps J3-3, J3-4; acceptance: verdict passed with both readers and one L1 row; `j1_gate.py --scratch` gives the same verdicts; an independent Codex check confirms the ledger stops at exactly the cap)
-- [ ] **J3-6 PR** (deps J3-5) Base `unification/j1-intent-check`. `ci.yml` runs only for PRs into `main`, so CI starts after the owner merges #197 and #198 and the PR is retargeted.
-- [ ] **J3-7 Live run** (deps J3-5; acceptance: 88 final rows, at most 530 calls)
-- [ ] **J3-8 Replay and record** (deps J3-7; acceptance: replay gives the same level for every saved case; section 8 filled in)
+- [x] **J3-5 Rehearsal in the J3 image** (deps J3-3, J3-4; acceptance: verdict passed with both readers and one L1 row; `j1_gate.py --scratch` gives the same verdicts; an independent Codex check confirms the ledger stops at exactly the cap)
+- [x] **J3-6 PR** (deps J3-5) Base `unification/j1-intent-check`. `ci.yml` runs only for PRs into `main`, so CI starts after the owner merges #197 and #198 and the PR is retargeted.
+- [x] **J3-7 Live run** (deps J3-5; acceptance: 88 final rows, at most 530 calls)
+- [x] **J3-8 Replay and record** (deps J3-7; acceptance: replay gives the same level for every saved case; section 8 filled in)
 
 ## 8. Gate record
 
 | Stage | State | Result |
 |---|---|---|
 | J3-2 slice freeze | frozen 2026-12-20, before any provider call | 88 prompts, SHA-256 above |
+| J3-5 rehearsal | **passed** 2026-12-20 | Image `sha256:77d48fcf…` built from `6e7ec7e`, FreeCAD 1.0.0, no network. Full path, pause and resume, `record_reviewed` and stop-at-cap all passed (9 of 9 calls). Offline replay 5 of 5 equal. Independent Codex audit: `CAP VERDICT: HOLDS`. |
+| J3-7 live run | **complete** 2026-12-20 | Run `j3-live-20261220-a`, authorization `owner-20261220-chatgpt-530`, source `6e7ec7e`, `gpt-6.2-sol` through the owner's ChatGPT plan. Docker on an internal network that reaches only the ChatGPT service. **88 of 88 prompts have a final row. 463 of 530 calls, no pause, cap not reached.** Evidence `docs/evidence/j3-live.json`. |
+| J3-8 replay | **80 of 80 equal** | `j1_gate.py --scratch` on the 80 saved cases (`docs/evidence/j3-cases/`) gives the live level and intent states for every one (`docs/evidence/j3-replay.json`). The other 8 have no case under J3-D7 (4 multi-part, 2 more multi-part with failed parts, 1 provider timeout, 1 more multi-part). |
+
+## 9. Result
+
+**5 of 88 prompts reach L1 (5.7 %).** By domain: A 4 of 16, C 1 of 20, B, D, E, F and G 0. Levels: L1 5, L0 48, none 35.
+
+| Blocking reason | Prompts | Meaning |
+|---|---|---|
+| `script_failed` | 34 | No accepted solid. 18: the Machinist gave up after 3 attempts (loft, extrude or boolean failures). 11: the in-loop check passed but the final acceptance check refused the solid ("Structural geometry validation failed"). 1: the acceptance worker exceeded its budget. 4: a part of a multi-part plan failed |
+| `no_stated_dimensions` | 20 | The record states no overall dimension the envelope rule can use (for example chord, span or radius only) |
+| `unmeasurable_item` | 16 | The record holds an item intent_check cannot measure (51 unclassified dimension names in all, 1 thread size without a diameter, 1 non-positive value) |
+| `envelope` | 7 | A measured bounding box does not match a stated dimension |
+| `multi_part_assembly` | 3 | Delivered assembly. intent_check covers single parts only |
+| `hole_count` | 2 | Wrong number of holes for a stated count |
+| `provider:stream_timeout` | 1 | ChatGPT did not finish in time. A result, not rerun (J3-D4) |
+
+What it means:
+- The largest block is the record, not the geometry. 36 prompts (`no_stated_dimensions` and `unmeasurable_item`) produced a solid but stated something intent_check cannot measure, mostly aerospace and organic parameters (chord, span, radius, wall thickness). Classifying those names is J1 rule work. Lowering the bar is not an option.
+- 11 acceptance refusals got through the Machinist's own certificate and then failed acceptance. A second offline replay with 6 GB of memory and 2 GB of scratch gave the same refusal on all 12 rows tried, so the container's limits are not the cause.
+- The live pipeline labels those refusals `sandbox_execution: failed`, while the offline acceptance path labels them `geometry_certificate: failed`. The level is `none` either way. This is J0 labelling of the export path in `main.py`, recorded here and not changed in J3.
+- The share describes `gpt-6.2-sol` with harness-approved records (J3-D2, J3-D3). It is not the Gemini share and not a human-reviewed share.
+

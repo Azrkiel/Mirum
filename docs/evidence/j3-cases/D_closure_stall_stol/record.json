@@ -1,0 +1,11 @@
+{
+  "density_kg_m3": null,
+  "dimensions": [],
+  "holes": [],
+  "mass_limit_kg": null,
+  "material_class": null,
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "463e672eb30dc780dad9a13b4a10103b1ed3c4ad397184ba2e67d9d099917fa3",
+  "unmeasurable": []
+}

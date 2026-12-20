@@ -1,0 +1,6 @@
+{
+  "cls": "j3_live",
+  "error": "The lofted surface could not be built. while building 'propeller_rotor' after 3 attempts. Try describing fewer, more evenly spaced cross-sections, or a simpler profile.",
+  "id": "D_propeller_3blade",
+  "part": "D"
+}

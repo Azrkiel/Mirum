@@ -1,0 +1,35 @@
+{
+  "density_kg_m3": 7850.0,
+  "dimensions": [],
+  "holes": [
+    {
+      "count": 2,
+      "diameter_mm": 6.0,
+      "origin": "prompt",
+      "text": "two 6mm clearance holes"
+    }
+  ],
+  "mass_limit_kg": null,
+  "material_class": "steel",
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "b49f236691847d856be907005aac0ac752e2b10a7e48469c48e1a2f5a43b5443",
+  "unmeasurable": [
+    {
+      "item": "hole_center_spacing_along_leg_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "leg_length_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "leg_thickness_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "leg_width_mm",
+      "reason": "unclassified_dimension"
+    }
+  ]
+}

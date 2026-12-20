@@ -1,0 +1,6 @@
+{
+  "cls": "j3_live",
+  "error": "A profile could not be extruded into a solid. while building 'wing_segment_assembly' after 3 attempts. Make sure the described cross-section is a closed outline.",
+  "id": "D_swept_wing_35deg",
+  "part": "D"
+}

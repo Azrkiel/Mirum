@@ -1,0 +1,27 @@
+{
+  "density_kg_m3": null,
+  "dimensions": [
+    {
+      "kind": "height",
+      "name": "overall_height_mm",
+      "value_mm": 34.0
+    },
+    {
+      "kind": "length",
+      "name": "overall_length_mm",
+      "value_mm": 133.0
+    }
+  ],
+  "holes": [],
+  "mass_limit_kg": null,
+  "material_class": null,
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "f8bc70d2162bb9d2f8fa9e5ad064ddbdf8018ac8d610bca03d2d024a13de2f3f",
+  "unmeasurable": [
+    {
+      "item": "wingspan_mm",
+      "reason": "unclassified_dimension"
+    }
+  ]
+}

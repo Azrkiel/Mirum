@@ -1,0 +1,39 @@
+{
+  "density_kg_m3": 2700.0,
+  "dimensions": [
+    {
+      "kind": "length",
+      "name": "length_mm",
+      "value_mm": 100.0
+    },
+    {
+      "kind": "thickness",
+      "name": "thickness_mm",
+      "value_mm": 20.0
+    },
+    {
+      "kind": "width",
+      "name": "width_mm",
+      "value_mm": 60.0
+    }
+  ],
+  "holes": [
+    {
+      "count": 4,
+      "diameter_mm": 5.0,
+      "origin": "prompt",
+      "text": "four 5mm through-holes"
+    }
+  ],
+  "mass_limit_kg": null,
+  "material_class": "aluminum",
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "0ca9263773784bfc8101fd7365eb9def4f4cc789e2f83019cb5a188541d94c36",
+  "unmeasurable": [
+    {
+      "item": "hole_center_offset_from_adjacent_edges_mm",
+      "reason": "unclassified_dimension"
+    }
+  ]
+}
