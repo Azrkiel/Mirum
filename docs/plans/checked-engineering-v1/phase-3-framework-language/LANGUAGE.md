@@ -215,3 +215,7 @@ Later versions may add reusable components, dimensional expressions, assemblies 
 The equipment-bay profile uses `equipment_bay` 1.0.0, backend `occt` and STEP export. It accepts length and width quantities, a module count of 8, 10 or 12, a preferred angle of 0° or 90°, and the pinned nominal or shifted supplier. The selected layout comes from the two-orientation search. The catalog digest, bay dimensions and module count are fixed requirements.
 
 The PicoGK profile uses `regen_chamber` 1.0.0, backend `picogk`, the registered `reference` preset and STL export. Its typed ProgramIR binds the preset specification digest and the existing geometry-only evidence scope. [Capability and replay handoff](handoffs/F10.md)
+
+## MEL 0.2
+
+[LANGUAGE-0.2.md](LANGUAGE-0.2.md) specifies MEL 0.2 (construction designs on OCCT and the `require` block). Everything above stays in force, unchanged, for `"0.1"` files.
