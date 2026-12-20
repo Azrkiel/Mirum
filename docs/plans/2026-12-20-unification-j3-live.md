@@ -67,6 +67,7 @@ This replaces handoff step 6 (owner dispatches a workflow on `main`) for this ru
 | `backend/tests/test_j3_live_eval.py` | Unit, property and rehearsal tests |
 | `Dockerfile.j3` | Gate image plus FreeCAD 1.0.0, pinned by SHA-256 |
 | `.github/workflows/j3-live.yml`, `backend/tests/test_j3_live_workflow.py` | Manual Gemini run, static checks |
+| `scripts/j1_gate.py` | Commit stamp without git (section 6a) |
 | `docs/evidence/j3-live.json`, `docs/evidence/j3-replay.json` | Result and offline replay |
 
 ## 5. Harness interface (fixed before the workflow is written)
@@ -86,15 +87,27 @@ Ledger rules: the header binds run id, cap, provider, model, slice SHA-256 and p
 
 `GenerationPlans.lookup()` (called by `/generate`) rebuilt the plan without its `record`. `_pipeline` then built a new unreviewed record, so `record_reviewed` was always `not_evaluated` and **no result could reach L1 through the real endpoints**. The J1 tests passed plans straight to `_pipeline` and never crossed `lookup()`. The frozen J1 gate is unaffected because it calls `check_intent` directly. Lead decision: fix it here with a property test that fails on the old code (`f55e6bc`). Running without the fix would have spent the budget on 88 "not reviewed" rows.
 
+## 6a. Findings before the run, and the decisions taken
+
+| Found by | Finding | Decision |
+|---|---|---|
+| Mutation check | Sending `record_reviewed: false` survived, because without FreeCAD the missing reader hides it | The rehearsal checks `record_reviewed` on its own. The mutant now fails. 8 of 8 caught |
+| Rehearsal | `j1_gate.py` calls `git`, which the image lacks, so no replay could run there | The commit comes from `MIRUM_SOURCE_SHA` when git is absent. No verdict logic changed |
+| Security review (HIGH) | Model-written CAD code shares the harness user and can export files over rows or the ledger | Results live in memory and are never read back from disk during a run. The ledger file is compared with memory, and the replay checks each case's hash and record |
+| Security review (MEDIUM) | CadQuery importers let sandboxed code open files the harness user can read. This is existing sandbox behaviour | Not changed here (production sandbox, own review). This run's container is on an internal network that reaches only the ChatGPT service |
+| Codex cap audit | `CAP VERDICT: HOLDS`: 9 of 9 calls, no mismatch. The ledger has no lock on Windows | Live mode refuses to start outside Linux |
+| Follow-up to the audit | The Gemini SDK retries a 503 for up to 600 s, which the ledger would not count | Retries are disabled for Gemini runs. The ChatGPT path has none |
+| Workflow review | The credential file was unreadable for the container user | Containers run as the runner's user, as in `f09-live.yml` |
+
 ## 7. Tasks
 
 - [x] **J3-1 Keep the reviewed record** (acceptance: test fails on the old code, passes on the new). Old: 1 failed. New: 39 passed with the stage 3, stage 4 and J1 pipeline tests. Commit `f55e6bc`.
-- [ ] **J3-2 Plan and frozen slice** (owns this file, `j3_slice.json`; acceptance: committed and pushed before any call). Slice SHA-256 `92efcc703dbb16230cf985d156c0a1ef6beffa59316fb5addae93972c0218099`; prompts SHA-256 `099439ec797f979e4c97e37ba2079ebef9fb6ec1112b7c6bc6f26698e0c2f584`.
-- [ ] **J3-3 Harness and tests** (deps J3-2; owns `scripts/j3_live_eval.py`, `backend/tests/test_j3_live_eval.py`; acceptance: tests green in the gate image)
+- [x] **J3-2 Plan and frozen slice** (owns this file, `j3_slice.json`; acceptance: committed and pushed before any call). Slice SHA-256 `92efcc703dbb16230cf985d156c0a1ef6beffa59316fb5addae93972c0218099`; prompts SHA-256 `099439ec797f979e4c97e37ba2079ebef9fb6ec1112b7c6bc6f26698e0c2f584`.
+- [x] **J3-3 Harness and tests** (deps J3-2; owns `scripts/j3_live_eval.py`, `backend/tests/test_j3_live_eval.py`; acceptance: tests green in the gate image)
   - Property: for any cap and any sequence of reservations across resumes, exactly `min(cap, requested)` are granted, checked against a plain counter.
   - Exhaustive: `blocking_reason` is `None` exactly when the level is L1, over every combination of intent check states.
   - Rehearsal: L1 plate, wrong dimension, repair loop, unmeasurable item, multi-part, provider failure, pause and resume, and a capped run that stops at exactly the cap.
-- [ ] **J3-4 Image and workflow** (deps section 5; owns `Dockerfile.j3`, `.github/workflows/j3-live.yml`, `backend/tests/test_j3_live_workflow.py`; acceptance: workflow test green)
+- [x] **J3-4 Image and workflow** (deps section 5; owns `Dockerfile.j3`, `.github/workflows/j3-live.yml`, `backend/tests/test_j3_live_workflow.py`; acceptance: workflow test green)
   - Like `f09-live.yml`: dispatch only, `main` only, environment `b13-live`, rehearsal before the atomic `j3-live-` tag, cumulative cap of one run, safe JSON upload only.
 - [ ] **J3-5 Rehearsal in the J3 image** (deps J3-3, J3-4; acceptance: verdict passed with both readers and one L1 row; `j1_gate.py --scratch` gives the same verdicts; an independent Codex check confirms the ledger stops at exactly the cap)
 - [ ] **J3-6 PR** (deps J3-5) Base `unification/j1-intent-check`. `ci.yml` runs only for PRs into `main`, so CI starts after the owner merges #197 and #198 and the PR is retargeted.
