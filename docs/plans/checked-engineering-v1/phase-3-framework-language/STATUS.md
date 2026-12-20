@@ -47,5 +47,5 @@ K51: the native backend stays behind `MIRUM_ENGINEERING_PROGRAMS` (default off),
 | Phase | State | Evidence |
 |---|---|---|
 | S1 fast first answer (stage timings, `check`, warm OCCT worker behind `MIRUM_OCCT_WARM_WORKER`, default off) | PR #201 open; passed with the owner's amended largest-file target of 200 ms (proposed 150 ms; measured 168.9 ms Linux gate, 191.1 ms Windows) | [S1.md](evidence/mel-speed/S1.md), [S1.json](evidence/mel-speed/S1.json), plan [2026-12-20-mel-speed-s1.md](../../2026-12-20-mel-speed-s1.md) |
-| S2 step cache and incremental rebuild | in progress (stacked on #201) | - |
+| S2 step cache and incremental rebuild | stopped at the plan's known risk: a cached B-rep does not reproduce cold STEP bytes (first case `001_box_1.mir`); owner decision needed | [S2.md](evidence/mel-speed/S2.md), [S2.json](evidence/mel-speed/S2.json), plan [2026-12-20-mel-speed-s2.md](../../2026-12-20-mel-speed-s2.md) |
 | S3 cached checks and incremental recheck | not started (needs S2 passed and R5's gate on main; R5 is not on main at `071c266`) | - |
