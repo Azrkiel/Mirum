@@ -403,6 +403,13 @@ def attach_program_routes(app, limiter):
                                    client=client)
         return await serve(request, call)
 
+    async def mel_check(request: Request):
+        async def call(face, client):
+            source = await _mel_body(request)
+            return await face.check(source, api.CheckRequest(source_id=_header(request, api.HEADER_SOURCE_ID)),
+                                    client=client)
+        return await serve(request, call)
+
     # ------------------------------------------------------------------------------------------ programs
 
     async def program_create(request: Request):
@@ -553,7 +560,7 @@ def attach_program_routes(app, limiter):
 
     handlers = {
         ('GET', '/mel/meta'): mel_meta, ('POST', '/mel/validate'): mel_validate,
-        ('POST', '/mel/format'): mel_format, ('POST', '/mel/plan'): mel_plan,
+        ('POST', '/mel/format'): mel_format, ('POST', '/mel/plan'): mel_plan, ('POST', '/mel/check'): mel_check,
         ('POST', '/programs'): program_create, ('GET', '/programs/{pid}'): program_read,
         ('GET', '/programs/{pid}/history'): program_history, ('GET', '/programs/{pid}/journal'): program_journal,
         ('POST', '/programs/{pid}/revisions'): revision_stage,
@@ -570,7 +577,7 @@ def attach_program_routes(app, limiter):
     # stages, runs, restores or rebuilds 10/minute like v1 job creation. A route without a rate is a startup error.
     rates = {
         ('GET', '/mel/meta'): '120/minute', ('POST', '/mel/validate'): '30/minute',
-        ('POST', '/mel/format'): '30/minute', ('POST', '/mel/plan'): '30/minute',
+        ('POST', '/mel/format'): '30/minute', ('POST', '/mel/plan'): '30/minute', ('POST', '/mel/check'): '30/minute',
         ('POST', '/programs'): '10/minute', ('GET', '/programs/{pid}'): '120/minute',
         ('GET', '/programs/{pid}/history'): '120/minute', ('GET', '/programs/{pid}/journal'): '120/minute',
         ('POST', '/programs/{pid}/revisions'): '10/minute',

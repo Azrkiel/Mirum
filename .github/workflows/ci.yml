@@ -150,11 +150,31 @@ jobs:
       - name: Run Phase 3 integration tests
         run: python backend/tests/test_aero_integration.py
 
+  mel-frontend-windows:
+    # MEL speed S1: the 0.2 front end's p95 on the frozen inputs, on Windows (the Linux number comes from the
+    # native gate shards, which run the same test). Pure Python, no CAD.
+    name: MEL front-end timing (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install the pinned pure dependencies
+        run: python -m pip install pydantic==2.9.2 pydantic_core==2.23.4 pytest==8.3.3 hypothesis==6.168.5
+      - name: Time the front end on the frozen S1 inputs
+        env:
+          PYTHONPATH: .;backend
+        run: python -m pytest -q -s -rxX -p no:cacheprovider backend/tests/test_mel_speed_frontend.py
+
   # One check name for every fast job, so a merge rule can require "Quick checks"
   # without listing each job. Add any new fast job to `needs` (test_quick_checks_config.py checks).
   quick-checks:
     name: Quick checks
-    needs: [lint, schema-tests, chatgpt-stage-1, airfoil-unit-tests, aero-integration-tests]
+    needs: [lint, schema-tests, chatgpt-stage-1, airfoil-unit-tests, aero-integration-tests, mel-frontend-windows]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -231,6 +251,36 @@ jobs:
             out/coverage.shard-${{ matrix.shard }}
           retention-days: 1
           if-no-files-found: warn
+
+  mel-speed-s1:
+    # MEL speed S1 evidence: stage timings for all 154 corpus programs, cold and warm, plus the front-end and
+    # warm-worker memory runs, in the native gate image. Runs only for mel-speed/ branches and is not part of
+    # any merge gate; the JSON is uploaded for docs/.../evidence/mel-speed/S1.json.
+    name: MEL speed S1 evidence (gate image)
+    needs: [changes, native-image]
+    if: needs.changes.outputs.code == 'true' && startsWith(github.head_ref, 'mel-speed/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-image
+      - name: Load the verification image
+        run: gunzip -c mirum-integration-verify.tar.gz | docker load
+      - name: Run the S1 measurements offline in the gate image
+        run: |
+          mkdir -p out && chmod 777 out
+          digest=$(docker image inspect --format '{{.Id}}' mirum-integration-verify)
+          echo "image $digest"
+          docker run --rm --network none --read-only --init             --cap-drop ALL --security-opt no-new-privileges             --memory 8g --cpus 4 --tmpfs /tmp:rw,exec,size=2g,mode=1777             -v "$PWD/out:/out" -e MIRUM_IMAGE_DIGEST="$digest"             mirum-integration-verify             python scripts/mel_speed_s1.py all --out /out/S1-gate.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mel-speed-s1
+          path: out/S1-gate.json
+          retention-days: 30
+          if-no-files-found: error
 
   native-integration-sum:
     name: Native CAD and offline API regression gate

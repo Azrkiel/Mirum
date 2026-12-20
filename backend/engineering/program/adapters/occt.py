@@ -15,6 +15,7 @@ import os
 import re
 import sys
 import tempfile
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping
@@ -547,6 +548,7 @@ class ConstructBuild:
     step_sha256: str | None = None
     step_path: Path | None = None
     predicates: tuple = ()
+    timing: tuple = ()  # (stage, ns) pairs: a separate record, never compared, hashed or judged
 
 
 def _construct_diagnostic(code: str, message: str, step: str | None, backend: str, span) -> ConstructDiagnostic:
@@ -578,13 +580,18 @@ def construct_supports(ir, backend: str) -> ConstructSupport:
 class OcctConstructAdapter:
     """Builds MEL 0.2 construction programs with OCP in an owned subprocess (``_occt_construct_worker.py``):
     build, STEP export, independent STEP re-read, measurements and the measured requirement predicates.
-    Never decides acceptance; never falls back to another backend."""
+    Never decides acceptance; never falls back to another backend.
+
+    ``worker`` (MEL speed S1, off unless the caller passes one): a ``WarmConstructWorker`` that keeps one OCP
+    process alive between builds. The request and the result are the same bytes either way; only the time
+    to import OCP is saved. The result's ``timing`` is a separate record and is never compared or hashed."""
 
     backend = 'occt'
 
-    def __init__(self, *, python: str | None = None, timeout_s: int = _CONSTRUCT_TIMEOUT_S):
+    def __init__(self, *, python: str | None = None, timeout_s: int = _CONSTRUCT_TIMEOUT_S, worker=None):
         self._python = python or sys.executable
         self._timeout = timeout_s
+        self._worker = worker
 
     def supports(self, ir) -> ConstructSupport:
         return construct_supports(ir, self.backend)
@@ -593,48 +600,213 @@ class OcctConstructAdapter:
         support = self.supports(ir)
         if not support.supported:
             return ConstructBuild(ok=False, diagnostics=support.diagnostics)
-        from process_runner import ProcessRunner
         from ..ir_v0_2 import canonical_json_v2
+        from ..timing import record_kernel_call
         out_dir = Path(out_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
-        request = json.dumps({'ir': json.loads(canonical_json_v2(ir)), 'out_dir': str(out_dir)}).encode('utf-8')
-        env = {key: os.environ[key] for key in ('PATH', 'HOME', 'LANG', 'SYSTEMROOT', 'WINDIR', 'USERPROFILE',
-               'TEMP', 'TMP') if key in os.environ}
-        env.update(OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1', PYTHONDONTWRITEBYTECODE='1')
+        payload = {'ir': json.loads(canonical_json_v2(ir)), 'out_dir': str(out_dir)}
+        if reproducible_step_enabled():
+            payload['reproducible_step'] = True
+        request = json.dumps(payload).encode('utf-8')
+        record_kernel_call('occt_construct')
+        started = time.perf_counter_ns()
+        if self._worker is not None:
+            report = await asyncio.to_thread(self._worker.request, request)
+        else:
+            report = await self._run_once(request, out_dir)
+        wall = time.perf_counter_ns() - started
+        if report is None:
+            return ConstructBuild(ok=False, diagnostics=(_construct_diagnostic(
+                'MEL-X005', 'the OCCT construct worker did not return a result', None, self.backend, None),))
+        return _construct_result(report, ir, out_dir, self.backend, wall)
+
+    async def _run_once(self, request: bytes, out_dir: Path):
+        from process_runner import ProcessRunner
+        env = _construct_env()
         runner = ProcessRunner(timeout=self._timeout, output_limit=_WORKER_OUTPUT_LIMIT, memory_mb=_WORKER_MEMORY_MB)
         try:
             outcome = await runner.run([self._python, str(_CONSTRUCT_WORKER)], input=request, cwd=str(out_dir),
                                        env=env)
         finally:
             await runner.close()
-        unavailable = ConstructBuild(ok=False, diagnostics=(_construct_diagnostic(
-            'MEL-X005', 'the OCCT construct worker did not return a result', None, self.backend, None),))
         if not isinstance(outcome, Mapping) or outcome.get('code') or outcome.get('returncode') != 0:
-            return unavailable
+            return None
         lines = [line for line in str(outcome.get('stdout', '')).splitlines() if line.startswith('{')]
-        try:
-            report = json.loads(lines[-1], parse_constant=_reject_constant)
-        except (IndexError, ValueError):
-            return unavailable
-        if not report.get('ok'):
-            error = report.get('error') or {}
-            step = error.get('step')
-            span = next((s.span for s in ir.construction.steps if s.id == step), ir.span)
-            code = error.get('code') if error.get('code') in ('MEL-X001', 'MEL-X002', 'MEL-X003', 'MEL-X004') \
-                else 'MEL-X002'
-            return ConstructBuild(ok=False, diagnostics=(_construct_diagnostic(
-                code, f'step {step!r}: {error.get("message", "")}'[:300], step, self.backend, span),))
-        measured, reread = report['measured'], report['reread']
-        diagnostics = ()
-        if measured.get('solids') != 1 or not measured.get('valid') or reread.get('solids') != 1 \
-                or not reread.get('valid'):
-            out = ir.construction.steps[-1]
-            diagnostics = (_construct_diagnostic('MEL-X004', f'output {out.id!r}: built {measured.get("solids")} '
-                                                 f'solid(s), re-read {reread.get("solids")}', out.id, self.backend,
-                                                 out.span),)
-        return ConstructBuild(ok=not diagnostics, diagnostics=diagnostics, measured=measured, reread=reread,
-                              step_sha256=report['step_sha256'], step_path=out_dir / 'model.step',
-                              predicates=tuple(report['predicates']))
+        return _parse_report(lines[-1] if lines else '')
 
     def build_sync(self, ir, out_dir: Path) -> ConstructBuild:
         return asyncio.run(self.build(ir, out_dir))
+
+
+def _construct_env() -> dict:
+    env = {key: os.environ[key] for key in ('PATH', 'HOME', 'LANG', 'SYSTEMROOT', 'WINDIR', 'USERPROFILE',
+           'TEMP', 'TMP') if key in os.environ}
+    env.update(OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1', PYTHONDONTWRITEBYTECODE='1')
+    return env
+
+
+def _parse_report(line: str):
+    try:
+        report = json.loads(line, parse_constant=_reject_constant)
+    except ValueError:
+        return None
+    return report if isinstance(report, dict) else None
+
+
+def _construct_result(report: Mapping, ir, out_dir: Path, backend: str, wall_ns: int) -> ConstructBuild:
+    """The worker's report -> ConstructBuild. Identical for a one-shot and a warm worker; ``timing`` holds the
+    worker's own stages plus ``process`` (wall time not spent inside them: spawn, startup, pipes)."""
+    raw = report.get('timing') or []
+    stages = tuple((str(s), int(ns)) for s, ns in raw if isinstance(ns, int))
+    inside = sum(ns for s, ns in stages if not s.startswith('step:'))
+    timing = (('process', max(0, wall_ns - inside)),) + stages
+    if not report.get('ok'):
+        error = report.get('error') or {}
+        step = error.get('step')
+        span = next((s.span for s in ir.construction.steps if s.id == step), ir.span)
+        code = error.get('code') if error.get('code') in ('MEL-X001', 'MEL-X002', 'MEL-X003', 'MEL-X004') \
+            else 'MEL-X002'
+        return ConstructBuild(ok=False, diagnostics=(_construct_diagnostic(
+            code, f'step {step!r}: {error.get("message", "")}'[:300], step, backend, span),), timing=timing)
+    measured, reread = report['measured'], report['reread']
+    diagnostics = ()
+    if measured.get('solids') != 1 or not measured.get('valid') or reread.get('solids') != 1 \
+            or not reread.get('valid'):
+        out = ir.construction.steps[-1]
+        diagnostics = (_construct_diagnostic('MEL-X004', f'output {out.id!r}: built {measured.get("solids")} '
+                                             f'solid(s), re-read {reread.get("solids")}', out.id, backend,
+                                             out.span),)
+    return ConstructBuild(ok=not diagnostics, diagnostics=diagnostics, measured=measured, reread=reread,
+                          step_sha256=report['step_sha256'], step_path=out_dir / 'model.step',
+                          predicates=tuple(report['predicates']), timing=timing)
+
+
+# ---------------------------------------------------------------- warm construct worker (MEL speed S1)
+
+WARM_WORKER_SETTING = 'MIRUM_OCCT_WARM_WORKER'
+
+
+REPRODUCIBLE_STEP_SETTING = 'MIRUM_STEP_REPRODUCIBLE'
+
+
+def reproducible_step_enabled(environ=None) -> bool:
+    """Off unless ``MIRUM_STEP_REPRODUCIBLE`` is exactly ``1``: then the construct worker writes a fixed STEP
+    FILE_NAME time stamp, so two builds of one program give the same model.step bytes."""
+    return (os.environ if environ is None else environ).get(REPRODUCIBLE_STEP_SETTING) == '1'
+
+
+def warm_worker_enabled(environ=None) -> bool:
+    """The warm-worker setting. Off unless ``MIRUM_OCCT_WARM_WORKER`` is exactly ``1``."""
+    return (os.environ if environ is None else environ).get(WARM_WORKER_SETTING) == '1'
+
+
+class WarmConstructWorker:
+    """One long-lived ``_occt_construct_worker.py --serve`` process (POSIX only).
+
+    Same limits as a one-shot build: the trusted ``_memory_entry.py`` wrapper sets RLIMIT_AS before Python
+    starts, the process runs in its own session with the minimal construct environment, and a request that
+    takes longer than ``timeout_s`` or returns no result kills the process. The next request then starts a
+    fresh one (``restarts`` counts them). One request at a time; ``request`` is thread-safe."""
+
+    def __init__(self, *, python: str | None = None, timeout_s: int = _CONSTRUCT_TIMEOUT_S,
+                 memory_mb: int = _WORKER_MEMORY_MB, cwd: str | None = None):
+        import threading
+        self._python = python or sys.executable
+        self._timeout = timeout_s
+        self._memory_mb = memory_mb
+        self._cwd = cwd or tempfile.gettempdir()
+        self._lock = threading.Lock()
+        self._proc = None
+        self.starts = 0
+        self.restarts = 0
+
+    @property
+    def pid(self) -> int | None:
+        return None if self._proc is None or self._proc.poll() is not None else self._proc.pid
+
+    def rss_kb(self) -> int | None:
+        """Resident memory of the worker process in KiB (Linux /proc), or None."""
+        pid = self.pid
+        if pid is None:
+            return None
+        try:
+            for line in Path(f'/proc/{pid}/status').read_text().splitlines():
+                if line.startswith('VmRSS:'):
+                    return int(line.split()[1])
+        except (OSError, ValueError, IndexError):
+            return None
+        return None
+
+    def _start(self):
+        import subprocess
+        if os.name != 'posix':
+            raise OSError('the warm construct worker needs POSIX process groups')
+        entry = Path(__file__).resolve().parents[3] / '_memory_entry.py'
+        command = [sys.executable, '-I', str(entry), str(self._memory_mb * 1024 * 1024), self._python,
+                   str(_CONSTRUCT_WORKER), '--serve']
+        if self.starts:
+            self.restarts += 1
+        self.starts += 1
+        self._proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                      stderr=subprocess.DEVNULL, cwd=self._cwd, env=_construct_env(),
+                                      start_new_session=True)
+
+    def _kill(self):
+        proc, self._proc = self._proc, None
+        if proc is None:
+            return
+        try:
+            os.killpg(proc.pid, 9)
+        except (OSError, ProcessLookupError):
+            pass
+        try:
+            proc.wait(timeout=5)
+        except Exception:  # noqa: BLE001 - best effort reap
+            pass
+        for stream in (proc.stdin, proc.stdout):
+            try:
+                stream.close()
+            except Exception:  # noqa: BLE001
+                pass
+
+    def request(self, payload: bytes):
+        """Send one request line and read one result line. Returns the parsed report, or None (the process
+        was killed; the caller reports MEL-X005)."""
+        import selectors
+        with self._lock:
+            if self._proc is None or self._proc.poll() is not None:
+                self._kill()
+                self._start()
+            proc = self._proc
+            try:
+                proc.stdin.write(payload.replace(b'\n', b' ') + b'\n')
+                proc.stdin.flush()
+            except OSError:
+                self._kill()
+                return None
+            line = b''
+            deadline = time.monotonic() + self._timeout
+            with selectors.DefaultSelector() as sel:
+                sel.register(proc.stdout, selectors.EVENT_READ)
+                fd = proc.stdout.fileno()
+                while not line.endswith(b'\n'):
+                    left = deadline - time.monotonic()
+                    if left <= 0 or not sel.select(timeout=left):
+                        self._kill()
+                        return None
+                    chunk = os.read(fd, 65536)
+                    if not chunk:
+                        self._kill()
+                        return None
+                    line += chunk
+                    if len(line) > _WORKER_OUTPUT_LIMIT:
+                        self._kill()
+                        return None
+            report = _parse_report(line.decode('utf-8', 'replace'))
+            if report is None:
+                self._kill()
+            return report
+
+    def close(self):
+        with self._lock:
+            self._kill()

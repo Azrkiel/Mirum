@@ -53,7 +53,7 @@ _MESSAGES = {
     INTERNAL_ERROR: 'Internal error',
 }
 
-_MEL_TOOLS = frozenset({'validate', 'format', 'plan'})
+_MEL_TOOLS = frozenset({'validate', 'format', 'plan', 'check'})
 
 
 def tool_names() -> tuple[str, ...]:
@@ -181,6 +181,8 @@ class McpServer:
             result = client.format(source, request.source_id)
         elif name == 'plan':
             result = client.plan(source, request.source_id)
+        elif name == 'check':
+            result = client.check(source, request.source_id)
         elif name == 'propose':
             result = self._propose(request, source)
         elif name == 'status':

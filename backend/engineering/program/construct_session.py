@@ -31,12 +31,37 @@ class Proposal:
     diagnostic: dict | None = None  # code, category, message, hint, span, and field or step
 
 
+def _warm_default() -> bool:
+    from .adapters.occt import warm_worker_enabled
+    return warm_worker_enabled()
+
+
 @dataclass
 class ConstructSession:
+    """``warm_worker`` (MEL speed S1): keep one OCCT worker process alive for this session's builds. Off by
+    default; the default follows the ``MIRUM_OCCT_WARM_WORKER`` setting (``1`` turns it on). A warm build
+    returns the same STEP bytes, measurements and verdicts as a cold one. ``close()`` stops the worker."""
+
     backend: str = 'occt'
     build: bool = True
     workdir: Path | None = None
     revisions: list = field(default_factory=list)
+    warm_worker: bool = field(default_factory=_warm_default)
+    _worker: object = field(default=None, repr=False)
+    last_timing: tuple = field(default=(), repr=False)  # the last build's timing record, never compared
+
+    def close(self) -> None:
+        if self._worker is not None:
+            self._worker.close()
+            self._worker = None
+
+    def _adapter(self):
+        from .adapters.occt import OcctConstructAdapter, WarmConstructWorker
+        if not self.warm_worker:
+            return OcctConstructAdapter()
+        if self._worker is None:
+            self._worker = WarmConstructWorker(cwd=str(self.workdir) if self.workdir else None)
+        return OcctConstructAdapter(worker=self._worker)
 
     @property
     def current(self) -> ConstructRevision | None:
@@ -48,7 +73,7 @@ class ConstructSession:
     def propose(self, source: bytes | str) -> Proposal:
         from engineering.language.diagnostics import MelError
         from engineering.language.semantic import compile_construction
-        from .adapters.occt import OcctConstructAdapter, construct_supports
+        from .adapters.occt import construct_supports
         data = source.encode('utf-8') if isinstance(source, str) else bytes(source)
         try:
             compiled = compile_construction(data)
@@ -67,7 +92,8 @@ class ConstructSession:
                 return self._refuse({'code': 'MEL-X001', 'category': 'execution', 'message': 'no construct adapter',
                                      'hint': '', 'step': None, 'span': None})
             out = Path(tempfile.mkdtemp(prefix='mel02-rev-', dir=self.workdir))
-            result = OcctConstructAdapter().build_sync(compiled.ir, out)
+            result = self._adapter().build_sync(compiled.ir, out)
+            self.last_timing = result.timing
             if not result.ok:
                 return self._refuse(_from_construct(result.diagnostics[0]))
             step_sha, measured = result.step_sha256, dict(result.measured)
