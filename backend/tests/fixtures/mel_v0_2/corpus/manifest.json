@@ -1,0 +1,2271 @@
+{
+ "count": 154,
+ "programs": [
+  {
+   "bbox_mm": [
+    0,
+    0,
+    0,
+    40,
+    20,
+    10
+   ],
+   "centroid_mm": [
+    20.0,
+    10.0,
+    5.0
+   ],
+   "file": "001_box_1.mir",
+   "formula": "V = a b h",
+   "source_sha256": "c3f6310d50001eceee97d12a417cb16ce5ce1f8acbb12cdebe4ae41ae3ece01e",
+   "volume_mm3": 8000
+  },
+  {
+   "bbox_mm": [
+    -5.0,
+    2.5,
+    4.0,
+    7.5,
+    9.75,
+    7.0
+   ],
+   "centroid_mm": [
+    1.25,
+    6.125,
+    5.5
+   ],
+   "file": "002_box_2.mir",
+   "formula": "V = a b h",
+   "source_sha256": "508d7d0ce168ceec7d7d5d81a2239f100162aa877522ae79c42c2e4e4b3827cd",
+   "volume_mm3": 271.875
+  },
+  {
+   "bbox_mm": [
+    0,
+    0,
+    0,
+    40,
+    20,
+    10
+   ],
+   "centroid_mm": [
+    20.0,
+    10.0,
+    5.0
+   ],
+   "file": "003_box_3.mir",
+   "formula": "V = a b h",
+   "source_sha256": "21689b62482f33292a74301a80432c30029030e8b3225fc19a381efb0ae53821",
+   "volume_mm3": 8000
+  },
+  {
+   "bbox_mm": [
+    -5.0,
+    2.5,
+    4.0,
+    7.5,
+    9.75,
+    7.0
+   ],
+   "centroid_mm": [
+    1.25,
+    6.125,
+    5.5
+   ],
+   "file": "004_box_4.mir",
+   "formula": "V = a b h",
+   "source_sha256": "244b1b7c507aef3cfea8fa7f684f8da49da3ae26b7feccd4fc5249c91130d1f6",
+   "volume_mm3": 271.875
+  },
+  {
+   "bbox_mm": [
+    0,
+    0,
+    0,
+    40,
+    20,
+    10
+   ],
+   "centroid_mm": [
+    20.0,
+    10.0,
+    5.0
+   ],
+   "file": "005_box_5.mir",
+   "formula": "V = a b h",
+   "source_sha256": "d2d79f609fc66469341a568134c330fd64af3106b14cbf4ad00494a7557ea021",
+   "volume_mm3": 8000
+  },
+  {
+   "bbox_mm": [
+    -5.0,
+    2.5,
+    4.0,
+    7.5,
+    9.75,
+    7.0
+   ],
+   "centroid_mm": [
+    1.25,
+    6.125,
+    5.5
+   ],
+   "file": "006_box_6.mir",
+   "formula": "V = a b h",
+   "source_sha256": "ee52a945c61de2aae739ff665f328d063c5d917039172d21c87f73cd9cccc067",
+   "volume_mm3": 271.875
+  },
+  {
+   "bbox_mm": [
+    0,
+    0,
+    0,
+    10,
+    40,
+    20
+   ],
+   "centroid_mm": [
+    5.0,
+    20.0,
+    10.0
+   ],
+   "file": "007_box_7.mir",
+   "formula": "V = a b h",
+   "source_sha256": "37ceb4804f336ebf7b5171494a2ff78a269279e7d0807eccd1113e1d2f5e4444",
+   "volume_mm3": 8000
+  },
+  {
+   "bbox_mm": [
+    4.0,
+    -5.0,
+    2.5,
+    7.0,
+    7.5,
+    9.75
+   ],
+   "centroid_mm": [
+    5.5,
+    1.25,
+    6.125
+   ],
+   "file": "008_box_8.mir",
+   "formula": "V = a b h",
+   "source_sha256": "7d6bef3b3f7f11317123d41fbdf4f437cbc42c4c97e85949c707962a4386b528",
+   "volume_mm3": 271.875
+  },
+  {
+   "bbox_mm": [
+    0,
+    0,
+    0,
+    10,
+    40,
+    20
+   ],
+   "centroid_mm": [
+    5.0,
+    20.0,
+    10.0
+   ],
+   "file": "009_box_9.mir",
+   "formula": "V = a b h",
+   "source_sha256": "ce44051293d87ebf84512db40e73544014ce5bee6afee280045ac8c41bacfb10",
+   "volume_mm3": 8000
+  },
+  {
+   "bbox_mm": [
+    4.0,
+    -5.0,
+    2.5,
+    7.0,
+    7.5,
+    9.75
+   ],
+   "centroid_mm": [
+    5.5,
+    1.25,
+    6.125
+   ],
+   "file": "010_box_10.mir",
+   "formula": "V = a b h",
+   "source_sha256": "21f73f3d90179bb0b67a829ebc7b7cf3d24474bef86da3ef2085369b4c915797",
+   "volume_mm3": 271.875
+  },
+  {
+   "bbox_mm": [
+    0,
+    0,
+    0,
+    10,
+    40,
+    20
+   ],
+   "centroid_mm": [
+    5.0,
+    20.0,
+    10.0
+   ],
+   "file": "011_box_11.mir",
+   "formula": "V = a b h",
+   "source_sha256": "6662a6bdd524ac4dd23a9d2b863f551334bc57a3d22bec17bd984396abbc5a9c",
+   "volume_mm3": 8000
+  },
+  {
+   "bbox_mm": [
+    4.0,
+    -5.0,
+    2.5,
+    7.0,
+    7.5,
+    9.75
+   ],
+   "centroid_mm": [
+    5.5,
+    1.25,
+    6.125
+   ],
+   "file": "012_box_12.mir",
+   "formula": "V = a b h",
+   "source_sha256": "57b71900bc21deb3be17708f5a6b7b7efcbd85c8d7ce515b83b7d33342dd7e1d",
+   "volume_mm3": 271.875
+  },
+  {
+   "bbox_mm": [
+    0,
+    -10,
+    0,
+    40,
+    0,
+    20
+   ],
+   "centroid_mm": [
+    20.0,
+    -5.0,
+    10.0
+   ],
+   "file": "013_box_13.mir",
+   "formula": "V = a b h",
+   "source_sha256": "a372f4d0e879a4422884fe090ef4e4a65fd6e59115a577a48ca772da9b3a67d1",
+   "volume_mm3": 8000
+  },
+  {
+   "bbox_mm": [
+    -5.0,
+    -7.0,
+    2.5,
+    7.5,
+    -4.0,
+    9.75
+   ],
+   "centroid_mm": [
+    1.25,
+    -5.5,
+    6.125
+   ],
+   "file": "014_box_14.mir",
+   "formula": "V = a b h",
+   "source_sha256": "7d3f086dd4ea7b9857c7b019920fe41cbcea2b0839d3f313e269a6b773d65648",
+   "volume_mm3": 271.875
+  },
+  {
+   "bbox_mm": [
+    0,
+    -10,
+    0,
+    40,
+    0,
+    20
+   ],
+   "centroid_mm": [
+    20.0,
+    -5.0,
+    10.0
+   ],
+   "file": "015_box_15.mir",
+   "formula": "V = a b h",
+   "source_sha256": "a039163f8a424a36f82512cd1d66739a326e0c9d83dc10ad952dd77ed1852ee6",
+   "volume_mm3": 8000
+  },
+  {
+   "bbox_mm": [
+    -5.0,
+    -7.0,
+    2.5,
+    7.5,
+    -4.0,
+    9.75
+   ],
+   "centroid_mm": [
+    1.25,
+    -5.5,
+    6.125
+   ],
+   "file": "016_box_16.mir",
+   "formula": "V = a b h",
+   "source_sha256": "c54832ae78828a0d2a5f79c2a03c75f53b9f7183b85f1f3db9d0dc8aa2b49b36",
+   "volume_mm3": 271.875
+  },
+  {
+   "bbox_mm": [
+    0,
+    -10,
+    0,
+    40,
+    0,
+    20
+   ],
+   "centroid_mm": [
+    20.0,
+    -5.0,
+    10.0
+   ],
+   "file": "017_box_17.mir",
+   "formula": "V = a b h",
+   "source_sha256": "d7e06df0f557422a8cdf5fc576c9c46b8bb73cd4e34750cd3276e167c9ed7f9a",
+   "volume_mm3": 8000
+  },
+  {
+   "bbox_mm": [
+    -5.0,
+    -7.0,
+    2.5,
+    7.5,
+    -4.0,
+    9.75
+   ],
+   "centroid_mm": [
+    1.25,
+    -5.5,
+    6.125
+   ],
+   "file": "018_box_18.mir",
+   "formula": "V = a b h",
+   "source_sha256": "2f64da7f8bdbe6443255f119c6d6f6c7d15059c263060c87885b2152d9af3c3f",
+   "volume_mm3": 271.875
+  },
+  {
+   "bbox_mm": [
+    0,
+    0,
+    0,
+    30,
+    20,
+    5
+   ],
+   "centroid_mm": [
+    15.0,
+    10.0,
+    2.5
+   ],
+   "file": "019_box_19.mir",
+   "formula": "V = a b h (cm literals)",
+   "source_sha256": "6040cfdf0e7ef88d671e45c01981fb9e11436fada69ab9c2fccf28c50969efbf",
+   "volume_mm3": 3000
+  },
+  {
+   "bbox_mm": [
+    0,
+    0,
+    0,
+    100,
+    60,
+    15
+   ],
+   "centroid_mm": [
+    50.0,
+    30.0,
+    7.5
+   ],
+   "file": "020_box_20.mir",
+   "formula": "V = a b h (cm literals)",
+   "source_sha256": "59df8f5a9af6c38c8f42accf10d9488223bbd2168af23e8ba9998e3e87f775dc",
+   "volume_mm3": 90000
+  },
+  {
+   "bbox_mm": [
+    0,
+    0,
+    0,
+    8,
+    8,
+    8
+   ],
+   "centroid_mm": [
+    4.0,
+    4.0,
+    4.0
+   ],
+   "file": "021_box_21.mir",
+   "formula": "V = a b h (cm literals)",
+   "source_sha256": "fb705157c88fa3f768914852f00e4f3ed13b70577c431d16d783d0523e59144f",
+   "volume_mm3": 512
+  },
+  {
+   "bbox_mm": [
+    0,
+    0,
+    0,
+    250,
+    10,
+    2
+   ],
+   "centroid_mm": [
+    125.0,
+    5.0,
+    1.0
+   ],
+   "file": "022_box_22.mir",
+   "formula": "V = a b h (cm literals)",
+   "source_sha256": "98479f2a7a2832aa817990f79013f08e4eef290e6455b022cbe188b1173bac03",
+   "volume_mm3": 5000
+  },
+  {
+   "bbox_mm": [
+    0,
+    0,
+    0,
+    55,
+    35,
+    12
+   ],
+   "centroid_mm": [
+    27.5,
+    17.5,
+    6.0
+   ],
+   "file": "023_box_23.mir",
+   "formula": "V = a b h (cm literals)",
+   "source_sha256": "9fb496c022ecb042095eb519a7c2cc2048788295388e9f14084632765919dc1b",
+   "volume_mm3": 23100
+  },
+  {
+   "bbox_mm": [
+    0,
+    0,
+    0,
+    16,
+    4,
+    40
+   ],
+   "centroid_mm": [
+    8.0,
+    2.0,
+    20.0
+   ],
+   "file": "024_box_24.mir",
+   "formula": "V = a b h (cm literals)",
+   "source_sha256": "2bc62f288c76174db228023fe831a7bc8e18aad644d745d8969bb6dfb4698bd8",
+   "volume_mm3": 2560
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    0.0,
+    0.0,
+    10.0
+   ],
+   "file": "025_cylinder_1.mir",
+   "formula": "V = pi r^2 h",
+   "source_sha256": "7ac88eddeeed0e1b5e3f78a11f84b4a0f8b163ec33e9c8224a1b65e909357046",
+   "volume_mm3": 1570.7963267948967
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    10.0,
+    -3.0,
+    4.0
+   ],
+   "file": "026_cylinder_2.mir",
+   "formula": "V = pi r^2 h",
+   "source_sha256": "d1b1a388b1005812f5c9ca4204153ea9edb22e27a1f05c812f7f50d74fe6c21e",
+   "volume_mm3": 1963.4954084936207
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    15.0,
+    0.0,
+    0.0
+   ],
+   "file": "027_cylinder_3.mir",
+   "formula": "V = pi r^2 h",
+   "source_sha256": "45cfee8d3d6ca61d2dadcf47dd535948948b45df7738c6b3bb180643066c979e",
+   "volume_mm3": 848.2300164692441
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    5.0,
+    -4.5,
+    5.0
+   ],
+   "file": "028_cylinder_4.mir",
+   "formula": "V = pi r^2 h",
+   "source_sha256": "807e7781925961830d324e1adfd7b48c743414da8af09cfcb1bc61f1065f5cb6",
+   "volume_mm3": 1077.566280181299
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    0.0,
+    0.0,
+    0.5
+   ],
+   "file": "029_cylinder_5.mir",
+   "formula": "V = pi r^2 h",
+   "source_sha256": "8907ccaddf3f7ae540063c7060cf27c8be4ed1b2756da935594d0d673417818b",
+   "volume_mm3": 1256.6370614359173
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    35.0,
+    2.0,
+    2.0
+   ],
+   "file": "030_cylinder_6.mir",
+   "formula": "V = pi r^2 h",
+   "source_sha256": "09016c47269180c3e7f2f2735272f1bfc3347886532ff30ee069a806a2b9d195",
+   "volume_mm3": 353.4291735288517
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    -4.0,
+    -4.5,
+    3.0
+   ],
+   "file": "031_cylinder_7.mir",
+   "formula": "V = pi r^2 h",
+   "source_sha256": "a406556f99249e73c75bc0686b7ca151d1dbfa5c824d5857d921ad06e2977657",
+   "volume_mm3": 2290.221044466959
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    0.0,
+    0.0,
+    -3.75
+   ],
+   "file": "032_cylinder_8.mir",
+   "formula": "V = pi r^2 h",
+   "source_sha256": "64ae83cccb47ebc5b56229a3e22b8d2c73c7496acc4ea7694c860a94a51aa283",
+   "volume_mm3": 8552.985999398212
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    1.0,
+    1.0,
+    8.0
+   ],
+   "file": "033_cylinder_9.mir",
+   "formula": "V = pi r^2 h",
+   "source_sha256": "a7cbab8864c472747564639e5c37bb22387afb5a6e165d872039151aa9851238",
+   "volume_mm3": 804.247719318987
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    9.0,
+    0.0,
+    0.0
+   ],
+   "file": "034_cylinder_10.mir",
+   "formula": "V = pi r^2 h",
+   "source_sha256": "db83b11ec499727cc21dc491ab249df1ad1215fb74ef1b57318621633c2553e9",
+   "volume_mm3": 1472.6215563702156
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    10.0,
+    6.666666666666667,
+    2.5
+   ],
+   "file": "035_triangle_1.mir",
+   "formula": "V = A h, triangle",
+   "source_sha256": "4d20b0687f8a39a99ad79a6a25ad8f2dd2e8d1d1b731e3a8fa7ed27e30dec5c4",
+   "volume_mm3": 1500.0
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    5.0,
+    2.6666666666666665,
+    6.0
+   ],
+   "file": "036_triangle_2.mir",
+   "formula": "V = A h, triangle",
+   "source_sha256": "b047410df15977a2725e5eeaf97066ff2999ef7fce330e2c2728ee11d36f00d9",
+   "volume_mm3": 480.0
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    8.333333333333334,
+    0.0,
+    1.5
+   ],
+   "file": "037_triangle_3.mir",
+   "formula": "V = A h, triangle",
+   "source_sha256": "88d5651fb4d871bc1acf624c04420fec259413a076fc3b5fb5da1025e1ee9d37",
+   "volume_mm3": 450.0
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    16.666666666666668,
+    13.333333333333334,
+    3.0
+   ],
+   "file": "038_triangle_4.mir",
+   "formula": "V = A h, triangle",
+   "source_sha256": "f8535630e6be1d9c6f115b30a37a982acc12c2d06fffbbc93f5b4a609799e36a",
+   "volume_mm3": 3300.0
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    12.0,
+    8.0,
+    4.5
+   ],
+   "file": "039_triangle_5.mir",
+   "formula": "V = A h, triangle",
+   "source_sha256": "6003e0da1fb631ce9c0b78e5110d8c78ebc1defc84051854dfbb354fc55d9ee4",
+   "volume_mm3": 1620.0
+  },
+  {
+   "bbox_mm": [
+    0,
+    0,
+    0,
+    40,
+    30,
+    5
+   ],
+   "centroid_mm": [
+    14.32258064516129,
+    9.32258064516129,
+    2.5
+   ],
+   "file": "040_lshape_1.mir",
+   "formula": "V = (A1 + A2) h, L section",
+   "source_sha256": "627afcd90b63d9ea574d73ec70f0dc9b5fa5338c123829ef548d27a217d64ac4",
+   "volume_mm3": 2480
+  },
+  {
+   "bbox_mm": [
+    0,
+    0,
+    0,
+    20,
+    20,
+    10
+   ],
+   "centroid_mm": [
+    6.444444444444445,
+    6.444444444444445,
+    5.0
+   ],
+   "file": "041_lshape_2.mir",
+   "formula": "V = (A1 + A2) h, L section",
+   "source_sha256": "57fb6f7d7d9b6196f8194823994b2f91f039d76318065d39f27c533d8ff4a910",
+   "volume_mm3": 1440
+  },
+  {
+   "bbox_mm": [
+    0,
+    0,
+    0,
+    60,
+    15,
+    3
+   ],
+   "centroid_mm": [
+    26.071428571428573,
+    3.5714285714285716,
+    1.5
+   ],
+   "file": "042_lshape_3.mir",
+   "formula": "V = (A1 + A2) h, L section",
+   "source_sha256": "364475d30585e184917446fd965c619a566be0890c112052d8e58214e9aca75d",
+   "volume_mm3": 1050
+  },
+  {
+   "bbox_mm": [
+    0,
+    0,
+    0,
+    25,
+    50,
+    7
+   ],
+   "centroid_mm": [
+    7.884615384615385,
+    20.384615384615383,
+    3.5
+   ],
+   "file": "043_lshape_4.mir",
+   "formula": "V = (A1 + A2) h, L section",
+   "source_sha256": "4d27e65f7f66f5375be460396770f75e342db26863a55e7acea2537efe157e0f",
+   "volume_mm3": 4550
+  },
+  {
+   "bbox_mm": [
+    0,
+    0,
+    0,
+    10,
+    10,
+    20
+   ],
+   "centroid_mm": [
+    3.2222222222222223,
+    3.2222222222222223,
+    10.0
+   ],
+   "file": "044_lshape_5.mir",
+   "formula": "V = (A1 + A2) h, L section",
+   "source_sha256": "a6504a21073dfc20ddc1839d6aa5910b98d3cabceb55809bd695cc8c5375b394",
+   "volume_mm3": 720
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    10.0,
+    0.0,
+    1.5
+   ],
+   "file": "045_slot_1.mir",
+   "formula": "V = (2 r L + pi r^2) h",
+   "source_sha256": "0df2d9f1f40fa9e96db00cb325db4bd1a0a342deec8969cd2d7117d61b67e66a",
+   "volume_mm3": 835.6194490192345
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    25.0,
+    0.0,
+    5.0
+   ],
+   "file": "046_slot_2.mir",
+   "formula": "V = (2 r L + pi r^2) h",
+   "source_sha256": "a80884f2203cab3ba18ff24a08163b9973370781e9ddb88a741016798ce3306b",
+   "volume_mm3": 2125.6637061435918
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    5.0,
+    0.0,
+    2.0
+   ],
+   "file": "047_slot_3.mir",
+   "formula": "V = (2 r L + pi r^2) h",
+   "source_sha256": "a236d2a11e8c14858ab90711762fc14dd286046d82188e98bed731b212ae1e6b",
+   "volume_mm3": 2056.6370614359175
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    15.0,
+    0.0,
+    3.0
+   ],
+   "file": "048_slot_4.mir",
+   "formula": "V = (2 r L + pi r^2) h",
+   "source_sha256": "49743125c09d8c7fab33324974165e339330a1cf347bc23a82fa10f4fe2b62ac",
+   "volume_mm3": 3760.287520586555
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    4.0,
+    0.0,
+    0.5
+   ],
+   "file": "049_slot_5.mir",
+   "formula": "V = (2 r L + pi r^2) h",
+   "source_sha256": "03871691c143be1437a8571a83e4b2a4635577728a405cd877e8d103771e34ca",
+   "volume_mm3": 19.141592653589793
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    0.0,
+    0.0,
+    10.0
+   ],
+   "file": "050_revolve_rect_1.mir",
+   "formula": "Pappus, rectangle about Z",
+   "source_sha256": "8d0870e79a5d191a78adb3b8dacde2e80af72b6ffb34812c74973281a350457f",
+   "volume_mm3": 6283.185307179587
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    0.0,
+    0.0,
+    10.0
+   ],
+   "file": "051_revolve_rect_2.mir",
+   "formula": "Pappus, rectangle about Z",
+   "source_sha256": "12723e6a69dd8ce1b4f84f7e7084ba3477e180c62b4ff0e8bea4c42e316f864b",
+   "volume_mm3": 4712.38898038469
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    0.0,
+    0.0,
+    1.5
+   ],
+   "file": "052_revolve_rect_3.mir",
+   "formula": "Pappus, rectangle about Z",
+   "source_sha256": "7f8e80a0e16f350576158e29967b6e7de544dc5a28cfdf0049e924eb7bec1b43",
+   "volume_mm3": 160.22122533307947
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    0.0,
+    0.0,
+    20.0
+   ],
+   "file": "053_revolve_rect_4.mir",
+   "formula": "Pappus, rectangle about Z",
+   "source_sha256": "a4b137aa0926ebf4b45517dba7f814c08c67b7bc7d427c089ab33ce8f3808924",
+   "volume_mm3": 2010.6192982974676
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    0.0,
+    0.0,
+    3.0
+   ],
+   "file": "054_revolve_rect_5.mir",
+   "formula": "Pappus, rectangle about Z",
+   "source_sha256": "e9f38e2fad7436d2604111cda523b0a6468ffb4a38adc4101771841ee0eb6be1",
+   "volume_mm3": 2638.9378290154264
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    3.0319114252928473e-16,
+    4.951487118414521,
+    10.0
+   ],
+   "file": "055_revolve_rect_6.mir",
+   "formula": "Pappus, rectangle about Z",
+   "source_sha256": "d546ead48cdbe2d41330f1aa9c9cb87e20bc6412ab3078870914fd7798dab024",
+   "volume_mm3": 2356.194490192345
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    4.244131815783875,
+    4.244131815783875,
+    5.0
+   ],
+   "file": "056_revolve_rect_7.mir",
+   "formula": "Pappus, rectangle about Z",
+   "source_sha256": "ed63d4b5c2dceedd0073be8e89574818d51c5ff2cbe5eafd0c5d72273e9d508b",
+   "volume_mm3": 785.3981633974483
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    -0.9902974236829043,
+    0.9902974236829045,
+    2.0
+   ],
+   "file": "057_revolve_rect_8.mir",
+   "formula": "Pappus, rectangle about Z",
+   "source_sha256": "c77842c59dd761c9a160c6e2f9796e4b333689354b016689b67bcb611fb4fb6c",
+   "volume_mm3": 254.46900494077323
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    0.0,
+    0.0,
+    0.5
+   ],
+   "file": "058_revolve_rect_9.mir",
+   "formula": "Pappus, rectangle about Z",
+   "source_sha256": "9a6f219ab7398f769fc7fbbcbe0d2afe265166f7456b04030253526aed6bbcd8",
+   "volume_mm3": 9.42477796076938
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    7.67922390051782,
+    13.30080595839411,
+    2.5
+   ],
+   "file": "059_revolve_rect_10.mir",
+   "formula": "Pappus, rectangle about Z",
+   "source_sha256": "833af6bb51695ba54b135b703ee177fee34ff9f64408c7e7f18a4c3259d06b85",
+   "volume_mm3": 2748.893571891069
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    0.0,
+    0.0,
+    5.0
+   ],
+   "file": "060_cone_1.mir",
+   "formula": "V = pi r^2 h / 3",
+   "source_sha256": "d56b60576cac7a918fc133d0fc0790998cb3cc9a032c94289c0b3581ada284c0",
+   "volume_mm3": 2094.3951023931954
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    0.0,
+    0.0,
+    1.25
+   ],
+   "file": "061_cone_2.mir",
+   "formula": "V = pi r^2 h / 3",
+   "source_sha256": "d27c9be0df142012e9501b8a6cd0bc50b50c50c408e5703b222e1b3a299f8a7a",
+   "volume_mm3": 130.89969389957471
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    0.0,
+    0.0,
+    0.75
+   ],
+   "file": "062_cone_3.mir",
+   "formula": "V = pi r^2 h / 3",
+   "source_sha256": "1cbf17aa766c740ba306e9e897cd9efd6c361ad2fa59af72afe7eebec090706d",
+   "volume_mm3": 490.8738521234052
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    0.0,
+    0.0,
+    7.5
+   ],
+   "file": "063_cone_4.mir",
+   "formula": "V = pi r^2 h / 3",
+   "source_sha256": "afcf6f91fd941e166f40d9fbc2160b71f2bd3d6d52143f625eefa4081ef0234c",
+   "volume_mm3": 125.66370614359171
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    0.0,
+    0.0,
+    3.5
+   ],
+   "file": "064_cone_5.mir",
+   "formula": "V = pi r^2 h / 3",
+   "source_sha256": "7d877f2f2399581a4c163a2a863b93e148f300f607e614c0b5286e1ad17d9f4b",
+   "volume_mm3": 718.3775201208659
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "file": "065_torus_1.mir",
+   "formula": "V = 2 pi^2 R r^2",
+   "source_sha256": "33fe4a80748aeae6ca03463c07668072c0b50cb9826bd6f2b60f14f22387ff49",
+   "volume_mm3": 9869.60440108936
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "file": "066_torus_2.mir",
+   "formula": "V = 2 pi^2 R r^2",
+   "source_sha256": "378adf85ad491c7de969083c69bd6bfdd625c0c463f1ca6e254a653a196605f8",
+   "volume_mm3": 789.5683520871487
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "file": "067_torus_3.mir",
+   "formula": "V = 2 pi^2 R r^2",
+   "source_sha256": "67714669f58d3d310c871fb925da5e97d3be80c1198398e5ff5a913b9ee13a09",
+   "volume_mm3": 98696.04401089359
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "file": "068_torus_4.mir",
+   "formula": "V = 2 pi^2 R r^2",
+   "source_sha256": "d17665feed076b70965ef3ea9948c8b5b3501f256d610de5024cac6a36a69d31",
+   "volume_mm3": 118.4352528130723
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "file": "069_torus_5.mir",
+   "formula": "V = 2 pi^2 R r^2",
+   "source_sha256": "e20cd3fa2fb14b4d083bc9c4c1fba3f2380db72f30e968757ac9157c7e95e552",
+   "volume_mm3": 16654.957426838293
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    20.0,
+    10.0,
+    5.0
+   ],
+   "file": "070_bore_1.mir",
+   "formula": "V = a b h - pi r^2 h",
+   "source_sha256": "c3aadfc57a63868bfe230513af75242f7f1c07f8c8a05fe4913c95fb2099c097",
+   "volume_mm3": 7214.601836602552
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    15.162174494690689,
+    15.162174494690689,
+    2.5
+   ],
+   "file": "071_bore_2.mir",
+   "formula": "V = a b h - pi r^2 h",
+   "source_sha256": "942e9b48fb2f6d780fca9f6a33851915593fe066021754a3f01a2943266a62ef",
+   "volume_mm3": 4358.628330588459
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    28.439179433087023,
+    10.0,
+    4.0
+   ],
+   "file": "072_bore_3.mir",
+   "formula": "V = a b h - pi r^2 h",
+   "source_sha256": "c1206b0e270a4d3b7f5edb385362de0c3739b42181c0f1dd403219684e19e181",
+   "volume_mm3": 8695.221315766139
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    12.5,
+    12.5,
+    12.5
+   ],
+   "file": "073_bore_4.mir",
+   "formula": "V = a b h - pi r^2 h",
+   "source_sha256": "4df34fda5c5a4d36a4b8f507625b37fc0e8997afb400d091eed8cd994d9e5975",
+   "volume_mm3": 7771.018366025517
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    25.38671020596787,
+    19.74219319602142,
+    1.5
+   ],
+   "file": "074_bore_5.mir",
+   "formula": "V = a b h - pi r^2 h",
+   "source_sha256": "164a4a1b079bdd0c47524b508df86c0363596a31e6aabfa58539f0476e825b98",
+   "volume_mm3": 5849.2035526276895
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    8.0,
+    8.0,
+    8.0
+   ],
+   "file": "075_bore_6.mir",
+   "formula": "V = a b h - pi r^2 h",
+   "source_sha256": "3516340431fa10f4e5220c3ac33708346dd1cdf7f9f45d0d21285b0191f21922",
+   "volume_mm3": 3894.938070170253
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    46.70703459517456,
+    25.823241351206356,
+    5.0
+   ],
+   "file": "076_bore_7.mir",
+   "formula": "V = a b h - pi r^2 h",
+   "source_sha256": "2c18caaf9060230839ea98e726d766d69dc3f56e12758f4639a2dd32a47e38a3",
+   "volume_mm3": 42931.41652942297
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    6.0,
+    14.162119467243244,
+    3.0
+   ],
+   "file": "077_bore_8.mir",
+   "formula": "V = a b h - pi r^2 h",
+   "source_sha256": "16d05ecd4438b02a6b27317fabf3417d1a316bf096077feace9eb3be28d0110a",
+   "volume_mm3": 1929.0929399611503
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    40.0,
+    40.0,
+    2.0
+   ],
+   "file": "078_bore_9.mir",
+   "formula": "V = a b h - pi r^2 h",
+   "source_sha256": "35a1a92fd2b390d9349527e8aeabb93cddeec00e64bbfb61fcf5adb045f4502e",
+   "volume_mm3": 14290.266447076745
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    9.455688490380155,
+    5.0,
+    1.0
+   ],
+   "file": "079_bore_10.mir",
+   "formula": "V = a b h - pi r^2 h",
+   "source_sha256": "519aad623c0220028def9b0f732c6207273b35caf5a80a6ed1eb9a6d3700cbc2",
+   "volume_mm3": 360.7300918301276
+  },
+  {
+   "bbox_mm": [
+    0,
+    0,
+    0,
+    30,
+    20,
+    10
+   ],
+   "centroid_mm": [
+    13.0,
+    10.0,
+    5.0
+   ],
+   "file": "080_union_1.mir",
+   "formula": "V(A u B) = V(A) + V(B) - V(A n B)",
+   "source_sha256": "2c2c85ae9c33c740e59b1e5972db8f664d2f38e0852cf443133b4eb7729c9f5f",
+   "volume_mm3": 5000
+  },
+  {
+   "bbox_mm": [
+    10,
+    5,
+    0,
+    20,
+    15,
+    10
+   ],
+   "centroid_mm": [
+    15.0,
+    10.0,
+    5.0
+   ],
+   "file": "081_intersect_1.mir",
+   "formula": "V = overlap box",
+   "source_sha256": "d85393855571a2991cf50f4b4b05d6f028d6cbaa89e820d8bfdcab4e47669fe8",
+   "volume_mm3": 1000
+  },
+  {
+   "bbox_mm": [
+    0,
+    0,
+    0,
+    15,
+    15,
+    10
+   ],
+   "centroid_mm": [
+    7.5,
+    7.5,
+    5.0
+   ],
+   "file": "082_union_2.mir",
+   "formula": "V(A u B) = V(A) + V(B) - V(A n B)",
+   "source_sha256": "bd418e2c33ec66b98d2a94f3c6211f206463f4ea20339da4af7a1bd87a8f065c",
+   "volume_mm3": 1750
+  },
+  {
+   "bbox_mm": [
+    5,
+    5,
+    0,
+    10,
+    10,
+    10
+   ],
+   "centroid_mm": [
+    7.5,
+    7.5,
+    5.0
+   ],
+   "file": "083_intersect_2.mir",
+   "formula": "V = overlap box",
+   "source_sha256": "93b9b80d6171af0803a9195b360a24c5197ea815a9dcca1b9de37b0123dd44f6",
+   "volume_mm3": 250
+  },
+  {
+   "bbox_mm": [
+    0,
+    0,
+    0,
+    50,
+    10,
+    5
+   ],
+   "centroid_mm": [
+    25.0,
+    5.0,
+    2.5
+   ],
+   "file": "084_union_3.mir",
+   "formula": "V(A u B) = V(A) + V(B) - V(A n B)",
+   "source_sha256": "66443777fdb9797cd3f66f233e3ac0c55c1d11a2714f5fc54e37b031b565d28f",
+   "volume_mm3": 2500
+  },
+  {
+   "bbox_mm": [
+    20,
+    0,
+    0,
+    30,
+    10,
+    5
+   ],
+   "centroid_mm": [
+    25.0,
+    5.0,
+    2.5
+   ],
+   "file": "085_intersect_3.mir",
+   "formula": "V = overlap box",
+   "source_sha256": "39b3f54642cf63dcbb7dd2ff496063caf42f916d9b1d33626948dd5d8cac806c",
+   "volume_mm3": 500
+  },
+  {
+   "bbox_mm": [
+    0,
+    0,
+    0,
+    40,
+    40,
+    2
+   ],
+   "centroid_mm": [
+    20.0,
+    20.0,
+    1.0
+   ],
+   "file": "086_union_4.mir",
+   "formula": "V(A u B) = V(A) + V(B) - V(A n B)",
+   "source_sha256": "3b3aee9591e9ee25ca58d71d627859e35b135e9735d287672046ae0ff3bc41c3",
+   "volume_mm3": 3200
+  },
+  {
+   "bbox_mm": [
+    10,
+    10,
+    0,
+    30,
+    30,
+    2
+   ],
+   "centroid_mm": [
+    20.0,
+    20.0,
+    1.0
+   ],
+   "file": "087_intersect_4.mir",
+   "formula": "V = overlap box",
+   "source_sha256": "a59afbc943cdc8c287d90cf1810133e2932caa75185eaa8eed5a82f9defae91e",
+   "volume_mm3": 800
+  },
+  {
+   "bbox_mm": [
+    0,
+    0,
+    0,
+    20,
+    20,
+    15
+   ],
+   "centroid_mm": [
+    10.0,
+    10.0,
+    7.5
+   ],
+   "file": "088_union_5.mir",
+   "formula": "V(A u B) = V(A) + V(B) - V(A n B)",
+   "source_sha256": "31049861bc9ba3d64fa91607a70a5e734c5e55b7c138142a59411b4ceb08daa5",
+   "volume_mm3": 5250
+  },
+  {
+   "bbox_mm": [
+    5,
+    5,
+    0,
+    15,
+    15,
+    15
+   ],
+   "centroid_mm": [
+    10.0,
+    10.0,
+    7.5
+   ],
+   "file": "089_intersect_5.mir",
+   "formula": "V = overlap box",
+   "source_sha256": "2e6016c571b98954d91a1a3473b5ad1bba9aa27af47b2f03e4a4f7701e0b6398",
+   "volume_mm3": 1500
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    20.0,
+    10.0,
+    5.0
+   ],
+   "file": "090_fillet_1.mir",
+   "formula": "V = a b h - n (1 - pi/4) r^2 h",
+   "source_sha256": "dff5f48c04d6a4e488209d57ab6c68cfa7c9e019a990cbe50e5889bea8c22c15",
+   "volume_mm3": 7922.743338823081
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    20.0,
+    10.0,
+    5.0
+   ],
+   "file": "091_chamfer_1.mir",
+   "formula": "V = a b h - n d^2 / 2 h",
+   "source_sha256": "c64ef3445a32c1f84aaed647c90588b0409484c1d71fc0cf4319ec789c94661a",
+   "volume_mm3": 7820.0
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    15.0,
+    15.0,
+    2.5
+   ],
+   "file": "092_fillet_2.mir",
+   "formula": "V = a b h - n (1 - pi/4) r^2 h",
+   "source_sha256": "eb806cd1313b944b646648bd69d67a02ffdcafae32b58c8b928e2d1be96f1594",
+   "volume_mm3": 4392.6990816987245
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    15.0,
+    15.0,
+    2.5
+   ],
+   "file": "093_chamfer_2.mir",
+   "formula": "V = a b h - n d^2 / 2 h",
+   "source_sha256": "69973217c5b6144167daf85a6ab4ba2638e6454e50cdd4c4ebe2d27c1856aec7",
+   "volume_mm3": 4250.0
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    24.97890518975915,
+    9.991792362398972,
+    4.0
+   ],
+   "file": "094_fillet_3.mir",
+   "formula": "V = a b h - n (1 - pi/4) r^2 h",
+   "source_sha256": "6f0e51ae92b55b209d35e144fe89301b8ff91909d1992fd15a5da3c398a4aae6",
+   "volume_mm3": 7993.132741228718
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    24.95123580494322,
+    9.981295925183701,
+    4.0
+   ],
+   "file": "095_chamfer_3.mir",
+   "formula": "V = a b h - n d^2 / 2 h",
+   "source_sha256": "07b2ddb782dc2c61c5e7452c21fcc5f5b7e056c7cc9865409317e1e6e6cac198",
+   "volume_mm3": 7984.0
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    9.999999999999998,
+    9.999999999999998,
+    10.0
+   ],
+   "file": "096_fillet_4.mir",
+   "formula": "V = a b h - n (1 - pi/4) r^2 h",
+   "source_sha256": "6a294c5cc9f9ddad19deaa58580ce0cc6077e1c7c9c6b5a9b673fbb5cd6ac26c",
+   "volume_mm3": 6609.380098815465
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    10.0,
+    10.0,
+    10.0
+   ],
+   "file": "097_chamfer_4.mir",
+   "formula": "V = a b h - n d^2 / 2 h",
+   "source_sha256": "4f21887aa4452ba945ad1c8a287778b044811c11da08b4e3eeb0bfd0e0c0e29f",
+   "volume_mm3": 4760.0
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    29.999999999999996,
+    20.0,
+    2.0
+   ],
+   "file": "098_fillet_5.mir",
+   "formula": "V = a b h - n (1 - pi/4) r^2 h",
+   "source_sha256": "e74a66de1045e295aed51163e2dd588279426d0099991333d6d2d22c000d9a6e",
+   "volume_mm3": 9428.31853071796
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    30.0,
+    20.0,
+    2.0
+   ],
+   "file": "099_chamfer_5.mir",
+   "formula": "V = a b h - n d^2 / 2 h",
+   "source_sha256": "4d3eb3fed83254623e44f3cdca952d7af57c22406ccab9ffd6e8359e2bc85f6c",
+   "volume_mm3": 9200.0
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    6.0,
+    4.0,
+    3.0
+   ],
+   "file": "100_fillet_6.mir",
+   "formula": "V = a b h - n (1 - pi/4) r^2 h",
+   "source_sha256": "5d9eec026ca8d88b95ae4889c5e4a707466ec2354328849f8c2fb4d7d3b13cef",
+   "volume_mm3": 570.8495559215388
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    6.0,
+    4.0,
+    3.0
+   ],
+   "file": "101_chamfer_6.mir",
+   "formula": "V = a b h - n d^2 / 2 h",
+   "source_sha256": "066100cb8b3c847541d85053db60d89dbadd6f00bcbdb447962e85cce3c14a08",
+   "volume_mm3": 564.0
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    50.0,
+    15.0,
+    5.0
+   ],
+   "file": "102_fillet_7.mir",
+   "formula": "V = a b h - n (1 - pi/4) r^2 h",
+   "source_sha256": "f7cf49ff073d563cd4a747b68da3e0e53ae09a3f0ab5bd5563c70823c8d26368",
+   "volume_mm3": 28317.521601035995
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    50.0,
+    15.0,
+    5.0
+   ],
+   "file": "103_chamfer_7.mir",
+   "formula": "V = a b h - n d^2 / 2 h",
+   "source_sha256": "7514f674365d812b3535435d51af1892c3119451068f827f9bba00662264e80d",
+   "volume_mm3": 26080.0
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    11.989222869573949,
+    11.989222869573949,
+    1.5
+   ],
+   "file": "104_fillet_8.mir",
+   "formula": "V = a b h - n (1 - pi/4) r^2 h",
+   "source_sha256": "6ccc08c62f6a270ab52b25fa9cb1904429943a5a10eefdab23a2077a35fd4974",
+   "volume_mm3": 1782.2920065876976
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    11.393309222423147,
+    11.393309222423147,
+    1.5
+   ],
+   "file": "105_chamfer_8.mir",
+   "formula": "V = a b h - n d^2 / 2 h",
+   "source_sha256": "53fa7c538e3659474b6436304d3f5528a322f81e56e36f52b2e07c48c5a47cf1",
+   "volume_mm3": 1659.0
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    9.000000000000002,
+    4.500000000000001,
+    6.0
+   ],
+   "file": "106_fillet_9.mir",
+   "formula": "V = a b h - n (1 - pi/4) r^2 h",
+   "source_sha256": "44b9c5dee89a9319bfd711ede45388445fa7b25eb0e545c22ac6786bb45182ed",
+   "volume_mm3": 1861.59289474462
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    9.0,
+    4.5,
+    6.0
+   ],
+   "file": "107_chamfer_9.mir",
+   "formula": "V = a b h - n d^2 / 2 h",
+   "source_sha256": "01e4cb569e6ac93e96947d2b889b7ed69bfadbda93de6b4e5bd341f6111280a9",
+   "volume_mm3": 1752.0
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    35.0,
+    25.0,
+    3.0
+   ],
+   "file": "108_fillet_10.mir",
+   "formula": "V = a b h - n (1 - pi/4) r^2 h",
+   "source_sha256": "125d8c54b4504af124041a92d2f74e639292b7eb408eca5dc725d222644d6a38",
+   "volume_mm3": 18939.822368615503
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    35.0,
+    25.0,
+    3.0
+   ],
+   "file": "109_chamfer_10.mir",
+   "formula": "V = a b h - n d^2 / 2 h",
+   "source_sha256": "ef1dc2b75f3571a7fdaee8998526b718c1beda611958c68647a681252e05080f",
+   "volume_mm3": 16200.0
+  },
+  {
+   "bbox_mm": [
+    0,
+    0,
+    0,
+    40,
+    30,
+    20
+   ],
+   "centroid_mm": [
+    20.0,
+    15.0,
+    7.644295302013423
+   ],
+   "file": "110_shell_1.mir",
+   "formula": "V = a b h - (a - 2t)(b - 2t)(h - t)",
+   "source_sha256": "7619ca196af77c4a418e62dfa5299309a17e3a809d01ba5b85b0e5bfd70220a8",
+   "volume_mm3": 7152
+  },
+  {
+   "bbox_mm": [
+    0,
+    0,
+    0,
+    20,
+    20,
+    20
+   ],
+   "centroid_mm": [
+    10.0,
+    10.0,
+    8.330802603036876
+   ],
+   "file": "111_shell_2.mir",
+   "formula": "V = a b h - (a - 2t)(b - 2t)(h - t)",
+   "source_sha256": "7a2fd745c38f01010d78fb14a2e6f371d88fcf3fa312220b334d4e6d36d1b81c",
+   "volume_mm3": 1844
+  },
+  {
+   "bbox_mm": [
+    0,
+    0,
+    0,
+    60,
+    40,
+    10
+   ],
+   "centroid_mm": [
+    30.0,
+    20.0,
+    3.2707212055974164
+   ],
+   "file": "112_shell_3.mir",
+   "formula": "V = a b h - (a - 2t)(b - 2t)(h - t)",
+   "source_sha256": "f4afdcc022dfdd05445ceb3f9894aaba7ca865f6283479d10125ab1411cb77fd",
+   "volume_mm3": 11148
+  },
+  {
+   "bbox_mm": [
+    0,
+    0,
+    0,
+    10,
+    10,
+    30
+   ],
+   "centroid_mm": [
+    5.0,
+    5.0,
+    14.021498771498772
+   ],
+   "file": "113_shell_4.mir",
+   "formula": "V = a b h - (a - 2t)(b - 2t)(h - t)",
+   "source_sha256": "cd10d4db80102d5f86f0a1c6464e0f2cb8547d2c36ae163779a3029f1c42cd80",
+   "volume_mm3": 610.5
+  },
+  {
+   "bbox_mm": [
+    0,
+    0,
+    0,
+    100,
+    50,
+    25
+   ],
+   "centroid_mm": [
+    50.0,
+    25.0,
+    9.10377358490566
+   ],
+   "file": "114_shell_5.mir",
+   "formula": "V = a b h - (a - 2t)(b - 2t)(h - t)",
+   "source_sha256": "8bdc72307c3217807676b3cfb3ea2bdccce9523a29b7e2e5d4487a274ce57820",
+   "volume_mm3": 53000
+  },
+  {
+   "bbox_mm": [
+    0,
+    0,
+    0,
+    15,
+    25,
+    8
+   ],
+   "centroid_mm": [
+    7.5,
+    12.5,
+    2.9976635514018692
+   ],
+   "file": "115_shell_6.mir",
+   "formula": "V = a b h - (a - 2t)(b - 2t)(h - t)",
+   "source_sha256": "e53c7fe5f70e119c176fe0fcc0a6b8032cf2c49d4428606af5561469cc9ea65c",
+   "volume_mm3": 1284.0
+  },
+  {
+   "bbox_mm": [
+    0,
+    0,
+    0,
+    30,
+    30,
+    5
+   ],
+   "centroid_mm": [
+    15.0,
+    15.0,
+    1.3504398826979471
+   ],
+   "file": "116_shell_7.mir",
+   "formula": "V = a b h - (a - 2t)(b - 2t)(h - t)",
+   "source_sha256": "aff4f322d1091e11376b0fae0fd72942fc22e33a86ca9613c3109ae3112e52f6",
+   "volume_mm3": 1364
+  },
+  {
+   "bbox_mm": [
+    0,
+    0,
+    0,
+    50,
+    10,
+    12
+   ],
+   "centroid_mm": [
+    25.0,
+    5.0,
+    5.148148148148148
+   ],
+   "file": "117_shell_8.mir",
+   "formula": "V = a b h - (a - 2t)(b - 2t)(h - t)",
+   "source_sha256": "5ce00dd587312dce210bf9fe928bca4c260e546dd362414be2eec12f962e0c1d",
+   "volume_mm3": 3240
+  },
+  {
+   "bbox_mm": [
+    0,
+    0,
+    0,
+    24,
+    18,
+    16
+   ],
+   "centroid_mm": [
+    12.0,
+    9.0,
+    7.230769230769231
+   ],
+   "file": "118_shell_9.mir",
+   "formula": "V = a b h - (a - 2t)(b - 2t)(h - t)",
+   "source_sha256": "cbee552206c425ba0c98305dae6624041b17baeba76dc7e822a458aeffba26db",
+   "volume_mm3": 4992
+  },
+  {
+   "bbox_mm": [
+    0,
+    0,
+    0,
+    80,
+    60,
+    40
+   ],
+   "centroid_mm": [
+    40.0,
+    30.0,
+    15.890995260663507
+   ],
+   "file": "119_shell_10.mir",
+   "formula": "V = a b h - (a - 2t)(b - 2t)(h - t)",
+   "source_sha256": "af9e987b768c240ff093c569700b4d832ecc3a93c089b23beb319c966d7962c4",
+   "volume_mm3": 81024
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    35.00000000000001,
+    13.0,
+    2.8825774284639314
+   ],
+   "file": "120_pattern_linear_1.mir",
+   "formula": "V = plate + n pi r^2 h_b",
+   "source_sha256": "caf971508d055c31e0dd1cf0b6426dba6fba6c8c2f359cd74aabcb91edccf4d5",
+   "volume_mm3": 9853.98223686155
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    35.0,
+    11.0,
+    2.6239676191351387
+   ],
+   "file": "121_pattern_linear_2.mir",
+   "formula": "V = plate + n pi r^2 h_b",
+   "source_sha256": "b14e290f6f3ed11e0848939a74ed87995b03f3380c155993ab56041cebfb7ca2",
+   "volume_mm3": 7982.743338823081
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    35.0,
+    21.0,
+    4.1109665671344775
+   ],
+   "file": "122_pattern_linear_3.mir",
+   "formula": "V = plate + n pi r^2 h_b",
+   "source_sha256": "80be295a2d08b88b10b6ed44077ea72a45f286e18893c318f3d1cce0b050285f",
+   "volume_mm3": 18721.238596594936
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    35.0,
+    15.0,
+    2.82946633163669
+   ],
+   "file": "123_pattern_linear_4.mir",
+   "formula": "V = plate + n pi r^2 h_b",
+   "source_sha256": "bf5a659641b7d735c2622b9eb81e50467c6f448a8936d07fb3e00080239f0f47",
+   "volume_mm3": 11442.477796076939
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    35.0,
+    9.0,
+    3.0679562670397362
+   ],
+   "file": "124_pattern_linear_5.mir",
+   "formula": "V = plate + n pi r^2 h_b",
+   "source_sha256": "b4113745309319f0aa43713cab334dea71d30dbb7cdfc6f4135a58f9e7958009",
+   "volume_mm3": 6903.18578948924
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    42.5,
+    25.0,
+    2.6274050340034867
+   ],
+   "file": "125_pattern_linear_6.mir",
+   "formula": "V = plate + n pi r^2 h_b",
+   "source_sha256": "317459f1cf33b5676e2ade5d45acbf86057d84838d7f96cb794dc8cd473ee421",
+   "volume_mm3": 22192.47779607694
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    29.0,
+    9.0,
+    2.8218636610715504
+   ],
+   "file": "126_pattern_linear_7.mir",
+   "formula": "V = plate + n pi r^2 h_b",
+   "source_sha256": "4fccdbce9050c67d9db487ded5174c4e73411893fe8bc2ed398820ebba8c8bca",
+   "volume_mm3": 5622.123859659494
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    55.0,
+    45.0,
+    3.7842753532051514
+   ],
+   "file": "127_pattern_linear_8.mir",
+   "formula": "V = plate + n pi r^2 h_b",
+   "source_sha256": "608c7f9dd388f85cda0666b0646ecc06e56e3720bd164b27d4c9f8c91e98eac3",
+   "volume_mm3": 64579.64473723101
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    49.0,
+    19.0,
+    3.6278365334283267
+   ],
+   "file": "128_pattern_linear_9.mir",
+   "formula": "V = plate + n pi r^2 h_b",
+   "source_sha256": "d8f6b51e3e0d292cfac5721e25732c99a38652317e5b8373d95946997661a8d8",
+   "volume_mm3": 22930.265120725195
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    50.00000000000001,
+    17.0,
+    2.718322903351888
+   ],
+   "file": "129_pattern_linear_10.mir",
+   "formula": "V = plate + n pi r^2 h_b",
+   "source_sha256": "a718e789256ae31c93aa1aecada35d1a5b5ebe1533631cbb9b4c25b531c0936c",
+   "volume_mm3": 18130.973355292324
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    0.0,
+    0.0,
+    2.2142857142857144
+   ],
+   "file": "130_pattern_polar_1.mir",
+   "formula": "V = disc + n pi r^2 h_b",
+   "source_sha256": "da2751410280febdb331093416b09306165c0a0a624e757420028f4ad9ac5aef",
+   "volume_mm3": 11875.220230569417
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    0.0,
+    0.0,
+    2.1479198767334364
+   ],
+   "file": "131_pattern_polar_2.mir",
+   "formula": "V = disc + n pi r^2 h_b",
+   "source_sha256": "28bb68a03952849eb868115647bd830f5a4891de6fda84a03f4dcf874cb66b32",
+   "volume_mm3": 8155.574528719103
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    0.0,
+    0.0,
+    2.823529411764706
+   ],
+   "file": "132_pattern_polar_3.mir",
+   "formula": "V = disc + n pi r^2 h_b",
+   "source_sha256": "c90b9c9dc8f3c382bda27feb80cc318f9a3ab12a4851b383fdddb37d17ee24bf",
+   "volume_mm3": 28839.820559954303
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    0.0,
+    0.0,
+    2.074882995319813
+   ],
+   "file": "133_pattern_polar_4.mir",
+   "formula": "V = disc + n pi r^2 h_b",
+   "source_sha256": "24cc53b35e47cdc8069ff5bbb05d65e636d40c5e8a1e1653efc7b33671c64d22",
+   "volume_mm3": 32220.17425521692
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    0.0,
+    0.0,
+    2.4237288135593222
+   ],
+   "file": "134_pattern_polar_5.mir",
+   "formula": "V = disc + n pi r^2 h_b",
+   "source_sha256": "6146f988e4c477ee0eb56be1ce6d023e63d1b889c51f79e37249b61e5537c452",
+   "volume_mm3": 4448.4951974831465
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    0.0,
+    0.0,
+    15.0
+   ],
+   "file": "135_sweep_line_1.mir",
+   "formula": "V = pi r^2 L",
+   "source_sha256": "878411359cdc348525b86d807c261db08f8c7d9329657b9b723b4b78be14f91c",
+   "volume_mm3": 376.99111843077515
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    0.0,
+    0.0,
+    5.0
+   ],
+   "file": "136_sweep_line_2.mir",
+   "formula": "V = pi r^2 L",
+   "source_sha256": "10cf710cc792e06f37ed28c762eafadd898a0b8ab93f76cf705921fdc1cf9fbc",
+   "volume_mm3": 785.3981633974483
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    0.0,
+    0.0,
+    50.0
+   ],
+   "file": "137_sweep_line_3.mir",
+   "formula": "V = pi r^2 L",
+   "source_sha256": "4eb0a1c86138d9b2d8a882e6f16d50d29ed3554b08ba3f91768389ce4db47535",
+   "volume_mm3": 314.1592653589793
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    0.0,
+    0.0,
+    10.0
+   ],
+   "file": "138_sweep_line_4.mir",
+   "formula": "V = pi r^2 L",
+   "source_sha256": "a110e10c0c98efd8ccb47d54a7e621c6bb0f2752878fb3608f5b53224e8aa987",
+   "volume_mm3": 3534.291735288517
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    0.0,
+    0.0,
+    1.5
+   ],
+   "file": "139_sweep_line_5.mir",
+   "formula": "V = pi r^2 L",
+   "source_sha256": "8df050ba15e37c8dbe797db3778a46d8c306c6462b862e56af2ee41b7397706f",
+   "volume_mm3": 84.82300164692441
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    7.235773564029994,
+    0.0,
+    12.764226435970008
+   ],
+   "file": "140_sweep_arc_1.mir",
+   "formula": "Pappus: V = pi r^2 R theta, centroid (R + r^2/(4R)) sin(a)/a",
+   "source_sha256": "eeeae739805cec66fe0b3ef8c0dea149c7fe74e0d83b24b87b3bc0ab330c354f",
+   "volume_mm3": 394.7841760435743
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    3.617886782014997,
+    0.0,
+    6.382113217985004
+   ],
+   "file": "141_sweep_arc_2.mir",
+   "formula": "Pappus: V = pi r^2 R theta, centroid (R + r^2/(4R)) sin(a)/a",
+   "source_sha256": "cae1463c4db5d267e4bcb8116474877a8e2c8accfab0d2ba71316311107a525b",
+   "volume_mm3": 49.348022005446786
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    10.768777709729317,
+    0.0,
+    19.231222290270686
+   ],
+   "file": "142_sweep_arc_3.mir",
+   "formula": "Pappus: V = pi r^2 R theta, centroid (R + r^2/(4R)) sin(a)/a",
+   "source_sha256": "885a28503da617ff574418884833c9ae82e81b96caf8de8862f9352309148277",
+   "volume_mm3": 3701.101650408509
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    5.3552104486311425,
+    0.0,
+    9.64478955136886
+   ],
+   "file": "143_sweep_arc_4.mir",
+   "formula": "Pappus: V = pi r^2 R theta, centroid (R + r^2/(4R)) sin(a)/a",
+   "source_sha256": "0bcc97f1577c5be43ab99e08d0cec4a3ebbeed6ed8809ba65cc3b5f72c13f780",
+   "volume_mm3": 666.1982970735316
+  },
+  {
+   "bbox_mm": null,
+   "centroid_mm": [
+    1.4435737265864317,
+    0.0,
+    2.5564262734135688
+   ],
+   "file": "144_sweep_arc_5.mir",
+   "formula": "Pappus: V = pi r^2 R theta, centroid (R + r^2/(4R)) sin(a)/a",
+   "source_sha256": "4e00db7a337c18fcaf8d1a9161b5762e66c70625caa045c7456e99fa700fc1af",
+   "volume_mm3": 4.934802200544679
+  },
+  {
+   "bbox_mm": [
+    -10.0,
+    -10.0,
+    0,
+    10.0,
+    10.0,
+    15
+   ],
+   "centroid_mm": [
+    0.0,
+    0.0,
+    5.892857142857143
+   ],
+   "file": "145_loft_1.mir",
+   "formula": "frustum V = h/3 (A1 + A2 + sqrt(A1 A2))",
+   "source_sha256": "244ea6c976ebb66268e647f2ff57096fb66d9ccd5a5efd0baa72e23879caff33",
+   "volume_mm3": 3500.0
+  },
+  {
+   "bbox_mm": [
+    -10.0,
+    -10.0,
+    0,
+    10.0,
+    10.0,
+    5
+   ],
+   "centroid_mm": [
+    0.0,
+    0.0,
+    3.0357142857142856
+   ],
+   "file": "146_loft_2.mir",
+   "formula": "frustum V = h/3 (A1 + A2 + sqrt(A1 A2))",
+   "source_sha256": "59f200c9b0f01db8258f549690b3acafe36344e0cef315bad14c25d29472e61a",
+   "volume_mm3": 1166.6666666666667
+  },
+  {
+   "bbox_mm": [
+    -15.0,
+    -15.0,
+    0,
+    15.0,
+    15.0,
+    10
+   ],
+   "centroid_mm": [
+    0.0,
+    0.0,
+    5.0
+   ],
+   "file": "147_loft_3.mir",
+   "formula": "frustum V = h/3 (A1 + A2 + sqrt(A1 A2))",
+   "source_sha256": "dbf865253f570a21d05cba6bf82dc0d74d7287b58286ad750a13963a02085a4e",
+   "volume_mm3": 9000.0
+  },
+  {
+   "bbox_mm": [
+    -4.0,
+    -4.0,
+    0,
+    4.0,
+    4.0,
+    12
+   ],
+   "centroid_mm": [
+    0.0,
+    0.0,
+    4.714285714285714
+   ],
+   "file": "148_loft_4.mir",
+   "formula": "frustum V = h/3 (A1 + A2 + sqrt(A1 A2))",
+   "source_sha256": "75848f2729fca9f6bb07cb5a24500eaf94dc8f1bf216ff3f68c66ada10138f01",
+   "volume_mm3": 448.0
+  },
+  {
+   "bbox_mm": [
+    -25.0,
+    -25.0,
+    0,
+    25.0,
+    25.0,
+    20
+   ],
+   "centroid_mm": [
+    0.0,
+    0.0,
+    7.857142857142857
+   ],
+   "file": "149_loft_5.mir",
+   "formula": "frustum V = h/3 (A1 + A2 + sqrt(A1 A2))",
+   "source_sha256": "3dda8ddfc9e7c1269ed87eb58d8eaed4adb1f57b75a801583e454963cbc664a3",
+   "volume_mm3": 29166.666666666668
+  },
+  {
+   "bbox_mm": [
+    -6.0,
+    -6.0,
+    0,
+    6.0,
+    6.0,
+    6
+   ],
+   "centroid_mm": [
+    0.0,
+    0.0,
+    3.642857142857143
+   ],
+   "file": "150_loft_6.mir",
+   "formula": "frustum V = h/3 (A1 + A2 + sqrt(A1 A2))",
+   "source_sha256": "5e83c7da5684663248e37f54bc2aa81a0b9607aba1cf61d0bbbc62c6ad524a93",
+   "volume_mm3": 504.0
+  },
+  {
+   "bbox_mm": [
+    -20.0,
+    -20.0,
+    0,
+    20.0,
+    20.0,
+    30
+   ],
+   "centroid_mm": [
+    0.0,
+    0.0,
+    9.642857142857142
+   ],
+   "file": "151_loft_7.mir",
+   "formula": "frustum V = h/3 (A1 + A2 + sqrt(A1 A2))",
+   "source_sha256": "8a8e3b0ccb1ecfb0c194caae35358c5b5d7a08b16e91475c1ec62fc843d27b72",
+   "volume_mm3": 21000.0
+  },
+  {
+   "bbox_mm": [
+    -7.0,
+    -7.0,
+    0,
+    7.0,
+    7.0,
+    7
+   ],
+   "centroid_mm": [
+    0.0,
+    0.0,
+    2.75
+   ],
+   "file": "152_loft_8.mir",
+   "formula": "frustum V = h/3 (A1 + A2 + sqrt(A1 A2))",
+   "source_sha256": "c53c7f6991ae5e25433c86cfc3f1559992808ee9e9ba05795988d64e0fcf4437",
+   "volume_mm3": 800.3333333333334
+  },
+  {
+   "bbox_mm": [
+    -11.0,
+    -11.0,
+    0,
+    11.0,
+    11.0,
+    11
+   ],
+   "centroid_mm": [
+    0.0,
+    0.0,
+    4.321428571428571
+   ],
+   "file": "153_loft_9.mir",
+   "formula": "frustum V = h/3 (A1 + A2 + sqrt(A1 A2))",
+   "source_sha256": "156b0283f424bb68fcd3c5132a3a62600dbbdd7a96291b38051bc6a939301ef7",
+   "volume_mm3": 3105.6666666666665
+  },
+  {
+   "bbox_mm": [
+    -16.0,
+    -16.0,
+    0,
+    16.0,
+    16.0,
+    8
+   ],
+   "centroid_mm": [
+    0.0,
+    0.0,
+    4.857142857142857
+   ],
+   "file": "154_loft_10.mir",
+   "formula": "frustum V = h/3 (A1 + A2 + sqrt(A1 A2))",
+   "source_sha256": "af2d05cb9d67f3fe8baf0b48f406f8b916ef1d970c52d5bb535180f974dd7adf",
+   "volume_mm3": 4778.666666666666
+  }
+ ],
+ "schema": "mel_v0_2_corpus_v1",
+ "tolerances": {
+  "position_mm": 1e-06,
+  "volume_relative": 1e-06
+ }
+}

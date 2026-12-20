@@ -1,0 +1,19 @@
+language mirum "0.2";
+design slot_2 {
+  sketch s {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 0 mm, -2 mm],
+      ["line", "du", 50 mm, "horizontal"],
+      ["arc", "via", 2 mm, 2 mm, "du", 0 mm, "dv", 4 mm],
+      ["line", "horizontal", "u", 0 mm],
+      ["arc", "via", -2 mm, -2 mm, "u", 0 mm, "v", -2 mm],
+      ["close"]
+    ];
+  }
+  extrude body {
+    profile = s;
+    distance = 10 mm;
+  }
+}

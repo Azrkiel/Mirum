@@ -1,0 +1,201 @@
+{
+ "cases": 14,
+ "failures": [],
+ "gate": "G8",
+ "rows": [
+  {
+   "backend": "capability",
+   "case": "construction design sent to the capability interface",
+   "expected": "MEL-X001",
+   "got": "MEL-X001",
+   "last_accepted_revision_kept": null,
+   "ok": true,
+   "span": {
+    "column": 3,
+    "line": 3
+   }
+  },
+  {
+   "backend": "mirum-native",
+   "case": "backend mirum-native",
+   "expected": "MEL-X001",
+   "got": "MEL-X001",
+   "last_accepted_revision_kept": true,
+   "ok": true,
+   "span": {
+    "column": 3,
+    "end_column": 3,
+    "end_line": 7,
+    "line": 3
+   }
+  },
+  {
+   "backend": "picogk",
+   "case": "backend picogk",
+   "expected": "MEL-X001",
+   "got": "MEL-X001",
+   "last_accepted_revision_kept": true,
+   "ok": true,
+   "span": {
+    "column": 3,
+    "end_column": 3,
+    "end_line": 7,
+    "line": 3
+   }
+  },
+  {
+   "backend": "occt",
+   "case": "fillet radius larger than the body",
+   "expected": "MEL-X002",
+   "got": "MEL-X002",
+   "last_accepted_revision_kept": true,
+   "ok": true,
+   "span": {
+    "column": 3,
+    "end_column": 3,
+    "end_line": 16,
+    "line": 12
+   }
+  },
+  {
+   "backend": "occt",
+   "case": "selector removed by an earlier step",
+   "expected": "MEL-X003",
+   "got": "MEL-X003",
+   "last_accepted_revision_kept": true,
+   "ok": true,
+   "span": {
+    "column": 3,
+    "end_column": 3,
+    "end_line": 30,
+    "line": 26
+   }
+  },
+  {
+   "backend": "occt",
+   "case": "union of disjoint solids",
+   "expected": "MEL-X004",
+   "got": "MEL-X004",
+   "last_accepted_revision_kept": true,
+   "ok": true,
+   "span": {
+    "column": 3,
+    "end_column": 3,
+    "end_line": 25,
+    "line": 21
+   }
+  },
+  {
+   "backend": "occt",
+   "case": "shell thicker than the body",
+   "expected": "MEL-X002",
+   "got": "MEL-X002",
+   "last_accepted_revision_kept": true,
+   "ok": true,
+   "span": {
+    "column": 3,
+    "end_column": 3,
+    "end_line": 16,
+    "line": 12
+   }
+  },
+  {
+   "backend": "occt",
+   "case": "unknown step kind (thread)",
+   "expected": "MEL-C002",
+   "got": "MEL-C002",
+   "last_accepted_revision_kept": true,
+   "ok": true,
+   "span": {
+    "column": 3,
+    "end_column": 8,
+    "end_line": 12,
+    "line": 12
+   }
+  },
+  {
+   "backend": "occt",
+   "case": "trigonometry (rad)",
+   "expected": "MEL-C011",
+   "got": "MEL-C011",
+   "last_accepted_revision_kept": true,
+   "ok": true,
+   "span": {
+    "column": 13,
+    "end_column": 17,
+    "end_line": 15,
+    "line": 15
+   }
+  },
+  {
+   "backend": "occt",
+   "case": "pipeline operator",
+   "expected": "MEL-L005",
+   "got": "MEL-L005",
+   "last_accepted_revision_kept": true,
+   "ok": true,
+   "span": {
+    "column": 22,
+    "end_column": 22,
+    "end_line": 10,
+    "line": 10
+   }
+  },
+  {
+   "backend": "occt",
+   "case": "loop",
+   "expected": "MEL-P004",
+   "got": "MEL-P004",
+   "last_accepted_revision_kept": true,
+   "ok": true,
+   "span": {
+    "column": 9,
+    "end_column": 10,
+    "end_line": 12,
+    "line": 12
+   }
+  },
+  {
+   "backend": "occt",
+   "case": "file import",
+   "expected": "MEL-P004",
+   "got": "MEL-P004",
+   "last_accepted_revision_kept": true,
+   "ok": true,
+   "span": {
+    "column": 1,
+    "end_column": 6,
+    "end_line": 2,
+    "line": 2
+   }
+  },
+  {
+   "backend": "occt",
+   "case": "mutable reassignment",
+   "expected": "MEL-C005",
+   "got": "MEL-C005",
+   "last_accepted_revision_kept": true,
+   "ok": true,
+   "span": {
+    "column": 7,
+    "end_column": 7,
+    "end_line": 9,
+    "line": 9
+   }
+  },
+  {
+   "backend": "occt",
+   "case": "version 0.3",
+   "expected": "MEL-P003",
+   "got": "MEL-P003",
+   "last_accepted_revision_kept": true,
+   "ok": true,
+   "span": {
+    "column": 16,
+    "end_column": 20,
+    "end_line": 1,
+    "line": 1
+   }
+  }
+ ]
+}

@@ -1,0 +1,17 @@
+language mirum "0.2";
+design fixture {
+  sketch s {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [["start", 0 mm, 0 mm], ["line", "du", 40 mm, "horizontal"], ["line", "vertical", "dv", 20 mm], ["line", "horizontal", "u", 0 mm], ["close"]];
+  }
+  extrude block {
+    profile = s;
+    distance = 10 mm;
+  }
+  shell body {
+    target = block;
+    remove = block.end_cap;
+    thickness = 1.0 mm;
+  }
+}

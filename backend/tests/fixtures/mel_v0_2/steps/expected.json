@@ -1,0 +1,977 @@
+{
+ "boolean/neg_01.mir": {
+  "code": "MEL-C013",
+  "column": 17,
+  "line": 22,
+  "ok": false
+ },
+ "boolean/neg_02.mir": {
+  "code": "MEL-C009",
+  "column": 17,
+  "line": 22,
+  "ok": false
+ },
+ "boolean/neg_03.mir": {
+  "code": "MEL-C007",
+  "column": 14,
+  "line": 23,
+  "ok": false
+ },
+ "boolean/neg_04.mir": {
+  "code": "MEL-C007",
+  "column": 12,
+  "line": 24,
+  "ok": false
+ },
+ "boolean/neg_05.mir": {
+  "code": "MEL-C007",
+  "column": 14,
+  "line": 23,
+  "ok": false
+ },
+ "boolean/neg_06.mir": {
+  "code": "MEL-C006",
+  "column": 14,
+  "line": 23,
+  "ok": false
+ },
+ "boolean/neg_07.mir": {
+  "code": "MEL-C012",
+  "column": 5,
+  "line": 24,
+  "ok": false
+ },
+ "boolean/neg_08.mir": {
+  "code": "MEL-C004",
+  "column": 11,
+  "line": 21,
+  "ok": false
+ },
+ "boolean/neg_09.mir": {
+  "code": "MEL-C003",
+  "column": 5,
+  "line": 25,
+  "ok": false
+ },
+ "boolean/neg_10.mir": {
+  "code": "MEL-C007",
+  "column": 14,
+  "line": 30,
+  "ok": false
+ },
+ "boolean/neg_11.mir": {
+  "code": "MEL-C020",
+  "column": 3,
+  "line": 21,
+  "ok": false
+ },
+ "boolean/pos_01.mir": {
+  "ok": true
+ },
+ "boolean/pos_02.mir": {
+  "ok": true
+ },
+ "boolean/pos_03.mir": {
+  "ok": true
+ },
+ "boolean/pos_04.mir": {
+  "ok": true
+ },
+ "boolean/pos_05.mir": {
+  "ok": true
+ },
+ "boolean/pos_06.mir": {
+  "ok": true
+ },
+ "boolean/pos_07.mir": {
+  "ok": true
+ },
+ "boolean/pos_08.mir": {
+  "ok": true
+ },
+ "boolean/pos_09.mir": {
+  "ok": true
+ },
+ "boolean/pos_10.mir": {
+  "ok": true
+ },
+ "chamfer/neg_01.mir": {
+  "code": "MEL-C012",
+  "column": 16,
+  "line": 15,
+  "ok": false
+ },
+ "chamfer/neg_02.mir": {
+  "code": "MEL-C010",
+  "column": 16,
+  "line": 15,
+  "ok": false
+ },
+ "chamfer/neg_03.mir": {
+  "code": "MEL-C007",
+  "column": 13,
+  "line": 14,
+  "ok": false
+ },
+ "chamfer/neg_04.mir": {
+  "code": "MEL-C008",
+  "column": 13,
+  "line": 14,
+  "ok": false
+ },
+ "chamfer/neg_05.mir": {
+  "code": "MEL-C005",
+  "column": 33,
+  "line": 14,
+  "ok": false
+ },
+ "chamfer/neg_06.mir": {
+  "code": "MEL-C012",
+  "column": 13,
+  "line": 14,
+  "ok": false
+ },
+ "chamfer/neg_07.mir": {
+  "code": "MEL-C007",
+  "column": 14,
+  "line": 13,
+  "ok": false
+ },
+ "chamfer/neg_08.mir": {
+  "code": "MEL-C009",
+  "column": 13,
+  "line": 14,
+  "ok": false
+ },
+ "chamfer/neg_09.mir": {
+  "code": "MEL-C007",
+  "column": 13,
+  "line": 14,
+  "ok": false
+ },
+ "chamfer/neg_10.mir": {
+  "code": "MEL-C004",
+  "column": 11,
+  "line": 12,
+  "ok": false
+ },
+ "chamfer/neg_11.mir": {
+  "code": "MEL-C008",
+  "column": 13,
+  "line": 28,
+  "ok": false
+ },
+ "chamfer/pos_01.mir": {
+  "ok": true
+ },
+ "chamfer/pos_02.mir": {
+  "ok": true
+ },
+ "chamfer/pos_03.mir": {
+  "ok": true
+ },
+ "chamfer/pos_04.mir": {
+  "ok": true
+ },
+ "chamfer/pos_05.mir": {
+  "ok": true
+ },
+ "chamfer/pos_06.mir": {
+  "ok": true
+ },
+ "chamfer/pos_07.mir": {
+  "ok": true
+ },
+ "chamfer/pos_08.mir": {
+  "ok": true
+ },
+ "chamfer/pos_09.mir": {
+  "ok": true
+ },
+ "chamfer/pos_10.mir": {
+  "ok": true
+ },
+ "extrude/neg_01.mir": {
+  "code": "MEL-C012",
+  "column": 16,
+  "line": 10,
+  "ok": false
+ },
+ "extrude/neg_02.mir": {
+  "code": "MEL-C010",
+  "column": 16,
+  "line": 10,
+  "ok": false
+ },
+ "extrude/neg_03.mir": {
+  "code": "MEL-C012",
+  "column": 16,
+  "line": 10,
+  "ok": false
+ },
+ "extrude/neg_04.mir": {
+  "code": "MEL-C010",
+  "column": 16,
+  "line": 10,
+  "ok": false
+ },
+ "extrude/neg_05.mir": {
+  "code": "MEL-C007",
+  "column": 15,
+  "line": 9,
+  "ok": false
+ },
+ "extrude/neg_06.mir": {
+  "code": "MEL-C007",
+  "column": 15,
+  "line": 13,
+  "ok": false
+ },
+ "extrude/neg_07.mir": {
+  "code": "MEL-C006",
+  "column": 15,
+  "line": 4,
+  "ok": false
+ },
+ "extrude/neg_08.mir": {
+  "code": "MEL-C006",
+  "column": 15,
+  "line": 4,
+  "ok": false
+ },
+ "extrude/neg_09.mir": {
+  "code": "MEL-C009",
+  "column": 15,
+  "line": 9,
+  "ok": false
+ },
+ "extrude/neg_10.mir": {
+  "code": "MEL-C004",
+  "column": 11,
+  "line": 8,
+  "ok": false
+ },
+ "extrude/neg_11.mir": {
+  "code": "MEL-C003",
+  "column": 5,
+  "line": 11,
+  "ok": false
+ },
+ "extrude/pos_01.mir": {
+  "ok": true
+ },
+ "extrude/pos_02.mir": {
+  "ok": true
+ },
+ "extrude/pos_03.mir": {
+  "ok": true
+ },
+ "extrude/pos_04.mir": {
+  "ok": true
+ },
+ "extrude/pos_05.mir": {
+  "ok": true
+ },
+ "extrude/pos_06.mir": {
+  "ok": true
+ },
+ "extrude/pos_07.mir": {
+  "ok": true
+ },
+ "extrude/pos_08.mir": {
+  "ok": true
+ },
+ "extrude/pos_09.mir": {
+  "ok": true
+ },
+ "extrude/pos_10.mir": {
+  "ok": true
+ },
+ "extrude/pos_11.mir": {
+  "ok": true
+ },
+ "fillet/neg_01.mir": {
+  "code": "MEL-C012",
+  "column": 14,
+  "line": 15,
+  "ok": false
+ },
+ "fillet/neg_02.mir": {
+  "code": "MEL-C010",
+  "column": 14,
+  "line": 15,
+  "ok": false
+ },
+ "fillet/neg_03.mir": {
+  "code": "MEL-C007",
+  "column": 13,
+  "line": 14,
+  "ok": false
+ },
+ "fillet/neg_04.mir": {
+  "code": "MEL-C008",
+  "column": 13,
+  "line": 14,
+  "ok": false
+ },
+ "fillet/neg_05.mir": {
+  "code": "MEL-C005",
+  "column": 33,
+  "line": 14,
+  "ok": false
+ },
+ "fillet/neg_06.mir": {
+  "code": "MEL-C012",
+  "column": 13,
+  "line": 14,
+  "ok": false
+ },
+ "fillet/neg_07.mir": {
+  "code": "MEL-C007",
+  "column": 14,
+  "line": 13,
+  "ok": false
+ },
+ "fillet/neg_08.mir": {
+  "code": "MEL-C009",
+  "column": 13,
+  "line": 14,
+  "ok": false
+ },
+ "fillet/neg_09.mir": {
+  "code": "MEL-C007",
+  "column": 13,
+  "line": 14,
+  "ok": false
+ },
+ "fillet/neg_10.mir": {
+  "code": "MEL-C004",
+  "column": 10,
+  "line": 12,
+  "ok": false
+ },
+ "fillet/neg_11.mir": {
+  "code": "MEL-C008",
+  "column": 13,
+  "line": 28,
+  "ok": false
+ },
+ "fillet/pos_01.mir": {
+  "ok": true
+ },
+ "fillet/pos_02.mir": {
+  "ok": true
+ },
+ "fillet/pos_03.mir": {
+  "ok": true
+ },
+ "fillet/pos_04.mir": {
+  "ok": true
+ },
+ "fillet/pos_05.mir": {
+  "ok": true
+ },
+ "fillet/pos_06.mir": {
+  "ok": true
+ },
+ "fillet/pos_07.mir": {
+  "ok": true
+ },
+ "fillet/pos_08.mir": {
+  "ok": true
+ },
+ "fillet/pos_09.mir": {
+  "ok": true
+ },
+ "fillet/pos_10.mir": {
+  "ok": true
+ },
+ "loft/neg_01.mir": {
+  "code": "MEL-C012",
+  "column": 16,
+  "line": 14,
+  "ok": false
+ },
+ "loft/neg_02.mir": {
+  "code": "MEL-C017",
+  "column": 20,
+  "line": 14,
+  "ok": false
+ },
+ "loft/neg_03.mir": {
+  "code": "MEL-C017",
+  "column": 20,
+  "line": 14,
+  "ok": false
+ },
+ "loft/neg_04.mir": {
+  "code": "MEL-C017",
+  "column": 20,
+  "line": 14,
+  "ok": false
+ },
+ "loft/neg_05.mir": {
+  "code": "MEL-C013",
+  "column": 12,
+  "line": 15,
+  "ok": false
+ },
+ "loft/neg_06.mir": {
+  "code": "MEL-C007",
+  "column": 20,
+  "line": 19,
+  "ok": false
+ },
+ "loft/neg_07.mir": {
+  "code": "MEL-C005",
+  "column": 23,
+  "line": 14,
+  "ok": false
+ },
+ "loft/neg_08.mir": {
+  "code": "MEL-C009",
+  "column": 16,
+  "line": 14,
+  "ok": false
+ },
+ "loft/neg_09.mir": {
+  "code": "MEL-C004",
+  "column": 8,
+  "line": 13,
+  "ok": false
+ },
+ "loft/neg_10.mir": {
+  "code": "MEL-C007",
+  "column": 20,
+  "line": 18,
+  "ok": false
+ },
+ "loft/pos_01.mir": {
+  "ok": true
+ },
+ "loft/pos_02.mir": {
+  "ok": true
+ },
+ "loft/pos_03.mir": {
+  "ok": true
+ },
+ "loft/pos_04.mir": {
+  "ok": true
+ },
+ "loft/pos_05.mir": {
+  "ok": true
+ },
+ "loft/pos_06.mir": {
+  "ok": true
+ },
+ "loft/pos_07.mir": {
+  "ok": true
+ },
+ "loft/pos_08.mir": {
+  "ok": true
+ },
+ "loft/pos_09.mir": {
+  "ok": true
+ },
+ "loft/pos_10.mir": {
+  "ok": true
+ },
+ "pattern/neg_01.mir": {
+  "code": "MEL-C012",
+  "column": 13,
+  "line": 24,
+  "ok": false
+ },
+ "pattern/neg_02.mir": {
+  "code": "MEL-C012",
+  "column": 13,
+  "line": 24,
+  "ok": false
+ },
+ "pattern/neg_03.mir": {
+  "code": "MEL-C010",
+  "column": 13,
+  "line": 24,
+  "ok": false
+ },
+ "pattern/neg_04.mir": {
+  "code": "MEL-C012",
+  "column": 13,
+  "line": 24,
+  "ok": false
+ },
+ "pattern/neg_05.mir": {
+  "code": "MEL-C013",
+  "column": 19,
+  "line": 23,
+  "ok": false
+ },
+ "pattern/neg_06.mir": {
+  "code": "MEL-C003",
+  "column": 5,
+  "line": 27,
+  "ok": false
+ },
+ "pattern/neg_07.mir": {
+  "code": "MEL-C012",
+  "column": 12,
+  "line": 26,
+  "ok": false
+ },
+ "pattern/neg_08.mir": {
+  "code": "MEL-C013",
+  "column": 17,
+  "line": 25,
+  "ok": false
+ },
+ "pattern/neg_09.mir": {
+  "code": "MEL-C004",
+  "column": 11,
+  "line": 21,
+  "ok": false
+ },
+ "pattern/neg_10.mir": {
+  "code": "MEL-C010",
+  "column": 15,
+  "line": 26,
+  "ok": false
+ },
+ "pattern/neg_11.mir": {
+  "code": "MEL-R002",
+  "column": 13,
+  "line": 31,
+  "ok": false
+ },
+ "pattern/neg_12.mir": {
+  "code": "MEL-C007",
+  "column": 14,
+  "line": 22,
+  "ok": false
+ },
+ "pattern/pos_01.mir": {
+  "ok": true
+ },
+ "pattern/pos_02.mir": {
+  "ok": true
+ },
+ "pattern/pos_03.mir": {
+  "ok": true
+ },
+ "pattern/pos_04.mir": {
+  "ok": true
+ },
+ "pattern/pos_05.mir": {
+  "ok": true
+ },
+ "pattern/pos_06.mir": {
+  "ok": true
+ },
+ "pattern/pos_07.mir": {
+  "ok": true
+ },
+ "pattern/pos_08.mir": {
+  "ok": true
+ },
+ "pattern/pos_09.mir": {
+  "ok": true
+ },
+ "pattern/pos_10.mir": {
+  "ok": true
+ },
+ "revolve/neg_01.mir": {
+  "code": "MEL-C012",
+  "column": 13,
+  "line": 11,
+  "ok": false
+ },
+ "revolve/neg_02.mir": {
+  "code": "MEL-C012",
+  "column": 13,
+  "line": 11,
+  "ok": false
+ },
+ "revolve/neg_03.mir": {
+  "code": "MEL-C010",
+  "column": 13,
+  "line": 11,
+  "ok": false
+ },
+ "revolve/neg_04.mir": {
+  "code": "MEL-C011",
+  "column": 13,
+  "line": 11,
+  "ok": false
+ },
+ "revolve/neg_05.mir": {
+  "code": "MEL-C013",
+  "column": 12,
+  "line": 10,
+  "ok": false
+ },
+ "revolve/neg_06.mir": {
+  "code": "MEL-C017",
+  "column": 12,
+  "line": 10,
+  "ok": false
+ },
+ "revolve/neg_07.mir": {
+  "code": "MEL-C017",
+  "column": 5,
+  "line": 9,
+  "ok": false
+ },
+ "revolve/neg_08.mir": {
+  "code": "MEL-C017",
+  "column": 12,
+  "line": 10,
+  "ok": false
+ },
+ "revolve/neg_09.mir": {
+  "code": "MEL-C007",
+  "column": 15,
+  "line": 9,
+  "ok": false
+ },
+ "revolve/neg_10.mir": {
+  "code": "MEL-C004",
+  "column": 11,
+  "line": 8,
+  "ok": false
+ },
+ "revolve/neg_11.mir": {
+  "code": "MEL-C010",
+  "column": 13,
+  "line": 11,
+  "ok": false
+ },
+ "revolve/pos_01.mir": {
+  "ok": true
+ },
+ "revolve/pos_02.mir": {
+  "ok": true
+ },
+ "revolve/pos_03.mir": {
+  "ok": true
+ },
+ "revolve/pos_04.mir": {
+  "ok": true
+ },
+ "revolve/pos_05.mir": {
+  "ok": true
+ },
+ "revolve/pos_06.mir": {
+  "ok": true
+ },
+ "revolve/pos_07.mir": {
+  "ok": true
+ },
+ "revolve/pos_08.mir": {
+  "ok": true
+ },
+ "revolve/pos_09.mir": {
+  "ok": true
+ },
+ "revolve/pos_10.mir": {
+  "ok": true
+ },
+ "shell/neg_01.mir": {
+  "code": "MEL-C012",
+  "column": 17,
+  "line": 15,
+  "ok": false
+ },
+ "shell/neg_02.mir": {
+  "code": "MEL-C010",
+  "column": 17,
+  "line": 15,
+  "ok": false
+ },
+ "shell/neg_03.mir": {
+  "code": "MEL-C007",
+  "column": 14,
+  "line": 14,
+  "ok": false
+ },
+ "shell/neg_04.mir": {
+  "code": "MEL-C008",
+  "column": 14,
+  "line": 14,
+  "ok": false
+ },
+ "shell/neg_05.mir": {
+  "code": "MEL-C009",
+  "column": 14,
+  "line": 14,
+  "ok": false
+ },
+ "shell/neg_06.mir": {
+  "code": "MEL-C012",
+  "column": 14,
+  "line": 14,
+  "ok": false
+ },
+ "shell/neg_07.mir": {
+  "code": "MEL-C005",
+  "column": 30,
+  "line": 14,
+  "ok": false
+ },
+ "shell/neg_08.mir": {
+  "code": "MEL-C004",
+  "column": 9,
+  "line": 12,
+  "ok": false
+ },
+ "shell/neg_09.mir": {
+  "code": "MEL-C003",
+  "column": 5,
+  "line": 16,
+  "ok": false
+ },
+ "shell/neg_10.mir": {
+  "code": "MEL-C007",
+  "column": 14,
+  "line": 13,
+  "ok": false
+ },
+ "shell/pos_01.mir": {
+  "ok": true
+ },
+ "shell/pos_02.mir": {
+  "ok": true
+ },
+ "shell/pos_03.mir": {
+  "ok": true
+ },
+ "shell/pos_04.mir": {
+  "ok": true
+ },
+ "shell/pos_05.mir": {
+  "ok": true
+ },
+ "shell/pos_06.mir": {
+  "ok": true
+ },
+ "shell/pos_07.mir": {
+  "ok": true
+ },
+ "shell/pos_08.mir": {
+  "ok": true
+ },
+ "shell/pos_09.mir": {
+  "ok": true
+ },
+ "shell/pos_10.mir": {
+  "ok": true
+ },
+ "sketch/neg_01.mir": {
+  "code": "MEL-C013",
+  "column": 13,
+  "line": 4,
+  "ok": false
+ },
+ "sketch/neg_02.mir": {
+  "code": "MEL-C010",
+  "column": 14,
+  "line": 5,
+  "ok": false
+ },
+ "sketch/neg_03.mir": {
+  "code": "MEL-C014",
+  "column": 99,
+  "line": 6,
+  "ok": false
+ },
+ "sketch/neg_04.mir": {
+  "code": "MEL-C015",
+  "column": 39,
+  "line": 6,
+  "ok": false
+ },
+ "sketch/neg_05.mir": {
+  "code": "MEL-C015",
+  "column": 39,
+  "line": 6,
+  "ok": false
+ },
+ "sketch/neg_06.mir": {
+  "code": "MEL-C016",
+  "column": 16,
+  "line": 6,
+  "ok": false
+ },
+ "sketch/neg_07.mir": {
+  "code": "MEL-C016",
+  "column": 73,
+  "line": 6,
+  "ok": false
+ },
+ "sketch/neg_08.mir": {
+  "code": "MEL-C016",
+  "column": 118,
+  "line": 6,
+  "ok": false
+ },
+ "sketch/neg_09.mir": {
+  "code": "MEL-C011",
+  "column": 54,
+  "line": 6,
+  "ok": false
+ },
+ "sketch/neg_10.mir": {
+  "code": "MEL-C004",
+  "column": 10,
+  "line": 3,
+  "ok": false
+ },
+ "sketch/neg_11.mir": {
+  "code": "MEL-C003",
+  "column": 5,
+  "line": 6,
+  "ok": false
+ },
+ "sketch/neg_12.mir": {
+  "code": "MEL-C016",
+  "column": 39,
+  "line": 6,
+  "ok": false
+ },
+ "sketch/neg_13.mir": {
+  "code": "MEL-C016",
+  "column": 106,
+  "line": 6,
+  "ok": false
+ },
+ "sketch/neg_14.mir": {
+  "code": "MEL-C012",
+  "column": 39,
+  "line": 6,
+  "ok": false
+ },
+ "sketch/pos_01.mir": {
+  "ok": true
+ },
+ "sketch/pos_02.mir": {
+  "ok": true
+ },
+ "sketch/pos_03.mir": {
+  "ok": true
+ },
+ "sketch/pos_04.mir": {
+  "ok": true
+ },
+ "sketch/pos_05.mir": {
+  "ok": true
+ },
+ "sketch/pos_06.mir": {
+  "ok": true
+ },
+ "sketch/pos_07.mir": {
+  "ok": true
+ },
+ "sketch/pos_08.mir": {
+  "ok": true
+ },
+ "sketch/pos_09.mir": {
+  "ok": true
+ },
+ "sketch/pos_10.mir": {
+  "ok": true
+ },
+ "sweep/neg_01.mir": {
+  "code": "MEL-C007",
+  "column": 15,
+  "line": 14,
+  "ok": false
+ },
+ "sweep/neg_02.mir": {
+  "code": "MEL-C007",
+  "column": 12,
+  "line": 15,
+  "ok": false
+ },
+ "sweep/neg_03.mir": {
+  "code": "MEL-C017",
+  "column": 5,
+  "line": 14,
+  "ok": false
+ },
+ "sweep/neg_04.mir": {
+  "code": "MEL-C017",
+  "column": 5,
+  "line": 14,
+  "ok": false
+ },
+ "sweep/neg_05.mir": {
+  "code": "MEL-C006",
+  "column": 12,
+  "line": 15,
+  "ok": false
+ },
+ "sweep/neg_06.mir": {
+  "code": "MEL-C004",
+  "column": 9,
+  "line": 13,
+  "ok": false
+ },
+ "sweep/neg_07.mir": {
+  "code": "MEL-C007",
+  "column": 12,
+  "line": 19,
+  "ok": false
+ },
+ "sweep/neg_08.mir": {
+  "code": "MEL-C003",
+  "column": 5,
+  "line": 16,
+  "ok": false
+ },
+ "sweep/neg_09.mir": {
+  "code": "MEL-C009",
+  "column": 15,
+  "line": 14,
+  "ok": false
+ },
+ "sweep/neg_10.mir": {
+  "code": "MEL-C006",
+  "column": 12,
+  "line": 10,
+  "ok": false
+ },
+ "sweep/neg_11.mir": {
+  "code": "MEL-C016",
+  "column": 103,
+  "line": 11,
+  "ok": false
+ },
+ "sweep/pos_01.mir": {
+  "ok": true
+ },
+ "sweep/pos_02.mir": {
+  "ok": true
+ },
+ "sweep/pos_03.mir": {
+  "ok": true
+ },
+ "sweep/pos_04.mir": {
+  "ok": true
+ },
+ "sweep/pos_05.mir": {
+  "ok": true
+ },
+ "sweep/pos_06.mir": {
+  "ok": true
+ },
+ "sweep/pos_07.mir": {
+  "ok": true
+ },
+ "sweep/pos_08.mir": {
+  "ok": true
+ },
+ "sweep/pos_09.mir": {
+  "ok": true
+ },
+ "sweep/pos_10.mir": {
+  "ok": true
+ }
+}

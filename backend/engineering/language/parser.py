@@ -12,7 +12,7 @@ before descending, so recursion is bounded at 16 levels whatever the input. The 
 """
 from __future__ import annotations
 
-from .diagnostics import Span, make, snippet
+from .diagnostics import MelError, Span, make, snippet
 from .lexer import Token, tokenize
 from .syntax import Assignment, ListValue, Program, Quantity, String, Value
 
@@ -166,3 +166,230 @@ class _Parser:
                 break
         close = self._punct(']', "',' or ']'")
         return ListValue(tuple(items), Span(open_.span.start, close.span.end))
+
+
+# ---------------------------------------------------------------- MEL 0.2 (LANGUAGE-0.2.md)
+
+import re as _re
+
+from .lexer import Comment, decode, tokenize_v0_2
+from .syntax import (Field, LetDecl, ListV2, NameDecl, Notes, ProgramV2, Ref, RequireDecl, StepDecl,
+                     ValueV2)
+
+V0_2 = '0.2'
+MAX_VALUE_DEPTH_V0_2 = 32  # LANGUAGE-0.2.md section 8: expression depth
+_HEADER = _re.compile(r'(?:[ \t\r\n]|//[^\n]*(?:\n|$))*language[ \t\r\n]+mirum[ \t\r\n]+"([^"\\\n]*)"')
+
+
+def sniff_version(source: bytes | str) -> str | None:
+    """The header version string of a source, or None (then the v0.1 frontend reports the error).
+
+    Never raises: a source that fails the whole-input checks goes to the v0.1 path, which reports
+    them in the frozen order."""
+    try:
+        text = decode(source)
+    except MelError:
+        return None
+    match = _HEADER.match(text)
+    return match.group(1) if match else None
+
+
+def parse_v0_2(source: bytes | str) -> ProgramV2:
+    tokens, comments = tokenize_v0_2(source)
+    return _ParserV2(tokens, comments).program()
+
+
+class _ParserV2(_Parser):
+    def __init__(self, tokens: list[Token], comments: list[Comment]):
+        super().__init__(tokens)
+        self.comments = comments
+        self.ci = 0
+
+    # ------------------------------------------------------------ comments
+    def _take_before(self, offset: int) -> tuple[str, ...]:
+        out = []
+        while self.ci < len(self.comments) and self.comments[self.ci].span.start.offset < offset:
+            out.append(self.comments[self.ci].text)
+            self.ci += 1
+        return tuple(out)
+
+    def _take_trailing(self, line: int) -> str | None:
+        if self.ci < len(self.comments):
+            c = self.comments[self.ci]
+            if (not c.own_line and c.span.start.line == line
+                    and c.span.start.offset < self.tok.span.start.offset):
+                self.ci += 1
+                return c.text
+        return None
+
+    def _leading(self) -> tuple[str, ...]:
+        return self._take_before(self.tok.span.start.offset)
+
+    def _close_notes(self, leading: tuple[str, ...], close: Token) -> Notes:
+        return Notes(leading, self._take_trailing(close.span.end.line))
+
+    def _node(self, token: Token) -> None:  # 0.2 has no syntax-node budget beyond the token cap
+        return None
+
+    # ------------------------------------------------------------ grammar
+    def program(self) -> ProgramV2:
+        first = self.tok
+        if first.kind == 'eof':
+            raise make('MEL-P001', first.span)
+        header_lead = self._leading()
+        self._keyword('language')
+        self._keyword('mirum')
+        if self.tok.kind != 'string':
+            raise self._unexpected('the language version string')
+        version = self._advance()
+        if version.text != V0_2:
+            raise make('MEL-P003', version.span, f'Unsupported language version {snippet(version.text)!r}; '
+                       'supported: "0.1", "0.2"')
+        semi = self._punct(';')
+        header_notes = Notes(header_lead, self._take_trailing(semi.span.end.line))
+        design_lead = self._leading()
+        design = self._keyword('design')
+        name = self._name()
+        brace = self._punct('{')
+        design_notes = Notes(design_lead, self._take_trailing(brace.span.end.line))
+        items = []
+        while True:
+            lead = self._leading()
+            if self.tok.kind == 'punct' and self.tok.text == '}':
+                close = self._advance()
+                close_notes = self._close_notes(lead, close)
+                break
+            if self.tok.kind == 'eof':
+                raise make('MEL-P011', self.tok.span, 'Unexpected end of input; expected } to close the design')
+            items.append(self._item(lead))
+        if self.tok.kind != 'eof':
+            raise make('MEL-P007', self.tok.span)
+        end_comments = self._take_before(1 << 62)
+        return ProgramV2(version.text, name.text, tuple(items), Span(first.span.start, close.span.end),
+                         name.span, Span(design.span.start, close.span.end), header_notes, design_notes,
+                         close_notes, end_comments)
+
+    def _item(self, lead: tuple[str, ...]):
+        tok = self.tok
+        if tok.kind == 'keyword' and tok.text == 'let':
+            self._advance()
+            name = self._name()
+            self._punct('=', "'='")
+            value = self._value(3)
+            end = self._punct(';')
+            return LetDecl(name.text, value, Span(tok.span.start, end.span.end), name.span,
+                           self._notes(lead, end))
+        if tok.kind == 'keyword' and tok.text == 'name':
+            self._advance()
+            name = self._name()
+            self._punct('=', "'='")
+            if self.tok.kind != 'ident':
+                raise self._unexpected('a reference such as plate.start_cap')
+            target = self._ref()
+            end = self._punct(';')
+            return NameDecl(name.text, target, Span(tok.span.start, end.span.end), name.span,
+                            self._notes(lead, end))
+        if tok.kind == 'keyword' and tok.text == 'require':
+            self._advance()
+            brace = self._punct('{')
+            notes = Notes(lead, self._take_trailing(brace.span.end.line))
+            fields, close, close_notes = self._block()
+            return RequireDecl(fields, Span(tok.span.start, close.span.end), notes, close_notes)
+        if tok.kind != 'ident':
+            raise self._unexpected('a name')
+        nxt = self.tokens[self.i + 1]
+        if nxt.kind == 'ident':  # step: kind name {
+            kind = self._advance()
+            name = self._advance()
+            brace = self._punct('{', "'{'")
+            notes = Notes(lead, self._take_trailing(brace.span.end.line))
+            fields, close, close_notes = self._block()
+            return StepDecl(kind.text, name.text, fields, Span(kind.span.start, close.span.end), kind.span,
+                            name.span, notes, close_notes)
+        return self._field(lead)
+
+    def _notes(self, lead: tuple[str, ...], end: Token) -> Notes:
+        extra = ()  # comments inside the statement were collected by its values or stay leading
+        return Notes(lead + extra, self._take_trailing(end.span.end.line))
+
+    def _block(self):
+        fields = []
+        while True:
+            lead = self._leading()
+            if self.tok.kind == 'punct' and self.tok.text == '}':
+                close = self._advance()
+                return tuple(fields), close, self._close_notes(lead, close)
+            if self.tok.kind == 'eof':
+                raise make('MEL-P011', self.tok.span, 'Unexpected end of input; expected } to close the block')
+            fields.append(self._field(lead))
+
+    def _field(self, lead: tuple[str, ...]) -> Field:
+        name = self._name()
+        self._punct('=', "'='")
+        value = self._value(3)
+        mid = self._take_before(self.tok.span.start.offset)  # e.g. a comment between the value and ';'
+        end = self._punct(';')
+        return Field(name.text, value, Span(name.span.start, end.span.end), name.span,
+                     Notes(lead + mid, self._take_trailing(end.span.end.line)))
+
+    def _ref(self) -> Ref:
+        first = self._advance()
+        parts = [first.text]
+        end = first.span.end
+        while self.tok.kind == 'punct' and self.tok.text == '.':
+            self._advance()
+            if self.tok.kind != 'ident':
+                raise self._unexpected('a name after .')
+            part = self._advance()
+            parts.append(part.text)
+            end = part.span.end
+        return Ref(tuple(parts), Span(first.span.start, end))
+
+    def _value(self, depth: int) -> ValueV2:
+        token = self.tok
+        if depth - 2 > MAX_VALUE_DEPTH_V0_2:
+            raise make('MEL-R004', token.span, f'values nested deeper than {MAX_VALUE_DEPTH_V0_2}')
+        if token.kind == 'ident' or (token.kind == 'keyword' and token.text == 'require'):
+            if token.kind == 'keyword':
+                self._advance()
+                if not (self.tok.kind == 'punct' and self.tok.text == '.'):
+                    raise self._unexpected("'.' after require")
+                self._advance()
+                if self.tok.kind != 'ident':
+                    raise self._unexpected('a requirement name after require.')
+                field_tok = self._advance()
+                return Ref(('require', field_tok.text), Span(token.span.start, field_tok.span.end))
+            return self._ref()
+        if token.kind == 'punct' and token.text == '[':
+            return self._list_v2(depth)
+        return super()._value(depth if depth <= MAX_DEPTH else MAX_DEPTH)
+
+    def _list_v2(self, depth: int) -> ListV2:
+        open_ = self._advance()
+        items, notes = [], []
+        while True:
+            lead = self._leading()
+            if self.tok.kind == 'punct' and self.tok.text == ']':
+                close = self._advance()
+                return ListV2(tuple(items), Span(open_.span.start, close.span.end), tuple(notes), lead)
+            if len(items) >= MAX_LIST:
+                raise make('MEL-P010', self.tok.span)
+            if items:
+                raise self._unexpected("',' or ']'")
+            while True:
+                item = self._value(depth + 1)
+                items.append(item)
+                last = self.tokens[self.i - 1]
+                if self.tok.kind == 'punct' and self.tok.text == ',':
+                    last = self._advance()
+                    trailing = self._take_trailing(last.span.end.line)
+                    notes.append(Notes(lead, trailing))
+                    lead = self._leading()
+                    if self.tok.kind == 'punct' and self.tok.text == ']':
+                        raise self._unexpected('a value after ,')
+                    if len(items) >= MAX_LIST:
+                        raise make('MEL-P010', self.tok.span)
+                    continue
+                trailing = self._take_trailing(last.span.end.line)
+                notes.append(Notes(lead, trailing))
+                break

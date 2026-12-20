@@ -1,0 +1,12 @@
+language mirum "0.2";
+design fixture {
+  sketch s {
+    plane = "XY";
+    offset = 9 mm;
+    profile = [["start", 0 mm, 0 mm], ["line", "du", 250 um, "horizontal"], ["line", "vertical", "dv", 500 um], ["line", "horizontal", "u", 0 mm], ["close"]];
+  }
+  extrude body {
+    profile = s;
+    distance = 1 mm;
+  }
+}

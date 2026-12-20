@@ -358,6 +358,60 @@ NATIVE_BAY_REGISTRY = OperationRegistry((*NATIVE_REGISTRY.descriptors(), *_NATIV
                                         version=NATIVE_BAY_REGISTRY_VERSION)
 
 
+
+# MEL 0.2 (J2, LANGUAGE-0.2.md section 13): construction operations become executable as version 0.2.0 on
+# OCCT. Strict superset of v0_7; the reserved construct.*@0.1.0 descriptors stay reserved and unchanged.
+CONSTRUCT_OPERATION_VERSION = '0.2.0'
+CONSTRUCT_REGISTRY_VERSION = 'mirum_operation_registry_v0_8'
+
+
+def _construct(op: str, summary: str, args, pre, produces: str) -> OperationDescriptor:
+    return OperationDescriptor(
+        id=f'construct.{op}', version=CONSTRUCT_OPERATION_VERSION, summary=summary, args=args, preconditions=pre,
+        outputs=(OutputSpec(name=produces, type='sketch' if produces == 'sketch' else 'solid'),),
+        representations=('brep',), backend_requirements=('occt',), capability_versions=(), executable=True)
+
+
+def _text(name, allowed=()):
+    return ArgSpec(name=name, kind='text', allowed=allowed)
+
+
+_CONSTRUCT_DESCRIPTORS = (
+    _construct('sketch', 'Planar sketch: a solved path of lines and three-point arcs, or a circle.',
+               (_text('plane', ('XY', 'YZ', 'XZ')), _q('offset', 'length'), _text('form', ('closed', 'open', 'circle')),
+                _text('segments')),
+               ('segments are solved coordinates from the MEL 0.2 compiler',), 'sketch'),
+    _construct('extrude', 'Extrude a closed sketch along its plane normal.',
+               (_ref('profile'), _q('distance', 'length')), ('profile is a closed sketch', 'distance > 0'), 'solid'),
+    _construct('revolve', 'Revolve a closed sketch about a world axis in its plane.',
+               (_ref('profile'), _text('axis', ('X', 'Y', 'Z')), _q('angle', 'angle')),
+               ('axis lies in the sketch plane', 'profile on one side of the axis', '0 < angle <= 360 deg'), 'solid'),
+    _construct('boolean', 'Union, subtract or intersect two solids.',
+               (_text('operation', ('union', 'subtract', 'intersect')), _ref('target'), _ref('tool')),
+               ('result is one solid',), 'solid'),
+    _construct('fillet', 'Round selected edges.', (_ref('target'), _ref('edges'), _q('radius', 'length')),
+               ('edges named by the step that made them',), 'solid'),
+    _construct('chamfer', 'Bevel selected edges.', (_ref('target'), _ref('edges'), _q('distance', 'length')),
+               ('edges named by the step that made them',), 'solid'),
+    _construct('shell', 'Hollow a solid inward, removing selected faces.',
+               (_ref('target'), _ref('remove'), _q('thickness', 'length')),
+               ('faces named by the step that made them',), 'solid'),
+    _construct('pattern', 'Linear or polar copies of a solid (a solid set).',
+               (_ref('target'), _text('arrangement', ('linear', 'polar')), _q('count', 'dimensionless'),
+                ArgSpec(name='direction', kind='text', allowed=('X', 'Y', 'Z'), required=False),
+                ArgSpec(name='spacing', kind='quantity', dimension='length', required=False),
+                ArgSpec(name='axis', kind='text', allowed=('X', 'Y', 'Z'), required=False),
+                ArgSpec(name='step', kind='quantity', dimension='angle', required=False)),
+               ('2 <= count <= 256',), 'solid'),
+    _construct('sweep', 'Sweep a closed profile along an open path.', (_ref('profile'), _ref('path')),
+               ('profile plane perpendicular to the path at its start',), 'solid'),
+    _construct('loft', 'Loft through closed profiles on parallel planes.',
+               (_ref('profiles'), _text('mode', ('ruled', 'smooth'))),
+               ('same plane kind, increasing offsets, same segment count',), 'solid'),
+)
+CONSTRUCT_REGISTRY = OperationRegistry((*NATIVE_BAY_REGISTRY.descriptors(), *_CONSTRUCT_DESCRIPTORS),
+                                       version=CONSTRUCT_REGISTRY_VERSION)
+
 def registry_for_capability(capability_id: str, backend: str = 'occt') -> OperationRegistry:
     if backend == NATIVE_BACKEND and capability_id == 'editable_plate':
         return NATIVE_REGISTRY

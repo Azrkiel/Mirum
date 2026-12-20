@@ -1,0 +1,38 @@
+language mirum "0.2";
+design union_2 {
+  sketch s1 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 0 mm, 0 mm],
+      ["line", "du", 10 mm, "horizontal"],
+      ["line", "vertical", "dv", 10 mm],
+      ["line", "horizontal", "u", 0 mm],
+      ["close"]
+    ];
+  }
+  extrude one {
+    profile = s1;
+    distance = 10 mm;
+  }
+  sketch s2 {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 5 mm, 5 mm],
+      ["line", "u", 15 mm, "v", 5 mm],
+      ["line", "u", 15 mm, "v", 15 mm],
+      ["line", "u", 5 mm, "v", 15 mm],
+      ["close"]
+    ];
+  }
+  extrude two {
+    profile = s2;
+    distance = 10 mm;
+  }
+  boolean body {
+    operation = "union";
+    target = one;
+    tool = two;
+  }
+}

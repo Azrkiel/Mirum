@@ -33,5 +33,91 @@ def format_program(program: Program) -> str:
 
 
 def format_source(source: bytes | str) -> str:
-    """Parse then format (raises the first MelError of the source)."""
+    """Parse then format (raises the first MelError of the source). "0.2" sources use the 0.2
+    formatter, which keeps comments; every other source takes the frozen v0.1 path above."""
+    from .parser import V0_2, parse_v0_2, sniff_version
+    if sniff_version(source) == V0_2:
+        return format_program_v0_2(parse_v0_2(source))
     return format_program(parse(source))
+
+
+# ---------------------------------------------------------------- MEL 0.2 (LANGUAGE-0.2.md section 11)
+
+def _comment_lines(texts, indent: str) -> list[str]:
+    return [f'{indent}//{text}' for text in texts]
+
+
+def _with_trailing(line: str, trailing) -> str:
+    return line if trailing is None else f'{line} //{trailing}'
+
+
+def _multiline(value) -> bool:
+    from .syntax import ListV2
+    if not isinstance(value, ListV2):
+        return False
+    if value.closing or any(n.leading or n.trailing is not None for n in value.item_notes):
+        return True
+    if any(_multiline(item) for item in value.items):
+        return True
+    return len(value.items) >= 2 and all(isinstance(item, ListV2) for item in value.items)
+
+
+def _value_v2(value, indent: str) -> str:
+    from .syntax import ListV2, Ref
+    if isinstance(value, Ref):
+        return value.text
+    if not isinstance(value, ListV2):
+        return _value(value)
+    if not _multiline(value):
+        return '[' + ', '.join(_value_v2(item, indent) for item in value.items) + ']'
+    inner = indent + '  '
+    lines = ['[']
+    count = len(value.items)
+    for k, item in enumerate(value.items):
+        notes = value.item_notes[k] if k < len(value.item_notes) else None
+        if notes is not None:
+            lines += _comment_lines(notes.leading, inner)
+        text = inner + _value_v2(item, inner) + (',' if k < count - 1 else '')
+        lines.append(_with_trailing(text, notes.trailing if notes is not None else None))
+    lines += _comment_lines(value.closing, inner)
+    lines.append(indent + ']')
+    return '\n'.join(lines)
+
+
+def _statement(lines: list, notes, indent: str, text: str) -> None:
+    lines += _comment_lines(notes.leading, indent)
+    lines.append(_with_trailing(text, notes.trailing))
+
+
+def _block_v2(lines: list, head: str, notes, fields, close_notes, indent: str) -> None:
+    _statement(lines, notes, indent, head + ' {')
+    inner = indent + '  '
+    for f in fields:
+        _statement(lines, f.notes, inner, f'{inner}{f.name} = {_value_v2(f.value, inner)};')
+    lines += _comment_lines(close_notes.leading, inner)  # comments before } stay inside the block
+    lines.append(_with_trailing(indent + '}', close_notes.trailing))
+
+
+def format_program_v0_2(program) -> str:
+    from .syntax import Field, LetDecl, NameDecl, RequireDecl, StepDecl
+    lines: list[str] = []
+    _statement(lines, program.header_notes, '', f'language mirum {json.dumps(program.version, ensure_ascii=True)};')
+    _statement(lines, program.design_notes, '', f'design {program.design} {{')
+    ind = '  '
+    for item in program.items:
+        if isinstance(item, StepDecl):
+            _block_v2(lines, f'{ind}{item.kind} {item.name}', item.notes, item.fields, item.close_notes, ind)
+        elif isinstance(item, RequireDecl):
+            _block_v2(lines, f'{ind}require', item.notes, item.fields, item.close_notes, ind)
+        elif isinstance(item, LetDecl):
+            _statement(lines, item.notes, ind, f'{ind}let {item.name} = {_value_v2(item.value, ind)};')
+        elif isinstance(item, NameDecl):
+            _statement(lines, item.notes, ind, f'{ind}name {item.name} = {item.target.text};')
+        elif isinstance(item, Field):
+            _statement(lines, item.notes, ind, f'{ind}{item.name} = {_value_v2(item.value, ind)};')
+        else:  # pragma: no cover - the parser builds only these
+            raise TypeError('unknown MEL 0.2 item')
+    lines += _comment_lines(program.close_notes.leading, ind)
+    lines.append(_with_trailing('}', program.close_notes.trailing))
+    lines += _comment_lines(program.end_comments, '')
+    return '\n'.join(lines) + '\n'
