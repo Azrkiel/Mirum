@@ -119,12 +119,43 @@ def _first_global(text: str) -> tuple[int, str] | None:
     return None
 
 
+@dataclass(frozen=True)
+class Comment:
+    """A // comment kept as trivia by the 0.2 lexer. ``text`` excludes the leading //; ``own_line`` is
+    True when only whitespace precedes it on its line."""
+    text: str
+    span: Span
+    own_line: bool
+
+
+# MEL 0.2 lexical delta (LANGUAGE-0.2.md section 3).
+KEYWORDS_V0_2 = frozenset({'language', 'mirum', 'design', 'let', 'name', 'require'})
+PUNCTUATION_V0_2 = frozenset('{}[]=;,.')
+
+
 def tokenize(source: bytes | str) -> list[Token]:
+    """MEL v0.1 tokens (LANGUAGE.md, frozen)."""
+    return _tokenize(source, _Scanner)
+
+
+def tokenize_v0_2(source: bytes | str) -> tuple[list[Token], list[Comment]]:
+    """MEL 0.2 tokens plus comment trivia (LANGUAGE-0.2.md section 3)."""
+    holder: list = []
+
+    def factory(src):
+        scanner = _ScannerV0_2(src)
+        holder.append(scanner)
+        return scanner
+    tokens = _tokenize(source, factory)
+    return tokens, holder[0].comments
+
+
+def _tokenize(source, factory) -> list[Token]:
     text = decode(source)
     src = _Source(text)
     found = _first_global(text)
     try:
-        tokens = _Scanner(src).run()
+        tokens = factory(src).run()
     except _ScanError as exc:
         if found is not None and found[0] <= exc.index:
             raise make(found[1], src.span(found[0], found[0])) from None
@@ -308,3 +339,65 @@ class _Scanner:
                 raise _ScanError('MEL-L018', j, k + 5, 'High surrogate escape without a low surrogate')
             return chr(0x10000 + ((code - 0xD800) << 10) + (low - 0xDC00)), k + 6
         return chr(code), j + 6
+
+
+class _ScannerV0_2(_Scanner):
+    """0.2 scanner: adds the keywords let/name/require, the '.' of references, and keeps comments."""
+
+    def __init__(self, src: _Source):
+        super().__init__(src)
+        self.comments: list[Comment] = []
+
+    def run(self) -> list[Token]:
+        text, n, i = self.text, self.n, 0
+        while i < n:
+            ch = text[i]
+            if ch in ' \t\n':
+                i += 1
+            elif ch == '\r':
+                if i + 1 < n and text[i + 1] == '\n':
+                    i += 2
+                else:
+                    raise _ScanError('MEL-L004', i)
+            elif ch == '/':
+                end = self._comment(i)
+                self._keep_comment(i, end)
+                i = end
+            elif ch == '.' and i + 1 < n and text[i + 1] in _DIGITS:
+                raise _ScanError('MEL-L009', i, i + 1, 'Malformed number: no bare decimal point')
+            elif ch in PUNCTUATION_V0_2:
+                self._add('punct', ch, i, i)
+                i += 1
+            elif ch == '"':
+                i = self._string(i)
+            elif ch in _DIGITS or ch == '-':
+                i = self._number(i)
+            elif ch in _ID_START:
+                i = self._identifier(i)
+            elif ch == '+' and i + 1 < n and text[i + 1] in _DIGITS:
+                raise _ScanError('MEL-L009', i, i + 1, 'Malformed number: no leading +')
+            else:
+                raise _ScanError('MEL-L005', i, i, f'Disallowed character {snippet(ch)!r}')
+        self._add('eof', '', n, n)
+        return self.tokens
+
+    def _keep_comment(self, start: int, end: int) -> None:
+        line_start = self.text.rfind('\n', 0, start) + 1
+        own_line = self.text[line_start:start].strip(' \t') == ''
+        body = self.text[start + 2:end]
+        if body.endswith('\r'):
+            body = body[:-1]
+        self.comments.append(Comment(body, self.src.span(start, max(start, end - 1)), own_line))
+
+    def _identifier(self, i: int) -> int:
+        text, n = self.text, self.n
+        j = i + 1
+        while j < n and text[j] in _ID_CHAR:
+            j += 1
+        word = text[i:j]
+        if len(word) > MAX_IDENTIFIER:
+            raise _ScanError('MEL-L007', i, j - 1)
+        if word in RESERVED:
+            raise _ScanError('MEL-L008', i, j - 1, f'{word!r} is reserved')
+        self._add('keyword' if word in KEYWORDS_V0_2 else 'ident', word, i, j - 1)
+        return j

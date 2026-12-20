@@ -1,0 +1,427 @@
+"""OCCT worker for MEL 0.2 construction programs. Run as a script in an owned subprocess.
+
+Reads one JSON request on stdin: {"ir": ProgramIR v0.2 record, "out_dir": path, "measure": [...]}.
+Builds every step in order with OCP, writes the output solid to out_dir/model.step, re-reads that STEP
+independently, measures it and evaluates the measured requirement predicates. Prints exactly one JSON
+line. A failure names the step (``{"error": {"code", "step", "message"}}``); nothing else is guessed.
+Stdlib plus OCP only; the pure geometry comes from engineering.program.construct_geometry.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
+from engineering.program import construct_geometry as G  # noqa: E402
+
+TOL = 1e-5  # mm: selector matching tolerance (signatures are exact points of the defining geometry)
+VOLUME_EPS = 1e-10  # relative precision of the adaptive volume integration
+
+
+class StepFailure(Exception):
+    def __init__(self, code: str, step: str, message: str):
+        super().__init__(message)
+        self.code, self.step, self.message = code, step, message
+
+
+def _occ():
+    from OCP import BRepAlgoAPI, BRepBuilderAPI, BRepFilletAPI, BRepOffsetAPI, BRepPrimAPI
+    from OCP.BRep import BRep_Tool
+    from OCP.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Surface
+    from OCP.BRepBndLib import BRepBndLib
+    from OCP.BRepCheck import BRepCheck_Analyzer
+    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+    from OCP.BRepGProp import BRepGProp
+    from OCP.Bnd import Bnd_Box
+    from OCP.GC import GC_MakeArcOfCircle, GC_MakeSegment
+    from OCP.GProp import GProp_GProps
+    from OCP.GeomAbs import GeomAbs_Plane
+    from OCP.IFSelect import IFSelect_RetDone
+    from OCP.STEPControl import STEPControl_AsIs, STEPControl_Reader, STEPControl_Writer
+    from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE, TopAbs_SOLID
+    from OCP.TopExp import TopExp_Explorer
+    from OCP.TopTools import TopTools_ListOfShape
+    from OCP.TopoDS import TopoDS, TopoDS_Compound
+    from OCP.BRep import BRep_Builder
+    from OCP.gp import gp_Ax1, gp_Ax2, gp_Circ, gp_Dir, gp_Pnt, gp_Trsf, gp_Vec
+    from OCP.ShapeFix import ShapeFix_Shape
+    return locals()
+
+
+O = None
+
+
+def pnt(p):
+    return O['gp_Pnt'](float(p[0]), float(p[1]), float(p[2]))
+
+
+def vec(v):
+    return O['gp_Vec'](float(v[0]), float(v[1]), float(v[2]))
+
+
+def explore(shape, kind):
+    exp = O['TopExp_Explorer'](shape, kind)
+    out = []
+    while exp.More():
+        out.append(exp.Current())
+        exp.Next()
+    return out
+
+
+def solids(shape):
+    return explore(shape, O['TopAbs_SOLID'])
+
+
+# ---------------------------------------------------------------- sketches
+
+def wire_of(sketch: dict, step: str):
+    BB = O['BRepBuilderAPI']
+    segs = sketch['segments']
+    if segs[0]['kind'] == 'circle':
+        c = G.world(sketch, segs[0]['center'])
+        n = G.PLANE_FRAMES[sketch['plane']][2]
+        circ = O['gp_Circ'](O['gp_Ax2'](pnt(c), O['gp_Dir'](*n)), segs[0]['radius'])
+        edge = BB.BRepBuilderAPI_MakeEdge(circ).Edge()
+        return BB.BRepBuilderAPI_MakeWire(edge).Wire()
+    maker = BB.BRepBuilderAPI_MakeWire()
+    for seg in segs:
+        a, b = pnt(G.world(sketch, seg['start'])), pnt(G.world(sketch, seg['end']))
+        if seg['kind'] == 'line':
+            curve = O['GC_MakeSegment'](a, b).Value()
+        else:
+            curve = O['GC_MakeArcOfCircle'](a, pnt(G.world(sketch, seg['via'])), b).Value()
+        maker.Add(BB.BRepBuilderAPI_MakeEdge(curve).Edge())
+    if not maker.IsDone():
+        raise StepFailure('MEL-X002', step, 'the profile does not form a connected wire')
+    return maker.Wire()
+
+
+def face_of(sketch: dict, step: str):
+    BB = O['BRepBuilderAPI']
+    maker = BB.BRepBuilderAPI_MakeFace(wire_of(sketch, step), True)
+    if not maker.IsDone():
+        raise StepFailure('MEL-X002', step, 'the closed profile does not bound a planar face')
+    return maker.Face()
+
+
+# ---------------------------------------------------------------- selectors
+
+def _parallel(a, b, sign: bool) -> bool:
+    na, nb = math.sqrt(sum(x * x for x in a)), math.sqrt(sum(x * x for x in b))
+    if na == 0 or nb == 0:
+        return False
+    d = sum(x * y for x, y in zip(a, b)) / (na * nb)
+    return d > 1 - 1e-9 if sign else abs(d) > 1 - 1e-9
+
+
+def _vertex(p):
+    return O['BRepBuilderAPI'].BRepBuilderAPI_MakeVertex(pnt(p)).Vertex()
+
+
+def _dist(a, b) -> float:
+    d = O['BRepExtrema_DistShapeShape'](a, b)
+    return d.Value() if d.IsDone() else math.inf
+
+
+def _face_normal(face):
+    adaptor = O['BRepAdaptor_Surface'](face)
+    if adaptor.GetType() != O['GeomAbs_Plane']:
+        return None, None
+    plane = adaptor.Plane()
+    d = plane.Axis().Direction()
+    n = (d.X(), d.Y(), d.Z())
+    from OCP.TopAbs import TopAbs_REVERSED
+    if face.Orientation() == TopAbs_REVERSED:
+        n = (-n[0], -n[1], -n[2])
+    loc = plane.Location()
+    return n, (loc.X(), loc.Y(), loc.Z())
+
+
+def match(shape, signature):
+    kind = signature[0]
+    if kind == 'edge':
+        _, p, t = signature
+        v = _vertex(p)
+        out = []
+        for e in explore(shape, O['TopAbs_EDGE']):
+            edge = O['TopoDS'].Edge_s(e)
+            if _dist(v, edge) > TOL:
+                continue
+            curve = O['BRepAdaptor_Curve'](edge)
+            ext = O['BRepExtrema_DistShapeShape'](v, edge)
+            if not ext.IsDone() or ext.NbSolution() < 1:
+                continue
+            try:
+                param = ext.ParOnEdgeS2(1)
+                param = float(param[0] if isinstance(param, tuple) else param)
+            except Exception:
+                continue
+            pt, d1 = O['gp_Pnt'](), O['gp_Vec']()
+            curve.D1(param, pt, d1)
+            if _parallel((d1.X(), d1.Y(), d1.Z()), t, False):
+                out.append(edge)
+        return _unique(out)
+    if kind == 'face_point':
+        v = _vertex(signature[1])
+        return _unique([O['TopoDS'].Face_s(f) for f in explore(shape, O['TopAbs_FACE'])
+                        if _dist(v, O['TopoDS'].Face_s(f)) <= TOL])
+    # plane: ('plane', point, normal) with an oriented normal, or ('plane', point, None, axis) unsigned
+    point = signature[1]
+    normal = signature[2] if signature[2] is not None else signature[3]
+    signed = signature[2] is not None
+    out = []
+    for f in explore(shape, O['TopAbs_FACE']):
+        face = O['TopoDS'].Face_s(f)
+        n, loc = _face_normal(face)
+        if n is None or not _parallel(n, normal, signed):
+            continue
+        off = sum((point[i] - loc[i]) * n[i] for i in range(3))
+        if abs(off) <= TOL:
+            out.append(face)
+    return _unique(out)
+
+
+def _unique(shapes):
+    out = []
+    for s in shapes:
+        if not any(s.IsSame(t) for t in out):
+            out.append(s)
+    return out
+
+
+def resolve(shape, refs: list[str], signatures: dict, step: str, want: str):
+    found = []
+    for ref in refs:
+        owner, selector = ref.split('.')
+        hits = []
+        for sig in signatures[owner][selector]:
+            m = match(shape, sig)
+            if not m:
+                raise StepFailure('MEL-X003', step, f'{ref} no longer matches the body')
+            hits += m
+        found += hits
+    return _unique(found)
+
+
+# ---------------------------------------------------------------- steps
+
+def build(ir: dict):
+    global O
+    O = _occ()
+    steps = ir['construction']['steps']
+    shapes: dict[str, object] = {}
+    sketches: dict[str, dict] = {}
+    signatures: dict[str, dict] = {}
+    for step in steps:
+        sid, op, a = step['id'], step['operation'].split('.')[1], step['args']
+        try:
+            if op == 'sketch':
+                sketches[sid] = G.sketch_from_args(a)
+                continue
+            shapes[sid] = _step(op, sid, a, shapes, sketches, signatures)
+        except StepFailure:
+            raise
+        except Exception as exc:  # any kernel exception is a typed failure at this step
+            raise StepFailure('MEL-X002', sid, f'{type(exc).__name__}: {str(exc)[:200]}') from None
+        if op not in ('pattern',):
+            found = solids(shapes[sid])
+            if len(found) != 1:
+                raise StepFailure('MEL-X004', sid, f'the step produced {len(found)} solids, not 1')
+    return shapes, sketches
+
+
+def _target(a, key, shapes):
+    return shapes[a[key]['target']]
+
+
+def _step(op, sid, a, shapes, sketches, signatures):
+    P = O['BRepPrimAPI']
+    if op == 'extrude':
+        sk = sketches[a['profile']['target']]
+        d = a['distance']['value']
+        n = G.PLANE_FRAMES[sk['plane']][2]
+        maker = P.BRepPrimAPI_MakePrism(face_of(sk, sid), vec(G.scale(n, d)))
+        signatures[sid] = G.extrude_signatures(sk, d)
+        return _done(maker, sid)
+    if op == 'revolve':
+        sk = sketches[a['profile']['target']]
+        axis, angle = a['axis']['text'], a['angle']['value']
+        ax = O['gp_Ax1'](O['gp_Pnt'](0, 0, 0), O['gp_Dir'](*G.AXIS_VECTORS[axis]))
+        maker = P.BRepPrimAPI_MakeRevol(face_of(sk, sid), ax, math.radians(angle))
+        signatures[sid] = G.revolve_signatures(sk, axis, angle)
+        return _done(maker, sid)
+    if op == 'boolean':
+        A = O['BRepAlgoAPI']
+        cls = {'union': A.BRepAlgoAPI_Fuse, 'subtract': A.BRepAlgoAPI_Cut,
+               'intersect': A.BRepAlgoAPI_Common}[a['operation']['text']]
+        maker = cls(_target(a, 'target', shapes), _target(a, 'tool', shapes))
+        if not maker.IsDone():
+            raise StepFailure('MEL-X002', sid, 'the boolean operation failed')
+        return _clean(maker.Shape())
+    if op in ('fillet', 'chamfer'):
+        target = _target(a, 'target', shapes)
+        refs = [r['target'] for r in a['edges']['items']]
+        edges = resolve(target, refs, signatures, sid, 'edge')
+        F = O['BRepFilletAPI']
+        if op == 'fillet':
+            maker = F.BRepFilletAPI_MakeFillet(target)
+            for e in edges:
+                maker.Add(a['radius']['value'], e)
+        else:
+            maker = F.BRepFilletAPI_MakeChamfer(target)
+            for e in edges:
+                maker.Add(a['distance']['value'], e)
+        return _done(maker, sid)
+    if op == 'shell':
+        target = _target(a, 'target', shapes)
+        refs = [r['target'] for r in a['remove']['items']]
+        faces = resolve(target, refs, signatures, sid, 'face')
+        lst = O['TopTools_ListOfShape']()
+        for f in faces:
+            lst.Append(f)
+        maker = O['BRepOffsetAPI'].BRepOffsetAPI_MakeThickSolid()
+        maker.MakeThickSolidByJoin(target, lst, -a['thickness']['value'], 1e-6)
+        return _done(maker, sid)
+    if op == 'pattern':
+        target = _target(a, 'target', shapes)
+        count = int(a['count']['value'])
+        builder, comp = O['BRep_Builder'](), O['TopoDS_Compound']()
+        builder.MakeCompound(comp)
+        for k in range(count):
+            t = O['gp_Trsf']()
+            if a['arrangement']['text'] == 'linear':
+                d = G.AXIS_VECTORS[a['direction']['text']]
+                t.SetTranslation(vec(G.scale(d, k * a['spacing']['value'])))
+            else:
+                ax = O['gp_Ax1'](O['gp_Pnt'](0, 0, 0), O['gp_Dir'](*G.AXIS_VECTORS[a['axis']['text']]))
+                t.SetRotation(ax, math.radians(k * a['step']['value']))
+            moved = O['BRepBuilderAPI'].BRepBuilderAPI_Transform(target, t, True).Shape()
+            builder.Add(comp, moved)
+        return comp
+    if op == 'sweep':
+        profile = sketches[a['profile']['target']]
+        path = sketches[a['path']['target']]
+        maker = O['BRepOffsetAPI'].BRepOffsetAPI_MakePipe(wire_of(path, sid), face_of(profile, sid))
+        signatures[sid] = G.sweep_signatures(profile, path)
+        return _done(maker, sid)
+    if op == 'loft':
+        names = [r['target'] for r in a['profiles']['items']]
+        maker = O['BRepOffsetAPI'].BRepOffsetAPI_ThruSections(True, a['mode']['text'] == 'ruled', 1e-6)
+        for n in names:
+            maker.AddWire(wire_of(sketches[n], sid))
+        maker.CheckCompatibility(False)
+        maker.Build()
+        signatures[sid] = G.loft_signatures(sketches[names[0]], sketches[names[-1]])
+        return _done(maker, sid)
+    raise StepFailure('MEL-X001', sid, f'operation construct.{op} is not supported by occt')
+
+
+def _done(maker, sid):
+    try:
+        maker.Build()
+    except Exception:
+        raise StepFailure('MEL-X002', sid, 'the kernel could not build this step') from None
+    if not maker.IsDone():
+        raise StepFailure('MEL-X002', sid, 'the kernel could not build this step')
+    return maker.Shape()
+
+
+def _clean(shape):
+    from OCP.ShapeUpgrade import ShapeUpgrade_UnifySameDomain
+    unify = ShapeUpgrade_UnifySameDomain(shape, True, True, True)
+    unify.Build()
+    return unify.Shape()
+
+
+# ---------------------------------------------------------------- measurement
+
+def measure(shape) -> dict:
+    props = O['GProp_GProps']()
+    O['BRepGProp'].VolumeProperties_s(shape, props, VOLUME_EPS, False)
+    c = props.CentreOfMass()
+    box = O['Bnd_Box']()
+    O['BRepBndLib'].AddOptimal_s(shape, box, False, False)
+    xmin, ymin, zmin, xmax, ymax, zmax = box.Get()
+    return {'volume': props.Mass(), 'centroid': [c.X(), c.Y(), c.Z()],
+            'bbox': [xmin, ymin, zmin, xmax, ymax, zmax],
+            'solids': len(solids(shape)), 'valid': bool(O['BRepCheck_Analyzer'](shape).IsValid())}
+
+
+def write_step(shape, path: Path) -> None:
+    writer = O['STEPControl_Writer']()
+    writer.Transfer(shape, O['STEPControl_AsIs'])
+    if writer.Write(str(path)) != O['IFSelect_RetDone']:
+        raise StepFailure('MEL-X002', 'export', 'STEP export failed')
+
+
+def reread(path: Path) -> dict:
+    reader = O['STEPControl_Reader']()
+    if reader.ReadFile(str(path)) != O['IFSelect_RetDone']:
+        return {'ok': False, 'solids': 0, 'valid': False}
+    reader.TransferRoots()
+    shape = reader.OneShape()
+    out = measure(shape)
+    out['ok'] = True
+    return out
+
+
+def predicates(ir: dict, shapes: dict, measured: dict) -> list[dict]:
+    out = []
+    for p in ir['check_plan']['predicates']:
+        result = {'id': p['id'], 'kind': p['kind']}
+        if p['evaluation'] != 'measured':
+            result['state'] = 'not_evaluated'
+        elif p['kind'] == 'mass_le':
+            density = p['inputs']['density']['value']
+            mass = measured['volume'] * density
+            result.update(value=mass, limit=p['limit']['value'], state='passed' if mass <= p['limit']['value']
+                          else 'failed')
+        elif p['kind'] == 'envelope_le':
+            b = measured['bbox']
+            extents = [b[3] - b[0], b[4] - b[1], b[5] - b[2]]
+            limits = [q['value'] for q in p['limit']['items']]
+            result.update(value=extents, limit=limits,
+                          state='passed' if all(e <= l for e, l in zip(extents, limits)) else 'failed')
+        else:  # clearance_ge
+            a, b = (shapes[s] for s in p['subjects'])
+            d = _dist(a, b)
+            result.update(value=d, limit=p['limit']['value'], state='passed' if d >= p['limit']['value']
+                          else 'failed')
+        out.append(result)
+    return out
+
+
+def main() -> int:
+    import os
+    request = json.loads(sys.stdin.read())
+    # OCCT's STEP writer prints progress on the C-level stdout: send it to stderr so stdout carries only
+    # the one JSON line.
+    sys.stdout.flush()
+    saved = os.dup(1)
+    os.dup2(2, 1)
+    ir, out_dir = request['ir'], Path(request['out_dir'])
+    try:
+        shapes, _ = build(ir)
+        output = shapes[ir['output']]
+        measured = measure(output)
+        step_path = out_dir / 'model.step'
+        write_step(output, step_path)
+        data = step_path.read_bytes()
+        result = {'ok': True, 'measured': measured, 'reread': reread(step_path),
+                  'step_sha256': hashlib.sha256(data).hexdigest(), 'step_bytes': len(data),
+                  'predicates': predicates(ir, shapes, measured)}
+    except StepFailure as exc:
+        result = {'ok': False, 'error': {'code': exc.code, 'step': exc.step, 'message': exc.message}}
+    sys.stdout.flush()
+    os.dup2(saved, 1)
+    os.close(saved)
+    print(json.dumps(result, allow_nan=False))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

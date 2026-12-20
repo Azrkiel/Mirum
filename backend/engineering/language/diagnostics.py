@@ -144,6 +144,81 @@ HINTS = {
     'MEL-S023': 'Name the free end for loading and one of the supported clamp sections.',
 }
 
+# MEL 0.2 (LANGUAGE-0.2.md section 10). Construction codes have category semantic, R codes resource,
+# X codes execution.
+CONSTRUCTION = {
+    'MEL-C001': 'Capability items and construction items in one design',
+    'MEL-C002': 'Unknown step kind',
+    'MEL-C003': 'Unknown field for this step kind',
+    'MEL-C004': 'Missing required field (no defaults)',
+    'MEL-C005': 'Duplicate field or duplicate name',
+    'MEL-C006': 'Undefined name, or a name used above its definition',
+    'MEL-C007': 'Reference to the wrong kind of thing',
+    'MEL-C008': 'Unknown selector for this step',
+    'MEL-C009': 'Wrong kind of value',
+    'MEL-C010': 'Wrong dimension',
+    'MEL-C011': 'Unknown unit',
+    'MEL-C012': 'Value out of range',
+    'MEL-C013': 'Invalid choice for a text field',
+    'MEL-C014': 'Sketch under-constrained',
+    'MEL-C015': 'Sketch over-constrained',
+    'MEL-C016': 'Invalid sketch profile',
+    'MEL-C017': 'Geometry precondition not met',
+    'MEL-C018': 'Invalid requirement',
+    'MEL-C019': 'Requirement reads construction',
+    'MEL-C020': 'The last step does not produce one solid',
+    'MEL-C021': 'Text contains a control, format or separator character',
+}
+RESOURCE = {
+    'MEL-R001': 'More than 2,000 steps',
+    'MEL-R002': 'More than 256 pattern instances',
+    'MEL-R003': 'Alias chain deeper than 8',
+    'MEL-R004': 'Values nested deeper than 32',
+    'MEL-R005': 'More than 1,000,000 work units',
+    'MEL-R006': 'Compile deadline exceeded',
+}
+EXECUTION = {
+    'MEL-X001': 'Step not supported by the backend',
+    'MEL-X002': 'Kernel operation failed',
+    'MEL-X003': 'Selector no longer matches the body',
+    'MEL-X004': 'Result is not exactly one valid solid',
+    'MEL-X005': 'Backend unavailable',
+}
+HINTS.update({
+    'MEL-C001': 'A design either fills in a capability (field = value;) or builds a shape with steps; split it.',
+    'MEL-C002': 'Use one of: sketch, extrude, revolve, boolean, fillet, chamfer, shell, pattern, sweep, loft.',
+    'MEL-C003': 'Remove the field; each step kind has a fixed field set.',
+    'MEL-C004': 'Add the missing field; no field has a default.',
+    'MEL-C005': 'Give each field and each name one definition.',
+    'MEL-C006': 'Define the name above its first use.',
+    'MEL-C007': 'Reference a step that produces the kind of thing this field needs.',
+    'MEL-C008': 'Use a selector this step produces, such as start_cap, end_cap, side_1 or side_edges.',
+    'MEL-C009': 'Use the kind of value this field expects: a quantity, a string, a list or a reference.',
+    'MEL-C010': 'Write the number with a unit of the right dimension, for example 10 mm or 90 deg.',
+    'MEL-C011': 'Use a supported unit such as mm, m, in, deg, kg or kg_per_m3.',
+    'MEL-C012': 'Use a value inside the allowed range for this field.',
+    'MEL-C013': 'Use one of the listed choices, spelled exactly.',
+    'MEL-C014': 'Add a constraint for the free coordinate named in the message.',
+    'MEL-C015': 'Remove the redundant or conflicting constraint named in the message.',
+    'MEL-C016': 'Fix the profile: start first, close last, no zero-length or self-crossing segments.',
+    'MEL-C017': 'Fix the setup named in the message (axis, path start, loft planes).',
+    'MEL-C018': 'Fix the requirement field named in the message.',
+    'MEL-C019': 'Requirements may read let constants only; move the value into a let.',
+    'MEL-C020': 'End the design with a step that produces one solid.',
+    'MEL-C021': 'Remove control, invisible format and line separator characters from the text.',
+    'MEL-R001': 'Use at most 2,000 steps.',
+    'MEL-R002': 'Use at most 256 pattern instances in total.',
+    'MEL-R003': 'Point the alias at its target directly; chains are limited to depth 8.',
+    'MEL-R004': 'Reduce list nesting to at most 32 levels.',
+    'MEL-R005': 'Simplify the design; it exceeds 1,000,000 work units.',
+    'MEL-R006': 'Shorten or simplify the source so it compiles within 2 seconds.',
+    'MEL-X001': 'Choose a backend that supports this step; there is no fallback.',
+    'MEL-X002': 'Change the step values; the kernel could not build them.',
+    'MEL-X003': 'Select a face or edge that still exists at this point of the design.',
+    'MEL-X004': 'Make the design produce one connected solid.',
+    'MEL-X005': 'Retry when the backend is available.',
+})
+
 _SNIPPET = 64
 
 
@@ -181,7 +256,7 @@ class Span:
 @dataclass(frozen=True)
 class Diagnostic:
     code: str
-    category: str  # 'lexical' | 'syntax' | 'semantic' | 'resource'
+    category: str  # 'lexical' | 'syntax' | 'semantic' | 'resource' | 'execution'
     message: str
     hint: str
     span: Span
@@ -205,6 +280,12 @@ def make(code: str, span: Span, message: str | None = None, *, field_name: str |
         category, base = 'syntax', SYNTAX[code]
     elif code in SEMANTIC:
         category, base = ('resource' if code == 'MEL-S018' else 'semantic'), SEMANTIC[code]
+    elif code in CONSTRUCTION:
+        category, base = 'semantic', CONSTRUCTION[code]
+    elif code in RESOURCE:
+        category, base = 'resource', RESOURCE[code]
+    elif code in EXECUTION:
+        category, base = 'execution', EXECUTION[code]
     else:
         category, base = 'semantic', 'Invalid program'
     hint = HINTS.get(code, 'Fix the value of this field.')
