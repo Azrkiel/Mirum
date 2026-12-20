@@ -1,7 +1,8 @@
 # G2 geometry and G3 STEP re-read
 
-Status: **passed** (2026-12-20) on the first run on the frozen corpus, and again on the final code after the step post-condition fix of G8 (same numbers) (manifest SHA-256
-`c661d5eb9e6cc0442010beb678d0cfa4a20fa10ad26f460b637c25ffeb2daff4`). Machine-readable rows:
+Status: **passed** (2026-12-20). It passed on the first run on the frozen corpus (manifest SHA-256
+`c661d5eb9e6cc0442010beb678d0cfa4a20fa10ad26f460b637c25ffeb2daff4`), and again with the same numbers on the
+final code after the step post-condition fix of G8. Machine-readable rows:
 [G2-G3-geometry.json](G2-G3-geometry.json).
 
 Command: `PYTHONPATH=.:backend python scripts/mel_v0_2_gates.py geometry --jobs 4 --freecad-python <fc python>`
