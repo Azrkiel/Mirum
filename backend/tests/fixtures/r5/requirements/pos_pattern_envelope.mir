@@ -1,0 +1,43 @@
+language mirum "0.2";
+design pattern_envelope {
+  sketch plate_s {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 0 mm, 0 mm],
+      ["line", "du", 100 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 0 mm],
+      ["close"]
+    ];
+  }
+  extrude plate {
+    profile = plate_s;
+    distance = 5 mm;
+  }
+  sketch peg_s {
+    plane = "XY";
+    offset = 5 mm;
+    profile = [["circle", 10 mm, 10 mm, 3 mm]];
+  }
+  extrude peg {
+    profile = peg_s;
+    distance = 8 mm;
+  }
+  pattern pegs {
+    target = peg;
+    arrangement = "linear";
+    count = 4;
+    direction = "X";
+    spacing = 25 mm;
+  }
+  boolean body {
+    operation = "union";
+    target = plate;
+    tool = pegs;
+  }
+  require {
+    envelope = [100 mm, 20 mm, 13 mm];
+    clearance = [plate, peg, 0.5 mm];
+  }
+}

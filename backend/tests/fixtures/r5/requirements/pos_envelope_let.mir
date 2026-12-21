@@ -1,0 +1,22 @@
+language mirum "0.2";
+design envelope_let {
+  let x = 40 mm;
+  require {
+    envelope = [x, 20 mm, 1 cm];
+  }
+  sketch body_s {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 0 mm, 0 mm],
+      ["line", "du", 40 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 0 mm],
+      ["close"]
+    ];
+  }
+  extrude body {
+    profile = body_s;
+    distance = 10 mm;
+  }
+}

@@ -321,6 +321,41 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
+  mel-r5:
+    # MEL R5 for 0.2 designs: the design certificate and the independent rechecker. Agreement on every 0.2
+    # program and the frozen requirement corpus (built in the gate image), the frozen seeded compiler faults,
+    # the level test and the import test. Runs only for mel-guarantees/ pull requests; not part of any merge gate.
+    name: MEL R5 certificate and rechecker (gate image)
+    needs: [changes, native-image]
+    if: needs.changes.outputs.code == 'true' && startsWith(github.head_ref, 'mel-guarantees/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-image
+      - name: Load the verification image
+        run: gunzip -c mirum-integration-verify.tar.gz | docker load
+      - name: Run the R5 gate offline in the gate image
+        run: |
+          mkdir -p out && chmod 777 out
+          digest=$(docker image inspect --format '{{.Id}}' mirum-integration-verify)
+          echo "image $digest"
+          status=0
+          docker run --rm --network none --read-only --init             --cap-drop ALL --security-opt no-new-privileges             --memory 8g --cpus 4 --tmpfs /tmp:rw,exec,size=2g,mode=1777             -v "$PWD/out:/out" -e MIRUM_IMAGE_DIGEST="$digest"             mirum-integration-verify             python scripts/mel_r5.py all --out /out/R5-gate.json || status=$?
+          # The whole JSON also goes into the log (gzip, base64, one line), for readers who cannot download artifacts.
+          echo "MEL-R5-JSON-GZ-B64 $(gzip -9c out/R5-gate.json | base64 -w0)"
+          exit $status
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mel-r5
+          path: out/R5-gate.json
+          retention-days: 30
+          if-no-files-found: error
+
   native-integration-sum:
     name: Native CAD and offline API regression gate
     needs: [changes, native-image, native-shard]
