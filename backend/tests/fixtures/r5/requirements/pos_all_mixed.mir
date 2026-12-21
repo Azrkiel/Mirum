@@ -1,0 +1,55 @@
+language mirum "0.2";
+design all_mixed {
+  sketch plate_s {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 0 mm, 0 mm],
+      ["line", "du", 100 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 0 mm],
+      ["close"]
+    ];
+  }
+  extrude plate {
+    profile = plate_s;
+    distance = 5 mm;
+  }
+  sketch b1_s {
+    plane = "XY";
+    offset = 5 mm;
+    profile = [["circle", 20 mm, 10 mm, 5 mm]];
+  }
+  extrude b1 {
+    profile = b1_s;
+    distance = 10 mm;
+  }
+  sketch b2_s {
+    plane = "XY";
+    offset = 5 mm;
+    profile = [["circle", 70 mm, 10 mm, 5 mm]];
+  }
+  extrude b2 {
+    profile = b2_s;
+    distance = 10 mm;
+  }
+  boolean with_b1 {
+    operation = "union";
+    target = plate;
+    tool = b1;
+  }
+  boolean body {
+    operation = "union";
+    target = with_b1;
+    tool = b2;
+  }
+  require {
+    mass_max = 1 kg;
+    density = 2700 kg_per_m3;
+    envelope = [101 mm, 21 mm, 16 mm];
+    clearance = [b1, b2, 1 mm];
+    min_wall = 1 mm;
+    safety_factor = 2;
+    temperature = [0 degC, 60 degC];
+  }
+}

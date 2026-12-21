@@ -1,0 +1,22 @@
+language mirum "0.2";
+design mass_grams {
+  require {
+    mass_max = 30 g;
+    density = 2.7 g_per_cm3;
+  }
+  sketch body_s {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 0 cm, 0 cm],
+      ["line", "du", 4 cm, "horizontal"],
+      ["line", "vertical", "dv", 2 cm],
+      ["line", "horizontal", "u", 0 cm],
+      ["close"]
+    ];
+  }
+  extrude body {
+    profile = body_s;
+    distance = 1 cm;
+  }
+}

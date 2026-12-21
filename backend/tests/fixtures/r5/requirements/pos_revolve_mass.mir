@@ -1,0 +1,24 @@
+language mirum "0.2";
+design revolve_mass {
+  require {
+    mass_max = 0.1 kg;
+    density = 2700 kg_per_m3;
+    envelope = [21 mm, 21 mm, 31 mm];
+  }
+  sketch s {
+    plane = "XZ";
+    offset = 0 mm;
+    profile = [
+      ["start", 0 mm, 0 mm],
+      ["line", "du", 10 mm, "horizontal"],
+      ["line", "vertical", "dv", 30 mm],
+      ["line", "horizontal", "u", 0 mm],
+      ["close"]
+    ];
+  }
+  revolve body {
+    profile = s;
+    axis = "Z";
+    angle = 360 deg;
+  }
+}

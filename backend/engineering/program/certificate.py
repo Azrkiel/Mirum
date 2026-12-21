@@ -1,0 +1,214 @@
+"""The design certificate of a MEL 0.2 construction design, ``mirum_design_certificate_v0_1`` (MEL R5).
+
+Written for a compiled revision from its IR and source map, and completed after a build with the worker's
+measurement record. It lists every value obligation 0.2 checks and how it was discharged, every requirement
+predicate and its verdict, the assumptions (kernel, adapter and tolerance versions, materials, predicates not
+evaluated), the trusted base by hash, the measurement record's hash and the reported level.
+
+The level is reported, never a gate: the L0 to L4 ladder is defined on PR #197 (J0), which is not on ``main``,
+so the certificate uses the conditions in docs/plans/2026-12-21-mel-r5.md and ``gates`` is always false.
+A level counts only if the independent rechecker (``mirum_recheck``) agrees; the certificate never reads it.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+from pathlib import Path
+
+from .ir_v0_2 import canonical_json_v2
+
+__all__ = ['CERTIFICATE_VERSION', 'obligations_of', 'certificate', 'measurement_record', 'trusted_base']
+
+CERTIFICATE_VERSION = 'mirum_design_certificate_v0_1'
+MAX_STEPS = 2000
+MAX_INSTANCES = 256
+MAX_WORK = 1_000_000
+RULE_TEXT = {'gt0': '> 0', 'in(0,360]': 'in (0, 360]', 'int[2,256]': 'a whole number from 2 to 256',
+             'range': '0 <= low < high'}
+POSITIVE_FIELDS = {'extrude': ('distance',), 'fillet': ('radius',), 'chamfer': ('distance',),
+                   'shell': ('thickness',)}
+_ROOT = Path(__file__).resolve().parents[2]
+TRUSTED_FILES = ('engineering/language/lexer.py', 'engineering/language/parser.py',
+                 'engineering/language/syntax.py', 'engineering/language/diagnostics.py',
+                 'engineering/program/source_map.py', 'engineering/program/adapters/_occt_construct_worker.py')
+
+
+def _expression(ob: dict) -> str:
+    rule = ob['rule']
+    if rule.startswith('le:'):
+        text = '<= ' + rule[3:]
+    elif rule.startswith('polar:'):
+        text = f'> 0 and {rule[6:]} x step <= 360'
+    else:
+        text = RULE_TEXT[rule]
+    return f"{ob['id']} = {ob['value']!r} {ob['unit']}: {text}"
+
+
+def _span(span: dict, source_id: str | None) -> dict:
+    out = {k: span[k] for k in ('line', 'column', 'end_line', 'end_column')}
+    if source_id is not None:
+        out['source_id'] = source_id
+    return out
+
+
+def _holds(value, rule: str) -> bool:
+    if rule == 'gt0':
+        return value > 0
+    if rule == 'in(0,360]':
+        return 0 < value <= 360
+    if rule == 'int[2,256]':
+        return float(value).is_integer() and 2 <= value <= MAX_INSTANCES
+    if rule == 'range':
+        return 0 <= value[0] < value[1]
+    if rule.startswith('polar:'):
+        from fractions import Fraction
+        return value > 0 and Fraction(value) * int(rule[6:]) <= 360
+    return value <= float(rule[3:])
+
+
+def obligations_of(ir, source_map: dict, work_units: int) -> list[dict]:
+    """Every value obligation of a compiled 0.2 design, in source order, from its IR (values as compiled) and its
+    source map (spans of the fields as written)."""
+    sid = getattr(ir.provenance, 'source_id', None)
+    steps = {s.id: s for s in ir.construction.steps}
+    out: list[dict] = []
+
+    def add(oid, span, value, unit, rule):
+        ob = {'id': oid, 'span': _span(span, sid), 'value': value, 'unit': unit, 'rule': rule,
+              'holds': _holds(value, rule), 'discharged': 'evaluated'}
+        ob['expression'] = _expression(ob)
+        out.append(ob)
+
+    instances = 0
+    for item in source_map['items']:
+        if item['item'] == 'step':
+            step = steps[item['name']]
+            fspan = {f['name']: f['span'] for f in item['fields']}
+            args = step.args
+            kind = item['kind']
+            if kind == 'sketch' and args['form'].text == 'circle':
+                r = args['segments'].items[0].items[3].value
+                add(f"{step.id}.profile.radius", fspan['profile'], r, 'mm', 'gt0')
+            for name in POSITIVE_FIELDS.get(kind, ()):
+                add(f'{step.id}.{name}', fspan[name], args[name].value, 'mm', 'gt0')
+            if kind == 'revolve':
+                add(f'{step.id}.angle', fspan['angle'], args['angle'].value, 'deg', 'in(0,360]')
+            if kind == 'pattern':
+                n = args['count'].value
+                add(f'{step.id}.count', fspan['count'], n, '1', 'int[2,256]')
+                instances += int(n)
+                if args['arrangement'].text == 'linear':
+                    add(f'{step.id}.spacing', fspan['spacing'], args['spacing'].value, 'mm', 'gt0')
+                else:
+                    add(f'{step.id}.step', fspan['step'], args['step'].value, 'deg', f'polar:{int(n)}')
+        elif item['item'] == 'require':
+            preds = {p.id: p for p in ir.check_plan.predicates}
+            for f in item['fields']:
+                name, oid = f['name'], f"require.{f['name']}.value"
+                if name == 'density':
+                    mass = preds['require.mass_max']
+                    d = mass.inputs['density']
+                    add(oid, f['span'], d.value, d.unit, 'gt0')
+                    continue
+                p = preds[f'require.{name}']
+                if name == 'envelope':
+                    for k, q in enumerate(p.limit.items):
+                        add(f'{oid}.{k}', f['span'], q.value, q.unit, 'gt0')
+                elif name == 'temperature':
+                    add(oid, f['span'], [q.value for q in p.limit.items], 'K', 'range')
+                else:
+                    add(oid, f['span'], p.limit.value, p.limit.unit, 'gt0')
+    block = source_map['block_span']
+    add('design.steps', block, len(steps), 'steps', f'le:{MAX_STEPS}')
+    add('design.pattern_instances', block, instances, 'instances', f'le:{MAX_INSTANCES}')
+    add('design.work_units', block, work_units, 'units', f'le:{MAX_WORK}')
+    return out
+
+
+def measurement_record(result: dict) -> dict:
+    """The part of a worker result that the certificate cites: no timing and no cache report."""
+    return {k: result[k] for k in ('ok', 'measured', 'reread', 'predicates', 'step_sha256', 'step_bytes', 'error')
+            if k in result}
+
+
+def _sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def trusted_base() -> dict:
+    return {'files': {name: _sha((_ROOT / name).read_bytes()) for name in TRUSTED_FILES}}
+
+
+def _level(obligations: list[dict], predicates: list[dict], measurement: dict | None) -> dict:
+    built = measurement is not None and measurement.get('ok') is True
+    if not built:
+        return {'reported': None, 'blocked_by': 'build', 'gates': False}
+    m, r = measurement.get('measured', {}), measurement.get('reread', {})
+    if not (m.get('valid') is True and m.get('solids') == 1 and r.get('ok') is True and r.get('valid') is True
+            and r.get('solids') == 1):
+        return {'reported': 'L0', 'blocked_by': 'valid_solid', 'gates': False}
+    failing = [o['id'] for o in obligations if not o['holds']]
+    if failing:
+        return {'reported': 'L0', 'blocked_by': 'obligation:' + failing[0], 'gates': False}
+    if not predicates:
+        return {'reported': 'L1', 'blocked_by': 'no_requirements', 'gates': False}
+    for p in predicates:
+        if p['state'] != 'passed':
+            return {'reported': 'L1', 'blocked_by': 'requirement:' + p['id'], 'gates': False}
+    return {'reported': 'L2', 'blocked_by': None, 'gates': False}
+
+
+def certificate(compiled, source_map: dict, *, measurement: dict | None = None,
+                environment: dict | None = None) -> dict:
+    """The certificate of one compiled revision (``CompiledConstruction``), completed with the worker's result
+    when ``measurement`` is given. ``environment`` is the build environment of MEL speed S2 (adapter version,
+    OCP wheel hash, tolerance policy, C library)."""
+    ir = compiled.ir
+    obligations = obligations_of(ir, source_map, compiled.work_units)
+    worker = {p['id']: p for p in (measurement or {}).get('predicates', [])}
+    built = measurement is not None and measurement.get('ok') is True
+    predicates = []
+    for p in ir.check_plan.predicates:
+        state = worker.get(p.id, {}).get('state') if built and p.evaluation == 'measured' else 'not_evaluated'
+        row = {'id': p.id, 'kind': p.kind, 'evaluation': p.evaluation, 'state': state or 'not_evaluated',
+               'span': p.span.model_dump(mode='json', exclude_none=True) if p.span is not None else None}
+        if built and p.id in worker and 'value' in worker[p.id]:
+            row['value'] = worker[p.id]['value']
+        predicates.append(row)
+    for row in predicates:
+        if row['state'] in ('passed', 'failed'):
+            row['discharged'] = 'measured'
+        elif row['evaluation'] == 'registered_analysis':
+            row['discharged'] = 'not_evaluated'  # registered analyses are not evaluated in 0.2
+        else:
+            row['discharged'] = 'not_evaluated'
+    record = measurement_record(measurement) if measurement is not None else None
+    materials = [{'id': 'require.density', 'value': p.inputs['density'].value, 'unit': p.inputs['density'].unit}
+                 for p in ir.check_plan.predicates if p.kind == 'mass_le']
+    return {
+        'schema_version': CERTIFICATE_VERSION,
+        'program': {'design': ir.design, 'ir_sha256': compiled.ir_sha256, 'source_sha256': compiled.source_sha256,
+                    'fixed_requirements_sha256': compiled.fixed_requirements_sha256,
+                    'compiler_version': compiled.compiler_version, 'language_version': compiled.language_version,
+                    'work_units': compiled.work_units},
+        'obligations': obligations,
+        'predicates': predicates,
+        'assumptions': {'environment': environment, 'materials': materials,
+                        'not_evaluated': sorted(p['id'] for p in predicates if p['state'] == 'not_evaluated')},
+        'trusted_base': trusted_base(),
+        'measurement': ({'sha256': _sha(canonical_json_v2(record).encode('ascii')), 'ok': record.get('ok')}
+                        if record is not None else None),
+        'level': _level(obligations, predicates, measurement),
+        'rechecked_by': None,
+    }
+
+
+def certificate_json(cert: dict) -> str:
+    return json.dumps(cert, sort_keys=True, indent=1, allow_nan=False, default=_finite)
+
+
+def _finite(v):  # pragma: no cover - json default hook
+    if isinstance(v, float) and not math.isfinite(v):
+        raise ValueError('non-finite number in a certificate')
+    raise TypeError(type(v).__name__)
