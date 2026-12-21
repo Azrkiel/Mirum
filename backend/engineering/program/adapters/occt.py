@@ -549,6 +549,7 @@ class ConstructBuild:
     step_path: Path | None = None
     predicates: tuple = ()
     timing: tuple = ()  # (stage, ns) pairs: a separate record, never compared, hashed or judged
+    cache: Mapping | None = None  # MEL speed S2: reused, rebuilt and rejected steps of a cached build
 
 
 def _construct_diagnostic(code: str, message: str, step: str | None, backend: str, span) -> ConstructDiagnostic:
@@ -588,10 +589,13 @@ class OcctConstructAdapter:
 
     backend = 'occt'
 
-    def __init__(self, *, python: str | None = None, timeout_s: int = _CONSTRUCT_TIMEOUT_S, worker=None):
+    def __init__(self, *, python: str | None = None, timeout_s: int = _CONSTRUCT_TIMEOUT_S, worker=None,
+                 step_cache: bool = False):
         self._python = python or sys.executable
         self._timeout = timeout_s
         self._worker = worker
+        # MEL speed S2: reuse unchanged steps from the warm worker's in-process cache (needs a warm worker).
+        self._step_cache = bool(step_cache) and worker is not None
 
     def supports(self, ir) -> ConstructSupport:
         return construct_supports(ir, self.backend)
@@ -607,6 +611,15 @@ class OcctConstructAdapter:
         payload = {'ir': json.loads(canonical_json_v2(ir)), 'out_dir': str(out_dir)}
         if reproducible_step_enabled():
             payload['reproducible_step'] = True
+        if self._step_cache:
+            from ..step_hash import step_hashes
+            env = await asyncio.to_thread(self._worker.build_environment)
+            if env is None:
+                return ConstructBuild(ok=False, diagnostics=(_construct_diagnostic(
+                    'MEL-X005', 'the OCCT construct worker did not report its environment', None, self.backend,
+                    None),))
+            payload['step_hashes'] = step_hashes(payload['ir'], env)
+            payload['env_key'] = env.key
         request = json.dumps(payload).encode('utf-8')
         record_kernel_call('occt_construct')
         started = time.perf_counter_ns()
@@ -676,9 +689,10 @@ def _construct_result(report: Mapping, ir, out_dir: Path, backend: str, wall_ns:
         diagnostics = (_construct_diagnostic('MEL-X004', f'output {out.id!r}: built {measured.get("solids")} '
                                              f'solid(s), re-read {reread.get("solids")}', out.id, backend,
                                              out.span),)
+    cache = report.get('cache') if isinstance(report.get('cache'), Mapping) else None
     return ConstructBuild(ok=not diagnostics, diagnostics=diagnostics, measured=measured, reread=reread,
                           step_sha256=report['step_sha256'], step_path=out_dir / 'model.step',
-                          predicates=tuple(report['predicates']), timing=timing)
+                          predicates=tuple(report['predicates']), timing=timing, cache=cache)
 
 
 # ---------------------------------------------------------------- warm construct worker (MEL speed S1)
@@ -695,6 +709,15 @@ def reproducible_step_enabled(environ=None) -> bool:
     return (os.environ if environ is None else environ).get(REPRODUCIBLE_STEP_SETTING) == '1'
 
 
+STEP_CACHE_SETTING = 'MIRUM_OCCT_STEP_CACHE'
+
+
+def step_cache_enabled(environ=None) -> bool:
+    """Off unless ``MIRUM_OCCT_STEP_CACHE`` is exactly ``1`` (MEL speed S2). It needs the warm worker: the cache
+    lives in that worker process only."""
+    return (os.environ if environ is None else environ).get(STEP_CACHE_SETTING) == '1'
+
+
 def warm_worker_enabled(environ=None) -> bool:
     """The warm-worker setting. Off unless ``MIRUM_OCCT_WARM_WORKER`` is exactly ``1``."""
     return (os.environ if environ is None else environ).get(WARM_WORKER_SETTING) == '1'
@@ -709,8 +732,10 @@ class WarmConstructWorker:
     fresh one (``restarts`` counts them). One request at a time; ``request`` is thread-safe."""
 
     def __init__(self, *, python: str | None = None, timeout_s: int = _CONSTRUCT_TIMEOUT_S,
-                 memory_mb: int = _WORKER_MEMORY_MB, cwd: str | None = None):
+                 memory_mb: int = _WORKER_MEMORY_MB, cwd: str | None = None, test_hooks: bool = False):
         import threading
+        self._test_hooks = test_hooks
+        self._environment = None
         self._python = python or sys.executable
         self._timeout = timeout_s
         self._memory_mb = memory_mb
@@ -747,8 +772,12 @@ class WarmConstructWorker:
         if self.starts:
             self.restarts += 1
         self.starts += 1
+        env = _construct_env()
+        if self._test_hooks:
+            env['MIRUM_CONSTRUCT_CACHE_TEST_HOOKS'] = '1'
+        self._environment = None  # a new process reports its environment again
         self._proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                      stderr=subprocess.DEVNULL, cwd=self._cwd, env=_construct_env(),
+                                      stderr=subprocess.DEVNULL, cwd=self._cwd, env=env,
                                       start_new_session=True)
 
     def _kill(self):
@@ -806,6 +835,35 @@ class WarmConstructWorker:
             if report is None:
                 self._kill()
             return report
+
+    def control(self, message: dict):
+        """A control request (environment, cache_clear, cache_tamper); same channel and limits as a build."""
+        return self.request(json.dumps(message).encode('utf-8'))
+
+    def build_environment(self):
+        """The BuildEnvironment of the current worker process (asked once per process)."""
+        from ..step_hash import BuildEnvironment
+        if self._environment is None or self.pid is None:
+            if self.pid is None:
+                with self._lock:
+                    self._kill()
+                    self._start()
+            report = self.control({'control': 'environment'})
+            env = report.get('environment') if isinstance(report, Mapping) else None
+            if not isinstance(env, Mapping):
+                return None
+            self._environment = BuildEnvironment(
+                adapter_version=f'{CONSTRUCT_ADAPTER_VERSION}+step-cache', ocp_wheel_sha256=str(env['ocp_wheel_sha256']),
+                tolerance_policy=str(env['tolerance_policy']), c_library=str(env['c_library']))
+        return self._environment
+
+    def cache_clear(self) -> bool:
+        report = self.control({'control': 'cache_clear'})
+        return bool(isinstance(report, Mapping) and report.get('ok'))
+
+    def cache_tamper(self, step_hash: str, how: str) -> bool:
+        report = self.control({'control': 'cache_tamper', 'step_hash': step_hash, 'how': how})
+        return bool(isinstance(report, Mapping) and report.get('ok'))
 
     def close(self):
         with self._lock:
