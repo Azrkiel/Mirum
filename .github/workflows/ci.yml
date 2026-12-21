@@ -173,12 +173,45 @@ jobs:
           PYTHONPATH: .;backend
           MEL_SPEED_TIMING_STRICT: "1"
         run: python -m pytest -q -s -rxX -p no:cacheprovider backend/tests/test_mel_speed_frontend.py
+      - name: MEL R1 obligation verdicts on Windows (must match the frozen expectations and the Linux digest)
+        env:
+          PYTHONPATH: .;backend
+          MEL_R1_CI_JOB: "mel-frontend-windows run ${{ github.run_id }} commit ${{ github.sha }}"
+        run: python scripts/mel_r1.py verdicts
+
+  mel-r1:
+    # MEL R1 (operator obligations, MEL 0.3): the frozen 345-program corpus against its expectations, the
+    # independent rechecker's agreement and the formatter round trip, on Linux. Pure Python, no CAD; the Windows
+    # job runs the verdicts too, and the two verdict digests must be equal.
+    name: MEL R1 obligations (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install the pinned pure dependencies
+        run: python -m pip install pydantic==2.9.2 pydantic_core==2.23.4
+      - name: Run the R1 gate
+        env:
+          PYTHONPATH: .:backend
+          MEL_R1_CI_JOB: "mel-r1 run ${{ github.run_id }} commit ${{ github.sha }}"
+        run: |
+          status=0
+          python scripts/mel_r1.py all --out R1-gate.json || status=$?
+          # The whole JSON also goes into the log (gzip, base64, one line), for readers who cannot download artifacts.
+          echo "MEL-R1-JSON-GZ-B64 $(gzip -9c R1-gate.json | base64 -w0)"
+          exit $status
 
   # One check name for every fast job, so a merge rule can require "Quick checks"
   # without listing each job. Add any new fast job to `needs` (test_quick_checks_config.py checks).
   quick-checks:
     name: Quick checks
-    needs: [lint, schema-tests, chatgpt-stage-1, airfoil-unit-tests, aero-integration-tests, mel-frontend-windows]
+    needs: [lint, schema-tests, chatgpt-stage-1, airfoil-unit-tests, aero-integration-tests, mel-frontend-windows,
+            mel-r1]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -12,9 +12,9 @@ from __future__ import annotations
 import hashlib
 
 from engineering.language.diagnostics import Span
-from engineering.language.parser import V0_2, parse_v0_2, sniff_version
-from engineering.language.syntax import (Field, LetDecl, ListV2, NameDecl, ProgramV2, Quantity, Ref, RequireDecl,
-                                         StepDecl, String)
+from engineering.language.parser import V0_2, V0_3, parse_v0_2, parse_v0_3, sniff_version
+from engineering.language.syntax import (BinOp, Field, LetDecl, ListV2, NameDecl, Neg, Paren, ProgramV2, Quantity,
+                                         Ref, RequireDecl, Sqrt, StepDecl, String)
 
 __all__ = ['SOURCE_MAP_VERSION', 'source_map', 'program_source_map']
 
@@ -35,6 +35,16 @@ def _value(value) -> dict:
         return {'kind': 'list', 'items': [_value(v) for v in value.items], 'span': _span(value.span)}
     if isinstance(value, Ref):
         return {'kind': 'ref', 'parts': list(value.parts), 'span': _span(value.span)}
+    # MEL 0.3 expressions (MEL R1)
+    if isinstance(value, BinOp):
+        return {'kind': 'binary', 'op': value.op, 'left': _value(value.left), 'right': _value(value.right),
+                'span': _span(value.span), 'op_span': _span(value.op_span)}
+    if isinstance(value, Neg):
+        return {'kind': 'neg', 'operand': _value(value.operand), 'span': _span(value.span)}
+    if isinstance(value, Sqrt):
+        return {'kind': 'sqrt', 'arg': _value(value.arg), 'span': _span(value.span), 'op_span': _span(value.op_span)}
+    if isinstance(value, Paren):
+        return {'kind': 'paren', 'inner': _value(value.inner), 'span': _span(value.span)}
     raise TypeError(f'not a MEL 0.2 value: {type(value).__name__}')  # pragma: no cover - parser invariant
 
 
@@ -73,6 +83,8 @@ def source_map(source: bytes | str, *, source_id: str | None = None) -> dict:
     the compiler reports them (same lexer and parser); a 0.1 source is not a construction design and raises
     ``ValueError``."""
     data = source.encode('utf-8') if isinstance(source, str) else bytes(source)
-    if sniff_version(data) != V0_2:
-        raise ValueError('not a MEL 0.2 source')
-    return program_source_map(parse_v0_2(data), data, source_id=source_id)
+    version = sniff_version(data)
+    if version not in (V0_2, V0_3):
+        raise ValueError('not a MEL 0.2 or 0.3 source')
+    program = parse_v0_3(data) if version == V0_3 else parse_v0_2(data)
+    return program_source_map(program, data, source_id=source_id)
