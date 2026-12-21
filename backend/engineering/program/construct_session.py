@@ -41,6 +41,11 @@ def _cache_default() -> bool:
     return step_cache_enabled()
 
 
+def _verdict_default() -> bool:
+    from .adapters.occt import verdict_cache_enabled
+    return verdict_cache_enabled()
+
+
 @dataclass
 class ConstructSession:
     """``warm_worker`` (MEL speed S1): keep one OCCT worker process alive for this session's builds. Off by
@@ -56,6 +61,9 @@ class ConstructSession:
     # MEL speed S2: reuse unchanged steps from the warm worker's in-process cache. Off by default (follows
     # MIRUM_OCCT_STEP_CACHE); it has an effect only with the warm worker on.
     step_cache: bool = field(default_factory=_cache_default)
+    # MEL speed S3: carry clearance verdicts from the same worker. Off by default (follows MIRUM_OCCT_VERDICT_CACHE);
+    # it has an effect only with the warm worker on.
+    verdict_cache: bool = field(default_factory=_verdict_default)
     _worker: object = field(default=None, repr=False)
     last_timing: tuple = field(default=(), repr=False)  # the last build's timing record, never compared
     last_cache: dict | None = field(default=None, repr=False)  # the last build's reused and rebuilt steps
@@ -71,7 +79,8 @@ class ConstructSession:
             return OcctConstructAdapter()
         if self._worker is None:
             self._worker = WarmConstructWorker(cwd=str(self.workdir) if self.workdir else None)
-        return OcctConstructAdapter(worker=self._worker, step_cache=self.step_cache)
+        return OcctConstructAdapter(worker=self._worker, step_cache=self.step_cache,
+                                    verdict_cache=self.verdict_cache)
 
     @property
     def current(self) -> ConstructRevision | None:
