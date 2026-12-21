@@ -1,0 +1,23 @@
+language mirum "0.2";
+design require_read_mass {
+  require {
+    mass_max = 0.02 kg;
+    density = 7850 kg_per_m3;
+    min_wall = 5 mm;
+  }
+  sketch body_s {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 0 mm, 0 mm],
+      ["line", "du", 40 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 0 mm],
+      ["close"]
+    ];
+  }
+  extrude body {
+    profile = body_s;
+    distance = require.min_wall;
+  }
+}
