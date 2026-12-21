@@ -171,7 +171,42 @@ class RequireDecl:
         return next((f for f in self.fields if f.name == name), None)
 
 
-ItemV2 = Union[Field, LetDecl, NameDecl, StepDecl, RequireDecl]
+@dataclass(frozen=True)
+class UseDecl:
+    """MEL 0.4: ``use component instance { p = value; ... }``, an item of a design or a component body."""
+    component: str
+    name: str
+    args: tuple[Field, ...]
+    span: Span = field(compare=False, repr=False)  # 'use' through '}'
+    component_span: Span = field(compare=False, repr=False)
+    name_span: Span = field(compare=False, repr=False)
+    notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
+    close_notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
+
+
+ItemV2 = Union[Field, LetDecl, NameDecl, StepDecl, RequireDecl, UseDecl]
+
+
+@dataclass(frozen=True)
+class Param:
+    """MEL 0.4: one component parameter ``name: type``."""
+    name: str
+    type: str
+    span: Span = field(compare=False, repr=False)
+    name_span: Span = field(compare=False, repr=False)
+    type_span: Span = field(compare=False, repr=False)
+
+
+@dataclass(frozen=True)
+class ComponentDecl:
+    """MEL 0.4: ``component name(p: type, ...) { items }``, declared between the header and the design."""
+    name: str
+    params: tuple[Param, ...]
+    items: tuple[ItemV2, ...]
+    span: Span = field(compare=False, repr=False)
+    name_span: Span = field(compare=False, repr=False)
+    notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
+    close_notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
 
 
 @dataclass(frozen=True)
@@ -186,3 +221,4 @@ class ProgramV2:
     design_notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
     close_notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
     end_comments: tuple[str, ...] = field(default=(), compare=False, repr=False)
+    components: tuple[ComponentDecl, ...] = ()  # MEL 0.4: in source order, before the design

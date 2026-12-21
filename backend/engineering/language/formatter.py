@@ -35,12 +35,14 @@ def format_program(program: Program) -> str:
 def format_source(source: bytes | str) -> str:
     """Parse then format (raises the first MelError of the source). "0.2" sources use the 0.2
     formatter, which keeps comments; every other source takes the frozen v0.1 path above."""
-    from .parser import V0_2, V0_3, parse_v0_2, parse_v0_3, sniff_version
+    from .parser import V0_2, V0_3, V0_4, parse_v0_2, parse_v0_3, parse_v0_4, sniff_version
     version = sniff_version(source)
     if version == V0_2:
         return format_program_v0_2(parse_v0_2(source))
     if version == V0_3:  # MEL 0.3: the 0.2 layout, expressions on one line with one space around operators
         return format_program_v0_2(parse_v0_3(source))
+    if version == V0_4:  # MEL 0.4: components before the design, then the 0.3 layout
+        return format_program_v0_2(parse_v0_4(source))
     return format_program(parse(source))
 
 
@@ -104,15 +106,13 @@ def _block_v2(lines: list, head: str, notes, fields, close_notes, indent: str) -
     lines.append(_with_trailing(indent + '}', close_notes.trailing))
 
 
-def format_program_v0_2(program) -> str:
-    from .syntax import Field, LetDecl, NameDecl, RequireDecl, StepDecl
-    lines: list[str] = []
-    _statement(lines, program.header_notes, '', f'language mirum {json.dumps(program.version, ensure_ascii=True)};')
-    _statement(lines, program.design_notes, '', f'design {program.design} {{')
-    ind = '  '
-    for item in program.items:
+def _items_v2(lines: list[str], items, ind: str) -> None:
+    from .syntax import Field, LetDecl, NameDecl, RequireDecl, StepDecl, UseDecl
+    for item in items:
         if isinstance(item, StepDecl):
             _block_v2(lines, f'{ind}{item.kind} {item.name}', item.notes, item.fields, item.close_notes, ind)
+        elif isinstance(item, UseDecl):
+            _block_v2(lines, f'{ind}use {item.component} {item.name}', item.notes, item.args, item.close_notes, ind)
         elif isinstance(item, RequireDecl):
             _block_v2(lines, f'{ind}require', item.notes, item.fields, item.close_notes, ind)
         elif isinstance(item, LetDecl):
@@ -123,6 +123,20 @@ def format_program_v0_2(program) -> str:
             _statement(lines, item.notes, ind, f'{ind}{item.name} = {_value_v2(item.value, ind)};')
         else:  # pragma: no cover - the parser builds only these
             raise TypeError('unknown MEL 0.2 item')
+
+
+def format_program_v0_2(program) -> str:
+    lines: list[str] = []
+    _statement(lines, program.header_notes, '', f'language mirum {json.dumps(program.version, ensure_ascii=True)};')
+    for comp in getattr(program, 'components', ()):  # MEL 0.4: components before the design
+        params = ', '.join(f'{p.name}: {p.type}' for p in comp.params)
+        _statement(lines, comp.notes, '', f'component {comp.name}({params}) {{')
+        _items_v2(lines, comp.items, '  ')
+        lines += _comment_lines(comp.close_notes.leading, '  ')
+        lines.append(_with_trailing('}', comp.close_notes.trailing))
+    _statement(lines, program.design_notes, '', f'design {program.design} {{')
+    ind = '  '
+    _items_v2(lines, program.items, ind)
     lines += _comment_lines(program.close_notes.leading, ind)
     lines.append(_with_trailing('}', program.close_notes.trailing))
     lines += _comment_lines(program.end_comments, '')

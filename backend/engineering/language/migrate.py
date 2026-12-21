@@ -19,7 +19,7 @@ import re
 
 from .diagnostics import MelError
 
-__all__ = ['migrate_v0_2_to_v0_3', 'semantic_ir']
+__all__ = ['migrate_v0_2_to_v0_3', 'migrate_v0_3_to_v0_4', 'semantic_ir']
 
 _HEADER = re.compile(rb'((?:[ \t\r\n]|//[^\n]*(?:\n|$))*language[ \t\r\n]+mirum[ \t\r\n]+")0\.2(")')
 _VERSION_FIELDS = ('language_version', 'compiler_version')
@@ -70,6 +70,36 @@ def migrate_v0_2_to_v0_3(source: bytes | str) -> dict:
         after = None
     out['refused_bodies'] = faults
     if faults or after is None:
+        out['status'] = 'refused'
+        return out
+    out['semantic_diff'] = _diff(semantic_ir(before.ir_bytes), semantic_ir(after.ir_bytes))
+    out['status'] = 'clean' if not out['semantic_diff'] else 'changed'
+    return out
+
+
+_HEADER_V0_3 = re.compile(rb'((?:[ \t\r\n]|//[^\n]*(?:\n|$))*language[ \t\r\n]+mirum[ \t\r\n]+")0\.3(")')
+
+
+def migrate_v0_3_to_v0_4(source: bytes | str) -> dict:
+    """MEL M3: rewrite a 0.3 file's header to "0.4" and nothing else. 0.4 adds components and the keywords
+    ``component`` and ``use``; a 0.3 file that uses either as a name is ``refused`` with that diagnostic, never
+    rewritten. Otherwise the IR must be unchanged apart from the version fields and the source hash."""
+    from .parser import parse_v0_4
+    from .semantic import compile_construction
+    data = source.encode('utf-8') if isinstance(source, str) else bytes(source)
+    match = _HEADER_V0_3.match(data)
+    if match is None:
+        raise ValueError('not a MEL 0.3 file: the header must be language mirum "0.3";')
+    before = compile_construction(data)  # a 0.3 refusal propagates: only valid 0.3 files migrate
+    migrated = data[:match.start(2) - 3] + b'0.4' + data[match.start(2):]
+    out = {'source': migrated, 'status': None, 'semantic_diff': [], 'refused_bodies': [], 'diagnostic': None}
+    try:
+        parse_v0_4(migrated)
+        after = compile_construction(migrated)
+    except MelError as exc:
+        d = exc.diagnostic
+        out['diagnostic'] = {'code': d.code, 'line': d.span.start.line, 'column': d.span.start.column,
+                             'message': d.message}
         out['status'] = 'refused'
         return out
     out['semantic_diff'] = _diff(semantic_ir(before.ir_bytes), semantic_ir(after.ir_bytes))
