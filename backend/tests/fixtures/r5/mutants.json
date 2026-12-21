@@ -1,0 +1,614 @@
+{
+ "schema": "mirum_r5_mutants_v0_1",
+ "mutants": [
+  {
+   "id": "unit_cm",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "'cm': ('length', '10', '0')",
+   "replace": "'cm': ('length', '1', '0')",
+   "area": "dimension"
+  },
+  {
+   "id": "unit_m",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "'m': ('length', '1000', '0')",
+   "replace": "'m': ('length', '100', '0')",
+   "area": "dimension"
+  },
+  {
+   "id": "unit_um",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "'um': ('length', '0.001', '0')",
+   "replace": "'um': ('length', '0.01', '0')",
+   "area": "dimension"
+  },
+  {
+   "id": "unit_in",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "'in': ('length', '25.4', '0')",
+   "replace": "'in': ('length', '25', '0')",
+   "area": "dimension"
+  },
+  {
+   "id": "unit_g",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "'g': ('mass', '0.001', '0')",
+   "replace": "'g': ('mass', '0.01', '0')",
+   "area": "dimension"
+  },
+  {
+   "id": "unit_kg_per_m3",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "'kg_per_m3': ('density', '0.000000001', '0')",
+   "replace": "'kg_per_m3': ('density', '0.00000001', '0')",
+   "area": "dimension"
+  },
+  {
+   "id": "unit_g_per_cm3",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "'g_per_cm3': ('density', '0.000001', '0')",
+   "replace": "'g_per_cm3': ('density', '0.00001', '0')",
+   "area": "dimension"
+  },
+  {
+   "id": "unit_degc_offset",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "'degC': ('temperature', '1', '273.15')",
+   "replace": "'degC': ('temperature', '1', '273')",
+   "area": "dimension"
+  },
+  {
+   "id": "unit_deg_dimension",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "'deg': ('angle', '1', '0')",
+   "replace": "'deg': ('length', '1', '0')",
+   "area": "dimension"
+  },
+  {
+   "id": "unit_kg_dimension",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "'kg': ('mass', '1', '0')",
+   "replace": "'kg': ('density', '1', '0')",
+   "area": "dimension"
+  },
+  {
+   "id": "canonical_density",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "'density': 'kg_per_mm3', 'temperature': 'K',\n             'dimensionless': '1'}",
+   "replace": "'density': 'kg_per_m3', 'temperature': 'K',\n             'dimensionless': '1'}",
+   "area": "dimension"
+  },
+  {
+   "id": "offset_sign",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "exact = _decimal_of(number_text) * Decimal(factor) + Decimal(offset)",
+   "replace": "exact = _decimal_of(number_text) * Decimal(factor) - Decimal(offset)",
+   "area": "dimension"
+  },
+  {
+   "id": "round_twice",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "    return dimension, float(exact)\n",
+   "replace": "    return dimension, float(round(exact, 3))\n",
+   "area": "dimension"
+  },
+  {
+   "id": "bare_number_ok",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "        if dim != dimension:\n            if dim == 'dimensionless':",
+   "replace": "        if dim != dimension and dim != 'dimensionless':\n            if dim == 'dimensionless':",
+   "area": "dimension"
+  },
+  {
+   "id": "abs_quantity",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "return (0.0 if number == 0 else number), value.span",
+   "replace": "return abs(number), value.span",
+   "area": "dimension"
+  },
+  {
+   "id": "let_read_unit",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "        return {'kind': 'quantity', 'dimension': dim, 'value': 0.0 if number == 0 else number,\n                'unit': CANONICAL[dim]}",
+   "replace": "        return {'kind': 'quantity', 'dimension': dim, 'value': 0.0 if number == 0 else number,\n                'unit': CANONICAL['length']}",
+   "area": "dimension"
+  },
+  {
+   "id": "count_unit_ok",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "        if count_value.unit is not None:\n            raise",
+   "replace": "        if count_value.unit not in (None, 'mm'):\n            raise",
+   "area": "dimension"
+  },
+  {
+   "id": "positive_zero",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "        number, span = self._quantity(value, dimension, field_name)\n        if not number > 0:",
+   "replace": "        number, span = self._quantity(value, dimension, field_name)\n        if not number >= 0:",
+   "area": "obligation"
+  },
+  {
+   "id": "positive_none",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "        number, span = self._quantity(value, dimension, field_name)\n        if not number > 0:",
+   "replace": "        number, span = self._quantity(value, dimension, field_name)\n        if False:",
+   "area": "obligation"
+  },
+  {
+   "id": "revolve_720",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "if not 0 < angle <= 360:",
+   "replace": "if not 0 < angle <= 720:",
+   "area": "obligation"
+  },
+  {
+   "id": "revolve_zero",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "if not 0 < angle <= 360:",
+   "replace": "if not 0 <= angle <= 360:",
+   "area": "obligation"
+  },
+  {
+   "id": "count_one",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "if not count.is_integer() or not 2 <= count <= MAX_PATTERN_INSTANCES:",
+   "replace": "if not count.is_integer() or not 1 <= count <= MAX_PATTERN_INSTANCES:",
+   "area": "obligation"
+  },
+  {
+   "id": "count_fraction",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "if not count.is_integer() or not 2 <= count <= MAX_PATTERN_INSTANCES:",
+   "replace": "if not 2 <= count <= MAX_PATTERN_INSTANCES:",
+   "area": "obligation"
+  },
+  {
+   "id": "instances_cap",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "MAX_PATTERN_INSTANCES = 256",
+   "replace": "MAX_PATTERN_INSTANCES = 512",
+   "area": "obligation"
+  },
+  {
+   "id": "polar_ge",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "if not step > 0 or Fraction(step) * count_i > 360:",
+   "replace": "if not step > 0 or Fraction(step) * count_i >= 360:",
+   "area": "obligation"
+  },
+  {
+   "id": "polar_720",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "if not step > 0 or Fraction(step) * count_i > 360:",
+   "replace": "if not step > 0 or Fraction(step) * count_i > 720:",
+   "area": "obligation"
+  },
+  {
+   "id": "circle_radius_zero",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "        if not r > 0:\n",
+   "replace": "        if not r >= 0:\n",
+   "area": "obligation"
+  },
+  {
+   "id": "boolean_same",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "        if tool == target:\n",
+   "replace": "        if False:\n",
+   "area": "obligation"
+  },
+  {
+   "id": "selection_empty",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "        if not items:\n            raise _err('MEL-C012'",
+   "replace": "        if items is None:\n            raise _err('MEL-C012'",
+   "area": "obligation"
+  },
+  {
+   "id": "req_positive_zero",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "        number = self._req_quantity(value, dim, name)\n        if not number > 0:",
+   "replace": "        number = self._req_quantity(value, dim, name)\n        if not number >= 0:",
+   "area": "obligation"
+  },
+  {
+   "id": "temperature_order",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "if not 0 <= lo < hi:",
+   "replace": "if not lo < hi:",
+   "area": "obligation"
+  },
+  {
+   "id": "temperature_equal",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "if not 0 <= lo < hi:",
+   "replace": "if not 0 <= lo <= hi:",
+   "area": "obligation"
+  },
+  {
+   "id": "mass_density_pair",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "        if ('mass_max' in seen) != ('density' in seen):",
+   "replace": "        if False:",
+   "area": "obligation"
+  },
+  {
+   "id": "clearance_same",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "            if subjects[0] == subjects[1]:",
+   "replace": "            if False:",
+   "area": "obligation"
+  },
+  {
+   "id": "steps_cap",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "MAX_STEPS = 2000",
+   "replace": "MAX_STEPS = 3",
+   "area": "obligation"
+  },
+  {
+   "id": "work_cap",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "MAX_WORK_UNITS = 1_000_000",
+   "replace": "MAX_WORK_UNITS = 2_000_000",
+   "area": "obligation"
+  },
+  {
+   "id": "alias_cap",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "MAX_ALIAS_DEPTH = 8",
+   "replace": "MAX_ALIAS_DEPTH = 9",
+   "area": "obligation"
+  },
+  {
+   "id": "requirement_reads_step",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "            if sym.kind != 'let':\n                raise _err('MEL-C019'",
+   "replace": "            if sym.kind == 'name':\n                raise _err('MEL-C019'",
+   "area": "obligation"
+  },
+  {
+   "id": "cost_extrude",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "        self._cost(100 + 10 * sketch.segment_count, item.span)\n        args = {'profile': _ref(name), 'distance'",
+   "replace": "        self._cost(100 + 1 * sketch.segment_count, item.span)\n        args = {'profile': _ref(name), 'distance'",
+   "area": "lowering"
+  },
+  {
+   "id": "cost_sketch",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "self._cost(10 + (2 * n_points) ** 3, profile.span)",
+   "replace": "self._cost(10 + (2 * n_points) ** 2, profile.span)",
+   "area": "lowering"
+  },
+  {
+   "id": "cost_pattern",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "self._cost(1000 * count_i, item.span)",
+   "replace": "self._cost(100 * count_i, item.span)",
+   "area": "lowering"
+  },
+  {
+   "id": "cost_boolean",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "'require_field': 10, 'boolean': 1000}",
+   "replace": "'require_field': 10, 'boolean': 100}",
+   "area": "lowering"
+  },
+  {
+   "id": "cost_shell",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "self._cost(2000 + 200 * self._selected_count(refs), item.span)",
+   "replace": "self._cost(200 + 200 * self._selected_count(refs), item.span)",
+   "area": "lowering"
+  },
+  {
+   "id": "cost_selected_edges",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "                count += n\n",
+   "replace": "                count += 1\n",
+   "area": "lowering"
+  },
+  {
+   "id": "cost_circle",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "self._cost(10 + 2 ** 3, item.span)",
+   "replace": "self._cost(10, item.span)",
+   "area": "lowering"
+  },
+  {
+   "id": "cost_require_field",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "WORK_UNITS = {'let': 1, 'name': 1, 'require_field': 10,",
+   "replace": "WORK_UNITS = {'let': 1, 'name': 1, 'require_field': 1,",
+   "area": "lowering"
+  },
+  {
+   "id": "extrude_distance",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "args = {'profile': _ref(name), 'distance': self._q('length', distance)}",
+   "replace": "args = {'profile': _ref(name), 'distance': self._q('length', distance * 2)}",
+   "area": "lowering"
+  },
+  {
+   "id": "arc_order",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "coords = [s.start, s.via, s.end] if s.kind == 'arc' else [s.start, s.end]",
+   "replace": "coords = [s.start, s.end, s.via] if s.kind == 'arc' else [s.start, s.end]",
+   "area": "lowering"
+  },
+  {
+   "id": "close_always",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "        if closed and pts[-1] != pts[0]:",
+   "replace": "        if closed:",
+   "area": "lowering"
+  },
+  {
+   "id": "close_reversed",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "segments.append(Segment('line', pts[-1], pts[0], None, len(entries) - 1))",
+   "replace": "segments.append(Segment('line', pts[0], pts[-1], None, len(entries) - 1))",
+   "area": "lowering"
+  },
+  {
+   "id": "inputs_dedup",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "'inputs': list(dict.fromkeys(inputs))",
+   "replace": "'inputs': list(inputs)",
+   "area": "lowering"
+  },
+  {
+   "id": "produces_swapped",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "produces = 'sketch_open' if sketch.form == 'open' else 'sketch_closed'",
+   "replace": "produces = 'sketch_closed' if sketch.form == 'open' else 'sketch_open'",
+   "area": "lowering"
+  },
+  {
+   "id": "revolve_full",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "selectors=selectors_for('revolve', sketch, angle_full=angle == 360)",
+   "replace": "selectors=selectors_for('revolve', sketch, angle_full=True)",
+   "area": "lowering"
+  },
+  {
+   "id": "circle_side_edges",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "        if sketch.form != 'circle':\n            out['side_edges'] = 'edges'",
+   "replace": "        if True:\n            out['side_edges'] = 'edges'",
+   "area": "lowering"
+  },
+  {
+   "id": "frame_xz_normal",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "'XZ': ((1, 0, 0), (0, 0, 1), (0, -1, 0)),",
+   "replace": "'XZ': ((1, 0, 0), (0, 0, 1), (0, 1, 0)),",
+   "area": "lowering"
+  },
+  {
+   "id": "axis_y",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "AXIS_VECTORS = {'X': (1, 0, 0), 'Y': (0, 1, 0), 'Z': (0, 0, 1)}",
+   "replace": "AXIS_VECTORS = {'X': (1, 0, 0), 'Y': (0, 0, 1), 'Z': (0, 0, 1)}",
+   "area": "lowering"
+  },
+  {
+   "id": "revolve_perp",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "perp = 1 if axis_vec == u_axis else 0",
+   "replace": "perp = 0 if axis_vec == u_axis else 1",
+   "area": "lowering"
+  },
+  {
+   "id": "sweep_tangent",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "tangent2 = (-radial[1], radial[0])",
+   "replace": "tangent2 = (radial[0], radial[1])",
+   "area": "lowering"
+  },
+  {
+   "id": "loft_offsets",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "not s.offset > sketches[k - 1].offset",
+   "replace": "not s.offset >= sketches[k - 1].offset",
+   "area": "lowering"
+  },
+  {
+   "id": "loft_counts",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "            if s.segment_count != first.segment_count:",
+   "replace": "            if False:",
+   "area": "lowering"
+  },
+  {
+   "id": "constraint_du",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "            elif tag == 'du':\n                out.append(Equation(((u, one), (pu, -one)), q, idx))",
+   "replace": "            elif tag == 'du':\n                out.append(Equation(((u, one), (pu, one)), q, idx))",
+   "area": "lowering"
+  },
+  {
+   "id": "constraint_horizontal",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "out.append(Equation(((v, one), (pv, -one)), Fraction(0), idx))",
+   "replace": "out.append(Equation(((v, one), (pu, -one)), Fraction(0), idx))",
+   "area": "lowering"
+  },
+  {
+   "id": "arc_via_absolute",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "v = None if via is None else (a[0] + via[0], a[1] + via[1])",
+   "replace": "v = None if via is None else (via[0], via[1])",
+   "area": "lowering"
+  },
+  {
+   "id": "no_crossing_check",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "                if segments_intersect(a.start, a.end, b.start, b.end):",
+   "replace": "                if False:",
+   "area": "lowering"
+  },
+  {
+   "id": "fold_back_sign",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "if da[0] * db[0] + da[1] * db[1] > 0:",
+   "replace": "if da[0] * db[0] + da[1] * db[1] < 0:",
+   "area": "lowering"
+  },
+  {
+   "id": "closed_two_lines",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "if len(segments) < (2 if has_arc else 3):",
+   "replace": "if len(segments) < (2 if has_arc else 2):",
+   "area": "lowering"
+  },
+  {
+   "id": "collinear_arc",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "if s.kind == 'arc' and (cross(s.start, s.via, s.end) == 0):",
+   "replace": "if False:",
+   "area": "lowering"
+  },
+  {
+   "id": "open_returns",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "        if not closed and pts[-1] == pts[0]:",
+   "replace": "        if False:",
+   "area": "lowering"
+  },
+  {
+   "id": "offset_sign_ir",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "'offset': self._q('length', offset),",
+   "replace": "'offset': self._q('length', -offset),",
+   "area": "lowering"
+  },
+  {
+   "id": "alias_target",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "self.names.append({'id': item.name, 'target': step if selector is None else f'{step}.{selector}',",
+   "replace": "self.names.append({'id': item.name, 'target': step,",
+   "area": "lowering"
+  },
+  {
+   "id": "alias_depth",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "            depth = sym.depth + 1",
+   "replace": "            depth = sym.depth",
+   "area": "lowering"
+  },
+  {
+   "id": "design_name_case",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "re.fullmatch('[a-z][a-z0-9_]{0,63}', name)",
+   "replace": "re.fullmatch('[a-z][a-zA-Z0-9_]{0,63}', name)",
+   "area": "lowering"
+  },
+  {
+   "id": "predicate_mass_comparison",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "p = {**base, 'kind': 'mass_le', 'subjects': [], 'limit': value, 'comparison': 'le',",
+   "replace": "p = {**base, 'kind': 'mass_le', 'subjects': [], 'limit': value, 'comparison': 'ge',",
+   "area": "lowering"
+  },
+  {
+   "id": "predicate_min_wall_measured",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "            p = {**base, 'kind': 'min_wall_ge', 'subjects': [], 'limit': value, 'comparison': 'ge',\n                 'evaluation': 'registered_analysis'}",
+   "replace": "            p = {**base, 'kind': 'min_wall_ge', 'subjects': [], 'limit': value, 'comparison': 'ge',\n                 'evaluation': 'measured'}",
+   "area": "lowering"
+  },
+  {
+   "id": "density_input_dropped",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "                    p['inputs'] = {'density': density}",
+   "replace": "                    p['inputs'] = {}",
+   "area": "lowering"
+  },
+  {
+   "id": "let_reads_dropped",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "                self.let_reads[name] = _literal_ir(lit)",
+   "replace": "                pass",
+   "area": "lowering"
+  },
+  {
+   "id": "predicate_reads_dropped",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "self._predicate(f, value, sorted(reads))",
+   "replace": "self._predicate(f, value, [])",
+   "area": "lowering"
+  },
+  {
+   "id": "envelope_reversed",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "return [self._q('length', self._req_positive(v, 'length', name)) for v in value.items]",
+   "replace": "return [self._q('length', self._req_positive(v, 'length', name)) for v in reversed(value.items)]",
+   "area": "lowering"
+  },
+  {
+   "id": "clearance_subjects_swapped",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "            p = {**base, 'kind': 'clearance_ge', 'subjects': value['subjects'],",
+   "replace": "            p = {**base, 'kind': 'clearance_ge', 'subjects': value['subjects'][::-1],",
+   "area": "lowering"
+  },
+  {
+   "id": "temperature_limit_swapped",
+   "file": "backend/engineering/language/lower_construct.py",
+   "find": "        return [self._q('temperature', lo), self._q('temperature', hi)]",
+   "replace": "        return [self._q('temperature', hi), self._q('temperature', lo)]",
+   "area": "lowering"
+  },
+  {
+   "id": "solver_skip_redundant",
+   "file": "backend/engineering/language/sketch_solver.py",
+   "find": "            return None, SolveIssue('redundant' if b == 0 else 'conflicting', eq.origin)",
+   "replace": "            continue",
+   "area": "lowering"
+  },
+  {
+   "id": "solver_rhs_sign",
+   "file": "backend/engineering/language/sketch_solver.py",
+   "find": "                b = b - factor * rhs[var]",
+   "replace": "                b = b + factor * rhs[var]",
+   "area": "lowering"
+  },
+  {
+   "id": "solver_pivot_max",
+   "file": "backend/engineering/language/sketch_solver.py",
+   "find": "        pivot = min(row)",
+   "replace": "        pivot = max(row)",
+   "area": "lowering"
+  },
+  {
+   "id": "touching_ignored",
+   "file": "backend/engineering/language/sketch_solver.py",
+   "find": "    return ((d1 == 0 and _on_segment(a1, b1, b2))",
+   "replace": "    return ((False)",
+   "area": "lowering"
+  },
+  {
+   "id": "on_segment_strict",
+   "file": "backend/engineering/language/sketch_solver.py",
+   "find": "    return (min(a[0], b[0]) <= p[0] <= max(a[0], b[0]) and",
+   "replace": "    return (min(a[0], b[0]) < p[0] < max(a[0], b[0]) and",
+   "area": "lowering"
+  },
+  {
+   "id": "cross_sign",
+   "file": "backend/engineering/language/sketch_solver.py",
+   "find": "    return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])",
+   "replace": "    return (a[0] - o[0]) * (b[1] - o[1]) + (a[1] - o[1]) * (b[0] - o[0])",
+   "area": "lowering"
+  },
+  {
+   "id": "arc_center_y",
+   "file": "backend/engineering/language/sketch_solver.py",
+   "find": "    uy = (p2 * (r[0] - q[0]) + q2 * (p[0] - r[0]) + r2 * (q[0] - p[0])) / d",
+   "replace": "    uy = -(p2 * (r[0] - q[0]) + q2 * (p[0] - r[0]) + r2 * (q[0] - p[0])) / d",
+   "area": "lowering"
+  }
+ ]
+}

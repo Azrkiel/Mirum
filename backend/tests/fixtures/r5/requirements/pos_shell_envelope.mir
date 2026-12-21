@@ -1,0 +1,28 @@
+language mirum "0.2";
+design shell_envelope {
+  require {
+    envelope = [40 mm, 20 mm, 10 mm];
+    mass_max = 0.02 kg;
+    density = 2700 kg_per_m3;
+  }
+  sketch block_s {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 0 mm, 0 mm],
+      ["line", "du", 40 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 0 mm],
+      ["close"]
+    ];
+  }
+  extrude block {
+    profile = block_s;
+    distance = 10 mm;
+  }
+  shell body {
+    target = block;
+    remove = block.end_cap;
+    thickness = 2 mm;
+  }
+}

@@ -1,0 +1,27 @@
+language mirum "0.2";
+design fillet_mass {
+  require {
+    mass_max = 0.0625 kg;
+    density = 7850 kg_per_m3;
+  }
+  sketch block_s {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 0 mm, 0 mm],
+      ["line", "du", 40 mm, "horizontal"],
+      ["line", "vertical", "dv", 20 mm],
+      ["line", "horizontal", "u", 0 mm],
+      ["close"]
+    ];
+  }
+  extrude block {
+    profile = block_s;
+    distance = 10 mm;
+  }
+  fillet body {
+    target = block;
+    edges = block.side_edges;
+    radius = 2 mm;
+  }
+}
