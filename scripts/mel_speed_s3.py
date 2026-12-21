@@ -37,6 +37,11 @@ R5 = ROOT / 'backend/tests/fixtures/r5/requirements'
 CORPUS = s2.CORPUS
 # SHA-256 of backend/tests/fixtures/mel_speed/s3/edits.json, recorded before the first scored run.
 FROZEN_EDITS_SHA256 = 'ff091fb8a2651058ceb9c317f5ee8cacaeeeda60c1b02754c0213dc6f5636e12'
+# Second edit set (Kevin's exception of 2026-12-21, after the first gate run): the first set is kept and scored as
+# it was; edits-v2.json differs from it only in the 5 *-b2-offset rows, whose first version lifted the boss off the
+# plate so the design no longer built. Every edited design of the second set is built once cold before freezing.
+FROZEN_EDITS_V2_SHA256 = 'c623dc3b593aaa7faa1535ba49fd501b2764eaa3689c3c3da4dd0fff808db0bb'
+V2_FIXES = {'offset = 6 mm;': 'offset = 4 mm;'}  # b2-offset: sink the boss 1 mm into the plate instead of lifting it
 DESIGN_CAPS = ['design.pattern_instances', 'design.steps', 'design.work_units']
 VERSION_OVERRIDE = 'mel-speed-s3-mutation-measure-version'
 
@@ -207,10 +212,53 @@ def freeze(_args) -> int:
     return 0
 
 
-def _frozen() -> dict:
-    data = (FROZEN / 'edits.json').read_bytes()
-    if _sha(data) != FROZEN_EDITS_SHA256:
-        raise SystemExit(f'frozen edit set {_sha(data)} != {FROZEN_EDITS_SHA256}; refusing to run')
+def freeze_v2(_args) -> int:
+    """The second edit set: the first one with only the b2-offset rows corrected, each edited design built once
+    cold (it must build) before the file is written. Nothing else is copied differently."""
+    from engineering.language.semantic import compile_construction
+    from engineering.program.adapters.occt import OcctConstructAdapter
+    out = FROZEN / 'edits-v2.json'
+    if out.exists():
+        print('already frozen; never regenerate a frozen edit set')
+        return 2
+    os.environ['MIRUM_STEP_REPRODUCIBLE'] = '1'
+    payload = _frozen('v1')
+    rows, changed = [], []
+    for row in payload['edits']:
+        row = dict(row)
+        if row['id'].endswith('-b2-offset'):
+            row['new'] = V2_FIXES[row['new']]
+            text = _base_path(row['base']).read_text(encoding='utf-8')
+            edited = _apply(text, row['block'], row['old'], row['new'])
+            row['edited_sha256'] = _sha(edited.encode('utf-8'))
+            changed.append(row['id'])
+        rows.append(row)
+    built = []
+    for row in rows:  # every edited design of the set must build cold
+        if row['set'] != 's3':
+            continue
+        text = _apply(_base_path(row['base']).read_text(encoding='utf-8'), row['block'], row['old'], row['new'])
+        b = OcctConstructAdapter(timeout_s=120).build_sync(compile_construction(text.encode('utf-8')).ir,
+                                                         Path(tempfile.mkdtemp(prefix='mel-s3-v2-')))
+        if not b.ok:
+            raise ValueError(f'{row["id"]}: does not build ({b.diagnostics[0].code})')
+        built.append(row['id'])
+    payload = dict(payload, edits=rows, frozen='2026-12-21 (second set)', previous_set_sha256=FROZEN_EDITS_SHA256,
+                   changed_rows=changed, built_cold_before_freezing=len(built),
+                   exception=('approved by Kevin on 2026-12-21 after the first gate run: the 5 b2-offset rows of the '
+                              'first set lifted the boss off the plate, so their designs did not build; only those '
+                              'rows change (offset 6 mm -> 4 mm); the first set and its result are kept'))
+    out.write_text(json.dumps(payload, indent=1, sort_keys=True) + '\n', encoding='utf-8')
+    print(out, _sha(out.read_bytes()), len(rows), changed)
+    return 0
+
+
+def _frozen(edit_set: str = 'v1') -> dict:
+    name, pinned = ('edits.json', FROZEN_EDITS_SHA256) if edit_set == 'v1' else \
+        ('edits-v2.json', FROZEN_EDITS_V2_SHA256)
+    data = (FROZEN / name).read_bytes()
+    if _sha(data) != pinned:
+        raise SystemExit(f'frozen edit set {name} {_sha(data)} != {pinned}; refusing to run')
     payload = json.loads(data)
     s2._frozen()  # S2's edit set, corpus manifest and design20 unchanged
     for row in payload['edits']:
@@ -457,12 +505,15 @@ def delivered_untouched() -> dict:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=('freeze', 'edits', 'corpus', 'fresh', 'all'))
+    parser.add_argument('command', choices=('freeze', 'freeze-v2', 'edits', 'corpus', 'fresh', 'all'))
     parser.add_argument('--out')
+    parser.add_argument('--edit-set', choices=('v1', 'v2'), default='v1')
     args = parser.parse_args(argv)
     if args.command == 'freeze':
         return freeze(args)
-    payload = _frozen()
+    if args.command == 'freeze-v2':
+        return freeze_v2(args)
+    payload = _frozen(args.edit_set)
     bench = _Bench()
     try:
         parts = ('edits', 'corpus', 'fresh') if args.command == 'all' else (args.command,)
@@ -472,7 +523,8 @@ def main(argv=None) -> int:
         bench.close()
     result['delivered_untouched'] = delivered_untouched()
     result['environment'] = environment()
-    result['frozen_edits_sha256'] = FROZEN_EDITS_SHA256
+    result['edit_set'] = args.edit_set
+    result['frozen_edits_sha256'] = FROZEN_EDITS_SHA256 if args.edit_set == 'v1' else FROZEN_EDITS_V2_SHA256
     text = json.dumps(result, indent=1, sort_keys=True) + '\n'
     if args.out:
         Path(args.out).write_text(text, encoding='utf-8')
