@@ -51,13 +51,63 @@ def expression(ob: dict) -> str:
     return f"{ob['id']} = {ob['value']!r} {ob['unit']}: {text}"
 
 
+VERDICT_CACHE_VERSION = 'mirum_verdict_cache_v0_1'
+DELIVERED_KINDS = ('mass_le', 'envelope_le')  # measured on the delivered output: never from a cache (S3.4)
+
+
+def content_hashes(ir: dict) -> dict:
+    """Step id -> content hash: operation, version, arguments with each reference replaced by the referenced
+    step's hash and selector, and what it produces (names, spans and provenance left out)."""
+    hashes: dict = {}
+
+    def swap(v):
+        if isinstance(v, dict):
+            if v.get('kind') == 'ref':
+                name, _, sel = v['target'].partition('.')
+                return {'kind': 'ref', 'step': hashes[name], 'selector': sel or None}
+            return {k: swap(x) for k, x in v.items()}
+        if isinstance(v, list):
+            return [swap(x) for x in v]
+        return v
+    for st in ir['construction']['steps']:
+        hashes[st['id']] = sha256(canonical({'operation': st['operation'], 'operation_version':
+                                             st['operation_version'], 'args': swap(st['args']),
+                                             'produces': st['produces']}))
+    return hashes
+
+
+def obligation_key(ob: dict, hashes: dict) -> str:
+    head, _, rest = ob['id'].partition('.')
+    step = hashes.get(head) if head not in ('require', 'design') else None
+    return sha256(canonical({'field': rest if step is not None else ob['id'], 'value': ob['value'],
+                             'unit': ob['unit'], 'rule': ob['rule'], 'step': step}))
+
+
+VERDICT_KEY_FIELDS = ('id', 'kind', 'limit', 'inputs', 'comparison', 'evaluation')  # names and spans stay out
+
+
+def verdict_key(predicate: dict, geometry: list, version: str) -> str:
+    return sha256(canonical({'version': VERDICT_CACHE_VERSION,
+                             'predicate': {k: predicate.get(k) for k in VERDICT_KEY_FIELDS},
+                             'geometry': geometry, 'measure': version}))
+
+
 def verdicts(predicates: list[dict], measurement: dict | None) -> list[dict]:
-    """Each predicate's state from the measurement record: passed, failed or not_evaluated."""
+    """Each predicate's state from the measurement record: passed, failed or not_evaluated, with the source
+    the worker reports (fresh, or a verdict cache key that this function recomputes)."""
     out = []
     worker = {p['id']: p for p in (measurement or {}).get('predicates', [])}
     for p in predicates:
         row = {'id': p['id'], 'kind': p['kind']}
         built = measurement is not None and measurement.get('ok') is True
+        found = worker.get(p['id'], {}) if built else {}
+        row['source'] = found.get('source', 'fresh')
+        if 'key' in found or row['source'] != 'fresh':
+            geometry, version = found.get('geometry_sha256'), found.get('measure_version')
+            mine = verdict_key(p, geometry, version) if isinstance(geometry, list) and isinstance(version, str) \
+                else None
+            row['key'] = mine
+            row['key_ok'] = mine is not None and found.get('key') == mine and row['source'] in ('fresh', 'cache:' + mine)
         if p['evaluation'] != 'measured' or not built:
             row['state'] = 'not_evaluated'
         elif p['kind'] == 'mass_le':
@@ -88,6 +138,9 @@ def level(obligations: list[dict], states: list[dict], measurement: dict | None)
     built = measurement is not None and measurement.get('ok') is True
     if not built:
         return {'reported': None, 'blocked_by': 'build', 'gates': False}
+    if measurement.get('measurement_source', 'fresh') != 'fresh' or any(
+            s['kind'] in DELIVERED_KINDS and s.get('source', 'fresh') != 'fresh' for s in states):
+        return {'reported': None, 'blocked_by': 'cached_delivered_evidence', 'gates': False}
     m, r = measurement.get('measured', {}), measurement.get('reread', {})
     if not (m.get('valid') is True and m.get('solids') == 1 and r.get('ok') is True and r.get('valid') is True
             and r.get('solids') == 1):

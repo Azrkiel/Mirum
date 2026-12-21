@@ -213,7 +213,9 @@ def resolve(shape, refs: list[str], signatures: dict, step: str, want: str):
 
 # ---------------------------------------------------------------- steps
 
-def build(ir: dict, times: list | None = None, cache: 'StepCache | None' = None):
+def build(ir: dict, times: list | None = None, cache: 'StepCache | None' = None, geometry: dict | None = None):
+    """``geometry`` (MEL speed S3): step ids whose shapes a cached verdict measures; each gets the SHA-256 of its
+    B-rep text taken right after the step is built or reused, before a later step can change it in place."""
     global O
     O = _occ()
     steps = ir['construction']['steps']
@@ -227,6 +229,8 @@ def build(ir: dict, times: list | None = None, cache: 'StepCache | None' = None)
                 sketches[sid] = G.sketch_from_args(a)
                 continue
             if cache is not None and cache.reuse(sid, shapes, signatures):
+                if geometry is not None and sid in geometry:
+                    geometry[sid] = geometry_sha256(shapes[sid])
                 continue
             t0 = time.perf_counter_ns()
             shapes[sid] = _step(op, sid, a, shapes, sketches, signatures)
@@ -243,6 +247,8 @@ def build(ir: dict, times: list | None = None, cache: 'StepCache | None' = None)
             if not O['BRepCheck_Analyzer'](shapes[sid]).IsValid():
                 raise StepFailure('MEL-X004', sid, 'the step produced an invalid solid')
             _postcheck(op, sid, a, shapes)
+        if geometry is not None and sid in geometry:
+            geometry[sid] = geometry_sha256(shapes[sid])
         if cache is not None:
             cache.store(sid, shapes[sid], signatures.get(sid))
     return shapes, sketches
@@ -286,7 +292,8 @@ def _fingerprint(shape, signatures, meta: dict) -> str:
     from OCP.TopTools import TopTools_FormatVersion
     stream = io.BytesIO()
     # No triangles and no normals: geometry and topology only. Written to memory, never read back as a shape.
-    BRepTools.Write_s(shape, stream, False, False, TopTools_FormatVersion.TopTools_FormatVersion_VERSION_3)
+    # Hashed through one copy, so a freshly built shape and a reused copy of it give the same text.
+    BRepTools.Write_s(_copy(shape), stream, False, False, TopTools_FormatVersion.TopTools_FormatVersion_VERSION_3)
     data = stream.getvalue()
     extra = json.dumps({'signatures': signatures, 'meta': meta}, sort_keys=True, default=list).encode('utf-8')
     return hashlib.sha256(data + b'\0' + extra).hexdigest()
@@ -358,16 +365,103 @@ class StepCache:
                 'entries': len(_CACHE)}
 
 
+# ---------------------------------------------------------------- verdict cache (MEL speed S3)
+# A requirement verdict may be carried only when what it measured is unchanged. Its key is the SHA-256 of the
+# measured geometry (the B-rep text, without mesh, of each shape the predicate measures), the canonical predicate
+# without its span, and the measure worker's version. Only clearance_ge verdicts are cached: mass_le and
+# envelope_le are measured on the delivered output, and that measurement is always fresh (S3.4). Entries live in
+# this process only, beside the step cache; each one carries its own hash, checked on every read.
+
+VERDICT_CACHE_VERSION = 'mirum_verdict_cache_v0_1'
+VERDICT_MAX_ENTRIES = 1024
+_VERDICTS: dict = {}  # key -> entry; insertion order is least recently used first
+_MEASURE_VERSION: list = []
+
+
+def measure_version() -> str:
+    """This worker's measure version: its own source file, the OCP wheel and the verdict cache version."""
+    if not _MEASURE_VERSION:
+        payload = {'worker': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+                   'ocp': environment()['ocp_wheel_sha256'], 'cache': VERDICT_CACHE_VERSION}
+        _MEASURE_VERSION.append(hashlib.sha256(_canonical(payload)).hexdigest())
+    return _MEASURE_VERSION[0]
+
+
+def _canonical(value) -> bytes:
+    return json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=True, allow_nan=False).encode('ascii')
+
+
+def geometry_sha256(shape) -> str:
+    import io
+    from OCP.BRepTools import BRepTools
+    from OCP.TopTools import TopTools_FormatVersion
+    stream = io.BytesIO()
+    # Hashed through one copy, so a freshly built shape and a reused copy of it give the same text.
+    BRepTools.Write_s(_copy(shape), stream, False, False, TopTools_FormatVersion.TopTools_FormatVersion_VERSION_3)
+    return hashlib.sha256(stream.getvalue()).hexdigest()
+
+
+VERDICT_KEY_FIELDS = ('id', 'kind', 'limit', 'inputs', 'comparison', 'evaluation')
+
+
+def verdict_key(predicate: dict, geometry: list, version: str) -> str:
+    # S3.1: the predicate's own content only. Subjects are named by their geometry, so a rename carries the
+    # verdict; span is a position and reads names the lets the limit came from, so neither is content.
+    canonical = {k: predicate.get(k) for k in VERDICT_KEY_FIELDS}
+    return hashlib.sha256(_canonical({'version': VERDICT_CACHE_VERSION, 'predicate': canonical,
+                                      'geometry': geometry, 'measure': version})).hexdigest()
+
+
+def _entry_check(key: str, value, state: str) -> str:
+    return hashlib.sha256(_canonical({'key': key, 'value': value, 'state': state})).hexdigest()
+
+
+class VerdictCache:
+    """One build's view of the verdict cache: which verdicts were carried, measured or rejected."""
+
+    def __init__(self, version: str):
+        self.version = version
+        self.carried: list = []
+        self.measured: list = []
+        self.rejected: list = []
+
+    def get(self, key: str):
+        entry = _VERDICTS.get(key)
+        if entry is None:
+            return None
+        if entry.get('check') != _entry_check(key, entry.get('value'), entry.get('state')):
+            del _VERDICTS[key]
+            self.rejected.append(key)
+            return None
+        _VERDICTS[key] = _VERDICTS.pop(key)
+        return entry
+
+    def put(self, key: str, value, state: str) -> None:
+        _VERDICTS[key] = {'value': value, 'state': state, 'check': _entry_check(key, value, state)}
+        while len(_VERDICTS) > VERDICT_MAX_ENTRIES:
+            del _VERDICTS[next(iter(_VERDICTS))]
+
+    def report(self) -> dict:
+        return {'carried': self.carried, 'measured': self.measured, 'rejected': self.rejected,
+                'entries': len(_VERDICTS), 'measure_version': self.version}
+
+
 def _tamper(request: dict) -> dict:
     """Test hook (only when MIRUM_CONSTRUCT_CACHE_TEST_HOOKS=1 in this worker's environment): damage one
     cached entry so a test can show that it is detected and rebuilt, never used."""
     import os
     if os.environ.get('MIRUM_CONSTRUCT_CACHE_TEST_HOOKS') != '1':
         return {'ok': False, 'error': {'code': 'hooks_off'}}
+    how = request.get('how')
+    if how == 'verdict':  # a cached verdict whose state was flipped without its hash
+        target = _VERDICTS.get(request.get('key'))
+        if target is None:
+            return {'ok': False, 'error': {'code': 'no_entry'}}
+        target['state'] = 'failed' if target['state'] == 'passed' else 'passed'
+        return {'ok': True}
     entry = _CACHE.get(request.get('step_hash'))
     if entry is None:
         return {'ok': False, 'error': {'code': 'no_entry'}}
-    how = request.get('how')
     if how == 'shape':  # a different solid under the same key
         entry['shape'] = O['BRepPrimAPI'].BRepPrimAPI_MakeBox(1.0, 2.0, 3.0).Shape()
     elif how == 'signatures':
@@ -571,12 +665,31 @@ def reread(path: Path) -> dict:
     return out
 
 
-def predicates(ir: dict, shapes: dict, measured: dict) -> list[dict]:
+def predicates(ir: dict, shapes: dict, measured: dict, verdicts: 'VerdictCache | None' = None,
+               geometry: dict | None = None) -> list[dict]:
     out = []
     for p in ir['check_plan']['predicates']:
         result = {'id': p['id'], 'kind': p['kind']}
+        if verdicts is not None:
+            result['source'] = 'fresh'
         if p['evaluation'] != 'measured':
             result['state'] = 'not_evaluated'
+        elif p['kind'] == 'clearance_ge' and verdicts is not None:
+            hashes = [(geometry or {}).get(s) or geometry_sha256(shapes[s]) for s in p['subjects']]
+            key = verdict_key(p, hashes, verdicts.version)
+            result.update(geometry_sha256=hashes, key=key, measure_version=verdicts.version)
+            entry = verdicts.get(key)
+            if entry is not None:
+                result.update(value=entry['value'], limit=p['limit']['value'], state=entry['state'],
+                              source='cache:' + key)
+                verdicts.carried.append(p['id'])
+            else:
+                a, b = (shapes[s] for s in p['subjects'])
+                d = _dist(a, b)
+                state = 'passed' if d >= p['limit']['value'] else 'failed'
+                result.update(value=d, limit=p['limit']['value'], state=state)
+                verdicts.put(key, d, state)
+                verdicts.measured.append(p['id'])
         elif p['kind'] == 'mass_le':
             density = p['inputs']['density']['value']
             mass = measured['volume'] * density
@@ -611,7 +724,11 @@ def run_request(request: dict) -> dict:
         cache = None
         if isinstance(request.get('step_hashes'), dict) and isinstance(request.get('env_key'), str):
             cache = StepCache(request['step_hashes'], request['env_key'])
-        shapes, _ = build(ir, step_times, cache)
+        geometry = None
+        if request.get('verdict_cache') is True:
+            geometry = {s: None for p in ir['check_plan']['predicates']
+                        if p['kind'] == 'clearance_ge' and p['evaluation'] == 'measured' for s in p['subjects']}
+        shapes, _ = build(ir, step_times, cache, geometry)
         timing.append(['build', time.perf_counter_ns() - t0])
         timing.extend(step_times)
         output = shapes[ir['output']]
@@ -627,13 +744,23 @@ def run_request(request: dict) -> dict:
         reread_result = reread(step_path)
         timing.append(['reread', time.perf_counter_ns() - t0])
         t0 = time.perf_counter_ns()
-        verdicts = predicates(ir, shapes, measured)
+        vcache = None
+        if request.get('verdict_cache') is True:
+            version = measure_version()
+            override = request.get('measure_version_override')
+            if isinstance(override, str) and os.environ.get('MIRUM_CONSTRUCT_CACHE_TEST_HOOKS') == '1':
+                version = override  # test hook: the measure worker's version changed
+            vcache = VerdictCache(version)
+        verdicts = predicates(ir, shapes, measured, vcache, geometry)
         timing.append(['predicates', time.perf_counter_ns() - t0])
         result = {'ok': True, 'measured': measured, 'reread': reread_result,
                   'step_sha256': hashlib.sha256(data).hexdigest(), 'step_bytes': len(data),
                   'predicates': verdicts}
         if cache is not None:
             result['cache'] = cache.report()
+        if vcache is not None:
+            result['verdict_cache'] = vcache.report()
+            result['measurement_source'] = 'fresh'  # the delivered output is always measured (S3.4)
     except StepFailure as exc:
         result = {'ok': False, 'error': {'code': exc.code, 'step': exc.step, 'message': exc.message}}
     sys.stdout.flush()
@@ -679,6 +806,7 @@ def serve() -> int:
                 result = {'ok': True, 'environment': environment()}
             elif control == 'cache_clear':
                 _CACHE.clear()
+                _VERDICTS.clear()
                 result = {'ok': True}
             elif control == 'cache_tamper':
                 result = _tamper(request)

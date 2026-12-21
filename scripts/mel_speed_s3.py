@@ -240,8 +240,11 @@ def _verdicts(build) -> dict:
 
 
 def _same_as_cold(a, b) -> bool:
-    return (a.ok and b.ok and a.step_sha256 == b.step_sha256 and a.measured == b.measured
-            and a.reread == b.reread and _verdicts(a) == _verdicts(b))
+    if not a.ok or not b.ok:  # a refused build agrees with a cold build only by refusing with the same diagnostics
+        return not a.ok and not b.ok and [(d.code, d.step) for d in a.diagnostics] == \
+            [(d.code, d.step) for d in b.diagnostics]
+    return (a.step_sha256 == b.step_sha256 and a.measured == b.measured and a.reread == b.reread
+            and _verdicts(a) == _verdicts(b))
 
 
 def _holds(cert) -> dict:
@@ -332,9 +335,12 @@ def _score(bench: _Bench, row: dict) -> dict:
     out['touched_exactly'] = out['obligations_as_expected'] and out['predicates_as_expected']
     out['cached_equals_cold'] = _same_as_cold(build, cold) and _holds(cert) == _holds(cold_cert) and \
         cert['level']['reported'] == cold_cert['level']['reported']
+    # every predicate the frozen row expects to be rechecked comes from a fresh measurement, never the cache
+    sources = {p['id']: p['source'] for p in cert['predicates']}
     out['fresh_on_mutation'] = row['mutation'] is None or (
-        (row['mutation'] == 'companion' or (clearance == 'measured' and CL in out['predicates_rechecked']))
-        and all(p['source'] == 'fresh' for p in cert['predicates'] if p['kind'] in ('mass_le', 'envelope_le')))
+        build.ok and all(sources.get(pid) == 'fresh' and pid in out['predicates_rechecked']
+                         for pid in row['expected_predicates']))
+    out['build_refused'] = None if build.ok else [d.code for d in build.diagnostics]
     out['named'] = _named(cert, result)
     out['full_recheck_same'] = full['agree'] and full['level']['reported'] == result['level']['reported']
     out['level'] = result['level']['reported']
@@ -357,6 +363,7 @@ def edits(bench: _Bench, payload: dict) -> dict:
         'obligations_rechecked_total': sum(len(r['obligations_rechecked']) for r in rows),
         'clearance_carried': sum(r['clearance'] == 'carried' for r in rows),
         'clearance_measured': sum(r['clearance'] == 'measured' for r in rows),
+        'builds_refused': sorted(r['id'] for r in rows if r['build_refused']),
     }
     n = len(rows)
     summary['item1_passed'] = summary['touched_exactly'] == n and summary['clearance_as_expected'] == n
