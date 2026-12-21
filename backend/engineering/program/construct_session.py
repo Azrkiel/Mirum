@@ -48,21 +48,24 @@ def _verdict_default() -> bool:
 
 @dataclass
 class ConstructSession:
-    """``warm_worker`` (MEL speed S1): keep one OCCT worker process alive for this session's builds. Off by
-    default; the default follows the ``MIRUM_OCCT_WARM_WORKER`` setting (``1`` turns it on). A warm build
-    returns the same STEP bytes, measurements and verdicts as a cold one. ``close()`` stops the worker.
-    ``step_cache`` (MEL speed S2, ``MIRUM_OCCT_STEP_CACHE``, off by default) also reuses unchanged steps."""
+    """``warm_worker`` (MEL speed S1): keep one OCCT worker process alive for this session's builds. On by
+    default on POSIX; the default follows the ``MIRUM_OCCT_WARM_WORKER`` setting (any value but ``1`` turns it
+    off). A warm build returns the same STEP bytes, measurements and verdicts as a cold one. ``close()`` stops
+    the worker. ``step_cache`` (MEL speed S2, ``MIRUM_OCCT_STEP_CACHE``) also reuses unchanged steps and
+    ``verdict_cache`` (S3, ``MIRUM_OCCT_VERDICT_CACHE``) carries clearance verdicts; both follow the same rule.
+    When the process already holds ``MIRUM_OCCT_WARM_WORKER_MAX`` warm workers, the session builds with a
+    one-shot process (same bytes, no cache) and tries again for a worker at its next build."""
 
     backend: str = 'occt'
     build: bool = True
     workdir: Path | None = None
     revisions: list = field(default_factory=list)
     warm_worker: bool = field(default_factory=_warm_default)
-    # MEL speed S2: reuse unchanged steps from the warm worker's in-process cache. Off by default (follows
-    # MIRUM_OCCT_STEP_CACHE); it has an effect only with the warm worker on.
+    # MEL speed S2: reuse unchanged steps from the warm worker's in-process cache. On by default on POSIX
+    # (follows MIRUM_OCCT_STEP_CACHE); it has an effect only with the warm worker on.
     step_cache: bool = field(default_factory=_cache_default)
-    # MEL speed S3: carry clearance verdicts from the same worker. Off by default (follows MIRUM_OCCT_VERDICT_CACHE);
-    # it has an effect only with the warm worker on.
+    # MEL speed S3: carry clearance verdicts from the same worker. On by default on POSIX (follows
+    # MIRUM_OCCT_VERDICT_CACHE); it has an effect only with the warm worker on.
     verdict_cache: bool = field(default_factory=_verdict_default)
     _worker: object = field(default=None, repr=False)
     last_timing: tuple = field(default=(), repr=False)  # the last build's timing record, never compared
@@ -74,11 +77,14 @@ class ConstructSession:
             self._worker = None
 
     def _adapter(self):
-        from .adapters.occt import OcctConstructAdapter, WarmConstructWorker
+        from .adapters.occt import OcctConstructAdapter, WarmConstructWorker, WarmWorkerLimitReached
         if not self.warm_worker:
             return OcctConstructAdapter()
         if self._worker is None:
-            self._worker = WarmConstructWorker(cwd=str(self.workdir) if self.workdir else None)
+            try:
+                self._worker = WarmConstructWorker(cwd=str(self.workdir) if self.workdir else None)
+            except WarmWorkerLimitReached:
+                return OcctConstructAdapter()  # the process is at its warm-worker cap: one-shot, same bytes
         return OcctConstructAdapter(worker=self._worker, step_cache=self.step_cache,
                                     verdict_cache=self.verdict_cache)
 

@@ -10,7 +10,7 @@ Rules pinned here:
 * a killed worker is restarted by the next build, which returns the same result as a cold build;
 * a worker that does not answer in time is killed and the build is MEL-X005, never a partial result;
 * the timing record is separate: it never appears in measured, reread or predicates;
-* ConstructSession uses one worker for all its builds only when the setting is on.
+* ConstructSession uses one worker for all its builds only when the setting is on (the default on POSIX).
 """
 from __future__ import annotations
 
@@ -141,7 +141,28 @@ def test_session_uses_one_worker_only_when_the_setting_is_on(monkeypatch, reprod
         assert dict(session.last_timing).get('process') is not None
     finally:
         session.close()
-    monkeypatch.delenv('MIRUM_OCCT_WARM_WORKER')
+    monkeypatch.setenv('MIRUM_OCCT_WARM_WORKER', '0')  # unset now means on
     cold = ConstructSession(workdir=tmp_path)
     assert cold.propose((CORPUS / SAMPLE[0]).read_bytes()).accepted and cold._worker is None
     assert cold.current.step_sha256 == session.revisions[0].step_sha256
+
+
+def test_default_session_is_warm_with_both_caches_and_equals_cold(monkeypatch, reproducible, tmp_path):
+    """The speed settings are on by default: with none of them set, a session builds in one warm worker with
+    the step and verdict caches, and every accepted revision equals the same proposal built cold."""
+    for name in ('MIRUM_OCCT_WARM_WORKER', 'MIRUM_OCCT_STEP_CACHE', 'MIRUM_OCCT_VERDICT_CACHE'):
+        monkeypatch.delenv(name, raising=False)
+    warm = ConstructSession(workdir=tmp_path)
+    cold = ConstructSession(workdir=tmp_path, warm_worker=False)
+    try:
+        assert (warm.warm_worker, warm.step_cache, warm.verdict_cache) == (True, True, True)
+        text = (CORPUS / '096_fillet_4.mir').read_text(encoding='utf-8')
+        for source in (text, text.replace('radius = 9 mm', 'radius = 8 mm'), text):
+            a, b = warm.propose(source), cold.propose(source)
+            assert a.accepted and b.accepted
+            assert (a.revision.step_sha256, a.revision.measured) == (b.revision.step_sha256, b.revision.measured)
+        assert warm._worker is not None and warm._worker.starts == 1 and cold._worker is None
+        assert warm.last_cache is not None and warm.last_cache['reused']
+    finally:
+        warm.close()
+        cold.close()
