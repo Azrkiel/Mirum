@@ -1,8 +1,9 @@
 # Mirum Engineering Language (MEL) 0.3 specification
 
-Status: implemented (R1 of the MEL guarantees plan, [plan](../../2026-12-21-mel-r1.md),
-[evidence](evidence/mel-guarantees/R1.md)). Extension: .mir. MEL 0.3 is [MEL 0.2](LANGUAGE-0.2.md) plus
-arithmetic. Everything in LANGUAGE-0.2.md applies to `"0.3"` files except where this document says otherwise.
+Status: implemented. R1 of the MEL guarantees plan added arithmetic ([plan](../../2026-12-21-mel-r1.md),
+[evidence](evidence/mel-guarantees/R1.md)); R2 added linear solids and the copy step
+([plan](../../2026-12-21-mel-r2.md), [evidence](evidence/mel-guarantees/R2.md)). Extension: .mir. MEL 0.3 is
+[MEL 0.2](LANGUAGE-0.2.md) plus arithmetic and linear solids. Everything in LANGUAGE-0.2.md applies to `"0.3"` files except where this document says otherwise.
 `"0.1"` and `"0.2"` files keep their frontends byte for byte: nothing here changes how they tokenize, parse,
 format, compile or hash.
 
@@ -72,10 +73,10 @@ temperature); field limits (MEL-C012) are decided on that value.
 
 | Code | Category | Meaning |
 |---|---|---|
+| MEL-C022 | semantic | Solid moved twice (section 9) |
+| MEL-C023 | semantic | Dead body: a solid that is neither moved nor the output (section 9) |
 | MEL-C024 | semantic | Operator obligation fails: a divisor is zero, a `sqrt` argument is negative, or a result is not finite |
 | MEL-C026 | semantic | Obligation cannot be decided exactly |
-
-MEL-C022 and C023 are left for R2 (linear solids).
 
 ## 7. Formatter
 
@@ -90,7 +91,32 @@ one obligation per operator (rule `nonzero`, `nonnegative` or `finite`; discharg
 caps, and the independent rechecker (`mirum_recheck`) decides each one again with its own arithmetic. The source
 map adds the node kinds `binary`, `neg`, `sqrt` and `paren`.
 
-## 9. Example
+## 9. Linear solids and the copy step (R2)
+
+A built solid is moved exactly once or is the design's output (the last step).
+
+- **Moves.** `boolean.target`, `boolean.tool`, and the `target` of `fillet`, `chamfer`, `shell` and `pattern` move
+  the solid they name. A pattern's instance set is one value and moves as one. A second move of the same body is
+  MEL-C022 at the second use, reported while lowering (so `target = a; tool = a` is C022 at `tool`, where 0.2
+  reports C012).
+- **Borrows.** Selector reads (`plate.end_cap`), name aliases, requirement subjects (`clearance`) and a copy's
+  `source` never move. A selector of a moved body keeps resolving on the body that consumed it, as in 0.2. A name
+  alias of a whole solid names the same body: moving the alias moves the body.
+- **Dead bodies.** A solid that is neither moved nor the last step is MEL-C023 at its name, decided after the last
+  step and after MEL-C020, at the first such body in source order.
+- **Copy.** `copy b { source = a; }` (step kind `copy`, one field, 100 work units) borrows `a` and makes a new body
+  `b` with `a`'s geometry and selectors; `a` and `b` are each moved once. `source` may name a solid or a pattern
+  set. A copy of a body that was already moved is MEL-C022 at `source`. A copy is not an IR step: references to
+  `b` lower to `a`'s step, so the IR and the STEP output are those of the same design using `a` twice. `copy` is a
+  step kind only in 0.3 (in 0.2 it is MEL-C002).
+- **Records.** The certificate lists one obligation per solid, `design.linear.<step>`, rule `linear`, whose value is
+  the step that moved it or `output`; like the design caps it is always rechecked, never carried from an earlier
+  revision. The rechecker decides linearity again from the source map.
+- **Migration.** `engineering.language.migrate.migrate_v0_2_to_v0_3` rewrites a 0.2 file's header to `"0.3"` and
+  nothing else, and reports `clean` (the IR is unchanged apart from the version fields and the source hash) or
+  `refused`, naming every body used twice or never used. It never adds copy steps.
+
+## 10. Example
 
 ```
 language mirum "0.3";
