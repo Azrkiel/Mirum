@@ -401,3 +401,68 @@ class _ScannerV0_2(_Scanner):
             raise _ScanError('MEL-L008', i, j - 1, f'{word!r} is reserved')
         self._add('keyword' if word in KEYWORDS_V0_2 else 'ident', word, i, j - 1)
         return j
+
+
+# ---------------------------------------------------------------- MEL 0.3 (LANGUAGE-0.3.md)
+
+KEYWORDS_V0_3 = KEYWORDS_V0_2 | {'sqrt'}
+PUNCTUATION_V0_3 = PUNCTUATION_V0_2 | frozenset('+-*/()')
+
+
+def tokenize_v0_3(source: bytes | str) -> tuple[list[Token], list[Comment]]:
+    """MEL 0.3 tokens plus comment trivia: 0.2 plus the operators + - * / ( ) and the keyword sqrt. '-' is
+    always an operator; numbers carry no sign."""
+    holder: list = []
+
+    def factory(src):
+        scanner = _ScannerV0_3(src)
+        holder.append(scanner)
+        return scanner
+    tokens = _tokenize(source, factory)
+    return tokens, holder[0].comments
+
+
+class _ScannerV0_3(_ScannerV0_2):
+    def run(self) -> list[Token]:
+        text, n, i = self.text, self.n, 0
+        while i < n:
+            ch = text[i]
+            if ch in ' \t\n':
+                i += 1
+            elif ch == '\r':
+                if i + 1 < n and text[i + 1] == '\n':
+                    i += 2
+                else:
+                    raise _ScanError('MEL-L004', i)
+            elif ch == '/' and i + 1 < n and text[i + 1] in '/*':
+                end = self._comment(i)
+                self._keep_comment(i, end)
+                i = end
+            elif ch == '.' and i + 1 < n and text[i + 1] in _DIGITS:
+                raise _ScanError('MEL-L009', i, i + 1, 'Malformed number: no bare decimal point')
+            elif ch in PUNCTUATION_V0_3:
+                self._add('punct', ch, i, i)
+                i += 1
+            elif ch == '"':
+                i = self._string(i)
+            elif ch in _DIGITS:
+                i = self._number(i)
+            elif ch in _ID_START:
+                i = self._identifier(i)
+            else:
+                raise _ScanError('MEL-L005', i, i, f'Disallowed character {snippet(ch)!r}')
+        self._add('eof', '', n, n)
+        return self.tokens
+
+    def _identifier(self, i: int) -> int:
+        text, n = self.text, self.n
+        j = i + 1
+        while j < n and text[j] in _ID_CHAR:
+            j += 1
+        word = text[i:j]
+        if len(word) > MAX_IDENTIFIER:
+            raise _ScanError('MEL-L007', i, j - 1)
+        if word in RESERVED:
+            raise _ScanError('MEL-L008', i, j - 1, f'{word!r} is reserved')
+        self._add('keyword' if word in KEYWORDS_V0_3 else 'ident', word, i, j - 1)
+        return j

@@ -374,7 +374,7 @@ def _unsupported_cases():
         ('file import', 'occt', GOOD.replace('design part {', 'import "other.mir";\ndesign part {'), 'MEL-P004'),
         ('mutable reassignment', 'occt',
          GOOD.replace('  extrude block', '  let h = 1 mm;\n  let h = 2 mm;\n  extrude block'), 'MEL-C005'),
-        ('version 0.3', 'occt', GOOD.replace('"0.2"', '"0.3"'), 'MEL-P003'),
+        ('version 0.4', 'occt', GOOD.replace('"0.2"', '"0.4"'), 'MEL-P003'),
     ]
 
 

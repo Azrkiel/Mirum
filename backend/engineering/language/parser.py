@@ -200,6 +200,8 @@ def parse_v0_2(source: bytes | str) -> ProgramV2:
 
 
 class _ParserV2(_Parser):
+    VERSION = V0_2
+
     def __init__(self, tokens: list[Token], comments: list[Comment]):
         super().__init__(tokens)
         self.comments = comments
@@ -242,7 +244,7 @@ class _ParserV2(_Parser):
         if self.tok.kind != 'string':
             raise self._unexpected('the language version string')
         version = self._advance()
-        if version.text != V0_2:
+        if version.text != self.VERSION:
             raise make('MEL-P003', version.span, f'Unsupported language version {snippet(version.text)!r}; '
                        'supported: "0.1", "0.2"')
         semi = self._punct(';')
@@ -393,3 +395,93 @@ class _ParserV2(_Parser):
                 trailing = self._take_trailing(last.span.end.line)
                 notes.append(Notes(lead, trailing))
                 break
+
+
+# ---------------------------------------------------------------- MEL 0.3 (LANGUAGE-0.3.md): arithmetic
+
+from .lexer import tokenize_v0_3  # noqa: E402
+from .syntax import BinOp, Neg, Paren, Sqrt  # noqa: E402
+
+V0_3 = '0.3'
+CONSTRUCTION_VERSIONS = (V0_2, V0_3)
+
+
+def parse_v0_3(source: bytes | str) -> ProgramV2:
+    tokens, comments = tokenize_v0_3(source)
+    return _ParserV3(tokens, comments).program()
+
+
+def parse_construction(source: bytes | str) -> ProgramV2:
+    """Parse a 0.2 or 0.3 source with its own frontend (the header picks it)."""
+    return parse_v0_3(source) if sniff_version(source) == V0_3 else parse_v0_2(source)
+
+
+class _ParserV3(_ParserV2):
+    """0.2 grammar with expressions wherever a value may stand:
+
+        expr  = term { ("+" | "-") term }
+        term  = unary { ("*" | "/") unary }
+        unary = "-" unary | primary
+        primary = quantity | reference | string | list | "(" expr ")" | "sqrt" "(" expr ")"
+
+    Each nesting level (operator, unary minus, parentheses, sqrt, list) counts toward the depth cap of 32
+    (MEL-R004). A unary minus directly on a number literal is folded into the literal, so ``-5 mm`` is the same
+    tree as in 0.2."""
+
+    VERSION = V0_3
+
+    def _is(self, text: str) -> bool:
+        return self.tok.kind == 'punct' and self.tok.text == text
+
+    def _depth(self, depth: int) -> None:
+        if depth - 2 > MAX_VALUE_DEPTH_V0_2:
+            raise make('MEL-R004', self.tok.span, f'values nested deeper than {MAX_VALUE_DEPTH_V0_2}')
+
+    def _value(self, depth: int) -> ValueV2:
+        self._depth(depth)
+        left = self._term(depth)
+        while self._is('+') or self._is('-'):
+            op = self._advance()
+            self._depth(depth + 1)
+            right = self._term(depth + 1)
+            left = BinOp(op.text, left, right, Span(left.span.start, right.span.end), op.span)
+        return left
+
+    def _term(self, depth: int) -> ValueV2:
+        left = self._unary(depth)
+        while self._is('*') or self._is('/'):
+            op = self._advance()
+            self._depth(depth + 1)
+            right = self._unary(depth + 1)
+            left = BinOp(op.text, left, right, Span(left.span.start, right.span.end), op.span)
+        return left
+
+    def _unary(self, depth: int) -> ValueV2:
+        if self._is('-'):
+            minus = self._advance()
+            self._depth(depth + 1)
+            operand = self._unary(depth + 1)
+            span = Span(minus.span.start, operand.span.end)
+            if isinstance(operand, Quantity) and not operand.number.startswith('-'):
+                return Quantity('-' + operand.number, operand.unit, span)
+            return Neg(operand, span)
+        return self._primary(depth)
+
+    def _primary(self, depth: int) -> ValueV2:
+        token = self.tok
+        if self._is('('):
+            self._advance()
+            self._depth(depth + 1)
+            inner = self._value(depth + 1)
+            close = self._punct(')', "')'")
+            return Paren(inner, Span(token.span.start, close.span.end))
+        if token.kind == 'keyword' and token.text == 'sqrt':
+            self._advance()
+            self._punct('(', "'(' after sqrt")
+            self._depth(depth + 1)
+            arg = self._value(depth + 1)
+            close = self._punct(')', "')'")
+            return Sqrt(arg, Span(token.span.start, close.span.end), token.span)
+        if token.kind == 'number' or token.kind == 'string':
+            return _Parser._value(self, depth if depth <= MAX_DEPTH else MAX_DEPTH)
+        return _ParserV2._value(self, depth)
