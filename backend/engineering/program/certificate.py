@@ -26,7 +26,9 @@ MAX_STEPS = 2000
 MAX_INSTANCES = 256
 MAX_WORK = 1_000_000
 RULE_TEXT = {'gt0': '> 0', 'in(0,360]': 'in (0, 360]', 'int[2,256]': 'a whole number from 2 to 256',
-             'range': '0 <= low < high'}
+             'range': '0 <= low < high',
+             # MEL 0.3 (R1) operator obligations, decided exactly at compile time
+             'nonzero': 'not zero', 'nonnegative': 'not negative', 'finite': 'finite in binary64'}
 POSITIVE_FIELDS = {'extrude': ('distance',), 'fillet': ('radius',), 'chamfer': ('distance',),
                    'shell': ('thickness',)}
 _ROOT = Path(__file__).resolve().parents[2]
@@ -54,6 +56,13 @@ def _span(span: dict, source_id: str | None) -> dict:
 
 
 def _holds(value, rule: str) -> bool:
+    if rule == 'nonzero':
+        return value != 0
+    if rule == 'nonnegative':
+        return value >= 0
+    if rule == 'finite':
+        import math
+        return math.isfinite(value)
     if rule == 'gt0':
         return value > 0
     if rule == 'in(0,360]':
@@ -105,7 +114,7 @@ def obligation_key(ob: dict, step_hashes: dict) -> str:
                                       'step': step})).hexdigest()
 
 
-def obligations_of(ir, source_map: dict, work_units: int) -> list[dict]:
+def obligations_of(ir, source_map: dict, work_units: int, operator_obligations=()) -> list[dict]:
     """Every value obligation of a compiled 0.2 design, in source order, from its IR (values as compiled) and its
     source map (spans of the fields as written)."""
     sid = getattr(ir.provenance, 'source_id', None)
@@ -157,6 +166,10 @@ def obligations_of(ir, source_map: dict, work_units: int) -> list[dict]:
                     add(oid, f['span'], [q.value for q in p.limit.items], 'K', 'range')
                 else:
                     add(oid, f['span'], p.limit.value, p.limit.unit, 'gt0')
+    for op in operator_obligations:  # MEL 0.3: one per operator, by source position (MEL R1)
+        sp = op['span']
+        add(op['id'], {'line': sp.start.line, 'column': sp.start.column, 'end_line': sp.end.line,
+                       'end_column': sp.end.column}, op['value'], op['unit'], op['rule'])
     block = source_map['block_span']
     add('design.steps', block, len(steps), 'steps', f'le:{MAX_STEPS}')
     add('design.pattern_instances', block, instances, 'instances', f'le:{MAX_INSTANCES}')
@@ -209,7 +222,8 @@ def certificate(compiled, source_map: dict, *, measurement: dict | None = None,
     when ``measurement`` is given. ``environment`` is the build environment of MEL speed S2 (adapter version,
     OCP wheel hash, tolerance policy, C library)."""
     ir = compiled.ir
-    obligations = obligations_of(ir, source_map, compiled.work_units)
+    obligations = obligations_of(ir, source_map, compiled.work_units,
+                                 getattr(compiled, 'operator_obligations', ()))
     hashes = step_content_hashes(ir)
     carried = {o['key'] for o in (previous or {}).get('obligations', []) if o.get('holds') and 'key' in o}
     for ob in obligations:

@@ -1,0 +1,3962 @@
+{
+ "count": 345,
+ "counts": {
+  "dimension": 11,
+  "divide_by_zero": 30,
+  "negative_sqrt": 30,
+  "out_of_range": 34,
+  "overflow": 20,
+  "undecided": 24,
+  "valid": 196
+ },
+ "frozen": "2026-12-21",
+ "plan": "MEL R1 (docs/plans/2026-12-21-mel-r1.md)",
+ "rows": [
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "5.0"
+   },
+   "id": "r1-001",
+   "source": "language mirum \"0.3\";\ndesign r1_1 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 5 mm + (0.1 + 0.2 - 0.3) * 1 mm;\n  }\n}\n",
+   "source_sha256": "c915e30df56cc23ddb94e17b1c34af5474403fa3598d01f3a1ebc56b1f61301b"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "1.0"
+   },
+   "id": "r1-002",
+   "source": "language mirum \"0.3\";\ndesign r1_2 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (0.1 + 0.2 - 0.3) * 1 mm + 1 mm;\n  }\n}\n",
+   "source_sha256": "d441103b5ec4b326ff51d6234d2f3d37335f2beb131028cef0e55986b939d37f"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "3.4142135623730945"
+   },
+   "id": "r1-003",
+   "source": "language mirum \"0.3\";\ndesign r1_3 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1 mm + 1 mm / (sqrt(2) - 1);\n  }\n}\n",
+   "source_sha256": "3b9365fa66e29490dbb318e4cc2b01335bd51bc5c4e67a5284ce519752d38a76"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "2.0"
+   },
+   "id": "r1-004",
+   "source": "language mirum \"0.3\";\ndesign r1_4 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(2 mm * 2 mm);\n  }\n}\n",
+   "source_sha256": "7194b84608430d07c13b13d9f7dd9f7d6fcaa96702a568a82ef0ee2f27f96576"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "3.0"
+   },
+   "id": "r1-005",
+   "source": "language mirum \"0.3\";\ndesign r1_5 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (1 in - 25.4 mm) + 3 mm;\n  }\n}\n",
+   "source_sha256": "2ae52c922479926692aded4c45e2f13d5de79128adc8115d7e25c4447527d95c"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "2.0"
+   },
+   "id": "r1-006",
+   "source": "language mirum \"0.3\";\ndesign r1_6 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1 mm / sqrt(0.25);\n  }\n}\n",
+   "source_sha256": "81641a2be5d2d215b909af4272d63b9a2b1a4596e67d11be580886c013715f42"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "100.0"
+   },
+   "id": "r1-007",
+   "source": "language mirum \"0.3\";\ndesign r1_7 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 100 mm / (3 * 0.1 - 0.3 + 1);\n  }\n}\n",
+   "source_sha256": "25f8b1b348e79c506e3bef5ba9c04bb0825487e5bceebfef7816284c40a48139"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "10.0"
+   },
+   "id": "r1-008",
+   "source": "language mirum \"0.3\";\ndesign r1_8 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm * sqrt(2) / sqrt(2);\n  }\n}\n",
+   "source_sha256": "f28b09f6778c12e690a95a165f179119c694f90e6932d5fac03f307e5c9f90fe"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "5.0"
+   },
+   "id": "r1-009",
+   "source": "language mirum \"0.3\";\ndesign r1_9 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm * (1.4142135623730951 - sqrt(2)) + 5 mm;\n  }\n}\n",
+   "source_sha256": "94d4c9faf43b9a478f9ceb1fd19efb62ff406105e2b753910157d9e67994a8f3"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "1.0"
+   },
+   "id": "r1-010",
+   "source": "language mirum \"0.3\";\ndesign r1_10 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(1e-300 * 1e-300) * 1 mm + 1 mm;\n  }\n}\n",
+   "source_sha256": "3b79e4fe07be088eba933a66643136718d9d5a72f9ba687eaa3018bb266dd1c2"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "6.0"
+   },
+   "id": "r1-011",
+   "source": "language mirum \"0.3\";\ndesign r1_11 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 2 mm * -3 * -1;\n  }\n}\n",
+   "source_sha256": "66ba7e53b2b491d69e80831f0c8479bc02ac5634090d57326d8aa74cb3a6eb32"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "4.0"
+   },
+   "id": "r1-012",
+   "source": "language mirum \"0.3\";\ndesign r1_12 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = -(-4 mm);\n  }\n}\n",
+   "source_sha256": "32ed1f8e68d24337b8c973c46bac6d91933b1fb5a91d4656e27b141104f56e04"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "1.0"
+   },
+   "id": "r1-013",
+   "source": "language mirum \"0.3\";\ndesign r1_13 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (((((1 mm)))));\n  }\n}\n",
+   "source_sha256": "34dc1e034dc10ecc81b5127e2af21fba0b5e2e9ea1e35e3e82aa5d967085f9fd"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "1.0"
+   },
+   "id": "r1-014",
+   "source": "language mirum \"0.3\";\ndesign r1_14 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1 m / 1000;\n  }\n}\n",
+   "source_sha256": "966a33aeb15c6c1f1f87bce2af6986e0c98b7ee5599c26548e6b113c586c10f3"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "50.8"
+   },
+   "id": "r1-015",
+   "source": "language mirum \"0.3\";\ndesign r1_15 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1 in * 2;\n  }\n}\n",
+   "source_sha256": "81a34d72b9fcc770b813dd5e4c9b66d1245c2692853f51718d22cfba9b681d28"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "5.0"
+   },
+   "id": "r1-016",
+   "source": "language mirum \"0.3\";\ndesign r1_16 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(3 mm * 3 mm + 4 mm * 4 mm);\n  }\n}\n",
+   "source_sha256": "099768e4a8bd6037bca3e4f98dfd6d89ec82502b61bd0861a45a5b4373dd96e5"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "0.30000000000000004"
+   },
+   "id": "r1-017",
+   "source": "language mirum \"0.3\";\ndesign r1_17 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 0.1 mm + 0.2 mm;\n  }\n}\n",
+   "source_sha256": "41c68afcd500be658c16b3d6d753d53a4c2e249fb7992ec1f997e22e65aba878"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "2.0"
+   },
+   "id": "r1-018",
+   "source": "language mirum \"0.3\";\ndesign r1_18 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1e-3 m + 1 mm;\n  }\n}\n",
+   "source_sha256": "7952831dafca42b077732e72721b8c9a39a6296913b27ba63d64746a42638fcf"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "0.25000000000000006"
+   },
+   "id": "r1-019",
+   "source": "language mirum \"0.3\";\ndesign r1_19 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1 mm / (sqrt(3) * sqrt(3) + 1);\n  }\n}\n",
+   "source_sha256": "08cb98880d5cc010e92fe9c95ba4f4bf9c553f8fc75cb96326a2670bf6f6c171"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "2.0"
+   },
+   "id": "r1-020",
+   "source": "language mirum \"0.3\";\ndesign r1_20 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(sqrt(16)) * 1 mm;\n  }\n}\n",
+   "source_sha256": "be617906e5ca24ef2b1c24b8a511857be8f076ad337fabb04d069fc2c412c344"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "None"
+   },
+   "id": "r1-021",
+   "source": "language mirum \"0.3\";\ndesign r1_21 {\n  let k = sqrt(2);\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm * k;\n  }\n}\n",
+   "source_sha256": "312ce55909789edc728ace6433e1c0d0524409f1766f3226d339e6edca275fe4"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "None"
+   },
+   "id": "r1-022",
+   "source": "language mirum \"0.3\";\ndesign r1_22 {\n  let w = 100 mm / 4;\n  let h = w / 2 + 1 mm;\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = h;\n  }\n}\n",
+   "source_sha256": "636c067b49510dee7764515f16008b262a838039fcecb6dd635c59506223c6fc"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "None"
+   },
+   "id": "r1-023",
+   "source": "language mirum \"0.3\";\ndesign r1_23 {\n  let a = 3 mm;\n  let b = a * a;\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = b / a;\n  }\n}\n",
+   "source_sha256": "eb5d4d6b3fac856bb534cefa2ff0d02a080b87072e19c4dc81ae3574641219e8"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "None"
+   },
+   "id": "r1-024",
+   "source": "language mirum \"0.3\";\ndesign r1_24 {\n  let area = 6 mm * 7 mm;\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = area / 3 mm;\n  }\n}\n",
+   "source_sha256": "29c6b1ad1cc101a58737a865ef82b9fb1937dc61f355feee5a0eb157eff82b25"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "None"
+   },
+   "id": "r1-025",
+   "source": "language mirum \"0.3\";\ndesign r1_25 {\n  let t = 2 mm;\n  let u = t;\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = u + t;\n  }\n}\n",
+   "source_sha256": "08a2538b1eb34a40af9749d5a12f5cc340e46ef32fdcb3357577c2aa159f0016"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "None"
+   },
+   "id": "r1-026",
+   "source": "language mirum \"0.3\";\ndesign r1_26 {\n  let d = [1 mm + 1 mm, 3 mm];\n  let e = 5 mm - 1 mm;\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = e;\n  }\n}\n",
+   "source_sha256": "6a0ff0c7e64a05ebb19f654b0913075dddc9bc663f589452217ffdd788eb53dc"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "1188.5"
+   },
+   "id": "r1-027",
+   "source": "language mirum \"0.3\";\ndesign r1_27 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1 m + 188.5 mm;\n  }\n}\n",
+   "source_sha256": "253d6792d30033a5602960aa83aaaf01845e4b362a533a5544c46ff86be07193"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "886.9511246962822"
+   },
+   "id": "r1-028",
+   "source": "language mirum \"0.3\";\ndesign r1_28 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt((6 in * 6 in) + ((3.440 in * 10) * (3.440 in * 10)));\n  }\n}\n",
+   "source_sha256": "89798ad3c4601c4d2a930f1fcf581f66f53ee5b69aad8b0f7ad93d12b22cde87"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "1312.6"
+   },
+   "id": "r1-029",
+   "source": "language mirum \"0.3\";\ndesign r1_29 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = (((3.769 cm * 10) + (5.5 in * 2)) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "b2bd85d92fe699dde20ad60a4eab0eba358c9da71028dda5ec1c39d1af024224"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "1000.7996802557443"
+   },
+   "id": "r1-030",
+   "source": "language mirum \"0.3\";\ndesign r1_30 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt((1 m * 1 m) + (0.04 m * 0.04 m));\n  }\n}\n",
+   "source_sha256": "159752ddfa2fbf396a97d891f7d603d05d6ce2b7f6c9533fe7211f9313b2b8b6"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "782.0729999999999"
+   },
+   "id": "r1-031",
+   "source": "language mirum \"0.3\";\ndesign r1_31 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (179.488 mm + 16.81 cm) * 2.25;\n  }\n}\n",
+   "source_sha256": "55c16dc7a31230fe85bc5ad37579c8a3088f0636d2421b3416be5b22b181c927"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "radius",
+    "value": "553.512276286624"
+   },
+   "id": "r1-032",
+   "source": "language mirum \"0.3\";\ndesign r1_32 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, sqrt((0.078 m * 0.078 m) + (4.5 in * 4.5 in)) * 4]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n}\n",
+   "source_sha256": "0078b1cc073d4d5434c8ae9d3d7c98c20faa6b115a255d3f484e4d5005e2b560"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "1000.0"
+   },
+   "id": "r1-033",
+   "source": "language mirum \"0.3\";\ndesign r1_33 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1 m;\n  }\n}\n",
+   "source_sha256": "31ff23ee115e26c90ddf401903eaeaadb03fb711e250920161653d3bf29f3053"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "1039.7867137062294"
+   },
+   "id": "r1-034",
+   "source": "language mirum \"0.3\";\ndesign r1_34 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(((0.013 m + (0.1 m / 2)) * (0.013 m + (0.1 m / 2))) + (sqrt(((0.1 m + 147.1 mm) * (0.1 m + 147.1 mm)) + (sqrt((1 m * 1 m) + (5.0 in * 5.0 in)) * sqrt((1 m * 1 m) + (5.0 in * 5.0 in)))) * sqrt(((0.1 m + 147.1 mm) * (0.1 m + 147.1 mm)) + (sqrt((1 m * 1 m) + (5.0 in * 5.0 in)) * sqrt((1 m * 1 m) + (5.0 in * 5.0 in))))));\n  }\n}\n",
+   "source_sha256": "35a229957e755dca6b36a7d39dcc778b18dd923e52f2e76fb29a17f84dc5d504"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "321.9155967850154"
+   },
+   "id": "r1-035",
+   "source": "language mirum \"0.3\";\ndesign r1_35 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt((5 in * 5 in) + (0.2 m * 0.2 m)) + 85 mm;\n  }\n}\n",
+   "source_sha256": "23cffb64b154a5b3584da075fe62a7013509ba000e706d9534a121e20da15b51"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "8.05"
+   },
+   "id": "r1-036",
+   "source": "language mirum \"0.3\";\ndesign r1_36 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 11.8 mm - 3.750 mm;\n  }\n}\n",
+   "source_sha256": "72e5bacd3de6fe74a8fe34e2d1c4a355da82ef9c0076ee27a7ec5a188891be2c"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "radius",
+    "value": "12800.0"
+   },
+   "id": "r1-037",
+   "source": "language mirum \"0.3\";\ndesign r1_37 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, (0.16 m * (2 / 0.5)) * (10 / 0.5)]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n}\n",
+   "source_sha256": "5833f44ecb7f618a64dce607a845b856a195f800b6af8fb6953fab314f674b8b"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "radius",
+    "value": "55.355530165036946"
+   },
+   "id": "r1-038",
+   "source": "language mirum \"0.3\";\ndesign r1_38 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, sqrt(((58.9 mm * (4 / 3)) * (58.9 mm * (4 / 3))) + (25 mm * 25 mm)) - 27.061 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n}\n",
+   "source_sha256": "1d4553cfacae38ca7955a6a53de85c1f8be5c482999dbe3a72cdc4b00d36cbcb"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "706.8483479691499"
+   },
+   "id": "r1-039",
+   "source": "language mirum \"0.3\";\ndesign r1_39 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(((1 m * (7 / 10)) * (1 m * (7 / 10))) + (((120 mm * 5.7 in) / 177 mm) * ((120 mm * 5.7 in) / 177 mm))) * (0.75 / 0.75);\n  }\n}\n",
+   "source_sha256": "cfa8bcaa2ecf30fbef0cf6c75a611e45740d47d5f517abb132f7b98b92f72630"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "198.0"
+   },
+   "id": "r1-040",
+   "source": "language mirum \"0.3\";\ndesign r1_40 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 0.198 m;\n  }\n}\n",
+   "source_sha256": "ee49f28f02463590e23cbe87fee5ed63082e43c08d84124fcc813a89ae07c6c5"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "297.6372"
+   },
+   "id": "r1-041",
+   "source": "language mirum \"0.3\";\ndesign r1_41 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = (5.859 in * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "bbd9a30e83088ebf4097bd80e6922902b7e013f5a6dad1a9358d260452f45007"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "radius",
+    "value": "5.738556955242447"
+   },
+   "id": "r1-042",
+   "source": "language mirum \"0.3\";\ndesign r1_42 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, ((sqrt((174 mm * 174 mm) + (0.1 m * 0.1 m)) * (0.01 m * (2.25 / 3))) / (8.743 cm * 2.25)) * 0.75]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n}\n",
+   "source_sha256": "e78e34ba80601ee3b2b2fd05d97a0673fcb7e3f68aa01d3f1b29189051a87594"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "152.206"
+   },
+   "id": "r1-043",
+   "source": "language mirum \"0.3\";\ndesign r1_43 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = (((104.91 mm - 18.601 mm) - 10.206 mm) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "230bef76588e61d94687c1f951569e2f419726c959ec0eddefe225339759d250"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "radius",
+    "value": "174.96932515337423"
+   },
+   "id": "r1-044",
+   "source": "language mirum \"0.3\";\ndesign r1_44 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, (184 mm * 93 mm) / 97.8 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n}\n",
+   "source_sha256": "f1716bafbeb0b63f64be162e33741110dd728bcf1f4d1a17a0f4be40f1326d09"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "305.39186979823035"
+   },
+   "id": "r1-045",
+   "source": "language mirum \"0.3\";\ndesign r1_45 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (((67.659 mm * (0.75 / 0.1)) * ((176 mm * 192 mm) / 94.21 mm)) / 149 mm) / 4;\n  }\n}\n",
+   "source_sha256": "b53aab7c4380089c29e56e869ec29bd014a00d2bb27ef8801292f59e0ba99d48"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "800.0"
+   },
+   "id": "r1-046",
+   "source": "language mirum \"0.3\";\ndesign r1_46 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 20 cm * 4;\n  }\n}\n",
+   "source_sha256": "0f213239718b4beb32238168b987a8d36ca1178809b7e306dcd82108119ab661"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "2349.166"
+   },
+   "id": "r1-047",
+   "source": "language mirum \"0.3\";\ndesign r1_47 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = (((6.08 cm - 11.217 mm) + (150 mm * (0.75 / 0.1))) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "3a99f313e5345002fe586e4ce6ff29a3fcc46e75a76a286717e6f4f4d28e8862"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "253.63492592270157"
+   },
+   "id": "r1-048",
+   "source": "language mirum \"0.3\";\ndesign r1_48 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = ((((35.1 mm * (3 / 2.25)) * (163 mm * 0.75)) / ((5 in * 1.930 in) / 0.138 m)) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "3e4103b23909e257103138059e5c621bdaa868de528ea91f530c2ebe98ce5263"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "5.36"
+   },
+   "id": "r1-049",
+   "source": "language mirum \"0.3\";\ndesign r1_49 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 5.36 mm;\n  }\n}\n",
+   "source_sha256": "ac38546a5160a34d363f74312672c0e4916c43adb049479c5f170a3d05465fa6"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "164.88888888888889"
+   },
+   "id": "r1-050",
+   "source": "language mirum \"0.3\";\ndesign r1_50 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (146 mm / 2.25) + 0.1 m;\n  }\n}\n",
+   "source_sha256": "69f29b418a2aadd34eb8d1407b61ca68b82a797fbfaad4bea1670b83d31c6860"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "40.0"
+   },
+   "id": "r1-051",
+   "source": "language mirum \"0.3\";\ndesign r1_51 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = (0.02 m * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "dcb282ebd1124ab2f19dc9275c9e9e6a8a17c33998b597601116d8dea5b4b1d6"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "184.4676"
+   },
+   "id": "r1-052",
+   "source": "language mirum \"0.3\";\ndesign r1_52 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 5.294 in + (0.1 m * 0.5);\n  }\n}\n",
+   "source_sha256": "7fefa384eedd373ed63e66044d75336f6c987466533d5b2cde4dc028e0063cbb"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "40.25"
+   },
+   "id": "r1-053",
+   "source": "language mirum \"0.3\";\ndesign r1_53 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 161 mm / 4;\n  }\n}\n",
+   "source_sha256": "1fda05b61b9e72cc00facb2729815570374bd4e4c49a2ba6a5567c5869bfc47e"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "43.0"
+   },
+   "id": "r1-054",
+   "source": "language mirum \"0.3\";\ndesign r1_54 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = (21.50 mm * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "e5610d4797db151720aafd4a111c11691f298b582f15e60191ad3cb3a735e46e"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "48.65"
+   },
+   "id": "r1-055",
+   "source": "language mirum \"0.3\";\ndesign r1_55 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 4.865 cm;\n  }\n}\n",
+   "source_sha256": "27f78155cf23d7a70a1bb475355b3b8b7c63eae14c9d8715837af5352d74574a"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "9939.126695087896"
+   },
+   "id": "r1-056",
+   "source": "language mirum \"0.3\";\ndesign r1_56 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(((15.69 cm / 10) * (15.69 cm / 10)) + (((0.16 m * 1 m) / 161 mm) * ((0.16 m * 1 m) / 161 mm))) * 10;\n  }\n}\n",
+   "source_sha256": "5029b504f21fbfdb1cc636e78b7a26dd6f2ae0fc96a17fbcfac3b7369c5d01aa"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "298.77380999928806"
+   },
+   "id": "r1-057",
+   "source": "language mirum \"0.3\";\ndesign r1_57 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (0.1 m * sqrt((8 in * 8 in) + (5 cm * 5 cm))) / 70.04 mm;\n  }\n}\n",
+   "source_sha256": "f243d2d4c94591e17758c1f4496556ce5942aea27754b482a81c12f17d091396"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "radius",
+    "value": "140.62109658226962"
+   },
+   "id": "r1-058",
+   "source": "language mirum \"0.3\";\ndesign r1_58 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, sqrt((13.202 mm * 13.202 mm) + (0.14 m * 0.14 m))]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n}\n",
+   "source_sha256": "40c41b0204bb0bd6c7d99f326fdb47013f343a08f1bf9f1cc34da3e8b993f1e7"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "175.9669630925078"
+   },
+   "id": "r1-059",
+   "source": "language mirum \"0.3\";\ndesign r1_59 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt((91 mm * 91 mm) + (150.61 mm * 150.61 mm));\n  }\n}\n",
+   "source_sha256": "b3d90f4093a4143e573398edd6aa2f985b48507791beeed8b99b8174b3fe7443"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "radius",
+    "value": "176.0"
+   },
+   "id": "r1-060",
+   "source": "language mirum \"0.3\";\ndesign r1_60 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 176 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n}\n",
+   "source_sha256": "3ba554e1d5bfb2aab449b5f6d56343e6f87838d93d4e3404b36a4304d5b3805c"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "6.7945"
+   },
+   "id": "r1-061",
+   "source": "language mirum \"0.3\";\ndesign r1_61 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1.07 in / 4;\n  }\n}\n",
+   "source_sha256": "f7f0413062394e64c2e0a28105cd30616288b5116f6fb5b2ff8582ab5ea4dad6"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "1747.2"
+   },
+   "id": "r1-062",
+   "source": "language mirum \"0.3\";\ndesign r1_62 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = (((6.24 cm * 7) * 2) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "27484d41b7f83f1df4a3b63014fb22711536db174f57ed7477bc2486dd55c405"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "220.39263157894737"
+   },
+   "id": "r1-063",
+   "source": "language mirum \"0.3\";\ndesign r1_63 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (6 in * 0.75) + ((100.788 mm * 0.1 m) / 95 mm);\n  }\n}\n",
+   "source_sha256": "1190f7209140b7c26599c069d133353882a507f7afd08c4a13cd80eac5c69068"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "52.6"
+   },
+   "id": "r1-064",
+   "source": "language mirum \"0.3\";\ndesign r1_64 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 52.6 mm;\n  }\n}\n",
+   "source_sha256": "26eb8c52a5cdc90f3d5c00249ab04aab2698c3baa0c336e88183061cc12d0940"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "80.0"
+   },
+   "id": "r1-065",
+   "source": "language mirum \"0.3\";\ndesign r1_65 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 16 cm / 2;\n  }\n}\n",
+   "source_sha256": "f0321c82046fbbf6404c4da78a6168acc52234587b7247b4433164ec8aeff069"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "15745.5"
+   },
+   "id": "r1-066",
+   "source": "language mirum \"0.3\";\ndesign r1_66 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (104.97 mm * (10 / 0.1)) * 1.5;\n  }\n}\n",
+   "source_sha256": "1b3fff5f2ff0a5b0f60e974a2bf8c654b8d0bb26fd94fae82ee8c54e8e362903"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "133.2359528301887"
+   },
+   "id": "r1-067",
+   "source": "language mirum \"0.3\";\ndesign r1_67 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (175.9 mm * 80.29 mm) / 0.106 m;\n  }\n}\n",
+   "source_sha256": "3ff93c297de96a1d970666053f120686895873a999152cd5bf557de6b6ce6072"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "33.0"
+   },
+   "id": "r1-068",
+   "source": "language mirum \"0.3\";\ndesign r1_68 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 132 mm / 4;\n  }\n}\n",
+   "source_sha256": "1073656b0be6f2b7e81d1d093112844efe973ef2dbfc91d2d676f04d4fdf8314"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "102.4"
+   },
+   "id": "r1-069",
+   "source": "language mirum \"0.3\";\ndesign r1_69 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 102.4 mm;\n  }\n}\n",
+   "source_sha256": "5569034c60d70746f86759801093b20692d7db9754fd5caa78872602124ea952"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "97.797"
+   },
+   "id": "r1-070",
+   "source": "language mirum \"0.3\";\ndesign r1_70 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 97.797 mm;\n  }\n}\n",
+   "source_sha256": "c96bfeb9c624b8a96792588790c8592352a2535b569ad1823acd2c8838c2ecf4"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "603.146130178211"
+   },
+   "id": "r1-071",
+   "source": "language mirum \"0.3\";\ndesign r1_71 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = ((sqrt((30 mm * 30 mm) + (0.1 m * 0.1 m)) + (5.77 cm + 139.47 mm)) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "2db1ab5ea80a3dbb08b310f6fa5cf356b12b9f60bbfc79c9d5d1fc8122f3eaee"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "420.4130643611912"
+   },
+   "id": "r1-072",
+   "source": "language mirum \"0.3\";\ndesign r1_72 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = ((((1 m * 43.765 mm) / 104.1 mm) / 2) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "b8abff1e60477c8c1970215dd50767084f63a6a89cd6717dc99f821d6fc557d9"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "radius",
+    "value": "4.793"
+   },
+   "id": "r1-073",
+   "source": "language mirum \"0.3\";\ndesign r1_73 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 4.793 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n}\n",
+   "source_sha256": "1b4f6128259df56151469e8574092b2776e082998e42ea5f0fcdcd82463eaf38"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "18.674999999999997"
+   },
+   "id": "r1-074",
+   "source": "language mirum \"0.3\";\ndesign r1_74 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = ((24.9 mm * (0.75 / 2)) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "869102eeaab7eff5953158d9e78b405b934b7ed194c8554ec71ad487f53be8f5"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "40.9185"
+   },
+   "id": "r1-075",
+   "source": "language mirum \"0.3\";\ndesign r1_75 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = (((0.5 in - 3.607 mm) * 2.25) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "83bf7b07015fc9f8960ad99ec6ab27460ac30282f655863c55d8b66f818f4c60"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "0.7884444444444445"
+   },
+   "id": "r1-076",
+   "source": "language mirum \"0.3\";\ndesign r1_76 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (1.941 mm - 0.167 mm) / 2.25;\n  }\n}\n",
+   "source_sha256": "e930ff26168d2d34621ef8754b474498b6b2e5a5743fc811a58dbd8ea143f30c"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "158.97305457250016"
+   },
+   "id": "r1-077",
+   "source": "language mirum \"0.3\";\ndesign r1_77 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(((172.21 mm / 1.5) * (172.21 mm / 1.5)) + ((125.52 mm - 15.557 mm) * (125.52 mm - 15.557 mm)));\n  }\n}\n",
+   "source_sha256": "a27df93c1cb98b77a5ef2cba842fc83be82afc89e8ef67bdaad7c1e5f78ae037"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "1460.5002907997944"
+   },
+   "id": "r1-078",
+   "source": "language mirum \"0.3\";\ndesign r1_78 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = ((sqrt(((85.35 mm * 7) * (85.35 mm * 7)) + (39 mm * 39 mm)) + sqrt(((0.910 in - 5.620 mm) * (0.910 in - 5.620 mm)) + ((65.18 mm * 2) * (65.18 mm * 2)))) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "c7e117ad66ab01187669f09840ec4e3509ae947ee0a0f0575dec541585b7540a"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "450.0"
+   },
+   "id": "r1-079",
+   "source": "language mirum \"0.3\";\ndesign r1_79 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 0.20 m * 2.25;\n  }\n}\n",
+   "source_sha256": "7084dc05a7eda2258035da6a18e485f8eaa7eda60963695622e8c9f30e8ca15b"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "15.0"
+   },
+   "id": "r1-080",
+   "source": "language mirum \"0.3\";\ndesign r1_80 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (30 mm * (0.1 / 0.1)) * 0.5;\n  }\n}\n",
+   "source_sha256": "dd43c8dc891fbd7693d2f627b04d98359d3b416dd9a4e87e713ac7bfb48419d3"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "radius",
+    "value": "180.0"
+   },
+   "id": "r1-081",
+   "source": "language mirum \"0.3\";\ndesign r1_81 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 18 cm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n}\n",
+   "source_sha256": "e22d91b43d644ea7bf6fed3d19c9c11a4f839cb4288b9ecdfc07ca2c1fcb9a21"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "radius",
+    "value": "1321.0791586156788"
+   },
+   "id": "r1-082",
+   "source": "language mirum \"0.3\";\ndesign r1_82 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, (((sqrt((182.9 mm * 182.9 mm) + (0.18 m * 0.18 m)) * ((30 mm * 5.8 in) / 182.63 mm)) / ((15.003 mm * 130 mm) / 196.88 mm)) * (sqrt((193.4 mm * 193.4 mm) + (44.0 mm * 44.0 mm)) + sqrt((1 in * 1 in) + (115 mm * 115 mm)))) / ((0.2 m * 0.5) * 1.5)]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n}\n",
+   "source_sha256": "ef272fd7183afe2a0bb8a85ec540d357efb1d59d09c3edd8beb3327d08b54bf0"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "93.014"
+   },
+   "id": "r1-083",
+   "source": "language mirum \"0.3\";\ndesign r1_83 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = ((53.5 mm - 6.993 mm) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "7322b6d5c8f06a9421b562ada77b3926ce3129c182daa786147998f11d8eca17"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "224.8088817179517"
+   },
+   "id": "r1-084",
+   "source": "language mirum \"0.3\";\ndesign r1_84 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = ((((135.5 mm + 128.5 mm) * (0.133 m / 2.25)) / (158 mm - 19.168 mm)) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "7ffd4312350c432ffed52fca68769899710145ff305a13a410afac66be50be78"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "2.52765"
+   },
+   "id": "r1-085",
+   "source": "language mirum \"0.3\";\ndesign r1_85 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 11.234 mm * (2.25 / 10);\n  }\n}\n",
+   "source_sha256": "5f68b248fc5d15d51716c02b9a946601131c057b22028e4769167a91530c20ea"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "450.0"
+   },
+   "id": "r1-086",
+   "source": "language mirum \"0.3\";\ndesign r1_86 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = ((15 cm * 1.5) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "8f1d61af273e8115979afe7c314926079d4f104279d8e22097910dcad97de63f"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "4.220888048547053"
+   },
+   "id": "r1-087",
+   "source": "language mirum \"0.3\";\ndesign r1_87 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt((2.290 cm * 2.290 cm) + (18.67 mm * 18.67 mm)) / 7;\n  }\n}\n",
+   "source_sha256": "aee7fe12a8936d378d1325da9d2599743a72036f0ee8b976d8738ada76be2400"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "118.57900000000001"
+   },
+   "id": "r1-088",
+   "source": "language mirum \"0.3\";\ndesign r1_88 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 13.58 cm - 17.221 mm;\n  }\n}\n",
+   "source_sha256": "882299d890f20b712c19709f587c18e8e08c94f1f0c8b44aae1707697256be37"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "246.2"
+   },
+   "id": "r1-089",
+   "source": "language mirum \"0.3\";\ndesign r1_89 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = (123.10 mm * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "9667246ffb3abcddf0fbec75d57a1fad892283ab7bfea5b53cd1b0a6efe9f123"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "74.86666666666666"
+   },
+   "id": "r1-090",
+   "source": "language mirum \"0.3\";\ndesign r1_90 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 112.3 mm / 1.5;\n  }\n}\n",
+   "source_sha256": "c6533c6a285a9a935b19af115ba60a8d20fa6b644fb793103e8a0901eb29a5d0"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "110.0"
+   },
+   "id": "r1-091",
+   "source": "language mirum \"0.3\";\ndesign r1_91 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 0.11 m;\n  }\n}\n",
+   "source_sha256": "a624742c9e17c2accc745c62ecd21753d110ef22d57321f941caa6e84581010c"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "5.25"
+   },
+   "id": "r1-092",
+   "source": "language mirum \"0.3\";\ndesign r1_92 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (14 cm * (1.5 / 4)) / 10;\n  }\n}\n",
+   "source_sha256": "022a54fef895d5557e1ad2a1d9404ace43fc7b1e81dc0b945fad9a9a294e1b4c"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "1424.9134257914259"
+   },
+   "id": "r1-093",
+   "source": "language mirum \"0.3\";\ndesign r1_93 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt((2.252 in * 2.252 in) + (171 mm * 171 mm)) + (7 in * 7);\n  }\n}\n",
+   "source_sha256": "e830d88c1edd691e51400b6997c0bf43df3721c4b9e9b9fa821e551792d8805a"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "115.49586561348212"
+   },
+   "id": "r1-094",
+   "source": "language mirum \"0.3\";\ndesign r1_94 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt((117.624 mm * 117.624 mm) + (5.3 in * 5.3 in)) - 63.272 mm;\n  }\n}\n",
+   "source_sha256": "a15494ba9184f39b53349f2a28f0082726c9714efa0a5cf400be218d86c5a098"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "304.0"
+   },
+   "id": "r1-095",
+   "source": "language mirum \"0.3\";\ndesign r1_95 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = (152 mm * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "99994dcb3495c781e7b1c78d9e25fcf702af619270c4977532e56a2ba1f3d951"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "radius",
+    "value": "59.3"
+   },
+   "id": "r1-096",
+   "source": "language mirum \"0.3\";\ndesign r1_96 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5.93 cm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n}\n",
+   "source_sha256": "ff7b76f5aa63c6071ce6e816e0999a718a987c6faf353f2d3b2411a2c1a758ac"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "446.92"
+   },
+   "id": "r1-097",
+   "source": "language mirum \"0.3\";\ndesign r1_97 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 111.73 mm * 4;\n  }\n}\n",
+   "source_sha256": "c9bfcc284e10141c69a8996a408eb83179ce7cf98ee3312f7ef03ca771b987d3"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "150.0"
+   },
+   "id": "r1-098",
+   "source": "language mirum \"0.3\";\ndesign r1_98 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 0.15 m;\n  }\n}\n",
+   "source_sha256": "c35232ce482c2993b34402a82bfb089619e715527320ac896bbd20a14201c0b6"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "22.29"
+   },
+   "id": "r1-099",
+   "source": "language mirum \"0.3\";\ndesign r1_99 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (17.832 mm * (0.5 / 4)) / 0.1;\n  }\n}\n",
+   "source_sha256": "612871ae7f6bce3c32a93a3d0da25fb269b61e8f908f99060b6ebc699e2d64fc"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "362.1006"
+   },
+   "id": "r1-100",
+   "source": "language mirum \"0.3\";\ndesign r1_100 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = (((4.689 in * 0.5) + (0.162 m * (1.5 / 2))) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "381efe6e1484848075e80cdf2daad955fd1935a857ca4446d04b36f2b6c5d271"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "563.2"
+   },
+   "id": "r1-101",
+   "source": "language mirum \"0.3\";\ndesign r1_101 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = ((140.8 mm / 0.5) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "e8007eb02ec9f9af34e769ce8dba00143d0b874744304ff84f52171c1aa804d4"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "4426.666666666667"
+   },
+   "id": "r1-102",
+   "source": "language mirum \"0.3\";\ndesign r1_102 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = ((83.0 mm / 0.1) * (4 / 10)) * (10 / 0.75);\n  }\n}\n",
+   "source_sha256": "34799b771a30a414bc09f98a2c41c2913035b1df46733a7cf6c9cb6817938c91"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "275.61988733245516"
+   },
+   "id": "r1-103",
+   "source": "language mirum \"0.3\";\ndesign r1_103 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(((5.9 cm / 0.75) * (5.9 cm / 0.75)) + ((198 mm + 6 cm) * (198 mm + 6 cm))) + (sqrt((10 mm * 10 mm) + (14.58 mm * 14.58 mm)) * (0.5 / 1.5));\n  }\n}\n",
+   "source_sha256": "ea36833957c23a0e0fbbd4d5dd82e73ec73582760dbe4d9f3427fc6428172ba5"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "2.050062222222222"
+   },
+   "id": "r1-104",
+   "source": "language mirum \"0.3\";\ndesign r1_104 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = ((0.908 in * (0.1 / 2.25)) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "da2dbf5b0ceca26ced31100aca7c8b1d8ed0a72797c6eb9f4e79a3609fd6663c"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "14.948712127805528"
+   },
+   "id": "r1-105",
+   "source": "language mirum \"0.3\";\ndesign r1_105 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = ((sqrt(((71.14 mm - 27.276 mm) * (71.14 mm - 27.276 mm)) + ((0.082 m - 21.481 mm) * (0.082 m - 21.481 mm))) * 0.1) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "498b5d99851eac7e1df90c896d2233a774080f7c7c80cf4c3737962099c4836a"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "7.7159357723554525"
+   },
+   "id": "r1-106",
+   "source": "language mirum \"0.3\";\ndesign r1_106 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = (((((7.608 mm * 44.7 mm) / 126.001 mm) * (0.173 m - 62.693 mm)) / 77.170 mm) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "af61fb3f65c7cf1f1792330f8e13452e643c90ad7be9f2ff791ce8b330cc5058"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "330.2"
+   },
+   "id": "r1-107",
+   "source": "language mirum \"0.3\";\ndesign r1_107 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = (6.5 in * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "f7587c0ba507420d9b9a1198bc38343c2dd85f3685eb3fb4b9827e0ebc3141c9"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "1000.0"
+   },
+   "id": "r1-108",
+   "source": "language mirum \"0.3\";\ndesign r1_108 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1 m;\n  }\n}\n",
+   "source_sha256": "48ea76ef3c73e7bd43ae419fbefcaff42a79417fc2e8fa197d5c784c48464504"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "933.0577427821522"
+   },
+   "id": "r1-109",
+   "source": "language mirum \"0.3\";\ndesign r1_109 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = ((((145.1 mm * 7.0 cm) / 152.4 mm) * 7) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "3240a942700894c69ecfaf4fe7fc21498134dcef222e92b8b3d7beba5a2fb998"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "136.24888888888887"
+   },
+   "id": "r1-110",
+   "source": "language mirum \"0.3\";\ndesign r1_110 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (9.613 cm * (2 / 2.25)) + 2 in;\n  }\n}\n",
+   "source_sha256": "dc15596cf5ab07855c4de9f36c20e0f8fc2c6dd74ed8f775fb147b05da7b5ecf"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "18.655"
+   },
+   "id": "r1-111",
+   "source": "language mirum \"0.3\";\ndesign r1_111 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 22 mm - 3.345 mm;\n  }\n}\n",
+   "source_sha256": "dbff46134c85ec4dc4bda4e30a672e21ccf86a86a1170a620ee4eddb7e13c37c"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "radius",
+    "value": "40.314"
+   },
+   "id": "r1-112",
+   "source": "language mirum \"0.3\";\ndesign r1_112 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 40.314 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n}\n",
+   "source_sha256": "005df6ca74d8f8d15740fd5da55a0785781c10452fbed3d9dd0729f69c66f1c2"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "radius",
+    "value": "204.78134680678318"
+   },
+   "id": "r1-113",
+   "source": "language mirum \"0.3\";\ndesign r1_113 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, sqrt((4 in * 4 in) + (7 in * 7 in))]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n}\n",
+   "source_sha256": "9fb82bd5ccb0165edb1786f2f80f8d5fdad60852fbc8325f35bc2b873354a2b1"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "276.0"
+   },
+   "id": "r1-114",
+   "source": "language mirum \"0.3\";\ndesign r1_114 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = (138 mm * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "5100a2de3d8d7922ccf06cf023b7b107aea3aade4b42c94a8fbaff449c09a5fa"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "radius",
+    "value": "59.431"
+   },
+   "id": "r1-115",
+   "source": "language mirum \"0.3\";\ndesign r1_115 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 0.08 m - 20.569 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n}\n",
+   "source_sha256": "fac8729d0e781217af6ef13f488cc17d4cfa8af4071a1757e72686dbf4886022"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "1000.0"
+   },
+   "id": "r1-116",
+   "source": "language mirum \"0.3\";\ndesign r1_116 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1 m;\n  }\n}\n",
+   "source_sha256": "97bcfbc6be4cc51db8c88bada4b52563bad16d729824e2601f03b485fd95c8e0"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "192.0"
+   },
+   "id": "r1-117",
+   "source": "language mirum \"0.3\";\ndesign r1_117 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 192 mm;\n  }\n}\n",
+   "source_sha256": "ca58826f6a1cc9ca5e546582b1f9c20b16482a2ee25d3c688f7cfc57e0bab4d0"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "radius",
+    "value": "0.15100000000000002"
+   },
+   "id": "r1-118",
+   "source": "language mirum \"0.3\";\ndesign r1_118 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, (105.700 mm / 10) * (0.1 / 7)]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n}\n",
+   "source_sha256": "84cc78557d03ef9c160287007f631bbfbc47d44d7957c8c1dbe6d7b8ab2652f7"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "radius",
+    "value": "613.114"
+   },
+   "id": "r1-119",
+   "source": "language mirum \"0.3\";\ndesign r1_119 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, (154.157 mm + 6 in) * 2]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n}\n",
+   "source_sha256": "5511261b7bb2110dc9e3887853e71fdbfefc2bd01cbdde8a5d65fe04ab95f1eb"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "radius",
+    "value": "78.35555555555555"
+   },
+   "id": "r1-120",
+   "source": "language mirum \"0.3\";\ndesign r1_120 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 17.63 cm / 2.25]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n}\n",
+   "source_sha256": "7c5ba720624ef817dcf1668c09c5b9da5239c5ee5114eed13cf307435a91ba1d"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "327.84579850899416"
+   },
+   "id": "r1-121",
+   "source": "language mirum \"0.3\";\ndesign r1_121 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = (sqrt((17.37 mm * 17.37 mm) + ((5.30 cm + 110 mm) * (5.30 cm + 110 mm))) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "341e4017cb0e91736dac2d18e442d91c557296b3608838e6c6b8c769c5e71958"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "578.3"
+   },
+   "id": "r1-122",
+   "source": "language mirum \"0.3\";\ndesign r1_122 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = ((144.575 mm * 2) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "90a9d6999236ec85e594f4a3c4e43c0d7819a6ca7bac81fd846d66296425f549"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "835.1674867330505"
+   },
+   "id": "r1-123",
+   "source": "language mirum \"0.3\";\ndesign r1_123 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(((62.4 mm * 7) * (62.4 mm * 7)) + ((177.959 mm * 4) * (177.959 mm * 4)));\n  }\n}\n",
+   "source_sha256": "45c07e9f2fc15dfad7e7eea3afeb79b45eda3e4db3e73b4071293b537c1089b3"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "169.65986666666666"
+   },
+   "id": "r1-124",
+   "source": "language mirum \"0.3\";\ndesign r1_124 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = ((((0.171 m + 0.987 in) + (4.6 in * 0.5)) / 3) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "a0cb311a4ee5e47bb1bd3b890a7d1cb070869895f3b685f499926ddc7a9ad101"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "69.33333333333333"
+   },
+   "id": "r1-125",
+   "source": "language mirum \"0.3\";\ndesign r1_125 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 104 mm / 1.5;\n  }\n}\n",
+   "source_sha256": "2fc750cfd95bea6b56f35fc03b48db42386d796f0931341ba37f40c7862151b7"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "20.237330798479082"
+   },
+   "id": "r1-126",
+   "source": "language mirum \"0.3\";\ndesign r1_126 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = ((((4.855 in * 19 mm) / 131.5 mm) - 7.699 mm) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "a47a80116aca4d5ba6fd7f84773a9c548bf098a8bd3c37f5bf4de307d71427be"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "radius",
+    "value": "201.56800000000004"
+   },
+   "id": "r1-127",
+   "source": "language mirum \"0.3\";\ndesign r1_127 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, ((101.4 mm - 21.518 mm) - 29.490 mm) * 4]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n}\n",
+   "source_sha256": "0496f16efe5e6dcc67b648050e02344d420c86e0d2d56c426dc6b657a0cce59f"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "57.071333333333335"
+   },
+   "id": "r1-128",
+   "source": "language mirum \"0.3\";\ndesign r1_128 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (100.7 mm - 15.093 mm) / 1.5;\n  }\n}\n",
+   "source_sha256": "42dc8c51149ed12c4cc8183e9894f4e7ad00e45ae4c940a481532aec3e8151b1"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "929.3758414947449"
+   },
+   "id": "r1-129",
+   "source": "language mirum \"0.3\";\ndesign r1_129 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (1.818 in + 26.99 mm) + ((156.0 mm * 0.141 m) / 25.690 mm);\n  }\n}\n",
+   "source_sha256": "3ed96844ab49ffced03f0a0271b244d6ec0590028a465a83e4f556990f66ea78"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "radius",
+    "value": "100.0"
+   },
+   "id": "r1-130",
+   "source": "language mirum \"0.3\";\ndesign r1_130 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 0.1 m]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n}\n",
+   "source_sha256": "2e7a578dff49ba5a50b57a7690914b809eee735d8d531a1895819b7b5f942180"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "radius",
+    "value": "649.5817499999999"
+   },
+   "id": "r1-131",
+   "source": "language mirum \"0.3\";\ndesign r1_131 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, ((163.714 mm / 0.5) - 38.725 mm) * 2.25]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n}\n",
+   "source_sha256": "7e7a1bbea51db03447236ae066b2a59ef3c26041851d7fbbe32857df6657bef3"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "6631.172727272727"
+   },
+   "id": "r1-132",
+   "source": "language mirum \"0.3\";\ndesign r1_132 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (38.391 mm * 0.19 m) / 1.1 mm;\n  }\n}\n",
+   "source_sha256": "58470ac0b46341859d5b29ab8016445fb975504d77120936a5e742461add731e"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "162.171"
+   },
+   "id": "r1-133",
+   "source": "language mirum \"0.3\";\ndesign r1_133 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = ((15.5 cm - 64.958 mm) / 0.5) - 17.913 mm;\n  }\n}\n",
+   "source_sha256": "b139e49125afdc292af9ff4fe4944aca9f1bca6391984068efd038be82302221"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "164.8"
+   },
+   "id": "r1-134",
+   "source": "language mirum \"0.3\";\ndesign r1_134 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 164.8 mm * (1.5 / 1.5);\n  }\n}\n",
+   "source_sha256": "043d189911046d16fae8972ed22e8a5ab2387acf3e8d8cb52b308bc098ff4932"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "2000.0"
+   },
+   "id": "r1-135",
+   "source": "language mirum \"0.3\";\ndesign r1_135 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = (1 m * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "30f741af69acf2452312c4ef16574238f9022fcc9099c317e1019ce549f5089f"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "253.26626906084434"
+   },
+   "id": "r1-136",
+   "source": "language mirum \"0.3\";\ndesign r1_136 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = (sqrt((4.28 cm * 4.28 cm) + (119.181 mm * 119.181 mm)) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "84d81d8e4f05727b3ea1fd718e823753a53a0c91c1a62cd52acd31eac96370fa"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "radius",
+    "value": "206.86507680128128"
+   },
+   "id": "r1-137",
+   "source": "language mirum \"0.3\";\ndesign r1_137 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, sqrt((17.8 cm * 17.8 cm) + ((52.7 mm * 2) * (52.7 mm * 2)))]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n}\n",
+   "source_sha256": "69a029e3bafcad386d985b892b5f058e60bdc392990e4cb01dd25af56958ba27"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "51.3865"
+   },
+   "id": "r1-138",
+   "source": "language mirum \"0.3\";\ndesign r1_138 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 102.773 mm * 0.5;\n  }\n}\n",
+   "source_sha256": "af6a560b36ea8f86f368385a796f888e7621a8d1fe5f8d8032ad821a8a25d4b6"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "267.93899999999996"
+   },
+   "id": "r1-139",
+   "source": "language mirum \"0.3\";\ndesign r1_139 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (1.74 cm * (4 / 4)) + (121.539 mm + 0.129 m);\n  }\n}\n",
+   "source_sha256": "dcecdb1782b21c6a7fbe509d5e21e41081fe158c2aa655d9243a82aa87cada0b"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "582.0"
+   },
+   "id": "r1-140",
+   "source": "language mirum \"0.3\";\ndesign r1_140 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 194 mm * (1.5 / 0.5);\n  }\n}\n",
+   "source_sha256": "05c97fcbb88406a72b94edd702273c4f4475c7e369e64a45c2cac976fc9ba894"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "8.328888888888889"
+   },
+   "id": "r1-141",
+   "source": "language mirum \"0.3\";\ndesign r1_141 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 18.740 mm / 2.25;\n  }\n}\n",
+   "source_sha256": "33bede99f368bd0d7ef0fb45f391c3026d701cf8ba8d48a581c8ec743cd8305f"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "101.6"
+   },
+   "id": "r1-142",
+   "source": "language mirum \"0.3\";\ndesign r1_142 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 4 in;\n  }\n}\n",
+   "source_sha256": "07981278fd7b0ba5308e261c0107691761d069d8f6b2fb3081cfcaac9b4d149c"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "radius",
+    "value": "362.0"
+   },
+   "id": "r1-143",
+   "source": "language mirum \"0.3\";\ndesign r1_143 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 166 mm + 19.6 cm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n}\n",
+   "source_sha256": "cd41c22ddf1f574ca6f4d640fdcc2acb814ef5e0cd83aa28e0e1eeea465697d8"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "radius",
+    "value": "2920.0"
+   },
+   "id": "r1-144",
+   "source": "language mirum \"0.3\";\ndesign r1_144 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 7.3 cm * (4 / 0.1)]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n}\n",
+   "source_sha256": "1a2bb557ea82646b2887febec913bd54a159552f9824042b31a11f6d2d403a99"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "20.0"
+   },
+   "id": "r1-145",
+   "source": "language mirum \"0.3\";\ndesign r1_145 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 2 cm;\n  }\n}\n",
+   "source_sha256": "589f96e845fecd2f7bb5dd22384f9a3a610e33be21b68bcb7ad9697e33c246cb"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "124.2"
+   },
+   "id": "r1-146",
+   "source": "language mirum \"0.3\";\ndesign r1_146 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 124.2 mm;\n  }\n}\n",
+   "source_sha256": "29b5d51e3c8ed0891dc8a55dd276f6cd36ec7730d7c1752e6e01006f95049f4c"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "25.55776397515528"
+   },
+   "id": "r1-147",
+   "source": "language mirum \"0.3\";\ndesign r1_147 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = ((81 mm * 8 in) / 0.092 m) / 7;\n  }\n}\n",
+   "source_sha256": "e33a3ce5dddabf9d1a72187fed95fd8803c35bed1e3983c3ae3e7d43b1ab1c61"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "109.00399999999999"
+   },
+   "id": "r1-148",
+   "source": "language mirum \"0.3\";\ndesign r1_148 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (0.084 m - 29.498 mm) * 2;\n  }\n}\n",
+   "source_sha256": "f1a8547d9744ca40f8971384462095c248fb646c61cb71a9283be8c11c9b4867"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "radius",
+    "value": "215.39712950733582"
+   },
+   "id": "r1-149",
+   "source": "language mirum \"0.3\";\ndesign r1_149 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, sqrt((179.97 mm * 179.97 mm) + (118.35 mm * 118.35 mm))]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n}\n",
+   "source_sha256": "11153d93addd743d45e06b2badb48ecd7000b48077e59c1fd908429cb24d0e3e"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "radius",
+    "value": "41.28"
+   },
+   "id": "r1-150",
+   "source": "language mirum \"0.3\";\ndesign r1_150 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 41.28 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n}\n",
+   "source_sha256": "00d498e9a7770ce28d296f766755651346254ae9c374cc606d34f33b29450399"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "radius",
+    "value": "37.202533333333335"
+   },
+   "id": "r1-151",
+   "source": "language mirum \"0.3\";\ndesign r1_151 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 2.197 in / 1.5]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n}\n",
+   "source_sha256": "c6d331e9afe8affc64913bceca51d40c0ed381900db709935056989f7b477c1b"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "radius",
+    "value": "346.64000000000004"
+   },
+   "id": "r1-152",
+   "source": "language mirum \"0.3\";\ndesign r1_152 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, ((12.38 mm * (2.25 / 2.25)) * 4) * 7]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n}\n",
+   "source_sha256": "afc1aceb4bb4a0455b5c96aa4faa1cdd996c0d69c298f6b6efaddc8876b25138"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "1609.58"
+   },
+   "id": "r1-153",
+   "source": "language mirum \"0.3\";\ndesign r1_153 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = ((114.97 mm * 7) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "cb0bbd70acf7762ee412058aa9a1ab91447d4c7432e79ab29470b7c2d3bbc164"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "150.0"
+   },
+   "id": "r1-154",
+   "source": "language mirum \"0.3\";\ndesign r1_154 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 15 cm;\n  }\n}\n",
+   "source_sha256": "89de080f462337e97a748b0e42522f75854414411c0990e773081629626c9c4b"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "10.0"
+   },
+   "id": "r1-155",
+   "source": "language mirum \"0.3\";\ndesign r1_155 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1 cm;\n  }\n}\n",
+   "source_sha256": "0f9138eddc0e9c5191c5bc3a3895fca01b00c261a8470f1768021b1ab79fdee4"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "0.5020195188606241"
+   },
+   "id": "r1-156",
+   "source": "language mirum \"0.3\";\ndesign r1_156 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (((67.1 mm - 18.492 mm) * (56.0 mm - 22.315 mm)) / ((129 mm * 7.82 in) / 1 cm)) - 0.137 mm;\n  }\n}\n",
+   "source_sha256": "d091b60a018f108b7a2fcf9b71764e5a47f87062cfc931c80b0827900bc0c2d8"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "19.0"
+   },
+   "id": "r1-157",
+   "source": "language mirum \"0.3\";\ndesign r1_157 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1.9 cm;\n  }\n}\n",
+   "source_sha256": "6cf011eafdd1379609a9325ed8d7cedeb109f35f28893a236c549ccf974ab14c"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "radius",
+    "value": "16.13770520326093"
+   },
+   "id": "r1-158",
+   "source": "language mirum \"0.3\";\ndesign r1_158 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, ((0.03 m * 4.136 in) / 182.77 mm) - 1.106 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n}\n",
+   "source_sha256": "f8a1c1299a083f605deab16bbe236bf93fd1bef356268b6ef5ea3d5226bb2756"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "8330.92"
+   },
+   "id": "r1-159",
+   "source": "language mirum \"0.3\";\ndesign r1_159 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = ((((1 m * 2) / 0.5) + 165.460 mm) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "b073826b15386205fd2f207667e584eabbd82e0edae448f8c4cfb148d702a5bb"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "7.586110729484509"
+   },
+   "id": "r1-160",
+   "source": "language mirum \"0.3\";\ndesign r1_160 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(((63 mm / 10) * (63 mm / 10)) + ((6.97 mm - 2.744 mm) * (6.97 mm - 2.744 mm)));\n  }\n}\n",
+   "source_sha256": "3a899740cc541f6963b70d1ebf8433b1b3de98c47a93c3b7929de730458ee564"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "170.858"
+   },
+   "id": "r1-161",
+   "source": "language mirum \"0.3\";\ndesign r1_161 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 170.858 mm;\n  }\n}\n",
+   "source_sha256": "c89ee92a7207f575b6e7a72745eab063ee439be64a2f218815039dc180fb1132"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "154.1936788620078"
+   },
+   "id": "r1-162",
+   "source": "language mirum \"0.3\";\ndesign r1_162 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(((171 mm - 26.949 mm) * (171 mm - 26.949 mm)) + (55.0 mm * 55.0 mm));\n  }\n}\n",
+   "source_sha256": "252fa03eb09c956663c8e370a676749344f076978c7472a5a9fd28e7145b342d"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "206.16296854673"
+   },
+   "id": "r1-163",
+   "source": "language mirum \"0.3\";\ndesign r1_163 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt((6.6 in * 6.6 in) + (0.12 m * 0.12 m));\n  }\n}\n",
+   "source_sha256": "b62e4253e0ebabc0875dc2ede1685150677714f8ab9a120c8fca97087a32bbb8"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "radius",
+    "value": "207.03365690800698"
+   },
+   "id": "r1-164",
+   "source": "language mirum \"0.3\";\ndesign r1_164 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, ((((7 in * 0.1 m) / 1.19 in) * sqrt((2.4 cm * 2.4 cm) + (5.911 in * 5.911 in))) / (5 in + 161.000 mm)) / 1.5]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n}\n",
+   "source_sha256": "04bdacc4f1e3d92c7aa225a4819ed7bf3bce6c7c29e04ce5b28482db465c102c"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "806.9589999999998"
+   },
+   "id": "r1-165",
+   "source": "language mirum \"0.3\";\ndesign r1_165 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (1 m + 8.26 cm) - 275.641 mm;\n  }\n}\n",
+   "source_sha256": "73e17a32588ee02ee7ce5e09923284100dd80c8b9901bae566d5a7c938065ec5"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "20.61975"
+   },
+   "id": "r1-166",
+   "source": "language mirum \"0.3\";\ndesign r1_166 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 27.493 mm * 0.75;\n  }\n}\n",
+   "source_sha256": "addd754d958c79169dfa6d1c50fb018e9a34f33079ade29b1ab03dcb8c4ee55f"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "60.726"
+   },
+   "id": "r1-167",
+   "source": "language mirum \"0.3\";\ndesign r1_167 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = (((0.1 m - 8.911 mm) * (0.75 / 2.25)) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "67cb969893b15b15435c285465ebff89201c856892f211e002a29a32f02e9dd4"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "0.9"
+   },
+   "id": "r1-168",
+   "source": "language mirum \"0.3\";\ndesign r1_168 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 6.3 mm / 7;\n  }\n}\n",
+   "source_sha256": "c12ee5f2e81b6dfe9234af68c833040af3b3da6ca3cad75c293f512e8bdff744"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "349.9893223884101"
+   },
+   "id": "r1-169",
+   "source": "language mirum \"0.3\";\ndesign r1_169 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = (sqrt(((24.331 mm * 7) * (24.331 mm * 7)) + (((97.723 mm * 42.673 mm) / 103.76 mm) * ((97.723 mm * 42.673 mm) / 103.76 mm))) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "f1e4d7379a7c4c053b6f66cac47fe38123215e0935eaa8c1f45911f16a9a960c"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "40.0"
+   },
+   "id": "r1-170",
+   "source": "language mirum \"0.3\";\ndesign r1_170 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 0.04 m;\n  }\n}\n",
+   "source_sha256": "837d51e34fba27652ce2365422664ea983c2e4b39cd8e4144e9fea94c7fe7c97"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "671.7932777676019"
+   },
+   "id": "r1-171",
+   "source": "language mirum \"0.3\";\ndesign r1_171 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (((18.2 mm + 179.9 mm) - 52.782 mm) * (63.800 mm * 4)) / ((149 mm / 2.25) - 11.019 mm);\n  }\n}\n",
+   "source_sha256": "91b15bf05c7861b88aaf8ccfea54812280a4012332f2fd247326aac69847efef"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "291.98"
+   },
+   "id": "r1-172",
+   "source": "language mirum \"0.3\";\ndesign r1_172 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (145.99 mm * (2.25 / 2.25)) / 0.5;\n  }\n}\n",
+   "source_sha256": "3e66a9c73b0a8a721b6460221c53239cfc14b3b51489cd42c0d5a894f7d44ba3"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "radius",
+    "value": "90.0"
+   },
+   "id": "r1-173",
+   "source": "language mirum \"0.3\";\ndesign r1_173 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 9 cm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n}\n",
+   "source_sha256": "cda3a1f83dc92611596385f5df8dfd2ec0f37c29a9ca3f9687c9cb7bce707863"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "93.89800000000001"
+   },
+   "id": "r1-174",
+   "source": "language mirum \"0.3\";\ndesign r1_174 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 162.83 mm - 68.932 mm;\n  }\n}\n",
+   "source_sha256": "4510bdc45190ba12ac9fa125c8bbae9fe8a7d8e5721dc825d9cd70b4a898c275"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "radius",
+    "value": "93.908"
+   },
+   "id": "r1-175",
+   "source": "language mirum \"0.3\";\ndesign r1_175 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 93.908 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n}\n",
+   "source_sha256": "be82026a2dcfca3292dbeae6a533d67cdb9a96436b93344f2685f70545ad8038"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "101.6"
+   },
+   "id": "r1-176",
+   "source": "language mirum \"0.3\";\ndesign r1_176 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 101.60 mm;\n  }\n}\n",
+   "source_sha256": "70bfcebb9bdf826588d92ab4b456d3377fb5028184c05c9f2a0c685036c218b0"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "780.0"
+   },
+   "id": "r1-177",
+   "source": "language mirum \"0.3\";\ndesign r1_177 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = ((13.0 cm * 3) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "bde21ebd77d632c17f2653ab3c67a2e9b06d222dc90b837d8b745466beb19548"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "20.0"
+   },
+   "id": "r1-178",
+   "source": "language mirum \"0.3\";\ndesign r1_178 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 0.02 m;\n  }\n}\n",
+   "source_sha256": "76b4161138a65876edc48f73868bcfe8b310c3bba7bc7e35319bd22bd753dd92"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "1995.1877180739702"
+   },
+   "id": "r1-179",
+   "source": "language mirum \"0.3\";\ndesign r1_179 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = (((190.1 mm * 188 mm) / 35.825 mm) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "18e80bdf605fd7839dd5d8af9f0700c3b3eb35181c3725b3704cc16f0c990df4"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "radius",
+    "value": "191.2"
+   },
+   "id": "r1-180",
+   "source": "language mirum \"0.3\";\ndesign r1_180 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 191.2 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n}\n",
+   "source_sha256": "48d3bb65e68641bc3242eb2a4ffac1740a6f69c2abab2730b93ee3026506b4ad"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "6543.503391715925"
+   },
+   "id": "r1-181",
+   "source": "language mirum \"0.3\";\ndesign r1_181 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (0.1 m * (0.09 m * (2 / 0.1))) / 1.083 in;\n  }\n}\n",
+   "source_sha256": "e0267e2f7201b56f431137aab34b14820e3de31d9c2705fb2f3328af35f22eec"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "28.0"
+   },
+   "id": "r1-182",
+   "source": "language mirum \"0.3\";\ndesign r1_182 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = (1.4 cm * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "71f98ce67d133f54e16b04a56f37f317fd2a3359527638283cea9becab934540"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "397.34999999999997"
+   },
+   "id": "r1-183",
+   "source": "language mirum \"0.3\";\ndesign r1_183 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 8.83 cm * (2.25 / 0.5);\n  }\n}\n",
+   "source_sha256": "edfb3aa3fecb169ad2db9fe23ca36f6029220e9bff1e5d079cdc71c5c5625ca4"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "171.0"
+   },
+   "id": "r1-184",
+   "source": "language mirum \"0.3\";\ndesign r1_184 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 17.1 cm;\n  }\n}\n",
+   "source_sha256": "b3a15fbe3c9a725c2f50c6537439c85ed708fa52cd22b1019ec0d13cec7829d1"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "2238.857142857143"
+   },
+   "id": "r1-185",
+   "source": "language mirum \"0.3\";\ndesign r1_185 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = (((19.59 cm / 7) * (4 / 0.1)) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "db9e467d89b7e7c226ffc6a87e4632c8f212a49b8ffadf78e19d9006e628d56b"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "542.136"
+   },
+   "id": "r1-186",
+   "source": "language mirum \"0.3\";\ndesign r1_186 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = ((0.108 m + 6.42 in) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "c8fdaa93bef9abd7b46bf4423adf30894cdb73db73a746e55ac985809e955ea6"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "radius",
+    "value": "32.13475"
+   },
+   "id": "r1-187",
+   "source": "language mirum \"0.3\";\ndesign r1_187 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, ((57.4 mm / 0.75) - 33.687 mm) * 0.75]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n}\n",
+   "source_sha256": "5e49c848a45e97fa45810dd92a3b5e1e9892507fc93579acb80d73735b3d5a86"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "451.0972800849181"
+   },
+   "id": "r1-188",
+   "source": "language mirum \"0.3\";\ndesign r1_188 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt((5.97 in * 5.97 in) + (0.10 m * 0.10 m)) + ((148.2 mm * 0.2 m) / 11 cm);\n  }\n}\n",
+   "source_sha256": "62b8def638f574ce7286f56e21837c6cbf3621113180e3546f3c550429c54522"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "1155.308"
+   },
+   "id": "r1-189",
+   "source": "language mirum \"0.3\";\ndesign r1_189 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = ((82.522 mm * 7) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "e990474307fea8d103f431ffacebf45f38b60bf5c919aba9d55adea18f62deb1"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "10.406538803489978"
+   },
+   "id": "r1-190",
+   "source": "language mirum \"0.3\";\ndesign r1_190 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = ((16.804 cm - 54.316 mm) * (53.4 mm / 2.25)) / sqrt((186.73 mm * 186.73 mm) + (18 cm * 18 cm));\n  }\n}\n",
+   "source_sha256": "a03ab8d5ab3c698c759e6c68f6177fcc772f295712c74d1a558005b766a0bc25"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "290.0"
+   },
+   "id": "r1-191",
+   "source": "language mirum \"0.3\";\ndesign r1_191 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = (145 mm * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "155bad718eab684774459a9f1b4b371c0687274d8bbb2616d5a1da04dc92f9c3"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "87.54492857142857"
+   },
+   "id": "r1-192",
+   "source": "language mirum \"0.3\";\ndesign r1_192 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 8.5 cm + ((106.887 mm / 7) * (0.5 / 3));\n  }\n}\n",
+   "source_sha256": "2d75ad9323ba0e9660fcc67b6f013c4bdd4e705874ddd50c3dc868d21dd99dc3"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "distance",
+    "value": "3.2329227652422294"
+   },
+   "id": "r1-193",
+   "source": "language mirum \"0.3\";\ndesign r1_193 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (((11.8 cm * 0.1) / 2.25) * 13 cm) / sqrt((sqrt((61.00 mm * 61.00 mm) + (0.2 m * 0.2 m)) * sqrt((61.00 mm * 61.00 mm) + (0.2 m * 0.2 m))) + (27.42 mm * 27.42 mm));\n  }\n}\n",
+   "source_sha256": "14cf3bae4cc17615ae4fca9323bfa89a1de777759b4ad010a07e137de829eedf"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "radius",
+    "value": "25.814"
+   },
+   "id": "r1-194",
+   "source": "language mirum \"0.3\";\ndesign r1_194 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, ((8 in * (0.1 / 2)) - 2.571 mm) + ((24.3 mm * 3) / 4)]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n}\n",
+   "source_sha256": "0d730a883fc9126aaf25f3acddb0e213584061e49cf9211ea99a12575779e2ca"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "mass_max",
+    "value": "1000.0"
+   },
+   "id": "r1-195",
+   "source": "language mirum \"0.3\";\ndesign r1_195 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  require {\n    mass_max = ((1 m * 0.5) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "source_sha256": "46538717d16139c93a16779af2b57214a84bd86ca63c1313719ba921f743f677"
+  },
+  {
+   "category": "valid",
+   "expected": {
+    "decision": "accepted",
+    "field": "radius",
+    "value": "29.896666666666665"
+   },
+   "id": "r1-196",
+   "source": "language mirum \"0.3\";\ndesign r1_196 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 89.69 mm * (0.5 / 1.5)]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n}\n",
+   "source_sha256": "8ee32da147255248ad60a8eaddf3bc38bfe0b1bc0e8e83107f95720ad9c549cf"
+  },
+  {
+   "category": "divide_by_zero",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 34,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-197",
+   "source": "language mirum \"0.3\";\ndesign r1_197 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (1 m * 7.37 in) / (2 mm - 2 mm);\n  }\n}\n",
+   "source_sha256": "d6a99d4494c288215430cd4688b4aed58926504a5ee77ab03c20fc4878a66628"
+  },
+  {
+   "category": "divide_by_zero",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 42,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-198",
+   "source": "language mirum \"0.3\";\ndesign r1_198 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = ((161 mm / 2) * 4.4 mm) / (1 in - 25.4 mm);\n  }\n}\n",
+   "source_sha256": "7c01ea0b5030884bfd9b2b6e25cbc224c24c5a334cff419bc70a0fce850f0dc7"
+  },
+  {
+   "category": "divide_by_zero",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 43,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-199",
+   "source": "language mirum \"0.3\";\ndesign r1_199 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (38.0 mm * (1.5 / 2.25)) / (0.1 + 0.2 - 0.3);\n  }\n}\n",
+   "source_sha256": "0d0af7ad74824f1e006ff451bd5b83d2f49715e8e32e3e25fe370322f41c4085"
+  },
+  {
+   "category": "divide_by_zero",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 56,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-200",
+   "source": "language mirum \"0.3\";\ndesign r1_200 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = ((51.248 mm * (10 / 2.25)) * 0.029 m) / (1 m - 1000 mm);\n  }\n}\n",
+   "source_sha256": "fd9fcb34d0aadb811e96c9cf166337ffaf021cad426bd2346ae67166702fcd81"
+  },
+  {
+   "category": "divide_by_zero",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 29,
+    "decision": "refused",
+    "line": 3
+   },
+   "id": "r1-201",
+   "source": "language mirum \"0.3\";\ndesign r1_201 {\n  let x = (97 mm + 0.1 m) / (3 * 0.1 - 0.3);\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = x * 1;\n  }\n}\n",
+   "source_sha256": "dcc5f250bf84301a4a2a6df9ee28be8ff01424f7a9cad9332aa5fe07fce23640"
+  },
+  {
+   "category": "divide_by_zero",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 37,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-202",
+   "source": "language mirum \"0.3\";\ndesign r1_202 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (118.335 mm * 1.5) / (sqrt(4) - 2);\n  }\n}\n",
+   "source_sha256": "3c82a10a134d415fd14fb4020849a8698fc321f23b672e14ddd276def607f6cd"
+  },
+  {
+   "category": "divide_by_zero",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 42,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-203",
+   "source": "language mirum \"0.3\";\ndesign r1_203 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (14.873 cm * (10 / 10)) / (sqrt(0.25) - 0.5);\n  }\n}\n",
+   "source_sha256": "b9bafa89797292a1f9bfe00f70ab2a411d8b0794bc93467907f952ba8494aed9"
+  },
+  {
+   "category": "divide_by_zero",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 64,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-204",
+   "source": "language mirum \"0.3\";\ndesign r1_204 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (((5.72 in * 160 mm) / 14.417 mm) * 3.209 in) / (2 cm - 20 mm);\n  }\n}\n",
+   "source_sha256": "245ae451282b43a8db03c3bf8aae400bfde0d0629b96c0fec52e24cc708025f1"
+  },
+  {
+   "category": "divide_by_zero",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 38,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-205",
+   "source": "language mirum \"0.3\";\ndesign r1_205 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (12.89 mm + 7.1 mm) / (0.3 - 0.1 * 3);\n  }\n}\n",
+   "source_sha256": "5a9a88eba8f9bd0f5c99843c336f73d83a9df2c27a78936e32bc8e073f07263a"
+  },
+  {
+   "category": "divide_by_zero",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 64,
+    "decision": "refused",
+    "line": 3
+   },
+   "id": "r1-206",
+   "source": "language mirum \"0.3\";\ndesign r1_206 {\n  let x = (sqrt((0.1 m * 0.1 m) + (37 mm * 37 mm)) * 0.12 m) / (1e-3 m - 1 mm);\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = x * 1;\n  }\n}\n",
+   "source_sha256": "aad42b1eba97943b5742b164005ed0058cc6a59d120b72d775994d3f105fe470"
+  },
+  {
+   "category": "divide_by_zero",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 37,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-207",
+   "source": "language mirum \"0.3\";\ndesign r1_207 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (5.697 in + 0.1 m) / (7 * 0.1 - 0.7);\n  }\n}\n",
+   "source_sha256": "4945393403822891b5d3ca3aab9a89549a05b2122d59c2470cb8ea6728cd9664"
+  },
+  {
+   "category": "divide_by_zero",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 53,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-208",
+   "source": "language mirum \"0.3\";\ndesign r1_208 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = ((40.728 mm * 36.7 mm) / 98.64 mm) / (0.5 * 4 - 2);\n  }\n}\n",
+   "source_sha256": "fb87e7d4cade02963415c413ba3ee43672526c606f8160d06c56b3c87e1c9c18"
+  },
+  {
+   "category": "divide_by_zero",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 51,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-209",
+   "source": "language mirum \"0.3\";\ndesign r1_209 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = ((192.745 mm + 2.7 in) * 3.8 in) / (sqrt(9 mm * 1 mm * 1 mm * 1 mm) - 3 mm * 1 mm);\n  }\n}\n",
+   "source_sha256": "539e9886cddcae0d00f2d432c181b64ba4e616e2636780ea8cb26059a11a88be"
+  },
+  {
+   "category": "divide_by_zero",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 45,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-210",
+   "source": "language mirum \"0.3\";\ndesign r1_210 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = ((17 cm * 29 mm) / 150 mm) / (10 / 4 - 2.5);\n  }\n}\n",
+   "source_sha256": "fcb47d9342208d7df890fae4ea5c5a8fd6f0268d3ec94f5ccd775a7418288684"
+  },
+  {
+   "category": "divide_by_zero",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 17,
+    "decision": "refused",
+    "line": 3
+   },
+   "id": "r1-211",
+   "source": "language mirum \"0.3\";\ndesign r1_211 {\n  let x = 1 m / (1.1 * 1.1 - 1.21);\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = x * 1;\n  }\n}\n",
+   "source_sha256": "8ef2ed157212b0c44d727dd86c0d4caa92df0cc0dbd0cc93bf4380dbef32494e"
+  },
+  {
+   "category": "divide_by_zero",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 36,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-212",
+   "source": "language mirum \"0.3\";\ndesign r1_212 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (2.26 in * 0.2 m) / (2 mm - 2 mm);\n  }\n}\n",
+   "source_sha256": "68dc9dd62b52f3bd13b9bdc65ae42b13a1337e97a7916b50e9565c73f04a4d79"
+  },
+  {
+   "category": "divide_by_zero",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 39,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-213",
+   "source": "language mirum \"0.3\";\ndesign r1_213 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (4.255 cm * 4.66 in) / (1 in - 25.4 mm);\n  }\n}\n",
+   "source_sha256": "b238b983cdcbe9cd5ba595ecbfc5272d11f33aa8110494a1afb64e46b2c37132"
+  },
+  {
+   "category": "divide_by_zero",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 41,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-214",
+   "source": "language mirum \"0.3\";\ndesign r1_214 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (4.210 in - 36.729 mm) / (0.1 + 0.2 - 0.3);\n  }\n}\n",
+   "source_sha256": "01b4e33d64312cc8aa23a1e4927a61880a2fb0a3cd353b50ade55e27ab800380"
+  },
+  {
+   "category": "divide_by_zero",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 36,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-215",
+   "source": "language mirum \"0.3\";\ndesign r1_215 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (54 mm * 8.00 mm) / (1 m - 1000 mm);\n  }\n}\n",
+   "source_sha256": "f5079a15f8cd6945566387acdfd9c5287584436dea443fbf8177554f2c396706"
+  },
+  {
+   "category": "divide_by_zero",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 29,
+    "decision": "refused",
+    "line": 3
+   },
+   "id": "r1-216",
+   "source": "language mirum \"0.3\";\ndesign r1_216 {\n  let x = (0.9 in * 2.25) / (3 * 0.1 - 0.3);\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = x * 1;\n  }\n}\n",
+   "source_sha256": "21bf0707ce37a2686c628f56f04d1a9ebaf5633ff96cd0e77997a39b3ebd04a3"
+  },
+  {
+   "category": "divide_by_zero",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 25,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-217",
+   "source": "language mirum \"0.3\";\ndesign r1_217 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 0.03 m / (sqrt(4) - 2);\n  }\n}\n",
+   "source_sha256": "24bad6ec16515fe2a740c7b88e95b0b2a21fefbff5d3a2333f6734ca9910f96f"
+  },
+  {
+   "category": "divide_by_zero",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 64,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-218",
+   "source": "language mirum \"0.3\";\ndesign r1_218 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt((1 m * 1 m) + (130.100 mm * 130.100 mm)) / (sqrt(0.25) - 0.5);\n  }\n}\n",
+   "source_sha256": "56e4757885fb02d67743702dfedb0f3bb421282237602b550b0f8c9e536f3a77"
+  },
+  {
+   "category": "divide_by_zero",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 37,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-219",
+   "source": "language mirum \"0.3\";\ndesign r1_219 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (197 mm * 6.09 in) / (2 cm - 20 mm);\n  }\n}\n",
+   "source_sha256": "866021a97589bd8cb3fdf3958d668f2486484ddf55550c020cd4a43762641319"
+  },
+  {
+   "category": "divide_by_zero",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 54,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-220",
+   "source": "language mirum \"0.3\";\ndesign r1_220 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = ((2.589 cm * 125.7 mm) / 11.571 cm) / (0.3 - 0.1 * 3);\n  }\n}\n",
+   "source_sha256": "3c9bae381d5a044dfaa3e13d264a4492722474be2d1648cca7970424003c45e0"
+  },
+  {
+   "category": "divide_by_zero",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 49,
+    "decision": "refused",
+    "line": 3
+   },
+   "id": "r1-221",
+   "source": "language mirum \"0.3\";\ndesign r1_221 {\n  let x = ((175.9 mm - 54.866 mm) * 159.1 mm) / (1e-3 m - 1 mm);\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = x * 1;\n  }\n}\n",
+   "source_sha256": "f426ea5ec294a4183e9859feb98f7e1d86d7e6d21a6bd8dffa7ccbac1077af86"
+  },
+  {
+   "category": "divide_by_zero",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 64,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-222",
+   "source": "language mirum \"0.3\";\ndesign r1_222 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt((10.224 cm * 10.224 cm) + (1 in * 1 in)) / (7 * 0.1 - 0.7);\n  }\n}\n",
+   "source_sha256": "cf8f175730fc43e4c9974dcbfbe553c031993b88ced1897fc1284d7fbf6194ee"
+  },
+  {
+   "category": "divide_by_zero",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 39,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-223",
+   "source": "language mirum \"0.3\";\ndesign r1_223 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (196.6 mm * (7 / 7)) / (0.5 * 4 - 2);\n  }\n}\n",
+   "source_sha256": "c2c620830014b4bcad29c7171df37361009e4fe6c8f5648e320d4946fd2be3fc"
+  },
+  {
+   "category": "divide_by_zero",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 58,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-224",
+   "source": "language mirum \"0.3\";\ndesign r1_224 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (((105.2 mm * 43 mm) / 39.83 mm) * 1 m) / (sqrt(9 mm * 1 mm * 1 mm * 1 mm) - 3 mm * 1 mm);\n  }\n}\n",
+   "source_sha256": "f1a140ae82184c89efdfe80b6c01581d43c98976ea395151b21d999ed943fe04"
+  },
+  {
+   "category": "divide_by_zero",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 27,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-225",
+   "source": "language mirum \"0.3\";\ndesign r1_225 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 30.50 mm / (10 / 4 - 2.5);\n  }\n}\n",
+   "source_sha256": "d0dcfc03b054594ee8c9040f0dab1926ac94ce245fed38e04195f42e5d601395"
+  },
+  {
+   "category": "divide_by_zero",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 35,
+    "decision": "refused",
+    "line": 3
+   },
+   "id": "r1-226",
+   "source": "language mirum \"0.3\";\ndesign r1_226 {\n  let x = (4.08 in + 138.07 mm) / (1.1 * 1.1 - 1.21);\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = x * 1;\n  }\n}\n",
+   "source_sha256": "fe68f5eae523e8068b688a718d3cffc050b3921f5ef2299259e1f5a19b39ca33"
+  },
+  {
+   "category": "negative_sqrt",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-227",
+   "source": "language mirum \"0.3\";\ndesign r1_227 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(4 mm * 1 mm - 5 mm * 1 mm);\n  }\n}\n",
+   "source_sha256": "430fb78988b5e0c09deb2c6d4a378d7ede413db883bb8b8e4cba8ac256518eac"
+  },
+  {
+   "category": "negative_sqrt",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-228",
+   "source": "language mirum \"0.3\";\ndesign r1_228 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(1 - 1.0000001) * 1 mm;\n  }\n}\n",
+   "source_sha256": "8e04b6b8b75f1aa441a9550568c97ddc2f1d2914f7ef2e53b7f31d1311f74e2c"
+  },
+  {
+   "category": "negative_sqrt",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-229",
+   "source": "language mirum \"0.3\";\ndesign r1_229 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(0.1 + 0.2 - 0.30000000000000004) * 1 mm;\n  }\n}\n",
+   "source_sha256": "7f1b529ef79fc2891fcc2556f7932b735ad87befaa898db17d8db4413b6cf2d7"
+  },
+  {
+   "category": "negative_sqrt",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-230",
+   "source": "language mirum \"0.3\";\ndesign r1_230 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(2 - 3) * 1 mm;\n  }\n}\n",
+   "source_sha256": "ecdf50a5ae52e0742f242593ddc877deb492b70a5ccc5d97b323e9a88f7b6456"
+  },
+  {
+   "category": "negative_sqrt",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-231",
+   "source": "language mirum \"0.3\";\ndesign r1_231 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(1 cm * 1 cm - 101 mm * 1 mm);\n  }\n}\n",
+   "source_sha256": "ffdfb14d70324f8a2b1f6d6ba2f50c90cc11b199fb1909fe29c7558bb54d51a9"
+  },
+  {
+   "category": "negative_sqrt",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 16,
+    "decision": "refused",
+    "line": 3
+   },
+   "id": "r1-232",
+   "source": "language mirum \"0.3\";\ndesign r1_232 {\n  let x = sqrt(0 - 1e-300) * 1 mm;\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = x * 1;\n  }\n}\n",
+   "source_sha256": "d18d0cb7c335fe0c8c64297696672634d54e5e561caeff47dea64b0f17346be7"
+  },
+  {
+   "category": "negative_sqrt",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-233",
+   "source": "language mirum \"0.3\";\ndesign r1_233 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(3 * 0.1 - 0.31) * 1 mm;\n  }\n}\n",
+   "source_sha256": "1b70ab249ecb4cebf7945ba917269ed5bd957804caea948327b840f5763eb076"
+  },
+  {
+   "category": "negative_sqrt",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-234",
+   "source": "language mirum \"0.3\";\ndesign r1_234 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(1e-20 - 2e-20) * 1 mm;\n  }\n}\n",
+   "source_sha256": "e5a5489b11bf02e9b8d132cbc8373fc04bf9c4c3d8d44e60a696d853d6a5e5e3"
+  },
+  {
+   "category": "negative_sqrt",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-235",
+   "source": "language mirum \"0.3\";\ndesign r1_235 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(25.4 mm * 1 mm - 1 in * 1 in);\n  }\n}\n",
+   "source_sha256": "99ac7d2219e9f4f03b88eb1b0f52da3d4146c5fa0ee4219fb1c7b89fcad41189"
+  },
+  {
+   "category": "negative_sqrt",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-236",
+   "source": "language mirum \"0.3\";\ndesign r1_236 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(2.25 - 1.5 * 1.5 - 0.000001) * 1 mm;\n  }\n}\n",
+   "source_sha256": "26975c68b121e8198d5f06c3b8c28be26e494e7ceebcb72f77fc1a939b8cf805"
+  },
+  {
+   "category": "negative_sqrt",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-237",
+   "source": "language mirum \"0.3\";\ndesign r1_237 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(4 mm * 1 mm - 5 mm * 1 mm);\n  }\n}\n",
+   "source_sha256": "e6e26d1c0a14a082f789c9c25f79618b15b6946d0fb294c05daed34598f0de26"
+  },
+  {
+   "category": "negative_sqrt",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 16,
+    "decision": "refused",
+    "line": 3
+   },
+   "id": "r1-238",
+   "source": "language mirum \"0.3\";\ndesign r1_238 {\n  let x = sqrt(1 - 1.0000001) * 1 mm;\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = x * 1;\n  }\n}\n",
+   "source_sha256": "78e02f0a47cacfaa9fe866b6c5a44c243387cf9e86a6659e9075c0ac386b134c"
+  },
+  {
+   "category": "negative_sqrt",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-239",
+   "source": "language mirum \"0.3\";\ndesign r1_239 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(0.1 + 0.2 - 0.30000000000000004) * 1 mm;\n  }\n}\n",
+   "source_sha256": "1b4fdd35ba149c156736415649e099ee0482628f6b1ec47e1fee5f1d988a5299"
+  },
+  {
+   "category": "negative_sqrt",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-240",
+   "source": "language mirum \"0.3\";\ndesign r1_240 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(2 - 3) * 1 mm;\n  }\n}\n",
+   "source_sha256": "1ffc837a1785f8cb9c12f94263ddad13137824320d9b15828205bf7851df3ca9"
+  },
+  {
+   "category": "negative_sqrt",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-241",
+   "source": "language mirum \"0.3\";\ndesign r1_241 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(1 cm * 1 cm - 101 mm * 1 mm);\n  }\n}\n",
+   "source_sha256": "473100c93ca7a8b35ab92ad36dbd7986557d745d832875da99eb4e4fcdc0b923"
+  },
+  {
+   "category": "negative_sqrt",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-242",
+   "source": "language mirum \"0.3\";\ndesign r1_242 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(0 - 1e-300) * 1 mm;\n  }\n}\n",
+   "source_sha256": "67cdfcd474b57105abc5f32f91066a0fb27d2e0d43f724b41b616e913b9b70c2"
+  },
+  {
+   "category": "negative_sqrt",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-243",
+   "source": "language mirum \"0.3\";\ndesign r1_243 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(3 * 0.1 - 0.31) * 1 mm;\n  }\n}\n",
+   "source_sha256": "41326941b88e355e1bda279e68ba4542f0bbef1f7967146985022c47abfd5da0"
+  },
+  {
+   "category": "negative_sqrt",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 16,
+    "decision": "refused",
+    "line": 3
+   },
+   "id": "r1-244",
+   "source": "language mirum \"0.3\";\ndesign r1_244 {\n  let x = sqrt(1e-20 - 2e-20) * 1 mm;\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = x * 1;\n  }\n}\n",
+   "source_sha256": "203989bfe18a2a1a09bf3b584985bed27fa5eb68143c0d2dc64974a8abcd9676"
+  },
+  {
+   "category": "negative_sqrt",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-245",
+   "source": "language mirum \"0.3\";\ndesign r1_245 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(25.4 mm * 1 mm - 1 in * 1 in);\n  }\n}\n",
+   "source_sha256": "a3e55c14b8eb8825732b6412fdea70371c6b2d7357ea5db826ce1c0500f5025f"
+  },
+  {
+   "category": "negative_sqrt",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-246",
+   "source": "language mirum \"0.3\";\ndesign r1_246 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(2.25 - 1.5 * 1.5 - 0.000001) * 1 mm;\n  }\n}\n",
+   "source_sha256": "3f8ff4ebdb7389bd23bbee37dd10b81ded0475f8e86530a61ef5bf6bb12bb0db"
+  },
+  {
+   "category": "negative_sqrt",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-247",
+   "source": "language mirum \"0.3\";\ndesign r1_247 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(4 mm * 1 mm - 5 mm * 1 mm);\n  }\n}\n",
+   "source_sha256": "740bc224b0f0fe35c6090a758bb7e79fd1a1edb90c83824a3ee7c859b31875fd"
+  },
+  {
+   "category": "negative_sqrt",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-248",
+   "source": "language mirum \"0.3\";\ndesign r1_248 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(1 - 1.0000001) * 1 mm;\n  }\n}\n",
+   "source_sha256": "289795771828103360aaf0aed82792888a17d95f36f6a9a6a2d46a56308d3807"
+  },
+  {
+   "category": "negative_sqrt",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-249",
+   "source": "language mirum \"0.3\";\ndesign r1_249 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(0.1 + 0.2 - 0.30000000000000004) * 1 mm;\n  }\n}\n",
+   "source_sha256": "aa60aa5538e4d85f171df1876407781782faf0f7585bfc5b532e55b27bc33031"
+  },
+  {
+   "category": "negative_sqrt",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 16,
+    "decision": "refused",
+    "line": 3
+   },
+   "id": "r1-250",
+   "source": "language mirum \"0.3\";\ndesign r1_250 {\n  let x = sqrt(2 - 3) * 1 mm;\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = x * 1;\n  }\n}\n",
+   "source_sha256": "d77ecea24c0dd979a8b89d751bafb8693506477651892be6dc01504de2391612"
+  },
+  {
+   "category": "negative_sqrt",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-251",
+   "source": "language mirum \"0.3\";\ndesign r1_251 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(1 cm * 1 cm - 101 mm * 1 mm);\n  }\n}\n",
+   "source_sha256": "a08b6097b127c60a5c25f3e775d7b83ceedb2b5407a2ae83ee50cc61a890d7a6"
+  },
+  {
+   "category": "negative_sqrt",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-252",
+   "source": "language mirum \"0.3\";\ndesign r1_252 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(0 - 1e-300) * 1 mm;\n  }\n}\n",
+   "source_sha256": "b70204036a151cf6bc270045945129b919fa41944b6acea58711227b2251eb51"
+  },
+  {
+   "category": "negative_sqrt",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-253",
+   "source": "language mirum \"0.3\";\ndesign r1_253 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(3 * 0.1 - 0.31) * 1 mm;\n  }\n}\n",
+   "source_sha256": "d1bfe11cb5008a7d0644381aa0d87e06462708b288852bf696936adfee555723"
+  },
+  {
+   "category": "negative_sqrt",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-254",
+   "source": "language mirum \"0.3\";\ndesign r1_254 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(1e-20 - 2e-20) * 1 mm;\n  }\n}\n",
+   "source_sha256": "3034bc341b74c6b263429131127526430d8328c1157746584e7137fd83b1e704"
+  },
+  {
+   "category": "negative_sqrt",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-255",
+   "source": "language mirum \"0.3\";\ndesign r1_255 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(25.4 mm * 1 mm - 1 in * 1 in);\n  }\n}\n",
+   "source_sha256": "ca0b4866ce22ffc69f23531e2d5ccc3c54bec34ca9aac2c3fe8b465b163ea9fd"
+  },
+  {
+   "category": "negative_sqrt",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 16,
+    "decision": "refused",
+    "line": 3
+   },
+   "id": "r1-256",
+   "source": "language mirum \"0.3\";\ndesign r1_256 {\n  let x = sqrt(2.25 - 1.5 * 1.5 - 0.000001) * 1 mm;\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = x * 1;\n  }\n}\n",
+   "source_sha256": "d0ac03a8f57dcbc4067c2d5a727efcc43c6467127fc90d05f652152dfb23bf0c"
+  },
+  {
+   "category": "overflow",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 17,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-257",
+   "source": "language mirum \"0.3\";\ndesign r1_257 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (1e300 mm * 1e300) / 1 m;\n  }\n}\n",
+   "source_sha256": "138fe6cda8314d13bdc6ee0dd98b008f6b5a8333f5399492b1903643884578da"
+  },
+  {
+   "category": "overflow",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 17,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-258",
+   "source": "language mirum \"0.3\";\ndesign r1_258 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (1e300 * 1e300) * 1 mm;\n  }\n}\n",
+   "source_sha256": "f5aef7d97a41fa586bd2ebb4c3d743f1d85c2e5ace2d56a076b94f8cd27aa7e6"
+  },
+  {
+   "category": "overflow",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-259",
+   "source": "language mirum \"0.3\";\ndesign r1_259 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1e308 mm + 1e308 mm;\n  }\n}\n",
+   "source_sha256": "f547843b3ba92373de0d811fa455aba4d8a2431d72b1426027b3a3cde7c2bb99"
+  },
+  {
+   "category": "overflow",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-260",
+   "source": "language mirum \"0.3\";\ndesign r1_260 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (1 mm / 1e-300) * 1e20;\n  }\n}\n",
+   "source_sha256": "fc94696cb1c21c3ec202dfdd33905a9bf92591e278837f067b084f3a7fbd910e"
+  },
+  {
+   "category": "overflow",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 17,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-261",
+   "source": "language mirum \"0.3\";\ndesign r1_261 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (1e200 mm * 1e200) / 1 m;\n  }\n}\n",
+   "source_sha256": "e2f28d2c61a76a3c32c472079d211ef42191eddca6822c4749f36a351d4e9abf"
+  },
+  {
+   "category": "overflow",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 17,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-262",
+   "source": "language mirum \"0.3\";\ndesign r1_262 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (1e200 * 1e200) * 1 mm;\n  }\n}\n",
+   "source_sha256": "0c0809ee63001c84dfb4d13929b22b2aa12672d7ec439364ad0704f05e8cc163"
+  },
+  {
+   "category": "overflow",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 11,
+    "decision": "refused",
+    "line": 3
+   },
+   "id": "r1-263",
+   "source": "language mirum \"0.3\";\ndesign r1_263 {\n  let x = 1e308 mm + 1e308 mm;\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = x * 1;\n  }\n}\n",
+   "source_sha256": "17469e72eca50bacbb1be1267ab34484666a2b749c2369feb721d9efc711ee3d"
+  },
+  {
+   "category": "overflow",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-264",
+   "source": "language mirum \"0.3\";\ndesign r1_264 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (1 mm / 1e-200) * 1e120;\n  }\n}\n",
+   "source_sha256": "62d38064dcaa9478d8152e4623b6f10db72c75cb25a87d870dbd60b244f65760"
+  },
+  {
+   "category": "overflow",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 17,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-265",
+   "source": "language mirum \"0.3\";\ndesign r1_265 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (1e308 mm * 1e308) / 1 m;\n  }\n}\n",
+   "source_sha256": "20b631e0dd17ce06a6271ae94e51e01db27c7dbd6ff9df06beb61c403758474a"
+  },
+  {
+   "category": "overflow",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 17,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-266",
+   "source": "language mirum \"0.3\";\ndesign r1_266 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (1e308 * 1e308) * 1 mm;\n  }\n}\n",
+   "source_sha256": "db0f7230cb14d8047ea088f4fbbda59861c961fb2e786bccc0536ce02b2e7186"
+  },
+  {
+   "category": "overflow",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-267",
+   "source": "language mirum \"0.3\";\ndesign r1_267 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1e308 mm + 1e308 mm;\n  }\n}\n",
+   "source_sha256": "07cad08b3ec0c66f7e9da6768ade811e9211104add19a9bc0e64d8790b30521a"
+  },
+  {
+   "category": "overflow",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-268",
+   "source": "language mirum \"0.3\";\ndesign r1_268 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (1 mm / 1e-308) * 1e12;\n  }\n}\n",
+   "source_sha256": "62ffe777a743b23e6e95eebfbaaa41ebdbc5836f74913333f00973fa9e92e2ca"
+  },
+  {
+   "category": "overflow",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 17,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-269",
+   "source": "language mirum \"0.3\";\ndesign r1_269 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (1e250 mm * 1e250) / 1 m;\n  }\n}\n",
+   "source_sha256": "3eab8140d436f573b138d75908ec3309beea4107fd672c717fb6e0457830666b"
+  },
+  {
+   "category": "overflow",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 12,
+    "decision": "refused",
+    "line": 3
+   },
+   "id": "r1-270",
+   "source": "language mirum \"0.3\";\ndesign r1_270 {\n  let x = (1e250 * 1e250) * 1 mm;\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = x * 1;\n  }\n}\n",
+   "source_sha256": "9ab4203af780def0c357776f3fafe96ea47a408bb4e682ae434a753ed4f0bf77"
+  },
+  {
+   "category": "overflow",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-271",
+   "source": "language mirum \"0.3\";\ndesign r1_271 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1e308 mm + 1e308 mm;\n  }\n}\n",
+   "source_sha256": "76bc95a8aebf3dc79632c1a130dc185e155eb2ca84f11ccbfb196a5a14f28141"
+  },
+  {
+   "category": "overflow",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-272",
+   "source": "language mirum \"0.3\";\ndesign r1_272 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (1 mm / 1e-250) * 1e70;\n  }\n}\n",
+   "source_sha256": "f3ed2cd9097b25458a59861dee66aee94205c771a014aee972b624282ea57326"
+  },
+  {
+   "category": "overflow",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-273",
+   "source": "language mirum \"0.3\";\ndesign r1_273 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1 mm / (1.4142135623730951 - sqrt(2));\n  }\n}\n",
+   "source_sha256": "a8c68c33bcde2be33878dd59d3685280154ed718a9f16168647b93f07f6fc900"
+  },
+  {
+   "category": "overflow",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-274",
+   "source": "language mirum \"0.3\";\ndesign r1_274 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1 mm / (1.7320508075688772 - sqrt(3));\n  }\n}\n",
+   "source_sha256": "76746c921912515c75802aad71ba2e9e57ef796dc16c66030dd6bf01083fa87d"
+  },
+  {
+   "category": "overflow",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-275",
+   "source": "language mirum \"0.3\";\ndesign r1_275 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1 mm / (2.23606797749979 - sqrt(5));\n  }\n}\n",
+   "source_sha256": "1e0ba49a5c9f320414012328f2b2f72bb833161a82634102296f223f213b43a4"
+  },
+  {
+   "category": "overflow",
+   "expected": {
+    "code": "MEL-C024",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-276",
+   "source": "language mirum \"0.3\";\ndesign r1_276 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1 mm / (2.449489742783178 - sqrt(6));\n  }\n}\n",
+   "source_sha256": "d497e6c47703aa366f8f17e62f887561082f1717758fb6fe5ac97102111a47f5"
+  },
+  {
+   "category": "out_of_range",
+   "expected": {
+    "code": "MEL-C012",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-277",
+   "source": "language mirum \"0.3\";\ndesign r1_277 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = ((42 mm * 3.6 in) / 7 cm) - ((42 mm * 3.6 in) / 7 cm);\n  }\n}\n",
+   "source_sha256": "cc2cd8125a7cece519b78bdf49ecf1be74c85c4f6e822db8b376b8e1304cabf1"
+  },
+  {
+   "category": "out_of_range",
+   "expected": {
+    "code": "MEL-C012",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-278",
+   "source": "language mirum \"0.3\";\ndesign r1_278 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 0.2 m - 0.2 m * 2;\n  }\n}\n",
+   "source_sha256": "cdbad2968dd835243e22d7d98b60f4fea40fd2d809ebef6b5bf08c8bb1da6480"
+  },
+  {
+   "category": "out_of_range",
+   "expected": {
+    "code": "MEL-C012",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-279",
+   "source": "language mirum \"0.3\";\ndesign r1_279 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (20.0 cm * (0.1 / 2.25)) * -1;\n  }\n}\n",
+   "source_sha256": "940aabc931687a4cd219a5136ee5b4f7f67fc6dd73a6600f2654660d300554e4"
+  },
+  {
+   "category": "out_of_range",
+   "expected": {
+    "code": "MEL-C012",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-280",
+   "source": "language mirum \"0.3\";\ndesign r1_280 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1 mm - 1.5 mm;\n  }\n}\n",
+   "source_sha256": "2a1db0a1e70077f6e013d06d937e5611e3414b15b6783551d59c56901aa68407"
+  },
+  {
+   "category": "out_of_range",
+   "expected": {
+    "code": "MEL-C012",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-281",
+   "source": "language mirum \"0.3\";\ndesign r1_281 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = ((12 cm * 17.1 mm) / 183.3 mm) - ((12 cm * 17.1 mm) / 183.3 mm);\n  }\n}\n",
+   "source_sha256": "835adf5924526360baafc7f2179e24c9add3990353287103b1dc12ac7e93939c"
+  },
+  {
+   "category": "out_of_range",
+   "expected": {
+    "code": "MEL-C012",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-282",
+   "source": "language mirum \"0.3\";\ndesign r1_282 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 127.14 mm - 127.14 mm * 2;\n  }\n}\n",
+   "source_sha256": "724ed2d20ce54313681f639582b9990b2adaaa97684f30b52abec1467bfe12ac"
+  },
+  {
+   "category": "out_of_range",
+   "expected": {
+    "code": "MEL-C012",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-283",
+   "source": "language mirum \"0.3\";\ndesign r1_283 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = ((57.65 mm * 1 m) / 15.7 cm) * -1;\n  }\n}\n",
+   "source_sha256": "488aa773d8d4a9cc3d0c8975ba48e49bf88c309791d15fb2d736ac830be0a754"
+  },
+  {
+   "category": "out_of_range",
+   "expected": {
+    "code": "MEL-C012",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-284",
+   "source": "language mirum \"0.3\";\ndesign r1_284 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1 mm - 1.5 mm;\n  }\n}\n",
+   "source_sha256": "5b07a066841875c3487ffc848725ba0cb928ce4b429ee0a4404f8c6655ce53c1"
+  },
+  {
+   "category": "out_of_range",
+   "expected": {
+    "code": "MEL-C012",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-285",
+   "source": "language mirum \"0.3\";\ndesign r1_285 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (50.26 mm / 1.5) - (50.26 mm / 1.5);\n  }\n}\n",
+   "source_sha256": "3d11b2c9f03c1e4353dc70b3a9c791090c5469f9a97872d0ced483a7f172efd0"
+  },
+  {
+   "category": "out_of_range",
+   "expected": {
+    "code": "MEL-C012",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-286",
+   "source": "language mirum \"0.3\";\ndesign r1_286 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 0.08 m - 0.08 m * 2;\n  }\n}\n",
+   "source_sha256": "5b23b5f0818dd16b8b17ba662c3b52889ef8b1ad8d8d8a08064875f6a05557a7"
+  },
+  {
+   "category": "out_of_range",
+   "expected": {
+    "code": "MEL-C012",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-287",
+   "source": "language mirum \"0.3\";\ndesign r1_287 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 11.8 cm * -1;\n  }\n}\n",
+   "source_sha256": "5f1f3327133f6443bb06137829128c9dfc0cce3314ac4f718d19f37367a2c1d6"
+  },
+  {
+   "category": "out_of_range",
+   "expected": {
+    "code": "MEL-C012",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-288",
+   "source": "language mirum \"0.3\";\ndesign r1_288 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1 mm - 1.5 mm;\n  }\n}\n",
+   "source_sha256": "f9ae99950f03d008e79ab3d3760c79de6eadd7769124e6d58dfa5db26993d2e0"
+  },
+  {
+   "category": "out_of_range",
+   "expected": {
+    "code": "MEL-C012",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-289",
+   "source": "language mirum \"0.3\";\ndesign r1_289 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = ((6.5 in * 195 mm) / 5.60 in) - ((6.5 in * 195 mm) / 5.60 in);\n  }\n}\n",
+   "source_sha256": "b5d4bb3b584c7c59d24eb51ae792e97d1ef6539767907c057dee088a2b402d8a"
+  },
+  {
+   "category": "out_of_range",
+   "expected": {
+    "code": "MEL-C012",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-290",
+   "source": "language mirum \"0.3\";\ndesign r1_290 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = ((15 cm * 168.10 mm) / 71 mm) - ((15 cm * 168.10 mm) / 71 mm) * 2;\n  }\n}\n",
+   "source_sha256": "0db705e587d9d255186799e71b7a1f71106b36df1da8aefe7968d758c7167ce4"
+  },
+  {
+   "category": "out_of_range",
+   "expected": {
+    "code": "MEL-C012",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-291",
+   "source": "language mirum \"0.3\";\ndesign r1_291 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (19.2 cm * (0.1 / 7)) * -1;\n  }\n}\n",
+   "source_sha256": "4a0ef21e7dd3ba530620a883de1b7e35771c982ebafc89f393006bc5d4ab6b08"
+  },
+  {
+   "category": "out_of_range",
+   "expected": {
+    "code": "MEL-C012",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-292",
+   "source": "language mirum \"0.3\";\ndesign r1_292 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1 mm - 1.5 mm;\n  }\n}\n",
+   "source_sha256": "287c9313b4749309cddb66e4784032221ef3413c76842bbe75d37fab4b50c121"
+  },
+  {
+   "category": "out_of_range",
+   "expected": {
+    "code": "MEL-C012",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-293",
+   "source": "language mirum \"0.3\";\ndesign r1_293 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt((55 mm * 55 mm) + (137.3 mm * 137.3 mm)) - sqrt((55 mm * 55 mm) + (137.3 mm * 137.3 mm));\n  }\n}\n",
+   "source_sha256": "53771a7d9ca8eb1d7ef47d7721a4efad941d71983061fd76c2747c73032c2cf2"
+  },
+  {
+   "category": "out_of_range",
+   "expected": {
+    "code": "MEL-C012",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-294",
+   "source": "language mirum \"0.3\";\ndesign r1_294 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 93.04 mm - 93.04 mm * 2;\n  }\n}\n",
+   "source_sha256": "f18034fd89e79f76d584068970b1c23397f266f7e5b460e2ac173b4ab7c0f96c"
+  },
+  {
+   "category": "out_of_range",
+   "expected": {
+    "code": "MEL-C012",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-295",
+   "source": "language mirum \"0.3\";\ndesign r1_295 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (5.783 in / 2.25) * -1;\n  }\n}\n",
+   "source_sha256": "ca509f8ed53ee96a4106a6d9f7fb38a921f95f1fbefa6ad35c73c4d0ce67e14b"
+  },
+  {
+   "category": "out_of_range",
+   "expected": {
+    "code": "MEL-C012",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-296",
+   "source": "language mirum \"0.3\";\ndesign r1_296 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1 mm - 1.5 mm;\n  }\n}\n",
+   "source_sha256": "04a6a3ef88be37d51306d1066d0a52b9d247065daeb29309ec601b844790d881"
+  },
+  {
+   "category": "out_of_range",
+   "expected": {
+    "code": "MEL-C012",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-297",
+   "source": "language mirum \"0.3\";\ndesign r1_297 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt((14 cm * 14 cm) + (15.138 cm * 15.138 cm)) - sqrt((14 cm * 14 cm) + (15.138 cm * 15.138 cm));\n  }\n}\n",
+   "source_sha256": "83b7f0905db98ea8e21dcf370fd6f469dbf9585245415c6b495efb209c00c742"
+  },
+  {
+   "category": "out_of_range",
+   "expected": {
+    "code": "MEL-C012",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-298",
+   "source": "language mirum \"0.3\";\ndesign r1_298 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = ((14.318 cm * 51.64 mm) / 183 mm) - ((14.318 cm * 51.64 mm) / 183 mm) * 2;\n  }\n}\n",
+   "source_sha256": "d5eb2bb382279615fb04db73b73a12696380a4def4639fde8a9d3abea81d524f"
+  },
+  {
+   "category": "out_of_range",
+   "expected": {
+    "code": "MEL-C012",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-299",
+   "source": "language mirum \"0.3\";\ndesign r1_299 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = ((1.50 cm * 52.9 mm) / 63 mm) * -1;\n  }\n}\n",
+   "source_sha256": "09efe50fa46183f70861b3a81796569c782ffacc38e0e3fb949ce6cc596ade31"
+  },
+  {
+   "category": "out_of_range",
+   "expected": {
+    "code": "MEL-C012",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-300",
+   "source": "language mirum \"0.3\";\ndesign r1_300 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1 mm - 1.5 mm;\n  }\n}\n",
+   "source_sha256": "c321122cc7712c03089e91a9583aebefe50d13332d3c388cd753e1facfa4af20"
+  },
+  {
+   "category": "out_of_range",
+   "expected": {
+    "code": "MEL-C012",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-301",
+   "source": "language mirum \"0.3\";\ndesign r1_301 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt((16 cm * 16 cm) + (6.88 cm * 6.88 cm)) - sqrt((16 cm * 16 cm) + (6.88 cm * 6.88 cm));\n  }\n}\n",
+   "source_sha256": "80a7bb21a6c5feeb13f7139489925b4659b9245492ec746269eec748f9f169b3"
+  },
+  {
+   "category": "out_of_range",
+   "expected": {
+    "code": "MEL-C012",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-302",
+   "source": "language mirum \"0.3\";\ndesign r1_302 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt((2 in * 2 in) + (1 m * 1 m)) - sqrt((2 in * 2 in) + (1 m * 1 m)) * 2;\n  }\n}\n",
+   "source_sha256": "dc8170e94058bc140a3bfbe9b73e5a405c63f0c22d67dfe00f10f930c2cb7133"
+  },
+  {
+   "category": "out_of_range",
+   "expected": {
+    "code": "MEL-C012",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-303",
+   "source": "language mirum \"0.3\";\ndesign r1_303 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (11.2 mm * 7) * -1;\n  }\n}\n",
+   "source_sha256": "55916547267a85aa8ec80a3f7f7dea8883a8baf54a53f9fca1a1d7bf981f0611"
+  },
+  {
+   "category": "out_of_range",
+   "expected": {
+    "code": "MEL-C012",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-304",
+   "source": "language mirum \"0.3\";\ndesign r1_304 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1 mm - 1.5 mm;\n  }\n}\n",
+   "source_sha256": "c335de2d943831e476f6832a8f8b3bd30c5d736205037e0a2b6e3edae6f03745"
+  },
+  {
+   "category": "out_of_range",
+   "expected": {
+    "code": "MEL-C012",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-305",
+   "source": "language mirum \"0.3\";\ndesign r1_305 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = ((2.8 in * 6.186 cm) / 56.7 mm) - ((2.8 in * 6.186 cm) / 56.7 mm);\n  }\n}\n",
+   "source_sha256": "817007a96b10d9a59ecc4e681cd9cb848a956ea3670c0a9619ac380cd4294f44"
+  },
+  {
+   "category": "out_of_range",
+   "expected": {
+    "code": "MEL-C012",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-306",
+   "source": "language mirum \"0.3\";\ndesign r1_306 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (30.8 mm * (3 / 3)) - (30.8 mm * (3 / 3)) * 2;\n  }\n}\n",
+   "source_sha256": "3b7d80ffda96687f184d391c87527aa2d7de577145a4f70c6a9f37dcd988193d"
+  },
+  {
+   "category": "out_of_range",
+   "expected": {
+    "code": "MEL-C012",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-307",
+   "source": "language mirum \"0.3\";\ndesign r1_307 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (3.510 in + 59 mm) * -1;\n  }\n}\n",
+   "source_sha256": "04ca167ea08ad72ef546b9b45f52665a164520fe9b542fddf6de9f3844260c22"
+  },
+  {
+   "category": "out_of_range",
+   "expected": {
+    "code": "MEL-C012",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-308",
+   "source": "language mirum \"0.3\";\ndesign r1_308 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1 mm - 1.5 mm;\n  }\n}\n",
+   "source_sha256": "bc53f639d828bdeb077f778f0c2548c00478481f9a79198ce1a6f94c13473b0c"
+  },
+  {
+   "category": "out_of_range",
+   "expected": {
+    "code": "MEL-C012",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-309",
+   "source": "language mirum \"0.3\";\ndesign r1_309 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (23.012 mm - 10.162 mm) - (23.012 mm - 10.162 mm);\n  }\n}\n",
+   "source_sha256": "6bf5372ee5870a3d727b4d75e89a42fa6e253fbff701d4dd6d49cdd00381f719"
+  },
+  {
+   "category": "out_of_range",
+   "expected": {
+    "code": "MEL-C012",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-310",
+   "source": "language mirum \"0.3\";\ndesign r1_310 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 4.85 mm - 4.85 mm * 2;\n  }\n}\n",
+   "source_sha256": "6fe08fb8b17a906bddf286bab4065ef28e28a9a61700eb75065a1f18450f4f60"
+  },
+  {
+   "category": "undecided",
+   "expected": {
+    "code": "MEL-C026",
+    "column": 24,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-311",
+   "source": "language mirum \"0.3\";\ndesign r1_311 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm / (sqrt(2) * sqrt(2) - 2);\n  }\n}\n",
+   "source_sha256": "98665ba7ec8bfd3913e1691701663b614d98bcb4d54fcb12bfda9804ce8751cf"
+  },
+  {
+   "category": "undecided",
+   "expected": {
+    "code": "MEL-C026",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-312",
+   "source": "language mirum \"0.3\";\ndesign r1_312 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(sqrt(3) * sqrt(3) - 3) * 1 mm;\n  }\n}\n",
+   "source_sha256": "57681adbc3b27d2f057c9d28cf13c3ba75898a8e160078a73c4fc7024238ef8c"
+  },
+  {
+   "category": "undecided",
+   "expected": {
+    "code": "MEL-C026",
+    "column": 24,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-313",
+   "source": "language mirum \"0.3\";\ndesign r1_313 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm / (sqrt(5) * sqrt(5) - 5);\n  }\n}\n",
+   "source_sha256": "4a1cd63727fe6640ff7d90a6c42e345d221f5dd953ef58a8e5685ad22d5c14ea"
+  },
+  {
+   "category": "undecided",
+   "expected": {
+    "code": "MEL-C026",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-314",
+   "source": "language mirum \"0.3\";\ndesign r1_314 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(sqrt(6) * sqrt(6) - 6) * 1 mm;\n  }\n}\n",
+   "source_sha256": "ceeca0b96e5c7462a188acaa0e8c02e87dd77c2259ef22ecdc876da48b9e8f56"
+  },
+  {
+   "category": "undecided",
+   "expected": {
+    "code": "MEL-C026",
+    "column": 24,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-315",
+   "source": "language mirum \"0.3\";\ndesign r1_315 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm / (sqrt(7) * sqrt(7) - 7);\n  }\n}\n",
+   "source_sha256": "bcb76499fcde336561abea2f02ac6b99173f0e8ac477c5511abf222ccbac294c"
+  },
+  {
+   "category": "undecided",
+   "expected": {
+    "code": "MEL-C026",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-316",
+   "source": "language mirum \"0.3\";\ndesign r1_316 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(sqrt(8) * sqrt(8) - 8) * 1 mm;\n  }\n}\n",
+   "source_sha256": "90b9c9e8fc5ef96372a85463fae8d81115e65471818af72a26e6e6833ff23194"
+  },
+  {
+   "category": "undecided",
+   "expected": {
+    "code": "MEL-C026",
+    "column": 24,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-317",
+   "source": "language mirum \"0.3\";\ndesign r1_317 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm / (sqrt(10) * sqrt(10) - 10);\n  }\n}\n",
+   "source_sha256": "ad92acbf60c02656f508ef73b1affa4ea3cbdb044718d16114c0eae1f775ce2c"
+  },
+  {
+   "category": "undecided",
+   "expected": {
+    "code": "MEL-C026",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-318",
+   "source": "language mirum \"0.3\";\ndesign r1_318 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(sqrt(11) * sqrt(11) - 11) * 1 mm;\n  }\n}\n",
+   "source_sha256": "f7538f11735ec06cbd7c99737a7e5018c133d04699f0f6f9a3060a884431708b"
+  },
+  {
+   "category": "undecided",
+   "expected": {
+    "code": "MEL-C026",
+    "column": 24,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-319",
+   "source": "language mirum \"0.3\";\ndesign r1_319 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm / (sqrt(12) * sqrt(12) - 12);\n  }\n}\n",
+   "source_sha256": "3be3e551e3c25c9fce4c5e17e1e6dd59d8d61808c18fd0aba63f30a5aec43ecf"
+  },
+  {
+   "category": "undecided",
+   "expected": {
+    "code": "MEL-C026",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-320",
+   "source": "language mirum \"0.3\";\ndesign r1_320 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(sqrt(13) * sqrt(13) - 13) * 1 mm;\n  }\n}\n",
+   "source_sha256": "a9ded06316f5639e7847f69af4b2c62214c0ed5b45f49583b80fd6c8528d7fac"
+  },
+  {
+   "category": "undecided",
+   "expected": {
+    "code": "MEL-C026",
+    "column": 24,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-321",
+   "source": "language mirum \"0.3\";\ndesign r1_321 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm / (sqrt(14) * sqrt(14) - 14);\n  }\n}\n",
+   "source_sha256": "d72e6360982a363516d0b9ffa75d82bfb1e579b66df51fa280d3ee8e22d6defb"
+  },
+  {
+   "category": "undecided",
+   "expected": {
+    "code": "MEL-C026",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-322",
+   "source": "language mirum \"0.3\";\ndesign r1_322 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(sqrt(15) * sqrt(15) - 15) * 1 mm;\n  }\n}\n",
+   "source_sha256": "5a77fba5490bb786adcd035a4c071318715c0a152873191cf3463fdfec42b0b1"
+  },
+  {
+   "category": "undecided",
+   "expected": {
+    "code": "MEL-C026",
+    "column": 24,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-323",
+   "source": "language mirum \"0.3\";\ndesign r1_323 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm / (sqrt(2) * sqrt(2) - 2);\n  }\n}\n",
+   "source_sha256": "ca96186ea9e9971cc0a082689457d958d844b5f879a3a703a7031d5b019c87d1"
+  },
+  {
+   "category": "undecided",
+   "expected": {
+    "code": "MEL-C026",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-324",
+   "source": "language mirum \"0.3\";\ndesign r1_324 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(sqrt(3) * sqrt(3) - 3) * 1 mm;\n  }\n}\n",
+   "source_sha256": "7aed939a51ab0fa29e7c942e62efc2bd1f368c448fb6896e4f77c62b7a1f07e8"
+  },
+  {
+   "category": "undecided",
+   "expected": {
+    "code": "MEL-C026",
+    "column": 24,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-325",
+   "source": "language mirum \"0.3\";\ndesign r1_325 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm / (sqrt(5) * sqrt(5) - 5);\n  }\n}\n",
+   "source_sha256": "3a3dddf6363d190e09679a837a70994eb160ac92f00f491a950ec1c1a8e1e9eb"
+  },
+  {
+   "category": "undecided",
+   "expected": {
+    "code": "MEL-C026",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-326",
+   "source": "language mirum \"0.3\";\ndesign r1_326 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(sqrt(6) * sqrt(6) - 6) * 1 mm;\n  }\n}\n",
+   "source_sha256": "cf498250d3294bc661e894a084802887f50510b9076ceb66733dca524c103eb4"
+  },
+  {
+   "category": "undecided",
+   "expected": {
+    "code": "MEL-C026",
+    "column": 24,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-327",
+   "source": "language mirum \"0.3\";\ndesign r1_327 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm / (sqrt(7) * sqrt(7) - 7);\n  }\n}\n",
+   "source_sha256": "1368d64b2126554b3a86a5accf8ff6cb89cb85bd720b86980bb4083e81be7c65"
+  },
+  {
+   "category": "undecided",
+   "expected": {
+    "code": "MEL-C026",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-328",
+   "source": "language mirum \"0.3\";\ndesign r1_328 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(sqrt(8) * sqrt(8) - 8) * 1 mm;\n  }\n}\n",
+   "source_sha256": "952cf2c0f26f620d5af424fbbaaa079a84347b7293affd32660886a8c54d9758"
+  },
+  {
+   "category": "undecided",
+   "expected": {
+    "code": "MEL-C026",
+    "column": 24,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-329",
+   "source": "language mirum \"0.3\";\ndesign r1_329 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm / (sqrt(10) * sqrt(10) - 10);\n  }\n}\n",
+   "source_sha256": "600a20ca442681b7a93745952ad6cfce0ac2136eebc5f14d080ab12c38abd1b3"
+  },
+  {
+   "category": "undecided",
+   "expected": {
+    "code": "MEL-C026",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-330",
+   "source": "language mirum \"0.3\";\ndesign r1_330 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(sqrt(11) * sqrt(11) - 11) * 1 mm;\n  }\n}\n",
+   "source_sha256": "961d375e7fbac923325dc9b065cc327a556d2c999bf52e3f35bc34f92fdea506"
+  },
+  {
+   "category": "undecided",
+   "expected": {
+    "code": "MEL-C026",
+    "column": 24,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-331",
+   "source": "language mirum \"0.3\";\ndesign r1_331 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm / (sqrt(12) * sqrt(12) - 12);\n  }\n}\n",
+   "source_sha256": "de7ace1e301f688b4b83f28ee5e610fcd7467f5f5f0dd9e022bad8baa598489d"
+  },
+  {
+   "category": "undecided",
+   "expected": {
+    "code": "MEL-C026",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-332",
+   "source": "language mirum \"0.3\";\ndesign r1_332 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(sqrt(13) * sqrt(13) - 13) * 1 mm;\n  }\n}\n",
+   "source_sha256": "7cb3bdf27f3ffbab955b58968fb58bc9dfcdfc7685f279a920e66decea148742"
+  },
+  {
+   "category": "undecided",
+   "expected": {
+    "code": "MEL-C026",
+    "column": 24,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-333",
+   "source": "language mirum \"0.3\";\ndesign r1_333 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm / (sqrt(14) * sqrt(14) - 14);\n  }\n}\n",
+   "source_sha256": "78b200447f7740a92610f6155314467c39e53dc2e7aec83e243c076e0430f0a4"
+  },
+  {
+   "category": "undecided",
+   "expected": {
+    "code": "MEL-C026",
+    "column": 21,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-334",
+   "source": "language mirum \"0.3\";\ndesign r1_334 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(sqrt(15) * sqrt(15) - 15) * 1 mm;\n  }\n}\n",
+   "source_sha256": "48444ea29502ce0e6c6915753e161231884fc22b8d60f128ae823846249f7a9e"
+  },
+  {
+   "category": "dimension",
+   "expected": {
+    "code": "MEL-C010",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-335",
+   "source": "language mirum \"0.3\";\ndesign r1_335 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1 mm + 1 kg;\n  }\n}\n",
+   "source_sha256": "be87a9f0c92a7b803dfecc7649bc50b9d27762ea021f8d7560e0321c72cf5a24"
+  },
+  {
+   "category": "dimension",
+   "expected": {
+    "code": "MEL-C010",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-336",
+   "source": "language mirum \"0.3\";\ndesign r1_336 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 2 mm - 1;\n  }\n}\n",
+   "source_sha256": "bcbfc4d4473117031f455f3967158cdae45c61846673dd795c5ef3e27170968f"
+  },
+  {
+   "category": "dimension",
+   "expected": {
+    "code": "MEL-C010",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-337",
+   "source": "language mirum \"0.3\";\ndesign r1_337 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 2 mm * 3 mm;\n  }\n}\n",
+   "source_sha256": "ea485bd95cb4868d797c6d7ff877b935bf13367847bc7e89d378e190e7b02f9c"
+  },
+  {
+   "category": "dimension",
+   "expected": {
+    "code": "MEL-C010",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-338",
+   "source": "language mirum \"0.3\";\ndesign r1_338 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(4 mm);\n  }\n}\n",
+   "source_sha256": "1553a67d10b175ebfe0d84df5ddda23ba60ee35c057431c53df5aaac72289f92"
+  },
+  {
+   "category": "dimension",
+   "expected": {
+    "code": "MEL-C010",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-339",
+   "source": "language mirum \"0.3\";\ndesign r1_339 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 2 mm / 1 mm;\n  }\n}\n",
+   "source_sha256": "e039c1ac1aba3879a9c11a96e8ca4faec21cd4ace5d43f3c5a685b559ae9b66b"
+  },
+  {
+   "category": "dimension",
+   "expected": {
+    "code": "MEL-C010",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-340",
+   "source": "language mirum \"0.3\";\ndesign r1_340 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1 in + 0.5;\n  }\n}\n",
+   "source_sha256": "6310dce1fa921cf21cbbf2aea0d2969eb49fa2b3fa627a161d9953434d8a1d1b"
+  },
+  {
+   "category": "dimension",
+   "expected": {
+    "code": "MEL-C010",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-341",
+   "source": "language mirum \"0.3\";\ndesign r1_341 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1 kg * 2;\n  }\n}\n",
+   "source_sha256": "e03f68b57e1abca04384e5df3f95d04b09b0d3d137862bc2fd5d4ca8880d57ff"
+  },
+  {
+   "category": "dimension",
+   "expected": {
+    "code": "MEL-C010",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-342",
+   "source": "language mirum \"0.3\";\ndesign r1_342 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 3 cm + 1 mm * 1 mm;\n  }\n}\n",
+   "source_sha256": "7ad457363021efe2fa9a84385547a79c6c6a62649dbf42f8dc3386fbab061132"
+  },
+  {
+   "category": "dimension",
+   "expected": {
+    "code": "MEL-C010",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-343",
+   "source": "language mirum \"0.3\";\ndesign r1_343 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1 m - 1 g;\n  }\n}\n",
+   "source_sha256": "72f3271f6303ef393574c7d398264b16d611b4c335fceba9cee1702b5296c377"
+  },
+  {
+   "category": "dimension",
+   "expected": {
+    "code": "MEL-C010",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-344",
+   "source": "language mirum \"0.3\";\ndesign r1_344 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(8 mm * 2);\n  }\n}\n",
+   "source_sha256": "8c65ee322c205a7082a429b1341f0e07250a072005e21be4debdf77fbbec4582"
+  },
+  {
+   "category": "dimension",
+   "expected": {
+    "code": "MEL-C010",
+    "column": 16,
+    "decision": "refused",
+    "line": 10
+   },
+   "id": "r1-345",
+   "source": "language mirum \"0.3\";\ndesign r1_345 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1 mm * 1 mm / 1 kg;\n  }\n}\n",
+   "source_sha256": "c031e92d72141bd8fb5048bfa26aa475b8fef05d524908fd2bf700048110d716"
+  }
+ ],
+ "rule": "expectations come from this script's own evaluator: binary64 left to right for values; the seeded fault's code and the line and column of its expression",
+ "seed": 20261221
+}

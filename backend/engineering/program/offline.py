@@ -90,14 +90,14 @@ def check_source(source: bytes, source_id: str | None = None) -> api.CheckResult
     has the same code, span and field as the full build's. A capability design runs ``compile_source`` and
     the offline planner, exactly as ``plan`` does. Nothing is written, probed or built."""
     from engineering.language.lexer import decode
-    from engineering.language.parser import V0_2, parse_v0_2, sniff_version
+    from engineering.language.parser import V0_2, V0_3, parse_construction, sniff_version
     from engineering.language.syntax import Field
     _check_input(source, source_id)
     try:
         decode(source)
         construction = False
-        if sniff_version(source) == V0_2:
-            program = parse_v0_2(source)
+        if sniff_version(source) in (V0_2, V0_3):
+            program = parse_construction(source)
             construction = not (program.items and all(isinstance(i, Field) for i in program.items))
     except MelError as exc:
         raise _mel_failure(exc, source_id) from None
