@@ -41,3 +41,11 @@ F01–F10 form the language/framework release. F11 closed with a go decision; na
 Unchanged limits: the native kernel is never the default or a fallback; `MIRUM_ENGINEERING_PROGRAMS` defaults off; K51 blocks public enablement; release images do not carry the binary; claim scope is `geometry_checks_only`.
 
 K51: the native backend stays behind `MIRUM_ENGINEERING_PROGRAMS` (default off), and K51 still blocks public enablement. The delivered verifier accepts native plate locks (pinned adapter version and binary SHA) but always measures the STEP with the OCCT worker.
+
+## MEL speed plan
+
+| Phase | State | Evidence |
+|---|---|---|
+| S1 fast first answer (stage timings, `check`, warm OCCT worker behind `MIRUM_OCCT_WARM_WORKER`, default off) | PR #201 open; passed with the owner's amended largest-file target of 200 ms (proposed 150 ms; measured 168.9 ms Linux gate, 191.1 ms Windows) | [S1.md](evidence/mel-speed/S1.md), [S1.json](evidence/mel-speed/S1.json), plan [2026-12-20-mel-speed-s1.md](../../2026-12-20-mel-speed-s1.md) |
+| S2 step cache and incremental rebuild | in progress (stacked on #201) | - |
+| S3 cached checks and incremental recheck | not started (needs S2 passed and R5's gate on main; R5 is not on main at `071c266`) | - |

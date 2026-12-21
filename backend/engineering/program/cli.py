@@ -35,7 +35,7 @@ __all__ = ['main', 'cli_operations', 'cli_name', 'build_parser', 'OFFLINE_OPERAT
 
 URL_ENV = 'MIRUM_API_URL'
 TOKEN_ENV = 'MIRUM_ACCESS_TOKEN'
-OFFLINE_OPERATIONS = ('validate', 'format', 'plan')
+OFFLINE_OPERATIONS = ('validate', 'format', 'plan', 'check')
 
 
 def cli_operations() -> tuple:
@@ -179,7 +179,7 @@ def _offline(ns, stdout) -> int:
     from . import offline  # lazy: pure language/planning code, still no store or network
     source = _read_source(ns.file)
     func = {'validate': offline.validate_source, 'format': offline.format_source,
-            'plan': offline.plan_source}[ns.command]
+            'plan': offline.plan_source, 'check': offline.check_source}[ns.command]
     try:
         result = func(source, ns.source_id)
     except api.InterfaceFailure as failure:

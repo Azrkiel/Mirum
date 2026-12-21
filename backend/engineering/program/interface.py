@@ -30,6 +30,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
+from engineering.language.diagnostics import CONSTRUCTION, EXECUTION, RESOURCE
 from engineering.language.diagnostics import HINTS as _MEL_HINTS
 from engineering.language.diagnostics import LEXICAL as _MEL_LEXICAL
 from engineering.language.diagnostics import SEMANTIC as _MEL_SEMANTIC
@@ -45,7 +46,7 @@ __all__ = [
     'json_depth', 'bounded_json_loads', 'BoundsError', 'iso_utc', 'parse_model',
     'TRANSPORTS', 'Route', 'OperationSpec', 'OPERATIONS', 'OPERATIONS_BY_NAME', 'MCP_TOOL_NAMES',
     'get_operation', 'full_path', 'mcp_input_schema', 'mcp_tool_descriptors',
-    'ValidateRequest', 'FormatRequest', 'PlanRequest', 'ProgramCreateRequest', 'StageRequest',
+    'ValidateRequest', 'FormatRequest', 'PlanRequest', 'CheckRequest', 'CheckResult', 'from_construct', 'ProgramCreateRequest', 'StageRequest',
     'ProposeRequest', 'ReviewRequest', 'RunRequest', 'StatusRequest', 'CancelRequest', 'InspectRequest',
     'HistoryRequest', 'DiffRequest', 'RestoreRequest', 'RebuildRequest', 'ExportRequest',
     'RESULT_KINDS', 'result_kind', 'ErrorSpan', 'MelMeta', 'ValidateResult', 'FormatResult',
@@ -211,6 +212,10 @@ class FormatRequest(_Request):
 
 
 class PlanRequest(_Request):
+    source_id: SourceId | None = Field(default=None, description='Label for the source in diagnostics.')
+
+
+class CheckRequest(_Request):
     source_id: SourceId | None = Field(default=None, description='Label for the source in diagnostics.')
 
 
@@ -461,9 +466,28 @@ class ExportMetadata(_Response):
     sha256: Sha256
 
 
+class CheckResult(_Response):
+    """MEL speed S1: every compile-time check passed and no kernel was called. ``checks`` names the checks in
+    the order they ran. A construction design reports its IR and fixed-requirements hashes; a capability design
+    reports its semantic hash and the planned backend, exactly as ``plan`` does."""
+    ok: Literal[True] = True
+    source_id: SourceId | None = None
+    source_sha256: Sha256
+    design_kind: Literal['capability', 'construction']
+    language_version: Annotated[str, StringConstraints(max_length=16)]
+    compiler_version: Annotated[str, StringConstraints(max_length=64)]
+    semantic_sha256: Sha256 | None = None
+    ir_sha256: Sha256 | None = None
+    fixed_requirements_sha256: Sha256 | None = None
+    backend: Annotated[str, StringConstraints(max_length=64)]
+    checks: Annotated[tuple[Annotated[str, StringConstraints(pattern=r'^[a-z_]{1,32}$')], ...],
+                      Field(max_length=8)]
+    kernel_calls: Literal[0] = 0
+
+
 RESPONSE_MODELS = (MelMeta, ValidateResult, FormatResult, PlanResult, RevisionStatus, ProgramView,
                    ProgramCreated, RevisionResponse, StageResponse, JournalLine, EvidenceCheck,
-                   EvidenceView, InspectBundle, HistoryView, DiffResponse, ExportMetadata)
+                   EvidenceView, InspectBundle, HistoryView, DiffResponse, ExportMetadata, CheckResult)
 
 
 # ------------------------------------------------------------------------------------ error envelope
@@ -778,6 +802,49 @@ def from_mel(diagnostic_or_error, *, source_id: str | None = None) -> InterfaceE
         next_action='use_supported_capability' if kind == 'unsupported' else 'fix_source')
 
 
+_CONSTRUCT_CODE_RE = re.compile(r'^MEL-[LPSCRX]\d{3}$')
+_CONSTRUCT_CATEGORY = {'L': 'lexical', 'P': 'syntax', 'S': 'semantic', 'C': 'semantic', 'R': 'resource',
+                       'X': 'plan'}
+
+
+def _ascii240(text) -> str:
+    text = text if type(text) is str else ''
+    return ''.join(ch if ' ' <= ch <= '~' else '?' for ch in text)[:240]
+
+
+def from_construct(diagnostic_or_error, *, source_id: str | None = None) -> InterfaceError:
+    """Envelope for the ``check`` operation (MEL speed S1). Unlike ``from_mel`` it also maps the MEL 0.2
+    construction (C), resource (R) and execution (X) codes, from a MelError, a language Diagnostic or an
+    OCCT ``ConstructDiagnostic`` (duck-typed). Message and hint come from the fixed MEL tables by code; the
+    span is positions only; ``field`` is the diagnostic's field, and an X001 support refusal names its step in
+    ``operation_ids``. The other operations keep ``from_mel`` unchanged."""
+    diag = getattr(diagnostic_or_error, 'diagnostic', diagnostic_or_error)
+    code = getattr(diag, 'code', None)
+    if type(code) is not str or not _CONSTRUCT_CODE_RE.match(code):
+        return error('service_unavailable')
+    if code[4] in 'LPS':
+        return from_mel(diag, source_id=source_id)
+    table = {'C': CONSTRUCTION, 'R': RESOURCE, 'X': EXECUTION}[code[4]]
+    span = getattr(diag, 'span', None)
+    err_span = None
+    if span is not None:
+        start, end = getattr(span, 'start', None), getattr(span, 'end', None)
+        line, column = (start.line, start.column) if start is not None else (span.line, span.column)
+        end_line, end_column = (end.line, end.column) if end is not None else (span.end_line, span.end_column)
+        err_span = ErrorSpan(line=line, column=column, end_line=end_line, end_column=end_column,
+                             source_id=source_id if type(source_id) is str and 0 < len(source_id) <= 128 else None)
+    fld = getattr(diag, 'field', None)
+    step = getattr(diag, 'step', None)
+    kind = 'unsupported' if code == 'MEL-X001' else 'invalid_source'
+    return InterfaceError(
+        kind=kind, code=code, category=_CONSTRUCT_CATEGORY[code[4]], message=_ascii240(table.get(code, 'Invalid program')),
+        hint=_ascii240(_MEL_HINTS.get(code, 'Fix the source.')) or None, span=err_span,
+        field=fld if type(fld) is str and _NAME_RE.match(fld) else None,
+        operation_ids=_ids((step,)) if code == 'MEL-X001' and type(step) is str else (),
+        retryable=False, changed='nothing_written',
+        next_action='use_supported_capability' if kind == 'unsupported' else 'fix_source')
+
+
 def from_plan_refusal(outcome: str, reasons, *, diagnostic_code: str | None = None,
                       requirement_ids=(), operation_ids=(), changed: str = 'nothing_written') -> InterfaceError:
     """Envelope from a PlanRefusal outcome and reasons (the first reason decides the code).
@@ -871,6 +938,8 @@ OPERATIONS: tuple[OperationSpec, ...] = (
         body='mel', extra=[('GET', '/mel/meta')], description='Compile MEL source and report diagnostics.'),
     _op('format', FormatRequest, 'POST', '/mel/format', False, _ALL, response=FormatResult, body='mel',
         description='Return the canonical formatting of MEL source.'),
+    _op('check', CheckRequest, 'POST', '/mel/check', False, _ALL, response=CheckResult, body='mel',
+        description='Run every compile-time check of MEL source without calling a kernel.'),
     _op('plan', PlanRequest, 'POST', '/mel/plan', False, _ALL, response=PlanResult, body='mel',
         description='Plan a MEL program without writing anything.'),
     _op('program_create', ProgramCreateRequest, 'POST', '/programs', True, _NO_MCP, response=ProgramCreated,
