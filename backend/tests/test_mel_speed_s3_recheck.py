@@ -212,3 +212,12 @@ def test_frozen_s3_edit_set():
     assert {r['mutation'] for r in mutations} == {'limit', 'companion', 'measure_version', 'swapped_subjects'}
     for row in payload['edits']:
         assert all(c in row['expected_obligations'] for c in CAPS), row['id']
+
+
+def test_second_edit_set_differs_only_in_the_b2_offset_rows():
+    s3 = _s3()
+    first, second = s3._frozen('v1'), s3._frozen('v2')
+    changed = [a['id'] for a, b in zip(first['edits'], second['edits']) if a != b]
+    assert changed == second['changed_rows'] and len(changed) == 5
+    assert all(c.endswith('-b2-offset') for c in changed)
+    assert second['previous_set_sha256'] == s3.FROZEN_EDITS_SHA256
