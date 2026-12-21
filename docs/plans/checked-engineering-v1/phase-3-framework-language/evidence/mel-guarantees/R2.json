@@ -1,0 +1,5840 @@
+{
+ "corpus": {
+  "rows": [
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "boolean.target",
+    "format_round_trip": true,
+    "id": "r2-001",
+    "ir_identical": true,
+    "ir_sha256": "8537e3faac84e659b8ec30438ffe3fb81c270509e89d60d5c08ce6f051a91a4f",
+    "linear_obligations": 8
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "boolean.target",
+    "format_round_trip": true,
+    "id": "r2-002",
+    "ir_identical": true,
+    "ir_sha256": "51979c42cd7f05ad42d973bf2b280700378d07caca5d769755b7b7316d729205",
+    "linear_obligations": 5
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "boolean.target",
+    "format_round_trip": true,
+    "id": "r2-003",
+    "ir_identical": true,
+    "ir_sha256": "67d75902add86e1290876917d90c66d2f2ffc12af1b78b442a3d9bf851fe980a",
+    "linear_obligations": 6
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "boolean.target",
+    "format_round_trip": true,
+    "id": "r2-004",
+    "ir_identical": true,
+    "ir_sha256": "79e5ff2391b8a56d7a7ecd9d9607e0e76e2737ed1e8baf16e4d8a12334c6e26f",
+    "linear_obligations": 3
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "boolean.target",
+    "format_round_trip": true,
+    "id": "r2-005",
+    "ir_identical": true,
+    "ir_sha256": "80c39de6f774322fa8f14ed3e990930ca7bda33b985473fdbe12c66cea9ffbc6",
+    "linear_obligations": 6
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "boolean.target",
+    "format_round_trip": true,
+    "id": "r2-006",
+    "ir_identical": true,
+    "ir_sha256": "c86ba1f58dde312fa9dc77e13ea0ffc1556d4124d145513a8a3dedd89f75e40c",
+    "linear_obligations": 6
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "boolean.target",
+    "format_round_trip": true,
+    "id": "r2-007",
+    "ir_identical": true,
+    "ir_sha256": "de2f18f6d5e97200423645037a1bfb33aa3c0ac9509f52d63d9214930fae14e4",
+    "linear_obligations": 6
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "boolean.target",
+    "format_round_trip": true,
+    "id": "r2-008",
+    "ir_identical": true,
+    "ir_sha256": "927cebf277e0fff78ed70dfee0a22066f7403449f9b82a3216513c7e2532aac6",
+    "linear_obligations": 7
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "boolean.target",
+    "format_round_trip": true,
+    "id": "r2-009",
+    "ir_identical": true,
+    "ir_sha256": "dc0746cd149b4be9e95ef6c1320930b9263b2f3e3d36199e8f6549bb4b4abb85",
+    "linear_obligations": 5
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "boolean.target",
+    "format_round_trip": true,
+    "id": "r2-010",
+    "ir_identical": true,
+    "ir_sha256": "c0f3f55fce56ea799e1cd83942f0a87f331c669fea3eddc754fb05b607d48d72",
+    "linear_obligations": 6
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "boolean.target",
+    "format_round_trip": true,
+    "id": "r2-011",
+    "ir_identical": true,
+    "ir_sha256": "e5456b554bca24e3839ce59d1f940343727af979ac09deb7d7206fdf31640719",
+    "linear_obligations": 5
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "boolean.target",
+    "format_round_trip": true,
+    "id": "r2-012",
+    "ir_identical": true,
+    "ir_sha256": "d5d725fb0e3872c7b076448218ab127830471768b453345988d54b4fbccce1f7",
+    "linear_obligations": 8
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "boolean.tool",
+    "format_round_trip": true,
+    "id": "r2-013",
+    "ir_identical": true,
+    "ir_sha256": "b6cd784ee6d96154776f1c8a68455b21ce0827af9012e8e8ced1402ed5a7bf78",
+    "linear_obligations": 7
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "boolean.tool",
+    "format_round_trip": true,
+    "id": "r2-014",
+    "ir_identical": true,
+    "ir_sha256": "a80d925f66e275fe59d5a786f111fae6a77f6bafd7e560b837d96be419301c88",
+    "linear_obligations": 6
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "boolean.tool",
+    "format_round_trip": true,
+    "id": "r2-015",
+    "ir_identical": true,
+    "ir_sha256": "b07798b125e52c91e05c6356681bdb4ab00dcf0ff157893f7519e27a8cc75b91",
+    "linear_obligations": 5
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "boolean.tool",
+    "format_round_trip": true,
+    "id": "r2-016",
+    "ir_identical": true,
+    "ir_sha256": "3e0d6868585c45e83accd72da8d5f866f059b31704b29530a708d200192647dc",
+    "linear_obligations": 5
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "boolean.tool",
+    "format_round_trip": true,
+    "id": "r2-017",
+    "ir_identical": true,
+    "ir_sha256": "e21a4e06f95db7eadc947f03bb95f3a74d83e96a8f5e77dbedcdb3ff636d3200",
+    "linear_obligations": 6
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "boolean.tool",
+    "format_round_trip": true,
+    "id": "r2-018",
+    "ir_identical": true,
+    "ir_sha256": "9e72cdb8c52e31437896ca4b410326e3c34bb5cc02a7cb710cbb150159883669",
+    "linear_obligations": 6
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "boolean.tool",
+    "format_round_trip": true,
+    "id": "r2-019",
+    "ir_identical": true,
+    "ir_sha256": "2f349a515113c43a139ac8dc16720edd638a5980a9b49957d0d83d789c0eb4c9",
+    "linear_obligations": 7
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "boolean.tool",
+    "format_round_trip": true,
+    "id": "r2-020",
+    "ir_identical": true,
+    "ir_sha256": "f65e9639d9e58cda28b545a3afda9436f1479d49ec7063280d8b51a5ebb5d1ef",
+    "linear_obligations": 6
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "boolean.tool",
+    "format_round_trip": true,
+    "id": "r2-021",
+    "ir_identical": true,
+    "ir_sha256": "ca7d459d1bd1165a4b6176d8ed659450daff03a6ed618e637bb41c326dd8210d",
+    "linear_obligations": 6
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "boolean.tool",
+    "format_round_trip": true,
+    "id": "r2-022",
+    "ir_identical": true,
+    "ir_sha256": "895e67b93a68c31fb6c909f07691f647df1bcb376ff5bdc1f6e9daaec716a02b",
+    "linear_obligations": 7
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "boolean.tool",
+    "format_round_trip": true,
+    "id": "r2-023",
+    "ir_identical": true,
+    "ir_sha256": "2f182e4164f4fadc9470d4ce6b7585d6b0176b205bfc160dca09b9841ac0dcf9",
+    "linear_obligations": 8
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "boolean.tool",
+    "format_round_trip": true,
+    "id": "r2-024",
+    "ir_identical": true,
+    "ir_sha256": "755e40d1eb18b02015431d46bbef2fe26a7fc04030e1a910b62dd290bdb9e724",
+    "linear_obligations": 5
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "fillet.target",
+    "format_round_trip": true,
+    "id": "r2-025",
+    "ir_identical": true,
+    "ir_sha256": "b952c053147b91c36e60167173393572c0cea17fba484337d8dd7d24f40d3217",
+    "linear_obligations": 7
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "fillet.target",
+    "format_round_trip": true,
+    "id": "r2-026",
+    "ir_identical": true,
+    "ir_sha256": "df34e4592a78738da22585b1a84d42f158f026a590a6518aa4634443d29ec7df",
+    "linear_obligations": 4
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "fillet.target",
+    "format_round_trip": true,
+    "id": "r2-027",
+    "ir_identical": true,
+    "ir_sha256": "51a4a168c2ad6da783976b9deba8f2e1f2d8f6728d26b2e73ee65ae3a5867763",
+    "linear_obligations": 6
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "fillet.target",
+    "format_round_trip": true,
+    "id": "r2-028",
+    "ir_identical": true,
+    "ir_sha256": "208fdea07d59f5e263cc609a96a661de6d803daff5a0543f120a880097349862",
+    "linear_obligations": 7
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "fillet.target",
+    "format_round_trip": true,
+    "id": "r2-029",
+    "ir_identical": true,
+    "ir_sha256": "de5cb1196791a4cf5f0104d7255ab732b923265c984124d634e26cd1114caff6",
+    "linear_obligations": 6
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "fillet.target",
+    "format_round_trip": true,
+    "id": "r2-030",
+    "ir_identical": true,
+    "ir_sha256": "cba1cf0f357475756145ba6dc6ef3d0b6e2012536c3723281ac472ae287f85fa",
+    "linear_obligations": 7
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "fillet.target",
+    "format_round_trip": true,
+    "id": "r2-031",
+    "ir_identical": true,
+    "ir_sha256": "e06a010f36ad74618f3a9c2ded425b38c68dacbd6da84897e73e6578974fe2b8",
+    "linear_obligations": 6
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "fillet.target",
+    "format_round_trip": true,
+    "id": "r2-032",
+    "ir_identical": true,
+    "ir_sha256": "49174a62cb9bddd36edd0c1705547abd99d965a0cded4072d685a1581e948ce5",
+    "linear_obligations": 7
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "fillet.target",
+    "format_round_trip": true,
+    "id": "r2-033",
+    "ir_identical": true,
+    "ir_sha256": "c4a50bf2d010071546557e2695e4b8a8487a525ea238f01bd2300f57d2db883c",
+    "linear_obligations": 4
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "fillet.target",
+    "format_round_trip": true,
+    "id": "r2-034",
+    "ir_identical": true,
+    "ir_sha256": "2093e45b6f86a26c308ffb5e36c34c4669ce1cf423e54b2eea6c2460656399b5",
+    "linear_obligations": 10
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "fillet.target",
+    "format_round_trip": true,
+    "id": "r2-035",
+    "ir_identical": true,
+    "ir_sha256": "a4e2a741a2cc6e97037f404e6ed5d9715f82ff31a0018bb4cd1e5c14fdf0149b",
+    "linear_obligations": 8
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "fillet.target",
+    "format_round_trip": true,
+    "id": "r2-036",
+    "ir_identical": true,
+    "ir_sha256": "8e289c6557294a60151ec1161b1686f42818753c7629f6741a438651f02c8d11",
+    "linear_obligations": 8
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "chamfer.target",
+    "format_round_trip": true,
+    "id": "r2-037",
+    "ir_identical": true,
+    "ir_sha256": "50d506ba51f6397f3787c1d332957b0dc20bf8af81e5b9f6a24ed11b70b7cdb1",
+    "linear_obligations": 9
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "chamfer.target",
+    "format_round_trip": true,
+    "id": "r2-038",
+    "ir_identical": true,
+    "ir_sha256": "72337ef79897aadce8cb4d8c8898aa95ca91519ad8ab1d008ea4de9d3d65ffc1",
+    "linear_obligations": 9
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "chamfer.target",
+    "format_round_trip": true,
+    "id": "r2-039",
+    "ir_identical": true,
+    "ir_sha256": "87e65e084c82d8c99c4ae081afc0603d8ae62c1b8460a2f66dff49b570807d79",
+    "linear_obligations": 9
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "chamfer.target",
+    "format_round_trip": true,
+    "id": "r2-040",
+    "ir_identical": true,
+    "ir_sha256": "a94e77ac732a06fe158a6086a0b39d766bdcc8bfadd2b5f47e64beb221fdbfe4",
+    "linear_obligations": 5
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "chamfer.target",
+    "format_round_trip": true,
+    "id": "r2-041",
+    "ir_identical": true,
+    "ir_sha256": "543474e22739e847e308e53ff49b8609aa5a4c34ef34709e2a89d91f37ba4064",
+    "linear_obligations": 8
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "chamfer.target",
+    "format_round_trip": true,
+    "id": "r2-042",
+    "ir_identical": true,
+    "ir_sha256": "917549b7d19f0411ac1856cc5f5655466f22e223d0a23e875d1eddee134edca1",
+    "linear_obligations": 7
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "chamfer.target",
+    "format_round_trip": true,
+    "id": "r2-043",
+    "ir_identical": true,
+    "ir_sha256": "aad501d4f1cd924ef944650a247ddf640c6a014e1a9f72ad9ca5c70e1a56040c",
+    "linear_obligations": 7
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "chamfer.target",
+    "format_round_trip": true,
+    "id": "r2-044",
+    "ir_identical": true,
+    "ir_sha256": "0bbdf39fbaa9b758a011aedd3fde0ed37c14cca4e256d3faee170499d53dbef6",
+    "linear_obligations": 8
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "chamfer.target",
+    "format_round_trip": true,
+    "id": "r2-045",
+    "ir_identical": true,
+    "ir_sha256": "f0a15363c00aeeb41cb72087d8b98d730d083c778e9d3c1d30ce38e36a9b07e7",
+    "linear_obligations": 8
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "chamfer.target",
+    "format_round_trip": true,
+    "id": "r2-046",
+    "ir_identical": true,
+    "ir_sha256": "f741a98dc72503c5da7d8209c5442485909d1dac7ea85f3a77a9566c583c6acf",
+    "linear_obligations": 6
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "chamfer.target",
+    "format_round_trip": true,
+    "id": "r2-047",
+    "ir_identical": true,
+    "ir_sha256": "4e1775be64fc3fe34bd92c0669788127f8964320b2126c9657b070145064243c",
+    "linear_obligations": 9
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "chamfer.target",
+    "format_round_trip": true,
+    "id": "r2-048",
+    "ir_identical": true,
+    "ir_sha256": "a8617334073400b2163df80e1f9962985fae3a5a398e343bf4aec2fa95c2622a",
+    "linear_obligations": 8
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "shell.target",
+    "format_round_trip": true,
+    "id": "r2-049",
+    "ir_identical": true,
+    "ir_sha256": "00d556ac79a35bee267271ece5deef8819cfcc9344171ad43d8a95beda540e2f",
+    "linear_obligations": 9
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "shell.target",
+    "format_round_trip": true,
+    "id": "r2-050",
+    "ir_identical": true,
+    "ir_sha256": "873437a9b7210505224d60b335e0f8948a658369f0319592282fe507179a09e3",
+    "linear_obligations": 9
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "shell.target",
+    "format_round_trip": true,
+    "id": "r2-051",
+    "ir_identical": true,
+    "ir_sha256": "ccd98d4a56fda44ba974bda36537b28b8f7d2045800c47b0ceaaa5b518d57cb5",
+    "linear_obligations": 5
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "shell.target",
+    "format_round_trip": true,
+    "id": "r2-052",
+    "ir_identical": true,
+    "ir_sha256": "d9bb6f176f1ba9ffb802f97cf02a68eb286dfa10496c0ebddbad07a4e3da1d0d",
+    "linear_obligations": 6
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "shell.target",
+    "format_round_trip": true,
+    "id": "r2-053",
+    "ir_identical": true,
+    "ir_sha256": "60302d6888c75803a1e8042baf2fc7acb915c9c9fbb64a4085724ad49203c744",
+    "linear_obligations": 8
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "shell.target",
+    "format_round_trip": true,
+    "id": "r2-054",
+    "ir_identical": true,
+    "ir_sha256": "6b235b8b654db95b7d2031bdd3dabe71ae6e48e79b7512638762208d62b1ddd0",
+    "linear_obligations": 5
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "shell.target",
+    "format_round_trip": true,
+    "id": "r2-055",
+    "ir_identical": true,
+    "ir_sha256": "b48bf62e05609932a32d7683b54904d36567f05a5c61e544fe088df26c5d9c46",
+    "linear_obligations": 8
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "shell.target",
+    "format_round_trip": true,
+    "id": "r2-056",
+    "ir_identical": true,
+    "ir_sha256": "d368dd965f009f9ecf3f3a2ee7048294346065224b27363202119104734cd00d",
+    "linear_obligations": 7
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "shell.target",
+    "format_round_trip": true,
+    "id": "r2-057",
+    "ir_identical": true,
+    "ir_sha256": "bb34520f71b45e51c7f0d70da99c4dfe48555ad35058e6ec5003ceccb86e8ecf",
+    "linear_obligations": 6
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "shell.target",
+    "format_round_trip": true,
+    "id": "r2-058",
+    "ir_identical": true,
+    "ir_sha256": "7e647598f6edb39215bc15e1c1f96986850f51478b79e5c9c12993250abea09d",
+    "linear_obligations": 9
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "shell.target",
+    "format_round_trip": true,
+    "id": "r2-059",
+    "ir_identical": true,
+    "ir_sha256": "b37a538f1174b424ca6b4749c80eb05ce58766b786210c66a1cd1c2a81309664",
+    "linear_obligations": 10
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "shell.target",
+    "format_round_trip": true,
+    "id": "r2-060",
+    "ir_identical": true,
+    "ir_sha256": "99cb27cb91158f030b7b34f4b481aa1d4c798a30de13ce7b6c74714c535519bd",
+    "linear_obligations": 9
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "pattern.target",
+    "format_round_trip": true,
+    "id": "r2-061",
+    "ir_identical": true,
+    "ir_sha256": "0d7def1825e24ee7f2237dc5151029bec64ae84a91fed55ca6bd2e649debe4e5",
+    "linear_obligations": 4
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "pattern.target",
+    "format_round_trip": true,
+    "id": "r2-062",
+    "ir_identical": true,
+    "ir_sha256": "d1056cf7f849f80edf494b4d5e0f163e1e32275f5229f76291045609100f7695",
+    "linear_obligations": 8
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "pattern.target",
+    "format_round_trip": true,
+    "id": "r2-063",
+    "ir_identical": true,
+    "ir_sha256": "af8581e445cbc33d852c1b984d2f7725957193e6154b0a57d98ddfe09a608cd4",
+    "linear_obligations": 6
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "pattern.target",
+    "format_round_trip": true,
+    "id": "r2-064",
+    "ir_identical": true,
+    "ir_sha256": "6d10021c4afcf6035e178503d7db5537830524a1f80c816fb910e643a38f45c5",
+    "linear_obligations": 8
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "pattern.target",
+    "format_round_trip": true,
+    "id": "r2-065",
+    "ir_identical": true,
+    "ir_sha256": "d77eac47dd773194d96b1b925e3931027e7b88b4e6399b603203161dab6b65d1",
+    "linear_obligations": 9
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "pattern.target",
+    "format_round_trip": true,
+    "id": "r2-066",
+    "ir_identical": true,
+    "ir_sha256": "84eae8a51f4e9296b821c83c81feb9ff5d39cdd99f0cb25230818f03ae65712b",
+    "linear_obligations": 8
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "pattern.target",
+    "format_round_trip": true,
+    "id": "r2-067",
+    "ir_identical": true,
+    "ir_sha256": "8b9bc55add9a3587b9c907c0bb3bd5ef47517340ce4a34d7e28cc03a9e0e1045",
+    "linear_obligations": 10
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "pattern.target",
+    "format_round_trip": true,
+    "id": "r2-068",
+    "ir_identical": true,
+    "ir_sha256": "db40850c4fff25269bfe704af19fe79533998a1c1b547b558dcfab92ab1f2b9f",
+    "linear_obligations": 7
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "pattern.target",
+    "format_round_trip": true,
+    "id": "r2-069",
+    "ir_identical": true,
+    "ir_sha256": "e3a74b3d3323830ff145b52c9e32abf70fb72f1b9736d855040fb0ea130c507f",
+    "linear_obligations": 8
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "pattern.target",
+    "format_round_trip": true,
+    "id": "r2-070",
+    "ir_identical": true,
+    "ir_sha256": "136cbfb3a2738b26c32f18f01e2394e6d74e1f902b3108445208031963b36f5f",
+    "linear_obligations": 7
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "pattern.target",
+    "format_round_trip": true,
+    "id": "r2-071",
+    "ir_identical": true,
+    "ir_sha256": "a115dcd813d51e5ae9dbb1105456ee2f4584d84e6af6bd205fe9fa50b06f58b4",
+    "linear_obligations": 6
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "positive",
+    "decision": "accepted",
+    "differences": [],
+    "field": "pattern.target",
+    "format_round_trip": true,
+    "id": "r2-072",
+    "ir_identical": true,
+    "ir_sha256": "fb450bbaec1d4c1540e95d02657a7c89a632e07b26904bea57ceb210606016ed",
+    "linear_obligations": 6
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 45,
+    "decision": "refused",
+    "field": "boolean.target",
+    "format_round_trip": true,
+    "id": "r2-073",
+    "line": 11,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 45,
+    "decision": "refused",
+    "field": "boolean.target",
+    "format_round_trip": true,
+    "id": "r2-074",
+    "line": 14,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 45,
+    "decision": "refused",
+    "field": "boolean.target",
+    "format_round_trip": true,
+    "id": "r2-075",
+    "line": 10,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 45,
+    "decision": "refused",
+    "field": "boolean.target",
+    "format_round_trip": true,
+    "id": "r2-076",
+    "line": 11,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 45,
+    "decision": "refused",
+    "field": "boolean.target",
+    "format_round_trip": true,
+    "id": "r2-077",
+    "line": 11,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 45,
+    "decision": "refused",
+    "field": "boolean.target",
+    "format_round_trip": true,
+    "id": "r2-078",
+    "line": 14,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 45,
+    "decision": "refused",
+    "field": "boolean.target",
+    "format_round_trip": true,
+    "id": "r2-079",
+    "line": 10,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 45,
+    "decision": "refused",
+    "field": "boolean.target",
+    "format_round_trip": true,
+    "id": "r2-080",
+    "line": 14,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 45,
+    "decision": "refused",
+    "field": "boolean.target",
+    "format_round_trip": true,
+    "id": "r2-081",
+    "line": 13,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 45,
+    "decision": "refused",
+    "field": "boolean.target",
+    "format_round_trip": true,
+    "id": "r2-082",
+    "line": 13,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 45,
+    "decision": "refused",
+    "field": "boolean.target",
+    "format_round_trip": true,
+    "id": "r2-083",
+    "line": 13,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 45,
+    "decision": "refused",
+    "field": "boolean.target",
+    "format_round_trip": true,
+    "id": "r2-084",
+    "line": 10,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 56,
+    "decision": "refused",
+    "field": "boolean.tool",
+    "format_round_trip": true,
+    "id": "r2-085",
+    "line": 8,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 56,
+    "decision": "refused",
+    "field": "boolean.tool",
+    "format_round_trip": true,
+    "id": "r2-086",
+    "line": 11,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 56,
+    "decision": "refused",
+    "field": "boolean.tool",
+    "format_round_trip": true,
+    "id": "r2-087",
+    "line": 13,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 56,
+    "decision": "refused",
+    "field": "boolean.tool",
+    "format_round_trip": true,
+    "id": "r2-088",
+    "line": 12,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 56,
+    "decision": "refused",
+    "field": "boolean.tool",
+    "format_round_trip": true,
+    "id": "r2-089",
+    "line": 11,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 56,
+    "decision": "refused",
+    "field": "boolean.tool",
+    "format_round_trip": true,
+    "id": "r2-090",
+    "line": 12,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 56,
+    "decision": "refused",
+    "field": "boolean.tool",
+    "format_round_trip": true,
+    "id": "r2-091",
+    "line": 11,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 56,
+    "decision": "refused",
+    "field": "boolean.tool",
+    "format_round_trip": true,
+    "id": "r2-092",
+    "line": 11,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 56,
+    "decision": "refused",
+    "field": "boolean.tool",
+    "format_round_trip": true,
+    "id": "r2-093",
+    "line": 11,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 56,
+    "decision": "refused",
+    "field": "boolean.tool",
+    "format_round_trip": true,
+    "id": "r2-094",
+    "line": 13,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 56,
+    "decision": "refused",
+    "field": "boolean.tool",
+    "format_round_trip": true,
+    "id": "r2-095",
+    "line": 11,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 56,
+    "decision": "refused",
+    "field": "boolean.tool",
+    "format_round_trip": true,
+    "id": "r2-096",
+    "line": 13,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 24,
+    "decision": "refused",
+    "field": "fillet.target",
+    "format_round_trip": true,
+    "id": "r2-097",
+    "line": 8,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 24,
+    "decision": "refused",
+    "field": "fillet.target",
+    "format_round_trip": true,
+    "id": "r2-098",
+    "line": 9,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 24,
+    "decision": "refused",
+    "field": "fillet.target",
+    "format_round_trip": true,
+    "id": "r2-099",
+    "line": 11,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 24,
+    "decision": "refused",
+    "field": "fillet.target",
+    "format_round_trip": true,
+    "id": "r2-100",
+    "line": 13,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 24,
+    "decision": "refused",
+    "field": "fillet.target",
+    "format_round_trip": true,
+    "id": "r2-101",
+    "line": 11,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 24,
+    "decision": "refused",
+    "field": "fillet.target",
+    "format_round_trip": true,
+    "id": "r2-102",
+    "line": 12,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 24,
+    "decision": "refused",
+    "field": "fillet.target",
+    "format_round_trip": true,
+    "id": "r2-103",
+    "line": 13,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 24,
+    "decision": "refused",
+    "field": "fillet.target",
+    "format_round_trip": true,
+    "id": "r2-104",
+    "line": 11,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 24,
+    "decision": "refused",
+    "field": "fillet.target",
+    "format_round_trip": true,
+    "id": "r2-105",
+    "line": 12,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 24,
+    "decision": "refused",
+    "field": "fillet.target",
+    "format_round_trip": true,
+    "id": "r2-106",
+    "line": 13,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 24,
+    "decision": "refused",
+    "field": "fillet.target",
+    "format_round_trip": true,
+    "id": "r2-107",
+    "line": 14,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 24,
+    "decision": "refused",
+    "field": "fillet.target",
+    "format_round_trip": true,
+    "id": "r2-108",
+    "line": 11,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 25,
+    "decision": "refused",
+    "field": "chamfer.target",
+    "format_round_trip": true,
+    "id": "r2-109",
+    "line": 12,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 25,
+    "decision": "refused",
+    "field": "chamfer.target",
+    "format_round_trip": true,
+    "id": "r2-110",
+    "line": 9,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 25,
+    "decision": "refused",
+    "field": "chamfer.target",
+    "format_round_trip": true,
+    "id": "r2-111",
+    "line": 14,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 25,
+    "decision": "refused",
+    "field": "chamfer.target",
+    "format_round_trip": true,
+    "id": "r2-112",
+    "line": 10,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 25,
+    "decision": "refused",
+    "field": "chamfer.target",
+    "format_round_trip": true,
+    "id": "r2-113",
+    "line": 13,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 25,
+    "decision": "refused",
+    "field": "chamfer.target",
+    "format_round_trip": true,
+    "id": "r2-114",
+    "line": 12,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 25,
+    "decision": "refused",
+    "field": "chamfer.target",
+    "format_round_trip": true,
+    "id": "r2-115",
+    "line": 12,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 25,
+    "decision": "refused",
+    "field": "chamfer.target",
+    "format_round_trip": true,
+    "id": "r2-116",
+    "line": 11,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 25,
+    "decision": "refused",
+    "field": "chamfer.target",
+    "format_round_trip": true,
+    "id": "r2-117",
+    "line": 13,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 25,
+    "decision": "refused",
+    "field": "chamfer.target",
+    "format_round_trip": true,
+    "id": "r2-118",
+    "line": 13,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 25,
+    "decision": "refused",
+    "field": "chamfer.target",
+    "format_round_trip": true,
+    "id": "r2-119",
+    "line": 10,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 25,
+    "decision": "refused",
+    "field": "chamfer.target",
+    "format_round_trip": true,
+    "id": "r2-120",
+    "line": 10,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 23,
+    "decision": "refused",
+    "field": "shell.target",
+    "format_round_trip": true,
+    "id": "r2-121",
+    "line": 11,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 23,
+    "decision": "refused",
+    "field": "shell.target",
+    "format_round_trip": true,
+    "id": "r2-122",
+    "line": 11,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 23,
+    "decision": "refused",
+    "field": "shell.target",
+    "format_round_trip": true,
+    "id": "r2-123",
+    "line": 14,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 23,
+    "decision": "refused",
+    "field": "shell.target",
+    "format_round_trip": true,
+    "id": "r2-124",
+    "line": 9,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 23,
+    "decision": "refused",
+    "field": "shell.target",
+    "format_round_trip": true,
+    "id": "r2-125",
+    "line": 13,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 23,
+    "decision": "refused",
+    "field": "shell.target",
+    "format_round_trip": true,
+    "id": "r2-126",
+    "line": 11,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 23,
+    "decision": "refused",
+    "field": "shell.target",
+    "format_round_trip": true,
+    "id": "r2-127",
+    "line": 14,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 23,
+    "decision": "refused",
+    "field": "shell.target",
+    "format_round_trip": true,
+    "id": "r2-128",
+    "line": 12,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 23,
+    "decision": "refused",
+    "field": "shell.target",
+    "format_round_trip": true,
+    "id": "r2-129",
+    "line": 13,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 23,
+    "decision": "refused",
+    "field": "shell.target",
+    "format_round_trip": true,
+    "id": "r2-130",
+    "line": 12,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 23,
+    "decision": "refused",
+    "field": "shell.target",
+    "format_round_trip": true,
+    "id": "r2-131",
+    "line": 11,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 23,
+    "decision": "refused",
+    "field": "shell.target",
+    "format_round_trip": true,
+    "id": "r2-132",
+    "line": 10,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 25,
+    "decision": "refused",
+    "field": "pattern.target",
+    "format_round_trip": true,
+    "id": "r2-133",
+    "line": 11,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 25,
+    "decision": "refused",
+    "field": "pattern.target",
+    "format_round_trip": true,
+    "id": "r2-134",
+    "line": 11,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 25,
+    "decision": "refused",
+    "field": "pattern.target",
+    "format_round_trip": true,
+    "id": "r2-135",
+    "line": 12,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 25,
+    "decision": "refused",
+    "field": "pattern.target",
+    "format_round_trip": true,
+    "id": "r2-136",
+    "line": 12,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 25,
+    "decision": "refused",
+    "field": "pattern.target",
+    "format_round_trip": true,
+    "id": "r2-137",
+    "line": 12,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 25,
+    "decision": "refused",
+    "field": "pattern.target",
+    "format_round_trip": true,
+    "id": "r2-138",
+    "line": 13,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 25,
+    "decision": "refused",
+    "field": "pattern.target",
+    "format_round_trip": true,
+    "id": "r2-139",
+    "line": 9,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 25,
+    "decision": "refused",
+    "field": "pattern.target",
+    "format_round_trip": true,
+    "id": "r2-140",
+    "line": 12,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 25,
+    "decision": "refused",
+    "field": "pattern.target",
+    "format_round_trip": true,
+    "id": "r2-141",
+    "line": 10,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 25,
+    "decision": "refused",
+    "field": "pattern.target",
+    "format_round_trip": true,
+    "id": "r2-142",
+    "line": 13,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 25,
+    "decision": "refused",
+    "field": "pattern.target",
+    "format_round_trip": true,
+    "id": "r2-143",
+    "line": 9,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "double_use",
+    "code": "MEL-C022",
+    "column": 25,
+    "decision": "refused",
+    "field": "pattern.target",
+    "format_round_trip": true,
+    "id": "r2-144",
+    "line": 11,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "dead_body",
+    "code": "MEL-C023",
+    "column": 11,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-145",
+    "line": 9,
+    "rechecker_code": "MEL-C023",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "dead_body",
+    "code": "MEL-C023",
+    "column": 11,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-146",
+    "line": 9,
+    "rechecker_code": "MEL-C023",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "dead_body",
+    "code": "MEL-C023",
+    "column": 11,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-147",
+    "line": 10,
+    "rechecker_code": "MEL-C023",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "dead_body",
+    "code": "MEL-C023",
+    "column": 11,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-148",
+    "line": 11,
+    "rechecker_code": "MEL-C023",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "dead_body",
+    "code": "MEL-C023",
+    "column": 11,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-149",
+    "line": 11,
+    "rechecker_code": "MEL-C023",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "dead_body",
+    "code": "MEL-C023",
+    "column": 11,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-150",
+    "line": 12,
+    "rechecker_code": "MEL-C023",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "dead_body",
+    "code": "MEL-C023",
+    "column": 11,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-151",
+    "line": 11,
+    "rechecker_code": "MEL-C023",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "dead_body",
+    "code": "MEL-C023",
+    "column": 11,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-152",
+    "line": 13,
+    "rechecker_code": "MEL-C023",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "dead_body",
+    "code": "MEL-C023",
+    "column": 10,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-153",
+    "line": 14,
+    "rechecker_code": "MEL-C023",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "dead_body",
+    "code": "MEL-C023",
+    "column": 10,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-154",
+    "line": 10,
+    "rechecker_code": "MEL-C023",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "dead_body",
+    "code": "MEL-C023",
+    "column": 10,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-155",
+    "line": 11,
+    "rechecker_code": "MEL-C023",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "dead_body",
+    "code": "MEL-C023",
+    "column": 10,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-156",
+    "line": 10,
+    "rechecker_code": "MEL-C023",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "dead_body",
+    "code": "MEL-C023",
+    "column": 11,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-157",
+    "line": 13,
+    "rechecker_code": "MEL-C023",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "dead_body",
+    "code": "MEL-C023",
+    "column": 11,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-158",
+    "line": 12,
+    "rechecker_code": "MEL-C023",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "dead_body",
+    "code": "MEL-C023",
+    "column": 11,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-159",
+    "line": 10,
+    "rechecker_code": "MEL-C023",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "dead_body",
+    "code": "MEL-C023",
+    "column": 11,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-160",
+    "line": 12,
+    "rechecker_code": "MEL-C023",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "dead_body",
+    "code": "MEL-C023",
+    "column": 9,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-161",
+    "line": 8,
+    "rechecker_code": "MEL-C023",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "dead_body",
+    "code": "MEL-C023",
+    "column": 9,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-162",
+    "line": 10,
+    "rechecker_code": "MEL-C023",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "dead_body",
+    "code": "MEL-C023",
+    "column": 9,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-163",
+    "line": 10,
+    "rechecker_code": "MEL-C023",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "dead_body",
+    "code": "MEL-C023",
+    "column": 9,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-164",
+    "line": 13,
+    "rechecker_code": "MEL-C023",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "dead_body",
+    "code": "MEL-C023",
+    "column": 11,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-165",
+    "line": 12,
+    "rechecker_code": "MEL-C023",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "dead_body",
+    "code": "MEL-C023",
+    "column": 11,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-166",
+    "line": 10,
+    "rechecker_code": "MEL-C023",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "dead_body",
+    "code": "MEL-C023",
+    "column": 11,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-167",
+    "line": 10,
+    "rechecker_code": "MEL-C023",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "dead_body",
+    "code": "MEL-C023",
+    "column": 11,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-168",
+    "line": 10,
+    "rechecker_code": "MEL-C023",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "dead_body",
+    "code": "MEL-C023",
+    "column": 8,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-169",
+    "line": 11,
+    "rechecker_code": "MEL-C023",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "dead_body",
+    "code": "MEL-C023",
+    "column": 8,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-170",
+    "line": 11,
+    "rechecker_code": "MEL-C023",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "dead_body",
+    "code": "MEL-C023",
+    "column": 8,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-171",
+    "line": 10,
+    "rechecker_code": "MEL-C023",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "dead_body",
+    "code": "MEL-C023",
+    "column": 8,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-172",
+    "line": 8,
+    "rechecker_code": "MEL-C023",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "copy",
+    "copy_adds_no_geometry": true,
+    "decision": "accepted",
+    "differences": [],
+    "field": "boolean.target",
+    "format_round_trip": true,
+    "id": "r2-173",
+    "ir_identical": true,
+    "ir_sha256": "e27a8c54d6a349f87fafbaf9feb8f74b7567da9b058974a936d56894c4dde0ef",
+    "linear_obligations": 6
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "copy",
+    "copy_adds_no_geometry": true,
+    "decision": "accepted",
+    "differences": [],
+    "field": "boolean.tool",
+    "format_round_trip": true,
+    "id": "r2-174",
+    "ir_identical": true,
+    "ir_sha256": "15fe5e924bd84da51a5d0841b3b45651b37bdf52dbe7c06b79efafc7c0a28208",
+    "linear_obligations": 5
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "copy",
+    "copy_adds_no_geometry": true,
+    "decision": "accepted",
+    "differences": [],
+    "field": "fillet.target",
+    "format_round_trip": true,
+    "id": "r2-175",
+    "ir_identical": true,
+    "ir_sha256": "7827ec7cd61741139881d7797a8000312c7720bdbdde257279cb299989d5f87b",
+    "linear_obligations": 7
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "copy",
+    "copy_adds_no_geometry": true,
+    "decision": "accepted",
+    "differences": [],
+    "field": "chamfer.target",
+    "format_round_trip": true,
+    "id": "r2-176",
+    "ir_identical": true,
+    "ir_sha256": "ef6baac1c8d4d596b187562fc77ff35d06227375fb2f7b007715455c9ca89764",
+    "linear_obligations": 7
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "copy",
+    "copy_adds_no_geometry": true,
+    "decision": "accepted",
+    "differences": [],
+    "field": "shell.target",
+    "format_round_trip": true,
+    "id": "r2-177",
+    "ir_identical": true,
+    "ir_sha256": "58dc5436db232b92ff3bb59757751a2e16fa325144b9429b083820207c1005a1",
+    "linear_obligations": 7
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "copy",
+    "copy_adds_no_geometry": true,
+    "decision": "accepted",
+    "differences": [],
+    "field": "pattern.target",
+    "format_round_trip": true,
+    "id": "r2-178",
+    "ir_identical": true,
+    "ir_sha256": "c3149a657ac54c26673f485464c99c1666a9b414928574e68c702e5ed621b31c",
+    "linear_obligations": 6
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "copy",
+    "copy_adds_no_geometry": true,
+    "decision": "accepted",
+    "differences": [],
+    "field": "boolean.target",
+    "format_round_trip": true,
+    "id": "r2-179",
+    "ir_identical": true,
+    "ir_sha256": "35686fcbeb87a21427716fbfff9651822532c6ffa40d74e7ddf8b36f451390f7",
+    "linear_obligations": 6
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "copy",
+    "copy_adds_no_geometry": true,
+    "decision": "accepted",
+    "differences": [],
+    "field": "boolean.tool",
+    "format_round_trip": true,
+    "id": "r2-180",
+    "ir_identical": true,
+    "ir_sha256": "d4c65709f447a9942758faf2cf6a8ec03f92e80ce4bcde3b5ee3a932510f0fa6",
+    "linear_obligations": 6
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "copy",
+    "copy_adds_no_geometry": true,
+    "decision": "accepted",
+    "differences": [],
+    "field": "fillet.target",
+    "format_round_trip": true,
+    "id": "r2-181",
+    "ir_identical": true,
+    "ir_sha256": "451c91db6f9b8d47f3479f23ce9eb5f5a039ff0e3d134012148691dec3239af0",
+    "linear_obligations": 6
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "copy",
+    "copy_adds_no_geometry": true,
+    "decision": "accepted",
+    "differences": [],
+    "field": "chamfer.target",
+    "format_round_trip": true,
+    "id": "r2-182",
+    "ir_identical": true,
+    "ir_sha256": "56564d0aec25e717a5b66c22f45414a51257790fda02ec2de705ba3303d54af2",
+    "linear_obligations": 7
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "copy",
+    "copy_adds_no_geometry": true,
+    "decision": "accepted",
+    "differences": [],
+    "field": "shell.target",
+    "format_round_trip": true,
+    "id": "r2-183",
+    "ir_identical": true,
+    "ir_sha256": "4904fa80c9f852583b151aed2deaf479d10b7a6ef7ab44d88a9df09bfee21744",
+    "linear_obligations": 7
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "copy",
+    "copy_adds_no_geometry": true,
+    "decision": "accepted",
+    "differences": [],
+    "field": "pattern.target",
+    "format_round_trip": true,
+    "id": "r2-184",
+    "ir_identical": true,
+    "ir_sha256": "985de9797005a1efd887c2ad0a84cfffba346a367d67d7ae1a6e4598fafa3a3a",
+    "linear_obligations": 7
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "copy_after_move",
+    "code": "MEL-C022",
+    "column": 22,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-185",
+    "line": 8,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "copy_after_move",
+    "code": "MEL-C022",
+    "column": 22,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-186",
+    "line": 8,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "copy_after_move",
+    "code": "MEL-C022",
+    "column": 22,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-187",
+    "line": 8,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "copy_after_move",
+    "code": "MEL-C022",
+    "column": 22,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-188",
+    "line": 8,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "copy_after_move",
+    "code": "MEL-C022",
+    "column": 22,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-189",
+    "line": 8,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "copy_after_move",
+    "code": "MEL-C022",
+    "column": 22,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-190",
+    "line": 9,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "copy_after_move",
+    "code": "MEL-C022",
+    "column": 22,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-191",
+    "line": 8,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "copy_after_move",
+    "code": "MEL-C022",
+    "column": 22,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-192",
+    "line": 8,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "copy_after_move",
+    "code": "MEL-C022",
+    "column": 22,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-193",
+    "line": 9,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "copy_after_move",
+    "code": "MEL-C022",
+    "column": 22,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-194",
+    "line": 8,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "copy_after_move",
+    "code": "MEL-C022",
+    "column": 22,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-195",
+    "line": 8,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "copy_after_move",
+    "code": "MEL-C022",
+    "column": 22,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-196",
+    "line": 8,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "alias",
+    "decision": "accepted",
+    "differences": [],
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-197",
+    "ir_identical": true,
+    "ir_sha256": "62414fabd3a6ee6415f7a73d7d66e13e7f7d021cd65e9ebfefae305aedea912f",
+    "linear_obligations": 3
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "alias",
+    "decision": "accepted",
+    "differences": [],
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-198",
+    "ir_identical": true,
+    "ir_sha256": "a42163dbf4532fa8fe1729810a25e293ad3c356c179b01647a92eb3d98c57c57",
+    "linear_obligations": 3
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "alias",
+    "decision": "accepted",
+    "differences": [],
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-199",
+    "ir_identical": true,
+    "ir_sha256": "d566b38d08f1c46d1fba33e510200664353ecbeb9cf469d1c836720faae1ade2",
+    "linear_obligations": 3
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "alias",
+    "decision": "accepted",
+    "differences": [],
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-200",
+    "ir_identical": true,
+    "ir_sha256": "daf392a31a429593543b0b5d96579977939079fc719bf343ea15e8b71e4096c0",
+    "linear_obligations": 4
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "alias",
+    "decision": "accepted",
+    "differences": [],
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-201",
+    "ir_identical": true,
+    "ir_sha256": "ba85c7520f1efc278131ed522e5f4d6b33287862b90ae63e81f3e301d0b8895a",
+    "linear_obligations": 3
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "alias",
+    "decision": "accepted",
+    "differences": [],
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-202",
+    "ir_identical": true,
+    "ir_sha256": "0fea4b385eafbf1dc2c22bb8bc870ef1075ac317393232808341bbf178ad8f48",
+    "linear_obligations": 3
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "alias_double_use",
+    "code": "MEL-C022",
+    "column": 56,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-203",
+    "line": 9,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "alias_double_use",
+    "code": "MEL-C022",
+    "column": 56,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-204",
+    "line": 10,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "alias_double_use",
+    "code": "MEL-C022",
+    "column": 56,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-205",
+    "line": 10,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "alias_double_use",
+    "code": "MEL-C022",
+    "column": 56,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-206",
+    "line": 9,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "alias_double_use",
+    "code": "MEL-C022",
+    "column": 56,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-207",
+    "line": 10,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "alias_double_use",
+    "code": "MEL-C022",
+    "column": 56,
+    "decision": "refused",
+    "field": null,
+    "format_round_trip": true,
+    "id": "r2-208",
+    "line": 10,
+    "rechecker_code": "MEL-C022",
+    "same_span": true
+   }
+  ],
+  "summary": {
+   "agree": 208,
+   "by_category": {
+    "alias": {
+     "as_expected": 6,
+     "programs": 6
+    },
+    "alias_double_use": {
+     "as_expected": 6,
+     "programs": 6
+    },
+    "copy": {
+     "as_expected": 12,
+     "programs": 12
+    },
+    "copy_after_move": {
+     "as_expected": 12,
+     "programs": 12
+    },
+    "dead_body": {
+     "as_expected": 28,
+     "programs": 28
+    },
+    "double_use:boolean.target": {
+     "as_expected": 12,
+     "programs": 12
+    },
+    "double_use:boolean.tool": {
+     "as_expected": 12,
+     "programs": 12
+    },
+    "double_use:chamfer.target": {
+     "as_expected": 12,
+     "programs": 12
+    },
+    "double_use:fillet.target": {
+     "as_expected": 12,
+     "programs": 12
+    },
+    "double_use:pattern.target": {
+     "as_expected": 12,
+     "programs": 12
+    },
+    "double_use:shell.target": {
+     "as_expected": 12,
+     "programs": 12
+    },
+    "positive:boolean.target": {
+     "as_expected": 12,
+     "programs": 12
+    },
+    "positive:boolean.tool": {
+     "as_expected": 12,
+     "programs": 12
+    },
+    "positive:chamfer.target": {
+     "as_expected": 12,
+     "programs": 12
+    },
+    "positive:fillet.target": {
+     "as_expected": 12,
+     "programs": 12
+    },
+    "positive:pattern.target": {
+     "as_expected": 12,
+     "programs": 12
+    },
+    "positive:shell.target": {
+     "as_expected": 12,
+     "programs": 12
+    }
+   },
+   "copy_adds_no_geometry": 12,
+   "copy_programs": 12,
+   "false_refusals": [],
+   "format_round_trip": 208,
+   "ir_identical": 90,
+   "item1_passed": true,
+   "item2_passed": true,
+   "item3_passed": true,
+   "linear_obligations": 592,
+   "missed_faults": [],
+   "per_field": {
+    "boolean.target": {
+     "double_use": 12,
+     "positive": 12
+    },
+    "boolean.tool": {
+     "double_use": 12,
+     "positive": 12
+    },
+    "chamfer.target": {
+     "double_use": 12,
+     "positive": 12
+    },
+    "fillet.target": {
+     "double_use": 12,
+     "positive": 12
+    },
+    "pattern.target": {
+     "double_use": 12,
+     "positive": 12
+    },
+    "shell.target": {
+     "double_use": 12,
+     "positive": 12
+    }
+   },
+   "programs": 208,
+   "rechecker_passed": true,
+   "same_code": 118,
+   "same_span": 118,
+   "verdict_digest": "b88e8cfb9a5744ca34252b481dc8deca472842cfd4a3d6dbd1a6499d3c65bd42"
+  }
+ },
+ "environment": {
+  "ci_job": "mel-r2 run 50911028806 commit 2ce1ebdd9b744d6abf8449f85d88ec3cb5484826",
+  "cpu_count": 4,
+  "platform": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+  "python": "3.11.18"
+ },
+ "f09": {
+  "rows": [
+   {
+    "construction_steps": 0,
+    "file": "backend/tests/fixtures/program/f09/reply_candidate_20.json",
+    "new_refusals": [],
+    "schema": "engineering_proposal_v1"
+   },
+   {
+    "construction_steps": 0,
+    "file": "backend/tests/fixtures/program/f09/reply_equivalent.json",
+    "new_refusals": [],
+    "schema": "engineering_proposal_v1"
+   },
+   {
+    "construction_steps": 0,
+    "file": "backend/tests/fixtures/program/f09/reply_length_201.json",
+    "new_refusals": [],
+    "schema": "engineering_proposal_v1"
+   }
+  ],
+  "summary": {
+   "new_refusals": 0,
+   "note": "typed beam drafts (0.1 capability route): no built bodies, so no linearity check",
+   "proposals": 3
+  }
+ },
+ "frozen_corpus_sha256": "80295d16aeb982d3f84254ee6f7207550addde7df0c75b87d30eeef20006da48",
+ "migration": {
+  "rows": [
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/001_box_1.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/002_box_2.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/003_box_3.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/004_box_4.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/005_box_5.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/006_box_6.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/007_box_7.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/008_box_8.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/009_box_9.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/010_box_10.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/011_box_11.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/012_box_12.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/013_box_13.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/014_box_14.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/015_box_15.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/016_box_16.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/017_box_17.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/018_box_18.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/019_box_19.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/020_box_20.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/021_box_21.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/022_box_22.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/023_box_23.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/024_box_24.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/025_cylinder_1.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/026_cylinder_2.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/027_cylinder_3.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/028_cylinder_4.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/029_cylinder_5.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/030_cylinder_6.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/031_cylinder_7.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/032_cylinder_8.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/033_cylinder_9.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/034_cylinder_10.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/035_triangle_1.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/036_triangle_2.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/037_triangle_3.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/038_triangle_4.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/039_triangle_5.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/040_lshape_1.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/041_lshape_2.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/042_lshape_3.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/043_lshape_4.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/044_lshape_5.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/045_slot_1.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/046_slot_2.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/047_slot_3.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/048_slot_4.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/049_slot_5.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/050_revolve_rect_1.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/051_revolve_rect_2.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/052_revolve_rect_3.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/053_revolve_rect_4.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/054_revolve_rect_5.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/055_revolve_rect_6.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/056_revolve_rect_7.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/057_revolve_rect_8.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/058_revolve_rect_9.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/059_revolve_rect_10.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/060_cone_1.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/061_cone_2.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/062_cone_3.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/063_cone_4.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/064_cone_5.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/065_torus_1.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/066_torus_2.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/067_torus_3.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/068_torus_4.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/069_torus_5.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/070_bore_1.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/071_bore_2.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/072_bore_3.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/073_bore_4.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/074_bore_5.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/075_bore_6.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/076_bore_7.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/077_bore_8.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/078_bore_9.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/079_bore_10.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/080_union_1.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/081_intersect_1.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/082_union_2.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/083_intersect_2.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/084_union_3.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/085_intersect_3.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/086_union_4.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/087_intersect_4.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/088_union_5.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/089_intersect_5.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/090_fillet_1.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/091_chamfer_1.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/092_fillet_2.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/093_chamfer_2.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/094_fillet_3.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/095_chamfer_3.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/096_fillet_4.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/097_chamfer_4.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/098_fillet_5.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/099_chamfer_5.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/100_fillet_6.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/101_chamfer_6.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/102_fillet_7.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/103_chamfer_7.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/104_fillet_8.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/105_chamfer_8.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/106_fillet_9.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/107_chamfer_9.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/108_fillet_10.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/109_chamfer_10.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/110_shell_1.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/111_shell_2.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/112_shell_3.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/113_shell_4.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/114_shell_5.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/115_shell_6.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/116_shell_7.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/117_shell_8.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/118_shell_9.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/119_shell_10.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/120_pattern_linear_1.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/121_pattern_linear_2.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/122_pattern_linear_3.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/123_pattern_linear_4.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/124_pattern_linear_5.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/125_pattern_linear_6.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/126_pattern_linear_7.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/127_pattern_linear_8.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/128_pattern_linear_9.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/129_pattern_linear_10.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/130_pattern_polar_1.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/131_pattern_polar_2.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/132_pattern_polar_3.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/133_pattern_polar_4.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/134_pattern_polar_5.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/135_sweep_line_1.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/136_sweep_line_2.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/137_sweep_line_3.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/138_sweep_line_4.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/139_sweep_line_5.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/140_sweep_arc_1.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/141_sweep_arc_2.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/142_sweep_arc_3.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/143_sweep_arc_4.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/144_sweep_arc_5.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/145_loft_1.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/146_loft_2.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/147_loft_3.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/148_loft_4.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/149_loft_5.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/150_loft_6.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/151_loft_7.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/152_loft_8.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/153_loft_9.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/corpus/154_loft_10.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "code_0_2": "MEL-C013",
+    "code_0_3": "MEL-C013",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/boolean/neg_01.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C009",
+    "code_0_3": "MEL-C009",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/boolean/neg_02.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C007",
+    "code_0_3": "MEL-C007",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/boolean/neg_03.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C007",
+    "code_0_3": "MEL-C007",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/boolean/neg_04.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C007",
+    "code_0_3": "MEL-C007",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/boolean/neg_05.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C006",
+    "code_0_3": "MEL-C006",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/boolean/neg_06.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C012",
+    "code_0_3": "MEL-C022",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/boolean/neg_07.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C004",
+    "code_0_3": "MEL-C004",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/boolean/neg_08.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C003",
+    "code_0_3": "MEL-C003",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/boolean/neg_09.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C007",
+    "code_0_3": "MEL-C007",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/boolean/neg_10.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C020",
+    "code_0_3": "MEL-C020",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/boolean/neg_11.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/boolean/pos_01.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/boolean/pos_02.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/boolean/pos_03.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/boolean/pos_04.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/boolean/pos_05.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/boolean/pos_06.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/boolean/pos_07.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/boolean/pos_08.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/boolean/pos_09.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/boolean/pos_10.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "code_0_2": "MEL-C012",
+    "code_0_3": "MEL-C012",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/chamfer/neg_01.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C010",
+    "code_0_3": "MEL-C010",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/chamfer/neg_02.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C007",
+    "code_0_3": "MEL-C007",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/chamfer/neg_03.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C008",
+    "code_0_3": "MEL-C008",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/chamfer/neg_04.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C005",
+    "code_0_3": "MEL-C005",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/chamfer/neg_05.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C012",
+    "code_0_3": "MEL-C012",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/chamfer/neg_06.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C007",
+    "code_0_3": "MEL-C007",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/chamfer/neg_07.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C009",
+    "code_0_3": "MEL-C009",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/chamfer/neg_08.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C007",
+    "code_0_3": "MEL-C007",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/chamfer/neg_09.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C004",
+    "code_0_3": "MEL-C004",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/chamfer/neg_10.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C008",
+    "code_0_3": "MEL-C008",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/chamfer/neg_11.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/chamfer/pos_01.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/chamfer/pos_02.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/chamfer/pos_03.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/chamfer/pos_04.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/chamfer/pos_05.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/chamfer/pos_06.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/chamfer/pos_07.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/chamfer/pos_08.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/chamfer/pos_09.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/chamfer/pos_10.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "code_0_2": "MEL-C012",
+    "code_0_3": "MEL-C012",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/extrude/neg_01.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C010",
+    "code_0_3": "MEL-C010",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/extrude/neg_02.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C012",
+    "code_0_3": "MEL-C012",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/extrude/neg_03.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C010",
+    "code_0_3": "MEL-C010",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/extrude/neg_04.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C007",
+    "code_0_3": "MEL-C007",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/extrude/neg_05.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C007",
+    "code_0_3": "MEL-C007",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/extrude/neg_06.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C006",
+    "code_0_3": "MEL-C006",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/extrude/neg_07.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C006",
+    "code_0_3": "MEL-C006",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/extrude/neg_08.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C009",
+    "code_0_3": "MEL-C009",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/extrude/neg_09.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C004",
+    "code_0_3": "MEL-C004",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/extrude/neg_10.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C003",
+    "code_0_3": "MEL-C003",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/extrude/neg_11.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/extrude/pos_01.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/extrude/pos_02.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/extrude/pos_03.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/extrude/pos_04.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/extrude/pos_05.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/extrude/pos_06.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/extrude/pos_07.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/extrude/pos_08.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/extrude/pos_09.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/extrude/pos_10.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/extrude/pos_11.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "code_0_2": "MEL-C012",
+    "code_0_3": "MEL-C012",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/fillet/neg_01.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C010",
+    "code_0_3": "MEL-C010",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/fillet/neg_02.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C007",
+    "code_0_3": "MEL-C007",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/fillet/neg_03.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C008",
+    "code_0_3": "MEL-C008",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/fillet/neg_04.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C005",
+    "code_0_3": "MEL-C005",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/fillet/neg_05.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C012",
+    "code_0_3": "MEL-C012",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/fillet/neg_06.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C007",
+    "code_0_3": "MEL-C007",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/fillet/neg_07.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C009",
+    "code_0_3": "MEL-C009",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/fillet/neg_08.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C007",
+    "code_0_3": "MEL-C007",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/fillet/neg_09.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C004",
+    "code_0_3": "MEL-C004",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/fillet/neg_10.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C008",
+    "code_0_3": "MEL-C008",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/fillet/neg_11.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/fillet/pos_01.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/fillet/pos_02.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/fillet/pos_03.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/fillet/pos_04.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/fillet/pos_05.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/fillet/pos_06.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/fillet/pos_07.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/fillet/pos_08.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/fillet/pos_09.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/fillet/pos_10.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "code_0_2": "MEL-C012",
+    "code_0_3": "MEL-C012",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/loft/neg_01.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C017",
+    "code_0_3": "MEL-C017",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/loft/neg_02.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C017",
+    "code_0_3": "MEL-C017",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/loft/neg_03.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C017",
+    "code_0_3": "MEL-C017",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/loft/neg_04.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C013",
+    "code_0_3": "MEL-C013",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/loft/neg_05.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C007",
+    "code_0_3": "MEL-C007",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/loft/neg_06.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C005",
+    "code_0_3": "MEL-C005",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/loft/neg_07.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C009",
+    "code_0_3": "MEL-C009",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/loft/neg_08.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C004",
+    "code_0_3": "MEL-C004",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/loft/neg_09.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C007",
+    "code_0_3": "MEL-C007",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/loft/neg_10.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/loft/pos_01.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/loft/pos_02.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/loft/pos_03.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/loft/pos_04.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/loft/pos_05.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/loft/pos_06.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/loft/pos_07.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/loft/pos_08.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/loft/pos_09.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/loft/pos_10.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "code_0_2": "MEL-C012",
+    "code_0_3": "MEL-C012",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/pattern/neg_01.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C012",
+    "code_0_3": "MEL-C012",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/pattern/neg_02.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C010",
+    "code_0_3": "MEL-C010",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/pattern/neg_03.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C012",
+    "code_0_3": "MEL-C012",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/pattern/neg_04.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C013",
+    "code_0_3": "MEL-C013",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/pattern/neg_05.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C003",
+    "code_0_3": "MEL-C003",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/pattern/neg_06.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C012",
+    "code_0_3": "MEL-C012",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/pattern/neg_07.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C013",
+    "code_0_3": "MEL-C013",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/pattern/neg_08.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C004",
+    "code_0_3": "MEL-C004",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/pattern/neg_09.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C010",
+    "code_0_3": "MEL-C010",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/pattern/neg_10.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-R002",
+    "code_0_3": "MEL-C022",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/pattern/neg_11.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C007",
+    "code_0_3": "MEL-C007",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/pattern/neg_12.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/pattern/pos_01.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/pattern/pos_02.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/pattern/pos_03.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/pattern/pos_04.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/pattern/pos_05.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/pattern/pos_06.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/pattern/pos_07.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/pattern/pos_08.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/pattern/pos_09.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/pattern/pos_10.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "code_0_2": "MEL-C012",
+    "code_0_3": "MEL-C012",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/revolve/neg_01.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C012",
+    "code_0_3": "MEL-C012",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/revolve/neg_02.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C010",
+    "code_0_3": "MEL-C010",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/revolve/neg_03.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C011",
+    "code_0_3": "MEL-C011",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/revolve/neg_04.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C013",
+    "code_0_3": "MEL-C013",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/revolve/neg_05.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C017",
+    "code_0_3": "MEL-C017",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/revolve/neg_06.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C017",
+    "code_0_3": "MEL-C017",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/revolve/neg_07.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C017",
+    "code_0_3": "MEL-C017",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/revolve/neg_08.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C007",
+    "code_0_3": "MEL-C007",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/revolve/neg_09.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C004",
+    "code_0_3": "MEL-C004",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/revolve/neg_10.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C010",
+    "code_0_3": "MEL-C010",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/revolve/neg_11.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/revolve/pos_01.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/revolve/pos_02.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/revolve/pos_03.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/revolve/pos_04.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/revolve/pos_05.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/revolve/pos_06.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/revolve/pos_07.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/revolve/pos_08.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/revolve/pos_09.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/revolve/pos_10.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "code_0_2": "MEL-C012",
+    "code_0_3": "MEL-C012",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/shell/neg_01.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C010",
+    "code_0_3": "MEL-C010",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/shell/neg_02.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C007",
+    "code_0_3": "MEL-C007",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/shell/neg_03.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C008",
+    "code_0_3": "MEL-C008",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/shell/neg_04.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C009",
+    "code_0_3": "MEL-C009",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/shell/neg_05.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C012",
+    "code_0_3": "MEL-C012",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/shell/neg_06.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C005",
+    "code_0_3": "MEL-C005",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/shell/neg_07.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C004",
+    "code_0_3": "MEL-C004",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/shell/neg_08.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C003",
+    "code_0_3": "MEL-C003",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/shell/neg_09.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C007",
+    "code_0_3": "MEL-C007",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/shell/neg_10.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/shell/pos_01.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/shell/pos_02.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/shell/pos_03.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/shell/pos_04.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/shell/pos_05.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/shell/pos_06.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/shell/pos_07.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/shell/pos_08.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/shell/pos_09.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/shell/pos_10.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "code_0_2": "MEL-C013",
+    "code_0_3": "MEL-C013",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sketch/neg_01.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C010",
+    "code_0_3": "MEL-C010",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sketch/neg_02.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C014",
+    "code_0_3": "MEL-C014",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sketch/neg_03.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C015",
+    "code_0_3": "MEL-C015",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sketch/neg_04.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C015",
+    "code_0_3": "MEL-C015",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sketch/neg_05.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C016",
+    "code_0_3": "MEL-C016",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sketch/neg_06.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C016",
+    "code_0_3": "MEL-C016",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sketch/neg_07.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C016",
+    "code_0_3": "MEL-C016",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sketch/neg_08.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C011",
+    "code_0_3": "MEL-C011",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sketch/neg_09.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C004",
+    "code_0_3": "MEL-C004",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sketch/neg_10.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C003",
+    "code_0_3": "MEL-C003",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sketch/neg_11.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C016",
+    "code_0_3": "MEL-C016",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sketch/neg_12.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C016",
+    "code_0_3": "MEL-C016",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sketch/neg_13.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C012",
+    "code_0_3": "MEL-C012",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sketch/neg_14.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sketch/pos_01.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sketch/pos_02.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sketch/pos_03.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sketch/pos_04.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sketch/pos_05.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sketch/pos_06.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sketch/pos_07.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sketch/pos_08.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sketch/pos_09.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sketch/pos_10.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "code_0_2": "MEL-C007",
+    "code_0_3": "MEL-C007",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sweep/neg_01.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C007",
+    "code_0_3": "MEL-C007",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sweep/neg_02.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C017",
+    "code_0_3": "MEL-C017",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sweep/neg_03.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C017",
+    "code_0_3": "MEL-C017",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sweep/neg_04.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C006",
+    "code_0_3": "MEL-C006",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sweep/neg_05.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C004",
+    "code_0_3": "MEL-C004",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sweep/neg_06.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C007",
+    "code_0_3": "MEL-C007",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sweep/neg_07.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C003",
+    "code_0_3": "MEL-C003",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sweep/neg_08.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C009",
+    "code_0_3": "MEL-C009",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sweep/neg_09.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C006",
+    "code_0_3": "MEL-C006",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sweep/neg_10.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "code_0_2": "MEL-C016",
+    "code_0_3": "MEL-C016",
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sweep/neg_11.mir",
+    "status": "refused_by_0_2",
+    "still_refused_in_0_3": true
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sweep/pos_01.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sweep/pos_02.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sweep/pos_03.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sweep/pos_04.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sweep/pos_05.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sweep/pos_06.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sweep/pos_07.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sweep/pos_08.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sweep/pos_09.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   },
+   {
+    "diagnostic": null,
+    "file": "backend/tests/fixtures/mel_v0_2/steps/sweep/pos_10.mir",
+    "names_each_body": true,
+    "refused_bodies": [],
+    "semantic_diff": [],
+    "status": "clean"
+   }
+  ],
+  "summary": {
+   "changed": [],
+   "clean": 255,
+   "code_changed_in_0_3": [
+    [
+     "backend/tests/fixtures/mel_v0_2/steps/boolean/neg_07.mir",
+     "MEL-C012",
+     "MEL-C022"
+    ],
+    [
+     "backend/tests/fixtures/mel_v0_2/steps/pattern/neg_11.mir",
+     "MEL-R002",
+     "MEL-C022"
+    ]
+   ],
+   "files": 367,
+   "passed": true,
+   "refused": 0,
+   "refused_by_0_2": 112,
+   "refused_with_every_body_named": 0,
+   "same_code_in_0_3": 110,
+   "still_refused_in_0_3": 112,
+   "valid_0_2": 255
+  }
+ }
+}
