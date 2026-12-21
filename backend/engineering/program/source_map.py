@@ -12,9 +12,10 @@ from __future__ import annotations
 import hashlib
 
 from engineering.language.diagnostics import Span
-from engineering.language.parser import V0_2, V0_3, parse_v0_2, parse_v0_3, sniff_version
+from engineering.language.parser import (V0_2, V0_3, V0_4, parse_v0_2, parse_v0_3, parse_v0_4,
+                                         sniff_version)
 from engineering.language.syntax import (BinOp, Field, LetDecl, ListV2, NameDecl, Neg, Paren, ProgramV2, Quantity,
-                                         Ref, RequireDecl, Sqrt, StepDecl, String)
+                                         Ref, RequireDecl, Sqrt, StepDecl, String, UseDecl)
 
 __all__ = ['SOURCE_MAP_VERSION', 'source_map', 'program_source_map']
 
@@ -66,6 +67,10 @@ def _item(item) -> dict:
         return {'item': 'require', 'fields': [_field(f) for f in item.fields], 'span': _span(item.span)}
     if isinstance(item, Field):
         return {'item': 'field', **_field(item)}
+    if isinstance(item, UseDecl):  # MEL 0.4
+        return {'item': 'use', 'component': item.component, 'name': item.name, 'args': [_field(f) for f in item.args],
+                'span': _span(item.span), 'component_span': _span(item.component_span),
+                'name_span': _span(item.name_span)}
     raise TypeError(f'not a MEL 0.2 item: {type(item).__name__}')  # pragma: no cover - parser invariant
 
 
@@ -73,6 +78,12 @@ def program_source_map(program: ProgramV2, source: bytes, *, source_id: str | No
     out = {'schema_version': SOURCE_MAP_VERSION, 'version': program.version, 'design': program.design,
            'source_sha256': hashlib.sha256(source).hexdigest(), 'items': [_item(i) for i in program.items],
            'design_span': _span(program.design_span), 'block_span': _span(program.block_span)}
+    if program.components:  # MEL 0.4
+        out['components'] = [{'name': c.name, 'params': [{'name': p.name, 'type': p.type, 'span': _span(p.span),
+                                                           'name_span': _span(p.name_span),
+                                                           'type_span': _span(p.type_span)} for p in c.params],
+                              'items': [_item(i) for i in c.items], 'span': _span(c.span),
+                              'name_span': _span(c.name_span)} for c in program.components]
     if source_id is not None:
         out['source_id'] = source_id
     return out
@@ -84,7 +95,7 @@ def source_map(source: bytes | str, *, source_id: str | None = None) -> dict:
     ``ValueError``."""
     data = source.encode('utf-8') if isinstance(source, str) else bytes(source)
     version = sniff_version(data)
-    if version not in (V0_2, V0_3):
-        raise ValueError('not a MEL 0.2 or 0.3 source')
-    program = parse_v0_3(data) if version == V0_3 else parse_v0_2(data)
+    if version not in (V0_2, V0_3, V0_4):
+        raise ValueError('not a MEL 0.2, 0.3 or 0.4 source')
+    program = {V0_3: parse_v0_3, V0_4: parse_v0_4}.get(version, parse_v0_2)(data)
     return program_source_map(program, data, source_id=source_id)
