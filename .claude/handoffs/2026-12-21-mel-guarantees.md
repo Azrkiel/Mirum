@@ -10,9 +10,10 @@ evidence, 0.1 and 0.2 output stays byte-identical and no cache certifies a resul
 - **R1 (operator obligations, MEL 0.3):** PR #206, branch `mel-guarantees/r1-obligations`. MEL 0.3 = 0.2 plus
   `+ - * / ( )` and `sqrt`; MEL-C024 and C026; spec `LANGUAGE-0.3.md`; plan `docs/plans/2026-12-21-mel-r1.md`;
   evidence `evidence/mel-guarantees/R1.md` and `R1.json`. All six gate items pass in CI.
-- **Next: R2 (linear solids, MEL-C022 double use, C023 dead body, copy step).** Lands in 0.3 per the doc (needs M1,
-  done). Open questions to decide and record: error or warning in 0.3, explicit copy step or reusable
-  declaration. Stack on `main` once R1 merges; plan `docs/plans/<date>-mel-r2.md`.
+- **R2 (linear solids, MEL 0.3):** PR #207, branch `mel-guarantees/r2-linear`. Every solid moved once or the
+  output; `copy` step; MEL-C022 and C023; `mel migrate` (`engineering/language/migrate.py`); plan
+  `docs/plans/2026-12-21-mel-r2.md`; evidence `evidence/mel-guarantees/R2.md` and `R2.json`. The doc's two open
+  questions were decided: error from 0.3, explicit copy step.
 - **Later:** R3 component contracts needs MEL 0.4 and M3; R4 typed faces needs MEL 0.5; U1 (query-based compiler)
   needs S2 (done), and its multi-unit test needs 0.4.
 
@@ -25,5 +26,5 @@ evidence, 0.1 and 0.2 output stays byte-identical and no cache certifies a resul
 ## Commands
 
 `PYTHONPATH=.:backend python scripts/mel_r1.py all --out R1.json` (pure Python; `verdicts` alone for the
-cross-platform digest). CI: `mel-r1` (Linux, quick checks), the R1 step in `mel-frontend-windows`, and `mel-r5`
+cross-platform digest) and `PYTHONPATH=.:backend python scripts/mel_r2.py all --out R2.json`. CI: `mel-r1` and `mel-r2` (Linux, quick checks), the R1 step in `mel-frontend-windows`, and `mel-r5`
 for `mel-guarantees/` PRs.

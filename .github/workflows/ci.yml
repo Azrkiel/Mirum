@@ -206,12 +206,38 @@ jobs:
           echo "MEL-R1-JSON-GZ-B64 $(gzip -9c R1-gate.json | base64 -w0)"
           exit $status
 
+  mel-r2:
+    # MEL R2 (linear solids, MEL 0.3): the frozen 208-program corpus against its expectations, the rechecker's
+    # agreement, the formatter round trip, the copy transparency check and `mel migrate` over every M1 0.2 file.
+    # Pure Python, no CAD.
+    name: MEL R2 linear solids (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install the pinned pure dependencies
+        run: python -m pip install pydantic==2.9.2 pydantic_core==2.23.4
+      - name: Run the R2 gate
+        env:
+          PYTHONPATH: .:backend
+          MEL_R2_CI_JOB: "mel-r2 run ${{ github.run_id }} commit ${{ github.sha }}"
+        run: |
+          status=0
+          python scripts/mel_r2.py all --out R2-gate.json || status=$?
+          echo "MEL-R2-JSON-GZ-B64 $(gzip -9c R2-gate.json | base64 -w0)"
+          exit $status
+
   # One check name for every fast job, so a merge rule can require "Quick checks"
   # without listing each job. Add any new fast job to `needs` (test_quick_checks_config.py checks).
   quick-checks:
     name: Quick checks
     needs: [lint, schema-tests, chatgpt-stage-1, airfoil-unit-tests, aero-integration-tests, mel-frontend-windows,
-            mel-r1]
+            mel-r1, mel-r2]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

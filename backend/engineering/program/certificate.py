@@ -28,7 +28,9 @@ MAX_WORK = 1_000_000
 RULE_TEXT = {'gt0': '> 0', 'in(0,360]': 'in (0, 360]', 'int[2,256]': 'a whole number from 2 to 256',
              'range': '0 <= low < high',
              # MEL 0.3 (R1) operator obligations, decided exactly at compile time
-             'nonzero': 'not zero', 'nonnegative': 'not negative', 'finite': 'finite in binary64'}
+             'nonzero': 'not zero', 'nonnegative': 'not negative', 'finite': 'finite in binary64',
+             # MEL 0.3 (R2): the value is the step that moved the solid, or 'output'
+             'linear': 'moved exactly once or the output'}
 POSITIVE_FIELDS = {'extrude': ('distance',), 'fillet': ('radius',), 'chamfer': ('distance',),
                    'shell': ('thickness',)}
 _ROOT = Path(__file__).resolve().parents[2]
@@ -56,6 +58,8 @@ def _span(span: dict, source_id: str | None) -> dict:
 
 
 def _holds(value, rule: str) -> bool:
+    if rule == 'linear':
+        return isinstance(value, str) and value != ''
     if rule == 'nonzero':
         return value != 0
     if rule == 'nonnegative':
@@ -114,7 +118,8 @@ def obligation_key(ob: dict, step_hashes: dict) -> str:
                                       'step': step})).hexdigest()
 
 
-def obligations_of(ir, source_map: dict, work_units: int, operator_obligations=()) -> list[dict]:
+def obligations_of(ir, source_map: dict, work_units: int, operator_obligations=(),
+                   linear_obligations=()) -> list[dict]:
     """Every value obligation of a compiled 0.2 design, in source order, from its IR (values as compiled) and its
     source map (spans of the fields as written)."""
     sid = getattr(ir.provenance, 'source_id', None)
@@ -130,6 +135,8 @@ def obligations_of(ir, source_map: dict, work_units: int, operator_obligations=(
     instances = 0
     for item in source_map['items']:
         if item['item'] == 'step':
+            if item['kind'] == 'copy':  # MEL 0.3: a copy is not an IR step and has no value obligations
+                continue
             step = steps[item['name']]
             fspan = {f['name']: f['span'] for f in item['fields']}
             args = step.args
@@ -170,6 +177,10 @@ def obligations_of(ir, source_map: dict, work_units: int, operator_obligations=(
         sp = op['span']
         add(op['id'], {'line': sp.start.line, 'column': sp.start.column, 'end_line': sp.end.line,
                        'end_column': sp.end.column}, op['value'], op['unit'], op['rule'])
+    for ob in linear_obligations:  # MEL 0.3: one per solid, in source order (MEL R2)
+        sp = ob['span']
+        add(ob['id'], {'line': sp.start.line, 'column': sp.start.column, 'end_line': sp.end.line,
+                       'end_column': sp.end.column}, ob['value'], ob['unit'], ob['rule'])
     block = source_map['block_span']
     add('design.steps', block, len(steps), 'steps', f'le:{MAX_STEPS}')
     add('design.pattern_instances', block, instances, 'instances', f'le:{MAX_INSTANCES}')
@@ -223,7 +234,8 @@ def certificate(compiled, source_map: dict, *, measurement: dict | None = None,
     OCP wheel hash, tolerance policy, C library)."""
     ir = compiled.ir
     obligations = obligations_of(ir, source_map, compiled.work_units,
-                                 getattr(compiled, 'operator_obligations', ()))
+                                 getattr(compiled, 'operator_obligations', ()),
+                                 getattr(compiled, 'linear_obligations', ()))
     hashes = step_content_hashes(ir)
     carried = {o['key'] for o in (previous or {}).get('obligations', []) if o.get('holds') and 'key' in o}
     for ob in obligations:
