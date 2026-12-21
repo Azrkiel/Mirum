@@ -15,8 +15,9 @@ if os.environ.get('MIRUM_NATIVE_GATE_IMAGE') == '1':
 
 CI = ROOT / '.github' / 'workflows' / 'ci.yml'
 # Jobs that are not quick: the docs classifier, the native CAD gate, the aggregate itself, and the MEL speed S1
-# evidence job (gate image, mel-speed/ branches only, not a merge gate).
-NOT_QUICK = {'changes', 'quick-checks', 'native-image', 'native-shard', 'native-integration-sum', 'mel-speed-s1'}
+# and S2 evidence jobs (gate image, mel-speed branches only, not merge gates).
+NOT_QUICK = {'changes', 'quick-checks', 'native-image', 'native-shard', 'native-integration-sum', 'mel-speed-s1',
+             'mel-speed-s2'}
 
 
 def _jobs(text):

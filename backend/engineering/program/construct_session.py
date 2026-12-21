@@ -36,19 +36,29 @@ def _warm_default() -> bool:
     return warm_worker_enabled()
 
 
+def _cache_default() -> bool:
+    from .adapters.occt import step_cache_enabled
+    return step_cache_enabled()
+
+
 @dataclass
 class ConstructSession:
     """``warm_worker`` (MEL speed S1): keep one OCCT worker process alive for this session's builds. Off by
     default; the default follows the ``MIRUM_OCCT_WARM_WORKER`` setting (``1`` turns it on). A warm build
-    returns the same STEP bytes, measurements and verdicts as a cold one. ``close()`` stops the worker."""
+    returns the same STEP bytes, measurements and verdicts as a cold one. ``close()`` stops the worker.
+    ``step_cache`` (MEL speed S2, ``MIRUM_OCCT_STEP_CACHE``, off by default) also reuses unchanged steps."""
 
     backend: str = 'occt'
     build: bool = True
     workdir: Path | None = None
     revisions: list = field(default_factory=list)
     warm_worker: bool = field(default_factory=_warm_default)
+    # MEL speed S2: reuse unchanged steps from the warm worker's in-process cache. Off by default (follows
+    # MIRUM_OCCT_STEP_CACHE); it has an effect only with the warm worker on.
+    step_cache: bool = field(default_factory=_cache_default)
     _worker: object = field(default=None, repr=False)
     last_timing: tuple = field(default=(), repr=False)  # the last build's timing record, never compared
+    last_cache: dict | None = field(default=None, repr=False)  # the last build's reused and rebuilt steps
 
     def close(self) -> None:
         if self._worker is not None:
@@ -61,7 +71,7 @@ class ConstructSession:
             return OcctConstructAdapter()
         if self._worker is None:
             self._worker = WarmConstructWorker(cwd=str(self.workdir) if self.workdir else None)
-        return OcctConstructAdapter(worker=self._worker)
+        return OcctConstructAdapter(worker=self._worker, step_cache=self.step_cache)
 
     @property
     def current(self) -> ConstructRevision | None:
@@ -94,6 +104,7 @@ class ConstructSession:
             out = Path(tempfile.mkdtemp(prefix='mel02-rev-', dir=self.workdir))
             result = self._adapter().build_sync(compiled.ir, out)
             self.last_timing = result.timing
+            self.last_cache = None if result.cache is None else dict(result.cache)
             if not result.ok:
                 return self._refuse(_from_construct(result.diagnostics[0]))
             step_sha, measured = result.step_sha256, dict(result.measured)

@@ -288,6 +288,39 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
+  mel-speed-s2:
+    # MEL speed S2 evidence: the frozen 105-edit set, the 20-step timing, the seeded damaged cache entries and
+    # the corpus, with the step cache in one warm worker, in the native gate image. Runs only for mel-speed/s2
+    # pull requests and for pushes to worktree-mel-speed* branches (the S2 PR is stacked, so it gets no CI of
+    # its own); not part of any merge gate.
+    name: MEL speed S2 evidence (gate image)
+    needs: [changes, native-image]
+    if: needs.changes.outputs.code == 'true' && (startsWith(github.head_ref, 'mel-speed/s2') || startsWith(github.ref_name, 'worktree-mel-speed'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-image
+      - name: Load the verification image
+        run: gunzip -c mirum-integration-verify.tar.gz | docker load
+      - name: Run the S2 measurements offline in the gate image
+        run: |
+          mkdir -p out && chmod 777 out
+          digest=$(docker image inspect --format '{{.Id}}' mirum-integration-verify)
+          echo "image $digest"
+          docker run --rm --network none --read-only --init             --cap-drop ALL --security-opt no-new-privileges             --memory 8g --cpus 4 --tmpfs /tmp:rw,exec,size=2g,mode=1777             -v "$PWD/out:/out" -e MIRUM_IMAGE_DIGEST="$digest"             -e MEL_SPEED_CI_JOB="mel-speed-s2 run ${{ github.run_id }} commit ${{ github.sha }}"             mirum-integration-verify             python scripts/mel_speed_s2.py all --out /out/S2-gate.json
+          # The whole JSON also goes into the log (gzip, base64, one line), for readers who cannot download artifacts.
+          echo "MEL-SPEED-S2-JSON-GZ-B64 $(gzip -9c out/S2-gate.json | base64 -w0)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mel-speed-s2
+          path: out/S2-gate.json
+          retention-days: 30
+          if-no-files-found: error
+
   native-integration-sum:
     name: Native CAD and offline API regression gate
     needs: [changes, native-image, native-shard]
