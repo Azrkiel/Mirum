@@ -522,6 +522,7 @@ class _ParserV4(_ParserV3):
     """
 
     VERSION = V0_4
+    pending_lead: tuple[str, ...] | None = None  # comments read before the design header, kept for it
 
     def _components(self) -> tuple:
         out = []
@@ -533,7 +534,7 @@ class _ParserV4(_ParserV3):
             out.append(self._component(lead))
 
     def _leading(self) -> tuple[str, ...]:
-        pending = getattr(self, 'pending_lead', None)
+        pending = self.pending_lead
         if pending is not None:
             self.pending_lead = None
             return pending + super()._leading()
