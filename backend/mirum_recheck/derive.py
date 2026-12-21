@@ -10,6 +10,7 @@ import re
 import unicodedata
 from fractions import Fraction
 
+from .arith import EXPRESSION_KINDS, Arith, Problem, as_literal
 from .exact import (CANONICAL_UNIT, SystemIssue, circle_centre, closed_segments_meet, exact_quantity, orient,
                     solve_system, to_float)
 
@@ -90,6 +91,7 @@ class Entity:
         self.selectors = kw.get('selectors', {})
         self.alias_of = kw.get('alias_of')
         self.depth = kw.get('depth', 0)
+        self.computed = kw.get('computed')  # MEL 0.3: (dims, lo, hi, f) of a let written as an expression
 
 
 def selectors(kind: str, sketch: Sketch | None, full_turn: bool = True) -> dict:
@@ -133,6 +135,10 @@ class Derivation:
         self.let_reads: dict[str, dict] = {}
         self.reading: set | None = None
         self.obligations: list[dict] = []
+        # MEL 0.3 (LANGUAGE-0.3.md): arithmetic, its operator obligations and each expression's folded literal
+        self.v3 = smap.get('version') == '0.3'
+        self.arith = Arith(self.read_value, self.charge)
+        self.folded: dict[int, dict] = {}
 
     # ------------------------------------------------------------ small helpers
     def span(self, s: dict) -> dict:
@@ -150,8 +156,58 @@ class Derivation:
         self.obligations.append({'id': oid, 'span': self.span(span), 'value': value, 'unit': unit, 'rule': rule,
                                  'holds': holds, 'discharged': 'evaluated'})
 
+    # ------------------------------------------------------------ MEL 0.3 arithmetic
+    def read_value(self, ref: dict):
+        """(dims, lo, hi, f) of a name inside an expression: a let or a require value."""
+        head = ref['parts'][0]
+        if head == 'require':
+            fname = ref['parts'][1]
+            if not self.require_seen or fname not in self.require_values:
+                raise _no('MEL-C006', ref['span'], 'require field not defined above')
+            lit = self.require_values[fname]
+            if lit['kind'] != 'quantity':
+                raise _no('MEL-C009', ref['span'], 'not a single quantity')
+            return self.arith.value(lit)
+        ent = self.env.get(head)
+        if ent is None:
+            raise _no('MEL-C006', ref['span'], 'undefined name')
+        if ent.what != 'let':
+            raise _no('MEL-C009', ref['span'], 'an expression reads quantities only')
+        if len(ref['parts']) != 1:
+            raise _no('MEL-C008', ref['span'], 'a let has no selectors')
+        if self.reading is not None:
+            self.reading.add(head)
+        if ent.computed is not None:
+            return ent.computed
+        if ent.literal['kind'] != 'quantity':
+            raise _no('MEL-C009', ref['span'], 'not a single quantity')
+        return self.arith.value(ent.literal)
+
+    def compute(self, v: dict):
+        try:
+            return self.arith.value(v)
+        except Problem as p:
+            raise _no(p.code, p.span, p.message) from None
+
+    def fold(self, v: dict) -> dict:
+        if id(v) not in self.folded:
+            d, _, _, f = self.compute(v)
+            self.folded[id(v)] = as_literal(d, f, v['span'])
+        return self.folded[id(v)]
+
     def substitute(self, v: dict) -> dict:
         """Replace let constants and require reads; step references stay references."""
+        if self.v3:
+            if v['kind'] in EXPRESSION_KINDS:
+                return self.fold(v)
+            if v['kind'] == 'ref' and v['parts'][0] != 'require':
+                ent = self.env.get(v['parts'][0])
+                if ent is not None and ent.what == 'let' and ent.computed is not None:
+                    if len(v['parts']) != 1:
+                        raise _no('MEL-C008', v['span'], 'a let has no selectors')
+                    if self.reading is not None:
+                        self.reading.add(v['parts'][0])
+                    return ent.literal
         if v['kind'] == 'ref':
             head = v['parts'][0]
             if head == 'require':
@@ -213,6 +269,8 @@ class Derivation:
         return t
 
     def measure_literal(self, v: dict, dimension: str) -> float:
+        if v['kind'] == 'value':
+            raise _no('MEL-C010', v['span'], f"needs a {dimension} unit, not {v['unit_text']}")
         if v['kind'] != 'quantity':
             raise _no('MEL-C009', v['span'], f'expected a {dimension} quantity')
         try:
@@ -255,14 +313,18 @@ class Derivation:
         last = step_items[-1]
         if self.env[last['name']].makes != 'solid':
             raise _no('MEL-C020', last['span'], 'the last step is not one solid')
+        for op in sorted(self.arith.found.values(), key=lambda o: (int(o['id'].split('.')[1]),
+                                                                    int(o['id'].split('.')[2]), o['id'].split('.')[3])):
+            self.oblige(op['id'], op['span'], op['value'], op['unit'], op['rule'])
         self.oblige('design.steps', sm['block_span'], len(self.steps), 'steps', f'le:{MAX_STEPS}')
         self.oblige('design.pattern_instances', sm['block_span'], self.instances, 'instances',
                     f'le:{MAX_INSTANCES}')
         self.oblige('design.work_units', sm['block_span'], self.work, 'units', f'le:{MAX_WORK}')
         reads = [{'name': k, 'value': self.let_reads[k]} for k in sorted(self.let_reads)]
         return {
-            'schema_version': 'mirum_program_ir_v0_2', 'language_version': '0.2',
-            'compiler_version': 'mirum_mel_compiler_v0_2', 'registry_version': 'mirum_operation_registry_v0_8',
+            'schema_version': 'mirum_program_ir_v0_2', 'language_version': '0.3' if self.v3 else '0.2',
+            'compiler_version': 'mirum_mel_compiler_v0_3' if self.v3 else 'mirum_mel_compiler_v0_2',
+            'registry_version': 'mirum_operation_registry_v0_8',
             'design': sm['design'],
             'construction': {'schema_version': 'mirum_construction_graph_v0_2', 'steps': self.steps},
             'names': self.aliases, 'output': last['name'],
@@ -283,8 +345,47 @@ class Derivation:
 
     def let(self, item):
         self.charge(1, item['span'])
+        v = item['value']
+        if self.v3:
+            if v['kind'] in EXPRESSION_KINDS:
+                computed = self.compute(v)
+                ent = Entity('let', literal=as_literal(computed[0], computed[3], v['span']), computed=computed)
+            elif v['kind'] == 'ref':
+                ent = self.let_alias(v)
+            elif v['kind'] == 'list':
+                ent = Entity('let', literal=self.let_list(v))
+            else:
+                self.check_literal(v)
+                ent = Entity('let', literal=v)
+            self.declare(item['name'], item['name_span'], ent)
+            return
         self.check_literal(item['value'])
         self.declare(item['name'], item['name_span'], Entity('let', literal=item['value']))
+
+    def let_alias(self, ref: dict) -> Entity:
+        src = self.env.get(ref['parts'][0])
+        if ref['parts'][0] == 'require' or src is None:
+            raise _no('MEL-C006', ref['span'], 'undefined name')
+        if src.what != 'let':
+            raise _no('MEL-C009', ref['span'], 'a let cannot name a step')
+        if len(ref['parts']) != 1:
+            raise _no('MEL-C008', ref['span'], 'a let has no selectors')
+        return Entity('let', literal=src.literal, computed=src.computed)
+
+    def let_list(self, v: dict) -> dict:
+        out = []
+        for i in v['items']:
+            if i['kind'] in EXPRESSION_KINDS or i['kind'] == 'ref':
+                lit = self.fold(i) if i['kind'] in EXPRESSION_KINDS else self.let_alias(i).literal
+                if lit['kind'] == 'value':
+                    raise _no('MEL-C010', lit['span'], 'a list item needs a unit of 0.2')
+                out.append(lit)
+            elif i['kind'] == 'list':
+                out.append(self.let_list(i))
+            else:
+                self.check_literal(i)
+                out.append(i)
+        return {**v, 'items': out}
 
     def check_literal(self, v):
         if v['kind'] == 'ref':
@@ -740,7 +841,10 @@ class Derivation:
                 density = value
             self.require_values[f['name']] = self.lets_only(f['value'])
             for name in read:
-                self.let_reads[name] = literal_ir(self.env[name].literal)
+                lit = self.env[name].literal
+                if lit['kind'] == 'value':
+                    raise _no('MEL-C010', lit['span'], 'a requirement reads a let without a unit of 0.2')
+                self.let_reads[name] = literal_ir(lit)
             self.add_predicate(f, value, sorted(read))
         if density is not None:
             for p in self.predicates:
@@ -748,6 +852,8 @@ class Derivation:
                     p['inputs'] = {'density': density}
 
     def lets_only(self, v):
+        if self.v3 and v['kind'] in EXPRESSION_KINDS:
+            return self.fold(v)
         if v['kind'] == 'ref' and v['parts'][0] in self.env and self.env[v['parts'][0]].what == 'let':
             return self.env[v['parts'][0]].literal
         if v['kind'] == 'list':
@@ -755,6 +861,13 @@ class Derivation:
         return v
 
     def reads_lets_only(self, v, fname):
+        if v['kind'] == 'binary':
+            self.reads_lets_only(v['left'], fname)
+            self.reads_lets_only(v['right'], fname)
+            return
+        if v['kind'] in ('neg', 'sqrt', 'paren'):
+            self.reads_lets_only(v[{'neg': 'operand', 'sqrt': 'arg', 'paren': 'inner'}[v['kind']]], fname)
+            return
         if v['kind'] == 'ref':
             ent = self.env.get(v['parts'][0])
             if v['parts'][0] == 'require' or ent is None:

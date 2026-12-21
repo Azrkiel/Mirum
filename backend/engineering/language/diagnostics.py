@@ -168,6 +168,8 @@ CONSTRUCTION = {
     'MEL-C019': 'Requirement reads construction',
     'MEL-C020': 'The last step does not produce one solid',
     'MEL-C021': 'Text contains a control, format or separator character',
+    'MEL-C024': 'Operator obligation fails',  # MEL 0.3 (R1): zero divisor, negative sqrt, non-finite result
+    'MEL-C026': 'Obligation cannot be decided',  # MEL 0.3 (R1): refused, never passed
 }
 RESOURCE = {
     'MEL-R001': 'More than 2,000 steps',
@@ -206,6 +208,10 @@ HINTS.update({
     'MEL-C019': 'Requirements may read let constants only; move the value into a let.',
     'MEL-C020': 'End the design with a step that produces one solid.',
     'MEL-C021': 'Remove control, invisible format and line separator characters from the text.',
+    'MEL-C024': 'Change the expression so the divisor is not zero, the sqrt argument is not negative and the '
+                'result stays finite.',
+    'MEL-C026': 'Rewrite the expression so the quantity named in the message can be decided, for example without '
+                'a sqrt that cancels exactly.',
     'MEL-R001': 'Use at most 2,000 steps.',
     'MEL-R002': 'Use at most 256 pattern instances in total.',
     'MEL-R003': 'Point the alias at its target directly; chains are limited to depth 8.',

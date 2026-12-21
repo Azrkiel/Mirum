@@ -71,16 +71,17 @@ def frontend_timing(source: bytes, *, name: str = 'frontend'):
     its own lexing, so lex + parse is one parse), ``lower`` (names, units, caps, sketches, selectors, require,
     IR). The compiled result is the same object ``compile_construction`` returns; timing never changes it.
     Raises MelError exactly as the compiler does."""
-    from engineering.language.lexer import decode, tokenize_v0_2
+    from engineering.language.lexer import decode, tokenize_v0_2, tokenize_v0_3
     from engineering.language.lower_construct import compile_construction_program
-    from engineering.language.parser import parse_v0_2
+    from engineering.language.parser import V0_3, parse_v0_2, parse_v0_3, sniff_version
     timer = StageTimer(name)
     data = bytes(source)
+    v3 = sniff_version(data) == V0_3  # MEL 0.3 (R1) takes its own lexer and parser
     with timer.stage('lex'):
         decode(data)
-        tokenize_v0_2(data)
+        (tokenize_v0_3 if v3 else tokenize_v0_2)(data)
     t0 = time.perf_counter_ns()
-    program = parse_v0_2(data)
+    program = (parse_v0_3 if v3 else parse_v0_2)(data)
     lex_ns = timer._stages[-1][1]
     timer.add('parse', max(0, time.perf_counter_ns() - t0 - lex_ns))
     with timer.stage('lower'):

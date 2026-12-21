@@ -480,11 +480,14 @@ def compile_source(source: bytes | str, *, source_id: str | None = None, deadlin
         raise _error('MEL-S016', 'source_id must be a relative label of [A-Za-z0-9._-] segments, at most '
                      '128 characters', _ZERO, 'source_id')
     from .lexer import decode
-    from .parser import V0_2, sniff_version
+    from .parser import V0_2, V0_3, sniff_version
     decode(source)  # size, BOM and UTF-8 checks before any encoding below
     data = source.encode('utf-8') if isinstance(source, str) else bytes(source)
-    if sniff_version(data) == V0_2:
+    version = sniff_version(data)
+    if version == V0_2:
         return _compile_v0_2_capability(data, source_id, guard)
+    if version == V0_3:  # MEL R1: a 0.3 capability design compiles like a 0.2 one; arithmetic is for construction
+        return _compile_v0_2_capability(data, source_id, guard, version=V0_3)
     program = parse(data)
     guard.check(program.design_span, 'design')  # security review LOW-1 (PR #138): parse counts too
     return _compile_program(program, data, source_id, guard)
@@ -501,8 +504,8 @@ def lower_program(program: Program, source: bytes, *, source_id: str | None = No
 # ---------------------------------------------------------------- MEL 0.2 (LANGUAGE-0.2.md)
 
 def _to_v0_1_value(value):
-    from .syntax import ListV2, Ref
-    if isinstance(value, Ref):
+    from .syntax import EXPRESSION_NODES, ListV2, Ref
+    if isinstance(value, (Ref, *EXPRESSION_NODES)):
         return None
     if isinstance(value, ListV2):
         items = tuple(_to_v0_1_value(v) for v in value.items)
@@ -510,13 +513,14 @@ def _to_v0_1_value(value):
     return value
 
 
-def _compile_v0_2_capability(data: bytes, source_id: str | None, guard: _Deadline) -> CompiledProgram:
-    """A "0.2" capability design compiles exactly like v0.1 (same capability schemas and codes)."""
+def _compile_v0_2_capability(data: bytes, source_id: str | None, guard: _Deadline,
+                              version: str = '0.2') -> CompiledProgram:
+    """A "0.2" (or "0.3") capability design compiles exactly like v0.1 (same capability schemas and codes)."""
     import dataclasses
 
-    from .parser import parse_v0_2
+    from .parser import parse_v0_2, parse_v0_3
     from .syntax import Assignment, Field, StepDecl
-    program = parse_v0_2(data)
+    program = parse_v0_3(data) if version == '0.3' else parse_v0_2(data)
     guard.check(program.design_span, 'design')
     construction = next((i for i in program.items if not isinstance(i, Field)), None)
     if construction is not None:
@@ -533,12 +537,12 @@ def _compile_v0_2_capability(data: bytes, source_id: str | None, guard: _Deadlin
         value = _to_v0_1_value(f.value)
         if value is None:
             raise _error('MEL-S008', f'{f.name} must be a quantity, a string or a list; capability designs '
-                         'have no references', f.span, f.name)
+                         'have no references' + (' or arithmetic' if version == '0.3' else ''), f.span, f.name)
         assignments.append(Assignment(f.name, value, f.span, f.name_span))
     legacy = Program(program.version, program.design, tuple(assignments), program.span, program.design_span,
                      program.block_span)
     compiled = _compile_program(legacy, data, source_id, guard)
-    return dataclasses.replace(compiled, language_version='0.2')
+    return dataclasses.replace(compiled, language_version=version)
 
 
 def compile_construction(source: bytes | str, *, source_id: str | None = None,
@@ -548,7 +552,7 @@ def compile_construction(source: bytes | str, *, source_id: str | None = None,
     Raises MelError with one diagnostic; never returns partial IR."""
     from .lexer import decode
     from .lower_construct import compile_construction_program
-    from .parser import V0_2, parse_v0_2, sniff_version
+    from .parser import V0_2, V0_3, parse_v0_2, parse_v0_3, sniff_version
     from .syntax import Field
     limit = _check_deadline_arg(deadline_s)
     if source_id is not None and not _valid_source_id(source_id):
@@ -556,11 +560,12 @@ def compile_construction(source: bytes | str, *, source_id: str | None = None,
                      '128 characters', _ZERO, 'source_id')
     decode(source)
     data = source.encode('utf-8') if isinstance(source, str) else bytes(source)
-    if sniff_version(data) != V0_2:
+    version = sniff_version(data)
+    if version not in (V0_2, V0_3):
         parse(data)  # reports the v0.1 frontend's own error first (header, lexical, syntax)
         raise make('MEL-P003', _ZERO, 'construction designs need language mirum "0.2"')
     start = clock()
-    program = parse_v0_2(data)
+    program = parse_v0_3(data) if version == V0_3 else parse_v0_2(data)
     if program.items and all(isinstance(i, Field) for i in program.items):
         raise make('MEL-C001', program.items[0].span, 'this is a capability design; compile it with '
                    'compile_source')

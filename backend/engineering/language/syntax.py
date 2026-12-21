@@ -82,7 +82,40 @@ class ListV2:
     closing: tuple[str, ...] = field(default=(), compare=False, repr=False)  # own-line comments before ]
 
 
-ValueV2 = Union[Quantity, String, ListV2, Ref]
+@dataclass(frozen=True)
+class BinOp:
+    """MEL 0.3: ``left op right`` with op one of + - * /. ``op_span`` is the operator token."""
+    op: str
+    left: 'ValueV2'
+    right: 'ValueV2'
+    span: Span = field(compare=False, repr=False)
+    op_span: Span = field(compare=False, repr=False)
+
+
+@dataclass(frozen=True)
+class Neg:
+    """MEL 0.3: unary minus on anything but a number literal (``-5 mm`` stays a Quantity)."""
+    operand: 'ValueV2'
+    span: Span = field(compare=False, repr=False)
+
+
+@dataclass(frozen=True)
+class Sqrt:
+    """MEL 0.3: ``sqrt(arg)``. ``op_span`` is the ``sqrt`` keyword."""
+    arg: 'ValueV2'
+    span: Span = field(compare=False, repr=False)
+    op_span: Span = field(compare=False, repr=False)
+
+
+@dataclass(frozen=True)
+class Paren:
+    """MEL 0.3: ``( inner )``, kept so the formatter writes the source's grouping back."""
+    inner: 'ValueV2'
+    span: Span = field(compare=False, repr=False)
+
+
+EXPRESSION_NODES = (BinOp, Neg, Sqrt, Paren)
+ValueV2 = Union[Quantity, String, ListV2, Ref, BinOp, Neg, Sqrt, Paren]
 
 
 @dataclass(frozen=True)

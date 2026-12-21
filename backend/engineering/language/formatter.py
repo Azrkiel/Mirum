@@ -35,9 +35,12 @@ def format_program(program: Program) -> str:
 def format_source(source: bytes | str) -> str:
     """Parse then format (raises the first MelError of the source). "0.2" sources use the 0.2
     formatter, which keeps comments; every other source takes the frozen v0.1 path above."""
-    from .parser import V0_2, parse_v0_2, sniff_version
-    if sniff_version(source) == V0_2:
+    from .parser import V0_2, V0_3, parse_v0_2, parse_v0_3, sniff_version
+    version = sniff_version(source)
+    if version == V0_2:
         return format_program_v0_2(parse_v0_2(source))
+    if version == V0_3:  # MEL 0.3: the 0.2 layout, expressions on one line with one space around operators
+        return format_program_v0_2(parse_v0_3(source))
     return format_program(parse(source))
 
 
@@ -63,9 +66,12 @@ def _multiline(value) -> bool:
 
 
 def _value_v2(value, indent: str) -> str:
-    from .syntax import ListV2, Ref
+    from .syntax import EXPRESSION_NODES, ListV2, Ref
     if isinstance(value, Ref):
         return value.text
+    if isinstance(value, EXPRESSION_NODES):
+        from .expressions import expression_text
+        return expression_text(value)
     if not isinstance(value, ListV2):
         return _value(value)
     if not _multiline(value):

@@ -27,6 +27,8 @@ __all__ = ['CompiledConstruction', 'compile_construction_program', 'UNITS_V0_2',
 
 LANGUAGE_VERSION = '0.2'
 COMPILER_VERSION = 'mirum_mel_compiler_v0_2'
+LANGUAGE_VERSION_V0_3 = '0.3'  # MEL R1: 0.2 plus arithmetic (LANGUAGE-0.3.md)
+COMPILER_VERSION_V0_3 = 'mirum_mel_compiler_v0_3'
 REGISTRY_VERSION = 'mirum_operation_registry_v0_8'
 OPERATION_VERSION = '0.2.0'
 MAX_STEPS = 2000
@@ -96,6 +98,8 @@ class CompiledConstruction:
     work_units: int
     language_version: str = LANGUAGE_VERSION
     compiler_version: str = COMPILER_VERSION
+    # MEL 0.3: every discharged operator obligation (nonzero, nonnegative, finite), by source position
+    operator_obligations: tuple = ()
 
 
 # ---------------------------------------------------------------- helpers
@@ -116,6 +120,13 @@ class _Sketch:
     @property
     def segment_count(self) -> int:
         return 1 if self.form == 'circle' else len(self.segments)
+
+
+class _LetVal:
+    """MEL 0.3: a let whose value is an expression, evaluated once at the let."""
+
+    def __init__(self, val, span: Span):
+        self.val, self.span = val, span
 
 
 @dataclass
@@ -193,6 +204,9 @@ class _Compiler:
         self.predicates: list[dict] = []
         self.let_reads: dict[str, dict] = {}
         self._reads: set[str] | None = None  # let names read while lowering a require field
+        self.v3 = program.version == LANGUAGE_VERSION_V0_3
+        self.op_obligations: dict[str, dict] = {}  # MEL 0.3: id -> discharged operator obligation
+        self._folded: dict[int, object] = {}  # MEL 0.3: expression node -> its folded literal (evaluated once)
 
     # ------------------------------------------------------------ resources
     def _cost(self, units: int, span: Span) -> None:
@@ -248,8 +262,59 @@ class _Compiler:
                        f'{snippet(selector)!r}')
         return step, selector, span
 
+    # ------------------------------------------------------------ MEL 0.3 expressions
+    def _val_of(self, ref: Ref):
+        """The Val of a name read inside an expression: a let or a require value, never a step."""
+        from .expressions import literal_val
+        if ref.parts[0] == 'require':
+            field_name = ref.parts[1]
+            if self.require is None or field_name not in self.require_values:
+                raise _err('MEL-C006', ref.span, f'require.{snippet(field_name)} is not defined above this use')
+            lit = self.require_values[field_name]
+            if not isinstance(lit, Quantity):
+                raise _err('MEL-C009', ref.span, f'require.{snippet(field_name)} is not a single quantity')
+            return literal_val(lit, convert_quantity_exact)
+        sym = self._lookup(ref)
+        if sym.kind != 'let':
+            raise _err('MEL-C009', ref.span, f'{snippet(ref.text)!r} is a {sym.kind}; an expression reads '
+                       'quantities only')
+        if len(ref.parts) != 1:
+            raise _err('MEL-C008', ref.span, 'a let constant has no selectors')
+        if self._reads is not None:
+            self._reads.add(ref.parts[0])
+        if isinstance(sym.value, _LetVal):
+            return sym.value.val
+        if not isinstance(sym.value, Quantity):
+            raise _err('MEL-C009', ref.span, f'{snippet(ref.text)!r} is not a single quantity')
+        return literal_val(sym.value, convert_quantity_exact)
+
+    def _evaluate(self, node):
+        from .expressions import evaluate
+        return evaluate(node, resolve=self._val_of, convert=convert_quantity_exact,
+                        on_obligation=lambda ob: self.op_obligations.setdefault(ob['id'], ob),
+                        cost=self._cost)
+
+    def _fold(self, node):
+        from .expressions import fold
+        key = id(node)
+        if key not in self._folded:
+            self._folded[key] = fold(self._evaluate(node), node.span)
+        return self._folded[key]
+
     def _deref(self, value, span_field: str):
         """Substitute let constants and require reads; leave step references as Ref."""
+        if self.v3:
+            from .expressions import fold, is_expression
+            if is_expression(value):
+                return self._fold(value)
+            if isinstance(value, Ref) and value.parts[0] != 'require':
+                sym = self.symbols.get(value.parts[0])
+                if sym is not None and sym.kind == 'let' and isinstance(sym.value, _LetVal):
+                    if len(value.parts) != 1:
+                        raise _err('MEL-C008', value.span, 'a let constant has no selectors')
+                    if self._reads is not None:
+                        self._reads.add(value.parts[0])
+                    return fold(sym.value.val, sym.value.span)
         if isinstance(value, Ref):
             if value.parts[0] == 'require':
                 field_name = value.parts[1]
@@ -285,6 +350,11 @@ class _Compiler:
         return text
 
     def _quantity(self, value, dimension: str, field_name: str) -> tuple[float, Span]:
+        if self.v3:
+            from .expressions import Dimensioned
+            if isinstance(value, Dimensioned):
+                raise _err('MEL-C010', value.span, f'{field_name} needs a {dimension} unit, not {value.text}',
+                           field_name)
         if not isinstance(value, Quantity):
             raise _err('MEL-C009', _span(value), f'{field_name} must be a {dimension} quantity', field_name)
         try:
@@ -342,8 +412,10 @@ class _Compiler:
                                           [LetReadV2.model_validate(r, strict=False) for r in reads])
         from engineering.program.hashing import source_sha256
         record = {
-            'schema_version': 'mirum_program_ir_v0_2', 'language_version': LANGUAGE_VERSION,
-            'compiler_version': COMPILER_VERSION, 'registry_version': REGISTRY_VERSION,
+            'schema_version': 'mirum_program_ir_v0_2',
+            'language_version': LANGUAGE_VERSION_V0_3 if self.v3 else LANGUAGE_VERSION,
+            'compiler_version': COMPILER_VERSION_V0_3 if self.v3 else COMPILER_VERSION,
+            'registry_version': REGISTRY_VERSION,
             'design': program.design,
             'construction': {'schema_version': 'mirum_construction_graph_v0_2', 'steps': self.steps},
             'names': self.names, 'output': last.name,
@@ -358,15 +430,64 @@ class _Compiler:
         except ProgramError as exc:  # pragma: no cover - the compiler only builds valid records
             raise _err('MEL-S019', program.design_span, f'invalid program record: {exc.message}') from None
         data = canonical_ir_bytes(ir)
+        extra = {}
+        if self.v3:
+            extra = {'language_version': LANGUAGE_VERSION_V0_3, 'compiler_version': COMPILER_VERSION_V0_3,
+                     'operator_obligations': tuple(sorted(self.op_obligations.values(), key=_op_order))}
         return CompiledConstruction(ir=ir, ir_bytes=data, ir_sha256=hashlib.sha256(data).hexdigest(),
                                     source_sha256=record['provenance']['source_sha256'],
-                                    fixed_requirements_sha256=fixed, work_units=self.work)
+                                    fixed_requirements_sha256=fixed, work_units=self.work, **extra)
 
     # ------------------------------------------------------------ items
     def _let(self, item: LetDecl) -> None:
         self._cost(WORK_UNITS['let'], item.span)
+        if self.v3:
+            from .expressions import is_expression
+            value = item.value
+            if is_expression(value):
+                value = _LetVal(self._evaluate(value), value.span)
+            elif isinstance(value, Ref):
+                sym = self._lookup(value)
+                if sym.kind == 'let' and isinstance(sym.value, _LetVal) and len(value.parts) == 1:
+                    value = sym.value
+                else:
+                    value = self._fold_ref(value)
+            elif isinstance(value, ListV2):
+                value = self._fold_let_list(value)
+            else:
+                self._literal_check(value)
+            self._declare(item.name, item.name_span, _Symbol('let', item.name_span, value=value))
+            return
         self._literal_check(item.value)
         self._declare(item.name, item.name_span, _Symbol('let', item.name_span, value=item.value))
+
+    def _fold_let_list(self, value: ListV2) -> ListV2:
+        from .expressions import Dimensioned, is_expression
+        items = []
+        for item in value.items:
+            if is_expression(item) or isinstance(item, Ref):
+                folded = self._fold(item) if is_expression(item) else self._fold_ref(item)
+                if isinstance(folded, Dimensioned):
+                    raise _err('MEL-C010', folded.span, f'a list item needs a unit of 0.2, not {folded.text}')
+                items.append(folded)
+            elif isinstance(item, ListV2):
+                items.append(self._fold_let_list(item))
+            else:
+                self._literal_check(item)
+                items.append(item)
+        return ListV2(tuple(items), value.span, value.item_notes, value.closing)
+
+    def _fold_ref(self, ref: Ref):
+        """A let that names another let: that let's value (a literal, or the folded value of an expression)."""
+        from .expressions import fold
+        sym = self._lookup(ref)
+        if sym.kind != 'let':
+            raise _err('MEL-C009', ref.span, f'a let value cannot reference the {sym.kind} {snippet(ref.text)!r}')
+        if len(ref.parts) != 1:
+            raise _err('MEL-C008', ref.span, 'a let constant has no selectors')
+        if isinstance(sym.value, _LetVal):
+            return fold(sym.value.val, sym.value.span)
+        return sym.value
 
     def _literal_check(self, value) -> None:
         if isinstance(value, Ref):
@@ -875,6 +996,12 @@ class _Compiler:
             self.require_values[f.name] = self._deref_lets_only(f.value)
             for name in reads:
                 lit = self.symbols[name].value
+                if isinstance(lit, _LetVal):
+                    from .expressions import Dimensioned, fold
+                    lit = fold(lit.val, lit.span)
+                    if isinstance(lit, Dimensioned):
+                        raise _err('MEL-C010', lit.span, f'requirement {f.name} reads let {name!r} of dimension '
+                                   f'{lit.text}; a requirement may read lets with a unit of 0.2', f.name)
                 self.let_reads[name] = _literal_ir(lit)
             self._predicate(f, value, sorted(reads))
         if density is not None:
@@ -883,6 +1010,14 @@ class _Compiler:
                     p['inputs'] = {'density': density}
 
     def _deref_lets_only(self, value):
+        if self.v3:
+            from .expressions import fold, is_expression
+            if is_expression(value):
+                return self._fold(value)
+            if isinstance(value, Ref) and value.parts[0] in self.symbols and \
+                    isinstance(self.symbols[value.parts[0]].value, _LetVal):
+                lv = self.symbols[value.parts[0]].value
+                return fold(lv.val, lv.span)
         if isinstance(value, Ref) and value.parts[0] in self.symbols and self.symbols[value.parts[0]].kind == 'let':
             return self.symbols[value.parts[0]].value
         if isinstance(value, ListV2):
@@ -891,6 +1026,15 @@ class _Compiler:
 
     def _no_construction(self, value, field_name: str) -> None:
         """One-way flow: a requirement value may read let constants only (LANGUAGE-0.2.md section 9)."""
+        from .syntax import BinOp, Neg, Paren, Sqrt
+        if isinstance(value, BinOp):
+            self._no_construction(value.left, field_name)
+            self._no_construction(value.right, field_name)
+            return
+        if isinstance(value, (Neg, Paren, Sqrt)):
+            inner = value.operand if isinstance(value, Neg) else value.inner if isinstance(value, Paren) else value.arg
+            self._no_construction(inner, field_name)
+            return
         if isinstance(value, Ref):
             sym = self.symbols.get(value.parts[0])
             if value.parts[0] == 'require' or sym is None:
@@ -983,6 +1127,11 @@ class _Compiler:
 
 
 # ---------------------------------------------------------------- small pure helpers
+
+def _op_order(ob: dict):
+    _, line, column, rule = ob['id'].split('.')
+    return int(line), int(column), rule
+
 
 def _f(x: Fraction) -> float:
     v = float(x)
