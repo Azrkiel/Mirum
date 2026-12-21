@@ -1,0 +1,78 @@
+"""The source map of a MEL 0.2 construction design, ``mirum_mel_source_map_v0_1`` (MEL R5).
+
+The parser's syntax tree as plain JSON, for the independent rechecker (``mirum_recheck``), which may not import
+the compiler. The lexer and parser are in the trusted base of the design certificate (guarantees doc, R5), so the
+rechecker starts from this tree and redoes everything after it: names, units, dimensions, sketches, obligations,
+requirements and the IR. This module imports the parser and nothing from lowering.
+
+Values keep numbers exactly as written: ``{"kind": "quantity", "number": "10", "unit": "mm"}``.
+"""
+from __future__ import annotations
+
+import hashlib
+
+from engineering.language.diagnostics import Span
+from engineering.language.parser import V0_2, parse_v0_2, sniff_version
+from engineering.language.syntax import (Field, LetDecl, ListV2, NameDecl, ProgramV2, Quantity, Ref, RequireDecl,
+                                         StepDecl, String)
+
+__all__ = ['SOURCE_MAP_VERSION', 'source_map', 'program_source_map']
+
+SOURCE_MAP_VERSION = 'mirum_mel_source_map_v0_1'
+
+
+def _span(span: Span) -> dict:
+    return {'line': span.start.line, 'column': span.start.column, 'end_line': span.end.line,
+            'end_column': span.end.column}
+
+
+def _value(value) -> dict:
+    if isinstance(value, Quantity):
+        return {'kind': 'quantity', 'number': value.number, 'unit': value.unit, 'span': _span(value.span)}
+    if isinstance(value, String):
+        return {'kind': 'string', 'value': value.value, 'span': _span(value.span)}
+    if isinstance(value, ListV2):
+        return {'kind': 'list', 'items': [_value(v) for v in value.items], 'span': _span(value.span)}
+    if isinstance(value, Ref):
+        return {'kind': 'ref', 'parts': list(value.parts), 'span': _span(value.span)}
+    raise TypeError(f'not a MEL 0.2 value: {type(value).__name__}')  # pragma: no cover - parser invariant
+
+
+def _field(f: Field) -> dict:
+    return {'name': f.name, 'value': _value(f.value), 'span': _span(f.span), 'name_span': _span(f.name_span)}
+
+
+def _item(item) -> dict:
+    if isinstance(item, LetDecl):
+        return {'item': 'let', 'name': item.name, 'value': _value(item.value), 'span': _span(item.span),
+                'name_span': _span(item.name_span)}
+    if isinstance(item, NameDecl):
+        return {'item': 'name', 'name': item.name, 'target': _value(item.target), 'span': _span(item.span),
+                'name_span': _span(item.name_span)}
+    if isinstance(item, StepDecl):
+        return {'item': 'step', 'kind': item.kind, 'name': item.name, 'fields': [_field(f) for f in item.fields],
+                'span': _span(item.span), 'kind_span': _span(item.kind_span), 'name_span': _span(item.name_span)}
+    if isinstance(item, RequireDecl):
+        return {'item': 'require', 'fields': [_field(f) for f in item.fields], 'span': _span(item.span)}
+    if isinstance(item, Field):
+        return {'item': 'field', **_field(item)}
+    raise TypeError(f'not a MEL 0.2 item: {type(item).__name__}')  # pragma: no cover - parser invariant
+
+
+def program_source_map(program: ProgramV2, source: bytes, *, source_id: str | None = None) -> dict:
+    out = {'schema_version': SOURCE_MAP_VERSION, 'version': program.version, 'design': program.design,
+           'source_sha256': hashlib.sha256(source).hexdigest(), 'items': [_item(i) for i in program.items],
+           'design_span': _span(program.design_span), 'block_span': _span(program.block_span)}
+    if source_id is not None:
+        out['source_id'] = source_id
+    return out
+
+
+def source_map(source: bytes | str, *, source_id: str | None = None) -> dict:
+    """Parse a MEL 0.2 source and return its source map. Lexical and syntax errors raise ``MelError`` exactly as
+    the compiler reports them (same lexer and parser); a 0.1 source is not a construction design and raises
+    ``ValueError``."""
+    data = source.encode('utf-8') if isinstance(source, str) else bytes(source)
+    if sniff_version(data) != V0_2:
+        raise ValueError('not a MEL 0.2 source')
+    return program_source_map(parse_v0_2(data), data, source_id=source_id)
