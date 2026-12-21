@@ -1,6 +1,7 @@
 # Decision: low-Reynolds method validity and section-evidence policy
 
-Status: **adopted 2026-11-05 by the project owner.** This record supersedes every
+Status: **adopted 2026-11-05 by the project owner**, with the owner's later
+Re 30,000 admission decision reflected in P1. This record supersedes every
 earlier handoff, backlog item or prompt that requires complete XFOIL section
 banks below Re 50,000, or that treats XFOIL bank completeness as the gate for
 canard/tandem family development. Where another CEM document conflicts with this
@@ -47,40 +48,43 @@ recorded as failed. They are not relabelled as passed.
 
 ### P1. Minimum section Reynolds number (design rule)
 
-- **Hard floor: Re ≥ 50,000** at every station of every lifting and control
+- **Hard floor: Re ≥ 30,000** at every station of every lifting and control
   surface (wing, tail, canard, tandem front/rear, elevons), evaluated at the
   **lowest declared operating speed** of the mission, including trim and
   authority-limit states.
-- A design with any station below the floor is **rejected** with
-  `fail_reasons` naming the surface and station (`section Re below method
-  validity floor`). It is not penalized and kept.
-- **Degraded band: 50,000 ≤ Re < 70,000.** Admission is allowed, but:
-  - the uncertainty propagation widens profile drag for affected stations. The
-    initial prior is **+30% Cd at P10**. This is an engineering placeholder, not
-    a published value. Replace it with the measured error from P4, then with
-    G7 flight calibration;
+- A design with any station below the floor is **rejected** with the minimum
+  Reynolds number in `fail_reasons` (`section Re below method validity floor`).
+- **Degraded band: 30,000 ≤ Re < 70,000.** For admitted designs with any station
+  in this band:
+  - uncertainty propagation applies an independent log-normal factor to the
+    design's profile drag, with **+30% drag at P90** as an engineering
+    placeholder. Replace it with the measured error from P4, then with G7
+    flight calibration;
   - the report states that the design operates in the degraded band;
   - a `verified_gain` claim may not rest on a station in this band unless P3
     spot checks pass there.
-- Replace the current `reynolds_floor=30000.` in `backend/cem/glider/model.py`
-  (`validity_envelope`). Version the change in provenance so old IDs are
-  preserved, and add positive and countercase tests at 49,999 / 50,000 and
-  69,999 / 70,000.
+- **Implemented** in `backend/cem/glider/validity.py`, used by the evaluator
+  (`model.py`), the parent evidence validators (`evidence.py`, `comparison.py`)
+  and the uncertainty propagation (`uncertainty.py`). `VERSION` is now
+  `mirum-cem-glider-0.2.0`. Boundary tests are in
+  `backend/tests/test_cem_low_re_validity.py`. The gate checks Re at the trim
+  glide speed, which is the only declared flight speed of the passive-glider
+  mission. Families still in development must apply the same rule at their own
+  trim and authority-limit states when they are wired into admission.
 - Never lower this floor to make a search return a design. Raising it per
   airfoil from measured data (P4) is allowed.
 
 Physical meaning at sea-level ν ≈ 1.48e-5 m²/s:
 
-| Lowest speed | Min chord for Re 50,000 | Min chord for Re 70,000 |
+| Lowest speed | Min chord for Re 30,000 | Min chord for Re 70,000 |
 | --- | --- | --- |
-| 6 m/s | ≈ 12.3 cm | ≈ 17.3 cm |
-| 8 m/s | ≈ 9.3 cm | ≈ 13.0 cm |
-| 10 m/s | ≈ 7.4 cm | ≈ 10.4 cm |
+| 6 m/s | ≈ 7.4 cm | ≈ 17.3 cm |
+| 8 m/s | ≈ 5.6 cm | ≈ 13.0 cm |
+| 10 m/s | ≈ 4.4 cm | ≈ 10.4 cm |
 
-The failed F3/F4 low-speed sections ran at Re 33,000, about 8 cm chord at 6 m/s.
-To pass the floor, those canard/fore surfaces need about 50% more chord, or a
-higher declared minimum speed. Some small-canard layouts will become infeasible.
-That is a valid engineering result: report it as an explicit no-design outcome.
+The failed F3/F4 low-speed XFOIL sections ran at Re 33,000, about 8 cm chord at
+6 m/s. Those operating points clear the P1 floor in the degraded band.
+They still require NeuralFoil confidence evidence under P2.
 
 ### P2. Primary section data: NeuralFoil with a confidence gate
 
@@ -141,21 +145,21 @@ That is a valid engineering result: report it as an explicit no-design outcome.
 
 | Item | Previous status | Disposition under this decision |
 | --- | --- | --- |
-| F3 canard/tandem neutral, Re 33,000–73,000, 6 m/s | Failed; open backlog | **Withdrawn**: below P1 floor. Failure stays recorded. Resize the surface (or raise minimum speed) so all stations are ≥ 50,000, then declare a new operating domain before running anything |
-| F4 canard/tandem +3° fore/front, Re 33,000–61,000 | Failed; open backlog | **Withdrawn**, same as F3 |
+| F3 canard/tandem neutral, Re 33,000–73,000, 6 m/s | Failed; open backlog | **Bank requirement withdrawn** (P3). The low stations are in the P1 degraded band |
+| F4 canard/tandem +3° fore/front, Re 33,000–61,000 | Failed; open backlog | **Bank requirement withdrawn**, same as F3 |
 | F3/F4 14 m/s initialization windows, Re 77,000+ | Failed: missing 1.5°/1.25° rows, VACCEL=0 timeouts | **Bank requirement withdrawn** (P3). Use NeuralFoil (P2) plus spot checks at actual converged points. The recorded failures stay as diagnostics |
-| Low-Re Hk-gradient / panel-distribution / VACCEL investigation at Re 33,000 | Open backlog | **Closed: outside method validity.** Do not continue tuning |
-| Swept F1/F2 banks, Re 49,000–74,000 | Passed / replayed | **Still valid evidence.** Note: the 49,000 lower edge is just below the P1 floor. The frozen swept states need ≥ 2% more chord or speed for their lowest stations to clear 50,000, or they are rejected by P1 |
+| Low-Re Hk-gradient / panel-distribution / VACCEL investigation at Re 33,000 | Open backlog | **Closed:** below the P3 XFOIL spot-check minimum |
+| Swept F1/F2 banks, Re 49,000–74,000 | Passed / replayed | **Still valid evidence.** The 49,000 lower edge is in the P1 degraded band |
 | Task A NACA 0006 low-Re reference, Re 30,000–60,000 | Failed at the Re ≈ 34,641 midpoint | **Withdrawn below 50,000.** If a low-Re numerical reference is still wanted, declare a new window at Re 50,000–100,000. Replace the "accuracy" role with P4 |
-| Model-wide station floor `reynolds_floor=30000` | In code | **Raise to 50,000** (P1, code change pending) |
+| Model-wide station floor `reynolds_floor=30000` | In code | **30,000**, with the degraded band below 70,000 (P1, implemented) |
 
 ## Implementation order
 
 1. P1 in code: floor, degraded band, fail reason, tests, provenance version bump.
 2. P2: confidence as an optimizer constraint for families still in development,
    using the production gate that already exists.
-3. Resize the canard/tandem development geometries (or declare a higher minimum
-   speed) so they satisfy P1. Rerun the development diagnostics on NeuralFoil.
+3. Check the canard/tandem development domains against P1 and rerun the
+   development diagnostics on NeuralFoil.
 4. P3: an elite spot-check runner that reuses the existing coordinate-query,
    audit and replay machinery for single points, not rectangles.
 5. P4: the UIUC measured-reference test and the error-to-uncertainty mapping.

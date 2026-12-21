@@ -3,8 +3,8 @@
 > **Historical record — superseded scope (2026-11-05).** The results here are
 > unchanged and remain valid evidence of what was run. The
 > [low-Re method decision](cem-low-re-method-decision.md) now governs section
-> work: no section below Re 50,000 is admissible, and further XFOIL tuning below
-> that floor (panel distribution, VACCEL, initialization) is closed. Use
+> work. Design admission starts at Re 30,000 with degraded evidence below
+> Re 70,000. The XFOIL spot-check minimum is Re 50,000. Use
 > [cem-remaining-section-work.md](cem-remaining-section-work.md) for current tasks.
 
 Continuation of `e1f540d` and [coordinate-family verification](cem-coordinate-verification.md).

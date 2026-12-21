@@ -59,10 +59,10 @@ venv, `MIRUM_XFOIL_BIN`, `MIRUM_AVL_BIN` and single-thread BLAS. If
    `MeasuredAircraftProperties`.
 2. With A: section data covering the trim, derivative-step and authority-limit
    domains under the [low-Re decision](cem-low-re-method-decision.md). That means
-   Re ≥ 50,000 at the lowest speed, NeuralFoil with its confidence gate, and
-   XFOIL spot checks at the actual points. Canard/tandem surfaces must first be
-   resized to clear the floor, because the F3/F4 6 m/s banks are withdrawn. Also
-   needed: rate and sideslip aerodynamics (a candidate is extending `coupled_aero` with
+   Re ≥ 30,000 at the lowest speed, with degraded evidence below Re 70,000,
+   NeuralFoil with its confidence gate, and XFOIL spot checks at Re ≥ 50,000.
+   The canard/tandem stations around Re 33,000 fall in the degraded band.
+   Also needed are rate and sideslip aerodynamics (a candidate is extending `coupled_aero` with
    rotational/sideslip local velocity and qualifying it independently, e.g.
    against native AVL derivatives, before use).
 3. Re-run `scripts/cem/assess_family_dynamics.py` with those inputs in a new

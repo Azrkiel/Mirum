@@ -83,6 +83,17 @@ def test_seeded_bands_include_launch_and_build_uncertainty(evaluated):
         assert band['p10']<band['p90']
 
 
+def test_reference_glider_is_admitted_in_degraded_reynolds_band(evaluated):
+    req, _, _, result = evaluated
+    envelope = result['validity_envelope']
+    assert 30_000 <= envelope['min_station_reynolds'] < 32_000
+    assert envelope['low_re_degraded'] is True
+    assert envelope['low_re_stations'] > 0
+    calibration = initial()
+    bands = uncertainty(req, result, calibration, 'sheet_foam', launch_state(req.launch, calibration))
+    assert bands['low_re_degraded_prior']['applied'] is True
+
+
 def test_design_json_and_stl_are_repeatable_and_never_claim_manufacturing_acceptance(tmp_path,evaluated):
     req,request,gl,result=evaluated
     elite=dict(elite_id='1234567890abcdef',process='sheet_foam',result=result,placement=placement(gl),

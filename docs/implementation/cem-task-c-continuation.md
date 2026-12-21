@@ -95,10 +95,10 @@ reconstruction returns `False` for production admission by design.
 ## Qualification boundaries retained
 
 - **Section evidence policy (2026-11-05):** the
-  [low-Re decision](cem-low-re-method-decision.md) governs. No section below
-  Re 50,000 at the lowest speed is admissible. The canard/tandem development
-  geometries must be resized before their section evidence can apply, and
-  complete XFOIL banks are replaced by NeuralFoil plus spot checks.
+  [low-Re decision](cem-low-re-method-decision.md) governs. Section admission
+  starts at Re 30,000 at the lowest speed, with degraded evidence below
+  Re 70,000. Use NeuralFoil for station evidence and XFOIL spot checks at
+  Re 50,000 and above.
 
 - Inviscid results omit profile/body drag, nonlinear interaction/stall envelopes,
   dynamic modes, and full force/moment/trajectory equilibrium. A converged

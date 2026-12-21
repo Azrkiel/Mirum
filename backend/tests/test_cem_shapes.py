@@ -106,7 +106,7 @@ def test_discovery_explores_shapes_within_budget_and_binds_archive_revisions(mon
         return dict(valid=True, fail_reasons='', tail_kind=gl.tail.kind,
                     aspect_ratio=gl.wing_ref()['AR'], wing_loading_g_dm2=5.,
                     mass_kg=.2, CL_trim=.6, CD_trim=.05, CLmax_est=1., glide_speed_m_s=5.,
-                    validity_envelope={'min_confidence': .9, 'min_station_reynolds': 40000.},
+                    validity_envelope={'min_confidence': .9, 'min_station_reynolds': 40000., 'low_re_degraded': True},
                     manufacturability={'state': 'passed'},
                     objective_value=gl.wing_surface().true_area())
     monkeypatch.setattr(discovery, 'evaluate_candidate', evaluate)
@@ -129,6 +129,11 @@ def test_discovery_explores_shapes_within_budget_and_binds_archive_revisions(mon
     payload = dict(kind='discovery', requirements=req.model_dump(mode='json'), calibration=initial())
     report = dict(a, requirements=payload['requirements'], calibration=initial(), engineering_certified=False)
     validate(report, payload, {}, None)
+    tampered = copy.deepcopy(report)
+    archived_result = tampered['per_process']['balsa']['archive'][0]['result']
+    archived_result['validity_envelope']['low_re_degraded'] = False
+    with pytest.raises(ValueError, match='degraded-band flag'):
+        validate(tampered, payload, {}, None)
     for field, replacement in [('wing_shape', 'baseline'), ('chord_shape_factors', [1.]*5)]:
         tampered = copy.deepcopy(report)
         elite = next(e for e in tampered['per_process']['balsa']['archive'] if 'chord_factors' in e['parameters']['wing'])

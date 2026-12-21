@@ -89,6 +89,24 @@ def test_real_dihedral_design_passes_closure_and_parent_archive_validation(deliv
              identity(req, initial()), directory)
 
 
+@pytest.mark.parametrize('mutation', ['missing', 'applied', 'log_sigma', 'p90_profile_drag_factor'])
+def test_parent_rejects_tampered_low_re_uncertainty_prior(delivered, mutation):
+    from cem.evidence import validate
+    from cem.glider.service import identity
+
+    req, _, elite, directory, original = delivered
+    report = copy.deepcopy(original)
+    bands = report['uncertainty']
+    assert bands['low_re_degraded_prior']['applied'] is True
+    if mutation == 'missing':
+        del bands['low_re_degraded_prior']
+    else:
+        del bands['low_re_degraded_prior'][mutation]
+    payload = dict(kind='design', requirements=req.model_dump(mode='json'), calibration=initial(), elite=elite)
+    with pytest.raises(ValueError, match='degraded-band uncertainty prior'):
+        validate(report, payload, identity(req, initial()), directory)
+
+
 def test_measured_sections_and_bonds_fail_when_loading_is_increased(delivered):
     from cem.glider.geometry import load_part_mesh
     req, gl, elite, directory, report = delivered
