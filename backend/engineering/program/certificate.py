@@ -18,9 +18,10 @@ from pathlib import Path
 
 from .ir_v0_2 import canonical_json_v2
 
-__all__ = ['CERTIFICATE_VERSION', 'obligations_of', 'certificate', 'measurement_record', 'trusted_base']
+__all__ = ['CERTIFICATE_VERSION', 'obligations_of', 'certificate', 'measurement_record', 'trusted_base',
+           'step_content_hashes', 'obligation_key']
 
-CERTIFICATE_VERSION = 'mirum_design_certificate_v0_1'
+CERTIFICATE_VERSION = 'mirum_design_certificate_v0_2'  # v0_2 (MEL speed S3): key and source fields
 MAX_STEPS = 2000
 MAX_INSTANCES = 256
 MAX_WORK = 1_000_000
@@ -65,6 +66,43 @@ def _holds(value, rule: str) -> bool:
         from fractions import Fraction
         return value > 0 and Fraction(value) * int(rule[6:]) <= 360
     return value <= float(rule[3:])
+
+
+def _canonical(value) -> bytes:
+    return canonical_json_v2(value).encode('ascii')
+
+
+def step_content_hashes(ir) -> dict[str, str]:
+    """Step id -> content hash (MEL speed S3): operation, version, canonical arguments with every reference
+    replaced by the referenced step's content hash and selector, and what it produces. Names, spans and
+    provenance stay out, so a rename changes no hash; a step's hash changes when it or any input changes."""
+    out: dict[str, str] = {}
+
+    def subst(value):
+        if isinstance(value, dict):
+            if value.get('kind') == 'ref':
+                step, _, sel = value['target'].partition('.')
+                return {'kind': 'ref', 'step': out[step], 'selector': sel or None}
+            return {k: subst(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [subst(v) for v in value]
+        return value
+    record = json.loads(canonical_json_v2(ir))
+    for step in record['construction']['steps']:
+        body = {'operation': step['operation'], 'operation_version': step['operation_version'],
+                'args': subst(step['args']), 'produces': step['produces']}
+        out[step['id']] = hashlib.sha256(_canonical(body)).hexdigest()
+    return out
+
+
+def obligation_key(ob: dict, step_hashes: dict) -> str:
+    """What an obligation checks: its field (the id without the step name), value, unit, rule and its step's
+    content hash. Equal keys check the same thing, so a previous result may be carried."""
+    head, _, rest = ob['id'].partition('.')
+    step = step_hashes.get(head) if head not in ('require', 'design') else None
+    field = rest if step is not None else ob['id']
+    return hashlib.sha256(_canonical({'field': field, 'value': ob['value'], 'unit': ob['unit'], 'rule': ob['rule'],
+                                      'step': step})).hexdigest()
 
 
 def obligations_of(ir, source_map: dict, work_units: int) -> list[dict]:
@@ -128,8 +166,8 @@ def obligations_of(ir, source_map: dict, work_units: int) -> list[dict]:
 
 def measurement_record(result: dict) -> dict:
     """The part of a worker result that the certificate cites: no timing and no cache report."""
-    return {k: result[k] for k in ('ok', 'measured', 'reread', 'predicates', 'step_sha256', 'step_bytes', 'error')
-            if k in result}
+    return {k: result[k] for k in ('ok', 'measured', 'reread', 'predicates', 'step_sha256', 'step_bytes', 'error',
+                                   'measurement_source') if k in result}
 
 
 def _sha(data: bytes) -> str:
@@ -140,10 +178,16 @@ def trusted_base() -> dict:
     return {'files': {name: _sha((_ROOT / name).read_bytes()) for name in TRUSTED_FILES}}
 
 
+DELIVERED_KINDS = ('mass_le', 'envelope_le')  # measured on the delivered output: always fresh (S3.4)
+
+
 def _level(obligations: list[dict], predicates: list[dict], measurement: dict | None) -> dict:
     built = measurement is not None and measurement.get('ok') is True
     if not built:
         return {'reported': None, 'blocked_by': 'build', 'gates': False}
+    if measurement.get('measurement_source', 'fresh') != 'fresh' or any(
+            p['kind'] in DELIVERED_KINDS and p.get('source', 'fresh') != 'fresh' for p in predicates):
+        return {'reported': None, 'blocked_by': 'cached_delivered_evidence', 'gates': False}
     m, r = measurement.get('measured', {}), measurement.get('reread', {})
     if not (m.get('valid') is True and m.get('solids') == 1 and r.get('ok') is True and r.get('valid') is True
             and r.get('solids') == 1):
@@ -160,12 +204,18 @@ def _level(obligations: list[dict], predicates: list[dict], measurement: dict | 
 
 
 def certificate(compiled, source_map: dict, *, measurement: dict | None = None,
-                environment: dict | None = None) -> dict:
+                environment: dict | None = None, previous: dict | None = None) -> dict:
     """The certificate of one compiled revision (``CompiledConstruction``), completed with the worker's result
     when ``measurement`` is given. ``environment`` is the build environment of MEL speed S2 (adapter version,
     OCP wheel hash, tolerance policy, C library)."""
     ir = compiled.ir
     obligations = obligations_of(ir, source_map, compiled.work_units)
+    hashes = step_content_hashes(ir)
+    carried = {o['key'] for o in (previous or {}).get('obligations', []) if o.get('holds') and 'key' in o}
+    for ob in obligations:
+        ob['key'] = obligation_key(ob, hashes)
+        ob['source'] = 'cache:' + ob['key'] if ob['key'] in carried and not ob['id'].startswith('design.') \
+            else 'fresh'  # the design-wide caps are always rechecked
     worker = {p['id']: p for p in (measurement or {}).get('predicates', [])}
     built = measurement is not None and measurement.get('ok') is True
     predicates = []
@@ -175,6 +225,11 @@ def certificate(compiled, source_map: dict, *, measurement: dict | None = None,
                'span': p.span.model_dump(mode='json', exclude_none=True) if p.span is not None else None}
         if built and p.id in worker and 'value' in worker[p.id]:
             row['value'] = worker[p.id]['value']
+        found = worker.get(p.id, {}) if built else {}
+        row['source'] = found.get('source', 'fresh')
+        for extra in ('key', 'geometry_sha256', 'measure_version'):
+            if extra in found:
+                row[extra] = found[extra]
         predicates.append(row)
     for row in predicates:
         if row['state'] in ('passed', 'failed'):
@@ -188,7 +243,8 @@ def certificate(compiled, source_map: dict, *, measurement: dict | None = None,
                  for p in ir.check_plan.predicates if p.kind == 'mass_le']
     return {
         'schema_version': CERTIFICATE_VERSION,
-        'program': {'design': ir.design, 'ir_sha256': compiled.ir_sha256, 'source_sha256': compiled.source_sha256,
+        'program': {'design': ir.design, 'ir_sha256': compiled.ir_sha256, 'steps': hashes,
+                    'source_sha256': compiled.source_sha256,
                     'fixed_requirements_sha256': compiled.fixed_requirements_sha256,
                     'compiler_version': compiled.compiler_version, 'language_version': compiled.language_version,
                     'work_units': compiled.work_units},

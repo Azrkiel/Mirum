@@ -550,6 +550,8 @@ class ConstructBuild:
     predicates: tuple = ()
     timing: tuple = ()  # (stage, ns) pairs: a separate record, never compared, hashed or judged
     cache: Mapping | None = None  # MEL speed S2: reused, rebuilt and rejected steps of a cached build
+    verdict_cache: Mapping | None = None  # MEL speed S3: carried, measured and rejected verdicts
+    measurement_source: str | None = None  # MEL speed S3: 'fresh' when the verdict cache is on
 
 
 def _construct_diagnostic(code: str, message: str, step: str | None, backend: str, span) -> ConstructDiagnostic:
@@ -590,12 +592,16 @@ class OcctConstructAdapter:
     backend = 'occt'
 
     def __init__(self, *, python: str | None = None, timeout_s: int = _CONSTRUCT_TIMEOUT_S, worker=None,
-                 step_cache: bool = False):
+                 step_cache: bool = False, verdict_cache: bool = False, measure_version_override: str | None = None):
         self._python = python or sys.executable
         self._timeout = timeout_s
         self._worker = worker
         # MEL speed S2: reuse unchanged steps from the warm worker's in-process cache (needs a warm worker).
         self._step_cache = bool(step_cache) and worker is not None
+        # MEL speed S3: carry clearance verdicts whose measured geometry, predicate and measure version are unchanged
+        # (needs the warm worker; the delivered output is always measured fresh).
+        self._verdict_cache = bool(verdict_cache) and worker is not None
+        self._measure_version_override = measure_version_override  # honoured only by a worker with test hooks
 
     def supports(self, ir) -> ConstructSupport:
         return construct_supports(ir, self.backend)
@@ -620,6 +626,10 @@ class OcctConstructAdapter:
                     None),))
             payload['step_hashes'] = step_hashes(payload['ir'], env)
             payload['env_key'] = env.key
+        if self._verdict_cache:
+            payload['verdict_cache'] = True
+            if self._measure_version_override is not None:
+                payload['measure_version_override'] = self._measure_version_override
         request = json.dumps(payload).encode('utf-8')
         record_kernel_call('occt_construct')
         started = time.perf_counter_ns()
@@ -690,9 +700,12 @@ def _construct_result(report: Mapping, ir, out_dir: Path, backend: str, wall_ns:
                                              f'solid(s), re-read {reread.get("solids")}', out.id, backend,
                                              out.span),)
     cache = report.get('cache') if isinstance(report.get('cache'), Mapping) else None
+    verdicts = report.get('verdict_cache') if isinstance(report.get('verdict_cache'), Mapping) else None
+    source = report.get('measurement_source') if isinstance(report.get('measurement_source'), str) else None
     return ConstructBuild(ok=not diagnostics, diagnostics=diagnostics, measured=measured, reread=reread,
                           step_sha256=report['step_sha256'], step_path=out_dir / 'model.step',
-                          predicates=tuple(report['predicates']), timing=timing, cache=cache)
+                          predicates=tuple(report['predicates']), timing=timing, cache=cache,
+                          verdict_cache=verdicts, measurement_source=source)
 
 
 # ---------------------------------------------------------------- warm construct worker (MEL speed S1)
@@ -710,6 +723,15 @@ def reproducible_step_enabled(environ=None) -> bool:
 
 
 STEP_CACHE_SETTING = 'MIRUM_OCCT_STEP_CACHE'
+
+
+VERDICT_CACHE_SETTING = 'MIRUM_OCCT_VERDICT_CACHE'
+
+
+def verdict_cache_enabled(environ=None) -> bool:
+    """Off unless ``MIRUM_OCCT_VERDICT_CACHE`` is exactly ``1`` (MEL speed S3). It needs the warm worker and is
+    used with the step cache: clearance verdicts are carried only from that worker process."""
+    return (os.environ if environ is None else environ).get(VERDICT_CACHE_SETTING) == '1'
 
 
 def step_cache_enabled(environ=None) -> bool:

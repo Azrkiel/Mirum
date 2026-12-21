@@ -11,13 +11,13 @@ from __future__ import annotations
 import json
 
 from .derive import Refusal, derive
-from .record import (canonical, differences, expression, level, lower_level, requirements_hash, sha256,
-                     verdicts)
+from .record import (DELIVERED_KINDS, canonical, content_hashes, differences, expression, level, lower_level,
+                     obligation_key, requirements_hash, sha256, verdicts)
 
 __all__ = ['RESULT_VERSION', 'recheck', 'derive_program']
 
-RESULT_VERSION = 'mirum_recheck_result_v0_1'
-CERTIFICATE_VERSION = 'mirum_design_certificate_v0_1'
+RESULT_VERSION = 'mirum_recheck_result_v0_2'  # v0_2 (MEL speed S3): incremental recheck
+CERTIFICATE_VERSION = 'mirum_design_certificate_v0_2'
 
 
 def derive_program(source_map: dict) -> dict:
@@ -34,16 +34,23 @@ def derive_program(source_map: dict) -> dict:
     return {'ir': ir, 'obligations': obligations, 'work_units': work}
 
 
-def _comparable_obligation(ob: dict) -> dict:
-    return {k: ob[k] for k in ('id', 'span', 'value', 'unit', 'rule', 'holds', 'discharged', 'expression')}
+OBLIGATION_FIELDS = ('id', 'span', 'value', 'unit', 'rule', 'holds', 'discharged', 'expression', 'key')
+
+
+def _comparable_obligation(ob: dict, with_source: bool) -> dict:
+    fields = OBLIGATION_FIELDS + (('source',) if with_source else ())
+    return {k: ob.get(k) for k in fields}
 
 
 def recheck(source_map: dict, *, ir_bytes: bytes | None = None, compiler_code: str | None = None,
             certificate: dict | None = None, measurement: dict | None = None,
-            source: bytes | None = None) -> dict:
+            source: bytes | None = None, previous: dict | None = None) -> dict:
     """Recheck one revision. ``ir_bytes`` is the compiler's canonical IR, or None with ``compiler_code`` when the
     compiler refused the source. ``certificate`` and ``measurement`` are optional; with them the obligations,
-    verdicts and level are compared too."""
+    verdicts and level are compared too. ``previous`` (MEL speed S3) is the previous revision's certificate: an
+    obligation with the same key, and a verdict with the same cache key and state, is carried forward instead of
+    rechecked, and the result's ``recheck`` block counts both. Without it every entry is rechecked and the
+    certificate's ``source`` fields are not compared (a full fresh recheck)."""
     problems: list[dict] = []
     if source is not None and sha256(source) != source_map.get('source_sha256'):
         problems.append({'path': 'source_sha256', 'rechecker': sha256(source),
@@ -70,10 +77,34 @@ def recheck(source_map: dict, *, ir_bytes: bytes | None = None, compiler_code: s
         problems += differences(mine['ir'], json.loads(ir_bytes.decode('ascii')), 'ir')
         if not problems:  # same values, different bytes (a canonical-form fault)
             problems.append({'path': 'ir.<bytes>', 'rechecker': result['ir_sha256'], 'compiler': sha256(ir_bytes)})
-    own_obligations = [_comparable_obligation(o) for o in mine['obligations']]
+    hashes = content_hashes(mine['ir'])
+    prev_keys = {o['key'] for o in (previous or {}).get('obligations', []) if o.get('holds') and o.get('key')}
+    prev_verdicts = {p['key']: p.get('state') for p in (previous or {}).get('predicates', []) if p.get('key')}
+    counts = {'obligations_rechecked': [], 'obligations_carried': [], 'predicates_rechecked': [],
+              'predicates_carried': [], 'predicates_not_evaluated': []}
+    for ob in mine['obligations']:
+        ob['key'] = obligation_key(ob, hashes)
+        carry = previous is not None and ob['key'] in prev_keys and not ob['id'].startswith('design.')
+        ob['source'] = 'cache:' + ob['key'] if carry else 'fresh'
+        counts['obligations_carried' if carry else 'obligations_rechecked'].append(ob['id'])
+    own_obligations = [_comparable_obligation(o, previous is not None) for o in mine['obligations']]
     states = verdicts(mine['ir']['check_plan']['predicates'], measurement)
+    for s in states:
+        if s['source'] != 'fresh' and s['kind'] in DELIVERED_KINDS:
+            problems.append({'path': f'verdicts.{s["id"]}.source', 'rechecker': 'fresh', 'compiler': s['source']})
+        if 'key_ok' in s and not s.pop('key_ok'):
+            problems.append({'path': f'verdicts.{s["id"]}.key', 'rechecker': s.get('key'), 'compiler': 'worker key'})
+        if s['state'] == 'not_evaluated':
+            counts['predicates_not_evaluated'].append(s['id'])
+            continue
+        # carried: the previous certificate holds the same key with the same state, so this state is not
+        # recomputed. A worker verdict from its cache whose key the previous certificate lacks is rechecked
+        # from its value like a fresh one (the worker's cache may hold older revisions than the previous one).
+        carried = previous is not None and s.get('key') is not None and s.get('key') in prev_verdicts \
+            and prev_verdicts[s['key']] == s['state']
+        counts['predicates_carried' if carried else 'predicates_rechecked'].append(s['id'])
     own_level = level(own_obligations, states, measurement)
-    result.update(obligations=own_obligations, verdicts=states)
+    result.update(obligations=own_obligations, verdicts=states, recheck=counts)
     if measurement is not None and measurement.get('ok') is True:
         worker = {p['id']: p.get('state') for p in measurement.get('predicates', [])}
         mine_states = {s['id']: s['state'] for s in states}
@@ -92,10 +123,14 @@ def recheck(source_map: dict, *, ir_bytes: bytes | None = None, compiler_code: s
             if prog.get(key) != value:
                 problems.append({'path': f'certificate.program.{key}', 'rechecker': value,
                                  'compiler': prog.get(key)})
-        problems += differences(own_obligations, certificate.get('obligations'), 'certificate.obligations')
-        cert_states = [{k: p[k] for k in ('id', 'state')} for p in certificate.get('predicates', [])]
-        problems += differences([{'id': s['id'], 'state': s['state']} for s in states], cert_states,
+        cert_obligations = [_comparable_obligation(o, previous is not None) for o in certificate.get('obligations', [])]
+        problems += differences(own_obligations, cert_obligations, 'certificate.obligations')
+        fields = ('id', 'state', 'source') if previous is not None else ('id', 'state')
+        cert_states = [{k: p.get(k) for k in fields} for p in certificate.get('predicates', [])]
+        problems += differences([{k: s.get(k) for k in fields} for s in states], cert_states,
                                 'certificate.predicates')
+        if prog.get('steps') != hashes:
+            problems.append({'path': 'certificate.program.steps', 'rechecker': hashes, 'compiler': prog.get('steps')})
         not_evaluated = sorted(s['id'] for s in states if s['state'] == 'not_evaluated')
         listed = sorted(certificate.get('assumptions', {}).get('not_evaluated', []))
         if listed != not_evaluated:
@@ -120,4 +155,4 @@ def recheck(source_map: dict, *, ir_bytes: bytes | None = None, compiler_code: s
 def measurement_record(measurement: dict) -> dict:
     """The part of a worker result that the certificate cites: no timing and no cache report."""
     return {k: measurement[k] for k in ('ok', 'measured', 'reread', 'predicates', 'step_sha256', 'step_bytes',
-                                        'error') if k in measurement}
+                                        'error', 'measurement_source') if k in measurement}
