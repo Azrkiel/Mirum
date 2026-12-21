@@ -56,4 +56,15 @@ K51: the native backend stays behind `MIRUM_ENGINEERING_PROGRAMS` (default off),
 |---|---|---|
 | R5 for 0.2 designs (design certificate `mirum_design_certificate_v0_1`, `v0_2` since S3, independent rechecker `backend/mirum_recheck`, level reported only) | merged (PR #203, `719962f`); passed in the gate image: 409/409 programs agree, 69 of 69 exercised seeded faults caught (87 seeded), level never above the rechecker's, every not-evaluated predicate listed. Reverses the doc's R1, R2, R5 order; R1 and R2 join with MEL 0.3 | [R5.md](evidence/mel-guarantees/R5.md), [R5.json](evidence/mel-guarantees/R5.json), plan [2026-12-21-mel-r5.md](../../2026-12-21-mel-r5.md) |
 | R1 operator obligations (MEL 0.3: `+ - * / ( )` and `sqrt`, signs decided exactly, MEL-C024 and C026; spec [LANGUAGE-0.3.md](LANGUAGE-0.3.md)) | merged (PR #206, `677fd76`); all six gate items pass in CI: 345/345 frozen programs as expected, 0 false refusals, 24/24 undecided refused as C026, Linux and Windows verdict digests equal, rechecker agrees on 345/345, 0.2 evidence unchanged but G8's unknown-version probe (now `"0.4"`) | [R1.md](evidence/mel-guarantees/R1.md), [R1.json](evidence/mel-guarantees/R1.json), plan [2026-12-21-mel-r1.md](../../2026-12-21-mel-r1.md) |
-| R2 linear solids (MEL 0.3: every solid moved once or the output, the `copy` step, MEL-C022 and C023, `mel migrate`) | PR #207: every gate item passes in CI: 12 accepted and 12 double-use programs per consuming field as expected, 28/28 dead bodies refused, copy adds no geometry, rechecker agrees on 208/208, all 255 valid 0.2 files migrate clean | [R2.md](evidence/mel-guarantees/R2.md), [R2.json](evidence/mel-guarantees/R2.json), plan [2026-12-21-mel-r2.md](../../2026-12-21-mel-r2.md) |
+| R2 linear solids (MEL 0.3: every solid moved once or the output, the `copy` step, MEL-C022 and C023, `mel migrate`) | merged (PR #207, `7d750a8`); every gate item passes in CI: 12 accepted and 12 double-use programs per consuming field as expected, 28/28 dead bodies refused, copy adds no geometry, rechecker agrees on 208/208, all 255 valid 0.2 files migrate clean | [R2.md](evidence/mel-guarantees/R2.md), [R2.json](evidence/mel-guarantees/R2.json), plan [2026-12-21-mel-r2.md](../../2026-12-21-mel-r2.md) |
+
+## MEL 0.4 (components, contracts, query compiler, part imports)
+
+Plan: [2026-12-21-mel-0.4-components.md](../../2026-12-21-mel-0.4-components.md). Spec: [LANGUAGE-0.4.md](LANGUAGE-0.4.md).
+
+| Phase | State | Evidence |
+|---|---|---|
+| M3 components (typed pure templates, `use`, call depth 8, scoped names, MEL-C027, R007, R008) | open PR: every gate item passes locally: 126/126 programs equal their longhand IR, 102/102 seeded faults at their code and span, same work units in a fresh process, names stable in 89/89 edits, rechecker agrees on 228/228, all R1 and R2 programs migrate | [M3.md](evidence/mel-0.4/M3.md), [M3.json](evidence/mel-0.4/M3.json) |
+| R3 contracts (`requires`, `ensures`, MEL-C025, interface hash) | next, on 0.4 | |
+| U1 query compiler (incremental, content-addressed store) | after R3 | |
+| U2 part imports (`use part`, `mirum.lock`) | after U1; the imports section of LANGUAGE-0.4.md goes to Kevin for approval before its code merges | |

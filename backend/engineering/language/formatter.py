@@ -128,7 +128,7 @@ def _items_v2(lines: list[str], items, ind: str) -> None:
 def format_program_v0_2(program) -> str:
     lines: list[str] = []
     _statement(lines, program.header_notes, '', f'language mirum {json.dumps(program.version, ensure_ascii=True)};')
-    for comp in getattr(program, 'components', ()):  # MEL 0.4: components before the design
+    for comp in program.components:  # MEL 0.4: components before the design
         params = ', '.join(f'{p.name}: {p.type}' for p in comp.params)
         _statement(lines, comp.notes, '', f'component {comp.name}({params}) {{')
         _items_v2(lines, comp.items, '  ')
