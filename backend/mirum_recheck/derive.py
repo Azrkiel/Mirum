@@ -31,8 +31,12 @@ KIND_FIELDS = {
     'pattern/polar': ('target', 'arrangement', 'count', 'axis', 'step'),
     'sweep': ('profile', 'path'),
     'loft': ('profiles', 'mode'),
+    'copy': ('source',),  # MEL 0.3 only
 }
 STEP_KINDS = ('sketch', 'extrude', 'revolve', 'boolean', 'fillet', 'chamfer', 'shell', 'pattern', 'sweep', 'loft')
+# MEL 0.3 linear solids (LANGUAGE-0.3.md): the fields that take a solid away; any other read leaves it in place.
+MOVES = {('boolean', 'target'), ('boolean', 'tool'), ('fillet', 'target'), ('chamfer', 'target'),
+         ('shell', 'target'), ('pattern', 'target')}
 CHOICE_SETS = {
     'plane': ('XY', 'YZ', 'XZ'), 'axis': ('X', 'Y', 'Z'), 'operation': ('union', 'subtract', 'intersect'),
     'arrangement': ('linear', 'polar'), 'mode': ('ruled', 'smooth'),
@@ -92,6 +96,8 @@ class Entity:
         self.alias_of = kw.get('alias_of')
         self.depth = kw.get('depth', 0)
         self.computed = kw.get('computed')  # MEL 0.3: (dims, lo, hi, f) of a let written as an expression
+        self.copy_of = kw.get('copy_of')  # MEL 0.3: a copy step stands for this step in the IR
+        self.names_body = kw.get('names_body')  # MEL 0.3: an alias of a whole solid names this body
 
 
 def selectors(kind: str, sketch: Sketch | None, full_turn: bool = True) -> dict:
@@ -139,6 +145,8 @@ class Derivation:
         self.v3 = smap.get('version') == '0.3'
         self.arith = Arith(self.read_value, self.charge)
         self.folded: dict[int, dict] = {}
+        self.taken: dict[str, str] = {}  # MEL 0.3: body -> the step that took it
+        self.at: str | None = None
 
     # ------------------------------------------------------------ small helpers
     def span(self, s: dict) -> dict:
@@ -245,9 +253,16 @@ class Derivation:
             return step, sel, sp
         if ent.what != 'step':
             raise _no('MEL-C007', sp, 'not a step')
+        own = ent.copy_of if ent.copy_of is not None else parts[0]
         if len(parts) == 1:
-            return parts[0], None, sp
-        return self.selector_of(parts[0], parts[1], sp)
+            return own, None, sp
+        return self.selector_of(own, parts[1], sp)
+
+    def body_named(self, v: dict) -> str:
+        ent = self.env[v['parts'][0]]
+        if ent.what == 'alias' and ent.names_body is not None:
+            return ent.names_body
+        return v['parts'][0]
 
     def selector_of(self, step: str, sel: str, sp: dict):
         if sel not in self.env[step].selectors:
@@ -313,9 +328,13 @@ class Derivation:
         last = step_items[-1]
         if self.env[last['name']].makes != 'solid':
             raise _no('MEL-C020', last['span'], 'the last step is not one solid')
+        uses = self.linear(step_items) if self.v3 else []
+        out_ent = self.env[last['name']]
         for op in sorted(self.arith.found.values(), key=lambda o: (int(o['id'].split('.')[1]),
                                                                     int(o['id'].split('.')[2]), o['id'].split('.')[3])):
             self.oblige(op['id'], op['span'], op['value'], op['unit'], op['rule'])
+        for item, by in uses:
+            self.oblige('design.linear.' + item['name'], item['name_span'], by, 'step', 'linear')
         self.oblige('design.steps', sm['block_span'], len(self.steps), 'steps', f'le:{MAX_STEPS}')
         self.oblige('design.pattern_instances', sm['block_span'], self.instances, 'instances',
                     f'le:{MAX_INSTANCES}')
@@ -327,7 +346,8 @@ class Derivation:
             'registry_version': 'mirum_operation_registry_v0_8',
             'design': sm['design'],
             'construction': {'schema_version': 'mirum_construction_graph_v0_2', 'steps': self.steps},
-            'names': self.aliases, 'output': last['name'],
+            'names': self.aliases,
+            'output': out_ent.copy_of if out_ent.copy_of is not None else last['name'],
             'check_plan': {'schema_version': 'mirum_check_plan_v0_2', 'predicates': self.predicates,
                            'reads': reads},
             'provenance': {'kind': 'language', 'source_sha256': sm['source_sha256'],
@@ -409,14 +429,16 @@ class Derivation:
         depth = head.depth + 1 if head is not None and head.what == 'alias' else 1
         if depth > MAX_ALIAS:
             raise _no('MEL-R003', item['target']['span'], 'alias chain too deep')
-        self.declare(item['name'], item['name_span'], Entity('alias', alias_of=(step, sel), depth=depth))
+        whole = self.body_named(item['target']) if self.v3 and sel is None else None
+        self.declare(item['name'], item['name_span'], Entity('alias', alias_of=(step, sel), depth=depth,
+                                                             names_body=whole))
         self.aliases.append({'id': item['name'], 'target': step if sel is None else f'{step}.{sel}',
                              'span': self.span(item['span'])})
 
     # ------------------------------------------------------------ steps
     def step(self, item):
         kind, name = item['kind'], item['name']
-        if kind not in STEP_KINDS:
+        if kind not in STEP_KINDS and not (self.v3 and kind == 'copy'):
             raise _no('MEL-C002', item['kind_span'], 'unknown step kind')
         if len(self.steps) >= MAX_STEPS:
             raise _no('MEL-R001', item['span'], 'too many steps')
@@ -439,6 +461,10 @@ class Derivation:
         for fname in KIND_FIELDS[key]:
             if fname not in fields:
                 raise _no('MEL-C004', item['name_span'], 'missing field')
+        self.at = name
+        if kind == 'copy':
+            self.declare(name, item['name_span'], self.copy_step(item, fields))
+            return
         args, inputs, ent = getattr(self, 'kind_' + kind)(item, fields)
         ent.kind = kind
         self.declare(name, item['name_span'], ent)
@@ -459,7 +485,7 @@ class Derivation:
             raise _no('MEL-C007', sp, 'wrong kind of sketch')
         return step, ent.sketch
 
-    def solid_input(self, fields, name, sets_ok=False):
+    def solid_input(self, fields, name, sets_ok=False, kind=None):
         v = self.val(fields, name)
         if v['kind'] != 'ref':
             raise _no('MEL-C009', v['span'], 'must reference a solid')
@@ -467,7 +493,35 @@ class Derivation:
         makes = self.env[step].makes
         if sel is not None or not (makes == 'solid' or (sets_ok and makes == 'solid_set')):
             raise _no('MEL-C007', sp, 'not a solid')
+        if self.v3 and (kind, name) in MOVES:
+            body = self.body_named(v)
+            if body in self.taken:
+                raise _no('MEL-C022', sp, 'solid already moved')
+            self.taken[body] = self.at
         return step
+
+    def copy_step(self, item, fields):
+        v = self.val(fields, 'source')
+        step = self.solid_input(fields, 'source', sets_ok=True)
+        if self.body_named(v) in self.taken:
+            raise _no('MEL-C022', v['span'], 'copy of a solid already moved')
+        self.charge(100, item['span'])
+        src = self.env[step]
+        return Entity('step', kind=src.kind, makes=src.makes, sketch=src.sketch, selectors=dict(src.selectors),
+                      copy_of=step)
+
+    def linear(self, step_items) -> list:
+        found = []
+        for item in step_items:
+            if self.env[item['name']].makes not in ('solid', 'solid_set'):
+                continue
+            if item is step_items[-1]:
+                found.append((item, 'output'))
+            elif item['name'] in self.taken:
+                found.append((item, self.taken[item['name']]))
+            else:
+                raise _no('MEL-C023', item['name_span'], 'dead body')
+        return found
 
     def selection(self, fields, name, allowed):
         v = self.val(fields, name)
@@ -696,8 +750,8 @@ class Derivation:
 
     def kind_boolean(self, item, fields):
         op = self.choice(self.val(fields, 'operation'), 'operation')
-        target = self.solid_input(fields, 'target')
-        tool = self.solid_input(fields, 'tool', sets_ok=True)
+        target = self.solid_input(fields, 'target', kind='boolean')
+        tool = self.solid_input(fields, 'tool', sets_ok=True, kind='boolean')
         if tool == target:
             raise _no('MEL-C012', fields['tool']['span'], 'tool is the target')
         self.charge(1000, item['span'])
@@ -705,7 +759,7 @@ class Derivation:
                 Entity('step', makes='solid'))
 
     def edge_kind(self, item, fields, size):
-        target = self.solid_input(fields, 'target')
+        target = self.solid_input(fields, 'target', kind=item['kind'])
         chosen, steps = self.selection(fields, 'edges', ('edge', 'edges'))
         value = self.positive(self.val(fields, size), 'length', f"{item['name']}.{size}", fields[size]['span'])
         self.charge(500 + 200 * self.selected(chosen), item['span'])
@@ -719,7 +773,7 @@ class Derivation:
         return self.edge_kind(item, fields, 'distance')
 
     def kind_shell(self, item, fields):
-        target = self.solid_input(fields, 'target')
+        target = self.solid_input(fields, 'target', kind='shell')
         chosen, steps = self.selection(fields, 'remove', ('face', 'faces'))
         t = self.positive(self.val(fields, 'thickness'), 'length', f"{item['name']}.thickness",
                           fields['thickness']['span'])
@@ -728,7 +782,7 @@ class Derivation:
                  'thickness': quantity_ir('length', t)}, [target, *steps], Entity('step', makes='solid'))
 
     def kind_pattern(self, item, fields):
-        target = self.solid_input(fields, 'target')
+        target = self.solid_input(fields, 'target', kind='pattern')
         arrangement = self.choice(self.val(fields, 'arrangement'), 'arrangement')
         cv = self.val(fields, 'count')
         if cv['kind'] != 'quantity':

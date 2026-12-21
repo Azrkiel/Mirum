@@ -168,6 +168,8 @@ CONSTRUCTION = {
     'MEL-C019': 'Requirement reads construction',
     'MEL-C020': 'The last step does not produce one solid',
     'MEL-C021': 'Text contains a control, format or separator character',
+    'MEL-C022': 'Solid moved twice',  # MEL 0.3 (R2): a consuming field reads a body that was already moved
+    'MEL-C023': 'Dead body',  # MEL 0.3 (R2): a solid that is neither moved nor the output
     'MEL-C024': 'Operator obligation fails',  # MEL 0.3 (R1): zero divisor, negative sqrt, non-finite result
     'MEL-C026': 'Obligation cannot be decided',  # MEL 0.3 (R1): refused, never passed
 }
@@ -208,6 +210,9 @@ HINTS.update({
     'MEL-C019': 'Requirements may read let constants only; move the value into a let.',
     'MEL-C020': 'End the design with a step that produces one solid.',
     'MEL-C021': 'Remove control, invisible format and line separator characters from the text.',
+    'MEL-C022': 'Use each solid once: add a copy step (copy b { source = a; }) before the first use to use it '
+                'twice.',
+    'MEL-C023': 'Move the solid into a later step, make it the last step, or delete it.',
     'MEL-C024': 'Change the expression so the divisor is not zero, the sqrt argument is not negative and the '
                 'result stays finite.',
     'MEL-C026': 'Rewrite the expression so the quantity named in the message can be decided, for example without '

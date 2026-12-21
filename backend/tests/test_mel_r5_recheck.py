@@ -58,6 +58,14 @@ def test_inputs_are_frozen():
     assert len(mutants) >= 60 and len({m['id'] for m in mutants}) == len(mutants)
 
 
+def test_every_seeded_fault_still_applies_to_the_compiler_source():
+    """The frozen faults are text edits; a compiler change that removes a fault's anchor would break the R5
+    mutation run in the gate image, so it is caught here first."""
+    mutants = json.loads(_script().MUTANTS.read_text(encoding='utf-8'))['mutants']
+    broken = [m['id'] for m in mutants if (ROOT / m['file']).read_text(encoding='utf-8').count(m['find']) != 1]
+    assert broken == []
+
+
 def test_rechecker_imports_only_the_standard_library():
     result = _script().independence()
     assert result['non_stdlib_imports'] == [] and result['foreign_modules_loaded'] == [], result

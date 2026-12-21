@@ -78,6 +78,7 @@ STEP_FIELDS: dict[str, dict[str, str]] = {
                       'axis': 'axis', 'step': 'angle_pos'},
     'sweep': {'profile': 'sketch_closed', 'path': 'sketch_open'},
     'loft': {'profiles': 'sketch_list', 'mode': 'loft_mode'},
+    'copy': {'source': 'solid_or_set'},  # MEL 0.3 only (R2): an explicit duplicate of a solid
 }
 CHOICES = {'plane': PLANES, 'axis': AXES, 'boolean_op': ('union', 'subtract', 'intersect'),
            'arrangement': ('linear', 'polar'), 'loft_mode': ('ruled', 'smooth')}
@@ -86,6 +87,10 @@ PRODUCES = {'sketch': None, 'extrude': 'solid', 'revolve': 'solid', 'boolean': '
 REQUIRE_FIELDS = ('mass_max', 'density', 'envelope', 'clearance', 'min_wall', 'safety_factor', 'temperature')
 # Work units (LANGUAGE-0.2.md section 8).
 WORK_UNITS = {'let': 1, 'name': 1, 'require_field': 10, 'boolean': 1000}
+WORK_UNITS['copy'] = 100  # MEL 0.3 (R2): the copy step
+# MEL 0.3 (R2): fields that move (consume) a solid; every other read of a solid borrows it.
+CONSUMING_FIELDS = {'boolean': ('target', 'tool'), 'fillet': ('target',), 'chamfer': ('target',),
+                    'shell': ('target',), 'pattern': ('target',)}
 
 
 @dataclass(frozen=True)
@@ -100,6 +105,7 @@ class CompiledConstruction:
     compiler_version: str = COMPILER_VERSION
     # MEL 0.3: every discharged operator obligation (nonzero, nonnegative, finite), by source position
     operator_obligations: tuple = ()
+    linear_obligations: tuple = ()  # MEL 0.3 (R2): one per solid, in source order
 
 
 # ---------------------------------------------------------------- helpers
@@ -140,6 +146,8 @@ class _Symbol:
     selectors: dict = field(default_factory=dict)  # selector -> 'face' | 'edge' | 'edges' | 'faces'
     target: tuple | None = None  # name: (step, selector or None)
     depth: int = 0
+    alias_of: str | None = None  # MEL 0.3 copy step: the IR step it duplicates (copies are not IR steps)
+    body: str | None = None  # MEL 0.3 name of a whole solid: the body it names, for linearity
 
 
 def selectors_for(step_kind: str, sketch: _Sketch | None, angle_full: bool = True) -> dict[str, str]:
@@ -207,6 +215,9 @@ class _Compiler:
         self.v3 = program.version == LANGUAGE_VERSION_V0_3
         self.op_obligations: dict[str, dict] = {}  # MEL 0.3: id -> discharged operator obligation
         self._folded: dict[int, object] = {}  # MEL 0.3: expression node -> its folded literal (evaluated once)
+        self.moved: dict[str, str] = {}  # MEL 0.3 (R2): body -> the step that moved it
+        self.linear_faults: list | None = None  # migration only: collect every C022/C023 instead of stopping
+        self._current: str | None = None  # the step being lowered
 
     # ------------------------------------------------------------ resources
     def _cost(self, units: int, span: Span) -> None:
@@ -251,9 +262,32 @@ class _Compiler:
             return sym.target[0], sym.target[1], ref.span
         if sym.kind != 'step':
             raise _err('MEL-C007', ref.span, f'{snippet(ref.parts[0])!r} is a {sym.kind}, not a step')
+        step = sym.alias_of or ref.parts[0]
         if len(ref.parts) == 1:
-            return ref.parts[0], None, ref.span
-        return self._check_selector(ref.parts[0], ref.parts[1], ref.span)
+            return step, None, ref.span
+        return self._check_selector(step, ref.parts[1], ref.span)
+
+    def _body(self, ref: Ref) -> str:
+        """MEL 0.3 (R2): the body a solid reference names, through name aliases but not through copies."""
+        sym = self.symbols[ref.parts[0]]
+        return sym.body if sym.kind == 'name' and sym.body is not None else ref.parts[0]
+
+    def _move(self, ref: Ref, span: Span, field_name: str) -> None:
+        """MEL 0.3 (R2): a consuming field moves its body; a body moves at most once (MEL-C022)."""
+        body = self._body(ref)
+        if body in self.moved:
+            self._linear_fault(_err('MEL-C022', span, f'solid {snippet(body)!r} was already moved into '
+                                    f'{self.moved[body]!r}; use a copy step to use it twice', field_name), body)
+            return
+        self.moved[body] = self._current
+
+    def _linear_fault(self, error: MelError, body: str) -> None:
+        if self.linear_faults is None:
+            raise error
+        self.linear_faults.append({'body': body, 'code': error.diagnostic.code,
+                                   'line': error.diagnostic.span.start.line,
+                                   'column': error.diagnostic.span.start.column,
+                                   'step': self._current, 'message': error.diagnostic.message})
 
     def _check_selector(self, step: str, selector: str, span: Span):
         sym = self.symbols[step]
@@ -406,6 +440,8 @@ class _Compiler:
         if self.symbols[last.name].produces != 'solid':
             raise _err('MEL-C020', last.span, f'the last step {last.name!r} produces '
                        f'{self.symbols[last.name].produces}, not a solid')
+        linear = self._linearity(steps) if self.v3 else ()
+        output = self.symbols[last.name].alias_of or last.name
         from engineering.program.ir_v0_2 import LetReadV2, PredicateV2
         reads = [{'name': k, 'value': self.let_reads[k]} for k in sorted(self.let_reads)]
         fixed = fixed_requirements_sha256([PredicateV2.model_validate(p, strict=False) for p in self.predicates],
@@ -418,7 +454,7 @@ class _Compiler:
             'registry_version': REGISTRY_VERSION,
             'design': program.design,
             'construction': {'schema_version': 'mirum_construction_graph_v0_2', 'steps': self.steps},
-            'names': self.names, 'output': last.name,
+            'names': self.names, 'output': output,
             'check_plan': {'schema_version': 'mirum_check_plan_v0_2', 'predicates': self.predicates,
                            'reads': reads, 'fixed_requirements_sha256': fixed},
             'provenance': {'kind': 'language', 'source_sha256': source_sha256(self.source),
@@ -433,7 +469,8 @@ class _Compiler:
         extra = {}
         if self.v3:
             extra = {'language_version': LANGUAGE_VERSION_V0_3, 'compiler_version': COMPILER_VERSION_V0_3,
-                     'operator_obligations': tuple(sorted(self.op_obligations.values(), key=_op_order))}
+                     'operator_obligations': tuple(sorted(self.op_obligations.values(), key=_op_order)),
+                     'linear_obligations': linear}
         return CompiledConstruction(ir=ir, ir_bytes=data, ir_sha256=hashlib.sha256(data).hexdigest(),
                                     source_sha256=record['provenance']['source_sha256'],
                                     fixed_requirements_sha256=fixed, work_units=self.work, **extra)
@@ -500,6 +537,26 @@ class _Compiler:
         elif isinstance(value, String):
             self._text(value, 'let')
 
+    def _linearity(self, steps: list[StepDecl]) -> tuple:
+        """MEL 0.3 (R2): every solid a step builds is moved exactly once or is the design's output; a body that
+        is neither is a dead body (MEL-C023 at its name). Returns one obligation per solid, in source order."""
+        out = []
+        for item in steps:
+            if self.symbols[item.name].produces not in ('solid', 'solid_set'):
+                continue
+            if item is steps[-1]:
+                value = 'output'
+            elif item.name in self.moved:
+                value = self.moved[item.name]
+            else:
+                self._current = item.name
+                self._linear_fault(_err('MEL-C023', item.name_span, f'solid {item.name!r} is never used: move it '
+                                        'into a later step, make it the last step, or delete it'), item.name)
+                continue
+            out.append({'id': f'design.linear.{item.name}', 'span': item.name_span, 'value': value,
+                        'unit': 'step', 'rule': 'linear'})
+        return tuple(out)
+
     def _name(self, item: NameDecl) -> None:
         self._cost(WORK_UNITS['name'], item.span)
         step, selector, _ = self._resolve_target(item.target)
@@ -509,8 +566,9 @@ class _Compiler:
             depth = sym.depth + 1
         if depth > MAX_ALIAS_DEPTH:
             raise _err('MEL-R003', item.target.span, f'alias chain deeper than {MAX_ALIAS_DEPTH}')
+        body = self._body(item.target) if self.v3 and selector is None else None
         self._declare(item.name, item.name_span, _Symbol('name', item.name_span, target=(step, selector),
-                                                         depth=depth))
+                                                         depth=depth, body=body))
         self.names.append({'id': item.name, 'target': step if selector is None else f'{step}.{selector}',
                            'span': self._span_dict(item.span)})
 
@@ -531,7 +589,7 @@ class _Compiler:
         return out
 
     def _step(self, item: StepDecl) -> None:
-        if item.kind not in PRODUCES:
+        if item.kind not in PRODUCES and not (self.v3 and item.kind == 'copy'):
             raise _err('MEL-C002', item.kind_span, f'unknown step kind {snippet(item.kind)!r}')
         if len(self.steps) >= MAX_STEPS:
             raise _err('MEL-R001', item.span, f'more than {MAX_STEPS} steps')
@@ -546,6 +604,10 @@ class _Compiler:
             spec_key = 'pattern_' + self._choice(self._deref(arrangement.value, 'arrangement'), 'arrangement',
                                                  'arrangement')
         fields = self._fields(item, STEP_FIELDS[spec_key])
+        self._current = item.name
+        if item.kind == 'copy':
+            self._declare(item.name, item.name_span, self._step_copy(item, fields))
+            return
         handlers = {'sketch': self._step_sketch, 'extrude': self._step_extrude, 'revolve': self._step_revolve,
                     'boolean': self._step_boolean, 'fillet': self._step_fillet, 'chamfer': self._step_chamfer,
                     'shell': self._step_shell, 'pattern': self._step_pattern, 'sweep': self._step_sweep,
@@ -574,7 +636,7 @@ class _Compiler:
             raise _err('MEL-C007', span, f'{name} must reference {label}', name)
         return step, sym.sketch
 
-    def _solid_ref(self, fields, name: str, allow_set: bool = False) -> str:
+    def _solid_ref(self, fields, name: str, allow_set: bool = False, consume: bool = True) -> str:
         value = self._value(fields, name)
         if not isinstance(value, Ref):
             raise _err('MEL-C009', _span(value), f'{name} must reference a solid step', name)
@@ -584,7 +646,24 @@ class _Compiler:
         if selector is not None or not ok:
             raise _err('MEL-C007', span, f'{name} must reference a solid' + (' or a pattern' if allow_set else ''),
                        name)
+        if self.v3 and consume:
+            self._move(value, span, name)
         return step
+
+    def _step_copy(self, item, fields) -> _Symbol:
+        """MEL 0.3 (R2): ``copy b { source = a; }`` borrows ``a`` and makes a new body ``b`` with the same
+        geometry and selectors. It is not an IR step: references to ``b`` lower to ``a``'s step, so the IR and
+        the STEP output are those of the same design with ``a`` used twice."""
+        ref = self._value(fields, 'source')
+        step = self._solid_ref(fields, 'source', allow_set=True, consume=False)
+        body = self._body(ref)
+        if body in self.moved:
+            self._linear_fault(_err('MEL-C022', ref.span, f'solid {snippet(body)!r} was already moved into '
+                                    f'{self.moved[body]!r}; copy it before it is moved', 'source'), body)
+        self._cost(WORK_UNITS['copy'], item.span)
+        src = self.symbols[step]
+        return _Symbol('step', item.name_span, step_kind=src.step_kind, produces=src.produces, sketch=src.sketch,
+                       selectors=dict(src.selectors), alias_of=step)
 
     def _selector_list(self, fields, name: str, want: tuple[str, ...], target: str) -> tuple[list, list]:
         value = self._value(fields, name)
@@ -1184,7 +1263,10 @@ def _dot3(a, b):
 
 
 def compile_construction_program(program: ProgramV2, source: bytes, *, source_id: str | None = None,
-                                 deadline_s: float = 2.0, clock=time.monotonic) -> CompiledConstruction:
+                                 deadline_s: float = 2.0, clock=time.monotonic,
+                                 linear_faults: list | None = None) -> CompiledConstruction:
+    """``linear_faults`` (MEL 0.3 migration only): a list that collects every double use and dead body
+    (MEL-C022, C023) instead of stopping at the first; the caller must refuse the program when it is not empty."""
     start = clock()
 
     def deadline(span: Span) -> None:
@@ -1194,7 +1276,9 @@ def compile_construction_program(program: ProgramV2, source: bytes, *, source_id
     if not _design_ok(program.design):
         raise _err('MEL-S010', program.design_span, 'design name must be lower case: a letter, then letters, '
                    'digits or _ (at most 64)', 'design')
-    return _Compiler(program, source, source_id, deadline).run()
+    compiler = _Compiler(program, source, source_id, deadline)
+    compiler.linear_faults = linear_faults
+    return compiler.run()
 
 
 def _design_ok(name: str) -> bool:
