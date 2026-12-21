@@ -379,6 +379,11 @@ class ProgramInterface:
         return await self._stateless_call(offline.plan_source, source,
                                           None if request is None else request.source_id)
 
+    @_guarded
+    async def check(self, source: bytes, request: api.CheckRequest | None = None, *, client=None):
+        return await self._stateless_call(offline.check_source, source,
+                                          None if request is None else request.source_id)
+
     # ----------------------------------------------------------------------------------- programs
 
     @_guarded

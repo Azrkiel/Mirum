@@ -268,6 +268,9 @@ class ProgramClient:
     def plan(self, source: bytes, source_id: str | None = None) -> api.PlanResult:
         return self._stateless('plan', source, source_id)
 
+    def check(self, source: bytes, source_id: str | None = None) -> api.CheckResult:
+        return self._stateless('check', source, source_id)
+
     # --------------------------------------------------------------------------------------- programs
 
     def program_create(self) -> api.ProgramCreated:

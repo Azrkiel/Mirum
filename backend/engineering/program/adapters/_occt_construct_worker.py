@@ -11,7 +11,9 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
@@ -49,6 +51,8 @@ def _occ():
     from OCP.BRep import BRep_Builder
     from OCP.gp import gp_Ax1, gp_Ax2, gp_Circ, gp_Dir, gp_Pnt, gp_Trsf, gp_Vec
     from OCP.ShapeFix import ShapeFix_Shape
+    from OCP.APIHeaderSection import APIHeaderSection_MakeHeader
+    from OCP.TCollection import TCollection_HAsciiString
     return locals()
 
 
@@ -209,7 +213,7 @@ def resolve(shape, refs: list[str], signatures: dict, step: str, want: str):
 
 # ---------------------------------------------------------------- steps
 
-def build(ir: dict):
+def build(ir: dict, times: list | None = None):
     global O
     O = _occ()
     steps = ir['construction']['steps']
@@ -222,7 +226,10 @@ def build(ir: dict):
             if op == 'sketch':
                 sketches[sid] = G.sketch_from_args(a)
                 continue
+            t0 = time.perf_counter_ns()
             shapes[sid] = _step(op, sid, a, shapes, sketches, signatures)
+            if times is not None:
+                times.append([f'step:{op}:{sid}', time.perf_counter_ns() - t0])
         except StepFailure:
             raise
         except Exception as exc:  # any kernel exception is a typed failure at this step
@@ -388,9 +395,28 @@ def measure(shape) -> dict:
             'solids': len(solids(shape)), 'valid': bool(O['BRepCheck_Analyzer'](shape).IsValid())}
 
 
-def write_step(shape, path: Path) -> None:
+# A fresh process writes its one product as "Open CASCADE STEP translator <version> 1"; OCCT numbers every
+# later transfer in the same process (2, 3, ...). A warm worker renames its product back to 1 so its STEP bytes
+# equal a fresh process's (MEL speed S1). In a fresh process the rename changes nothing.
+_PRODUCT_COUNTER = re.compile(r'^(Open CASCADE STEP translator .*) \d+$')
+# MIRUM_STEP_REPRODUCIBLE=1 (off by default): a fixed FILE_NAME time stamp, so two builds of one program
+# write the same bytes. Off, OCCT writes the wall-clock second, exactly as before.
+FIXED_TIME_STAMP = '1970-01-01T00:00:00'
+
+
+def write_step(shape, path: Path, *, reproducible: bool = False) -> None:
     writer = O['STEPControl_Writer']()
     writer.Transfer(shape, O['STEPControl_AsIs'])
+    model = writer.Model()
+    for k in range(1, model.NbEntities() + 1):
+        entity = model.Value(k)
+        if entity.DynamicType().Name() == 'StepBasic_Product':
+            for get, put in ((entity.Name, entity.SetName), (entity.Id, entity.SetId)):
+                found = _PRODUCT_COUNTER.match(get().ToCString())
+                if found:
+                    put(O['TCollection_HAsciiString'](found.group(1) + ' 1'))
+    if reproducible:
+        O['APIHeaderSection_MakeHeader'](model).SetTimeStamp(O['TCollection_HAsciiString'](FIXED_TIME_STAMP))
     if writer.Write(str(path)) != O['IFSelect_RetDone']:
         raise StepFailure('MEL-X002', 'export', 'STEP export failed')
 
@@ -432,33 +458,85 @@ def predicates(ir: dict, shapes: dict, measured: dict) -> list[dict]:
     return out
 
 
-def main() -> int:
+def run_request(request: dict) -> dict:
+    """One build request -> one result dict (the same dict for a one-shot and a warm worker)."""
     import os
-    request = json.loads(sys.stdin.read())
-    # OCCT's STEP writer prints progress on the C-level stdout: send it to stderr so stdout carries only
-    # the one JSON line.
+    timing: list = []
     sys.stdout.flush()
     saved = os.dup(1)
     os.dup2(2, 1)
     ir, out_dir = request['ir'], Path(request['out_dir'])
     try:
-        shapes, _ = build(ir)
+        t0 = time.perf_counter_ns()
+        step_times: list = []
+        shapes, _ = build(ir, step_times)
+        timing.append(['build', time.perf_counter_ns() - t0])
+        timing.extend(step_times)
         output = shapes[ir['output']]
+        t0 = time.perf_counter_ns()
         measured = measure(output)
+        timing.append(['measure', time.perf_counter_ns() - t0])
         step_path = out_dir / 'model.step'
-        write_step(output, step_path)
+        t0 = time.perf_counter_ns()
+        write_step(output, step_path, reproducible=request.get('reproducible_step') is True)
         data = step_path.read_bytes()
-        result = {'ok': True, 'measured': measured, 'reread': reread(step_path),
+        timing.append(['write_step', time.perf_counter_ns() - t0])
+        t0 = time.perf_counter_ns()
+        reread_result = reread(step_path)
+        timing.append(['reread', time.perf_counter_ns() - t0])
+        t0 = time.perf_counter_ns()
+        verdicts = predicates(ir, shapes, measured)
+        timing.append(['predicates', time.perf_counter_ns() - t0])
+        result = {'ok': True, 'measured': measured, 'reread': reread_result,
                   'step_sha256': hashlib.sha256(data).hexdigest(), 'step_bytes': len(data),
-                  'predicates': predicates(ir, shapes, measured)}
+                  'predicates': verdicts}
     except StepFailure as exc:
         result = {'ok': False, 'error': {'code': exc.code, 'step': exc.step, 'message': exc.message}}
     sys.stdout.flush()
     os.dup2(saved, 1)
     os.close(saved)
+    result['timing'] = timing
+    return result
+
+
+def _load_occ() -> int:
+    global O
+    t0 = time.perf_counter_ns()
+    if O is None:
+        O = _occ()
+    return time.perf_counter_ns() - t0
+
+
+def main() -> int:
+    request = json.loads(sys.stdin.read())
+    import_ns = _load_occ()
+    result = run_request(request)
+    result['timing'].insert(0, ['import_ocp', import_ns])
     print(json.dumps(result, allow_nan=False))
     return 0
 
 
+def serve() -> int:
+    """Warm worker (MEL speed S1, setting off by default): OCP is imported once, then one JSON request per
+    stdin line gets one JSON result per stdout line. The first result after start carries the import time.
+    A line that is not a request ends the loop; so does end of input."""
+    import_ns = _load_occ()
+    first = True
+    for line in sys.stdin:
+        try:
+            request = json.loads(line)
+            if not isinstance(request, dict) or 'ir' not in request:
+                return 2
+        except ValueError:
+            return 2
+        result = run_request(request)
+        if first:
+            result['timing'].insert(0, ['import_ocp', import_ns])
+            first = False
+        sys.stdout.write(json.dumps(result, allow_nan=False) + '\n')
+        sys.stdout.flush()
+    return 0
+
+
 if __name__ == '__main__':
-    sys.exit(main())
+    sys.exit(serve() if sys.argv[1:] == ['--serve'] else main())

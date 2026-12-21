@@ -1,0 +1,141 @@
+{
+  "additionalProperties": false,
+  "description": "MEL speed S1: every compile-time check passed and no kernel was called. ``checks`` names the checks in\nthe order they ran. A construction design reports its IR and fixed-requirements hashes; a capability design\nreports its semantic hash and the planned backend, exactly as ``plan`` does.",
+  "properties": {
+    "api_version": {
+      "const": "mirum_program_api_v0_1",
+      "default": "mirum_program_api_v0_1",
+      "enum": [
+        "mirum_program_api_v0_1"
+      ],
+      "title": "Api Version",
+      "type": "string"
+    },
+    "backend": {
+      "maxLength": 64,
+      "title": "Backend",
+      "type": "string"
+    },
+    "checks": {
+      "items": {
+        "pattern": "^[a-z_]{1,32}$",
+        "type": "string"
+      },
+      "maxItems": 8,
+      "title": "Checks",
+      "type": "array"
+    },
+    "compiler_version": {
+      "maxLength": 64,
+      "title": "Compiler Version",
+      "type": "string"
+    },
+    "design_kind": {
+      "enum": [
+        "capability",
+        "construction"
+      ],
+      "title": "Design Kind",
+      "type": "string"
+    },
+    "fixed_requirements_sha256": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "minLength": 64,
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Fixed Requirements Sha256"
+    },
+    "ir_sha256": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "minLength": 64,
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Ir Sha256"
+    },
+    "kernel_calls": {
+      "const": 0,
+      "default": 0,
+      "enum": [
+        0
+      ],
+      "title": "Kernel Calls",
+      "type": "integer"
+    },
+    "language_version": {
+      "maxLength": 16,
+      "title": "Language Version",
+      "type": "string"
+    },
+    "ok": {
+      "const": true,
+      "default": true,
+      "enum": [
+        true
+      ],
+      "title": "Ok",
+      "type": "boolean"
+    },
+    "semantic_sha256": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "minLength": 64,
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Semantic Sha256"
+    },
+    "source_id": {
+      "anyOf": [
+        {
+          "maxLength": 128,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Source Id"
+    },
+    "source_sha256": {
+      "maxLength": 64,
+      "minLength": 64,
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Source Sha256",
+      "type": "string"
+    }
+  },
+  "required": [
+    "source_sha256",
+    "design_kind",
+    "language_version",
+    "compiler_version",
+    "backend",
+    "checks"
+  ],
+  "title": "CheckResult",
+  "type": "object"
+}

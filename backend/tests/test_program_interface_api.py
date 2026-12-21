@@ -843,6 +843,7 @@ V1_EXPECTED = {
 }
 D5_EXPECTED = {
     ('GET', '/mel/meta'), ('POST', '/mel/validate'), ('POST', '/mel/format'), ('POST', '/mel/plan'),
+    ('POST', '/mel/check'),  # MEL speed S1
     ('POST', '/programs'), ('GET', '/programs/{pid}'), ('GET', '/programs/{pid}/history'),
     ('GET', '/programs/{pid}/journal'), ('POST', '/programs/{pid}/revisions'),
     ('GET', '/revisions/{rid}'), ('GET', '/revisions/{rid}/evidence'),
@@ -864,7 +865,7 @@ def _case_source(case) -> bytes:
 
 def test_registry_routes_equal_the_d5_list():
     registry = {(r.method, r.path) for op in api.OPERATIONS for r in op.routes}
-    assert registry == D5_EXPECTED and len(D5_EXPECTED) == 18
+    assert registry == D5_EXPECTED and len(D5_EXPECTED) == 19  # 18 + MEL speed S1 check
 
 
 class Http:
