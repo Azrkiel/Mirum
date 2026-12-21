@@ -359,7 +359,8 @@ jobs:
   mel-speed-s3:
     # MEL speed S3 evidence: the frozen 180-edit set (S2's 105 edits and 75 requirement edits, 23 of them
     # mutations), the corpus, the fresh-delivery cases and the seeded damaged verdict, with the step and verdict
-    # caches in one warm worker, in the native gate image; then R5's gate again (S3 item 6). Runs only for
+    # caches in one warm worker, in the native gate image; then R5's gate again (S3 item 6). Scores the second
+    # frozen edit set (edits-v2.json, Kevin's exception of 2026-12-21; the first set's run is kept in S3.json). Runs only for
     # mel-speed/s3 pull requests; not part of any merge gate.
     name: MEL speed S3 evidence (gate image)
     needs: [changes, native-image]
@@ -380,7 +381,7 @@ jobs:
           digest=$(docker image inspect --format '{{.Id}}' mirum-integration-verify)
           echo "image $digest"
           status=0
-          docker run --rm --network none --read-only --init             --cap-drop ALL --security-opt no-new-privileges             --memory 8g --cpus 4 --tmpfs /tmp:rw,exec,size=2g,mode=1777             -v "$PWD/out:/out" -e MIRUM_IMAGE_DIGEST="$digest"             -e MEL_SPEED_CI_JOB="mel-speed-s3 run ${{ github.run_id }} commit ${{ github.sha }}"             mirum-integration-verify             python scripts/mel_speed_s3.py all --out /out/S3-gate.json || status=$?
+          docker run --rm --network none --read-only --init             --cap-drop ALL --security-opt no-new-privileges             --memory 8g --cpus 4 --tmpfs /tmp:rw,exec,size=2g,mode=1777             -v "$PWD/out:/out" -e MIRUM_IMAGE_DIGEST="$digest"             -e MEL_SPEED_CI_JOB="mel-speed-s3 run ${{ github.run_id }} commit ${{ github.sha }}"             mirum-integration-verify             python scripts/mel_speed_s3.py all --edit-set v2 --out /out/S3-gate.json || status=$?
           docker run --rm --network none --read-only --init             --cap-drop ALL --security-opt no-new-privileges             --memory 8g --cpus 4 --tmpfs /tmp:rw,exec,size=2g,mode=1777             -v "$PWD/out:/out" -e MIRUM_IMAGE_DIGEST="$digest"             mirum-integration-verify             python scripts/mel_r5.py all --out /out/R5-gate.json || status=$?
           # The whole JSON also goes into the log (gzip, base64, one line), for readers who cannot download artifacts.
           echo "MEL-SPEED-S3-JSON-GZ-B64 $(gzip -9c out/S3-gate.json | base64 -w0)"
