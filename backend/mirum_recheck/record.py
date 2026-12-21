@@ -11,7 +11,8 @@ import math
 
 RULE_TEXT = {'gt0': '> 0', 'in(0,360]': 'in (0, 360]', 'int[2,256]': 'a whole number from 2 to 256',
              'range': '0 <= low < high',
-             'nonzero': 'not zero', 'nonnegative': 'not negative', 'finite': 'finite in binary64'}  # MEL 0.3
+             'nonzero': 'not zero', 'nonnegative': 'not negative', 'finite': 'finite in binary64',  # MEL 0.3
+             'linear': 'moved exactly once or the output'}
 
 
 def _plain(v):
