@@ -86,7 +86,8 @@ PRODUCES = {'sketch': None, 'extrude': 'solid', 'revolve': 'solid', 'boolean': '
             'chamfer': 'solid', 'shell': 'solid', 'pattern': 'solid_set', 'sweep': 'solid', 'loft': 'solid'}
 REQUIRE_FIELDS = ('mass_max', 'density', 'envelope', 'clearance', 'min_wall', 'safety_factor', 'temperature')
 # Work units (LANGUAGE-0.2.md section 8).
-WORK_UNITS = {'let': 1, 'name': 1, 'require_field': 10, 'boolean': 1000, 'copy': 100}
+WORK_UNITS = {'let': 1, 'name': 1, 'require_field': 10, 'boolean': 1000}
+WORK_UNITS['copy'] = 100  # MEL 0.3 (R2): the copy step
 # MEL 0.3 (R2): fields that move (consume) a solid; every other read of a solid borrows it.
 CONSUMING_FIELDS = {'boolean': ('target', 'tool'), 'fillet': ('target',), 'chamfer': ('target',),
                     'shell': ('target',), 'pattern': ('target',)}
