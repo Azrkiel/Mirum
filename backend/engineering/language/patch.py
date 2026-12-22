@@ -22,7 +22,7 @@ import re
 
 from .diagnostics import Diagnostic, MelError, Span
 
-__all__ = ['PATCH_VERSION', 'EDIT_CODES', 'PatchError', 'parse_patch', 'apply_patch', 'derive_patch', 'reach']
+__all__ = ['PATCH_VERSION', 'EDIT_CODES', 'PatchError', 'parse_patch', 'apply_patch', 'apply_patch_strict', 'derive_patch', 'reach']
 
 PATCH_VERSION = 'mel_patch_v0_1'
 EDIT_CODES = {
@@ -140,7 +140,11 @@ class _Source:
                 self.named.setdefault(it.name, it)
         self.protected: set[str] = set()  # names whose item a patch may not touch
         self.protected_items = []
-        if self.v01:
+        if self.v01:  # a capability design: the fields only a person changes (requirements: see apply_patch_strict)
+            for it in self.items:
+                if getattr(it, 'name', None) in PROTECTED_FIELDS:
+                    self.protected_items.append(it)
+                    self.protected.add(it.name)
             return
         lets = {it.name: it for it in self.items if isinstance(it, LetDecl)}
         frontier = []
@@ -192,7 +196,7 @@ def _target_span(src: _Source, path: str, i: int) -> Span:
     if item is None:
         raise PatchError('MEL-E003', f'no item named {head!r}', i)
     if field is None:
-        if isinstance(item, (LetDecl, Field)):
+        if isinstance(item, (LetDecl, Field)) or (src.v01 and hasattr(item, 'value')):  # 0.1: an Assignment
             node = item.value
         else:
             raise PatchError('MEL-E003', f'{head!r} has fields; name one ({head}.<field>)', i)
@@ -212,6 +216,8 @@ def _target_span(src: _Source, path: str, i: int) -> Span:
 def _apply_one(source: bytes, op: dict, i: int) -> bytes:
     src = _Source(source)
     kind = op['op']
+    if src.v01 and kind != 'set':
+        raise PatchError('MEL-E003', 'a 0.1 capability design takes set only', i)
     if kind == 'set':
         span = _target_span(src, op['path'], i)
         new = source[:span.start.offset] + op['value'].encode('utf-8') + source[span.end.offset + 1:]
@@ -294,33 +300,56 @@ def _refuse_new_protected(before: _Source, after: _Source, i: int) -> None:
         raise PatchError('MEL-E004', 'an insert may not add a let that a requirement reads', i)
 
 
+def apply_patch_strict(source: bytes | str, record) -> tuple[bytes, list]:
+    """(formatted patched bytes, [reach per op]); raises PatchError, or MelError with ``patch_op`` set to the
+    index of the op that introduced the failure."""
+    from .formatter import format_source
+    raw = source.encode('utf-8') if isinstance(source, str) else bytes(source)
+    patch = parse_patch(record)
+    if patch['base_source_sha256'] != sha256(raw):
+        raise PatchError('MEL-E002', 'base_source_sha256 is not the hash of this source')
+    current = raw
+    reaches = []
+    for i, op in enumerate(patch['ops']):
+        reaches.append(reach(current, op))
+        try:
+            current = _apply_one(current, op, i)
+            _Source(current)  # the source must still parse after each op
+        except MelError as exc:
+            exc.patch_op = i
+            raise
+    try:
+        out = format_source(current).encode('utf-8')
+        if format_source(out).encode('utf-8') != out:
+            raise PatchError('MEL-E005', 'formatting the patched source twice gives two results')
+    except MelError as exc:
+        exc.patch_op = len(patch['ops']) - 1
+        raise
+    if _Source(raw).v01:  # a 0.1 capability design names its requirements as plain fields: compare their hash
+        before = _fixed_requirements(raw)
+        if before is not None and _fixed_requirements(out) not in (None, before):
+            raise PatchError('MEL-E004', 'the patch changes the fixed requirements of this capability design')
+    return out, reaches
+
+
+def _fixed_requirements(source: bytes) -> str | None:
+    from .semantic import compile_source
+    try:
+        return compile_source(source).brief_content.fixed_requirements_sha256
+    except Exception:  # noqa: BLE001 - a source that does not compile has no requirements to protect
+        return None
+
+
 def apply_patch(source: bytes | str, record) -> dict:
     """{'ok': True, 'source': formatted bytes, 'source_sha256', 'ops': [reach per op]} or
     {'ok': False, 'error': PatchError.as_dict() | {'code', 'message', 'hint', 'op', 'span'} for a MEL error}."""
-    from .formatter import format_source
-    raw = source.encode('utf-8') if isinstance(source, str) else bytes(source)
     try:
-        patch = parse_patch(record)
-        if patch['base_source_sha256'] != sha256(raw):
-            raise PatchError('MEL-E002', 'base_source_sha256 is not the hash of this source')
-        current = raw
-        reaches = []
-        for i, op in enumerate(patch['ops']):
-            reaches.append(reach(current, op))
-            try:
-                current = _apply_one(current, op, i)
-                _Source(current)  # the source must still parse after each op
-            except MelError as exc:
-                return {'ok': False, 'error': _mel_error(exc, i)}
-        try:
-            out = format_source(current).encode('utf-8')
-            if format_source(out).encode('utf-8') != out:
-                raise PatchError('MEL-E005', 'formatting the patched source twice gives two results')
-        except MelError as exc:
-            return {'ok': False, 'error': _mel_error(exc, len(patch['ops']) - 1)}
-        return {'ok': True, 'source': out, 'source_sha256': sha256(out), 'ops': reaches}
+        out, reaches = apply_patch_strict(source, record)
     except PatchError as exc:
         return {'ok': False, 'error': exc.as_dict()}
+    except MelError as exc:
+        return {'ok': False, 'error': _mel_error(exc, exc.patch_op)}
+    return {'ok': True, 'source': out, 'source_sha256': sha256(out), 'ops': reaches}
 
 
 def _mel_error(exc: MelError, op: int) -> dict:
@@ -347,6 +376,9 @@ def reach(source: bytes, op: dict) -> dict:
         head, field = m.group(1), m.group(2)
         if field is not None:
             return {'op': kind, 'fields': [f'{head}.{field}']}
+        from .syntax import LetDecl
+        if head in src.named and not isinstance(src.named[head], LetDecl):  # a top-level field: itself
+            return {'op': kind, 'fields': sorted({head} | _readers(src, head))}
         return {'op': kind, 'fields': sorted(_readers(src, head))}
     name = op.get('name') or op.get('from') or op.get('after')
     if kind == 'insert':

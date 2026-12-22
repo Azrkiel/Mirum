@@ -50,13 +50,18 @@ items are MEL text, parsed by the version's own parser; nothing is evaluated by 
 
 ## Refusals (new codes)
 
+The codes are `MEL-E001` to `MEL-E005` (E for edit), not `MEL-P012` to `P016` as first written: the parser's own
+syntax table is pinned exactly by `test_language_parser`, and patch refusals are not syntax errors of a source.
+They sit in `patch.py`'s own table and in the interface error table (kinds: E001 and E003 `invalid_request`, E002
+`conflict`, E004 `refused`, E005 `integrity`), so the frozen `mirum_interface_error_v0_1` schema does not move.
+
 | Code | When |
 |---|---|
-| MEL-P012 | Malformed patch record (unknown op, missing field, bad path syntax, not JSON) |
-| MEL-P013 | The base source hash is not the head's |
-| MEL-P014 | The target does not exist (unknown step, field, list index, name) |
-| MEL-P015 | The patch touches protected text: the `require` block, any name the requirements read, the language header, `backend`, `exports`, lock fields, an import line (`use part`, `use assembly`: content hashes change only through the content store) |
-| MEL-P016 | The patched source does not re-format to itself (a patch layer defect; reported, never staged) |
+| MEL-E001 | Malformed patch record (unknown op, missing field, bad path syntax, not JSON) |
+| MEL-E002 | The base source hash is not the head's |
+| MEL-E003 | The target does not exist (unknown step, field, list index, name) |
+| MEL-E004 | The patch touches protected text: the `require` block, any name the requirements read, the language header, `backend`, `exports`, lock fields, an import line (`use part`, `use assembly`: content hashes change only through the content store); in a 0.1 capability design, any change to its fixed requirements hash (its requirements are plain fields) |
+| MEL-E005 | The patched source does not re-format to itself (a patch layer defect; reported, never staged) |
 
 A patch that applies cleanly but leaves a source that fails to compile is reported with that source's own
 diagnostics, mapped back to the op that introduced the failing span, and is not staged.
@@ -74,15 +79,18 @@ they are frozen; the new fields are added only in a new `repair` object that fro
 
 ## Transports
 
-One new operation, `patch`, added once in `interface.py`, so CLI, HTTP, Python and MCP all get it: it takes a
-program id and a `mel_patch_v0_1` record, applies it to the head and stages the result exactly as `propose` would
-(MCP keeps the requirements guard). A `plan`-like dry run (`patch_preview`) returns the patched source, its
-diagnostics and the patch's reach (the steps and fields each op changes, and for a changed `let` every field it
-reaches, as the roadmap's "review shows reach" asks) without staging.
+As built (this replaces the first draft, which had one `patch` operation and `propose` returning `derived_patch`):
 
-Whole-file proposals: `propose` additionally returns `derived_patch`, the `mel_patch_v0_1` that turns the head
-into the proposed source when one exists within the four ops (otherwise `null`), so review shows a patch either
-way.
+- `patch` (Python, CLI, HTTP; mutating): a program id and a `mel_patch_v0_1` record in a small JSON body; the server
+  applies it to the head and stages the result exactly as `stage` would, with the same optional requirements guard.
+- `propose_patch` (MCP only, same route): the MCP server reads the head and adds the requirements guard, exactly as
+  for `propose`; no head, no guard or a changed guard is `requirements_changed`. Splitting it out mirrors
+  `stage`/`propose`, so MCP can never stage a patch without the guard.
+- `patch_preview` (all four; read-only): the patched source, each op's reach, and the result of `check` on it, or
+  its first failure with the repair facts and the op that introduced the failing item.
+- `patch_derive` (all four; read-only): a whole MEL source in, the `mel_patch_v0_1` that turns the head into it out
+  (or `null`), so review can show a whole-file proposal as a patch. A separate operation instead of a new field on
+  `propose`'s response keeps `StageResponse` and its schema as they are.
 
 ## Gate (counts proposed)
 
@@ -99,26 +107,28 @@ Items:
 1. **Round trip.** For every corpus patch that applies: the patched source parses and formats to itself; deriving
    a patch from (head, patched) and applying it gives the same bytes; applying to a source that differs only in
    comments keeps every comment.
-2. **Protected text.** Every patch in the protected set is refused with MEL-P015; none is staged. A whole-file
+2. **Protected text.** Every patch in the protected set is refused with MEL-E004; none is staged. A whole-file
    proposal that changes the same text is still refused by today's requirements guard.
 3. **Replay.** Every recorded proposal replays to the same response bytes (revision fields excepted by name).
-4. **Repair diagnostics.** Every negative fixture of M1 to U3 carries `path` and `rule`; every C012 and C013 carries
-   `allowed`; every suggested `fix` applied to its fixture removes that diagnostic or replaces it with another (no
-   fix makes the source fail to parse).
-5. **Transports.** `patch` and `patch_preview` give the same result in all four transports; MCP refuses a patch
-   without the requirements guard as `propose` does.
+4. **Repair diagnostics.** Every negative fixture of M1 to U3 carries `rule`, and `path` wherever its span is inside a
+   design item (a diagnostic on the header or the whole file has none); every C012 and C013 carries `allowed`; every
+   complete suggested `fix` (one with every field set) applied to its fixture removes that diagnostic or replaces it
+   with another, and no fix makes the source fail to parse. (Revised before the first scored run: the sweep showed
+   spans outside any item, and set templates need a value only the caller has.)
+5. **Transports.** `patch` (MCP: `propose_patch`), `patch_preview` and `patch_derive` give the same result in all
+   four transports; MCP refuses a patch without the requirements guard as `propose` does.
 6. **Nothing frozen moves.** MEL 0.1 to 0.5 outputs, verdict digests and frozen corpora byte-identical; R5's gate
    still passes.
 
 ## Work items
 
-1. `engineering/language/patch.py`: the record, parse and validate (P012), resolve targets on the syntax tree
-   (P014), the protected-text rule (P015), apply by span, format, re-format check (P016), derive a patch from two
+1. `engineering/language/patch.py`: the record, parse and validate (E001), resolve targets on the syntax tree
+   (E003), the protected-text rule (E004), apply by span, format, re-format check (E005), derive a patch from two
    sources.
-2. Repair fields: a `repair` object built beside each diagnostic, exposed by the new operations and by `check`
-   behind a request flag that defaults off.
-3. `interface.py` operations `patch` and `patch_preview`; facade, CLI, client, MCP wiring; `propose` returns
-   `derived_patch`.
+2. Repair fields (`engineering/language/repair.py`): a `repair` object built beside a diagnostic, returned by
+   `patch_preview` for a patched source that fails. `check` is unchanged (a flag on it would move its request schema).
+3. `interface.py` operations `patch`, `propose_patch`, `patch_preview` and `patch_derive`; facade, CLI, client,
+   MCP wiring (`engineering/program/patching.py` holds the offline part).
 4. Corpus generator and freeze (`scripts/mel_m4_models.py`), gate (`scripts/mel_m4.py`), CI job `mel-m4` (quick,
    Linux) and the R5 gate on `mel-m4/` branches.
 5. Evidence `evidence/mel-0.4/M4.md` (or a new `evidence/mel-roadmap/`), STATUS row, PR, merge when every item and

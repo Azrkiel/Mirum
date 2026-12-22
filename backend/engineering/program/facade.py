@@ -456,6 +456,62 @@ class ProgramInterface:
         return await self._stage_common(source, request.program_id, request.source_id,
                                         request.expected_parent, require_requirements_sha256, True, client)
 
+    # ------------------------------------------------------------------- structured patches (MEL M4)
+
+    def _head_source(self, program_id, client):
+        """(head view, head source bytes); a program with no head has nothing to patch (MEL-E002)."""
+        from . import patching
+        head = self.service.current(program_id, client=client)  # unknown or foreign -> KeyError -> not_found
+        if head is None:
+            raise patching.no_head()
+        payload = self._refusal(self.service.source(head.revision.revision_id, client=client))
+        if payload is None:
+            raise _fail(api.not_found())
+        return head, payload.source.encode('utf-8')
+
+    async def _patch_common(self, request, guard, require_guard, client):
+        from . import patching
+        _, head_source = self._head_source(request.program_id, client)
+        source = await asyncio.to_thread(patching.patched_source, head_source, request.patch, request.source_id)
+        if len(source) > api.MAX_MEL_BODY_BYTES:
+            raise _fail(api.too_large('body_too_large'))
+        return await self._stage_common(source, request.program_id, request.source_id, request.expected_parent,
+                                        guard, require_guard, client)
+
+    @_guarded
+    async def patch(self, request: api.PatchRequest, *, client):
+        """Apply a mel_patch_v0_1 record to the head and stage the result exactly as ``stage`` would."""
+        return await self._patch_common(request, request.require_requirements_sha256, False, client)
+
+    @_guarded
+    async def propose_patch(self, request: api.ProposePatchRequest, *, client,
+                            require_requirements_sha256: str | None = None):
+        """MCP patch: stage the patched head with the requirements guard, exactly as ``propose`` does."""
+        return await self._patch_common(request, require_requirements_sha256, True, client)
+
+    @_guarded
+    async def patch_preview(self, request: api.PatchPreviewRequest, *, client):
+        from . import patching
+        head, head_source = self._head_source(request.program_id, client)
+        if self._stateless.locked():
+            raise _fail(api.busy('slot_busy'))
+        async with self._stateless:
+            return await asyncio.to_thread(patching.preview, request.program_id, head.revision.revision_id,
+                                           head_source, request.patch, request.source_id)
+
+    @_guarded
+    async def patch_derive(self, source: bytes, request: api.PatchDeriveRequest, *, client):
+        from . import patching
+        source = self._source_bytes(source)
+        if len(source) > api.MAX_MEL_BODY_BYTES:
+            raise _fail(api.too_large('body_too_large'))
+        head, head_source = self._head_source(request.program_id, client)
+        if self._stateless.locked():
+            raise _fail(api.busy('slot_busy'))
+        async with self._stateless:
+            return await asyncio.to_thread(patching.derive, request.program_id, head.revision.revision_id,
+                                           head_source, source)
+
     @_guarded
     async def rebuild(self, request: api.RebuildRequest, *, client):
         payload = self._refusal(self.service.source(request.revision_id, client=client))

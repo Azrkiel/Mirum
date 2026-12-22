@@ -4,7 +4,7 @@ Stdlib only, no MCP SDK. An HTTP client of the engineering API (D3): every tool 
 engineering.program.client.ProgramClient. The server holds no store, no service and no key.
 
 Tools are exactly the registry operations whose transports include mcp (D12): validate, format, plan,
-propose, status, inspect, history, diff, run, cancel. create, review, restore, rebuild and export are not
+propose, propose_patch, patch_preview, patch_derive, status, inspect, history, diff, run, cancel. create, review, restore, rebuild and export are not
 exposed. inputSchema comes from interface.mcp_input_schema (the same request models the CLI uses). No
 argument is a path, URL or directory: MEL source is a string argument, sent as raw bytes.
 
@@ -168,7 +168,7 @@ class McpServer:
     def _dispatch(self, name: str, arguments: dict):
         spec = api.OPERATIONS_BY_NAME[name]
         source = None
-        if name in _MEL_TOOLS or name == 'propose':
+        if name in _MEL_TOOLS or name in ('propose', 'patch_derive'):
             source = self._source(arguments.pop('source', None))
         try:
             request = api.parse_model(spec.input_model, arguments)
@@ -185,6 +185,12 @@ class McpServer:
             result = client.check(source, request.source_id)
         elif name == 'propose':
             result = self._propose(request, source)
+        elif name == 'propose_patch':
+            result = self._propose_patch(request)
+        elif name == 'patch_preview':
+            result = client.patch_preview(request.program_id, request.patch, request.source_id)
+        elif name == 'patch_derive':
+            result = client.patch_derive(request.program_id, source, request.source_id)
         elif name == 'status':
             result = client.status(request.revision_id)
         elif name == 'inspect':
@@ -211,17 +217,28 @@ class McpServer:
             raise api.InterfaceFailure(api.too_large('body_too_large'))
         return data
 
-    def _propose(self, request, source: bytes):
-        """Stage with the requirements guard read from the program head (D12). No head -> no stage call."""
-        history = self._client.history(request.program_id)
+    def _head_guard(self, program_id) -> str:
+        """The head's fixed requirements hash (D12). No head -> requirements_changed, and no stage call."""
+        history = self._client.history(program_id)
         head_id = history.head_revision_id
         if head_id is None:
             raise api.InterfaceFailure(api.error('requirements_changed', field=None))
         head = next((r for r in history.revisions if r.revision_id == head_id), None)
         if head is None:
             head = self._client.status(head_id).revision
+        return head.fixed_requirements_sha256
+
+    def _propose(self, request, source: bytes):
+        """Stage with the requirements guard read from the program head (D12). No head -> no stage call."""
+        guard = self._head_guard(request.program_id)
         return self._client.propose(request.program_id, source, request.source_id, request.expected_parent,
-                                    require_requirements_sha256=head.fixed_requirements_sha256)
+                                    require_requirements_sha256=guard)
+
+    def _propose_patch(self, request):
+        """MEL M4: a structured patch staged with the same requirements guard as propose."""
+        guard = self._head_guard(request.program_id)
+        return self._client.propose_patch(request.program_id, request.patch, request.source_id,
+                                          request.expected_parent, require_requirements_sha256=guard)
 
 
 # ---------------------------------------------------------------------------------------- stdio loop

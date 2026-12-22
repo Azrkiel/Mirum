@@ -444,6 +444,31 @@ def attach_program_routes(app, limiter):
                 require_requirements_sha256=_header(request, api.HEADER_REQUIRE_REQUIREMENTS)), client=client)
         return await serve(request, call, status=201)
 
+    def _program_json(data, pid):
+        if 'program_id' in data:
+            raise InterfaceFailure(api.invalid_request('invalid_field', field='program_id'))
+        return dict(data, program_id=pid)
+
+    async def program_patch(request: Request, pid: str):
+        async def call(face, client):
+            data = await _json_body(request)
+            return await face.patch(api.parse_model(api.PatchRequest, _program_json(data, pid)), client=client)
+        return await serve(request, call, status=201)
+
+    async def program_patch_preview(request: Request, pid: str):
+        async def call(face, client):
+            data = await _json_body(request)
+            return await face.patch_preview(api.parse_model(api.PatchPreviewRequest, _program_json(data, pid)),
+                                            client=client)
+        return await serve(request, call)
+
+    async def program_patch_derive(request: Request, pid: str):
+        async def call(face, client):
+            source = await _mel_body(request)
+            return await face.patch_derive(source, api.PatchDeriveRequest(
+                program_id=pid, source_id=_header(request, api.HEADER_SOURCE_ID)), client=client)
+        return await serve(request, call)
+
     # ----------------------------------------------------------------------------------------- revisions
 
     async def revision_status(request: Request, rid: str):
@@ -564,6 +589,9 @@ def attach_program_routes(app, limiter):
         ('POST', '/programs'): program_create, ('GET', '/programs/{pid}'): program_read,
         ('GET', '/programs/{pid}/history'): program_history, ('GET', '/programs/{pid}/journal'): program_journal,
         ('POST', '/programs/{pid}/revisions'): revision_stage,
+        ('POST', '/programs/{pid}/patch'): program_patch,
+        ('POST', '/programs/{pid}/patch/preview'): program_patch_preview,
+        ('POST', '/programs/{pid}/patch/derive'): program_patch_derive,
         ('GET', '/revisions/{rid}'): revision_status, ('GET', '/revisions/{rid}/evidence'): revision_evidence,
         ('POST', '/revisions/{rid}/review'): revision_review, ('POST', '/revisions/{rid}/run'): revision_run,
         ('POST', '/revisions/{rid}/cancel'): revision_cancel,
@@ -580,7 +608,8 @@ def attach_program_routes(app, limiter):
         ('POST', '/mel/format'): '30/minute', ('POST', '/mel/plan'): '30/minute', ('POST', '/mel/check'): '30/minute',
         ('POST', '/programs'): '10/minute', ('GET', '/programs/{pid}'): '120/minute',
         ('GET', '/programs/{pid}/history'): '120/minute', ('GET', '/programs/{pid}/journal'): '120/minute',
-        ('POST', '/programs/{pid}/revisions'): '10/minute',
+        ('POST', '/programs/{pid}/revisions'): '10/minute', ('POST', '/programs/{pid}/patch'): '10/minute',
+        ('POST', '/programs/{pid}/patch/preview'): '30/minute', ('POST', '/programs/{pid}/patch/derive'): '30/minute',
         ('GET', '/revisions/{rid}'): '120/minute', ('GET', '/revisions/{rid}/evidence'): '120/minute',
         ('POST', '/revisions/{rid}/review'): '30/minute', ('POST', '/revisions/{rid}/run'): '10/minute',
         ('POST', '/revisions/{rid}/cancel'): '30/minute',
