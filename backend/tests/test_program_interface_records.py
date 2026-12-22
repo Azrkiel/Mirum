@@ -35,11 +35,11 @@ D5_ROUTES = {
     ('GET', '/revisions/{rid}/artifacts/{fmt}'),
     # MEL roadmap M4: structured patches
     ('POST', '/programs/{pid}/patch'), ('POST', '/programs/{pid}/patch/preview'),
-    ('POST', '/programs/{pid}/patch/derive'),
+    ('POST', '/programs/{pid}/patch/derive'), ('POST', '/programs/{pid}/view-edit'),  # + MEL roadmap M5
 }
 OPS = ['validate', 'format', 'plan', 'check', 'program_create', 'stage', 'propose', 'review', 'run', 'status', 'cancel',
        'inspect', 'history', 'diff', 'restore', 'rebuild', 'export',
-       'patch', 'propose_patch', 'patch_preview', 'patch_derive']
+       'patch', 'propose_patch', 'patch_preview', 'patch_derive', 'view_edit']
 
 
 def _cases():
@@ -85,7 +85,7 @@ def test_d5_route_set_is_exact():
 def test_mcp_set_exact_and_human_only():
     assert set(I.MCP_TOOL_NAMES) == {'validate', 'format', 'plan', 'check', 'propose', 'status', 'inspect',
                                      'history', 'diff', 'run', 'cancel',
-                                     'propose_patch', 'patch_preview', 'patch_derive'}
+                                     'propose_patch', 'patch_preview', 'patch_derive', 'view_edit'}
     for gone in ('program_create', 'review', 'restore', 'rebuild', 'export', 'stage', 'patch'):
         assert 'mcp' not in I.get_operation(gone).transports
     assert [op.name for op in I.OPERATIONS if op.human_only] == ['review']
@@ -93,7 +93,7 @@ def test_mcp_set_exact_and_human_only():
     assert I.get_operation('propose_patch').transports == ('mcp',)
     assert all(not I.get_operation(n).mutating for n in
                ('validate', 'format', 'plan', 'check', 'status', 'inspect', 'history', 'diff', 'export',
-                'patch_preview', 'patch_derive'))
+                'patch_preview', 'patch_derive', 'view_edit'))
     assert all(I.get_operation(n).mutating for n in
                ('program_create', 'stage', 'propose', 'review', 'run', 'cancel', 'restore', 'rebuild', 'patch',
                 'propose_patch'))
