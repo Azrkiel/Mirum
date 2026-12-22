@@ -138,6 +138,8 @@ class ImportedPart:
     content_sha256: str
     interface_sha256: str
     exports: dict  # export -> {'kind': 'selector', 'step_kind', 'selector', 'type', 'count'} | {'kind': 'point', ...}
+    unit: str = 'part'  # MEL 0.5 (U3): or 'assembly'
+    leaves: int = 1  # MEL 0.5 (U3): leaf placements (1 for a part)
 
 
 # ---------------------------------------------------------------- helpers
@@ -755,6 +757,9 @@ class _Compiler:
     # ------------------------------------------------------------ MEL 0.4 (U2): parts and imports
     def _import(self, item: ImportDecl) -> None:
         self._cost(WORK_UNITS['import'], item.span)
+        if item.unit == 'assembly':  # MEL 0.5 (U3): only an assembly places assemblies
+            raise _err('MEL-C035', item.span, f'a {self.program.unit_kind} cannot import an assembly; place it in an '
+                       'assembly')
         if item.target_kind != 'hash' or not _HASH.fullmatch(item.target):
             what = {'string': 'a path or URL', 'name': 'a bare name'}.get(item.target_kind,
                                                                           'a malformed content hash')
@@ -1981,6 +1986,9 @@ def compile_construction_program(program: ProgramV2, source: bytes, *, source_id
     if not _design_ok(program.design):
         raise _err('MEL-S010', program.design_span, 'design name must be lower case: a letter, then letters, '
                    'digits or _ (at most 64)', 'design')
+    if program.unit_kind == 'assembly':  # MEL 0.5 (U3): LANGUAGE-0.5.md sections 3 to 9
+        from .assembly import compile_assembly
+        return compile_assembly(program, source, source_id=source_id, deadline=deadline, imports=imports)
     compiler = _Compiler(program, source, source_id, deadline)
     compiler.linear_faults = linear_faults
     compiler.import_fn = imports

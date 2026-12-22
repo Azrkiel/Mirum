@@ -196,9 +196,41 @@ class ImportDecl:
     name_span: Span = field(compare=False, repr=False)
     target_span: Span = field(compare=False, repr=False)
     notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
+    unit: str = 'part'  # MEL 0.5 (U3): 'part' or 'assembly' (``use assembly``)
 
 
-ItemV2 = Union[Field, LetDecl, NameDecl, StepDecl, RequireDecl, UseDecl, ImportDecl]
+@dataclass(frozen=True)
+class PlaceDecl:
+    """MEL 0.5 (U3): ``place name = child;``, ``place name = child { fields }`` or ``array name = child { fields }``
+    in an assembly body (LANGUAGE-0.5.md sections 4 and 5)."""
+    kind: str  # 'place' | 'array'
+    name: str
+    child: str
+    fields: tuple[Field, ...]
+    span: Span = field(compare=False, repr=False)
+    name_span: Span = field(compare=False, repr=False)
+    child_span: Span = field(compare=False, repr=False)
+    notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
+    close_notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
+
+    def get(self, name: str) -> Field | None:
+        return next((f for f in self.fields if f.name == name), None)
+
+
+@dataclass(frozen=True)
+class CheckDecl:
+    """MEL 0.5 (U3): ``check clearance(a) >= d;``, ``check clearance(a, b) >= d;`` or ``check no_interference;``
+    in an assembly body (LANGUAGE-0.5.md section 7)."""
+    check: str  # 'clearance' | 'no_interference'
+    subjects: tuple  # Refs
+    op: str | None
+    limit: object  # ValueV2 or None
+    span: Span = field(compare=False, repr=False)
+    check_span: Span = field(compare=False, repr=False)
+    notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
+
+
+ItemV2 = Union[Field, LetDecl, NameDecl, StepDecl, RequireDecl, UseDecl, ImportDecl, PlaceDecl, CheckDecl]
 
 
 @dataclass(frozen=True)
@@ -282,5 +314,5 @@ class ProgramV2:
     close_notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
     end_comments: tuple[str, ...] = field(default=(), compare=False, repr=False)
     components: tuple[ComponentDecl, ...] = ()  # MEL 0.4: in source order, before the design
-    unit_kind: str = 'design'  # MEL 0.4 (U2): 'design' or 'part'
+    unit_kind: str = 'design'  # MEL 0.4 (U2): 'design' or 'part'; MEL 0.5 (U3): or 'assembly'
     header: tuple = ()  # MEL 0.4 (U2): a part's ExportDecl and Measured clauses, in source order

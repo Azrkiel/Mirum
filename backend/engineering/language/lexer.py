@@ -514,3 +514,24 @@ class _ScannerV0_4(_ScannerV0_3):
             self._add('hash', text[i:j], i, j - 1)
             return j
         return super()._identifier(i)
+
+
+# ---------------------------------------------------------------- MEL 0.5 (LANGUAGE-0.5.md)
+
+KEYWORDS_V0_5 = KEYWORDS_V0_4 | {'assembly', 'place', 'array', 'check'}  # U3: assembly units (sections 3 to 7)
+
+
+def tokenize_v0_5(source: bytes | str) -> tuple[list[Token], list[Comment]]:
+    """MEL 0.5 tokens: 0.4 plus the keywords assembly, place, array and check."""
+    holder: list = []
+
+    def factory(src):
+        scanner = _ScannerV0_5(src)
+        holder.append(scanner)
+        return scanner
+    tokens = _tokenize(source, factory)
+    return tokens, holder[0].comments
+
+
+class _ScannerV0_5(_ScannerV0_4):
+    WORDS = KEYWORDS_V0_5
