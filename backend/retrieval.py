@@ -135,6 +135,7 @@ def build_index() -> None:
                         and r.get("event_type") != "assembly"
                         and r.get("generated_code")
                         and r.get("part_id")
+                        and r.get("reusable") is not False  # made from an uploaded file
                     ):
                         code_str = r["generated_code"]
                         records.append({

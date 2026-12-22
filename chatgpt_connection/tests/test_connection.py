@@ -540,3 +540,49 @@ def test_disconnect_clears_only_bound_registration(stack, status):
     assert len(store.registrations()) == 2 and cleared.client_id == CLIENT
     assert store.load(second_key) == other
     assert describe(api, second).json() == {"part": PART}
+
+
+PIXEL = base64.b64encode(b"\x89PNG fixture").decode()
+
+
+def completion_app():
+    """The private API in front of a real provider whose upstream is a recorder."""
+    from types import SimpleNamespace
+    from chatgpt_connection.server import private_api
+    sent = []
+
+    def respond(request):
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, text=sse("response.output_text.delta", delta="ok") + sse(
+            "response.completed", response={"status": "completed"}), headers={"Content-Type": "text/event-stream"})
+
+    provider = OpenAIProvider(httpx.Client(transport=httpx.MockTransport(respond)))
+    connection = SimpleNamespace(complete=lambda _handle, model, **fields: provider.complete("token", model, **fields))
+    return TestClient(private_api(connection, GATE["X-Mirum-Access-Token"])), sent
+
+
+def test_pictures_become_inline_images_and_text_requests_stay_plain():
+    api, sent = completion_app()
+    body = {"model": "visible", "prompt": "look", "instructions": "read"}
+    assert api.post("/complete", json=body, headers=GATE).json() == {"text": "ok"}
+    assert sent[0]["input"] == [{"role": "user", "content": "look"}]
+    images = [{"mime_type": "image/png", "data": PIXEL}, {"mime_type": "image/jpeg", "data": PIXEL}]
+    assert api.post("/complete", json={**body, "images": images}, headers=GATE).json() == {"text": "ok"}
+    assert sent[1]["input"] == [{"role": "user", "content": [
+        {"type": "input_text", "text": "look"},
+        {"type": "input_image", "image_url": f"data:image/png;base64,{PIXEL}", "detail": "high"},
+        {"type": "input_image", "image_url": f"data:image/jpeg;base64,{PIXEL}", "detail": "high"},
+    ]}]
+
+
+@pytest.mark.parametrize("image", [
+    {"mime_type": "image/svg+xml", "data": PIXEL}, {"mime_type": "image/png", "data": "https://example.com/a.png"},
+    {"mime_type": "image/png", "data": ""}, {"mime_type": "image/png"},
+])
+def test_only_inline_pictures_are_accepted(image):
+    api, sent = completion_app()
+    body = {"model": "visible", "prompt": "look", "instructions": "read", "images": [image]}
+    assert api.post("/complete", json=body, headers=GATE).status_code == 422
+    assert api.post("/complete", json={**body, "images": [{"mime_type": "image/png", "data": PIXEL}] * 13},
+                    headers=GATE).status_code == 422
+    assert not sent

@@ -78,6 +78,7 @@ def log_attempt(
     interpenetration_pairs: Optional[list] = None,
     description: Optional[str] = None,
     check_report: Optional[dict] = None,
+    reusable: bool = True,
 ) -> None:
     """Append a single critic-loop attempt record to the JSONL log.
 
@@ -85,6 +86,8 @@ def log_attempt(
     keys few-shot similarity on it, so records without it degrade to
     part_id-slug matching after a restart. ``check_report`` is the flat
     CheckReport.to_telemetry() summary of the attempt's verification checks.
+    ``reusable=False`` marks a part made from a user's uploaded file: retrieval
+    never offers it as an example in another request.
 
     Best-effort: all failures are caught and forwarded to the debug log
     so broken telemetry can never break the pipeline.
@@ -100,6 +103,8 @@ def log_attempt(
             "traceback_error": error[:_MAX_ERROR_LEN] if error else None,
             "success_status": success,
         }
+        if not reusable:
+            record["reusable"] = False
         if description is not None:
             record["description"] = description[:_MAX_ERROR_LEN]
         if check_report is not None:

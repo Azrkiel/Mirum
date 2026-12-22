@@ -1,5 +1,6 @@
 """Request-scoped model selection for Mirum's free-form generation agents."""
 
+import base64
 import json
 import os
 from dataclasses import dataclass, field
@@ -46,6 +47,16 @@ class ChatGPTSelection:
 GenerationSelection = ChatGPTSelection | Literal["gemini"]
 
 
+def picture_parts(pages: list[dict]) -> list[dict]:
+    """Inline picture parts in the form both providers' models accept beside text."""
+    return [{"mime_type": page["mime"], "data": page["data"]} for page in pages]
+
+
+def with_pictures(text: str, pages: list[dict] | None) -> str | list:
+    """``text`` alone when there are no pictures, so text-only requests are unchanged."""
+    return [text, *picture_parts(pages)] if pages else text
+
+
 @dataclass(frozen=True)
 class _CompletedContent:
     text: str
@@ -56,9 +67,14 @@ class _ChatGPTModel:
     selection: ChatGPTSelection
     instructions: str
 
-    async def generate_content_async(self, prompt: str, *, generation_config=None) -> _CompletedContent:
+    async def generate_content_async(self, prompt: str | list, *, generation_config=None) -> _CompletedContent:
         import httpx
 
+        images = []
+        if not isinstance(prompt, str):
+            images = [{"mime_type": p["mime_type"], "data": base64.b64encode(p["data"]).decode("ascii")}
+                      for p in prompt if isinstance(p, dict)]
+            prompt = "\n\n".join(p for p in prompt if isinstance(p, str))
         instructions = self.instructions
         schema = (generation_config or {}).get("response_schema")
         if schema is not None:
@@ -80,7 +96,8 @@ class _ChatGPTModel:
                         "X-Mirum-Access-Token": access_token,
                         "X-Mirum-ChatGPT-Session": self.selection.session,
                     },
-                    json={"model": self.selection.model, "prompt": prompt, "instructions": instructions},
+                    json={"model": self.selection.model, "prompt": prompt, "instructions": instructions,
+                          **({"images": images} if images else {})},
                 )
             payload = response.json()
         except httpx.TimeoutException:

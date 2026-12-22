@@ -5,13 +5,14 @@ import logging
 import os
 import socket
 from pathlib import Path
+from typing import Literal
 from urllib.parse import urlsplit
 
 import httpx
 import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from .provider import ConnectionError, OpenAIProvider
 from .service import ChatGPTConnection, CredentialStore
@@ -21,6 +22,7 @@ CALLBACK_PORT = 1455
 REDACTED_HEADERS = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
 CALLBACK_HEADERS = {**REDACTED_HEADERS, "Content-Security-Policy": "default-src 'none'"}
 SESSION_HEADER = "X-Mirum-ChatGPT-Session"
+MAX_IMAGE_TEXT = 20 * 1024 * 1024  # base64 characters, for all pictures of one request
 
 
 class ReconnectRequest(BaseModel):
@@ -31,9 +33,25 @@ class DescriptionRequest(BaseModel):
     model: str = Field(min_length=1, max_length=200)
 
 
+class CompletionImage(BaseModel):
+    """One picture Mirum's reader already decoded and encoded again; never a web address."""
+    mime_type: Literal["image/png", "image/jpeg"]
+    data: str = Field(min_length=1, max_length=MAX_IMAGE_TEXT, pattern=r"^[A-Za-z0-9+/]+={0,2}$")
+
+    def url(self) -> str:
+        return f"data:{self.mime_type};base64,{self.data}"
+
+
 class CompletionRequest(DescriptionRequest):
     prompt: str = Field(min_length=1, max_length=131_072)
     instructions: str = Field(min_length=1, max_length=65_536)
+    images: list[CompletionImage] = Field(default_factory=list, max_length=12)
+
+    @model_validator(mode="after")
+    def bounded(self):
+        if sum(len(image.data) for image in self.images) > MAX_IMAGE_TEXT:
+            raise ValueError("The pictures are too large together")
+        return self
 
 
 def private_api(connection: ChatGPTConnection, access_token: str) -> FastAPI:
@@ -104,6 +122,7 @@ def private_api(connection: ChatGPTConnection, access_token: str) -> FastAPI:
         return {"text": connection.complete(
             request.headers.get(SESSION_HEADER), body.model,
             prompt=body.prompt, instructions=body.instructions,
+            **({"images": tuple(image.url() for image in body.images)} if body.images else {}),
         )}
 
     return app
