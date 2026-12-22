@@ -28,4 +28,10 @@ running the gate image.
 
 ## CI
 
-Recorded after the run.
+Merged as PR #229 (`b1cc8a7`, head `60cfb62`) with every CI job green, in workflow run 51189397171:
+
+- `mel-u4-shared` (Linux) passes items 1 to 4 and 7 ([U4-shared-pure-ci.json](U4-shared-pure-ci.json)).
+- `mel-u4-shared-builds` (gate image, reproducible STEP) passes items 5 and 6
+  ([U4-shared-builds-ci.json](U4-shared-builds-ci.json)): 40 of 40 parts equal between the two machines (24 s each),
+  the seeded certificate found, 19,318 bytes per entry, so about 193 MB and 7 requests a machine for the 10,000-part
+  model, the same as locally.
