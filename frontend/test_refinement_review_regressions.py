@@ -26,7 +26,7 @@ class State(dict):
         self[key] = value
 
 
-def generated_ui(monkeypatch):
+def generated_ui(monkeypatch, **event):
     """Populate the old accepted model through the actual /generate consumer."""
     tree = ast.parse(APP.read_text(encoding='utf-8'))
     stream = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'stream_pipeline')
@@ -39,7 +39,7 @@ def generated_ui(monkeypatch):
                script='old runnable script', manifest={'assembly_name': 'old wing'},
                scripts={'wing': 'old part'}, parameters={'chord': 10},
                geometry_certificate={'passed': True, 'volume_mm3': 600},
-               aero_report={'Cl': [0.1]}, struct_report={'passed': True})
+               aero_report={'Cl': [0.1]}, struct_report={'passed': True}, **event)
     response = Mock(status_code=200)
     response.__enter__ = Mock(return_value=response)
     response.__exit__ = Mock(return_value=False)
@@ -58,8 +58,8 @@ def generated_ui(monkeypatch):
     return state, requests, st, ns, apply
 
 
-def apply_refinement(monkeypatch, response):
-    state, requests, st, ns, apply = generated_ui(monkeypatch)
+def apply_refinement(monkeypatch, response, **event):
+    state, requests, st, ns, apply = generated_ui(monkeypatch, **event)
     before = State(deepcopy(dict(state)))
     if isinstance(response, Exception):
         requests.post.side_effect = response
@@ -92,6 +92,15 @@ def test_changed_refinement_discards_old_certificate_analysis_and_editor_state(m
     assert requests.post.call_args.kwargs['json']['original_manifest'] == before.last_manifest
     st.rerun.assert_called_once()
     st.error.assert_not_called()
+
+
+def test_refining_a_design_from_files_says_so(monkeypatch):
+    """The backend keeps parts of such designs out of its shared examples; only the page knows where they came from."""
+    failed = {'status': 'error', 'detail': 'x'}
+    _, _, requests, _ = apply_refinement(monkeypatch, failed, references={'files': []})
+    assert requests.post.call_args.kwargs['json']['from_files'] is True
+    _, _, requests, _ = apply_refinement(monkeypatch, failed)
+    assert 'from_files' not in requests.post.call_args.kwargs['json']
 
 
 @pytest.mark.parametrize('response', [

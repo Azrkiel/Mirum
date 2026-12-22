@@ -3,6 +3,7 @@ import io
 import json
 import subprocess
 import sys
+import time
 import zipfile
 from pathlib import Path
 
@@ -31,7 +32,7 @@ DXF_HEAD = b'  0\r\nSECTION\r\n  2\r\nHEADER\r\n'
 
 @pytest.mark.parametrize('data,expected', [
     (files.picture('PNG'), 'png'), (files.picture('JPEG'), 'jpeg'), (files.picture('WEBP'), 'webp'),
-    (files.picture('TIFF'), 'tiff'), (files.picture('BMP'), 'bmp'), (files.pdf(['A']), 'pdf'),
+    (files.picture('BMP'), 'bmp'), (files.pdf(['A']), 'pdf'),
     (STEP_HEAD, 'step'), (DXF_HEAD, 'dxf'), (b'999\nmade by x\n0\nSECTION\n', 'dxf'),
     (b' ' * 72 + b'S      1\n', 'iges'), (files.stl(BOX), 'stl'), (files.stl_text(BOX), 'stl'), (files.obj(BOX), 'obj'),
     (files.threemf(BOX), '3mf'),
@@ -43,6 +44,7 @@ def test_the_type_comes_from_the_bytes(data, expected):
 
 @pytest.mark.parametrize('data,hint', [
     (b'', 'empty'), (b'AC1032' + b'\0' * 40, 'DXF or PDF'), (b'\0\0\0\x18ftypheic' + b'\0' * 20, 'JPEG'),
+    (files.picture('TIFF'), 'PNG'), (b'MM\0+' + b'\0' * 40, 'PNG'),
     (b'glTF' + b'\0' * 40, 'STEP'), (b'\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1' + b'\0' * 40, 'STEP'),
     (b'<svg xmlns="x"></svg>', 'PDF or DXF'), (b'GIF89a' + b'\0' * 20, 'PNG'), (b'ply\nformat ascii 1.0\n', 'STL'),
     (b'MZ' + b'\0' * 200, 'not supported'), (b'#!/bin/sh\nrm -rf /\n', 'not supported'),
@@ -50,6 +52,36 @@ def test_the_type_comes_from_the_bytes(data, expected):
 def test_unsupported_files_are_refused_with_a_way_forward(data, hint):
     with pytest.raises(ReferenceError, match=hint):
         detect(data)
+
+
+@pytest.mark.parametrize('data', [
+    b'999' + b'\n' * 4000 + b'X', b'999\n\n\n' * 700 + b'X', b'999\r\n \r\n' * 600, (b'999' + b'\n' * 12) * 250,
+    b'v ' + b'\n' * (1 << 20), b'v 1\n' + b'f \n' * (1 << 20), b' ' * (1 << 20), b'solid' + b' facet' * 20000,
+], ids=label)
+def test_deciding_the_type_is_quick_for_any_bytes(data):
+    """Security review H1: this runs in the API, where one slow pattern would stop every visitor."""
+    start = time.perf_counter()
+    try:
+        detect(data)
+    except ReferenceError:
+        pass
+    assert time.perf_counter() - start < 2
+
+
+def test_a_text_dxf_may_start_with_comments():
+    assert detect(b'999\r\nmade by x\r\n999\r\n\r\n  0\r\nSECTION\r\n') == 'dxf'
+    with pytest.raises(ReferenceError):
+        detect(b'999\n0\nSECTION\n')  # here "0" is the comment
+
+
+def test_an_archive_with_very_many_entries_is_refused_before_it_is_listed(monkeypatch):
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, 'w') as archive:
+        for i in range(2001):
+            archive.writestr(zipfile.ZipInfo(str(i)), b'')
+    monkeypatch.setattr(zipfile, 'ZipFile', None)
+    with pytest.raises(ReferenceError, match='too many'):
+        detect(out.getvalue())
 
 
 def test_other_archives_are_refused():
@@ -101,6 +133,17 @@ def test_3mf_carries_its_own_unit_and_follows_transforms(unit, scale):
 def test_hostile_or_broken_3mf_is_refused(data):
     with pytest.raises(ReferenceError):
         mesh.parse_3mf(data)
+
+
+def test_a_small_component_tree_cannot_unfold_without_end():
+    """Security review M1: eight parts of eight parts, fifteen levels deep, with no triangle anywhere."""
+    levels = ''.join(f'<object id="{i}"><components>' + f'<component objectid="{i + 1}"/>' * 8 + '</components></object>'
+                     for i in range(15)) + '<object id="15"/>'
+    data = files.threemf(BOX, xml=f'<model><resources>{levels}</resources><build><item objectid="0"/></build></model>')
+    start = time.perf_counter()
+    with pytest.raises(ReferenceError, match='too many components'):
+        mesh.parse_3mf(data)
+    assert time.perf_counter() - start < 5
 
 
 def test_3mf_expansion_is_capped(monkeypatch):
@@ -185,6 +228,14 @@ def test_long_pdfs_say_how_many_pages_there_are(tmp_path):
     assert (report['page_count'], len(pages)) == (9, worker.MAX_PAGES)
 
 
+def test_pages_stop_when_they_are_more_than_can_be_sent(tmp_path, monkeypatch):
+    """Security review L2: what is not used must not pile up on the scratch disk either."""
+    monkeypatch.setattr(worker, 'MAX_PAGE_BYTES', 1)
+    report, pages = read(files.pdf(['A'], pages=5), 'pdf', tmp_path)
+    assert (report['page_count'], len(pages)) == (5, 1)
+    assert [p.name for p in tmp_path.iterdir()] == ['page-1.png']
+
+
 def test_huge_sheets_are_drawn_within_the_pixel_limit(tmp_path):
     report, _ = read(files.pdf(['A0'], size=(3370, 2384)), 'pdf', tmp_path)
     assert max(report['pages'][0]['width'], report['pages'][0]['height']) <= worker.MAX_SIDE
@@ -205,6 +256,40 @@ def test_holes_need_a_full_turn():
     slot_end = {**half, 'point_mm': [90, 10, 0]}
     holes = worker.group_holes([full, half, other_half, fillet, boss, slot_end])
     assert [(h['diameter_mm'], h['point_mm'][:2], h['length_mm']) for h in holes] == [(6, [10, 10], 6), (6, [30, 10], 6)]
+
+
+@pytest.mark.skipif(sys.platform != 'linux', reason='resource limits are POSIX only')
+def test_the_worker_cannot_write_a_huge_file():
+    code = ("import sys; sys.path.insert(0, sys.argv[1]); from reference_inputs import worker; worker.limit_files(); "
+            "import resource; print(resource.getrlimit(resource.RLIMIT_FSIZE)[1] == worker.MAX_SCRATCH_FILE, "
+            "resource.getrlimit(resource.RLIMIT_CORE)[1])")
+    out = subprocess.run([sys.executable, '-c', code, str(BACKEND)], capture_output=True, text=True, timeout=60)
+    assert out.stdout.split() == ['True', '0'], out.stderr
+
+
+@pytest.mark.skipif(sys.platform != 'linux', reason='/proc is Linux only')
+def test_workers_cannot_read_the_keys_through_their_parent():
+    """Security review M6. The kernel flag is checked too, because root (as in some CI images) may read anything."""
+    code = ("""
+import ctypes, os, subprocess, sys
+sys.path.insert(0, sys.argv[1])
+from startup_checks import hide_environment
+assert hide_environment()
+print(ctypes.CDLL(None).prctl(3, 0, 0, 0, 0))
+look = "import os\\ntry: print(b'FAKE_KEY' in open(f'/proc/{os.getppid()}/environ', 'rb').read())\\nexcept OSError: print('hidden')"
+print(subprocess.run([sys.executable, '-c', look], capture_output=True, text=True).stdout)
+child = subprocess.Popen([sys.executable, '-c', 'import sys; print(1, flush=True); sys.stdin.read()'], env={'MARK': 'mine'},
+                         stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+child.stdout.readline()
+print(b'MARK=mine' in open(f'/proc/{child.pid}/environ', 'rb').read())
+child.communicate()
+""")
+    run = dict(capture_output=True, text=True, timeout=60, env={'FAKE_KEY': 'k', 'PATH': '/usr/bin:/bin'})
+    out = subprocess.run([sys.executable, '-c', code, str(BACKEND)], **run)
+    flag, seen, own = out.stdout.split() or ['', '', '']
+    import os
+    assert flag == '0' and own == 'True', out.stderr
+    assert seen == 'hidden' or os.geteuid() == 0
 
 
 def test_the_worker_process_reports_refusals_as_data(tmp_path):

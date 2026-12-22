@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from threading import Lock
 
-from .formats import FORMATS, UNITLESS, ReferenceError, detect
+from .formats import FORMATS, MAX_PAGE_BYTES, UNITLESS, ReferenceError, detect
 from .reading import Reading, read_pages, settle
 
 logger = logging.getLogger('mirum.references')
@@ -34,9 +34,10 @@ def _env_int(name: str, default: int, low: int, high: int) -> int:
 MAX_UPLOAD_BYTES = _env_int('MIRUM_REFERENCE_MAX_BYTES', 20 * 1024**2, 1024, 64 * 1024**2)
 TTL_SECONDS = _env_int('MIRUM_REFERENCE_TTL_S', 3600, 60, 24 * 3600)
 MAX_ENTRIES = _env_int('MIRUM_REFERENCE_MAX_ENTRIES', 64, 1, 4096)
+MAX_ENTRIES_PER_CLIENT = _env_int('MIRUM_REFERENCE_MAX_PER_CLIENT', 16, 1, 4096)
 MAX_STORE_BYTES = _env_int('MIRUM_REFERENCE_MAX_STORE_BYTES', 256 * 1024**2, 1024**2, 8 * 1024**3)
-MAX_PAGE_BYTES = 7 * 1024**2  # all pages of one file; two files stay under Gemini's 20 MB inline limit
 WORKER_TIMEOUT_S = 45
+MAX_READING = 2
 
 
 @dataclass
@@ -50,6 +51,7 @@ class Reference:
     chosen_units: str | None
     measured: dict | None = field(default=None, repr=False)
     printed_numbers: list | None = field(default=None, repr=False)
+    client: str | None = field(default=None, repr=False)
     readings: dict = field(default_factory=dict, repr=False)
     lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
 
@@ -76,7 +78,8 @@ class Reference:
                 except ChatGPTGenerationError:
                     raise
                 except Exception as exc:  # an unread file must stop the request, never be ignored quietly
-                    logger.exception('reference reading failed')
+                    # The type only: a validation error quotes the reply, and the reply quotes the user's file.
+                    logger.error('reference reading failed: %s', type(exc).__name__)
                     raise ReferenceError(f'File {index} could not be read by the model. Try again.', status=502) from exc
         return settle(self.readings[key], index=index, printed_numbers=self.printed_numbers,
                       file_units=self.units, chosen_units=self.chosen_units)
@@ -103,12 +106,24 @@ class ReferenceStore:
         self._entries: dict[str, tuple[float, Reference]] = {}
         self._lock = Lock()
 
+    def _purge(self) -> None:
+        now = time.monotonic()
+        for key in [k for k, (expires, _) in self._entries.items() if expires <= now]:
+            del self._entries[key]
+
+    def purge(self) -> None:
+        """Forget what has expired, also when nobody uploads or asks again."""
+        with self._lock:
+            self._purge()
+
     def add(self, reference: Reference) -> None:
         with self._lock:
-            now = time.monotonic()
-            for key in [k for k, (expires, _) in self._entries.items() if expires <= now]:
-                del self._entries[key]
-            self._entries[reference.id] = (now + self._ttl, reference)
+            self._purge()
+            if reference.client is not None:  # one visitor pushes out their own files before anyone else's
+                own = [k for k, (_, r) in self._entries.items() if r.client == reference.client]
+                for key in own[:max(0, len(own) - MAX_ENTRIES_PER_CLIENT + 1)]:
+                    del self._entries[key]
+            self._entries[reference.id] = (time.monotonic() + self._ttl, reference)
             while len(self._entries) > 1 and (
                     len(self._entries) > self._max_entries
                     or sum(r.size for _, r in self._entries.values()) > self._max_bytes):
@@ -124,7 +139,7 @@ class ReferenceStore:
 
 
 store = ReferenceStore()
-_slots: asyncio.Semaphore | None = None
+_reading = 0  # files being read now; touched only on the event loop
 
 
 async def run_worker(data: bytes, fmt: str, units: str | None) -> tuple[dict, list]:
@@ -166,23 +181,27 @@ async def run_worker(data: bytes, fmt: str, units: str | None) -> tuple[dict, li
     return report, pages
 
 
-async def ingest(data: bytes, name: str, units: str | None, *, into: ReferenceStore | None = None) -> Reference:
+async def ingest(data: bytes, name: str, units: str | None, *, client: str | None = None,
+                 into: ReferenceStore | None = None) -> Reference:
     """Detect, read in the worker, keep the result. Refuses instead of queueing when both slots are busy."""
-    global _slots
+    global _reading
     if len(data) > MAX_UPLOAD_BYTES:
         raise ReferenceError(f'The file is larger than {MAX_UPLOAD_BYTES // 1024**2} MB.', status=413)
-    fmt = detect(data)
-    if _slots is None:
-        _slots = asyncio.Semaphore(2)
-    if _slots.locked():
+    if _reading >= MAX_READING:
         raise ReferenceError('Another file is being read. Try again in a few seconds.', status=503)
-    async with _slots:
+    _reading += 1
+    try:
+        fmt = await asyncio.to_thread(detect, data)
         report, pages = await run_worker(data, fmt, units)
+    finally:
+        _reading -= 1
     # A chosen unit is meaningful only where the file is silent or is a drawing; a solid's own unit is exact.
     chosen = units if (fmt in UNITLESS or FORMATS[fmt][0] in ('drawing', 'image')) else None
     reference = Reference(
         id=secrets.token_urlsafe(32), format=fmt, name=name, pages=pages, page_count=int(report['page_count']),
         units=report.get('units'), chosen_units=chosen, measured=report.get('measured'),
-        printed_numbers=report.get('printed_numbers'))
-    (into or store).add(reference)
+        printed_numbers=report.get('printed_numbers'), client=client)
+    kept = into if into is not None else store
+    kept.add(reference)
+    asyncio.get_running_loop().call_later(TTL_SECONDS + 1, kept.purge)
     return reference

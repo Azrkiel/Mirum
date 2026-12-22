@@ -161,7 +161,7 @@ and rendered, not a second execution of the script. Files are kept for 6 hours.
 
 ### Starting from a drawing, picture or 3D file
 
-Attach up to two files under the prompt, or upload them with `POST /references`: PNG, JPEG, WebP, TIFF, BMP, PDF, DXF,
+Attach up to two files under the prompt, or upload them with `POST /references`: PNG, JPEG, WebP, BMP, PDF, DXF,
 STEP, IGES, STL, OBJ or 3MF. 3D files are measured directly. Printed sizes on a drawing are read by the model
 and count as requirements only when the file's own text or you confirm them; estimated sizes never do. How it works and
 what has not been proven with live models: [reference files](docs/implementation/reference-inputs.md).

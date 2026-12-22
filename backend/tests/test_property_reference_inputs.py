@@ -25,6 +25,21 @@ MAGIC = [b'', b'%PDF-', b'ISO-10303-21;', b'solid ', b'PK\x03\x04', b'\x89PNG\r\
 
 
 @PURE
+@given(st.lists(st.sampled_from([b'999', b'0', b'SECTION', b'x', b'']), max_size=12), st.sampled_from([b'\n', b'\r\n', b' \r\n  ']))
+def test_a_text_dxf_is_comments_then_a_section(lines, end):
+    """The line scan accepts exactly: pairs that start with 999, then 0, then SECTION."""
+    rest = lines
+    while len(rest) > 1 and rest[0] == b'999':
+        rest = rest[2:]
+    try:
+        found = detect(end.join([*lines, b'']) + b'end')
+    except ReferenceError:
+        found = None
+    # leading blank lines are skipped before the scan, so they are left out of the comparison
+    assert lines[:1] == [b''] or (found == 'dxf') == (rest[:2] == [b'0', b'SECTION'])
+
+
+@PURE
 @given(st.sampled_from(MAGIC), st.binary(max_size=300))
 def test_detect_is_total(head, tail):
     try:

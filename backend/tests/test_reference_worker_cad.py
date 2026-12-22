@@ -111,6 +111,33 @@ async def test_a_dxf_dimension_counts_as_printed_not_as_drawn():
     assert report['units'] is None, 'the header gives the unit of the line, not of the scaled number'
 
 
+@pytest.mark.parametrize('nested', [False, True])
+def test_a_dxf_cannot_open_pictures_on_this_machine(tmp_path, monkeypatch, nested):
+    """Security review M4: an IMAGE entity names a file by path, and the drawing library would open it."""
+    from PIL import Image
+    secret = tmp_path / 'secret.png'
+    Image.new('RGB', (64, 64), (255, 0, 0)).save(secret)
+    document = ezdxf.new('R2010', setup=True)
+    space = document.modelspace()
+    space.add_lwpolyline([(0, 0), (100, 0), (100, 60), (0, 60)], close=True)
+    home = document.blocks.new('B') if nested else space
+    for name in (str(secret), str(tmp_path / 'missing.png'), '../secret.png', 'secret.png'):
+        home.add_image(document.add_image_def(filename=name, size_in_pixel=(64, 64)), insert=(10, 10), size_in_units=(40, 40))
+    if nested:
+        space.add_blockref('B', (0, 0))
+    text = io.StringIO()
+    document.write(text)
+    opened, real = [], Image.open
+    monkeypatch.setattr(Image, 'open', lambda f, *a, **k: opened.append(str(f)) or real(f, *a, **k))
+    out = tmp_path / 'out'
+    out.mkdir()
+    report = worker.read(text.getvalue().encode(), 'dxf', None, out)
+    assert not any('secret' in f or 'missing' in f for f in opened), opened
+    with real(out / report['pages'][0]['file']) as page:
+        colours = {c for _, c in page.getcolors(1 << 24)}
+    assert (255, 0, 0) not in colours and len(colours) > 1, 'the outline is drawn, the picture is not'
+
+
 @pytest.mark.asyncio
 async def test_the_worker_environment_holds_no_keys(monkeypatch, tmp_path):
     import process_runner
@@ -138,7 +165,6 @@ async def test_only_two_files_are_read_at_once(monkeypatch):
         return dict(ok=True, pages=[], page_count=1), []
 
     monkeypatch.setattr(store, 'run_worker', slow)
-    monkeypatch.setattr(store, '_slots', None)
     data = b'%PDF-1.4'
     busy = [asyncio.create_task(ingest(data, 'a', None, into=ReferenceStore())) for _ in range(2)]
     await asyncio.sleep(0.01)
@@ -147,7 +173,8 @@ async def test_only_two_files_are_read_at_once(monkeypatch):
     assert refusal.value.status == 503
     gate.set()
     await asyncio.gather(*busy)
-    monkeypatch.setattr(store, '_slots', None)
+    assert store._reading == 0
+    await ingest(data, 'c', None, into=ReferenceStore())
 
 
 @settings(max_examples=examples(12))

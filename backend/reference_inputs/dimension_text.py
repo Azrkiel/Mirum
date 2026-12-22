@@ -19,6 +19,20 @@ _INCH = re.compile(r'\d\s*(?:"|\u2033|\'\')|\d\s*in\b\.?(?!\s*[a-z])|\binch(?:es
 _MM = re.compile(r'(?:(?<=\d)|\b)mm\b|\bmillimet(?:er|re)s?\b', re.I)
 
 
+_NUMBER_WORD = re.compile(
+    r'\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen'
+    r'|(?:twen|thir|for|fif|six|seven|eigh|nine)ty|hundred|thousand|half|quarter)\b', re.I)
+
+
+def new_numbers(text: str, known: str = '') -> set[str]:
+    """Numbers in ``text``, as digits or English words, that ``known`` does not hold."""
+    def found(s: str) -> set[str]:
+        s = normalise(s)
+        return set(re.findall(r'\d+(?:[.,]\d+)*', s)) | {w.lower() for w in _NUMBER_WORD.findall(s)} \
+            | {c for c in s if c.isnumeric() and not c.isdecimal()}
+    return found(text) - found(known)
+
+
 def normalise(text: str) -> str:
     # NFKC turns a vulgar fraction into digits, so "1½" must be split first or it reads as 11/2.
     text = re.sub(r'(\d)([\u00bc-\u00be\u2150-\u215e])', r'\1 \2', text)
