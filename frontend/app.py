@@ -41,9 +41,12 @@ def _auth_headers() -> dict:
 class GenerationSelection:
     provider: str
     account: ConnectedAccount | None = None
+    references: tuple = ()  # attached files: {"reference_id", "role"}
 
     def payload(self, prompt: str) -> dict:
         body = {"prompt": prompt, "provider": self.provider}
+        if self.references:
+            body["references"] = list(self.references)
         if self.account is not None:
             body["model"] = self.account.model
         return body
@@ -76,6 +79,7 @@ def _generation_client() -> requests.Session:
 
 
 STEP_LABELS = {
+    "references": "Reading attached files",
     "planner": "Planning blueprint",
     "assembler": "Compiling assembly",
     "export": "Exporting .glb",
@@ -110,6 +114,7 @@ for key, default in [
     ("bom", None),             # bill of materials for assemblies
     ("assurance", None),       # U7b: checked_design | unverified_geometry
     ("struct_report", None),         # Phase 6: StructuralReport dict from /generate complete event
+    ("reference_comparison", None),  # delivered model measured against the user's own 3D file
 ]:
     if key not in st.session_state:
         st.session_state[key] = default
@@ -335,7 +340,8 @@ def fetch_route(prompt: str) -> dict | str | None:
         return "unavailable"
 
 
-def stream_pipeline(prompt: str, progress_ph, selection: GenerationSelection, plan_id: str) -> None:
+def stream_pipeline(prompt: str, progress_ph, selection: GenerationSelection, plan_id: str,
+                    confirmed_dimensions: list[str] | None = None) -> None:
     """Stream SSE events from /generate, updating session state."""
     steps, idx = [], {}
     script_code, glb_bytes = "", None
@@ -351,6 +357,7 @@ def stream_pipeline(prompt: str, progress_ph, selection: GenerationSelection, pl
     params = {}
     aero_report = None
     struct_report = None  # Phase 6: structural & flight-envelope report
+    reference_comparison = None
     geometry_cert = None  # G-05: geometry certificate
     # Phase 3: opt-in aerodynamic analysis (checkbox state lives in session)
     run_aero = bool(st.session_state.get("run_aero", False))
@@ -361,7 +368,8 @@ def stream_pipeline(prompt: str, progress_ph, selection: GenerationSelection, pl
             f"{BACKEND_URL}/generate",
             headers=selection.headers(),
             json={**selection.payload(prompt), "plan_id": plan_id,
-                  "run_aero": run_aero, "run_struct": run_struct},
+                  "run_aero": run_aero, "run_struct": run_struct,
+                  **({"confirmed_dimensions": confirmed_dimensions} if confirmed_dimensions else {})},
             allow_redirects=False,
             stream=True,
             timeout=300,
@@ -410,6 +418,7 @@ def stream_pipeline(prompt: str, progress_ph, selection: GenerationSelection, pl
                         downloads = ev.get("downloads", {}) or {}
                         bom = ev.get("bom")
                         assurance = ev.get("assurance")
+                        reference_comparison = ev.get("reference_comparison")
                         if isinstance(geometry_cert, dict) and geometry_cert.get("scope") == "structural_solid_set_v1":
                             import hashlib
                             if (geometry_cert.get("passed") is not True
@@ -483,6 +492,7 @@ def stream_pipeline(prompt: str, progress_ph, selection: GenerationSelection, pl
     st.session_state.downloads = downloads
     st.session_state.bom = bom
     st.session_state.assurance = assurance
+    st.session_state.reference_comparison = reference_comparison
     if script_code:
         st.session_state.script_version += 1
 
@@ -593,6 +603,9 @@ def _fetch_generation_preview(
         return None
     if response.status_code != 200 or data.get("status") == "error":
         detail = data.get("detail")
+        if response.status_code == 409 and selection.references and not data.get("provider_error"):
+            from reference_files_ui import forget_uploads
+            forget_uploads()
         st.error(detail if isinstance(detail, str) else "Could not load the generation preview.")
         return None
     if isinstance(data.get("route"), dict):
@@ -640,7 +653,8 @@ def _preview_generation(prompt: str, selection: GenerationSelection, progress_ph
     plan = fetch_plan(prompt, selection)
     if plan is None:
         return
-    if plan["is_single_part"]:
+    from reference_files_ui import needs_review
+    if plan["is_single_part"] and not needs_review(plan):
         stream_pipeline(prompt, progress_ph, selection, plan["plan_id"])
     else:
         st.session_state.pending_selection = selection
@@ -652,7 +666,7 @@ def _preview_generation(prompt: str, selection: GenerationSelection, progress_ph
 
 def render_plan_review(plan: dict) -> bool:
     """Show the assembly plan for user review. Returns True if user approves."""
-    st.subheader(f"Assembly plan — {plan['assembly_name']}")
+    st.subheader(f"{'Part' if plan['is_single_part'] else 'Assembly'} plan — {plan['assembly_name']}")
     st.caption(f"{plan['part_count']} part(s) · {'Single part' if plan['is_single_part'] else 'Assembly'}")
 
     if not plan["is_single_part"]:
@@ -669,9 +683,14 @@ def render_plan_review(plan: dict) -> bool:
             tgt = f"{r['target_part_id']}@{r['target_anchor']}"
             st.markdown(f"- `{src}` ↔ `{tgt}` · **{mate}**")
 
+    if isinstance(plan.get("references"), dict):
+        from reference_files_ui import render_review
+        st.session_state.confirmed_dimensions = render_review(plan["references"])
+
     col_ok, col_cancel = st.columns([1, 1])
     with col_ok:
-        if st.button("Generate assembly", type="primary", use_container_width=True, key="plan_approve"):
+        _approve = "Generate part" if plan["is_single_part"] else "Generate assembly"
+        if st.button(_approve, type="primary", use_container_width=True, key="plan_approve"):
             return True
     with col_cancel:
         if st.button("Cancel", use_container_width=True, key="plan_cancel"):
@@ -1166,6 +1185,9 @@ with inputs_col:
             on_change=_save_generation_prompt,
         )
 
+        from reference_files_ui import render_uploader
+        references, references_ready = render_uploader(BACKEND_URL, _auth_headers)
+
         # 2) Options + Generate button
         provider = "gemini"
         if chatgpt_url or not hosted:
@@ -1191,16 +1213,18 @@ with inputs_col:
             help="Simplified wing-box and flight-envelope estimates, not engineering certification.",
         )
         generate = st.button(
-            "Generate model", key="generate_model", type="primary", use_container_width=True, disabled=not prompt.strip()
+            "Generate model", key="generate_model", type="primary", use_container_width=True,
+            disabled=not references_ready or not (prompt.strip() or references),
         )
 
         # 3) Progress area (populated during streaming)
         progress_ph = st.empty()
 
-        if generate and prompt.strip():
+        if generate and references_ready and (prompt.strip() or references):
             _clear_generation_preview()
             p = prompt.strip()
-            routed = fetch_route(p)
+            # The checked workflows take typed sizes only, so a request with files stays on the free-form path.
+            routed = None if references else fetch_route(p)
             if routed == "unavailable":
                 st.error("Routing is temporarily unavailable. Please try again in a moment.")
             elif routed is not None:
@@ -1214,7 +1238,8 @@ with inputs_col:
             elif provider == "chatgpt" and chatgpt_account.model is None:
                 st.warning("Select a model in the ChatGPT connection panel.")
             else:
-                selection = GenerationSelection(provider, chatgpt_account if provider == "chatgpt" else None)
+                selection = GenerationSelection(
+                    provider, chatgpt_account if provider == "chatgpt" else None, references)
                 questions = fetch_clarifications(p, selection)
                 if questions:
                     st.session_state.pending_selection = selection
@@ -1256,8 +1281,10 @@ with inputs_col:
             st.caption(pending.label())
             if render_plan_review(plan):
                 p = st.session_state.pending_prompt
+                _confirmed = st.session_state.get("confirmed_dimensions") if plan.get("references") else None
                 _clear_generation_preview()
-                stream_pipeline(p, progress_ph, pending, plan["plan_id"])
+                stream_pipeline(p, progress_ph, pending, plan["plan_id"], **(
+                    {"confirmed_dimensions": _confirmed} if _confirmed else {}))
 
     if st.session_state.parameters or (st.session_state.glb_bytes and st.session_state.get("last_manifest")):
         with st.container(border=True):
@@ -1370,6 +1397,9 @@ with result_col:
                 _label = assurance_label(st.session_state.get("assurance"))
                 if _label:
                     st.markdown(f"**{_label}**")
+                from reference_files_ui import comparison_lines
+                for _line in comparison_lines(st.session_state.get("reference_comparison")):
+                    st.caption(_line)
                 if not st.session_state.get("geometry_certificate"):
                     st.caption("Unverified preview — no current structural acceptance evidence is attached.")
             else:

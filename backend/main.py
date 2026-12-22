@@ -21,7 +21,7 @@ import uuid
 from collections.abc import AsyncGenerator
 
 from contextlib import asynccontextmanager
-from typing import Literal
+from typing import Annotated, Literal
 
 import config
 import google.generativeai as genai
@@ -58,6 +58,10 @@ from debug import log_event as debug_log_event
 from exporters import get_available_formats
 from generation_plans import GenerationPlan, GenerationPlans, PlanBinding
 from generation_provider import ChatGPTGenerationError, ChatGPTSelection, GenerationSelection
+from reference_inputs.context import (
+    MAX_REFERENCES, RECREATE_PROMPT, ReferenceContext, ReferenceUse, build_context, compare_result,
+)
+from reference_inputs.formats import ReferenceError
 from postprocessing import parameterize_script, has_tolerance_callouts, extract_pmi_from_prompt, attach_pmi_to_step  # T3-08
 
 logger = logging.getLogger("mirum.api")
@@ -308,6 +312,14 @@ class GenerateRequest(BaseModel):
             "STEP file, no LLM call. Failure is non-blocking."
         ),
     )
+    references: list[ReferenceUse] = Field(
+        default_factory=list, max_length=MAX_REFERENCES,
+        description="Files uploaded through POST /references, each with the role it plays in this request.",
+    )
+
+    def brief(self) -> str:
+        """The prompt, or a plain request to recreate the file when only a file was sent."""
+        return self.prompt if self.prompt.strip() or not self.references else RECREATE_PROMPT
 
 
 class FreeformRequest(GenerateRequest):
@@ -317,6 +329,8 @@ class FreeformRequest(GenerateRequest):
 
 class BuildRequest(FreeformRequest):
     plan_id: str | None = Field(default=None, max_length=128)
+    # Ids of printed sizes that the user compared with the drawing in the plan preview.
+    confirmed_dimensions: list[Annotated[str, Field(max_length=16)]] = Field(default_factory=list, max_length=200)
 
 
 PLAN_TTL_SECONDS = 10 * 60
@@ -368,7 +382,8 @@ def _plan_binding(
     if session is None:
         return None
     digest = hashlib.sha256(f"{source}:{session}".encode()).digest()
-    return PlanBinding(digest, provider, body.model, body.prompt)
+    return PlanBinding(digest, provider, body.model, body.prompt,
+                       tuple((r.reference_id, r.role) for r in body.references))
 
 
 @app.exception_handler(ChatGPTGenerationError)
@@ -851,6 +866,27 @@ def _route_event(prompt: str) -> dict | None:
     return event
 
 
+def _request_route(body: GenerateRequest) -> dict | None:
+    """The checked-capability route, except for requests with files: those workflows take typed sizes only
+    and would drop the file without saying so."""
+    return None if body.references else _route_event(body.prompt)
+
+
+async def _read_references(body: GenerateRequest, selection) -> ReferenceContext | None:
+    try:
+        return await asyncio.wait_for(build_context(body.references, selection=selection), timeout=120)
+    except asyncio.TimeoutError:
+        raise ReferenceError("The attached file took too long to read. Try again.", status=504) from None
+
+
+async def _text_requirements(body: GenerateRequest, selection_kwargs: dict):
+    """REA on the user's own words only. It never sees file contents, so no size from a file can
+    come back from it looking like something the user stated."""
+    if body.references and not body.prompt.strip():
+        return None
+    return await run_rea(body.prompt, **selection_kwargs)
+
+
 def _provider_failure(exc: ChatGPTGenerationError) -> str:
     payload = {
         "step": "complete",
@@ -865,7 +901,7 @@ def _provider_failure(exc: ChatGPTGenerationError) -> str:
 async def _pipeline(
     prompt: str, run_aero: bool = False, run_struct: bool = False,
     *, selection: GenerationSelection | None = None, plan: GenerationPlan | None = None,
-    check_route: bool = True,
+    check_route: bool = True, body: GenerateRequest | None = None, confirmed_dimensions: list[str] | None = None,
 ) -> AsyncGenerator[str, None]:
     """Run the full pipeline, yielding SSE progress events."""
     if check_route and (event := _route_event(prompt)) is not None:
@@ -873,15 +909,37 @@ async def _pipeline(
         return
 
     selection_kwargs = _selection_kwargs(selection)
+    references = plan.references if plan is not None else None
+    if plan is None and body is not None and body.references:
+        yield _event("references", "running", f"Reading {len(body.references)} attached file(s)")
+        try:
+            references = await _read_references(body, selection)
+        except (ReferenceError, ChatGPTGenerationError) as exc:
+            yield _event("references", "error", _safe_error(exc))
+            yield (_provider_failure(exc) if isinstance(exc, ChatGPTGenerationError) else "data: " + json.dumps({
+                "step": "complete", "assurance": _ASSURANCE_UNVERIFIED, "status": "error",
+                "message": _safe_error(exc), "script": ""}) + "\n\n")
+            return
+        yield _event("references", "done", f"Read {len(references.files)} attached file(s)")
+    reference_kwargs = {"references": references} if references is not None else {}
+    stated_dimensions: dict | None = None
 
     # --- Step 1: REA feeds structured requirements to the Planner ---
     yield _event("planner", "running")
     try:
         if plan is None:
-            requirements = await run_rea(prompt, **selection_kwargs)
-            manifest = await run_planner(prompt, requirements=requirements, **selection_kwargs)
+            requirements = (await _text_requirements(body, selection_kwargs) if references is not None
+                            else await run_rea(prompt, **selection_kwargs))
+            if references is not None:
+                stated_dimensions = getattr(requirements, "key_dimensions", None)
+                requirements = references.apply(requirements, confirmed_dimensions or (), purpose=prompt)
+            manifest = await run_planner(prompt, requirements=requirements, **selection_kwargs, **reference_kwargs)
         else:
             requirements, manifest = plan.requirements, plan.manifest
+            if references is not None:
+                stated_dimensions = plan.stated_dimensions
+                requirements = references.apply(
+                    requirements.model_copy(update={"key_dimensions": stated_dimensions}), confirmed_dimensions or ())
     except ChatGPTGenerationError as exc:
         yield _event("planner", "error", _safe_error(exc))
         yield _provider_failure(exc)
@@ -923,7 +981,7 @@ async def _pipeline(
         yield _event(label, "running", "Manufacturing single part")
         try:
             code, _, _cert = await run_critic_loop(
-                part, save_step=False, requirements=requirements, **selection_kwargs)
+                part, save_step=False, requirements=requirements, **selection_kwargs, **reference_kwargs)
         except ChatGPTGenerationError as exc:
             yield _event(label, "error", _safe_error(exc))
             yield _provider_failure(exc)
@@ -1020,7 +1078,7 @@ async def _pipeline(
         # Run concurrently with semaphore-based rate limiting
         async def _build_part(part, part_ids):
             code, step_path, cert = await run_critic_loop(
-                part, requirements=requirements, dims_part_scoped=True, **selection_kwargs)
+                part, requirements=requirements, dims_part_scoped=True, **selection_kwargs, **reference_kwargs)
             return part_ids, code, step_path, cert
 
         tasks = [asyncio.create_task(_build_part(rep, pids)) for rep, pids in groups]
@@ -1319,7 +1377,7 @@ async def _pipeline(
                 })
                 new_code, _sp, _cert = await run_critic_loop(
                     refined_part, max_retries=2, save_step=False,
-                    requirements=requirements, **selection_kwargs)
+                    requirements=requirements, **selection_kwargs, **reference_kwargs)
                 if not new_code:
                     return None
                 _rs_path = _work_path(uuid.uuid4().hex + "_closure.step")
@@ -1609,6 +1667,15 @@ async def _pipeline(
     # server-owned transient GLB pathname used during capture.
     final_script = final_script.replace(output_filename, "output.glb")
 
+    # Attached files: how every size in them was used, and for 3D files to be recreated, the delivered STEP
+    # measured the same way the file was. Information for the reader; it never blocks or upgrades a result.
+    reference_payload: dict = {}
+    if references is not None:
+        reference_payload = {
+            "references": references.report(stated_dimensions, confirmed_dimensions or ()),
+            "reference_comparison": await compare_result(references, result["acceptance"]["step"]),
+        }
+
     # CAD-file delivery: persist the exact bytes the acceptance gate validated
     # (the same revision the viewer shows) - never a re-execution of the script.
     try:
@@ -1640,6 +1707,7 @@ async def _pipeline(
             "degraded": bool(_part_verification),
             "parts": _part_verification,
         },
+        **reference_payload,
     }
     yield f"data: {json.dumps(complete_payload)}\n\n"
 
@@ -1652,7 +1720,7 @@ async def route_prompt(body: GenerateRequest, request: Request):
     The UI calls this before /clarify and /plan so a checked-capability prompt never reaches a
     provider. Same deterministic router as /generate; no key, no model call.
     """
-    return {"route": _route_event(body.prompt)}
+    return {"route": _request_route(body)}
 
 
 @app.post("/clarify")
@@ -1663,11 +1731,16 @@ async def clarify_prompt(body: FreeformRequest, request: Request):
     Returns {"ambiguities": []} if the prompt is sufficiently detailed.
     This is a fast call — the frontend should not block generation on it.
     """
-    if (event := _route_event(body.prompt)) is not None:
+    if (event := _request_route(body)) is not None:
         return {"ambiguities": [], "route": event}
     selection = _generation_selection(body, request)
-    ambiguities = await run_clarifier(body.prompt, **_selection_kwargs(selection))
-    return {"ambiguities": ambiguities}
+    references = await _read_references(body, selection)
+    if references is None:
+        return {"ambiguities": await run_clarifier(body.prompt, **_selection_kwargs(selection))}
+    # Questions the file itself raises come first; they need no model beyond the one that read the drawing.
+    questions = references.report()["questions"][:4]
+    asked = await run_clarifier(body.brief(), references=references, **_selection_kwargs(selection))
+    return {"ambiguities": list(dict.fromkeys(questions + asked))[:5]}
 
 
 @app.post("/requirements")
@@ -1678,10 +1751,15 @@ async def extract_requirements(body: FreeformRequest, request: Request):
     Returns a DesignRequirements JSON without running the Planner.
     Useful for previewing extracted specs before planning.
     """
-    if (event := _route_event(body.prompt)) is not None:
+    if (event := _request_route(body)) is not None:
         return {"status": "routed", "route": event}
     selection = _generation_selection(body, request)
-    reqs = await run_rea(body.prompt, **_selection_kwargs(selection))
+    references = await _read_references(body, selection)
+    reqs = await _text_requirements(body, _selection_kwargs(selection))
+    if references is not None:
+        stated = getattr(reqs, "key_dimensions", None)
+        reqs = references.apply(reqs, purpose=body.brief())
+        return {"status": "ok", "requirements": reqs.model_dump(), "references": references.report(stated)}
     if reqs is None:
         return {"status": "error", "detail": "REA failed to extract requirements"}
     return {"status": "ok", "requirements": reqs.model_dump()}
@@ -1693,7 +1771,7 @@ async def plan_assembly(body: FreeformRequest, request: Request, response: Respo
     """Run the Planner agent (with REA) and return the AssemblyManifest as JSON.
     Does NOT run Machinists. Allows the frontend to show the plan before execution.
     """
-    if (event := _route_event(body.prompt)) is not None:
+    if (event := _request_route(body)) is not None:
         return {"status": "routed", "route": event}
     selection = _generation_selection(body, request)
     selection_kwargs = _selection_kwargs(selection)
@@ -1702,11 +1780,14 @@ async def plan_assembly(body: FreeformRequest, request: Request, response: Respo
         raise HTTPException(400, "Invalid generation session.")
     response.headers["Cache-Control"] = "no-store"
     plan_t0 = time.monotonic()
-    logger.info("/plan: received prompt (%d chars)", len(body.prompt))
+    logger.info("/plan: received prompt (%d chars, %d files)", len(body.prompt), len(body.references))
+    references = await _read_references(body, selection)
+    reference_kwargs = {"references": references} if references is not None else {}
+    stated_dimensions: dict | None = None
     try:
         rea_t0 = time.monotonic()
         try:
-            requirements = await asyncio.wait_for(run_rea(body.prompt, **selection_kwargs), timeout=45)
+            requirements = await asyncio.wait_for(_text_requirements(body, selection_kwargs), timeout=45)
             logger.info(
                 "/plan: REA finished in %.1fs (requirements=%s)",
                 time.monotonic() - rea_t0,
@@ -1720,11 +1801,14 @@ async def plan_assembly(body: FreeformRequest, request: Request, response: Respo
                 time.monotonic() - rea_t0,
             )
             requirements = None
+        if references is not None:
+            stated_dimensions = getattr(requirements, "key_dimensions", None)
+            requirements = references.apply(requirements, purpose=body.brief())
 
         planner_t0 = time.monotonic()
         try:
             manifest = await asyncio.wait_for(
-                run_planner(body.prompt, requirements=requirements, **selection_kwargs),
+                run_planner(body.brief(), requirements=requirements, **selection_kwargs, **reference_kwargs),
                 timeout=150,
             )
         except TimeoutError:
@@ -1757,7 +1841,9 @@ async def plan_assembly(body: FreeformRequest, request: Request, response: Respo
 
     dof_violations = validate_dof_ranges(manifest)
     kinematic_meta = extract_kinematic_metadata(manifest)
-    plan_id = _generation_plans.store(binding, GenerationPlan(requirements, manifest), ttl=PLAN_TTL_SECONDS)
+    plan_id = _generation_plans.store(
+        binding, GenerationPlan(requirements, manifest, references=references, stated_dimensions=stated_dimensions),
+        ttl=PLAN_TTL_SECONDS)
 
     return {
         "status": "ok",
@@ -1790,6 +1876,7 @@ async def plan_assembly(body: FreeformRequest, request: Request, response: Respo
         "is_single_part": len(manifest.parts) == 1,
         "dof_violations": dof_violations,   # T2-02
         "kinematic": kinematic_meta,        # T2-03
+        **({"references": references.report(stated_dimensions)} if references is not None else {}),
     }
 
 
@@ -1873,14 +1960,15 @@ async def generate(body: BuildRequest, request: Request):
             plan = _generation_plans.lookup(body.plan_id, binding)
         if plan is None:
             raise HTTPException(409, "Plan is invalid or expired. Preview the design again.", headers=stream_headers)
-    elif (event := _route_event(body.prompt)) is not None:
+    elif (event := _request_route(body)) is not None:
         return StreamingResponse(iter([f"data: {json.dumps(event)}\n\n"]),
                                  media_type="text/event-stream", headers=stream_headers)
 
     selection = _generation_selection(body, request)
     return StreamingResponse(
-        _pipeline(body.prompt, run_aero=body.run_aero, run_struct=body.run_struct,
-                  selection=selection, plan=plan, check_route=False),
+        _pipeline(body.brief(), run_aero=body.run_aero, run_struct=body.run_struct,
+                  selection=selection, plan=plan, check_route=False,
+                  **({"body": body, "confirmed_dimensions": body.confirmed_dimensions} if body.references else {})),
         media_type="text/event-stream",
         headers=stream_headers,
     )
@@ -1952,6 +2040,8 @@ from gliders.api import attach_glider_routes
 attach_glider_routes(app, limiter)
 from cem.api import attach_cem_routes
 attach_cem_routes(app, limiter)
+from reference_inputs.api import attach_reference_routes
+attach_reference_routes(app, limiter)
 
 
 @app.get("/stats")

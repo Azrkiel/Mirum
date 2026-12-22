@@ -20,6 +20,10 @@ pyrender==0.1.45
 trimesh==4.4.3
 imageio==2.34.2
 
+# Draws PDF pages and reads their text layer for reference files (reference_inputs/worker.py).
+# PDFium, no JavaScript or XFA in these builds. pillow, ezdxf and defusedxml come with the pins above.
+pypdfium2==5.15.2
+
 # Passive-glider aerodynamic screening solver
 aerosandbox==4.2.10
 neuralfoil==0.3.3

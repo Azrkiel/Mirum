@@ -159,10 +159,18 @@ Download the files with `GET /download/{run_id}/{fmt}` (`fmt` is `step` or
 `glb`). The STEP is the exact revision the structural acceptance gate validated
 and rendered, not a second execution of the script. Files are kept for 6 hours.
 
+### Starting from a drawing, picture or 3D file
+
+Attach up to two files under the prompt, or upload them with `POST /references`: PNG, JPEG, WebP, TIFF, BMP, PDF, DXF,
+STEP, IGES, STL, OBJ or 3MF. 3D files are measured directly. Printed sizes on a drawing are read by the model
+and count as requirements only when the file's own text or you confirm them; estimated sizes never do. How it works and
+what has not been proven with live models: [reference files](docs/implementation/reference-inputs.md).
+
 ### Endpoints
 
 | Endpoint | Method | Purpose |
 |----------|--------|---------|
+| `/references` | POST | Uploads one drawing, picture or 3D file and returns its id and measurements (no LLM) |
 | `/generate` | POST | Full pipeline, streamed |
 | `/engineering/generate` | POST | Deterministic typed cantilever CAD + measured STEP checks + bounded beam FEA; no LLM (API only) |
 | `/engineering/regen/config` | GET | Deterministic nozzle presets, parameter schema and runtime readiness |
@@ -291,6 +299,7 @@ backend/
   cad_aero.py          Wing and airfoil helpers (available to generated scripts)
   strategies.py        Per-domain instructions for the Machinist
   schemas.py           Pydantic models
+  reference_inputs/    Reads uploaded drawings, pictures and 3D files
   retrieval.py         Example lookup for few-shot prompts
   continuity_check.py  Surface continuity checks for Domain C
   geometry_analysis.py Curvature checks for Domain C

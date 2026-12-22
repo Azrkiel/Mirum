@@ -40,6 +40,7 @@ from generation_provider import (
     GenerationSelection,
     generation_model,
     validate_chatgpt_json,
+    with_pictures,
 )
 from pydantic import BaseModel, StrictStr
 from propulsion.rea_schema import (
@@ -587,7 +588,7 @@ class _Clarification(BaseModel):
 
 
 async def run_clarifier(
-    prompt: str, *, selection: GenerationSelection | None = None,
+    prompt: str, *, selection: GenerationSelection | None = None, references=None,
 ) -> list[str]:
     """Pre-Planner clarification agent.
 
@@ -619,7 +620,9 @@ async def run_clarifier(
 
     try:
         response = await model.generate_content_async(
-            f"Identify missing specifications in this design prompt:\n\n{prompt}",
+            f"Identify missing specifications in this design prompt:\n\n{prompt}"
+            + (f"\n\nThe user also attached files. Do not ask for anything they give.\n{references.brief()}"
+               if references is not None else ""),
             generation_config={
                 **_clar_gen,
                 "response_mime_type": "application/json",
@@ -649,11 +652,13 @@ async def run_planner(
     requirements: "DesignRequirements | None" = None,
     *,
     selection: GenerationSelection | None = None,
+    references=None,
 ) -> AssemblyManifest:
     """Subagent 1: The Draftsman.
 
     Converts a natural-language mechanical request into a structured
-    AssemblyManifest using Gemini's structured output mode.
+    AssemblyManifest using Gemini's structured output mode. ``references`` is
+    the ReferenceContext of the user's attached files, or None.
     """
     _plan_model, _plan_gen = _agent_model("planner", MODEL_PRO)
     model = generation_model(
@@ -764,6 +769,8 @@ async def run_planner(
         )
     else:
         planner_input = user_prompt
+    if references is not None:
+        planner_input += f"\n\n{references.brief()}"
 
     chatgpt = isinstance(selection, ChatGPTSelection)
     schema = AssemblyManifest.model_json_schema() if chatgpt else _get_gemini_schema()
@@ -773,7 +780,7 @@ async def run_planner(
     )
     llm_t0 = time.monotonic()
     response = await model.generate_content_async(
-        planner_input,
+        with_pictures(planner_input, references.pages() if references is not None else None),
         generation_config={
             **_plan_gen,
             "response_mime_type": "application/json",
@@ -839,6 +846,7 @@ async def run_machinist(
     is_final_retry: bool = False,
     *,
     selection: GenerationSelection | None = None,
+    references=None,
 ) -> str:
     """Subagent 2: The Machinist.
 
@@ -909,6 +917,9 @@ async def run_machinist(
         f"Description: {part_def.description}\n"
         f"Anchor Tags: {part_def.anchor_tags}\n"
     )
+    pictures = references.pages() if references is not None else None
+    if pictures:
+        prompt += references.picture_note()
 
     if error_context:
         prompt += (
@@ -919,7 +930,7 @@ async def run_machinist(
         )
 
     response = await model.generate_content_async(
-        prompt, generation_config=gen_config or None
+        with_pictures(prompt, pictures), generation_config=gen_config or None
     )
 
     # Log token usage for cost analysis (T1-10)
@@ -994,6 +1005,7 @@ async def run_critic_loop(
     dims_part_scoped: bool = False,
     *,
     selection: GenerationSelection | None = None,
+    references=None,
 ) -> tuple[str, str, dict | None]:
     """Subagent 3: The QA Inspector (Critic Loop).
 
@@ -1012,6 +1024,8 @@ async def run_critic_loop(
             dimension-vs-spec check when key_dimensions is present.
         dims_part_scoped: True in multi-part assemblies - only dimensions
             whose name mentions this part_id are checked against this part.
+        references: ReferenceContext of attached files. The Machinist sees their
+            pages, and the finished part never becomes an example for others.
 
     Returns:
         (validated_code, step_file_path, geometry_cert) — the clean CadQuery
@@ -1041,6 +1055,7 @@ async def run_critic_loop(
         retry_failure_class: str | None = None
         retry_techniques: list[str] | None = None
         history: list[str] = []
+        reference_kwargs = {"references": references} if references is not None else {}
         key_dims = getattr(requirements, "key_dimensions", None) if requirements else None
 
         for attempt in range(1, max_retries + 1):
@@ -1054,7 +1069,7 @@ async def run_critic_loop(
                 # failure history to reason about - a single-attempt budget
                 # must not silently become a Pro-priced request.
                 is_final_retry=(attempt == max_retries and attempt > 1),
-                **selection_kwargs,
+                **selection_kwargs, **reference_kwargs,
             )
             unit_error = unconverted_metre_builders(code)
             result = (
@@ -1265,15 +1280,18 @@ async def run_critic_loop(
                         success=True,
                         description=part_def.description,
                         check_report=report.to_telemetry(),
+                        **({"reusable": False} if references is not None else {}),
                     )
                     # Only fully-verified code enters the few-shot index -
                     # geometrically-rejected scripts must never be re-served
-                    # as "successful examples".
-                    add_to_index(
-                        description=part_def.description,
-                        code=code,
-                        domain=domain,
-                    )
+                    # as "successful examples". Neither is a part copied from
+                    # someone's uploaded file.
+                    if references is None:
+                        add_to_index(
+                            description=part_def.description,
+                            code=code,
+                            domain=domain,
+                        )
                     # LVM scoring (T1-07) - async, fire-and-forget, non-blocking
                     if not isinstance(selection, ChatGPTSelection):
                         _spawn_background(

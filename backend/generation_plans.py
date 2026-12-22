@@ -15,12 +15,16 @@ class PlanBinding:
     provider: Literal["chatgpt", "gemini"]
     model: str | None
     prompt: str = field(repr=False)
+    references: tuple = ()  # (file id, role) pairs; a plan made from other files is another plan
 
 
 @dataclass(frozen=True)
 class GenerationPlan:
     requirements: DesignRequirements | None = field(repr=False)
     manifest: AssemblyManifest = field(repr=False)
+    # Attached files as read for the preview, and the sizes the user's own text gave before they were added.
+    references: "ReferenceContext | None" = field(default=None, repr=False)  # noqa: F821
+    stated_dimensions: dict | None = field(default=None, repr=False)
 
 
 class GenerationPlans:
@@ -55,4 +59,6 @@ class GenerationPlans:
         return GenerationPlan(
             plan.requirements.model_copy(deep=True) if plan.requirements is not None else None,
             plan.manifest.model_copy(deep=True),
+            references=plan.references,  # immutable
+            stated_dimensions=dict(plan.stated_dimensions) if plan.stated_dimensions is not None else None,
         )
