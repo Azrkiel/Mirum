@@ -52,6 +52,9 @@ def recheck(source_map: dict, *, ir_bytes: bytes | None = None, compiler_code: s
     obligation with the same key, and a verdict with the same cache key and state, is carried forward instead of
     rechecked, and the result's ``recheck`` block counts both. Without it every entry is rechecked and the
     certificate's ``source`` fields are not compared (a full fresh recheck)."""
+    if source_map.get('unit_kind') == 'assembly':  # MEL 0.5 (U3)
+        return recheck_assembly(source_map, ir_bytes=ir_bytes, compiler_code=compiler_code, source=source,
+                                imports=imports)
     problems: list[dict] = []
     if source is not None and sha256(source) != source_map.get('source_sha256'):
         problems.append({'path': 'source_sha256', 'rechecker': sha256(source),
@@ -171,6 +174,49 @@ def recheck(source_map: dict, *, ir_bytes: bytes | None = None, compiler_code: s
         reported = None  # a level counts only if compiler and rechecker agree
     result.update(agree=not problems, differences=problems,
                   level={'reported': reported, 'rechecker': own_level, 'gates': False})
+    return result
+
+
+def recheck_assembly(source_map: dict, *, ir_bytes: bytes | None = None, compiler_code: str | None = None,
+                     source: bytes | None = None, imports: dict | None = None) -> dict:
+    """MEL 0.5 (U3): recheck one assembly unit from its source map and this rechecker's summaries of its children:
+    the record (placements, arrays, exports, checks), the interface and its hash, and every seat and attach."""
+    from .assembly import derive_assembly, record_bytes
+    problems: list[dict] = []
+    if source is not None and sha256(source) != source_map.get('source_sha256'):
+        problems.append({'path': 'source_sha256', 'rechecker': sha256(source),
+                         'compiler': source_map.get('source_sha256')})
+    result: dict = {'schema_version': RESULT_VERSION, 'design': source_map.get('design'), 'kind': 'assembly'}
+    try:
+        record, obligations, work, unit = derive_assembly(source_map, imports)
+        mine = {'accepted': True}
+    except Refusal as r:
+        mine = {'accepted': False, 'code': r.code, 'span': r.span}
+    compiler_accepts = ir_bytes is not None
+    result['decision'] = {'compiler': 'accepted' if compiler_accepts else 'refused',
+                          'rechecker': 'accepted' if mine['accepted'] else 'refused'}
+    if not mine['accepted']:
+        result['decision'].update(rechecker_code=mine['code'], rechecker_span=mine['span'])
+    if not compiler_accepts:
+        result['decision']['compiler_code'] = compiler_code
+    if mine['accepted'] != compiler_accepts:
+        problems.append({'path': 'decision', 'rechecker': result['decision']['rechecker'],
+                         'compiler': result['decision']['compiler']})
+    if not mine['accepted'] or not compiler_accepts:
+        result.update(agree=not problems, differences=problems, level={'reported': None, 'gates': False})
+        return result
+    own = record_bytes(record)
+    if own != ir_bytes:
+        problems += differences(record, json.loads(ir_bytes.decode('ascii')), 'record')
+        if not problems:
+            problems.append({'path': 'record.<bytes>', 'rechecker': sha256(own), 'compiler': sha256(ir_bytes)})
+    order = {None: -1, 'L0': 0, 'L1': 1, 'L2': 2}
+    levels = [(imports or {})[i['content_sha256']]['level'] for i in unit['imports']]
+    lowest = min(levels, key=lambda x: order[x]) if levels else None
+    result['unit_full'] = unit
+    result['unit'] = {k: unit[k] for k in ('kind', 'interface_sha256', 'imports', 'height')}
+    result.update(record_sha256=sha256(own), obligations=obligations, work_units=work, agree=not problems,
+                  differences=problems, level={'reported': lowest, 'children_lowest': lowest, 'gates': False})
     return result
 
 
