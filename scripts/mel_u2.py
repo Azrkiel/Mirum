@@ -35,9 +35,9 @@ import mel_u2_models as M  # noqa: E402
 
 FROZEN = M.FROZEN
 FROZEN_SHA256 = {  # written by `mel_u2_models.py freeze`, before the first scored run
-    'manifest.json': None,
-    'edits.json': None,
-    'fixtures.json': None,
+    'manifest.json': '4f7c2186dd9ed87bbfbcb98e6363190cfb5a98743fe42e36833aa17c3d0b62e7',
+    'edits.json': '3b421467ca20271044868af7cff67264fb78582e631496fa9f4974861619bcc4',
+    'fixtures.json': '9509b6a30fc3fddb390e14b7595b08697b5595e41055b4fb88e345e14826e059',
 }
 EDIT_BUDGET_S = 0.200  # proposed in the scale plan, approved with section 13
 
