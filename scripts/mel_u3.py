@@ -325,7 +325,7 @@ def unchanged() -> dict:
 # ---------------------------------------------------------------- item 2: measured fixtures (gate image)
 
 def _certify(root_text: str, store_text: dict, step_limit: int = 100_000, verify: bool = True,
-             out_dir: Path | None = None):
+             out_dir: Path | None = None, recheck: bool = True):
     import mirum_recheck
     from engineering.language.units import compile_units
     from engineering.program import assembly_build as B
@@ -336,6 +336,8 @@ def _certify(root_text: str, store_text: dict, step_limit: int = 100_000, verify
     sources = {**store, graph.root: root}
     leaves = graph.units[graph.root].compiled.record.get('leaves', 1)
     out = B.certify(graph, sources, out_dir or Path(tempfile.mkdtemp(prefix='u3-')), step=leaves <= step_limit)
+    if not recheck:
+        return graph, out, None
     maps = {h: source_map(sources[h]) for h in graph.units}
     irb = {h: u.compiled.ir_bytes for h, u in graph.units.items()}
     res = mirum_recheck.recheck_units(maps, graph.root, ir_bytes=irb, certificates=out['certificates'],
@@ -500,30 +502,52 @@ def _memory_failure(exc: BaseException) -> bool:
 
 
 def field_job(n: int, step_dir: str) -> dict:
-    """One bolt-field request in this process (run capped by ``_capped``): certify with the STEP, then the
-    rechecker. A memory failure anywhere is MEL-R012, and the request's files are removed: no partial output."""
+    """One bolt-field request in this process (run capped by ``_capped``): build, measure and certify with the
+    STEP; the certificate, measurements and sources go to ``request.json`` for the rechecker, which runs in its own
+    capped process (``recheck_job``). A memory failure is MEL-R012, and the request's files are removed: no
+    partial output."""
     out_dir = Path(step_dir)
     try:
         root, store = M.bolt_field(n)
-        graph, out, res = _certify(root.decode(), {h: s.decode() for h, s in store.items()}, step_limit=10 ** 9,
-                                   out_dir=out_dir)
+        graph, out, _ = _certify(root.decode(), {h: s.decode() for h, s in store.items()}, step_limit=10 ** 9,
+                                 out_dir=out_dir, recheck=False)
         cert = out['certificates'][graph.root]
         meas = out['measurements'][graph.root]
-        result = {'ok': True, 'part_builds': out['part_builds'], 'part_certificates': out['part_certificates'],
-                  'leaves': cert['program']['leaves'], 'level': cert['level'],
-                  'checks': [{k: x[k] for k in ('id', 'text', 'state', 'candidate_pairs', 'pose_classes')}
-                             | {'min_distance': min((c['distance'] for c in x['classes']), default=None)}
-                             for x in cert['checks']],
-                  'check_seconds': [c['seconds'] for c in meas['checks']], 'step': meas.get('step'),
-                  'rechecker_agrees': all(r.get('agree') for r in res.values()), 'peak_rss_mb': _peak_mb()}
-        _clear(out_dir)
-        return result
+        sources = {**store, graph.root: root}
+        (out_dir / 'request.json').write_text(json.dumps({
+            'root': graph.root, 'sources': {h: s.decode() for h, s in sources.items()},
+            'ir_bytes': {h: u.compiled.ir_bytes.decode() for h, u in graph.units.items()},
+            'certificates': out['certificates'], 'measurements': out['measurements']}, default=str))
+        return {'ok': True, 'part_builds': out['part_builds'], 'part_certificates': out['part_certificates'],
+                'leaves': cert['program']['leaves'], 'level': cert['level'],
+                'checks': [{k: x[k] for k in ('id', 'text', 'state', 'candidate_pairs', 'pose_classes')}
+                           | {'min_distance': min((c['distance'] for c in x['classes']), default=None)}
+                           for x in cert['checks']],
+                'check_seconds': [c['seconds'] for c in meas['checks']], 'step': meas.get('step'),
+                'peak_rss_mb': _peak_mb()}
     except Exception as exc:  # noqa: BLE001 - a memory failure is reported as MEL-R012, anything else re-raised
         if not _memory_failure(exc):
             raise
     _clear(out_dir)
     return {'ok': False, 'error': {'code': 'MEL-R012', 'message': 'the worker went over its memory cap; nothing '
                                    'was written'}, 'files_left': sum(1 for _ in out_dir.rglob('*'))}
+
+
+def recheck_job(step_dir: str) -> dict:
+    """The rechecker on a certified request, in its own capped process: every unit, and every check's candidate
+    pairs from its own sweep over the measured boxes."""
+    import mirum_recheck
+    from engineering.program.source_map import source_map
+    req = json.loads((Path(step_dir) / 'request.json').read_text())
+    t0 = time.perf_counter()
+    sources = {h: s.encode() for h, s in req['sources'].items()}
+    res = mirum_recheck.recheck_units({h: source_map(s) for h, s in sources.items()}, req['root'],
+                                      ir_bytes={h: s.encode() for h, s in req['ir_bytes'].items()},
+                                      certificates=req['certificates'], measurements=req['measurements'],
+                                      sources=sources)
+    return {'ok': True, 'agree': all(r.get('agree') for r in res.values()),
+            'differences': [d for r in res.values() for d in r.get('differences', [])][:5],
+            'seconds': round(time.perf_counter() - t0, 1), 'peak_rss_mb': _peak_mb()}
 
 
 def _clear(d: Path) -> None:
@@ -536,6 +560,9 @@ def bolt_field_gate(n: int = 1000, over: int = 1500) -> dict:
     t0 = time.perf_counter()
     work = Path(tempfile.mkdtemp(prefix='u3-field-'))
     main = _capped(['field-job', '--n', str(n), '--dir', str(work)], work=work)
+    recheck = _capped(['recheck-job', '--dir', str(work)]) if (main['result'] or {}).get('ok') else \
+        {'returncode': None, 'result': None, 'peak_rss_mb': None, 'wall_seconds': None}
+    _clear(work)
     work2 = Path(tempfile.mkdtemp(prefix='u3-over-'))
     over_cap = _capped(['field-job', '--n', str(over), '--dir', str(work2)], work=work2)
     r = main['result'] or {}
@@ -553,8 +580,11 @@ def bolt_field_gate(n: int = 1000, over: int = 1500) -> dict:
         'no_interference': checks.get('check no_interference;', {}).get('state'),
         'step_products': step.get('products'), 'step_instances': step.get('reread_instances'),
         'step_error_mm': step.get('max_placement_error_mm'), 'step_bytes': step.get('bytes'),
-        'step_seconds': step.get('seconds'), 'rechecker_agrees': r.get('rechecker_agrees'),
-        'peak_rss_mb': main['peak_rss_mb'], 'cap_mb': MEMORY_CAP // 2 ** 20, 'wall_seconds': main['wall_seconds'],
+        'step_seconds': step.get('seconds'),
+        'rechecker_agrees': (recheck['result'] or {}).get('agree'),
+        'rechecker_seconds': (recheck['result'] or {}).get('seconds'),
+        'rechecker_peak_rss_mb': (recheck['result'] or {}).get('peak_rss_mb'),
+        'peak_rss_mb': (r or {}).get('peak_rss_mb'), 'cap_mb': MEMORY_CAP // 2 ** 20, 'wall_seconds': main['wall_seconds'],
         'over_cap': {'bolts': over * over, 'returncode': over_cap['returncode'], 'code': (o.get('error') or {}).get('code'),
                      'files_left': o.get('files_left'), 'wall_seconds': over_cap['wall_seconds'],
                      'stderr_tail': over_cap['stderr_tail'][-300:]}}
@@ -565,10 +595,10 @@ def bolt_field_gate(n: int = 1000, over: int = 1500) -> dict:
                          and summary['clearance_seconds'] <= TARGETS['clearance_seconds']
                          and summary['step_products'] == 2 and summary['step_instances'] == n * n
                          and summary['step_error_mm'] is not None
-                         and summary['step_error_mm'] <= TARGETS['step_error_mm'] and r.get('rechecker_agrees')
+                         and summary['step_error_mm'] <= TARGETS['step_error_mm'] and summary['rechecker_agrees']
                          and summary['over_cap']['code'] == 'MEL-R012' and summary['over_cap']['files_left'] == 0)
     summary['seconds'] = round(time.perf_counter() - t0, 1)
-    return {'summary': summary, 'field': r, 'over_cap': o}
+    return {'summary': summary, 'field': r, 'recheck': recheck['result'], 'over_cap': o}
 
 
 # ---------------------------------------------------------------- item 8: the 10,000,000-step model
@@ -671,14 +701,15 @@ def _compile_assemblies(root_h: str, sources: dict, summaries: dict, stub=None) 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=('front', 'measured', 'bolt-field', 'field-job', 'ten-million'))
+    parser.add_argument('command', choices=('front', 'measured', 'bolt-field', 'field-job', 'recheck-job',
+                                            'ten-million'))
     parser.add_argument('--out')
     parser.add_argument('--n', type=int, default=1000)
     parser.add_argument('--parts', type=int, default=100_000)
     parser.add_argument('--dir')
     args = parser.parse_args(argv)
-    if args.command == 'field-job':
-        result = field_job(args.n, args.dir)
+    if args.command in ('field-job', 'recheck-job'):
+        result = field_job(args.n, args.dir) if args.command == 'field-job' else recheck_job(args.dir)
         Path(args.out).write_text(json.dumps(result, default=str))
         return 0 if result['ok'] else 1
     m = manifest()

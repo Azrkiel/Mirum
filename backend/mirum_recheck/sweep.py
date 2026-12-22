@@ -37,23 +37,37 @@ ORIENT = _orientations()
 
 
 def _exact(t) -> bool:
-    return all(type(x) is int for row in t[0] for x in row) and all(isinstance(x, Fraction) for x in t[1])
+    return all(type(x) is int for row in t[0] for x in row) and \
+        all(type(x) is int or isinstance(x, Fraction) for x in t[1])
+
+
+def _num(x):
+    """A whole Fraction as an int (exact either way, and faster to add)."""
+    return int(x) if isinstance(x, Fraction) and x.denominator == 1 else x
 
 
 def _mul(a, b):
     """a after b."""
     ra, ta = a
     rb, tb = b
+    if ra is _IDENT and rb is _IDENT:
+        return _IDENT, tuple(_num(x + y) for x, y in zip(ta, tb))
     r = tuple(tuple(sum(ra[i][k] * rb[k][j] for k in range(3)) for j in range(3)) for i in range(3))
     t = tuple(sum(ra[i][k] * tb[k] for k in range(3)) + ta[i] for i in range(3))
     if not (_exact(a) and _exact(b)):
         r = tuple(tuple(float(x) for x in row) for row in r)
         t = tuple(float(x) for x in t)
+    else:
+        t = tuple(_num(x) for x in t)
+        if r == _IDENT:
+            r = _IDENT
     return r, t
 
 
 def _inv(a):
     r, t = a
+    if r is _IDENT:
+        return _IDENT, tuple(-x for x in t)
     rt = tuple(tuple(r[j][i] for j in range(3)) for i in range(3))
     return rt, tuple(-sum(rt[i][k] * t[k] for k in range(3)) for i in range(3))
 
@@ -74,9 +88,9 @@ def _axis_turn(axis: str, deg: Fraction):
 
 
 def transform(rec: dict):
-    move = tuple(Fraction(x) for x in rec['move'])
+    move = tuple(_num(Fraction(x)) for x in rec['move'])
     if 'orientation' in rec:
-        return ORIENT[rec['orientation']], move
+        return (_IDENT if rec['orientation'] == 0 else ORIENT[rec['orientation']]), move
     r = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
     for axis, deg in rec['turn']:
         r = _mul((_axis_turn(axis, Fraction(deg)), (0.0, 0.0, 0.0)), (r, (0.0, 0.0, 0.0)))[0]
@@ -92,7 +106,7 @@ def _elements(item: dict):
         return
     if 'grid' in pat:
         sizes = [row[3] for row in pat['grid']]
-        steps = [tuple(Fraction(x) for x in row[:3]) for row in pat['grid']]
+        steps = [tuple(_num(Fraction(x)) for x in row[:3]) for row in pat['grid']]
         idx = [0] * len(sizes)
         while True:
             off = tuple(sum(idx[k] * steps[k][c] for k in range(len(sizes))) for c in range(3))
@@ -112,7 +126,7 @@ def _elements(item: dict):
             yield e, _mul((_axis_turn(axis, Fraction(step) * e), (Fraction(0),) * 3), base)
     else:
         for e, at in enumerate(pat['at']):
-            yield e, _mul((_IDENT, tuple(Fraction(x) for x in at)), base)
+            yield e, _mul((_IDENT, tuple(_num(Fraction(x)) for x in at)), base)
 
 
 def _items(rec: dict) -> list:
@@ -171,7 +185,10 @@ def pose_json(key) -> dict:
 
 
 def candidates(records: dict, root: str, check: dict, boxes: dict) -> dict:
-    """{'pairs': n, 'classes': {canonical pose json text: count}} for one check, by sort and sweep."""
+    """{'pairs': n, 'classes': {canonical pose json text: count}} for one check. Every leaf's world box goes into
+    a uniform grid of cells (cell size: the median box extent plus the limit); two boxes are tested when they share
+    a cell, and a pair is counted only in the cell holding the low corner of the overlap of their enlarged
+    extents, so each pair once. A plain spatial hash, independent of the compiler's hierarchy and lattice."""
     import json
     rec = records[root]
     child_hash = {c['name']: c['content_sha256'] for c in rec['children']}
@@ -189,33 +206,63 @@ def candidates(records: dict, root: str, check: dict, boxes: dict) -> dict:
                 g.extend(leaves(records, child_hash[it['child']], t, ((k, e),)))
             groups.append(g)
     dd = d + PAD
-    rows = []
+    leaf = []  # (box, group, path, part hash, transform)
     for gi, g in enumerate(groups):
         for path, h, t in g:
-            b = _world_box(t, boxes[h])
-            rows.append((b[0] - dd, b, gi, path, h, t))
-    rows.sort(key=lambda x: x[0])
+            leaf.append((_world_box(t, boxes[h]), gi, path, h, t))
+    groups = len(groups)
+    if not leaf:
+        return {'pairs': 0, 'classes': {}}
+    sizes = sorted(max(b[3 + c] - b[c] for c in range(3)) for b, *_ in leaf)
+    cell = sizes[len(sizes) // 2] + dd
+    grid: dict = {}
+    for i, (b, *_) in enumerate(leaf):
+        lo = [math.floor((b[c] - dd) / cell) for c in range(3)]
+        hi = [math.floor(b[3 + c] / cell) for c in range(3)]
+        for x in range(lo[0], hi[0] + 1):
+            for y in range(lo[1], hi[1] + 1):
+                for z in range(lo[2], hi[2] + 1):
+                    grid.setdefault((x, y, z), []).append(i)
     classes: dict = {}
+    inverse: dict = {}
     pairs = 0
-    active: list = []
-    for row in rows:
-        lo_x = row[0]
-        active = [a for a in active if a[1][3] >= lo_x]
-        b = row[1]
-        for a in active:
-            if len(groups) == 2 and a[2] == row[2]:
-                continue
-            ab = a[1]
-            if all(b[c] - dd <= ab[3 + c] and ab[c] - dd <= b[3 + c] for c in range(3)):
-                key = _pose(a[4], a[5], row[4], row[5])
-                if key is None:
-                    p, q = sorted((path_text(a[3]), path_text(row[3])))
-                    key = ('single', p, q)
-                k = json.dumps(pose_json(key), sort_keys=True)
+    for key, members in grid.items():
+        n = len(members)
+        for u in range(n):
+            i = members[u]
+            a = leaf[i]
+            ab = a[0]
+            for v in range(u + 1, n):
+                j = members[v]
+                b = leaf[j]
+                if groups == 2 and a[1] == b[1]:
+                    continue
+                bb = b[0]
+                if not all(bb[c] - dd <= ab[3 + c] and ab[c] - dd <= bb[3 + c] for c in range(3)):
+                    continue
+                corner = tuple(math.floor((max(ab[c], bb[c]) - dd) / cell) for c in range(3))
+                if corner != key:
+                    continue  # counted in the cell of the overlap's low corner
+                k = _pose_cached(a, b, inverse)
+                if k is None:
+                    p, q = sorted((path_text(a[2]), path_text(b[2])))
+                    k = ('single', p, q)
                 classes[k] = classes.get(k, 0) + 1
                 pairs += 1
-        active.append(row)
-    return {'pairs': pairs, 'classes': classes}
+    return {'pairs': pairs, 'classes': {json.dumps(pose_json(k), sort_keys=True): n for k, n in classes.items()}}
+
+
+def _pose_cached(a, b, inverse: dict):
+    ta, tb = a[4], b[4]
+    if not (_exact(ta) and _exact(tb)):
+        return None
+    ia = inverse.get(id(ta)) or inverse.setdefault(id(ta), _inv(ta))
+    ib = inverse.get(id(tb)) or inverse.setdefault(id(tb), _inv(tb))
+
+    def key(t):
+        r, v = t
+        return (tuple(x for row in r for x in row), tuple(v))
+    return min((a[3], b[3], key(_mul(ia, tb))), (b[3], a[3], key(_mul(ib, ta))))
 
 
 def verdict(check: dict, measured: list) -> str:
