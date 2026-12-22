@@ -478,6 +478,7 @@ class _ScannerV0_3(_ScannerV0_2):
 # ---------------------------------------------------------------- MEL 0.4 (LANGUAGE-0.4.md)
 
 KEYWORDS_V0_4 = KEYWORDS_V0_3 | {'component', 'use', 'where', 'requires', 'ensures', 'and'}  # R3: contracts
+KEYWORDS_V0_4 = KEYWORDS_V0_4 | {'part', 'export'}  # U2: part units and imports (LANGUAGE-0.4.md section 13)
 PUNCTUATION_V0_4 = PUNCTUATION_V0_3 | frozenset(':<>')
 PAIRS_V0_4 = frozenset({'<=', '>=', '==', '!='})  # R3: comparisons in contract clauses
 
@@ -499,3 +500,17 @@ class _ScannerV0_4(_ScannerV0_3):
     PUNCT = PUNCTUATION_V0_4
     WORDS = KEYWORDS_V0_4
     PAIRS = PAIRS_V0_4
+
+    def _identifier(self, i: int) -> int:
+        """U2: ``sha256:`` followed at once by letters or digits is one ``hash`` token (a content hash); the
+        parser and compiler check that it is 64 lower-case hex digits. Every other word lexes as in 0.3."""
+        text, n = self.text, self.n
+        if text.startswith('sha256:', i) and i + 7 < n and text[i + 7] in _ID_CHAR:
+            j = i + 7
+            while j < n and text[j] in _ID_CHAR:
+                j += 1
+            if j - i > 7 + MAX_IDENTIFIER:
+                raise _ScanError('MEL-L007', i, j - 1)
+            self._add('hash', text[i:j], i, j - 1)
+            return j
+        return super()._identifier(i)

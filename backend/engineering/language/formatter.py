@@ -107,10 +107,12 @@ def _block_v2(lines: list, head: str, notes, fields, close_notes, indent: str) -
 
 
 def _items_v2(lines: list[str], items, ind: str) -> None:
-    from .syntax import Field, LetDecl, NameDecl, RequireDecl, StepDecl, UseDecl
+    from .syntax import Field, ImportDecl, LetDecl, NameDecl, RequireDecl, StepDecl, UseDecl
     for item in items:
         if isinstance(item, StepDecl):
             _block_v2(lines, f'{ind}{item.kind} {item.name}', item.notes, item.fields, item.close_notes, ind)
+        elif isinstance(item, ImportDecl):  # U2
+            _statement(lines, item.notes, ind, f'{ind}use part {item.name} = {import_target_text(item)};')
         elif isinstance(item, UseDecl):
             _block_v2(lines, f'{ind}use {item.component} {item.name}', item.notes, item.args, item.close_notes, ind)
         elif isinstance(item, RequireDecl):
@@ -139,6 +141,17 @@ def clause_text(c) -> str:
     return f'ensures measured {c.measure}({subjects}) {c.op} {_value_v2(c.limit, "")};'
 
 
+def header_text(h) -> str:
+    """U2: the canonical text of one item of a part's header (an export or a measured clause)."""
+    if h.kind == 'export':
+        return f'export {h.name} = {_value_v2(h.value, "")};'
+    return clause_text(h)
+
+
+def import_target_text(item) -> str:
+    return json.dumps(item.target, ensure_ascii=True) if item.target_kind == 'string' else item.target
+
+
 def where_text(param) -> str:
     return _compares(param.where)
 
@@ -159,7 +172,13 @@ def format_program_v0_2(program) -> str:
         _items_v2(lines, comp.items, '  ')
         lines += _comment_lines(comp.close_notes.leading, '  ')
         lines.append(_with_trailing('}', comp.close_notes.trailing))
-    _statement(lines, program.design_notes, '', f'design {program.design} {{')
+    if program.unit_kind == 'part' and program.header:  # U2: exports and clauses between the name and the body
+        _statement(lines, program.design_notes, '', f'part {program.design}')
+        for h in program.header:
+            _statement(lines, h.notes, '  ', '  ' + header_text(h))
+        lines.append('{')
+    else:
+        _statement(lines, program.design_notes, '', f'{program.unit_kind} {program.design} {{')
     ind = '  '
     _items_v2(lines, program.items, ind)
     lines += _comment_lines(program.close_notes.leading, ind)

@@ -72,14 +72,23 @@ class Context:
 
 
 class Engine:
-    def __init__(self, store=None):
+    """``push`` (MEL 0.4, U2): also keep reverse dependencies, and on an input change mark every query that read
+    it, directly or through other queries, as dirty. A query that is not dirty is then current without checking
+    what it read, so a change costs work only above it, not a walk of the whole memo table. Off by default (U1's
+    engine checks every dependency on demand); results are the same either way."""
+
+    def __init__(self, store=None, push: bool = False):
         self.store = store
+        self.push = push
+        self.rdeps: dict = {}  # push: node -> queries that read it ('input', key) for an input
+        self.dirty: set = set()
         self.revision = 0
         self.inputs: dict[str, tuple[bytes, str]] = {}
         self.memo: dict[tuple[str, str], _Memo] = {}
         self.fns: dict = {}
         self.counters = Counters()
         self._active: set = set()
+        self.trace: list | None = None  # MEL 0.4 (U2): when a list, every (query, key) that runs is appended
         if store is not None:
             self._load()
 
@@ -95,11 +104,23 @@ class Engine:
         old = self.inputs.get(key)
         if old is None or old[1] != sha:
             self.revision += 1
+            if self.push:
+                self._mark((_INPUT, key))
         self.inputs[key] = (data, sha)
 
     def remove_input(self, key: str) -> None:
         if self.inputs.pop(key, None) is not None:
             self.revision += 1
+            if self.push:
+                self._mark((_INPUT, key))
+
+    def _mark(self, start) -> None:
+        stack = [start]
+        while stack:
+            for node in self.rdeps.get(stack.pop(), ()):
+                if node not in self.dirty:
+                    self.dirty.add(node)
+                    stack.append(node)
 
     def get(self, name: str, key: str):
         return self._get(name, key)[0]
@@ -110,13 +131,17 @@ class Engine:
         if node in self._active:
             raise RuntimeError(f'query cycle at {name}({key})')
         memo = self.memo.get(node)
-        if memo is not None and memo.verified == self.revision:
-            return self._value(node, memo), memo.out
+        if memo is not None and (memo.verified == self.revision or (self.push and node not in self.dirty
+                                                                    and memo.verified >= 0)):
+            value = self._value(node, memo)
+            if value is not _MISSING:
+                return value, memo.out
         if memo is not None and self._deps_unchanged(memo):
             value = self._value(node, memo)
             if value is not _MISSING:
                 memo.verified = self.revision
                 self.counters.queries_reused += 1
+                self.dirty.discard(node)
                 return value, memo.out
         return self._run(node, memo)
 
@@ -145,12 +170,18 @@ class Engine:
         data = _canonical(value)
         out = _sha(data)
         self.counters.queries_run += 1
+        if self.trace is not None:
+            self.trace.append(node)
         self.counters.by_query[name] = self.counters.by_query.get(name, 0) + 1
         if memo is not None and memo.out == out:
             self.counters.cutoffs += 1
         if self.store is not None:
             self.store.put(data)
         self.memo[node] = _Memo(out, ctx.deps, self.revision, value, True)
+        if self.push:
+            self.dirty.discard(node)
+            for name_, key_, _ in ctx.deps:
+                self.rdeps.setdefault((name_, key_), set()).add(node)
         return value, out
 
     def _value(self, node, memo: _Memo):

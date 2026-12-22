@@ -184,7 +184,32 @@ class UseDecl:
     close_notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
 
 
-ItemV2 = Union[Field, LetDecl, NameDecl, StepDecl, RequireDecl, UseDecl]
+@dataclass(frozen=True)
+class ImportDecl:
+    """MEL 0.4 (U2): ``use part name = sha256:<hex>;``, first in a design or part body. ``target_kind`` is
+    ``hash`` for a ``sha256:`` token, ``string`` for a quoted path or URL and ``name`` for a bare name; the
+    compiler refuses the last two (MEL-C029) and checks the hash form."""
+    name: str
+    target: str
+    target_kind: str
+    span: Span = field(compare=False, repr=False)  # 'use' through ';'
+    name_span: Span = field(compare=False, repr=False)
+    target_span: Span = field(compare=False, repr=False)
+    notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
+
+
+ItemV2 = Union[Field, LetDecl, NameDecl, StepDecl, RequireDecl, UseDecl, ImportDecl]
+
+
+@dataclass(frozen=True)
+class ExportDecl:
+    """MEL 0.4 (U2): ``export name = step.selector;`` or ``export name = [x, y, z];`` in a part's header."""
+    name: str
+    value: 'ValueV2'
+    span: Span = field(compare=False, repr=False)
+    name_span: Span = field(compare=False, repr=False)
+    notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
+    kind: str = 'export'
 
 
 @dataclass(frozen=True)
@@ -257,3 +282,5 @@ class ProgramV2:
     close_notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
     end_comments: tuple[str, ...] = field(default=(), compare=False, repr=False)
     components: tuple[ComponentDecl, ...] = ()  # MEL 0.4: in source order, before the design
+    unit_kind: str = 'design'  # MEL 0.4 (U2): 'design' or 'part'
+    header: tuple = ()  # MEL 0.4 (U2): a part's ExportDecl and Measured clauses, in source order

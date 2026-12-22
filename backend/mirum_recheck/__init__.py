@@ -23,6 +23,9 @@ CERTIFICATE_VERSION = 'mirum_design_certificate_v0_2'
 def derive_program(source_map: dict) -> dict:
     """The rechecker's own IR record (with its fixed-requirements hash), obligations and work units, or a refusal
     ``{'refused': {...}}``."""
+    if source_map.get('unit_kind') == 'part' or any(i.get('item') == 'import' for i in source_map.get('items', ())):
+        # MEL 0.4 (U2): part units and imports are not rechecked yet; never agree by default
+        return {'not_covered': 'MEL 0.4 part units and imports (U2) are not covered by the rechecker yet'}
     try:
         ir, obligations, work, interfaces = derive(source_map)
     except Refusal as r:
@@ -56,6 +59,11 @@ def recheck(source_map: dict, *, ir_bytes: bytes | None = None, compiler_code: s
         problems.append({'path': 'source_sha256', 'rechecker': sha256(source),
                          'compiler': source_map.get('source_sha256')})
     mine = derive_program(source_map)
+    if 'not_covered' in mine:
+        return {'schema_version': RESULT_VERSION, 'design': source_map.get('design'), 'agree': False,
+                'not_covered': mine['not_covered'],
+                'differences': [{'path': 'coverage', 'rechecker': mine['not_covered'], 'compiler': None}],
+                'level': {'reported': None, 'gates': False}}
     compiler_accepts = ir_bytes is not None
     result: dict = {'schema_version': RESULT_VERSION, 'design': source_map.get('design'),
                     'decision': {'compiler': 'accepted' if compiler_accepts else 'refused',

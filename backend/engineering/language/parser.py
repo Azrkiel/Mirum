@@ -251,10 +251,9 @@ class _ParserV2(_Parser):
         header_notes = Notes(header_lead, self._take_trailing(semi.span.end.line))
         components = self._components()
         design_lead = self._leading()
-        design = self._keyword('design')
+        design = self._block_keyword()
         name = self._name()
-        brace = self._punct('{')
-        design_notes = Notes(design_lead, self._take_trailing(brace.span.end.line))
+        header, design_notes = self._unit_open(design_lead, name)
         items = []
         while True:
             lead = self._leading()
@@ -270,10 +269,18 @@ class _ParserV2(_Parser):
         end_comments = self._take_before(1 << 62)
         return ProgramV2(version.text, name.text, tuple(items), Span(first.span.start, close.span.end),
                          name.span, Span(design.span.start, close.span.end), header_notes, design_notes,
-                         close_notes, end_comments, components)
+                         close_notes, end_comments, components, design.text, header)
 
     def _components(self) -> tuple:
         return ()  # MEL 0.4 declares components here
+
+    def _block_keyword(self) -> Token:
+        return self._keyword('design')  # MEL 0.4 (U2) also takes 'part'
+
+    def _unit_open(self, lead: tuple[str, ...], name: Token) -> tuple[tuple, Notes]:
+        """The block's '{' and its notes; MEL 0.4 (U2) reads a part's exports and clauses before it."""
+        brace = self._punct('{')
+        return (), Notes(lead, self._take_trailing(brace.span.end.line))
 
     def _item(self, lead: tuple[str, ...]):
         tok = self.tok
@@ -494,7 +501,8 @@ class _ParserV3(_ParserV2):
 # ---------------------------------------------------------------- MEL 0.4 (LANGUAGE-0.4.md)
 
 from .lexer import tokenize_v0_4  # noqa: E402
-from .syntax import Clause, Compare, ComponentDecl, Measured, Param, Ref, UseDecl  # noqa: E402
+from .syntax import (Clause, Compare, ComponentDecl, ExportDecl, ImportDecl, Measured, Param,  # noqa: E402
+                     Ref, UseDecl)
 
 V0_4 = '0.4'
 CONSTRUCTION_VERSIONS = (V0_2, V0_3, V0_4)
@@ -580,6 +588,7 @@ class _ParserV4(_ParserV3):
             self.pending_lead = clead + after_brace
         notes = Notes(lead, trailing)
         items = []
+        self.in_component = True
         while True:
             ilead = self._leading()
             if self._is('}'):
@@ -589,6 +598,7 @@ class _ParserV4(_ParserV3):
             if self.tok.kind == 'eof':
                 raise make('MEL-P011', self.tok.span, 'Unexpected end of input; expected } to close the component')
             items.append(self._item(ilead))
+        self.in_component = False
         return ComponentDecl(name.text, tuple(params), tuple(items), Span(tok.span.start, close.span.end),
                              name.span, notes, close_notes, tuple(clauses))
 
@@ -644,8 +654,85 @@ class _ParserV4(_ParserV3):
         return Measured(measure.text, tuple(subjects), op.text, limit, Span(tok.span.start, end.span.end),
                         measure.span, op.span, Notes(lead, self._take_trailing(end.span.end.line)))
 
+    # U2: parts and imports (section 13)
+    in_component: bool = False
+    items_seen: bool = False  # a design or part body item other than an import was read
+
+    unit_kind: str = 'design'
+
+    def _block_keyword(self) -> Token:
+        if self.tok.kind == 'keyword' and self.tok.text == 'part':
+            self.unit_kind = 'part'
+            return self._advance()
+        return self._keyword('design')
+
+    def _unit_open(self, lead, name):
+        if self.unit_kind != 'part':
+            return super()._unit_open(lead, name)
+        trailing = self._take_trailing(name.span.end.line)
+        header = []
+        hlead: tuple[str, ...] = ()
+        while True:
+            hlead = self._leading()
+            tok = self.tok
+            if tok.kind == 'keyword' and tok.text == 'export':
+                self._advance()
+                ename = self._name()
+                self._punct('=', "'='")
+                value = self._value(3)
+                end = self._punct(';', "';'")
+                header.append(ExportDecl(ename.text, value, Span(tok.span.start, end.span.end), ename.span,
+                                         Notes(hlead, self._take_trailing(end.span.end.line))))
+            elif tok.kind == 'keyword' and tok.text == 'ensures':
+                clause = self._clause(hlead)
+                if clause.kind != 'ensures_measured':
+                    raise make('MEL-P004', clause.span, 'A part states ensures measured clauses only; value '
+                               'clauses belong to components')
+                header.append(clause)
+            else:
+                break
+        brace = self._punct('{', "'{'")
+        if trailing is None:
+            trailing = self._take_trailing(brace.span.end.line)
+            after_brace = ()
+        else:
+            extra = self._take_trailing(brace.span.end.line)
+            after_brace = (extra,) if extra is not None else ()
+        if hlead or after_brace:
+            self.pending_lead = hlead + after_brace
+        return tuple(header), Notes(lead, trailing)
+
+    def _import(self, lead, tok) -> ImportDecl:
+        self._advance()  # part
+        name = self._name()
+        self._punct('=', "'='")
+        target = self.tok
+        if target.kind == 'hash':
+            kind = 'hash'
+        elif target.kind == 'string':
+            kind = 'string'
+        elif target.kind == 'ident':
+            kind = 'name'
+        else:
+            raise self._unexpected('sha256: and the part\'s content hash')
+        self._advance()
+        end = self._punct(';', "';'")
+        return ImportDecl(name.text, target.text, kind, Span(tok.span.start, end.span.end), name.span,
+                          target.span, Notes(lead, self._take_trailing(end.span.end.line)))
+
     def _item(self, lead: tuple[str, ...]):
         tok = self.tok
+        if tok.kind == 'keyword' and tok.text == 'use' and self.tokens[self.i + 1].kind == 'keyword' \
+                and self.tokens[self.i + 1].text == 'part':
+            if self.in_component:
+                raise make('MEL-P004', tok.span, 'A component cannot import a part; imports belong to a design '
+                           'or part body')
+            if self.items_seen:
+                raise make('MEL-P004', tok.span, 'Imports come first in a design or part body')
+            self._advance()
+            return self._import(lead, tok)
+        if not self.in_component:
+            self.items_seen = True
         if tok.kind == 'keyword' and tok.text == 'use':
             self._advance()
             comp = self._name()

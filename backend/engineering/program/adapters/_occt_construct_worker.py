@@ -213,20 +213,29 @@ def resolve(shape, refs: list[str], signatures: dict, step: str, want: str):
 
 # ---------------------------------------------------------------- steps
 
-def build(ir: dict, times: list | None = None, cache: 'StepCache | None' = None, geometry: dict | None = None):
+def build(ir: dict, times: list | None = None, cache: 'StepCache | None' = None, geometry: dict | None = None,
+          units: dict | None = None, built: dict | None = None, signatures: dict | None = None):
     """``geometry`` (MEL speed S3): step ids whose shapes a cached verdict measures; each gets the SHA-256 of its
-    B-rep text taken right after the step is built or reused, before a later step can change it in place."""
+    B-rep text taken right after the step is built or reused, before a later step can change it in place.
+    ``units`` (MEL 0.4, U2): content hash -> {"ir", "exports"} of every imported part; each part is built once
+    per request (``built``) and each import gets a copy of its output and the signatures of its exports."""
     global O
     O = _occ()
     steps = ir['construction']['steps']
     shapes: dict[str, object] = {}
     sketches: dict[str, dict] = {}
-    signatures: dict[str, dict] = {}
+    signatures = {} if signatures is None else signatures
+    built = {} if built is None else built
     for step in steps:
         sid, op, a = step['id'], step['operation'].split('.')[1], step['args']
         try:
             if op == 'sketch':
                 sketches[sid] = G.sketch_from_args(a)
+                continue
+            if op == 'import':  # U2: the imported part, built from its own IR once per content hash
+                shapes[sid], signatures[sid] = _import(sid, a, units or {}, built)
+                if geometry is not None and sid in geometry:
+                    geometry[sid] = geometry_sha256(shapes[sid])
                 continue
             if cache is not None and cache.reuse(sid, shapes, signatures):
                 if geometry is not None and sid in geometry:
@@ -511,6 +520,24 @@ def _postcheck(op: str, sid: str, a: dict, shapes: dict) -> None:
         raise StepFailure('MEL-X002', sid, 'the shell did not remove material')
 
 
+def _import(sid: str, a: dict, units: dict, built: dict):
+    """MEL 0.4 (U2): a copy of an imported part's output and its exports' selector signatures. The part keeps
+    the position its own source gives it (0.4 has no placement), so the signatures hold unchanged."""
+    h = a['content_sha256']['text']
+    if h not in built:
+        entry = units.get(h)
+        if entry is None:
+            raise StepFailure('MEL-X001', sid, f'the request does not hold the imported part sha256:{h[:12]}...')
+        part_sigs: dict = {}
+        part_shapes, _ = build(entry['ir'], units=units, built=built, signatures=part_sigs)
+        out = part_shapes[entry['ir']['output']]
+        sigs = {e['name']: part_sigs[e['step']][e['selector']] for e in entry['exports']
+                if 'selector' in e and e['selector'] in part_sigs.get(e['step'], {})}
+        built[h] = (out, sigs)
+    shape, sigs = built[h]
+    return _copy(shape), dict(sigs)
+
+
 def _target(a, key, shapes):
     return shapes[a[key]['target']]
 
@@ -741,7 +768,8 @@ def run_request(request: dict) -> dict:
         if request.get('verdict_cache') is True:
             geometry = {s: None for p in ir['check_plan']['predicates']
                         if p['kind'] == 'clearance_ge' and p['evaluation'] == 'measured' for s in p['subjects']}
-        shapes, _ = build(ir, step_times, cache, geometry)
+        built: dict = {}
+        shapes, _ = build(ir, step_times, cache, geometry, units=request.get('units'), built=built)
         timing.append(['build', time.perf_counter_ns() - t0])
         timing.extend(step_times)
         output = shapes[ir['output']]
@@ -769,6 +797,8 @@ def run_request(request: dict) -> dict:
         result = {'ok': True, 'measured': measured, 'reread': reread_result,
                   'step_sha256': hashlib.sha256(data).hexdigest(), 'step_bytes': len(data),
                   'predicates': verdicts}
+        if built:  # MEL 0.4 (U2): each imported part, built once per content hash in this request
+            result['parts_built'] = sorted(built)
         if cache is not None:
             result['cache'] = cache.report()
         if vcache is not None:

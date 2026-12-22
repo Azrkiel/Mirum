@@ -516,7 +516,8 @@ _CONSTRUCT_KINDS = ('sketch', 'extrude', 'revolve', 'boolean', 'fillet', 'chamfe
                     'loft')
 # backend -> construction step kinds it can execute. Only OCCT executes construction steps in 0.2.
 CONSTRUCT_BACKENDS: Mapping[str, frozenset] = {
-    'occt': frozenset(_CONSTRUCT_KINDS), 'mirum-native': frozenset(), 'picogk': frozenset(),
+    'occt': frozenset(_CONSTRUCT_KINDS) | {'import'},  # 'import': MEL 0.4 (U2) part.import
+    'mirum-native': frozenset(), 'picogk': frozenset(),
 }
 _CONSTRUCT_TIMEOUT_S = 60
 
@@ -552,6 +553,7 @@ class ConstructBuild:
     cache: Mapping | None = None  # MEL speed S2: reused, rebuilt and rejected steps of a cached build
     verdict_cache: Mapping | None = None  # MEL speed S3: carried, measured and rejected verdicts
     measurement_source: str | None = None  # MEL speed S3: 'fresh' when the verdict cache is on
+    parts_built: tuple = ()  # MEL 0.4 (U2): content hashes of the imported parts built, each once
 
 
 def _construct_diagnostic(code: str, message: str, step: str | None, backend: str, span) -> ConstructDiagnostic:
@@ -564,12 +566,13 @@ def construct_supports(ir, backend: str) -> ConstructSupport:
     """Pure support check of a ProgramIR v0.2 for ``backend``: every step's operation must be executable in
     registry v0_8 and its kind supported by the backend. The first unsupported step is reported."""
     from ..errors import ProgramError
-    from ..registry import CONSTRUCT_REGISTRY
+    from ..registry import CONSTRUCT_REGISTRY, IMPORT_REGISTRY
     kinds = CONSTRUCT_BACKENDS.get(backend, frozenset())
+    registry = IMPORT_REGISTRY if ir.registry_version == IMPORT_REGISTRY.version else CONSTRUCT_REGISTRY
     for step in ir.construction.steps:
         kind = step.operation.split('.', 1)[1]
         try:
-            CONSTRUCT_REGISTRY.require_executable(step.operation, step.operation_version)
+            registry.require_executable(step.operation, step.operation_version)
         except ProgramError as exc:
             return ConstructSupport(backend, False, (_construct_diagnostic(
                 'MEL-X001', f'step {step.id!r}: {exc.message}', step.id, backend, step.span),))
@@ -606,7 +609,8 @@ class OcctConstructAdapter:
     def supports(self, ir) -> ConstructSupport:
         return construct_supports(ir, self.backend)
 
-    async def build(self, ir, out_dir: Path) -> ConstructBuild:
+    async def build(self, ir, out_dir: Path, units: dict | None = None) -> ConstructBuild:
+        """``units`` (MEL 0.4, U2): content hash -> {"ir", "exports"} of every part the program imports."""
         support = self.supports(ir)
         if not support.supported:
             return ConstructBuild(ok=False, diagnostics=support.diagnostics)
@@ -615,6 +619,8 @@ class OcctConstructAdapter:
         out_dir = Path(out_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
         payload = {'ir': json.loads(canonical_json_v2(ir)), 'out_dir': str(out_dir)}
+        if units:
+            payload['units'] = units
         if reproducible_step_enabled():
             payload['reproducible_step'] = True
         if self._step_cache:
@@ -657,8 +663,8 @@ class OcctConstructAdapter:
         lines = [line for line in str(outcome.get('stdout', '')).splitlines() if line.startswith('{')]
         return _parse_report(lines[-1] if lines else '')
 
-    def build_sync(self, ir, out_dir: Path) -> ConstructBuild:
-        return asyncio.run(self.build(ir, out_dir))
+    def build_sync(self, ir, out_dir: Path, units: dict | None = None) -> ConstructBuild:
+        return asyncio.run(self.build(ir, out_dir, units))
 
 
 def _construct_env() -> dict:
@@ -705,7 +711,8 @@ def _construct_result(report: Mapping, ir, out_dir: Path, backend: str, wall_ns:
     return ConstructBuild(ok=not diagnostics, diagnostics=diagnostics, measured=measured, reread=reread,
                           step_sha256=report['step_sha256'], step_path=out_dir / 'model.step',
                           predicates=tuple(report['predicates']), timing=timing, cache=cache,
-                          verdict_cache=verdicts, measurement_source=source)
+                          verdict_cache=verdicts, measurement_source=source,
+                          parts_built=tuple(report.get('parts_built') or ()))
 
 
 # ---------------------------------------------------------------- warm construct worker (MEL speed S1)

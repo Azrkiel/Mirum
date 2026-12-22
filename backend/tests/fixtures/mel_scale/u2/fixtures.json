@@ -1,0 +1,899 @@
+{
+ "cases": [
+  {
+   "construct": "part",
+   "expect": "ok",
+   "id": "part.pos.0",
+   "root": "language mirum \"0.4\";\npart bolt_0\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 3 mm]]; }\n  extrude shank { profile = s; distance = 20 mm; }\n  sketch h { plane = \"XY\"; offset = 20 mm; profile = [[\"start\", -6 mm, -6 mm], [\"line\", \"du\", 12 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 12 mm], [\"line\", \"horizontal\", \"u\", -6 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "part",
+   "expect": "ok",
+   "id": "part.pos.1",
+   "root": "language mirum \"0.4\";\npart bolt_1\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 22 mm; }\n  sketch h { plane = \"XY\"; offset = 22 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "part",
+   "expect": "ok",
+   "id": "part.pos.2",
+   "root": "language mirum \"0.4\";\npart bolt_2\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 5 mm]]; }\n  extrude shank { profile = s; distance = 24 mm; }\n  sketch h { plane = \"XY\"; offset = 24 mm; profile = [[\"start\", -8 mm, -8 mm], [\"line\", \"du\", 16 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 16 mm], [\"line\", \"horizontal\", \"u\", -8 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "part",
+   "expect": "ok",
+   "id": "part.pos.3",
+   "root": "language mirum \"0.4\";\npart bolt_3\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 3 mm]]; }\n  extrude shank { profile = s; distance = 26 mm; }\n  sketch h { plane = \"XY\"; offset = 26 mm; profile = [[\"start\", -9 mm, -9 mm], [\"line\", \"du\", 18 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 18 mm], [\"line\", \"horizontal\", \"u\", -9 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "part",
+   "expect": "ok",
+   "id": "part.pos.4",
+   "root": "language mirum \"0.4\";\npart bolt_4\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 28 mm; }\n  sketch h { plane = \"XY\"; offset = 28 mm; profile = [[\"start\", -6 mm, -6 mm], [\"line\", \"du\", 12 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 12 mm], [\"line\", \"horizontal\", \"u\", -6 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "part",
+   "expect": "ok",
+   "id": "part.pos.5",
+   "root": "language mirum \"0.4\";\npart bolt_5\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 5 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "part",
+   "expect": "ok",
+   "id": "part.pos.6",
+   "root": "language mirum \"0.4\";\npart bolt_6\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 3 mm]]; }\n  extrude shank { profile = s; distance = 32 mm; }\n  sketch h { plane = \"XY\"; offset = 32 mm; profile = [[\"start\", -8 mm, -8 mm], [\"line\", \"du\", 16 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 16 mm], [\"line\", \"horizontal\", \"u\", -8 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "part",
+   "expect": "ok",
+   "id": "part.pos.7",
+   "root": "language mirum \"0.4\";\npart bolt_7\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 34 mm; }\n  sketch h { plane = \"XY\"; offset = 34 mm; profile = [[\"start\", -9 mm, -9 mm], [\"line\", \"du\", 18 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 18 mm], [\"line\", \"horizontal\", \"u\", -9 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "part",
+   "expect": "ok",
+   "id": "part.pos.8",
+   "root": "language mirum \"0.4\";\npart bolt_8\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 5 mm]]; }\n  extrude shank { profile = s; distance = 36 mm; }\n  sketch h { plane = \"XY\"; offset = 36 mm; profile = [[\"start\", -6 mm, -6 mm], [\"line\", \"du\", 12 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 12 mm], [\"line\", \"horizontal\", \"u\", -6 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "part",
+   "expect": "ok",
+   "id": "part.pos.9",
+   "root": "language mirum \"0.4\";\npart bolt_9\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 3 mm]]; }\n  extrude shank { profile = s; distance = 38 mm; }\n  sketch h { plane = \"XY\"; offset = 38 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "part",
+   "expect": "MEL-C032",
+   "id": "part.neg.require",
+   "root": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  require { mass_max = 1 kg; }\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "part",
+   "expect": "MEL-C032",
+   "id": "part.neg.last_set",
+   "root": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n  pattern ps { target = out; arrangement = \"linear\"; count = 2; direction = \"X\"; spacing = 50 mm; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "part",
+   "expect": "MEL-C032",
+   "id": "part.neg.import_design",
+   "root": "language mirum \"0.4\";\ndesign bracket {\n  use part b = sha256:b868046b9343934854eecad4cab3a9d031fa0854fef615296d182095c0fd4caa;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+   "store": {
+    "a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+    "b868046b9343934854eecad4cab3a9d031fa0854fef615296d182095c0fd4caa": "language mirum \"0.4\";\ndesign bracket {\n  use part b = sha256:a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n"
+   },
+   "verify": true
+  },
+  {
+   "construct": "part",
+   "expect": "MEL-C020",
+   "id": "part.neg.no_steps",
+   "root": "language mirum \"0.4\";\npart empty\n{\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "part",
+   "expect": "MEL-P004",
+   "id": "part.neg.args",
+   "root": "language mirum \"0.4\";\npart p(x: length) {\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "part",
+   "expect": "MEL-P004",
+   "id": "part.neg.v03",
+   "root": "language mirum \"0.3\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "part",
+   "expect": "MEL-P004",
+   "id": "part.neg.requires_clause",
+   "root": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  requires 1 mm < 2 mm;\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "part",
+   "expect": "MEL-P004",
+   "id": "part.neg.value_clause",
+   "root": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures value 1 mm < 2 mm;\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "part",
+   "expect": "MEL-S010",
+   "id": "part.neg.name",
+   "root": "language mirum \"0.4\";\npart Bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "part",
+   "expect": "MEL-C023",
+   "id": "part.neg.second_solid",
+   "root": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  extrude extra { profile = h; distance = 1 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "export",
+   "expect": "ok",
+   "id": "export.pos.0",
+   "root": "language mirum \"0.4\";\npart bolt\n  export e0 = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "export",
+   "expect": "ok",
+   "id": "export.pos.1",
+   "root": "language mirum \"0.4\";\npart bolt\n  export e1 = head.start_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "export",
+   "expect": "ok",
+   "id": "export.pos.2",
+   "root": "language mirum \"0.4\";\npart bolt\n  export e2 = head.end_edges;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "export",
+   "expect": "ok",
+   "id": "export.pos.3",
+   "root": "language mirum \"0.4\";\npart bolt\n  export e3 = head.side_1;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "export",
+   "expect": "ok",
+   "id": "export.pos.4",
+   "root": "language mirum \"0.4\";\npart bolt\n  export e4 = head.side_edges;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "export",
+   "expect": "ok",
+   "id": "export.pos.5",
+   "root": "language mirum \"0.4\";\npart bolt\n  export e5 = shank.start_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "export",
+   "expect": "ok",
+   "id": "export.pos.6",
+   "root": "language mirum \"0.4\";\npart bolt\n  export e6 = shank.side_1;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "export",
+   "expect": "ok",
+   "id": "export.pos.7",
+   "root": "language mirum \"0.4\";\npart bolt\n  export e7 = head.end_edge_1;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "export",
+   "expect": "ok",
+   "id": "export.pos.8",
+   "root": "language mirum \"0.4\";\npart bolt\n  export e8 = head.side_edge_2;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "export",
+   "expect": "ok",
+   "id": "export.pos.9",
+   "root": "language mirum \"0.4\";\npart bolt\n  export e9 = shank.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "export",
+   "expect": "MEL-C009",
+   "id": "export.neg.whole_step",
+   "root": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export x = head;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "export",
+   "expect": "MEL-C008",
+   "id": "export.neg.no_selector",
+   "root": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export x = head.top;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "export",
+   "expect": "MEL-C006",
+   "id": "export.neg.unknown_step",
+   "root": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export x = nope.end_cap;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "export",
+   "expect": "MEL-C008",
+   "id": "export.neg.two_selectors",
+   "root": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export x = head.end_cap.x;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "export",
+   "expect": "MEL-C009",
+   "id": "export.neg.point_two",
+   "root": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export x = [1 mm, 2 mm];\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "export",
+   "expect": "MEL-C010",
+   "id": "export.neg.point_angle",
+   "root": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export x = [1 mm, 2 mm, 3 deg];\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "export",
+   "expect": "MEL-C005",
+   "id": "export.neg.duplicate",
+   "root": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export rim = head.side_1;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "export",
+   "expect": "MEL-C008",
+   "id": "export.neg.sketch",
+   "root": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export x = s.end_cap;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "export",
+   "expect": "MEL-C027",
+   "id": "export.neg.dunder",
+   "root": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export a__b = head.end_cap;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "export",
+   "expect": "MEL-C009",
+   "id": "export.neg.string",
+   "root": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export x = \"head\";\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "import",
+   "expect": "ok",
+   "id": "import.pos.union",
+   "root": "language mirum \"0.4\";\ndesign bracket {\n  use part b = sha256:a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+   "store": {
+    "a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n"
+   },
+   "verify": true
+  },
+  {
+   "construct": "import",
+   "expect": "ok",
+   "id": "import.pos.fillet_export",
+   "root": "language mirum \"0.4\";\ndesign bracket {\n  use part b = sha256:a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n  fillet f { target = out; edges = [b.rim]; radius = 1 mm; }\n}\n",
+   "store": {
+    "a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n"
+   },
+   "verify": true
+  },
+  {
+   "construct": "import",
+   "expect": "ok",
+   "id": "import.pos.name_export",
+   "root": "language mirum \"0.4\";\ndesign bracket {\n  use part b = sha256:a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n  name face = b.head_face;\n}\n",
+   "store": {
+    "a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n"
+   },
+   "verify": true
+  },
+  {
+   "construct": "import",
+   "expect": "ok",
+   "id": "import.pos.copy",
+   "root": "language mirum \"0.4\";\ndesign bracket {\n  use part b = sha256:a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0;\n  copy b2 { source = b; }\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n  boolean out2 { operation = \"union\"; target = out; tool = b2; }\n}\n",
+   "store": {
+    "a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n"
+   },
+   "verify": true
+  },
+  {
+   "construct": "import",
+   "expect": "ok",
+   "id": "import.pos.point_let",
+   "root": "language mirum \"0.4\";\ndesign bracket {\n  use part b = sha256:a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0;\n  let tip = b.tip;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+   "store": {
+    "a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n"
+   },
+   "verify": true
+  },
+  {
+   "construct": "import",
+   "expect": "ok",
+   "id": "import.pos.two_imports",
+   "root": "language mirum \"0.4\";\ndesign bracket {\n  use part n = sha256:b8101a5ede1517540a5a24f6a4eaad4536c4032412686dc13842b17c6787d18e;\n  use part b = sha256:a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n  boolean out2 { operation = \"union\"; target = out; tool = n; }\n}\n",
+   "store": {
+    "a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+    "b8101a5ede1517540a5a24f6a4eaad4536c4032412686dc13842b17c6787d18e": "language mirum \"0.4\";\npart nut\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 5 mm]]; }\n  extrude shank { profile = s; distance = 12 mm; }\n  sketch h { plane = \"XY\"; offset = 12 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n"
+   },
+   "verify": true
+  },
+  {
+   "construct": "import",
+   "expect": "ok",
+   "id": "import.pos.chain",
+   "root": "language mirum \"0.4\";\ndesign bracket {\n  use part b = sha256:d6269b7c5af05dfc6a8beb1e71b76370fa87bd0b1a35025daa410394bbd8ff84;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+   "store": {
+    "a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+    "d6269b7c5af05dfc6a8beb1e71b76370fa87bd0b1a35025daa410394bbd8ff84": "language mirum \"0.4\";\npart mid\n  export face = b.head_face;\n{\n  use part b = sha256:a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n"
+   },
+   "verify": true
+  },
+  {
+   "construct": "import",
+   "expect": "ok",
+   "id": "import.pos.shared",
+   "root": "language mirum \"0.4\";\ndesign bracket {\n  use part d = sha256:a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0;\n  use part b = sha256:d6269b7c5af05dfc6a8beb1e71b76370fa87bd0b1a35025daa410394bbd8ff84;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n  boolean out2 { operation = \"union\"; target = out; tool = d; }\n}\n",
+   "store": {
+    "a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+    "d6269b7c5af05dfc6a8beb1e71b76370fa87bd0b1a35025daa410394bbd8ff84": "language mirum \"0.4\";\npart mid\n  export face = b.head_face;\n{\n  use part b = sha256:a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n"
+   },
+   "verify": true
+  },
+  {
+   "construct": "import",
+   "expect": "ok",
+   "id": "import.pos.part_importer",
+   "root": "language mirum \"0.4\";\npart mid\n  export face = b.head_face;\n{\n  use part b = sha256:a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+   "store": {
+    "a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n"
+   },
+   "verify": true
+  },
+  {
+   "construct": "import",
+   "expect": "ok",
+   "id": "import.pos.reexport",
+   "root": "language mirum \"0.4\";\ndesign bracket {\n  use part b = sha256:d6269b7c5af05dfc6a8beb1e71b76370fa87bd0b1a35025daa410394bbd8ff84;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n  name f2 = b.face;\n}\n",
+   "store": {
+    "a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+    "d6269b7c5af05dfc6a8beb1e71b76370fa87bd0b1a35025daa410394bbd8ff84": "language mirum \"0.4\";\npart mid\n  export face = b.head_face;\n{\n  use part b = sha256:a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n"
+   },
+   "verify": true
+  },
+  {
+   "construct": "import",
+   "expect": "MEL-C028",
+   "id": "import.neg.missing_hash",
+   "root": "language mirum \"0.4\";\ndesign bracket {\n  use part b = sha256:1111111111111111111111111111111111111111111111111111111111111111;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+   "store": {
+    "a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n"
+   },
+   "verify": true
+  },
+  {
+   "construct": "import",
+   "expect": "MEL-C029",
+   "id": "import.neg.path",
+   "root": "language mirum \"0.4\";\ndesign bracket {\n  use part b = \"parts/bolt.mir\";\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+   "store": {
+    "a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n"
+   },
+   "verify": true
+  },
+  {
+   "construct": "import",
+   "expect": "MEL-C029",
+   "id": "import.neg.url",
+   "root": "language mirum \"0.4\";\ndesign bracket {\n  use part b = \"https://example.com/bolt.mir\";\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+   "store": {
+    "a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n"
+   },
+   "verify": true
+  },
+  {
+   "construct": "import",
+   "expect": "MEL-C029",
+   "id": "import.neg.bare_name",
+   "root": "language mirum \"0.4\";\ndesign bracket {\n  use part b = bolt;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+   "store": {
+    "a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n"
+   },
+   "verify": true
+  },
+  {
+   "construct": "import",
+   "expect": "MEL-C029",
+   "id": "import.neg.short_hash",
+   "root": "language mirum \"0.4\";\ndesign bracket {\n  use part b = sha256:a461849a0dd5ca720eceb5366da44ec010fae80f;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+   "store": {
+    "a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n"
+   },
+   "verify": true
+  },
+  {
+   "construct": "import",
+   "expect": "MEL-C031",
+   "id": "import.neg.edit_imported_step",
+   "root": "language mirum \"0.4\";\ndesign bracket {\n  use part b = sha256:a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n  fillet f { target = out; edges = [b.head.end_edges]; radius = 1 mm; }\n}\n",
+   "store": {
+    "a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n"
+   },
+   "verify": true
+  },
+  {
+   "construct": "import",
+   "expect": "MEL-C031",
+   "id": "import.neg.read_internal_step",
+   "root": "language mirum \"0.4\";\ndesign bracket {\n  use part b = sha256:a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n  fillet f { target = out; edges = [b.shank]; radius = 1 mm; }\n}\n",
+   "store": {
+    "a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n"
+   },
+   "verify": true
+  },
+  {
+   "construct": "import",
+   "expect": "MEL-C031",
+   "id": "import.neg.interface_mismatch",
+   "root": "language mirum \"0.4\";\ndesign bracket {\n  use part b = sha256:20e12d426d6eeda4f7166bdbe930510ec84f1b91b3bdbe8c771fe5aaadccf381;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n  fillet f { target = out; edges = [b.rim]; radius = 1 mm; }\n}\n",
+   "store": {
+    "20e12d426d6eeda4f7166bdbe930510ec84f1b91b3bdbe8c771fe5aaadccf381": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export edge_ring = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n"
+   },
+   "verify": true
+  },
+  {
+   "construct": "import",
+   "expect": "MEL-C031",
+   "id": "import.neg.point_as_selector",
+   "root": "language mirum \"0.4\";\ndesign bracket {\n  use part b = sha256:a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n  name t = b.tip;\n}\n",
+   "store": {
+    "a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n"
+   },
+   "verify": true
+  },
+  {
+   "construct": "import",
+   "expect": "MEL-C028",
+   "id": "import.neg.bad_bytes",
+   "root": "language mirum \"0.4\";\ndesign bracket {\n  use part b = sha256:a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+   "store": {
+    "a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n "
+   },
+   "verify": true
+  },
+  {
+   "construct": "import",
+   "expect": "MEL-C022",
+   "id": "import.neg.used_twice",
+   "root": "language mirum \"0.4\";\ndesign bracket {\n  use part b = sha256:a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n  boolean out2 { operation = \"union\"; target = out; tool = b; }\n}\n",
+   "store": {
+    "a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n"
+   },
+   "verify": true
+  },
+  {
+   "construct": "import",
+   "expect": "MEL-C023",
+   "id": "import.neg.unused",
+   "root": "language mirum \"0.4\";\ndesign bracket {\n  use part b = sha256:a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  extrude plate2 { profile = s; distance = 9 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = plate2; }\n}\n",
+   "store": {
+    "a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n"
+   },
+   "verify": true
+  },
+  {
+   "construct": "import",
+   "expect": "MEL-P004",
+   "id": "import.neg.after_items",
+   "root": "language mirum \"0.4\";\ndesign bracket {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  use part b = sha256:a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0;\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+   "store": {
+    "a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n"
+   },
+   "verify": true
+  },
+  {
+   "construct": "import",
+   "expect": "MEL-P004",
+   "id": "import.neg.in_component",
+   "root": "language mirum \"0.4\";\ncomponent k() {\n  use part b = sha256:a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0;\n}\ndesign d {\n}\n",
+   "store": {
+    "a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n"
+   },
+   "verify": true
+  },
+  {
+   "construct": "import",
+   "expect": "MEL-C005",
+   "id": "import.neg.duplicate_name",
+   "root": "language mirum \"0.4\";\ndesign bracket {\n  use part b = sha256:a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0;\n  sketch b { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 1 mm]]; }\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+   "store": {
+    "a461849a0dd5ca720eceb5366da44ec010fae80ff64f74fe1b3d41ba7ccd0fe0": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n"
+   },
+   "verify": true
+  },
+  {
+   "construct": "import",
+   "expect": "MEL-C030",
+   "id": "import.neg.cycle",
+   "root": "language mirum \"0.4\";\npart pa\n  export f = plate.end_cap;\n{\n  use part b = sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+   "store": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": "language mirum \"0.4\";\npart pa\n  export f = plate.end_cap;\n{\n  use part b = sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "language mirum \"0.4\";\npart pb\n  export f = plate.end_cap;\n{\n  use part b = sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n"
+   },
+   "verify": false
+  },
+  {
+   "construct": "import",
+   "expect": "MEL-R009",
+   "id": "import.neg.depth_65",
+   "root": "language mirum \"0.4\";\ndesign bracket {\n  use part b = sha256:19df39296b29c97556396f0122f3424912da3422156aa72db00f935a4b806082;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+   "store": {
+    "065a66dfa46a20339e1a97722da73d44139d48377b0208c972f56ef2b8ddc03c": "language mirum \"0.4\";\npart q41\n  export f = plate.end_cap;\n{\n  use part b = sha256:eb93c50a9e709a4edfc2ca2e453a2d0206d40f57f23c3c194fa15eeab6c86e29;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "0665c59a5ac621344bfe04b3a61737c875a4cbfc809cd6abbd10e0da0b711eee": "language mirum \"0.4\";\npart q16\n  export f = plate.end_cap;\n{\n  use part b = sha256:b890d043f1f9df0f7071783d70bd72d8a124ed9a7bdd96421f9913162cf347cb;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "095e3dce4bec25bf4021b060cefaf552528dde0015a507cc5819ffe68bc881e5": "language mirum \"0.4\";\npart q11\n  export f = plate.end_cap;\n{\n  use part b = sha256:8c364b7f18f566aaa80125a855bb8284fb51080d921c140ff31ad80f7f7ff223;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "0be58d8c3f7ba0eec1648a0829b80c1f5005447e2a399d623470e8c7a563fc92": "language mirum \"0.4\";\npart q0\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+    "0c313f78be0ad9f27978724d5b3aec9688e127b73d22b3e741754552db89531c": "language mirum \"0.4\";\npart q48\n  export f = plate.end_cap;\n{\n  use part b = sha256:c3d319d393c67ac3a45b2e8f1221e3894ea0d1a06489e1f5cf13b2963d0f7353;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "16580d0d349dc8963b8277dd32309732568a08a8126f5836b82f28842bbae238": "language mirum \"0.4\";\npart q63\n  export f = plate.end_cap;\n{\n  use part b = sha256:fb9ba8cdbcbc987bca58ea167e45fd60aee447cd8b7a7734de63ae9e7b724e73;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "19df39296b29c97556396f0122f3424912da3422156aa72db00f935a4b806082": "language mirum \"0.4\";\npart q64\n  export f = plate.end_cap;\n{\n  use part b = sha256:16580d0d349dc8963b8277dd32309732568a08a8126f5836b82f28842bbae238;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "23a4a49f021e496d0cf18ff439f3ec7bf6f40615b00e716dbeb4182b23954bf5": "language mirum \"0.4\";\npart q25\n  export f = plate.end_cap;\n{\n  use part b = sha256:bec9ce9c3703b8ee36babc9956771091a326345d97ba145cf30a57d7ad9cc125;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "313920947c438dee7eef8ace60e5d2bf1c372b531092ba658dfc75838bb364c4": "language mirum \"0.4\";\npart q4\n  export f = plate.end_cap;\n{\n  use part b = sha256:72da027ec60ee5102d5d4b018f25afd1c0c713d625e963a7afab80bd7b6ae8eb;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "352ca63c437e27dd729899fcd471da6223779aa5a94978238de9b09ade939700": "language mirum \"0.4\";\npart q37\n  export f = plate.end_cap;\n{\n  use part b = sha256:376fed9c9ba423586cff3020c672ce1699eb0b5d1c0a09013f607b42a2f14521;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "376fed9c9ba423586cff3020c672ce1699eb0b5d1c0a09013f607b42a2f14521": "language mirum \"0.4\";\npart q36\n  export f = plate.end_cap;\n{\n  use part b = sha256:feb2eccee37e28fb060c9159ab7f0041e11ee13a40767b951a934c954151f4b7;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "42affc38eabdb2948177f47cbedd4ee7c7d3b7704325935e21cc2b1b7b77fa2b": "language mirum \"0.4\";\npart q8\n  export f = plate.end_cap;\n{\n  use part b = sha256:4fd0be94af4dcd988fccdd77453c5a39b679fedccee2e693b5e13a07ae8b48ca;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "4acd1f2c813bec93856377ab50a9bf9405e721642c976e9edc5346fd2d19f2e0": "language mirum \"0.4\";\npart q34\n  export f = plate.end_cap;\n{\n  use part b = sha256:59c03d704fc26ba8d26760cf3c6de52762ef2e1f3d3fa88e969681b29594a206;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "4b3dd49c4d2aa1f405b7b8ec109ab76da814b5622458befe7aec0ddd18a87788": "language mirum \"0.4\";\npart q2\n  export f = plate.end_cap;\n{\n  use part b = sha256:bb91d5eef9b0f3f1efa1e4eaf7dc6595f2714d15f70ddf98d91fdd757c867178;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "4fd0be94af4dcd988fccdd77453c5a39b679fedccee2e693b5e13a07ae8b48ca": "language mirum \"0.4\";\npart q7\n  export f = plate.end_cap;\n{\n  use part b = sha256:6ae68f4543f0fb86a4b0c30ae116d75e852df56a1f2a5147bfd585dcc000bee7;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "56bc22d2d45022bef2ed4e2a11d562c018f11f4bd13056982b07c13aff69892c": "language mirum \"0.4\";\npart q12\n  export f = plate.end_cap;\n{\n  use part b = sha256:095e3dce4bec25bf4021b060cefaf552528dde0015a507cc5819ffe68bc881e5;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "59c03d704fc26ba8d26760cf3c6de52762ef2e1f3d3fa88e969681b29594a206": "language mirum \"0.4\";\npart q33\n  export f = plate.end_cap;\n{\n  use part b = sha256:9b548664dcd4f06b041744ec02d377dbd00cb855fce911c5a1f1d6570d1ce5dc;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "5bf362c33b978bc1aebc914feadf4a2c265984a643af87496e9f9f6a738ad6eb": "language mirum \"0.4\";\npart q53\n  export f = plate.end_cap;\n{\n  use part b = sha256:719283586875ff799c8261dc8161245ceecaa2b28235f1f9858b43ead6264381;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "5ccbdf0a31edc4af28177c9f8435f764e98bb6f2dae78b836642478f6134460e": "language mirum \"0.4\";\npart q46\n  export f = plate.end_cap;\n{\n  use part b = sha256:deaf1ac306d09a20186a67203c7e2551af91b05d624ff398323cc8ae02463649;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "645581531225fb981f55abb666b0072cc54c356109afac0852f230119840640e": "language mirum \"0.4\";\npart q29\n  export f = plate.end_cap;\n{\n  use part b = sha256:65963d634e4c2a8f5b2e385b2c875ff4eff7d22240daa186948af14d125121ef;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "65963d634e4c2a8f5b2e385b2c875ff4eff7d22240daa186948af14d125121ef": "language mirum \"0.4\";\npart q28\n  export f = plate.end_cap;\n{\n  use part b = sha256:b0f4ebd3841a932db056ae9b5ea6bdbf8e16d873cb3283e18a4c2a0140178b5e;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "695b7addb30ed90247374b95e700a707130ae98764e8f7139bbbbc4929346954": "language mirum \"0.4\";\npart q13\n  export f = plate.end_cap;\n{\n  use part b = sha256:56bc22d2d45022bef2ed4e2a11d562c018f11f4bd13056982b07c13aff69892c;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "69b7b49473be44e27782d86a97d2f2eb7a33e11e3c813ccea61ec64ef92d19c9": "language mirum \"0.4\";\npart q30\n  export f = plate.end_cap;\n{\n  use part b = sha256:645581531225fb981f55abb666b0072cc54c356109afac0852f230119840640e;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "6ae68f4543f0fb86a4b0c30ae116d75e852df56a1f2a5147bfd585dcc000bee7": "language mirum \"0.4\";\npart q6\n  export f = plate.end_cap;\n{\n  use part b = sha256:e4d1ca5a0be77e13e639bd175ef7fd19cff947c34dc889cb03a42516038bb9e8;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "6beca638df2012db295ff6333f4f1d28ef1088ac331e05a15850aafe34f92bb0": "language mirum \"0.4\";\npart q26\n  export f = plate.end_cap;\n{\n  use part b = sha256:23a4a49f021e496d0cf18ff439f3ec7bf6f40615b00e716dbeb4182b23954bf5;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "719283586875ff799c8261dc8161245ceecaa2b28235f1f9858b43ead6264381": "language mirum \"0.4\";\npart q52\n  export f = plate.end_cap;\n{\n  use part b = sha256:93daf006f68e98e271c00a2b092f05489678b0e46697852046e5aa32b86c58b1;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "7206a32120decc95464ce752b8d55e8781411375af0e03df8adb1dfdbe8c4cb4": "language mirum \"0.4\";\npart q54\n  export f = plate.end_cap;\n{\n  use part b = sha256:5bf362c33b978bc1aebc914feadf4a2c265984a643af87496e9f9f6a738ad6eb;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "72da027ec60ee5102d5d4b018f25afd1c0c713d625e963a7afab80bd7b6ae8eb": "language mirum \"0.4\";\npart q3\n  export f = plate.end_cap;\n{\n  use part b = sha256:4b3dd49c4d2aa1f405b7b8ec109ab76da814b5622458befe7aec0ddd18a87788;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "77f9ceb365b5720417cff65a100ce963202d7ed3d15f87831db7c4b7a83fdcc6": "language mirum \"0.4\";\npart q19\n  export f = plate.end_cap;\n{\n  use part b = sha256:d510ace5bbdfc4c1f17f4deba94f21658be24e6aba686f6bfda5afd0bc1ffb75;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "7e480e063fe4fff66922ac35e2ce70386c7d9cbaa6d348df9044e2d29ec782e1": "language mirum \"0.4\";\npart q60\n  export f = plate.end_cap;\n{\n  use part b = sha256:dde5be164bb81cc0b59207f3adf507d830c52aa11728fa6798afdd858d52a324;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "84fef478fb7ddb0da48e870e957e8c12592e10880316d560a86ca013d1146a0d": "language mirum \"0.4\";\npart q42\n  export f = plate.end_cap;\n{\n  use part b = sha256:065a66dfa46a20339e1a97722da73d44139d48377b0208c972f56ef2b8ddc03c;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "8a489e6d272b9b6395559319f9396f6894007bf1ffb48320601fec6eb48b2e31": "language mirum \"0.4\";\npart q49\n  export f = plate.end_cap;\n{\n  use part b = sha256:0c313f78be0ad9f27978724d5b3aec9688e127b73d22b3e741754552db89531c;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "8a54f01835166c50427a2cd04ad28f52c5ee0a10147507c6a91d98df1b03f9fb": "language mirum \"0.4\";\npart q44\n  export f = plate.end_cap;\n{\n  use part b = sha256:e9beda499d3f3b6d4b737bd7e77c5b56d58cd6fc8e612debd46ccd7365fbf318;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "8c364b7f18f566aaa80125a855bb8284fb51080d921c140ff31ad80f7f7ff223": "language mirum \"0.4\";\npart q10\n  export f = plate.end_cap;\n{\n  use part b = sha256:c5cd2f7beced6a7da22cb20f8b3d207c2904c8decd4dc25cbf5c0c2b8a5d13c9;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "8c6399684f1f0a346156573d22f0c945341e26dfab5461ccee00fe7ddfbcf224": "language mirum \"0.4\";\npart q31\n  export f = plate.end_cap;\n{\n  use part b = sha256:69b7b49473be44e27782d86a97d2f2eb7a33e11e3c813ccea61ec64ef92d19c9;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "8ed4214e565782b9f9601d838115c8ae6546193bfcdd87fcd3b51d79b5de673c": "language mirum \"0.4\";\npart q14\n  export f = plate.end_cap;\n{\n  use part b = sha256:695b7addb30ed90247374b95e700a707130ae98764e8f7139bbbbc4929346954;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "93daf006f68e98e271c00a2b092f05489678b0e46697852046e5aa32b86c58b1": "language mirum \"0.4\";\npart q51\n  export f = plate.end_cap;\n{\n  use part b = sha256:fec761ecfcb7bd5c1b0971a87bb2800674e0596ce3664bd9542d24435c1bfb89;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "9a25ab2858827ed3a22929bc3e1f84199cb7af006eb08df2ce7a22976abde10a": "language mirum \"0.4\";\npart q17\n  export f = plate.end_cap;\n{\n  use part b = sha256:0665c59a5ac621344bfe04b3a61737c875a4cbfc809cd6abbd10e0da0b711eee;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "9b548664dcd4f06b041744ec02d377dbd00cb855fce911c5a1f1d6570d1ce5dc": "language mirum \"0.4\";\npart q32\n  export f = plate.end_cap;\n{\n  use part b = sha256:8c6399684f1f0a346156573d22f0c945341e26dfab5461ccee00fe7ddfbcf224;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "a27258511a144651d507ab31858323e79027686809affc8df5eb3b1be81df447": "language mirum \"0.4\";\npart q55\n  export f = plate.end_cap;\n{\n  use part b = sha256:7206a32120decc95464ce752b8d55e8781411375af0e03df8adb1dfdbe8c4cb4;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "ab24934a2ad633ea12a386afe1684b746a5587b0cd78b4efcd5697dc40b51297": "language mirum \"0.4\";\npart q38\n  export f = plate.end_cap;\n{\n  use part b = sha256:352ca63c437e27dd729899fcd471da6223779aa5a94978238de9b09ade939700;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "ac45091819f69dccaaa271db84f5002f474dcb3227d0457cf347f5cfe2122312": "language mirum \"0.4\";\npart q23\n  export f = plate.end_cap;\n{\n  use part b = sha256:e8e0050d5386f595279b265d4b0e96016b2fe9fdb353d9e1b7fb8519d4edbb0b;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "b0f4ebd3841a932db056ae9b5ea6bdbf8e16d873cb3283e18a4c2a0140178b5e": "language mirum \"0.4\";\npart q27\n  export f = plate.end_cap;\n{\n  use part b = sha256:6beca638df2012db295ff6333f4f1d28ef1088ac331e05a15850aafe34f92bb0;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "b5d0efd25a80254df6b9eca0667c2cd97013101ac38448282e072d54211301b3": "language mirum \"0.4\";\npart q57\n  export f = plate.end_cap;\n{\n  use part b = sha256:cb70f547d491521bc3cbc6be33d6e105ed5a6e1451b88433a443640a9b770127;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "b890d043f1f9df0f7071783d70bd72d8a124ed9a7bdd96421f9913162cf347cb": "language mirum \"0.4\";\npart q15\n  export f = plate.end_cap;\n{\n  use part b = sha256:8ed4214e565782b9f9601d838115c8ae6546193bfcdd87fcd3b51d79b5de673c;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "bb91d5eef9b0f3f1efa1e4eaf7dc6595f2714d15f70ddf98d91fdd757c867178": "language mirum \"0.4\";\npart q1\n  export f = plate.end_cap;\n{\n  use part b = sha256:0be58d8c3f7ba0eec1648a0829b80c1f5005447e2a399d623470e8c7a563fc92;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "bec9ce9c3703b8ee36babc9956771091a326345d97ba145cf30a57d7ad9cc125": "language mirum \"0.4\";\npart q24\n  export f = plate.end_cap;\n{\n  use part b = sha256:ac45091819f69dccaaa271db84f5002f474dcb3227d0457cf347f5cfe2122312;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "c3d319d393c67ac3a45b2e8f1221e3894ea0d1a06489e1f5cf13b2963d0f7353": "language mirum \"0.4\";\npart q47\n  export f = plate.end_cap;\n{\n  use part b = sha256:5ccbdf0a31edc4af28177c9f8435f764e98bb6f2dae78b836642478f6134460e;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "c3e8de8ede5197c7c0851fc20e29677946e6d8540d8bf601e3aa0217e2633f44": "language mirum \"0.4\";\npart q61\n  export f = plate.end_cap;\n{\n  use part b = sha256:7e480e063fe4fff66922ac35e2ce70386c7d9cbaa6d348df9044e2d29ec782e1;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "c5cd2f7beced6a7da22cb20f8b3d207c2904c8decd4dc25cbf5c0c2b8a5d13c9": "language mirum \"0.4\";\npart q9\n  export f = plate.end_cap;\n{\n  use part b = sha256:42affc38eabdb2948177f47cbedd4ee7c7d3b7704325935e21cc2b1b7b77fa2b;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "c6e41ea9a2da908ba3099ee403f3f86b4636ccd211910a4bb3191e031c80a47a": "language mirum \"0.4\";\npart q21\n  export f = plate.end_cap;\n{\n  use part b = sha256:e5c8b090f7f11541a08c980535acef54a4e322ed7c14d5e06f3fb61b9b1e7a9e;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "c7ef7f948db5107f85ddb17c66da2d242372a6af7b486f8404b9578dc7ab27cb": "language mirum \"0.4\";\npart q58\n  export f = plate.end_cap;\n{\n  use part b = sha256:b5d0efd25a80254df6b9eca0667c2cd97013101ac38448282e072d54211301b3;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "cb70f547d491521bc3cbc6be33d6e105ed5a6e1451b88433a443640a9b770127": "language mirum \"0.4\";\npart q56\n  export f = plate.end_cap;\n{\n  use part b = sha256:a27258511a144651d507ab31858323e79027686809affc8df5eb3b1be81df447;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "cdafc2419ad196b4e731bddfd6514152536bf0245bd86eab7cb52d9bf674ade3": "language mirum \"0.4\";\npart q39\n  export f = plate.end_cap;\n{\n  use part b = sha256:ab24934a2ad633ea12a386afe1684b746a5587b0cd78b4efcd5697dc40b51297;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "d510ace5bbdfc4c1f17f4deba94f21658be24e6aba686f6bfda5afd0bc1ffb75": "language mirum \"0.4\";\npart q18\n  export f = plate.end_cap;\n{\n  use part b = sha256:9a25ab2858827ed3a22929bc3e1f84199cb7af006eb08df2ce7a22976abde10a;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "dde5be164bb81cc0b59207f3adf507d830c52aa11728fa6798afdd858d52a324": "language mirum \"0.4\";\npart q59\n  export f = plate.end_cap;\n{\n  use part b = sha256:c7ef7f948db5107f85ddb17c66da2d242372a6af7b486f8404b9578dc7ab27cb;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "deaf1ac306d09a20186a67203c7e2551af91b05d624ff398323cc8ae02463649": "language mirum \"0.4\";\npart q45\n  export f = plate.end_cap;\n{\n  use part b = sha256:8a54f01835166c50427a2cd04ad28f52c5ee0a10147507c6a91d98df1b03f9fb;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "e4d1ca5a0be77e13e639bd175ef7fd19cff947c34dc889cb03a42516038bb9e8": "language mirum \"0.4\";\npart q5\n  export f = plate.end_cap;\n{\n  use part b = sha256:313920947c438dee7eef8ace60e5d2bf1c372b531092ba658dfc75838bb364c4;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "e5c8b090f7f11541a08c980535acef54a4e322ed7c14d5e06f3fb61b9b1e7a9e": "language mirum \"0.4\";\npart q20\n  export f = plate.end_cap;\n{\n  use part b = sha256:77f9ceb365b5720417cff65a100ce963202d7ed3d15f87831db7c4b7a83fdcc6;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "e8e0050d5386f595279b265d4b0e96016b2fe9fdb353d9e1b7fb8519d4edbb0b": "language mirum \"0.4\";\npart q22\n  export f = plate.end_cap;\n{\n  use part b = sha256:c6e41ea9a2da908ba3099ee403f3f86b4636ccd211910a4bb3191e031c80a47a;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "e9beda499d3f3b6d4b737bd7e77c5b56d58cd6fc8e612debd46ccd7365fbf318": "language mirum \"0.4\";\npart q43\n  export f = plate.end_cap;\n{\n  use part b = sha256:84fef478fb7ddb0da48e870e957e8c12592e10880316d560a86ca013d1146a0d;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "eb93c50a9e709a4edfc2ca2e453a2d0206d40f57f23c3c194fa15eeab6c86e29": "language mirum \"0.4\";\npart q40\n  export f = plate.end_cap;\n{\n  use part b = sha256:cdafc2419ad196b4e731bddfd6514152536bf0245bd86eab7cb52d9bf674ade3;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "fb9ba8cdbcbc987bca58ea167e45fd60aee447cd8b7a7734de63ae9e7b724e73": "language mirum \"0.4\";\npart q62\n  export f = plate.end_cap;\n{\n  use part b = sha256:c3e8de8ede5197c7c0851fc20e29677946e6d8540d8bf601e3aa0217e2633f44;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "feb2eccee37e28fb060c9159ab7f0041e11ee13a40767b951a934c954151f4b7": "language mirum \"0.4\";\npart q35\n  export f = plate.end_cap;\n{\n  use part b = sha256:4acd1f2c813bec93856377ab50a9bf9405e721642c976e9edc5346fd2d19f2e0;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "fec761ecfcb7bd5c1b0971a87bb2800674e0596ce3664bd9542d24435c1bfb89": "language mirum \"0.4\";\npart q50\n  export f = plate.end_cap;\n{\n  use part b = sha256:8a489e6d272b9b6395559319f9396f6894007bf1ffb48320601fec6eb48b2e31;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n"
+   },
+   "verify": true
+  },
+  {
+   "construct": "import",
+   "expect": "ok",
+   "id": "import.pos.depth_64",
+   "root": "language mirum \"0.4\";\ndesign bracket {\n  use part b = sha256:16580d0d349dc8963b8277dd32309732568a08a8126f5836b82f28842bbae238;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+   "store": {
+    "065a66dfa46a20339e1a97722da73d44139d48377b0208c972f56ef2b8ddc03c": "language mirum \"0.4\";\npart q41\n  export f = plate.end_cap;\n{\n  use part b = sha256:eb93c50a9e709a4edfc2ca2e453a2d0206d40f57f23c3c194fa15eeab6c86e29;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "0665c59a5ac621344bfe04b3a61737c875a4cbfc809cd6abbd10e0da0b711eee": "language mirum \"0.4\";\npart q16\n  export f = plate.end_cap;\n{\n  use part b = sha256:b890d043f1f9df0f7071783d70bd72d8a124ed9a7bdd96421f9913162cf347cb;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "095e3dce4bec25bf4021b060cefaf552528dde0015a507cc5819ffe68bc881e5": "language mirum \"0.4\";\npart q11\n  export f = plate.end_cap;\n{\n  use part b = sha256:8c364b7f18f566aaa80125a855bb8284fb51080d921c140ff31ad80f7f7ff223;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "0be58d8c3f7ba0eec1648a0829b80c1f5005447e2a399d623470e8c7a563fc92": "language mirum \"0.4\";\npart q0\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 20000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+    "0c313f78be0ad9f27978724d5b3aec9688e127b73d22b3e741754552db89531c": "language mirum \"0.4\";\npart q48\n  export f = plate.end_cap;\n{\n  use part b = sha256:c3d319d393c67ac3a45b2e8f1221e3894ea0d1a06489e1f5cf13b2963d0f7353;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "16580d0d349dc8963b8277dd32309732568a08a8126f5836b82f28842bbae238": "language mirum \"0.4\";\npart q63\n  export f = plate.end_cap;\n{\n  use part b = sha256:fb9ba8cdbcbc987bca58ea167e45fd60aee447cd8b7a7734de63ae9e7b724e73;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "23a4a49f021e496d0cf18ff439f3ec7bf6f40615b00e716dbeb4182b23954bf5": "language mirum \"0.4\";\npart q25\n  export f = plate.end_cap;\n{\n  use part b = sha256:bec9ce9c3703b8ee36babc9956771091a326345d97ba145cf30a57d7ad9cc125;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "313920947c438dee7eef8ace60e5d2bf1c372b531092ba658dfc75838bb364c4": "language mirum \"0.4\";\npart q4\n  export f = plate.end_cap;\n{\n  use part b = sha256:72da027ec60ee5102d5d4b018f25afd1c0c713d625e963a7afab80bd7b6ae8eb;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "352ca63c437e27dd729899fcd471da6223779aa5a94978238de9b09ade939700": "language mirum \"0.4\";\npart q37\n  export f = plate.end_cap;\n{\n  use part b = sha256:376fed9c9ba423586cff3020c672ce1699eb0b5d1c0a09013f607b42a2f14521;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "376fed9c9ba423586cff3020c672ce1699eb0b5d1c0a09013f607b42a2f14521": "language mirum \"0.4\";\npart q36\n  export f = plate.end_cap;\n{\n  use part b = sha256:feb2eccee37e28fb060c9159ab7f0041e11ee13a40767b951a934c954151f4b7;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "42affc38eabdb2948177f47cbedd4ee7c7d3b7704325935e21cc2b1b7b77fa2b": "language mirum \"0.4\";\npart q8\n  export f = plate.end_cap;\n{\n  use part b = sha256:4fd0be94af4dcd988fccdd77453c5a39b679fedccee2e693b5e13a07ae8b48ca;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "4acd1f2c813bec93856377ab50a9bf9405e721642c976e9edc5346fd2d19f2e0": "language mirum \"0.4\";\npart q34\n  export f = plate.end_cap;\n{\n  use part b = sha256:59c03d704fc26ba8d26760cf3c6de52762ef2e1f3d3fa88e969681b29594a206;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "4b3dd49c4d2aa1f405b7b8ec109ab76da814b5622458befe7aec0ddd18a87788": "language mirum \"0.4\";\npart q2\n  export f = plate.end_cap;\n{\n  use part b = sha256:bb91d5eef9b0f3f1efa1e4eaf7dc6595f2714d15f70ddf98d91fdd757c867178;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "4fd0be94af4dcd988fccdd77453c5a39b679fedccee2e693b5e13a07ae8b48ca": "language mirum \"0.4\";\npart q7\n  export f = plate.end_cap;\n{\n  use part b = sha256:6ae68f4543f0fb86a4b0c30ae116d75e852df56a1f2a5147bfd585dcc000bee7;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "56bc22d2d45022bef2ed4e2a11d562c018f11f4bd13056982b07c13aff69892c": "language mirum \"0.4\";\npart q12\n  export f = plate.end_cap;\n{\n  use part b = sha256:095e3dce4bec25bf4021b060cefaf552528dde0015a507cc5819ffe68bc881e5;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "59c03d704fc26ba8d26760cf3c6de52762ef2e1f3d3fa88e969681b29594a206": "language mirum \"0.4\";\npart q33\n  export f = plate.end_cap;\n{\n  use part b = sha256:9b548664dcd4f06b041744ec02d377dbd00cb855fce911c5a1f1d6570d1ce5dc;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "5bf362c33b978bc1aebc914feadf4a2c265984a643af87496e9f9f6a738ad6eb": "language mirum \"0.4\";\npart q53\n  export f = plate.end_cap;\n{\n  use part b = sha256:719283586875ff799c8261dc8161245ceecaa2b28235f1f9858b43ead6264381;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "5ccbdf0a31edc4af28177c9f8435f764e98bb6f2dae78b836642478f6134460e": "language mirum \"0.4\";\npart q46\n  export f = plate.end_cap;\n{\n  use part b = sha256:deaf1ac306d09a20186a67203c7e2551af91b05d624ff398323cc8ae02463649;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "645581531225fb981f55abb666b0072cc54c356109afac0852f230119840640e": "language mirum \"0.4\";\npart q29\n  export f = plate.end_cap;\n{\n  use part b = sha256:65963d634e4c2a8f5b2e385b2c875ff4eff7d22240daa186948af14d125121ef;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "65963d634e4c2a8f5b2e385b2c875ff4eff7d22240daa186948af14d125121ef": "language mirum \"0.4\";\npart q28\n  export f = plate.end_cap;\n{\n  use part b = sha256:b0f4ebd3841a932db056ae9b5ea6bdbf8e16d873cb3283e18a4c2a0140178b5e;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "695b7addb30ed90247374b95e700a707130ae98764e8f7139bbbbc4929346954": "language mirum \"0.4\";\npart q13\n  export f = plate.end_cap;\n{\n  use part b = sha256:56bc22d2d45022bef2ed4e2a11d562c018f11f4bd13056982b07c13aff69892c;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "69b7b49473be44e27782d86a97d2f2eb7a33e11e3c813ccea61ec64ef92d19c9": "language mirum \"0.4\";\npart q30\n  export f = plate.end_cap;\n{\n  use part b = sha256:645581531225fb981f55abb666b0072cc54c356109afac0852f230119840640e;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "6ae68f4543f0fb86a4b0c30ae116d75e852df56a1f2a5147bfd585dcc000bee7": "language mirum \"0.4\";\npart q6\n  export f = plate.end_cap;\n{\n  use part b = sha256:e4d1ca5a0be77e13e639bd175ef7fd19cff947c34dc889cb03a42516038bb9e8;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "6beca638df2012db295ff6333f4f1d28ef1088ac331e05a15850aafe34f92bb0": "language mirum \"0.4\";\npart q26\n  export f = plate.end_cap;\n{\n  use part b = sha256:23a4a49f021e496d0cf18ff439f3ec7bf6f40615b00e716dbeb4182b23954bf5;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "719283586875ff799c8261dc8161245ceecaa2b28235f1f9858b43ead6264381": "language mirum \"0.4\";\npart q52\n  export f = plate.end_cap;\n{\n  use part b = sha256:93daf006f68e98e271c00a2b092f05489678b0e46697852046e5aa32b86c58b1;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "7206a32120decc95464ce752b8d55e8781411375af0e03df8adb1dfdbe8c4cb4": "language mirum \"0.4\";\npart q54\n  export f = plate.end_cap;\n{\n  use part b = sha256:5bf362c33b978bc1aebc914feadf4a2c265984a643af87496e9f9f6a738ad6eb;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "72da027ec60ee5102d5d4b018f25afd1c0c713d625e963a7afab80bd7b6ae8eb": "language mirum \"0.4\";\npart q3\n  export f = plate.end_cap;\n{\n  use part b = sha256:4b3dd49c4d2aa1f405b7b8ec109ab76da814b5622458befe7aec0ddd18a87788;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "77f9ceb365b5720417cff65a100ce963202d7ed3d15f87831db7c4b7a83fdcc6": "language mirum \"0.4\";\npart q19\n  export f = plate.end_cap;\n{\n  use part b = sha256:d510ace5bbdfc4c1f17f4deba94f21658be24e6aba686f6bfda5afd0bc1ffb75;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "7e480e063fe4fff66922ac35e2ce70386c7d9cbaa6d348df9044e2d29ec782e1": "language mirum \"0.4\";\npart q60\n  export f = plate.end_cap;\n{\n  use part b = sha256:dde5be164bb81cc0b59207f3adf507d830c52aa11728fa6798afdd858d52a324;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "84fef478fb7ddb0da48e870e957e8c12592e10880316d560a86ca013d1146a0d": "language mirum \"0.4\";\npart q42\n  export f = plate.end_cap;\n{\n  use part b = sha256:065a66dfa46a20339e1a97722da73d44139d48377b0208c972f56ef2b8ddc03c;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "8a489e6d272b9b6395559319f9396f6894007bf1ffb48320601fec6eb48b2e31": "language mirum \"0.4\";\npart q49\n  export f = plate.end_cap;\n{\n  use part b = sha256:0c313f78be0ad9f27978724d5b3aec9688e127b73d22b3e741754552db89531c;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "8a54f01835166c50427a2cd04ad28f52c5ee0a10147507c6a91d98df1b03f9fb": "language mirum \"0.4\";\npart q44\n  export f = plate.end_cap;\n{\n  use part b = sha256:e9beda499d3f3b6d4b737bd7e77c5b56d58cd6fc8e612debd46ccd7365fbf318;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "8c364b7f18f566aaa80125a855bb8284fb51080d921c140ff31ad80f7f7ff223": "language mirum \"0.4\";\npart q10\n  export f = plate.end_cap;\n{\n  use part b = sha256:c5cd2f7beced6a7da22cb20f8b3d207c2904c8decd4dc25cbf5c0c2b8a5d13c9;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "8c6399684f1f0a346156573d22f0c945341e26dfab5461ccee00fe7ddfbcf224": "language mirum \"0.4\";\npart q31\n  export f = plate.end_cap;\n{\n  use part b = sha256:69b7b49473be44e27782d86a97d2f2eb7a33e11e3c813ccea61ec64ef92d19c9;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "8ed4214e565782b9f9601d838115c8ae6546193bfcdd87fcd3b51d79b5de673c": "language mirum \"0.4\";\npart q14\n  export f = plate.end_cap;\n{\n  use part b = sha256:695b7addb30ed90247374b95e700a707130ae98764e8f7139bbbbc4929346954;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "93daf006f68e98e271c00a2b092f05489678b0e46697852046e5aa32b86c58b1": "language mirum \"0.4\";\npart q51\n  export f = plate.end_cap;\n{\n  use part b = sha256:fec761ecfcb7bd5c1b0971a87bb2800674e0596ce3664bd9542d24435c1bfb89;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "9a25ab2858827ed3a22929bc3e1f84199cb7af006eb08df2ce7a22976abde10a": "language mirum \"0.4\";\npart q17\n  export f = plate.end_cap;\n{\n  use part b = sha256:0665c59a5ac621344bfe04b3a61737c875a4cbfc809cd6abbd10e0da0b711eee;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "9b548664dcd4f06b041744ec02d377dbd00cb855fce911c5a1f1d6570d1ce5dc": "language mirum \"0.4\";\npart q32\n  export f = plate.end_cap;\n{\n  use part b = sha256:8c6399684f1f0a346156573d22f0c945341e26dfab5461ccee00fe7ddfbcf224;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "a27258511a144651d507ab31858323e79027686809affc8df5eb3b1be81df447": "language mirum \"0.4\";\npart q55\n  export f = plate.end_cap;\n{\n  use part b = sha256:7206a32120decc95464ce752b8d55e8781411375af0e03df8adb1dfdbe8c4cb4;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "ab24934a2ad633ea12a386afe1684b746a5587b0cd78b4efcd5697dc40b51297": "language mirum \"0.4\";\npart q38\n  export f = plate.end_cap;\n{\n  use part b = sha256:352ca63c437e27dd729899fcd471da6223779aa5a94978238de9b09ade939700;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "ac45091819f69dccaaa271db84f5002f474dcb3227d0457cf347f5cfe2122312": "language mirum \"0.4\";\npart q23\n  export f = plate.end_cap;\n{\n  use part b = sha256:e8e0050d5386f595279b265d4b0e96016b2fe9fdb353d9e1b7fb8519d4edbb0b;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "b0f4ebd3841a932db056ae9b5ea6bdbf8e16d873cb3283e18a4c2a0140178b5e": "language mirum \"0.4\";\npart q27\n  export f = plate.end_cap;\n{\n  use part b = sha256:6beca638df2012db295ff6333f4f1d28ef1088ac331e05a15850aafe34f92bb0;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "b5d0efd25a80254df6b9eca0667c2cd97013101ac38448282e072d54211301b3": "language mirum \"0.4\";\npart q57\n  export f = plate.end_cap;\n{\n  use part b = sha256:cb70f547d491521bc3cbc6be33d6e105ed5a6e1451b88433a443640a9b770127;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "b890d043f1f9df0f7071783d70bd72d8a124ed9a7bdd96421f9913162cf347cb": "language mirum \"0.4\";\npart q15\n  export f = plate.end_cap;\n{\n  use part b = sha256:8ed4214e565782b9f9601d838115c8ae6546193bfcdd87fcd3b51d79b5de673c;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "bb91d5eef9b0f3f1efa1e4eaf7dc6595f2714d15f70ddf98d91fdd757c867178": "language mirum \"0.4\";\npart q1\n  export f = plate.end_cap;\n{\n  use part b = sha256:0be58d8c3f7ba0eec1648a0829b80c1f5005447e2a399d623470e8c7a563fc92;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "bec9ce9c3703b8ee36babc9956771091a326345d97ba145cf30a57d7ad9cc125": "language mirum \"0.4\";\npart q24\n  export f = plate.end_cap;\n{\n  use part b = sha256:ac45091819f69dccaaa271db84f5002f474dcb3227d0457cf347f5cfe2122312;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "c3d319d393c67ac3a45b2e8f1221e3894ea0d1a06489e1f5cf13b2963d0f7353": "language mirum \"0.4\";\npart q47\n  export f = plate.end_cap;\n{\n  use part b = sha256:5ccbdf0a31edc4af28177c9f8435f764e98bb6f2dae78b836642478f6134460e;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "c3e8de8ede5197c7c0851fc20e29677946e6d8540d8bf601e3aa0217e2633f44": "language mirum \"0.4\";\npart q61\n  export f = plate.end_cap;\n{\n  use part b = sha256:7e480e063fe4fff66922ac35e2ce70386c7d9cbaa6d348df9044e2d29ec782e1;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "c5cd2f7beced6a7da22cb20f8b3d207c2904c8decd4dc25cbf5c0c2b8a5d13c9": "language mirum \"0.4\";\npart q9\n  export f = plate.end_cap;\n{\n  use part b = sha256:42affc38eabdb2948177f47cbedd4ee7c7d3b7704325935e21cc2b1b7b77fa2b;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "c6e41ea9a2da908ba3099ee403f3f86b4636ccd211910a4bb3191e031c80a47a": "language mirum \"0.4\";\npart q21\n  export f = plate.end_cap;\n{\n  use part b = sha256:e5c8b090f7f11541a08c980535acef54a4e322ed7c14d5e06f3fb61b9b1e7a9e;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "c7ef7f948db5107f85ddb17c66da2d242372a6af7b486f8404b9578dc7ab27cb": "language mirum \"0.4\";\npart q58\n  export f = plate.end_cap;\n{\n  use part b = sha256:b5d0efd25a80254df6b9eca0667c2cd97013101ac38448282e072d54211301b3;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "cb70f547d491521bc3cbc6be33d6e105ed5a6e1451b88433a443640a9b770127": "language mirum \"0.4\";\npart q56\n  export f = plate.end_cap;\n{\n  use part b = sha256:a27258511a144651d507ab31858323e79027686809affc8df5eb3b1be81df447;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "cdafc2419ad196b4e731bddfd6514152536bf0245bd86eab7cb52d9bf674ade3": "language mirum \"0.4\";\npart q39\n  export f = plate.end_cap;\n{\n  use part b = sha256:ab24934a2ad633ea12a386afe1684b746a5587b0cd78b4efcd5697dc40b51297;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "d510ace5bbdfc4c1f17f4deba94f21658be24e6aba686f6bfda5afd0bc1ffb75": "language mirum \"0.4\";\npart q18\n  export f = plate.end_cap;\n{\n  use part b = sha256:9a25ab2858827ed3a22929bc3e1f84199cb7af006eb08df2ce7a22976abde10a;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "dde5be164bb81cc0b59207f3adf507d830c52aa11728fa6798afdd858d52a324": "language mirum \"0.4\";\npart q59\n  export f = plate.end_cap;\n{\n  use part b = sha256:c7ef7f948db5107f85ddb17c66da2d242372a6af7b486f8404b9578dc7ab27cb;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "deaf1ac306d09a20186a67203c7e2551af91b05d624ff398323cc8ae02463649": "language mirum \"0.4\";\npart q45\n  export f = plate.end_cap;\n{\n  use part b = sha256:8a54f01835166c50427a2cd04ad28f52c5ee0a10147507c6a91d98df1b03f9fb;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "e4d1ca5a0be77e13e639bd175ef7fd19cff947c34dc889cb03a42516038bb9e8": "language mirum \"0.4\";\npart q5\n  export f = plate.end_cap;\n{\n  use part b = sha256:313920947c438dee7eef8ace60e5d2bf1c372b531092ba658dfc75838bb364c4;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "e5c8b090f7f11541a08c980535acef54a4e322ed7c14d5e06f3fb61b9b1e7a9e": "language mirum \"0.4\";\npart q20\n  export f = plate.end_cap;\n{\n  use part b = sha256:77f9ceb365b5720417cff65a100ce963202d7ed3d15f87831db7c4b7a83fdcc6;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "e8e0050d5386f595279b265d4b0e96016b2fe9fdb353d9e1b7fb8519d4edbb0b": "language mirum \"0.4\";\npart q22\n  export f = plate.end_cap;\n{\n  use part b = sha256:c6e41ea9a2da908ba3099ee403f3f86b4636ccd211910a4bb3191e031c80a47a;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "e9beda499d3f3b6d4b737bd7e77c5b56d58cd6fc8e612debd46ccd7365fbf318": "language mirum \"0.4\";\npart q43\n  export f = plate.end_cap;\n{\n  use part b = sha256:84fef478fb7ddb0da48e870e957e8c12592e10880316d560a86ca013d1146a0d;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "eb93c50a9e709a4edfc2ca2e453a2d0206d40f57f23c3c194fa15eeab6c86e29": "language mirum \"0.4\";\npart q40\n  export f = plate.end_cap;\n{\n  use part b = sha256:cdafc2419ad196b4e731bddfd6514152536bf0245bd86eab7cb52d9bf674ade3;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "fb9ba8cdbcbc987bca58ea167e45fd60aee447cd8b7a7734de63ae9e7b724e73": "language mirum \"0.4\";\npart q62\n  export f = plate.end_cap;\n{\n  use part b = sha256:c3e8de8ede5197c7c0851fc20e29677946e6d8540d8bf601e3aa0217e2633f44;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "feb2eccee37e28fb060c9159ab7f0041e11ee13a40767b951a934c954151f4b7": "language mirum \"0.4\";\npart q35\n  export f = plate.end_cap;\n{\n  use part b = sha256:4acd1f2c813bec93856377ab50a9bf9405e721642c976e9edc5346fd2d19f2e0;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+    "fec761ecfcb7bd5c1b0971a87bb2800674e0596ce3664bd9542d24435c1bfb89": "language mirum \"0.4\";\npart q50\n  export f = plate.end_cap;\n{\n  use part b = sha256:8a489e6d272b9b6395559319f9396f6894007bf1ffb48320601fec6eb48b2e31;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n"
+   },
+   "verify": true
+  },
+  {
+   "construct": "ensures",
+   "expect": "ok",
+   "id": "ensures.pos.0",
+   "root": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 30000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "ensures",
+   "expect": "ok",
+   "id": "ensures.pos.1",
+   "root": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) >= 10 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "ensures",
+   "expect": "ok",
+   "id": "ensures.pos.2",
+   "root": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured extent_x(out) <= 20 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "ensures",
+   "expect": "ok",
+   "id": "ensures.pos.3",
+   "root": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured extent_y(head) <= 20 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "ensures",
+   "expect": "ok",
+   "id": "ensures.pos.4",
+   "root": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured extent_z(out) <= 50 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "ensures",
+   "expect": "ok",
+   "id": "ensures.pos.5",
+   "root": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured distance(shank, head) >= 0 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "ensures",
+   "expect": "ok",
+   "id": "ensures.pos.6",
+   "root": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured extent_z(shank) <= 40 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "ensures",
+   "expect": "ok",
+   "id": "ensures.pos.7",
+   "root": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(head) <= 2000 mm * 1 mm * 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "ensures",
+   "expect": "ok",
+   "id": "ensures.pos.8",
+   "root": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured extent_x(head) <= 14 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "ensures",
+   "expect": "ok",
+   "id": "ensures.pos.9",
+   "root": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured extent_z(head) <= 5 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "ensures",
+   "expect": "MEL-C027",
+   "id": "ensures.neg.unknown_measure",
+   "root": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured mass(out) <= 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "ensures",
+   "expect": "MEL-C027",
+   "id": "ensures.neg.arity",
+   "root": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out, head) <= 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "ensures",
+   "expect": "MEL-C027",
+   "id": "ensures.neg.op",
+   "root": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured extent_x(out) >= 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "ensures",
+   "expect": "MEL-C010",
+   "id": "ensures.neg.dims",
+   "root": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured extent_x(out) <= 1 deg;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "ensures",
+   "expect": "MEL-C010",
+   "id": "ensures.neg.volume_dims",
+   "root": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured volume(out) <= 5 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "ensures",
+   "expect": "MEL-C006",
+   "id": "ensures.neg.reads_name",
+   "root": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured extent_x(out) <= tip;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "ensures",
+   "expect": "MEL-C006",
+   "id": "ensures.neg.unknown_subject",
+   "root": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured extent_x(nope) <= 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "ensures",
+   "expect": "MEL-C007",
+   "id": "ensures.neg.sketch_subject",
+   "root": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured extent_x(s) <= 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "ensures",
+   "expect": "MEL-C027",
+   "id": "ensures.neg.lt",
+   "root": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured extent_x(out) < 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  },
+  {
+   "construct": "ensures",
+   "expect": "MEL-C027",
+   "id": "ensures.neg.distance_le",
+   "root": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured distance(shank, head) <= 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "store": {},
+   "verify": true
+  }
+ ]
+}

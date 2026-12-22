@@ -1,0 +1,187 @@
+{
+ "environment": {
+  "ci_job": "mel-u1 run 50941618425 commit 8087c509f018706260a61269d1e7514270f84a13",
+  "cpu_count": 4,
+  "platform": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+  "python": "3.11.18"
+ },
+ "equivalence": {
+  "different": [],
+  "passed": true,
+  "programs": 1465,
+  "same": 1465,
+  "second_engine_runs": 0,
+  "with_diagnostic": 557
+ },
+ "frozen": {
+  "edits_sha256": "27dbc42024c403c4257476c2af991e2e7f81439f4b40684d703637505e7e2faa",
+  "generator_sha256": "99deeab13a0f5be84d38290081f171338fd344d7e3e8204bf35379215c721dc2",
+  "manifest_sha256": "e70489630784c5232b7b87373915b88c7597421368e03f51b69739e4b1289fb0",
+  "seed": 20261225
+ },
+ "passed": true,
+ "s2_edits": {
+  "compile_same": 105,
+  "edits": 105,
+  "passed": true,
+  "within_bound": 105
+ },
+ "stand_ins": {
+  "100k": {
+   "cold_counters": {
+    "cutoffs": 0,
+    "hash_nodes": 200287,
+    "leaf_hashes": 100144,
+    "merkle_nodes": 100143,
+    "queries_reused": 0,
+    "queries_run": 862,
+    "store_misses": 0
+   },
+   "cold_seconds": 28.782,
+   "corruption": {
+    "detected": 20,
+    "memo_detected": true,
+    "passed": true,
+    "root_same": true,
+    "seeded": 20,
+    "started_cold": true,
+    "store_misses": 40
+   },
+   "edit_share_of_cold": 0.004922,
+   "edits": {
+    "compile_same": 100,
+    "edit_seconds_max": 0.18899,
+    "edit_seconds_p50": 0.141669,
+    "edits": 100,
+    "label": "100k",
+    "max_hash_nodes": 61,
+    "max_ratio_to_bound": 0.3023255813953488,
+    "passed": true,
+    "within_bound": 100
+   },
+   "files": 287,
+   "incremental_equals_cold": {
+    "all_outputs_same": true,
+    "cold_seconds_after_edits": 41.17,
+    "passed": true,
+    "queries": 862,
+    "root_same": true
+   },
+   "label": "100k",
+   "model_sha256": "489259a030dd3f9fa5451f21ffe17c83c60cf8aec5587c0f2475a7f986ae0ce9",
+   "passed": true,
+   "steps": 100144,
+   "warm_restart": {
+    "passed": true,
+    "queries_reused": 862,
+    "queries_run": 0,
+    "root_same": true,
+    "seconds": 0.69
+   }
+  },
+  "10k": {
+   "cold_counters": {
+    "cutoffs": 0,
+    "hash_nodes": 20189,
+    "leaf_hashes": 10095,
+    "merkle_nodes": 10094,
+    "queries_reused": 0,
+    "queries_run": 91,
+    "store_misses": 0
+   },
+   "cold_seconds": 2.274,
+   "corruption": {
+    "detected": 20,
+    "memo_detected": true,
+    "passed": true,
+    "root_same": true,
+    "seeded": 20,
+    "started_cold": true,
+    "store_misses": 40
+   },
+   "edit_share_of_cold": 0.034071,
+   "edits": {
+    "compile_same": 100,
+    "edit_seconds_max": 0.105793,
+    "edit_seconds_p50": 0.077483,
+    "edits": 100,
+    "label": "10k",
+    "max_hash_nodes": 56,
+    "max_ratio_to_bound": 0.3068181818181818,
+    "passed": true,
+    "within_bound": 100
+   },
+   "files": 30,
+   "incremental_equals_cold": {
+    "all_outputs_same": true,
+    "cold_seconds_after_edits": 2.458,
+    "passed": true,
+    "queries": 91,
+    "root_same": true
+   },
+   "label": "10k",
+   "model_sha256": "c9d1a32578d085c0485d95a5ab02a9fcf656fb833c7a4725f4526f8e85665623",
+   "passed": true,
+   "steps": 10095,
+   "warm_restart": {
+    "passed": true,
+    "queries_reused": 91,
+    "queries_run": 0,
+    "root_same": true,
+    "seconds": 0.042
+   }
+  },
+  "1m": {
+   "cold_counters": {
+    "cutoffs": 0,
+    "hash_nodes": 2000711,
+    "leaf_hashes": 1000356,
+    "merkle_nodes": 1000355,
+    "queries_reused": 0,
+    "queries_run": 8632,
+    "store_misses": 0
+   },
+   "cold_seconds": 427.118,
+   "corruption": {
+    "detected": 20,
+    "memo_detected": true,
+    "passed": true,
+    "root_same": true,
+    "seeded": 20,
+    "started_cold": true,
+    "store_misses": 40
+   },
+   "edit_share_of_cold": 0.000225,
+   "edits": {
+    "compile_same": 1000,
+    "edit_seconds_max": 0.834582,
+    "edit_seconds_p50": 0.09601599999999999,
+    "edits": 1000,
+    "label": "1m",
+    "max_hash_nodes": 64,
+    "max_ratio_to_bound": 0.2871287128712871,
+    "passed": true,
+    "within_bound": 1000
+   },
+   "files": 2877,
+   "incremental_equals_cold": {
+    "all_outputs_same": true,
+    "cold_seconds_after_edits": 497.771,
+    "passed": true,
+    "queries": 8632,
+    "root_same": true
+   },
+   "label": "1m",
+   "model_sha256": "717af57630460a112ff39f6a11d50cfee76829f46ebe1f51f55c4977e214f32f",
+   "passed": true,
+   "steps": 1000356,
+   "warm_restart": {
+    "passed": true,
+    "queries_reused": 8632,
+    "queries_run": 0,
+    "root_same": true,
+    "seconds": 5.927
+   }
+  }
+ }
+}
