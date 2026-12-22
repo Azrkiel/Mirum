@@ -329,9 +329,10 @@ def big_part(i: int, steps: int = 100) -> bytes:
 
 
 def ten_million(parts: int = 100_000, steps: int = 100, per: int = 100):
-    """Yields (content hash, source) for 100,000 parts of 100 steps each (10,000,000 steps), then 1,000 groups of
-    100 parts and the root; streamed, so the generator never holds the whole model."""
-    groups = []
+    """Yields (content hash, source) for 100,000 parts of 100 steps each (10,000,000 steps), then groups of 100
+    parts, groups of 100 groups and the root (a unit's source is at most 64 KiB, so 1,000 groups cannot sit in one
+    unit); streamed, so the generator never holds the whole model."""
+    level = []
     for g in range(parts // per):
         imports = []
         for k in range(per):
@@ -341,10 +342,19 @@ def ten_million(parts: int = 100_000, steps: int = 100, per: int = 100):
         sub = asm(f'h{g}', imports, ''.join(f'  place x{k} = q{k} {{ move = [{k * 60} mm, 0 mm, 0 mm]; }}\n'
                                             for k in range(per)))
         yield sha(sub), sub
-        groups.append(('assembly', f'h{g}', sub))
-    root = asm('ten_million', groups, ''.join(f'  place y{g} = h{g} {{ move = [0 mm, {g * 60} mm, 0 mm]; }}\n'
-                                              for g in range(len(groups))))
-    yield sha(root), root
+        level.append(sub)
+    depth = 0
+    while len(level) > 1:
+        depth += 1
+        nxt = []
+        for g in range(0, len(level), per):
+            chunk = level[g:g + per]
+            src = asm(f'l{depth}_{g // per}', [('assembly', f'c{k}', c) for k, c in enumerate(chunk)],
+                      ''.join(f'  place y{k} = c{k} {{ move = [0 mm, {k * 60 * 100 ** (depth - 1)} mm, 0 mm]; }}\n'
+                              for k in range(len(chunk))))
+            yield sha(src), src
+            nxt.append(src)
+        level = nxt
 
 
 def samples(seed: int = SEED, count: int = 3, placements: int = 10_000) -> list[dict]:
