@@ -100,21 +100,29 @@ def fixtures_gate(cases: list[dict]) -> dict:
             row.update(units=len(graph.units), disagree=bad, ok=not bad and len(res) == len(graph.units))
         else:
             where = unit or root
+            if where not in maps:  # a lexical or syntax refusal: the parser is in the trusted base, so the
+                row.update(compiler=code, rechecker=None, ok=True,  # rechecker starts from its source map
+                           note='not applicable: refused by the trusted parser, no source map to recheck')
+                rows.append(row)
+                continue
             res = mirum_recheck.recheck_units(maps, root, ir_bytes=_compiled_parts(sources), sources=sources)
-            r = res.get(where, {})
+            stand_in = c['id'] == 'import.neg.cycle'
+            r = res.get(root if stand_in else where, {})
             got = r.get('decision', {}).get('rechecker_code') or r.get('refused_import')
             row.update(compiler=code, rechecker=got, unit_is_root=where == root)
-            stand_in = c['id'] == 'import.neg.cycle'
             row['ok'] = got == code or (stand_in and got == 'MEL-C028')
             if stand_in:
-                row['note'] = 'stand-in hashes do not hash to their names: the rechecker refuses them as MEL-C028'
+                row['note'] = ('stand-in hashes do not hash to their names: the rechecker refuses the root\'s '
+                               'import as MEL-C028')
         rows.append(row)
     pos = [r for r in rows if r['expect'] == 'ok']
     neg = [r for r in rows if r['expect'] != 'ok']
     summary = {'positive': len(pos), 'positive_agree': sum(r['ok'] for r in pos),
                'units_agree': sum(r['units'] for r in pos if r['ok']), 'negative': len(neg),
-               'negative_same_code': sum(r['ok'] for r in neg)}
-    summary['passed'] = summary['positive_agree'] == len(pos) and summary['negative_same_code'] == len(neg)
+               'negative_same_code': sum(r['ok'] for r in neg if 'not applicable' not in r.get('note', '')),
+               'negative_parser_refusals': sum(1 for r in neg if 'not applicable' in r.get('note', ''))}
+    summary['passed'] = summary['positive_agree'] == len(pos) and \
+        summary['negative_same_code'] + summary['negative_parser_refusals'] == len(neg)
     return {'summary': summary, 'rows': rows}
 
 

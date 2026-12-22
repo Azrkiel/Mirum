@@ -322,6 +322,15 @@ jobs:
           python scripts/mel_u2.py all --out U2-gate.json || status=$?
           echo "MEL-U2-JSON-GZ-B64 $(gzip -9c U2-gate.json | base64 -w0)"
           exit $status
+      - name: Run the U2.R rechecker gate (parts and imports)
+        env:
+          PYTHONPATH: .:backend
+          MEL_U2R_CI_JOB: "mel-u2 run ${{ github.run_id }} commit ${{ github.sha }}"
+        run: |
+          status=0
+          python scripts/mel_u2r.py all --out U2R-gate.json || status=$?
+          echo "MEL-U2R-JSON-GZ-B64 $(gzip -9c U2R-gate.json | base64 -w0)"
+          exit $status
 
   # One check name for every fast job, so a merge rule can require "Quick checks"
   # without listing each job. Add any new fast job to `needs` (test_quick_checks_config.py checks).
@@ -569,11 +578,20 @@ jobs:
           docker run --rm --network none --read-only --init             --cap-drop ALL --security-opt no-new-privileges             --memory 8g --cpus 4 --tmpfs /tmp:rw,exec,size=2g,mode=1777             -v "$PWD/out:/out" -e MIRUM_IMAGE_DIGEST="$digest" -e MEL_U2_CI_JOB="mel-u2-measured run ${{ github.run_id }} commit ${{ github.sha }}"             mirum-integration-verify             python scripts/mel_u2.py measured --out /out/U2-measured.json || status=$?
           echo "MEL-U2M-JSON-GZ-B64 $(gzip -9c out/U2-measured.json | base64 -w0)"
           exit $status
+      - name: Recheck every built U2 fixture offline in the gate image (U2.R)
+        run: |
+          digest=$(docker image inspect --format '{{.Id}}' mirum-integration-verify)
+          status=0
+          docker run --rm --network none --read-only --init             --cap-drop ALL --security-opt no-new-privileges             --memory 8g --cpus 4 --tmpfs /tmp:rw,exec,size=2g,mode=1777             -v "$PWD/out:/out" -e MIRUM_IMAGE_DIGEST="$digest" -e MEL_U2R_CI_JOB="mel-u2-measured run ${{ github.run_id }} commit ${{ github.sha }}"             mirum-integration-verify             python scripts/mel_u2r.py measured --out /out/U2R-measured.json || status=$?
+          echo "MEL-U2RM-JSON-GZ-B64 $(gzip -9c out/U2R-measured.json | base64 -w0)"
+          exit $status
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: mel-u2-measured
-          path: out/U2-measured.json
+          path: |
+            out/U2-measured.json
+            out/U2R-measured.json
           retention-days: 30
           if-no-files-found: error
 
