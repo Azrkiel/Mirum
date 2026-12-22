@@ -41,8 +41,8 @@ def threemf(triangles, unit='millimeter', item='', xml=None):
                     '</object></resources><build><item objectid="2" %s/></build></model>' % (unit, points, faces, item))
     out = io.BytesIO()
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr('[Content_Types].xml', '<Types/>')
-        archive.writestr('3D/3dmodel.model', model)
+        for name, text in (('[Content_Types].xml', '<Types/>'), ('3D/3dmodel.model', model)):
+            archive.writestr(zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0)), text, zipfile.ZIP_DEFLATED)
     return out.getvalue()
 
 

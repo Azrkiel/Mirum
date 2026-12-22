@@ -68,7 +68,7 @@ async def test_an_iges_part_is_measured(tmp_path):
 @pytest.mark.parametrize('fmt,data', [
     ('step', b'ISO-10303-21;\nHEADER;\nENDSEC;\nDATA;\n#1=GARBAGE(;\nENDSEC;\nEND-ISO-10303-21;\n'),
     ('dxf', b'0\nSECTION\n2\nENTITIES\n0\nLINE\n10\nnot a number\n'), ('pdf', b'%PDF-1.7\nbroken'),
-])
+], ids=['step', 'dxf', 'pdf'])
 async def test_broken_files_are_refusals_not_crashes(fmt, data):
     with pytest.raises(ReferenceError) as refusal:
         await run_worker(data, fmt, None)
