@@ -78,7 +78,7 @@ Plan: [2026-12-22-mel-m4-patches.md](../../2026-12-22-mel-m4-patches.md). Source
 
 | Phase | State | Evidence |
 |---|---|---|
-| M4 structured patches and repair diagnostics (`mel_patch_v0_1`, MEL-E001 to E005, `patch`, `propose_patch`, `patch_preview`, `patch_derive`) | PR open on `mel-m4/patches`; every item passes locally after a recorded first run (one engine fix: renames follow a part's header; two oracle corrections; seven invalid protected rows replaced by a frozen supplement): 237/237 patches equal the independent oracle, every protected row refused, 120/120 replays equal, repair facts on 427 negative programs, 12/12 transport tests, frozen tree digest equal to main's | [M4.md](evidence/mel-roadmap/M4.md), [M4-gate-local.json](evidence/mel-roadmap/M4-gate-local.json) |
+| M4 structured patches and repair diagnostics (`mel_patch_v0_1`, MEL-E001 to E005, `patch`, `propose_patch`, `patch_preview`, `patch_derive`) | merged (PR #224, `cca5e82`); every item passes in CI (job `mel-m4`, same counts as locally) and locally after a recorded first run (one engine fix: renames follow a part's header; two oracle corrections; seven invalid protected rows replaced by a frozen supplement): 237/237 patches equal the independent oracle, every protected row refused, 120/120 replays equal, repair facts on 427 negative programs, 12/12 transport tests, frozen tree digest equal to main's | [M4.md](evidence/mel-roadmap/M4.md), [M4-gate-local.json](evidence/mel-roadmap/M4-gate-local.json), [M4-ci.json](evidence/mel-roadmap/M4-ci.json) |
 
 ## MEL 0.4 (components, contracts, query compiler, part imports)
 
