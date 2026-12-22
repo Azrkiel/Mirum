@@ -1,0 +1,189 @@
+"""A demand-driven query engine with early cutoff (MEL scale plan U1.1, U1.5, U1.6).
+
+A query is a pure function of the inputs and queries it reads. The engine records, for each (query, key), the
+hash of its output and the hash of everything it read. Asked again, it first checks what it read: if every input
+and every query it read still has the same hash, the old output stands and the query does not run. If something
+changed, the query runs; if its new output has the same hash as before, the queries that read it see no change
+(early cutoff). Single-threaded and deterministic.
+
+With a ``ContentStore``, outputs and the memo table persist, so a new process starts warm. Every output read
+from the store is hash-checked; a missing or corrupted one makes its query run again, and is counted.
+
+PURE: stdlib only.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import dataclass, field
+
+__all__ = ['Engine', 'Counters']
+
+_INPUT = 'input'
+
+
+def _canonical(value) -> bytes:
+    return json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=True, allow_nan=False).encode()
+
+
+def _sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+@dataclass
+class Counters:
+    queries_run: int = 0
+    queries_reused: int = 0
+    cutoffs: int = 0  # reruns whose output hash did not change
+    store_misses: int = 0  # outputs the memo named but the store could not give back intact
+    by_query: dict = field(default_factory=dict)  # query name -> runs
+
+    def as_dict(self) -> dict:
+        return {'queries_run': self.queries_run, 'queries_reused': self.queries_reused, 'cutoffs': self.cutoffs,
+                'store_misses': self.store_misses, 'by_query': dict(sorted(self.by_query.items()))}
+
+
+@dataclass
+class _Memo:
+    out: str  # SHA-256 of the canonical output
+    deps: list  # [(name, key, sha)] in read order; name 'input' for an input
+    verified: int  # the revision it was last checked at
+    value: object = None
+    loaded: bool = False
+
+
+class Context:
+    """What a running query sees: ``read`` (another query), ``input`` and its own previous output."""
+
+    def __init__(self, engine: 'Engine', previous):
+        self._engine = engine
+        self.deps: list = []
+        self.previous = previous
+
+    def input(self, key: str) -> bytes:
+        data, sha = self._engine.inputs[key]
+        self.deps.append((_INPUT, key, sha))
+        return data
+
+    def read(self, name: str, key: str):
+        value, sha = self._engine._get(name, key)
+        self.deps.append((name, key, sha))
+        return value
+
+
+class Engine:
+    def __init__(self, store=None):
+        self.store = store
+        self.revision = 0
+        self.inputs: dict[str, tuple[bytes, str]] = {}
+        self.memo: dict[tuple[str, str], _Memo] = {}
+        self.fns: dict = {}
+        self.counters = Counters()
+        self._active: set = set()
+        if store is not None:
+            self._load()
+
+    # ------------------------------------------------------------ setup
+    def query(self, name: str):
+        def register(fn):
+            self.fns[name] = fn
+            return fn
+        return register
+
+    def set_input(self, key: str, data: bytes) -> None:
+        sha = _sha(data)
+        old = self.inputs.get(key)
+        if old is None or old[1] != sha:
+            self.revision += 1
+        self.inputs[key] = (data, sha)
+
+    def remove_input(self, key: str) -> None:
+        if self.inputs.pop(key, None) is not None:
+            self.revision += 1
+
+    def get(self, name: str, key: str):
+        return self._get(name, key)[0]
+
+    # ------------------------------------------------------------ core
+    def _get(self, name: str, key: str):
+        node = (name, key)
+        if node in self._active:
+            raise RuntimeError(f'query cycle at {name}({key})')
+        memo = self.memo.get(node)
+        if memo is not None and memo.verified == self.revision:
+            return self._value(node, memo), memo.out
+        if memo is not None and self._deps_unchanged(memo):
+            value = self._value(node, memo)
+            if value is not _MISSING:
+                memo.verified = self.revision
+                self.counters.queries_reused += 1
+                return value, memo.out
+        return self._run(node, memo)
+
+    def _deps_unchanged(self, memo: _Memo) -> bool:
+        for name, key, sha in memo.deps:
+            if name == _INPUT:
+                now = self.inputs.get(key)
+                if now is None or now[1] != sha:
+                    return False
+            elif self._get(name, key)[1] != sha:
+                return False
+        return True
+
+    def _run(self, node, memo):
+        name, key = node
+        previous = None
+        if memo is not None:
+            value = self._value(node, memo)
+            previous = None if value is _MISSING else value
+        ctx = Context(self, previous)
+        self._active.add(node)
+        try:
+            value = self.fns[name](ctx, key)
+        finally:
+            self._active.discard(node)
+        data = _canonical(value)
+        out = _sha(data)
+        self.counters.queries_run += 1
+        self.counters.by_query[name] = self.counters.by_query.get(name, 0) + 1
+        if memo is not None and memo.out == out:
+            self.counters.cutoffs += 1
+        if self.store is not None:
+            self.store.put(data)
+        self.memo[node] = _Memo(out, ctx.deps, self.revision, value, True)
+        return value, out
+
+    def _value(self, node, memo: _Memo):
+        if memo.loaded:
+            return memo.value
+        data = self.store.get(memo.out) if self.store is not None else None
+        if data is None:
+            self.counters.store_misses += 1
+            return _MISSING
+        memo.value, memo.loaded = json.loads(data), True
+        return memo.value
+
+    # ------------------------------------------------------------ persistence
+    def save(self) -> str | None:
+        """Write the memo table to the store; returns its hash (also the store's ``memo`` ref)."""
+        if self.store is None:
+            return None
+        table = [[name, key, m.out, [list(d) for d in m.deps]] for (name, key), m in sorted(self.memo.items())]
+        digest = self.store.put(_canonical({'schema': 'mirum_query_memo_v0_1', 'memo': table}))
+        self.store.set_ref('memo', digest)
+        return digest
+
+    def _load(self) -> None:
+        digest = self.store.ref('memo')
+        table = self.store.get_json(digest) if digest else None
+        if not table or table.get('schema') != 'mirum_query_memo_v0_1':
+            return
+        for name, key, out, deps in table['memo']:
+            self.memo[(name, key)] = _Memo(out, [tuple(d) for d in deps], -1)
+
+
+class _Missing:
+    pass
+
+
+_MISSING = _Missing()

@@ -59,6 +59,15 @@ K51: the native backend stays behind `MIRUM_ENGINEERING_PROGRAMS` (default off),
 | R1 operator obligations (MEL 0.3: `+ - * / ( )` and `sqrt`, signs decided exactly, MEL-C024 and C026; spec [LANGUAGE-0.3.md](LANGUAGE-0.3.md)) | merged (PR #206, `677fd76`); all six gate items pass in CI: 345/345 frozen programs as expected, 0 false refusals, 24/24 undecided refused as C026, Linux and Windows verdict digests equal, rechecker agrees on 345/345, 0.2 evidence unchanged but G8's unknown-version probe (now `"0.4"`) | [R1.md](evidence/mel-guarantees/R1.md), [R1.json](evidence/mel-guarantees/R1.json), plan [2026-12-21-mel-r1.md](../../2026-12-21-mel-r1.md) |
 | R2 linear solids (MEL 0.3: every solid moved once or the output, the `copy` step, MEL-C022 and C023, `mel migrate`) | merged (PR #207, `7d750a8`); every gate item passes in CI: 12 accepted and 12 double-use programs per consuming field as expected, 28/28 dead bodies refused, copy adds no geometry, rechecker agrees on 208/208, all 255 valid 0.2 files migrate clean | [R2.md](evidence/mel-guarantees/R2.md), [R2.json](evidence/mel-guarantees/R2.json), plan [2026-12-21-mel-r2.md](../../2026-12-21-mel-r2.md) |
 
+## MEL scale plan (U1 to U4)
+
+Plan: Kevin's doc "MEL scale plan: U1 to U4"; U1 plan [2026-12-22-mel-u1-query.md](../../2026-12-22-mel-u1-query.md).
+
+| Phase | State | Evidence |
+|---|---|---|
+| U1 query-based compiler (query engine with early cutoff, content store, per-step leaf hashes and Merkle tree) | open PR: every gate item passes locally on the 10k and 100k stand-ins: 1,465/1,465 corpus programs identical through the store, every S2 and random edit within the hash-node bound, incremental equals cold, warm restart runs no query, 20/20 corruptions recomputed; the 1M run is CI job `mel-u1` | [U1.md](evidence/mel-scale/U1.md), [U1.json](evidence/mel-scale/U1.json) |
+| U2 part imports (MEL 0.4) | next; the imports section of LANGUAGE-0.4.md goes to Kevin for approval before its code merges | |
+
 ## MEL 0.4 (components, contracts, query compiler, part imports)
 
 Plan: [2026-12-21-mel-0.4-components.md](../../2026-12-21-mel-0.4-components.md). Spec: [LANGUAGE-0.4.md](LANGUAGE-0.4.md).
@@ -66,6 +75,6 @@ Plan: [2026-12-21-mel-0.4-components.md](../../2026-12-21-mel-0.4-components.md)
 | Phase | State | Evidence |
 |---|---|---|
 | M3 components (typed pure templates, `use`, call depth 8, scoped names, MEL-C027, R007, R008) | merged (PR #209, `d927892`); every gate item passes in CI (job `mel-m3`, same digest as locally; R5's gate passes in the gate image): 126/126 programs equal their longhand IR, 102/102 seeded faults at their code and span, same work units in a fresh process, names stable in 89/89 edits, rechecker agrees on 228/228, all R1 and R2 programs migrate | [M3.md](evidence/mel-0.4/M3.md), [M3.json](evidence/mel-0.4/M3.json) |
-| R3 contracts (`where`, `requires`, `ensures value` and `ensures measured`, MEL-C025, interface hash, contract review) | open PR: every pure gate item passes locally: 36/36 seeded violations refused at the call or clause with the evaluated arguments, 20/20 measured programs carry instance-scoped predicates, 13/13 interface edits told apart, rechecker agrees on 127/127, M3 unchanged | [R3.md](evidence/mel-0.4/R3.md), [R3.json](evidence/mel-0.4/R3.json), plan [2026-12-21-mel-r3-contracts.md](../../2026-12-21-mel-r3-contracts.md) |
-| U1 query compiler (incremental, content-addressed store) | after R3 | |
+| R3 contracts (`where`, `requires`, `ensures value` and `ensures measured`, MEL-C025, interface hash, contract review) | merged (PR #210, `6d1f30f`); every gate item passes in CI (jobs `mel-r3`, same digest as locally, and `mel-r3-measured`: 20/20 programs built in the gate image, 56 predicates at their closed-form state, 7 failing as seeded): refused at the call or clause with the evaluated arguments, 20/20 measured programs carry instance-scoped predicates, 13/13 interface edits told apart, rechecker agrees on 127/127, M3 unchanged | [R3.md](evidence/mel-0.4/R3.md), [R3.json](evidence/mel-0.4/R3.json), plan [2026-12-21-mel-r3-contracts.md](../../2026-12-21-mel-r3-contracts.md) |
+| U1 query compiler (incremental, content-addressed store) | see the MEL scale plan section below | |
 | U2 part imports (`use part`, `mirum.lock`) | after U1; the imports section of LANGUAGE-0.4.md goes to Kevin for approval before its code merges | |
