@@ -1,0 +1,1807 @@
+{
+ "max": 120,
+ "per_code": 6,
+ "rows": [
+  {
+   "diagnostic": {
+    "code": "MEL-C003",
+    "column": 48,
+    "line": 9,
+    "message": "component 'boss' has no parameter 'z0'",
+    "offset": 513
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": "b.z0",
+    "rule": "Unknown field for this step kind"
+   },
+   "id": "m3/m3-137",
+   "source": "language mirum \"0.4\";\ncomponent boss(r: length, h: length, at: length) {\n  sketch c { plane = \"XY\"; offset = at; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  extrude body { profile = c; distance = h; }\n}\ndesign m3_137 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss b { r = 3 mm; h = 4 mm; at = 10 mm; z0 = 1 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b.body; }\n}\n",
+   "source_sha256": "c1fe7b5d7bfe59eddbbef3f7ac9c95ac3ae71738e288c6805ad5cd43354db43b"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C003",
+    "column": 48,
+    "line": 9,
+    "message": "component 'boss' has no parameter 'z1'",
+    "offset": 513
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": "b.z1",
+    "rule": "Unknown field for this step kind"
+   },
+   "id": "m3/m3-161",
+   "source": "language mirum \"0.4\";\ncomponent boss(r: length, h: length, at: length) {\n  sketch c { plane = \"XY\"; offset = at; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  extrude body { profile = c; distance = h; }\n}\ndesign m3_161 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss b { r = 3 mm; h = 4 mm; at = 10 mm; z1 = 1 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b.body; }\n}\n",
+   "source_sha256": "c8efb340d3f179f3892f4d725364b45811737e646485c7ecd3a0ad4d0c373173"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C003",
+    "column": 48,
+    "line": 9,
+    "message": "component 'boss' has no parameter 'z2'",
+    "offset": 513
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": "b.z2",
+    "rule": "Unknown field for this step kind"
+   },
+   "id": "m3/m3-185",
+   "source": "language mirum \"0.4\";\ncomponent boss(r: length, h: length, at: length) {\n  sketch c { plane = \"XY\"; offset = at; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  extrude body { profile = c; distance = h; }\n}\ndesign m3_185 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss b { r = 3 mm; h = 4 mm; at = 10 mm; z2 = 1 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b.body; }\n}\n",
+   "source_sha256": "8c53502b1a34efa9fbb3e538f45b8c00ad1684e6d0eb780f2dcfd39c1121eb17"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C003",
+    "column": 48,
+    "line": 9,
+    "message": "component 'boss' has no parameter 'z3'",
+    "offset": 513
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": "b.z3",
+    "rule": "Unknown field for this step kind"
+   },
+   "id": "m3/m3-209",
+   "source": "language mirum \"0.4\";\ncomponent boss(r: length, h: length, at: length) {\n  sketch c { plane = \"XY\"; offset = at; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  extrude body { profile = c; distance = h; }\n}\ndesign m3_209 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss b { r = 3 mm; h = 4 mm; at = 10 mm; z3 = 1 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b.body; }\n}\n",
+   "source_sha256": "f54ff5c852b2f5a163c752a5f8b579129187ee0b3651c3ac411b1645419d299c"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C004",
+    "column": 12,
+    "line": 9,
+    "message": "use of 'boss' is missing 'h' (no defaults)",
+    "offset": 477
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": "b",
+    "rule": "Missing required field (no defaults)"
+   },
+   "id": "m3/m3-138",
+   "source": "language mirum \"0.4\";\ncomponent boss(r: length, h: length, at: length) {\n  sketch c { plane = \"XY\"; offset = at; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  extrude body { profile = c; distance = h; }\n}\ndesign m3_138 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss b { r = 3 mm; at = 10 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b.body; }\n}\n",
+   "source_sha256": "1fb5ab83d326eb08e19efea4aaf7c7a4038d26aa48e954891c4fb9b3984ce564"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C004",
+    "column": 12,
+    "line": 9,
+    "message": "use of 'boss' is missing 'h' (no defaults)",
+    "offset": 477
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": "b",
+    "rule": "Missing required field (no defaults)"
+   },
+   "id": "m3/m3-162",
+   "source": "language mirum \"0.4\";\ncomponent boss(r: length, h: length, at: length) {\n  sketch c { plane = \"XY\"; offset = at; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  extrude body { profile = c; distance = h; }\n}\ndesign m3_162 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss b { r = 3 mm; at = 10 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b.body; }\n}\n",
+   "source_sha256": "3b60891bf122b528fc4676c582411f8ed67f6f1028ba8c14d9a75b49d247bc2a"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C004",
+    "column": 12,
+    "line": 9,
+    "message": "use of 'boss' is missing 'h' (no defaults)",
+    "offset": 477
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": "b",
+    "rule": "Missing required field (no defaults)"
+   },
+   "id": "m3/m3-186",
+   "source": "language mirum \"0.4\";\ncomponent boss(r: length, h: length, at: length) {\n  sketch c { plane = \"XY\"; offset = at; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  extrude body { profile = c; distance = h; }\n}\ndesign m3_186 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss b { r = 3 mm; at = 10 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b.body; }\n}\n",
+   "source_sha256": "c91622a071ea9808afd6fdd6315ba736e9037239e6a9594bfdd55c62b22e2314"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C004",
+    "column": 12,
+    "line": 9,
+    "message": "use of 'boss' is missing 'h' (no defaults)",
+    "offset": 477
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": "b",
+    "rule": "Missing required field (no defaults)"
+   },
+   "id": "m3/m3-210",
+   "source": "language mirum \"0.4\";\ncomponent boss(r: length, h: length, at: length) {\n  sketch c { plane = \"XY\"; offset = at; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  extrude body { profile = c; distance = h; }\n}\ndesign m3_210 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss b { r = 3 mm; at = 10 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b.body; }\n}\n",
+   "source_sha256": "d9b570b96e96dbf9fa022d0045450201ed23c3e3af24c80d888129fb43071eaf"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C005",
+    "column": 11,
+    "line": 6,
+    "message": "component 'boss' is already defined",
+    "offset": 212
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": null,
+    "rule": "Duplicate field or duplicate name"
+   },
+   "id": "m3/m3-127",
+   "source": "language mirum \"0.4\";\ncomponent boss(r: length, h: length, at: length) {\n  sketch c { plane = \"XY\"; offset = at; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  extrude body { profile = c; distance = h; }\n}\ncomponent boss(r: length, h: length, at: length) {\n  sketch c { plane = \"XY\"; offset = at; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  extrude body { profile = c; distance = h; }\n}\ndesign m3_127 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss b { r = 3 mm; h = 4 mm; at = 10 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b.body; }\n}\n",
+   "source_sha256": "da272bf063e17dd66bf22c32f8acf6e0541a8849e8da9bf6dff0df8ecbcf4e28"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C005",
+    "column": 12,
+    "line": 10,
+    "message": "'b' is already defined",
+    "offset": 526
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": "b",
+    "rule": "Duplicate field or duplicate name"
+   },
+   "id": "m3/m3-140",
+   "source": "language mirum \"0.4\";\ncomponent boss(r: length, h: length, at: length) {\n  sketch c { plane = \"XY\"; offset = at; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  extrude body { profile = c; distance = h; }\n}\ndesign m3_140 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss b { r = 3 mm; h = 4 mm; at = 10 mm; }\n  use boss b { r = 2 mm; h = 4 mm; at = 10 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b.body; }\n}\n",
+   "source_sha256": "8f229dd6c955a68f44185c45fb51b543b202c4f1639b5e64a7e3051f05a546a1"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C005",
+    "column": 11,
+    "line": 6,
+    "message": "component 'boss' is already defined",
+    "offset": 212
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": null,
+    "rule": "Duplicate field or duplicate name"
+   },
+   "id": "m3/m3-151",
+   "source": "language mirum \"0.4\";\ncomponent boss(r: length, h: length, at: length) {\n  sketch c { plane = \"XY\"; offset = at; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  extrude body { profile = c; distance = h; }\n}\ncomponent boss(r: length, h: length, at: length) {\n  sketch c { plane = \"XY\"; offset = at; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  extrude body { profile = c; distance = h; }\n}\ndesign m3_151 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss b { r = 3 mm; h = 4 mm; at = 10 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b.body; }\n}\n",
+   "source_sha256": "ebb38cbc83dcf40b3fe159c0f2dfefe2ef1ca6a0ca5a05cdebd6f57a68827eb1"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C005",
+    "column": 48,
+    "line": 9,
+    "message": "argument 'r' is given more than once",
+    "offset": 513
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": "b.r",
+    "rule": "Duplicate field or duplicate name"
+   },
+   "id": "m3/m3-163",
+   "source": "language mirum \"0.4\";\ncomponent boss(r: length, h: length, at: length) {\n  sketch c { plane = \"XY\"; offset = at; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  extrude body { profile = c; distance = h; }\n}\ndesign m3_163 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss b { r = 3 mm; h = 4 mm; at = 10 mm; r = 2 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b.body; }\n}\n",
+   "source_sha256": "d0cf952a9c82e2ecab74abe80d448fc86b575a9d0397ffba639265d87fbc3e32"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C005",
+    "column": 11,
+    "line": 6,
+    "message": "component 'boss' is already defined",
+    "offset": 212
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": null,
+    "rule": "Duplicate field or duplicate name"
+   },
+   "id": "m3/m3-175",
+   "source": "language mirum \"0.4\";\ncomponent boss(r: length, h: length, at: length) {\n  sketch c { plane = \"XY\"; offset = at; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  extrude body { profile = c; distance = h; }\n}\ncomponent boss(r: length, h: length, at: length) {\n  sketch c { plane = \"XY\"; offset = at; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  extrude body { profile = c; distance = h; }\n}\ndesign m3_175 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss b { r = 3 mm; h = 4 mm; at = 10 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b.body; }\n}\n",
+   "source_sha256": "04c4a484a15a605125cb02baf4862bce903bfcd71a2aa231344cece7b54c1caf"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C005",
+    "column": 12,
+    "line": 10,
+    "message": "'b' is already defined",
+    "offset": 526
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": "b",
+    "rule": "Duplicate field or duplicate name"
+   },
+   "id": "m3/m3-212",
+   "source": "language mirum \"0.4\";\ncomponent boss(r: length, h: length, at: length) {\n  sketch c { plane = \"XY\"; offset = at; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  extrude body { profile = c; distance = h; }\n}\ndesign m3_212 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss b { r = 3 mm; h = 4 mm; at = 10 mm; }\n  use boss b { r = 2 mm; h = 4 mm; at = 10 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b.body; }\n}\n",
+   "source_sha256": "1c2fcaecb30d0837fb3a670ef2f323748ce25fb283ed841e87aeada4b6c12574"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C006",
+    "column": 7,
+    "line": 3,
+    "message": "component 'b' is not declared above this use",
+    "offset": 53
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": null,
+    "rule": "Undefined name, or a name used above its definition"
+   },
+   "id": "m3/m3-135",
+   "source": "language mirum \"0.4\";\ncomponent a(r: length) {\n  use b x { r = r; }\n}\ncomponent b(r: length) {\n  let q = r;\n}\ndesign m3_135 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use a y { r = 1 mm; }\n}\n",
+   "source_sha256": "1dcaec6406bbba4e941575ca6f4915ed370ab0e5d4bee7439de4f4800708dc6e"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C006",
+    "column": 7,
+    "line": 3,
+    "message": "component 'b' is not declared above this use",
+    "offset": 53
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": null,
+    "rule": "Undefined name, or a name used above its definition"
+   },
+   "id": "m3/m3-159",
+   "source": "language mirum \"0.4\";\ncomponent a(r: length) {\n  use b x { r = r; }\n}\ncomponent b(r: length) {\n  let q = r;\n}\ndesign m3_159 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use a y { r = 1 mm; }\n}\n",
+   "source_sha256": "96bf7879c2f49bd89762fac374c9116faea883b21556996808e87d5a1bfb6525"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C006",
+    "column": 71,
+    "line": 2,
+    "message": "a contract clause cannot read 'h' here",
+    "offset": 92
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": null,
+    "rule": "Undefined name, or a name used above its definition"
+   },
+   "id": "r3/r3-093",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where r < h, h: length) {\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_093 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "ef1c7ee3fbb581098689bf362de16e6771f22d7dce56e70ebc345f84e2441786"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C006",
+    "column": 17,
+    "line": 3,
+    "message": "a contract clause cannot read 'pin' here",
+    "offset": 110
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": null,
+    "rule": "Undefined name, or a name used above its definition"
+   },
+   "id": "r3/r3-095",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures value pin > 0 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_095 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "42df026247ea0c1fba4dabe8b29a9bdafadf9c73459f06c410021abb8d942c83"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C006",
+    "column": 17,
+    "line": 3,
+    "message": "a contract clause cannot read 'pin' here",
+    "offset": 110
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": null,
+    "rule": "Undefined name, or a name used above its definition"
+   },
+   "id": "r3/r3-106",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures value pin > 0 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_106 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "edd88cdb002319dff5b24acaca3ebcef6f2b38f9b33c42be9a18dea82afc64be"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C006",
+    "column": 27,
+    "line": 3,
+    "message": "'cap' is not a step of 'boss'",
+    "offset": 120
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": null,
+    "rule": "Undefined name, or a name used above its definition"
+   },
+   "id": "r3/r3-110",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures measured volume(cap) <= 1 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_110 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "159bfbadca95e10fcaa95272523b61ce5396e9d6c3cc4db00c6334689e624aa3"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C007",
+    "column": 61,
+    "line": 10,
+    "message": "'b' is a component instance; read one of its steps or names, such as inst.body",
+    "offset": 575
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": "out.tool",
+    "rule": "Reference to the wrong kind of thing"
+   },
+   "id": "m3/m3-142",
+   "source": "language mirum \"0.4\";\ncomponent boss(r: length, h: length, at: length) {\n  sketch c { plane = \"XY\"; offset = at; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  extrude body { profile = c; distance = h; }\n}\ndesign m3_142 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss b { r = 3 mm; h = 4 mm; at = 10 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+   "source_sha256": "c7d35e5c1e69506639910bfa39abcf3623dbabb4210067d363f4d97355940466"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C007",
+    "column": 61,
+    "line": 10,
+    "message": "'b' is a component instance; read one of its steps or names, such as inst.body",
+    "offset": 575
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": "out.tool",
+    "rule": "Reference to the wrong kind of thing"
+   },
+   "id": "m3/m3-166",
+   "source": "language mirum \"0.4\";\ncomponent boss(r: length, h: length, at: length) {\n  sketch c { plane = \"XY\"; offset = at; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  extrude body { profile = c; distance = h; }\n}\ndesign m3_166 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss b { r = 3 mm; h = 4 mm; at = 10 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+   "source_sha256": "0014a3e917a393be574b886639192ababd4177ef3da8abacade60685bbeea63c"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C007",
+    "column": 21,
+    "line": 8,
+    "message": "base must reference a whole solid",
+    "offset": 411
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": "k.base",
+    "rule": "Reference to the wrong kind of thing"
+   },
+   "id": "m3/m3-172",
+   "source": "language mirum \"0.4\";\ncomponent rr(base: solid) {\n  fillet body { target = base; edges = [base.side_edges]; radius = 1 mm; }\n}\ndesign m3_172 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use rr k { base = plate.end_cap; }\n}\n",
+   "source_sha256": "88d3a0c4795775d287cbf15f01170b6bb8ed5e97191cf091df026742165c0aa4"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C007",
+    "column": 61,
+    "line": 10,
+    "message": "'b' is a component instance; read one of its steps or names, such as inst.body",
+    "offset": 575
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": "out.tool",
+    "rule": "Reference to the wrong kind of thing"
+   },
+   "id": "m3/m3-190",
+   "source": "language mirum \"0.4\";\ncomponent boss(r: length, h: length, at: length) {\n  sketch c { plane = \"XY\"; offset = at; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  extrude body { profile = c; distance = h; }\n}\ndesign m3_190 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss b { r = 3 mm; h = 4 mm; at = 10 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n}\n",
+   "source_sha256": "fdc483445963fde2933db728f844f34f3cecf768f1cd05b99b0e9e0e7e3c152c"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C007",
+    "column": 21,
+    "line": 8,
+    "message": "base must reference a whole solid",
+    "offset": 411
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": "k.base",
+    "rule": "Reference to the wrong kind of thing"
+   },
+   "id": "m3/m3-196",
+   "source": "language mirum \"0.4\";\ncomponent rr(base: solid) {\n  fillet body { target = base; edges = [base.side_edges]; radius = 1 mm; }\n}\ndesign m3_196 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use rr k { base = plate.end_cap; }\n}\n",
+   "source_sha256": "cbfc42145c0ee0041a3c6c4da00e21ec0f34fdd1b3ebe99ccd8c86a391b96d1c"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C007",
+    "column": 21,
+    "line": 8,
+    "message": "base must reference a whole solid",
+    "offset": 411
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": "k.base",
+    "rule": "Reference to the wrong kind of thing"
+   },
+   "id": "m3/m3-220",
+   "source": "language mirum \"0.4\";\ncomponent rr(base: solid) {\n  fillet body { target = base; edges = [base.side_edges]; radius = 1 mm; }\n}\ndesign m3_220 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use rr k { base = plate.end_cap; }\n}\n",
+   "source_sha256": "4865858f25e0aff587c42e78a031e11c5412cef240f02077b44eea81d5e5a555"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C008",
+    "column": 61,
+    "line": 10,
+    "message": "instance 'b' has no step or name 'cap'",
+    "offset": 575
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": "out.tool",
+    "rule": "Unknown selector for this step"
+   },
+   "id": "m3/m3-141",
+   "source": "language mirum \"0.4\";\ncomponent boss(r: length, h: length, at: length) {\n  sketch c { plane = \"XY\"; offset = at; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  extrude body { profile = c; distance = h; }\n}\ndesign m3_141 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss b { r = 3 mm; h = 4 mm; at = 10 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b.cap; }\n}\n",
+   "source_sha256": "cde93ea58304e4992cdbcefc1d503b3db6a507f4087739fa05d3fd70502d0d9f"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C008",
+    "column": 61,
+    "line": 10,
+    "message": "instance 'b' has no step or name 'cap'",
+    "offset": 575
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": "out.tool",
+    "rule": "Unknown selector for this step"
+   },
+   "id": "m3/m3-165",
+   "source": "language mirum \"0.4\";\ncomponent boss(r: length, h: length, at: length) {\n  sketch c { plane = \"XY\"; offset = at; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  extrude body { profile = c; distance = h; }\n}\ndesign m3_165 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss b { r = 3 mm; h = 4 mm; at = 10 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b.cap; }\n}\n",
+   "source_sha256": "e0a171760b158be342448dd1d65966e7fd87a681be1ab12ee76073730af9da6c"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C008",
+    "column": 61,
+    "line": 10,
+    "message": "instance 'b' has no step or name 'cap'",
+    "offset": 575
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": "out.tool",
+    "rule": "Unknown selector for this step"
+   },
+   "id": "m3/m3-189",
+   "source": "language mirum \"0.4\";\ncomponent boss(r: length, h: length, at: length) {\n  sketch c { plane = \"XY\"; offset = at; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  extrude body { profile = c; distance = h; }\n}\ndesign m3_189 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss b { r = 3 mm; h = 4 mm; at = 10 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b.cap; }\n}\n",
+   "source_sha256": "ebed951f0639afc0d69d747dcbc8e426c30d3571e621ff7924abcd51cc682f13"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C008",
+    "column": 61,
+    "line": 10,
+    "message": "instance 'b' has no step or name 'cap'",
+    "offset": 575
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": "out.tool",
+    "rule": "Unknown selector for this step"
+   },
+   "id": "m3/m3-213",
+   "source": "language mirum \"0.4\";\ncomponent boss(r: length, h: length, at: length) {\n  sketch c { plane = \"XY\"; offset = at; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  extrude body { profile = c; distance = h; }\n}\ndesign m3_213 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss b { r = 3 mm; h = 4 mm; at = 10 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b.cap; }\n}\n",
+   "source_sha256": "675084ce7632efd8596adbe3bece3e0c8e235285cf67d398a6b9041c51ced999"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C009",
+    "column": 21,
+    "line": 8,
+    "message": "base must reference a solid",
+    "offset": 411
+   },
+   "facts": {
+    "allowed": null,
+    "fix": {
+     "op": "set",
+     "path": "k.base",
+     "value": null
+    },
+    "path": "k.base",
+    "rule": "Wrong kind of value"
+   },
+   "id": "m3/m3-147",
+   "source": "language mirum \"0.4\";\ncomponent rr(base: solid) {\n  fillet body { target = base; edges = [base.side_edges]; radius = 1 mm; }\n}\ndesign m3_147 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use rr k { base = 3 mm; }\n}\n",
+   "source_sha256": "5219a6daccca420c7ca0bdb56f2531042edd8210fb764fa3e49de10097ff5109"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C009",
+    "column": 21,
+    "line": 8,
+    "message": "base must reference a solid",
+    "offset": 411
+   },
+   "facts": {
+    "allowed": null,
+    "fix": {
+     "op": "set",
+     "path": "k.base",
+     "value": null
+    },
+    "path": "k.base",
+    "rule": "Wrong kind of value"
+   },
+   "id": "m3/m3-171",
+   "source": "language mirum \"0.4\";\ncomponent rr(base: solid) {\n  fillet body { target = base; edges = [base.side_edges]; radius = 1 mm; }\n}\ndesign m3_171 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use rr k { base = 3 mm; }\n}\n",
+   "source_sha256": "a4cc146c76aaa5eacb7447b00f0943aa99ec71d3d27042d5ee684f0d5b20dfd1"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C009",
+    "column": 20,
+    "line": 9,
+    "message": "a let value cannot reference the step 'plate'",
+    "offset": 485
+   },
+   "facts": {
+    "allowed": null,
+    "fix": {
+     "op": "set",
+     "path": "b.r",
+     "value": null
+    },
+    "path": "b.r",
+    "rule": "Wrong kind of value"
+   },
+   "id": "m3/m3-173",
+   "source": "language mirum \"0.4\";\ncomponent boss(r: length, h: length, at: length) {\n  sketch c { plane = \"XY\"; offset = at; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  extrude body { profile = c; distance = h; }\n}\ndesign m3_173 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss b { r = plate; h = 4 mm; at = 10 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b.body; }\n}\n",
+   "source_sha256": "c5e9522fa95bd9077b2a2862ab7e855b7202a5727d5c0a976b7d8d50c9d1c295"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C009",
+    "column": 20,
+    "line": 9,
+    "message": "a let value cannot reference the step 'plate'",
+    "offset": 485
+   },
+   "facts": {
+    "allowed": null,
+    "fix": {
+     "op": "set",
+     "path": "b.r",
+     "value": null
+    },
+    "path": "b.r",
+    "rule": "Wrong kind of value"
+   },
+   "id": "m3/m3-197",
+   "source": "language mirum \"0.4\";\ncomponent boss(r: length, h: length, at: length) {\n  sketch c { plane = \"XY\"; offset = at; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  extrude body { profile = c; distance = h; }\n}\ndesign m3_197 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss b { r = plate; h = 4 mm; at = 10 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b.body; }\n}\n",
+   "source_sha256": "141a052809213c3a56f585be5b5d13b09ab63f06115e5bfe98e3866bb93ceede"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C009",
+    "column": 21,
+    "line": 8,
+    "message": "base must reference a solid",
+    "offset": 411
+   },
+   "facts": {
+    "allowed": null,
+    "fix": {
+     "op": "set",
+     "path": "k.base",
+     "value": null
+    },
+    "path": "k.base",
+    "rule": "Wrong kind of value"
+   },
+   "id": "m3/m3-219",
+   "source": "language mirum \"0.4\";\ncomponent rr(base: solid) {\n  fillet body { target = base; edges = [base.side_edges]; radius = 1 mm; }\n}\ndesign m3_219 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use rr k { base = 3 mm; }\n}\n",
+   "source_sha256": "c7eed318c69883e79e7af0c9221f7054a9a1145f571fc67abf1dfe528e3c27e0"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C009",
+    "column": 20,
+    "line": 9,
+    "message": "a let value cannot reference the step 'plate'",
+    "offset": 485
+   },
+   "facts": {
+    "allowed": null,
+    "fix": {
+     "op": "set",
+     "path": "b.r",
+     "value": null
+    },
+    "path": "b.r",
+    "rule": "Wrong kind of value"
+   },
+   "id": "m3/m3-221",
+   "source": "language mirum \"0.4\";\ncomponent boss(r: length, h: length, at: length) {\n  sketch c { plane = \"XY\"; offset = at; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  extrude body { profile = c; distance = h; }\n}\ndesign m3_221 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss b { r = plate; h = 4 mm; at = 10 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b.body; }\n}\n",
+   "source_sha256": "3912e2b8ea561bf649f4ba39260f93f61d2e2643c13c20de926fb1e9567d8556"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C010",
+    "column": 20,
+    "line": 9,
+    "message": "r is a length, not 1",
+    "offset": 485
+   },
+   "facts": {
+    "allowed": null,
+    "fix": {
+     "op": "set",
+     "path": "b.r",
+     "value": null
+    },
+    "path": "b.r",
+    "rule": "Wrong dimension"
+   },
+   "id": "m3/m3-169",
+   "source": "language mirum \"0.4\";\ncomponent boss(r: length, h: length, at: length) {\n  sketch c { plane = \"XY\"; offset = at; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  extrude body { profile = c; distance = h; }\n}\ndesign m3_169 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss b { r = 3; h = 4 mm; at = 10 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b.body; }\n}\n",
+   "source_sha256": "131a19c63ba3c9f390646be92122f62506bf6e16996021e4269c014f9c23569f"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C010",
+    "column": 20,
+    "line": 9,
+    "message": "r is a length, not kg_per_mm3",
+    "offset": 485
+   },
+   "facts": {
+    "allowed": null,
+    "fix": {
+     "op": "set",
+     "path": "b.r",
+     "value": null
+    },
+    "path": "b.r",
+    "rule": "Wrong dimension"
+   },
+   "id": "m3/m3-192",
+   "source": "language mirum \"0.4\";\ncomponent boss(r: length, h: length, at: length) {\n  sketch c { plane = \"XY\"; offset = at; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  extrude body { profile = c; distance = h; }\n}\ndesign m3_192 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss b { r = 3 kg_per_m3; h = 4 mm; at = 10 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b.body; }\n}\n",
+   "source_sha256": "aca92cc3f1fbb9b1d5e57df0599264219c6d3741676e4688c7dba0b8f685b10a"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C010",
+    "column": 20,
+    "line": 9,
+    "message": "r is a length, not 1",
+    "offset": 485
+   },
+   "facts": {
+    "allowed": null,
+    "fix": {
+     "op": "set",
+     "path": "b.r",
+     "value": null
+    },
+    "path": "b.r",
+    "rule": "Wrong dimension"
+   },
+   "id": "m3/m3-193",
+   "source": "language mirum \"0.4\";\ncomponent boss(r: length, h: length, at: length) {\n  sketch c { plane = \"XY\"; offset = at; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  extrude body { profile = c; distance = h; }\n}\ndesign m3_193 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss b { r = 3; h = 4 mm; at = 10 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b.body; }\n}\n",
+   "source_sha256": "b3441f1d03ffc50a550934ccb2ae6e737ee7cdeaf7fbb43c255f91476e2e789f"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C010",
+    "column": 16,
+    "line": 10,
+    "message": "+ needs equal dimensions, not mm and kg",
+    "offset": 187
+   },
+   "facts": {
+    "allowed": null,
+    "fix": {
+     "op": "set",
+     "path": "body.distance",
+     "value": null
+    },
+    "path": "body.distance",
+    "rule": "Wrong dimension"
+   },
+   "id": "r1/r1-335",
+   "source": "language mirum \"0.3\";\ndesign r1_335 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1 mm + 1 kg;\n  }\n}\n",
+   "source_sha256": "be87a9f0c92a7b803dfecc7649bc50b9d27762ea021f8d7560e0321c72cf5a24"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C010",
+    "column": 16,
+    "line": 10,
+    "message": "+ needs equal dimensions, not mm and 1",
+    "offset": 187
+   },
+   "facts": {
+    "allowed": null,
+    "fix": {
+     "op": "set",
+     "path": "body.distance",
+     "value": null
+    },
+    "path": "body.distance",
+    "rule": "Wrong dimension"
+   },
+   "id": "r1/r1-340",
+   "source": "language mirum \"0.3\";\ndesign r1_340 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1 in + 0.5;\n  }\n}\n",
+   "source_sha256": "6310dce1fa921cf21cbbf2aea0d2969eb49fa2b3fa627a161d9953434d8a1d1b"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C010",
+    "column": 16,
+    "line": 10,
+    "message": "distance needs a length unit, not mm^2*kg^-1",
+    "offset": 187
+   },
+   "facts": {
+    "allowed": null,
+    "fix": {
+     "op": "set",
+     "path": "body.distance",
+     "value": null
+    },
+    "path": "body.distance",
+    "rule": "Wrong dimension"
+   },
+   "id": "r1/r1-345",
+   "source": "language mirum \"0.3\";\ndesign r1_345 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1 mm * 1 mm / 1 kg;\n  }\n}\n",
+   "source_sha256": "c031e92d72141bd8fb5048bfa26aa475b8fef05d524908fd2bf700048110d716"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C012",
+    "column": 16,
+    "line": 10,
+    "message": "distance must be greater than zero",
+    "offset": 187
+   },
+   "facts": {
+    "allowed": {
+     "greater_than": 0
+    },
+    "fix": {
+     "op": "set",
+     "path": "body.distance",
+     "value": null
+    },
+    "path": "body.distance",
+    "rule": "Value out of range"
+   },
+   "id": "r1/r1-291",
+   "source": "language mirum \"0.3\";\ndesign r1_291 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (19.2 cm * (0.1 / 7)) * -1;\n  }\n}\n",
+   "source_sha256": "4a0ef21e7dd3ba530620a883de1b7e35771c982ebafc89f393006bc5d4ab6b08"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C012",
+    "column": 16,
+    "line": 10,
+    "message": "distance must be greater than zero",
+    "offset": 187
+   },
+   "facts": {
+    "allowed": {
+     "greater_than": 0
+    },
+    "fix": {
+     "op": "set",
+     "path": "body.distance",
+     "value": null
+    },
+    "path": "body.distance",
+    "rule": "Value out of range"
+   },
+   "id": "r1/r1-295",
+   "source": "language mirum \"0.3\";\ndesign r1_295 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (5.783 in / 2.25) * -1;\n  }\n}\n",
+   "source_sha256": "ca509f8ed53ee96a4106a6d9f7fb38a921f95f1fbefa6ad35c73c4d0ce67e14b"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C012",
+    "column": 16,
+    "line": 10,
+    "message": "distance must be greater than zero",
+    "offset": 187
+   },
+   "facts": {
+    "allowed": {
+     "greater_than": 0
+    },
+    "fix": {
+     "op": "set",
+     "path": "body.distance",
+     "value": null
+    },
+    "path": "body.distance",
+    "rule": "Value out of range"
+   },
+   "id": "r1/r1-302",
+   "source": "language mirum \"0.3\";\ndesign r1_302 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt((2 in * 2 in) + (1 m * 1 m)) - sqrt((2 in * 2 in) + (1 m * 1 m)) * 2;\n  }\n}\n",
+   "source_sha256": "dc8170e94058bc140a3bfbe9b73e5a405c63f0c22d67dfe00f10f930c2cb7133"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C012",
+    "column": 16,
+    "line": 10,
+    "message": "distance must be greater than zero",
+    "offset": 187
+   },
+   "facts": {
+    "allowed": {
+     "greater_than": 0
+    },
+    "fix": {
+     "op": "set",
+     "path": "body.distance",
+     "value": null
+    },
+    "path": "body.distance",
+    "rule": "Value out of range"
+   },
+   "id": "r1/r1-303",
+   "source": "language mirum \"0.3\";\ndesign r1_303 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (11.2 mm * 7) * -1;\n  }\n}\n",
+   "source_sha256": "55916547267a85aa8ec80a3f7f7dea8883a8baf54a53f9fca1a1d7bf981f0611"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C012",
+    "column": 16,
+    "line": 10,
+    "message": "distance must be greater than zero",
+    "offset": 187
+   },
+   "facts": {
+    "allowed": {
+     "greater_than": 0
+    },
+    "fix": {
+     "op": "set",
+     "path": "body.distance",
+     "value": null
+    },
+    "path": "body.distance",
+    "rule": "Value out of range"
+   },
+   "id": "r1/r1-307",
+   "source": "language mirum \"0.3\";\ndesign r1_307 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (3.510 in + 59 mm) * -1;\n  }\n}\n",
+   "source_sha256": "04ca167ea08ad72ef546b9b45f52665a164520fe9b542fddf6de9f3844260c22"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C012",
+    "column": 16,
+    "line": 10,
+    "message": "distance must be greater than zero",
+    "offset": 187
+   },
+   "facts": {
+    "allowed": {
+     "greater_than": 0
+    },
+    "fix": {
+     "op": "set",
+     "path": "body.distance",
+     "value": null
+    },
+    "path": "body.distance",
+    "rule": "Value out of range"
+   },
+   "id": "r1/r1-308",
+   "source": "language mirum \"0.3\";\ndesign r1_308 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1 mm - 1.5 mm;\n  }\n}\n",
+   "source_sha256": "bc53f639d828bdeb077f778f0c2548c00478481f9a79198ce1a6f94c13473b0c"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C022",
+    "column": 56,
+    "line": 13,
+    "message": "solid 'box2' was already moved into 'b6'; use a copy step to use it twice",
+    "offset": 843
+   },
+   "facts": {
+    "allowed": null,
+    "fix": {
+     "after": null,
+     "note": "add a copy step before the second use",
+     "op": "insert",
+     "text": null
+    },
+    "path": "z.tool",
+    "rule": "Solid moved twice"
+   },
+   "id": "r2/r2-094",
+   "source": "language mirum \"0.3\";\ndesign r2_094 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", 10 mm, 10 mm, 3 mm]]; }\n  extrude box1 { profile = s; distance = 10 mm; }\n  extrude box2 { profile = s; distance = 10 mm; }\n  extrude box3 { profile = s; distance = 12 mm; }\n  extrude pin4 { profile = c; distance = 3 mm; }\n  shell h5 { target = box1; remove = [box1.end_cap]; thickness = 1 mm; }\n  boolean b6 { operation = \"union\"; target = box2; tool = box3; }\n  boolean b7 { operation = \"union\"; target = pin4; tool = h5; }\n  boolean b8 { operation = \"union\"; target = b6; tool = b7; }\n  boolean z { operation = \"union\"; target = b8; tool = box2; }\n}\n",
+   "source_sha256": "b4608beb438dc1bdf448f8317992eefbf0b52e6d6afd0139ba70bd6518854557"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C022",
+    "column": 24,
+    "line": 11,
+    "message": "solid 'box2' was already moved into 'b5'; use a copy step to use it twice",
+    "offset": 696
+   },
+   "facts": {
+    "allowed": null,
+    "fix": {
+     "after": null,
+     "note": "add a copy step before the second use",
+     "op": "insert",
+     "text": null
+    },
+    "path": "z0.target",
+    "rule": "Solid moved twice"
+   },
+   "id": "r2/r2-101",
+   "source": "language mirum \"0.3\";\ndesign r2_101 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", 10 mm, 10 mm, 3 mm]]; }\n  extrude box1 { profile = s; distance = 5 mm; }\n  extrude box2 { profile = s; distance = 15 mm; }\n  extrude pin3 { profile = c; distance = 4 mm; }\n  fillet f4 { target = box1; edges = [box1.side_edges]; radius = 1 mm; }\n  boolean b5 { operation = \"union\"; target = box2; tool = pin3; }\n  boolean b6 { operation = \"union\"; target = f4; tool = b5; }\n  fillet z0 { target = box2; edges = [box2.side_edges]; radius = 1 mm; }\n  boolean z { operation = \"union\"; target = b6; tool = z0; }\n}\n",
+   "source_sha256": "2b4280e9c86ea98e260dd2c6e618eb75495cf5671207ea62f7af399bd8aeea60"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C022",
+    "column": 25,
+    "line": 11,
+    "message": "solid 'box1' was already moved into 'b4'; use a copy step to use it twice",
+    "offset": 758
+   },
+   "facts": {
+    "allowed": null,
+    "fix": {
+     "after": null,
+     "note": "add a copy step before the second use",
+     "op": "insert",
+     "text": null
+    },
+    "path": "z0.target",
+    "rule": "Solid moved twice"
+   },
+   "id": "r2/r2-116",
+   "source": "language mirum \"0.3\";\ndesign r2_116 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", 10 mm, 10 mm, 3 mm]]; }\n  extrude box1 { profile = s; distance = 12 mm; }\n  extrude box2 { profile = s; distance = 12 mm; }\n  pattern p3 { target = box2; arrangement = \"linear\"; count = 2; direction = \"X\"; spacing = 50 mm; }\n  boolean b4 { operation = \"union\"; target = box1; tool = p3; }\n  chamfer c5 { target = b4; edges = [box1.side_edges]; distance = 1 mm; }\n  fillet f6 { target = c5; edges = [box1.side_edges]; radius = 1 mm; }\n  chamfer z0 { target = box1; edges = [box1.side_edges]; distance = 1 mm; }\n  boolean z { operation = \"union\"; target = f6; tool = z0; }\n}\n",
+   "source_sha256": "3a05976405899041f6117d0b1adefc4e590efe4e8f04dd5caf5925c0930a99b5"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C022",
+    "column": 25,
+    "line": 11,
+    "message": "solid 'h4' was already moved into 'b6'; use a copy step to use it twice",
+    "offset": 699
+   },
+   "facts": {
+    "allowed": null,
+    "fix": {
+     "after": null,
+     "note": "add a copy step before the second use",
+     "op": "insert",
+     "text": null
+    },
+    "path": "z0.target",
+    "rule": "Solid moved twice"
+   },
+   "id": "r2/r2-134",
+   "source": "language mirum \"0.3\";\ndesign r2_134 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", 10 mm, 10 mm, 3 mm]]; }\n  extrude box1 { profile = s; distance = 15 mm; }\n  extrude box2 { profile = s; distance = 15 mm; }\n  extrude box3 { profile = s; distance = 12 mm; }\n  shell h4 { target = box3; remove = [box3.end_cap]; thickness = 1 mm; }\n  boolean b5 { operation = \"union\"; target = box1; tool = box2; }\n  boolean b6 { operation = \"union\"; target = h4; tool = b5; }\n  pattern z0 { target = h4; arrangement = \"linear\"; count = 2; direction = \"X\"; spacing = 50 mm; }\n  boolean z { operation = \"union\"; target = b6; tool = z0; }\n}\n",
+   "source_sha256": "760d826c8b910da6b7093625da855643242a5af201fe3e9bf91f2b86442c1f04"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C022",
+    "column": 25,
+    "line": 13,
+    "message": "solid 'b7' was already moved into 'b8'; use a copy step to use it twice",
+    "offset": 871
+   },
+   "facts": {
+    "allowed": null,
+    "fix": {
+     "after": null,
+     "note": "add a copy step before the second use",
+     "op": "insert",
+     "text": null
+    },
+    "path": "z0.target",
+    "rule": "Solid moved twice"
+   },
+   "id": "r2/r2-138",
+   "source": "language mirum \"0.3\";\ndesign r2_138 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", 10 mm, 10 mm, 3 mm]]; }\n  extrude box1 { profile = s; distance = 8 mm; }\n  extrude box2 { profile = s; distance = 12 mm; }\n  extrude box3 { profile = s; distance = 15 mm; }\n  shell h4 { target = box1; remove = [box1.end_cap]; thickness = 1 mm; }\n  chamfer c5 { target = h4; edges = [box1.side_edges]; distance = 1 mm; }\n  pattern p6 { target = box3; arrangement = \"linear\"; count = 2; direction = \"X\"; spacing = 50 mm; }\n  boolean b7 { operation = \"union\"; target = box2; tool = p6; }\n  boolean b8 { operation = \"union\"; target = c5; tool = b7; }\n  pattern z0 { target = b7; arrangement = \"linear\"; count = 2; direction = \"X\"; spacing = 50 mm; }\n  boolean z { operation = \"union\"; target = b8; tool = z0; }\n}\n",
+   "source_sha256": "44dec058c5daf0c009a2e291206b6241a9eece0754469b8958508e2925858503"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C022",
+    "column": 22,
+    "line": 8,
+    "message": "solid 'box1' was already moved into 'f3'; copy it before it is moved",
+    "offset": 517
+   },
+   "facts": {
+    "allowed": null,
+    "fix": {
+     "after": null,
+     "note": "add a copy step before the second use",
+     "op": "insert",
+     "text": null
+    },
+    "path": "k4.source",
+    "rule": "Solid moved twice"
+   },
+   "id": "r2/r2-186",
+   "source": "language mirum \"0.3\";\ndesign r2_186 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", 10 mm, 10 mm, 3 mm]]; }\n  extrude box1 { profile = s; distance = 5 mm; }\n  extrude box2 { profile = s; distance = 12 mm; }\n  fillet f3 { target = box1; edges = [box1.side_edges]; radius = 1 mm; }\n  copy k4 { source = box1; }\n  boolean b5 { operation = \"union\"; target = box2; tool = f3; }\n  boolean b6 { operation = \"union\"; target = k4; tool = b5; }\n}\n",
+   "source_sha256": "746109bb87b63ea844bec135403b7d96399a565183c844dab8fd5296372b5673"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C023",
+    "column": 11,
+    "line": 9,
+    "message": "solid 'd0' is never used: move it into a later step, make it the last step, or delete it",
+    "offset": 547
+   },
+   "facts": {
+    "allowed": null,
+    "fix": {
+     "name": "d0",
+     "op": "remove"
+    },
+    "path": "d0",
+    "rule": "Dead body"
+   },
+   "id": "r2/r2-145",
+   "source": "language mirum \"0.3\";\ndesign r2_145 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", 10 mm, 10 mm, 3 mm]]; }\n  extrude box1 { profile = s; distance = 8 mm; }\n  extrude box2 { profile = s; distance = 8 mm; }\n  extrude box3 { profile = s; distance = 8 mm; }\n  boolean b4 { operation = \"union\"; target = box3; tool = box2; }\n  extrude d0 { profile = s; distance = 7 mm; }\n  boolean b5 { operation = \"union\"; target = box1; tool = b4; }\n}\n",
+   "source_sha256": "7cbe691506c8b6e30e6f2415a74ec1a4b343cda99abd7a5b131121b9ee85dc83"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C023",
+    "column": 11,
+    "line": 9,
+    "message": "solid 'd0' is never used: move it into a later step, make it the last step, or delete it",
+    "offset": 582
+   },
+   "facts": {
+    "allowed": null,
+    "fix": {
+     "name": "d0",
+     "op": "remove"
+    },
+    "path": "d0",
+    "rule": "Dead body"
+   },
+   "id": "r2/r2-146",
+   "source": "language mirum \"0.3\";\ndesign r2_146 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", 10 mm, 10 mm, 3 mm]]; }\n  extrude box1 { profile = s; distance = 15 mm; }\n  extrude box2 { profile = s; distance = 5 mm; }\n  chamfer c3 { target = box1; edges = [box1.side_edges]; distance = 1 mm; }\n  fillet f4 { target = box2; edges = [box2.side_edges]; radius = 1 mm; }\n  extrude d0 { profile = s; distance = 7 mm; }\n  boolean b5 { operation = \"union\"; target = c3; tool = f4; }\n}\n",
+   "source_sha256": "10228641835e88afde684207178e1b08b4ecc488ece4ddfb29ea4cb47ce0978b"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C023",
+    "column": 11,
+    "line": 11,
+    "message": "solid 'd0' is never used: move it into a later step, make it the last step, or delete it",
+    "offset": 665
+   },
+   "facts": {
+    "allowed": null,
+    "fix": {
+     "name": "d0",
+     "op": "remove"
+    },
+    "path": "d0",
+    "rule": "Dead body"
+   },
+   "id": "r2/r2-148",
+   "source": "language mirum \"0.3\";\ndesign r2_148 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", 10 mm, 10 mm, 3 mm]]; }\n  extrude box1 { profile = s; distance = 10 mm; }\n  extrude box2 { profile = s; distance = 10 mm; }\n  extrude box3 { profile = s; distance = 15 mm; }\n  extrude pin4 { profile = c; distance = 6 mm; }\n  boolean b5 { operation = \"union\"; target = box1; tool = box2; }\n  boolean b6 { operation = \"union\"; target = box3; tool = pin4; }\n  extrude d0 { profile = s; distance = 7 mm; }\n  boolean b7 { operation = \"union\"; target = b5; tool = b6; }\n}\n",
+   "source_sha256": "994c50373e1ffc0f400077b87eb028aa3583e34a9b4db9dca528ce2ddde8a950"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C023",
+    "column": 9,
+    "line": 10,
+    "message": "solid 'd0' is never used: move it into a later step, make it the last step, or delete it",
+    "offset": 594
+   },
+   "facts": {
+    "allowed": null,
+    "fix": {
+     "name": "d0",
+     "op": "remove"
+    },
+    "path": "d0",
+    "rule": "Dead body"
+   },
+   "id": "r2/r2-163",
+   "source": "language mirum \"0.3\";\ndesign r2_163 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", 10 mm, 10 mm, 3 mm]]; }\n  extrude box1 { profile = s; distance = 10 mm; }\n  extrude box2 { profile = s; distance = 15 mm; }\n  extrude pin3 { profile = c; distance = 3 mm; }\n  boolean b4 { operation = \"union\"; target = box1; tool = box2; }\n  extrude x1 { profile = s; distance = 9 mm; }\n  shell d0 { target = x1; remove = [x1.end_cap]; thickness = 1 mm; }\n  boolean b5 { operation = \"union\"; target = pin3; tool = b4; }\n}\n",
+   "source_sha256": "f45ef2175104d7c05f4a0eee97acdecffa94f5eff699e4dcd86f00bf88760a0d"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C023",
+    "column": 11,
+    "line": 10,
+    "message": "solid 'd0' is never used: move it into a later step, make it the last step, or delete it",
+    "offset": 595
+   },
+   "facts": {
+    "allowed": null,
+    "fix": {
+     "name": "d0",
+     "op": "remove"
+    },
+    "path": "d0",
+    "rule": "Dead body"
+   },
+   "id": "r2/r2-167",
+   "source": "language mirum \"0.3\";\ndesign r2_167 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", 10 mm, 10 mm, 3 mm]]; }\n  extrude box1 { profile = s; distance = 12 mm; }\n  extrude box2 { profile = s; distance = 8 mm; }\n  extrude box3 { profile = s; distance = 5 mm; }\n  boolean b4 { operation = \"union\"; target = box1; tool = box2; }\n  extrude x1 { profile = s; distance = 9 mm; }\n  pattern d0 { target = x1; arrangement = \"polar\"; count = 3; axis = \"Z\"; step = 90 deg; }\n  boolean b5 { operation = \"union\"; target = box3; tool = b4; }\n}\n",
+   "source_sha256": "5b3702d86bfbe4d7a5397231e70436d17805f766960ae6bd17c0e4ce08d2a520"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C023",
+    "column": 8,
+    "line": 11,
+    "message": "solid 'd0' is never used: move it into a later step, make it the last step, or delete it",
+    "offset": 661
+   },
+   "facts": {
+    "allowed": null,
+    "fix": {
+     "name": "d0",
+     "op": "remove"
+    },
+    "path": "d0",
+    "rule": "Dead body"
+   },
+   "id": "r2/r2-169",
+   "source": "language mirum \"0.3\";\ndesign r2_169 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", 10 mm, 10 mm, 3 mm]]; }\n  extrude box1 { profile = s; distance = 15 mm; }\n  extrude box2 { profile = s; distance = 8 mm; }\n  extrude box3 { profile = s; distance = 10 mm; }\n  extrude pin4 { profile = c; distance = 6 mm; }\n  boolean b5 { operation = \"union\"; target = box1; tool = box2; }\n  boolean b6 { operation = \"union\"; target = box3; tool = pin4; }\n  copy d0 { source = b5; }\n  boolean b7 { operation = \"union\"; target = b5; tool = b6; }\n}\n",
+   "source_sha256": "aa9af16433a99213a476051b7dcd8c8026b7d465a3ce6b98661d8f63a902bc0c"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C024",
+    "column": 42,
+    "line": 10,
+    "message": "division by zero: the divisor (sqrt(0.25) - 0.5) is zero",
+    "offset": 213
+   },
+   "facts": {
+    "allowed": null,
+    "fix": {
+     "op": "set",
+     "path": "body.distance",
+     "value": null
+    },
+    "path": "body.distance",
+    "rule": "Operator obligation fails"
+   },
+   "id": "r1/r1-203",
+   "source": "language mirum \"0.3\";\ndesign r1_203 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (14.873 cm * (10 / 10)) / (sqrt(0.25) - 0.5);\n  }\n}\n",
+   "source_sha256": "b9bafa89797292a1f9bfe00f70ab2a411d8b0794bc93467907f952ba8494aed9"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C024",
+    "column": 39,
+    "line": 10,
+    "message": "division by zero: the divisor (1 in - 25.4 mm) is zero",
+    "offset": 210
+   },
+   "facts": {
+    "allowed": null,
+    "fix": {
+     "op": "set",
+     "path": "body.distance",
+     "value": null
+    },
+    "path": "body.distance",
+    "rule": "Operator obligation fails"
+   },
+   "id": "r1/r1-213",
+   "source": "language mirum \"0.3\";\ndesign r1_213 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (4.255 cm * 4.66 in) / (1 in - 25.4 mm);\n  }\n}\n",
+   "source_sha256": "b238b983cdcbe9cd5ba595ecbfc5272d11f33aa8110494a1afb64e46b2c37132"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C024",
+    "column": 29,
+    "line": 3,
+    "message": "division by zero: the divisor (3 * 0.1 - 0.3) is zero",
+    "offset": 66
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": "x",
+    "rule": "Operator obligation fails"
+   },
+   "id": "r1/r1-216",
+   "source": "language mirum \"0.3\";\ndesign r1_216 {\n  let x = (0.9 in * 2.25) / (3 * 0.1 - 0.3);\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = x * 1;\n  }\n}\n",
+   "source_sha256": "21bf0707ce37a2686c628f56f04d1a9ebaf5633ff96cd0e77997a39b3ebd04a3"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C024",
+    "column": 64,
+    "line": 10,
+    "message": "division by zero: the divisor (7 * 0.1 - 0.7) is zero",
+    "offset": 235
+   },
+   "facts": {
+    "allowed": null,
+    "fix": {
+     "op": "set",
+     "path": "body.distance",
+     "value": null
+    },
+    "path": "body.distance",
+    "rule": "Operator obligation fails"
+   },
+   "id": "r1/r1-222",
+   "source": "language mirum \"0.3\";\ndesign r1_222 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt((10.224 cm * 10.224 cm) + (1 in * 1 in)) / (7 * 0.1 - 0.7);\n  }\n}\n",
+   "source_sha256": "cf8f175730fc43e4c9974dcbfbe553c031993b88ced1897fc1284d7fbf6194ee"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C024",
+    "column": 17,
+    "line": 10,
+    "message": "1e200 mm * 1e200 is not finite in binary64 (the product overflows or is undefined)",
+    "offset": 188
+   },
+   "facts": {
+    "allowed": null,
+    "fix": {
+     "op": "set",
+     "path": "body.distance",
+     "value": null
+    },
+    "path": "body.distance",
+    "rule": "Operator obligation fails"
+   },
+   "id": "r1/r1-261",
+   "source": "language mirum \"0.3\";\ndesign r1_261 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (1e200 mm * 1e200) / 1 m;\n  }\n}\n",
+   "source_sha256": "e2f28d2c61a76a3c32c472079d211ef42191eddca6822c4749f36a351d4e9abf"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C024",
+    "column": 16,
+    "line": 10,
+    "message": "1 mm / (2.449489742783178 - sqrt(6)) is not finite in binary64 (the quotient overflows or is undefined)",
+    "offset": 187
+   },
+   "facts": {
+    "allowed": null,
+    "fix": {
+     "op": "set",
+     "path": "body.distance",
+     "value": null
+    },
+    "path": "body.distance",
+    "rule": "Operator obligation fails"
+   },
+   "id": "r1/r1-276",
+   "source": "language mirum \"0.3\";\ndesign r1_276 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1 mm / (2.449489742783178 - sqrt(6));\n  }\n}\n",
+   "source_sha256": "d497e6c47703aa366f8f17e62f887561082f1717758fb6fe5ac97102111a47f5"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C026",
+    "column": 24,
+    "line": 10,
+    "message": "cannot decide that the divisor (sqrt(5) * sqrt(5) - 5) is not zero",
+    "offset": 195
+   },
+   "facts": {
+    "allowed": null,
+    "fix": {
+     "op": "set",
+     "path": "body.distance",
+     "value": null
+    },
+    "path": "body.distance",
+    "rule": "Obligation cannot be decided"
+   },
+   "id": "r1/r1-325",
+   "source": "language mirum \"0.3\";\ndesign r1_325 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm / (sqrt(5) * sqrt(5) - 5);\n  }\n}\n",
+   "source_sha256": "3a3dddf6363d190e09679a837a70994eb160ac92f00f491a950ec1c1a8e1e9eb"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C026",
+    "column": 21,
+    "line": 10,
+    "message": "cannot decide that sqrt(6) * sqrt(6) - 6 is not negative",
+    "offset": 192
+   },
+   "facts": {
+    "allowed": null,
+    "fix": {
+     "op": "set",
+     "path": "body.distance",
+     "value": null
+    },
+    "path": "body.distance",
+    "rule": "Obligation cannot be decided"
+   },
+   "id": "r1/r1-326",
+   "source": "language mirum \"0.3\";\ndesign r1_326 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(sqrt(6) * sqrt(6) - 6) * 1 mm;\n  }\n}\n",
+   "source_sha256": "cf498250d3294bc661e894a084802887f50510b9076ceb66733dca524c103eb4"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C026",
+    "column": 24,
+    "line": 10,
+    "message": "cannot decide that the divisor (sqrt(7) * sqrt(7) - 7) is not zero",
+    "offset": 195
+   },
+   "facts": {
+    "allowed": null,
+    "fix": {
+     "op": "set",
+     "path": "body.distance",
+     "value": null
+    },
+    "path": "body.distance",
+    "rule": "Obligation cannot be decided"
+   },
+   "id": "r1/r1-327",
+   "source": "language mirum \"0.3\";\ndesign r1_327 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm / (sqrt(7) * sqrt(7) - 7);\n  }\n}\n",
+   "source_sha256": "1368d64b2126554b3a86a5accf8ff6cb89cb85bd720b86980bb4083e81be7c65"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C026",
+    "column": 24,
+    "line": 10,
+    "message": "cannot decide that the divisor (sqrt(12) * sqrt(12) - 12) is not zero",
+    "offset": 195
+   },
+   "facts": {
+    "allowed": null,
+    "fix": {
+     "op": "set",
+     "path": "body.distance",
+     "value": null
+    },
+    "path": "body.distance",
+    "rule": "Obligation cannot be decided"
+   },
+   "id": "r1/r1-331",
+   "source": "language mirum \"0.3\";\ndesign r1_331 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm / (sqrt(12) * sqrt(12) - 12);\n  }\n}\n",
+   "source_sha256": "de7ace1e301f688b4b83f28ee5e610fcd7467f5f5f0dd9e022bad8baa598489d"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C026",
+    "column": 24,
+    "line": 10,
+    "message": "cannot decide that the divisor (sqrt(14) * sqrt(14) - 14) is not zero",
+    "offset": 195
+   },
+   "facts": {
+    "allowed": null,
+    "fix": {
+     "op": "set",
+     "path": "body.distance",
+     "value": null
+    },
+    "path": "body.distance",
+    "rule": "Obligation cannot be decided"
+   },
+   "id": "r1/r1-333",
+   "source": "language mirum \"0.3\";\ndesign r1_333 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm / (sqrt(14) * sqrt(14) - 14);\n  }\n}\n",
+   "source_sha256": "78b200447f7740a92610f6155314467c39e53dc2e7aec83e243c076e0430f0a4"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C026",
+    "column": 21,
+    "line": 10,
+    "message": "cannot decide that sqrt(15) * sqrt(15) - 15 is not negative",
+    "offset": 192
+   },
+   "facts": {
+    "allowed": null,
+    "fix": {
+     "op": "set",
+     "path": "body.distance",
+     "value": null
+    },
+    "path": "body.distance",
+    "rule": "Obligation cannot be decided"
+   },
+   "id": "r1/r1-334",
+   "source": "language mirum \"0.3\";\ndesign r1_334 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(sqrt(15) * sqrt(15) - 15) * 1 mm;\n  }\n}\n",
+   "source_sha256": "48444ea29502ce0e6c6915753e161231884fc22b8d60f128ae823846249f7a9e"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C027",
+    "column": 27,
+    "line": 2,
+    "message": "unknown parameter type 'face'; use length, angle, mass, density, temperature, number, count, solid",
+    "offset": 48
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": null,
+    "rule": "Not allowed in a component or a 0.4 name"
+   },
+   "id": "m3/m3-129",
+   "source": "language mirum \"0.4\";\ncomponent k(r: length, p: face) {\n  let q = r;\n}\ndesign m3_129 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n}\n",
+   "source_sha256": "4f32b0544224e8e2ec7324a1ee7014fc566ace275ff71be79615594322a720fe"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C027",
+    "column": 3,
+    "line": 4,
+    "message": "a component body holds let, name, steps and use only; requirements belong to the design",
+    "offset": 62
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": null,
+    "rule": "Not allowed in a component or a 0.4 name"
+   },
+   "id": "m3/m3-178",
+   "source": "language mirum \"0.4\";\ncomponent k(r: length) {\n  let q = r;\n  require { mass_max = 9 kg; }\n}\ndesign m3_178 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n}\n",
+   "source_sha256": "291bbf6bce88fd312bbd555c9d77457c3a152b00b3b8e8495735f2be814831d0"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C027",
+    "column": 7,
+    "line": 3,
+    "message": "'a__9' contains \"__\", which MEL 0.4 keeps for expanded names",
+    "offset": 53
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": null,
+    "rule": "Not allowed in a component or a 0.4 name"
+   },
+   "id": "m3/m3-180",
+   "source": "language mirum \"0.4\";\ncomponent k(r: length) {\n  let a__9 = r;\n}\ndesign m3_180 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n}\n",
+   "source_sha256": "350263fb5ab8eda7571fcd4f31690215443c63bf3672f942b1007728274b0401"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C027",
+    "column": 27,
+    "line": 2,
+    "message": "unknown parameter type 'face'; use length, angle, mass, density, temperature, number, count, solid",
+    "offset": 48
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": null,
+    "rule": "Not allowed in a component or a 0.4 name"
+   },
+   "id": "m3/m3-201",
+   "source": "language mirum \"0.4\";\ncomponent k(r: length, p: face) {\n  let q = r;\n}\ndesign m3_201 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n}\n",
+   "source_sha256": "a14dc53d6a96b49ef6d1594b8ba6d2471885b66562d03555ee90ea71fb741c3e"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C027",
+    "column": 20,
+    "line": 3,
+    "message": "unknown measure 'mass'; use volume, extent_x, extent_y, extent_z, distance",
+    "offset": 113
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": null,
+    "rule": "Not allowed in a component or a 0.4 name"
+   },
+   "id": "r3/r3-096",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures measured mass(pin) <= 1 kg;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_096 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "6c440cd8c98bdd56cf93f908340617622e98b9e71fca4224e97a9db8fe84b359"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-C027",
+    "column": 34,
+    "line": 3,
+    "message": "ensures measured extent_z takes <=",
+    "offset": 127
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": null,
+    "rule": "Not allowed in a component or a 0.4 name"
+   },
+   "id": "r3/r3-098",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures measured extent_z(pin) >= 1 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_098 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "d46f2054d1802cd1cd2d2b3a6112e9232c95a1ed33ff968f1cd0f8a2ad4adc5e"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-R001",
+    "column": 3,
+    "line": 11,
+    "message": "more than 2000 steps",
+    "offset": 724
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": null,
+    "rule": "More than 2,000 steps"
+   },
+   "id": "m3/m3-224",
+   "source": "language mirum \"0.4\";\ncomponent leaf(r: length) {\n  sketch c0 { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  sketch c1 { plane = \"XY\"; offset = 1 mm; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  sketch c2 { plane = \"XY\"; offset = 2 mm; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  sketch c3 { plane = \"XY\"; offset = 3 mm; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  sketch c4 { plane = \"XY\"; offset = 4 mm; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  sketch c5 { plane = \"XY\"; offset = 5 mm; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  sketch c6 { plane = \"XY\"; offset = 6 mm; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  sketch c7 { plane = \"XY\"; offset = 7 mm; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  sketch c8 { plane = \"XY\"; offset = 8 mm; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  sketch c9 { plane = \"XY\"; offset = 9 mm; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n}\ncomponent mid(r: length) {\n  use leaf l0 { r = r; }\n  use leaf l1 { r = r; }\n  use leaf l2 { r = r; }\n  use leaf l3 { r = r; }\n  use leaf l4 { r = r; }\n  use leaf l5 { r = r; }\n  use leaf l6 { r = r; }\n  use leaf l7 { r = r; }\n  use leaf l8 { r = r; }\n  use leaf l9 { r = r; }\n}\ncomponent top(r: length) {\n  use mid m0 { r = r; }\n  use mid m1 { r = r; }\n  use mid m2 { r = r; }\n  use mid m3 { r = r; }\n  use mid m4 { r = r; }\n  use mid m5 { r = r; }\n  use mid m6 { r = r; }\n  use mid m7 { r = r; }\n  use mid m8 { r = r; }\n  use mid m9 { r = r; }\n}\ndesign m3_224 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use top t1 { r = 1 mm; }\n  use top t2 { r = 1 mm; }\n}\n",
+   "source_sha256": "586e6900ae17eb7bf0be003812fa41d1e7ad78d0e004679fc24e564b711683c1"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-R001",
+    "column": 3,
+    "line": 11,
+    "message": "more than 2000 steps",
+    "offset": 724
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": null,
+    "rule": "More than 2,000 steps"
+   },
+   "id": "m3/m3-227",
+   "source": "language mirum \"0.4\";\ncomponent leaf(r: length) {\n  sketch c0 { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  sketch c1 { plane = \"XY\"; offset = 1 mm; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  sketch c2 { plane = \"XY\"; offset = 2 mm; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  sketch c3 { plane = \"XY\"; offset = 3 mm; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  sketch c4 { plane = \"XY\"; offset = 4 mm; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  sketch c5 { plane = \"XY\"; offset = 5 mm; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  sketch c6 { plane = \"XY\"; offset = 6 mm; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  sketch c7 { plane = \"XY\"; offset = 7 mm; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  sketch c8 { plane = \"XY\"; offset = 8 mm; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  sketch c9 { plane = \"XY\"; offset = 9 mm; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n}\ncomponent mid(r: length) {\n  use leaf l0 { r = r; }\n  use leaf l1 { r = r; }\n  use leaf l2 { r = r; }\n  use leaf l3 { r = r; }\n  use leaf l4 { r = r; }\n  use leaf l5 { r = r; }\n  use leaf l6 { r = r; }\n  use leaf l7 { r = r; }\n  use leaf l8 { r = r; }\n  use leaf l9 { r = r; }\n}\ncomponent top(r: length) {\n  use mid m0 { r = r; }\n  use mid m1 { r = r; }\n  use mid m2 { r = r; }\n  use mid m3 { r = r; }\n  use mid m4 { r = r; }\n  use mid m5 { r = r; }\n  use mid m6 { r = r; }\n  use mid m7 { r = r; }\n  use mid m8 { r = r; }\n  use mid m9 { r = r; }\n}\ndesign m3_227 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use top t1 { r = 1 mm; }\n  use top t2 { r = 2 mm; }\n}\n",
+   "source_sha256": "f5d73de7eccb685f85f444c5840fa60ccefcfafae26423611a73b90e82f79132"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-R002",
+    "column": 18,
+    "line": 12,
+    "message": "more than 256 pattern instances in total",
+    "offset": 655
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": "b.n",
+    "rule": "More than 256 pattern instances"
+   },
+   "id": "m3/m3-223",
+   "source": "language mirum \"0.4\";\ncomponent pc(n: count, src: solid) {\n  pattern p { target = src; arrangement = \"linear\"; count = n; direction = \"X\"; spacing = 1 mm; }\n}\ndesign m3_223 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", 0 mm, 0 mm, 1 mm]]; }\n  extrude p1 { profile = c; distance = 1 mm; }\n  extrude p2 { profile = c; distance = 1 mm; }\n  use pc a { n = 200; src = p1; }\n  use pc b { n = 100; src = p2; }\n}\n",
+   "source_sha256": "649b9c068a14a795ccff79745a03fb9e1545e6d27de4184a08f463ece6f80189"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-R002",
+    "column": 18,
+    "line": 12,
+    "message": "more than 256 pattern instances in total",
+    "offset": 655
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": "b.n",
+    "rule": "More than 256 pattern instances"
+   },
+   "id": "m3/m3-226",
+   "source": "language mirum \"0.4\";\ncomponent pc(n: count, src: solid) {\n  pattern p { target = src; arrangement = \"linear\"; count = n; direction = \"X\"; spacing = 1 mm; }\n}\ndesign m3_226 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", 0 mm, 0 mm, 1 mm]]; }\n  extrude p1 { profile = c; distance = 1 mm; }\n  extrude p2 { profile = c; distance = 1 mm; }\n  use pc a { n = 201; src = p1; }\n  use pc b { n = 100; src = p2; }\n}\n",
+   "source_sha256": "9c2dd9599b1671c44289fadd8e56b5ada9b06f044584ea25e4a7c43edadf2e27"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-R007",
+    "column": 3,
+    "line": 6,
+    "message": "component calls nested more than 8 deep",
+    "offset": 91
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": null,
+    "rule": "Component calls nested deeper than 8"
+   },
+   "id": "m3/m3-136",
+   "source": "language mirum \"0.4\";\ncomponent c0(r: length) {\n  let q = r;\n}\ncomponent c1(r: length) {\n  use c0 x { r = r; }\n}\ncomponent c2(r: length) {\n  use c1 x { r = r; }\n}\ncomponent c3(r: length) {\n  use c2 x { r = r; }\n}\ncomponent c4(r: length) {\n  use c3 x { r = r; }\n}\ncomponent c5(r: length) {\n  use c4 x { r = r; }\n}\ncomponent c6(r: length) {\n  use c5 x { r = r; }\n}\ncomponent c7(r: length) {\n  use c6 x { r = r; }\n}\ncomponent c8(r: length) {\n  use c7 x { r = r; }\n}\ndesign m3_136 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use c8 top { r = 1 mm; }\n}\n",
+   "source_sha256": "491baf38dd484903e04c8cba5157515db26318057f8c5c0ac1e8adc6f87dcbe5"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-R007",
+    "column": 3,
+    "line": 6,
+    "message": "component calls nested more than 8 deep",
+    "offset": 91
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": null,
+    "rule": "Component calls nested deeper than 8"
+   },
+   "id": "m3/m3-160",
+   "source": "language mirum \"0.4\";\ncomponent c0(r: length) {\n  let q = r;\n}\ncomponent c1(r: length) {\n  use c0 x { r = r; }\n}\ncomponent c2(r: length) {\n  use c1 x { r = r; }\n}\ncomponent c3(r: length) {\n  use c2 x { r = r; }\n}\ncomponent c4(r: length) {\n  use c3 x { r = r; }\n}\ncomponent c5(r: length) {\n  use c4 x { r = r; }\n}\ncomponent c6(r: length) {\n  use c5 x { r = r; }\n}\ncomponent c7(r: length) {\n  use c6 x { r = r; }\n}\ncomponent c8(r: length) {\n  use c7 x { r = r; }\n}\ndesign m3_160 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use c8 top { r = 1 mm; }\n}\n",
+   "source_sha256": "8b4e55cce72e7f93545c995ceb1f2ea89c5110c2150798cbc5389cefb1b9d79f"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-R007",
+    "column": 3,
+    "line": 6,
+    "message": "component calls nested more than 8 deep",
+    "offset": 91
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": null,
+    "rule": "Component calls nested deeper than 8"
+   },
+   "id": "m3/m3-184",
+   "source": "language mirum \"0.4\";\ncomponent c0(r: length) {\n  let q = r;\n}\ncomponent c1(r: length) {\n  use c0 x { r = r; }\n}\ncomponent c2(r: length) {\n  use c1 x { r = r; }\n}\ncomponent c3(r: length) {\n  use c2 x { r = r; }\n}\ncomponent c4(r: length) {\n  use c3 x { r = r; }\n}\ncomponent c5(r: length) {\n  use c4 x { r = r; }\n}\ncomponent c6(r: length) {\n  use c5 x { r = r; }\n}\ncomponent c7(r: length) {\n  use c6 x { r = r; }\n}\ncomponent c8(r: length) {\n  use c7 x { r = r; }\n}\ndesign m3_184 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use c8 top { r = 1 mm; }\n}\n",
+   "source_sha256": "ed1405844ba199a401326c7169c1199bde95bf8da63b1ef39cf6745e74bc4bb2"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-R007",
+    "column": 3,
+    "line": 6,
+    "message": "component calls nested more than 8 deep",
+    "offset": 91
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": null,
+    "rule": "Component calls nested deeper than 8"
+   },
+   "id": "m3/m3-208",
+   "source": "language mirum \"0.4\";\ncomponent c0(r: length) {\n  let q = r;\n}\ncomponent c1(r: length) {\n  use c0 x { r = r; }\n}\ncomponent c2(r: length) {\n  use c1 x { r = r; }\n}\ncomponent c3(r: length) {\n  use c2 x { r = r; }\n}\ncomponent c4(r: length) {\n  use c3 x { r = r; }\n}\ncomponent c5(r: length) {\n  use c4 x { r = r; }\n}\ncomponent c6(r: length) {\n  use c5 x { r = r; }\n}\ncomponent c7(r: length) {\n  use c6 x { r = r; }\n}\ncomponent c8(r: length) {\n  use c7 x { r = r; }\n}\ndesign m3_208 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use c8 top { r = 1 mm; }\n}\n",
+   "source_sha256": "03d6c2c49dd4d765f95825fc6b7a1f90d3b2fe66eeb074f6acd43b2edb26fa7e"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-R008",
+    "column": 12,
+    "line": 7,
+    "message": "the expanded name 'iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii__nnnnnnnnnnnnnnnnnnnnnnnn' is longer than 64 characters",
+    "offset": 238
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": null,
+    "rule": "Expanded name longer than 64 characters"
+   },
+   "id": "m3/m3-143",
+   "source": "language mirum \"0.4\";\ncomponent boss(r: length, h: length, at: length) {\n  sketch c { plane = \"XY\"; offset = at; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  extrude body { profile = c; distance = h; }\n}\ncomponent w(r: length) {\n  use boss nnnnnnnnnnnnnnnnnnnnnnnn { r = r; h = 2 mm; at = 10 mm; }\n}\ndesign m3_143 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use w iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii { r = 1 mm; }\n}\n",
+   "source_sha256": "bf41a7ef43048e56ac82a4dd9e4a4c6c3cec0446743e41d8e3efd9e277f4fc6c"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-R008",
+    "column": 12,
+    "line": 7,
+    "message": "the expanded name 'iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii__nnnnnnnnnnnnnnnnnnnnnnnn' is longer than 64 characters",
+    "offset": 238
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": null,
+    "rule": "Expanded name longer than 64 characters"
+   },
+   "id": "m3/m3-167",
+   "source": "language mirum \"0.4\";\ncomponent boss(r: length, h: length, at: length) {\n  sketch c { plane = \"XY\"; offset = at; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  extrude body { profile = c; distance = h; }\n}\ncomponent w(r: length) {\n  use boss nnnnnnnnnnnnnnnnnnnnnnnn { r = r; h = 2 mm; at = 10 mm; }\n}\ndesign m3_167 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use w iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii { r = 1 mm; }\n}\n",
+   "source_sha256": "ca3f389f25b1048b0f7ff68ee3084e201e87107e88ce99a45279bc24fe5a3c58"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-R008",
+    "column": 12,
+    "line": 7,
+    "message": "the expanded name 'iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii__nnnnnnnnnnnnnnnnnnnnnnnn' is longer than 64 characters",
+    "offset": 238
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": null,
+    "rule": "Expanded name longer than 64 characters"
+   },
+   "id": "m3/m3-191",
+   "source": "language mirum \"0.4\";\ncomponent boss(r: length, h: length, at: length) {\n  sketch c { plane = \"XY\"; offset = at; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  extrude body { profile = c; distance = h; }\n}\ncomponent w(r: length) {\n  use boss nnnnnnnnnnnnnnnnnnnnnnnn { r = r; h = 2 mm; at = 10 mm; }\n}\ndesign m3_191 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use w iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii { r = 1 mm; }\n}\n",
+   "source_sha256": "a4a861ce2f60778b66068881f5ee110b07f655d673c187863d30ba7a5ebd215a"
+  },
+  {
+   "diagnostic": {
+    "code": "MEL-R008",
+    "column": 12,
+    "line": 7,
+    "message": "the expanded name 'iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii__nnnnnnnnnnnnnnnnnnnnnnnn' is longer than 64 characters",
+    "offset": 238
+   },
+   "facts": {
+    "allowed": null,
+    "fix": null,
+    "path": null,
+    "rule": "Expanded name longer than 64 characters"
+   },
+   "id": "m3/m3-215",
+   "source": "language mirum \"0.4\";\ncomponent boss(r: length, h: length, at: length) {\n  sketch c { plane = \"XY\"; offset = at; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  extrude body { profile = c; distance = h; }\n}\ncomponent w(r: length) {\n  use boss nnnnnnnnnnnnnnnnnnnnnnnn { r = r; h = 2 mm; at = 10 mm; }\n}\ndesign m3_215 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use w iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii { r = 1 mm; }\n}\n",
+   "source_sha256": "2d4bdf954a6ec9492cb17b712e0277407ab6a6dd336df5bd42cf4e195f6d48d8"
+  }
+ ],
+ "schema": "mirum_j3r_slice_v0_1",
+ "seed": 20261222,
+ "skipped_needs_a_person": {
+  "MEL-C025": 36
+ }
+}

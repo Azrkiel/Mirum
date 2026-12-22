@@ -45,6 +45,8 @@ ALLOWED_LINES = {
     'scripts/b13_step12_ui.py': ['The live and preflight modes drove the 2026-11 Gemini', 'left with Gemini on 2026-12-22',
                                  'the live Gemini proposal was removed on 2026-12-22'],
     'scripts/f09_live_proposal.py': ["spent the owner's Gemini key; that mode left with", 'Gemini on 2026-12-22. Provider'],
+    # Strips the key before it starts the developer's own signed-in Codex.
+    'scripts/mel_j3_repair.py': ["if k not in ('OPENAI_API_KEY', 'CODEX_API_KEY')}"],
     'training/rlaif_machinist.py': ['switched off (2026-12-22). It used Gemini'],
     '.github/workflows/b13-step12-rehearsal.yml': ['the paid Gemini dispatch it prepared left on 2026-12-22'],
     '.github/workflows/ci.yml': ['backend/tests/test_no_gemini.py'],
