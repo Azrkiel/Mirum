@@ -12,6 +12,8 @@ from __future__ import annotations
 import json
 import sys
 import time
+
+import numpy as np
 from fractions import Fraction
 from pathlib import Path
 
@@ -239,27 +241,57 @@ def step_check(root, shapes: dict, step_path: Path, *, brep_limit: int = 10_000)
     t1 = time.perf_counter()
     back = assembly_step.reread_model(step_path)
     t2 = time.perf_counter()
-    expected = sorted((('part ' + p.content_sha256[:12]), _flat(t)) for _, p, t in T.leaves(root))
-    got = sorted(back.get('leaves', []), key=lambda x: (x[0], tuple(round(v, 4) for v in x[1])))
-    expected.sort(key=lambda x: (x[0], tuple(round(v, 4) for v in x[1])))
-    worst = None
-    if back['ok'] and len(expected) == len(got) and all(a[0] == b[0] for a, b in zip(expected, got)):
-        worst = max((abs(u - v) for a, b in zip(expected, got) for u, v in zip(a[1], b[1])), default=0.0)
+    exp_names, exp_mats = _expected(root)
+    worst, count_ok = None, False
+    if back['ok']:
+        got_ids = back['leaf_names']
+        got_names = np.array(back['names'], dtype=object)[got_ids] if len(got_ids) else np.array([], dtype=object)
+        count_ok = len(got_ids) == len(exp_names)
+        if count_ok:
+            worst = _match(exp_names, exp_mats, got_names, back['leaf_matrices'])
     out = {**written, 'reread_ok': back['ok'], 'reread_products': back.get('products'),
-           'reread_instances': back.get('instances'), 'reread_leaves': len(got), 'expected_leaves': len(expected),
-           'max_placement_error_mm': worst,
+           'reread_instances': back.get('instances'), 'reread_leaves': int(len(back.get('leaf_names', ()))),
+           'expected_leaves': len(exp_names), 'max_placement_error_mm': worst,
            'matches': worst is not None and worst <= 1e-6,
            'bytes_per_instance': round(written['bytes'] / max(1, written['instances']), 1),
            'seconds': {'write': round(t1 - t0, 3), 'reread_model': round(t2 - t1, 3)}}
-    if len(expected) <= brep_limit:  # OCCT's B-rep transfer as well: the placed solids and their locations
+    del back
+    if len(exp_names) <= brep_limit:  # OCCT's B-rep transfer as well: the placed solids and their locations
         brep = assembly_step.reread(step_path)
         locs = sorted(brep.get('locations', []))
-        flat = sorted(x[1] for x in expected)
+        flat = sorted(tuple(m.reshape(-1).tolist()) for m in exp_mats)
         out['brep'] = {'ok': brep['ok'], 'solids': brep.get('solids'),
                        'max_placement_error_mm': max((abs(u - v) for a, b in zip(flat, locs) for u, v in zip(a, b)),
                                                      default=0.0) if len(locs) == len(flat) else None,
                        'seconds': round(time.perf_counter() - t2, 3)}
     return out
+
+
+def _expected(root):
+    """(part names, (n, 3, 4) matrices) of every leaf of the tree, as the STEP names its parts."""
+    n = root.leaves if isinstance(root, T.Assembly) else 1
+    names = np.empty(n, dtype=object)
+    mats = np.empty((n, 3, 4))
+    k = 0
+    for _, p, (r, v) in T.leaves(root):
+        names[k] = 'part ' + p.content_sha256[:12]
+        for i in range(3):
+            mats[k, i] = (float(r[i][0]), float(r[i][1]), float(r[i][2]), float(v[i]))
+        k += 1
+    return names[:k], mats[:k]
+
+
+def _match(en, em, gn, gm) -> float | None:
+    """The largest coordinate difference after sorting both sides by part and rounded placement; None when the
+    parts do not line up."""
+    def order(names, mats):
+        keys = np.round(mats.reshape(len(mats), -1), 4)
+        _, name_ids = np.unique(names, return_inverse=True) if len(names) else (None, np.array([], dtype=int))
+        return np.lexsort(tuple(keys[:, k] for k in reversed(range(12))) + (name_ids,))
+    a, b = order(en, em), order(gn, gm)
+    if not np.array_equal(en[a], gn[b]):
+        return None
+    return float(np.abs(em[a] - gm[b]).max()) if len(a) else 0.0
 
 
 def _flat(t) -> tuple:

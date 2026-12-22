@@ -245,7 +245,7 @@ class AssemblyDerivation:
         if e is None:
             raise _no('MEL-C031', sp, 'not exported')
         if want == 'point' and e['kind'] != 'point':
-            raise _no('MEL-C034', sp, 'not a point')
+            raise _no('MEL-C033', sp, 'not a point')
         if want == 'face':
             g = e.get('geometry')
             if e.get('type', 'face') != 'face' or g is None or 'surface' not in g:
@@ -257,9 +257,9 @@ class AssemblyDerivation:
     def other(self, ref):
         p = self.placed.get(ref['parts'][0])
         if p is None:
-            raise _no('MEL-C006', ref['span'], 'unknown placement')
+            raise _no('MEL-C031', ref['span'], 'unknown placement')
         if p['kind'] != 'place':
-            raise _no('MEL-C034', ref['span'], 'an array')
+            raise _no('MEL-C035', ref['span'], 'an array')
         if p['rot'] is None:
             raise _no('MEL-C034', ref['span'], 'not quarter turns')
         return p

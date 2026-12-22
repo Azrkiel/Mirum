@@ -273,45 +273,66 @@ def _finverse(a):
 
 
 def reread_model(path: Path) -> dict:
-    """Parse the file with OCCT and expand its instances: {'ok', 'products', 'definitions', 'instances',
-    'leaves': [(product name, world transform as 12 floats)]}."""
+    """Parse the file with OCCT and expand its instances from the root product to every placed part:
+    {'ok', 'products', 'instances', 'names': [product name], 'leaf_names': int array, 'leaf_matrices': (n, 3, 4)
+    float array}. Instances are taken from OCCT's own model by entity type (in C++), the expansion is in numpy."""
+    import numpy as np
     from OCP.IFSelect import IFSelect_RetDone
     from OCP.STEPControl import STEPControl_Reader
     from OCP.StepBasic import StepBasic_Product
-    from OCP.StepShape import StepShape_ContextDependentShapeRepresentation
     reader = STEPControl_Reader()
     if reader.ReadFile(str(path)) != IFSelect_RetDone:
         return {'ok': False}
-    model = reader.Model()
-    products = 0
-    children: dict = {}  # parent product name -> [(child product name, transform)]
-    instances = 0
-    for k in range(1, model.NbEntities() + 1):
-        e = model.Value(k)
-        if isinstance(e, StepBasic_Product):
-            products += 1
-        elif isinstance(e, StepShape_ContextDependentShapeRepresentation):
-            idt = e.RepresentationRelation().TransformationOperator().ItemDefinedTransformation()
-            t = _fcompose(_finverse(_axis(idt.TransformItem1())), _axis(idt.TransformItem2()))
-            nauo = e.RepresentedProductRelation().Definition().ProductDefinitionRelationship()
-            parent = nauo.RelatingProductDefinition().Formation().OfProduct().Name().ToCString()
-            child = nauo.RelatedProductDefinition().Formation().OfProduct().Name().ToCString()
-            children.setdefault(parent, []).append((child, t))
-            instances += 1
-    used = {c for v in children.values() for c, _ in v}
-    roots = [p for p in children if p not in used]
+    ws = reader.WS()
+    found = ws.GiveList('xst-type(Product)')
+    products = sum(1 for k in range(1, found.Length() + 1) if isinstance(found.Value(k), StepBasic_Product))
+    del found
+    cdsr = ws.GiveList('xst-type(ContextDependentShapeRepresentation)')
+    n = cdsr.Length()
+    names: dict = {}
+    parent = np.empty(n, dtype=np.int32)
+    child = np.empty(n, dtype=np.int32)
+    mats = np.empty((n, 3, 4))
+
+    def name_of(pd) -> int:
+        text = pd.Formation().OfProduct().Name().ToCString()
+        return names.setdefault(text, len(names))
+    for k in range(n):
+        e = cdsr.Value(k + 1)
+        idt = e.RepresentationRelation().TransformationOperator().ItemDefinedTransformation()
+        r, t = _fcompose(_finverse(_axis(idt.TransformItem1())), _axis(idt.TransformItem2()))
+        mats[k, :, :3] = r
+        mats[k, :, 3] = t
+        nauo = e.RepresentedProductRelation().Definition().ProductDefinitionRelationship()
+        parent[k] = name_of(nauo.RelatingProductDefinition())
+        child[k] = name_of(nauo.RelatedProductDefinition())
+    del cdsr, reader, ws
+    roots = sorted(set(parent.tolist()) - set(child.tolist()))
     if len(roots) != 1:
-        return {'ok': False, 'products': products, 'instances': instances, 'roots': roots}
-    ident = (((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)), (0.0, 0.0, 0.0))
-    leaves = []
-    stack = [(roots[0], ident)]
-    while stack:
-        name, base = stack.pop()
-        if name not in children:
-            r, t = base
-            leaves.append((name, tuple(x for i in range(3) for x in (*r[i], t[i]))))
-            continue
-        for child, t in children[name]:
-            stack.append((child, _fcompose(base, t)))
-    return {'ok': True, 'products': products, 'definitions': len(children) + len(
-        {c for v in children.values() for c, _ in v if c not in children}), 'instances': instances, 'leaves': leaves}
+        return {'ok': False, 'products': products, 'instances': n, 'roots': len(roots)}
+    order = np.argsort(parent, kind='stable')
+    starts = np.searchsorted(parent[order], np.arange(len(names) + 1))
+    memo: dict = {}
+
+    def expand(p: int):
+        """(leaf name ids, (m, 3, 4) matrices) of every part under product p, relative to p."""
+        if p in memo:
+            return memo[p]
+        idx = order[starts[p]:starts[p + 1]]
+        if len(idx) == 0:
+            out = (np.array([p], dtype=np.int32), np.array([[[1.0, 0, 0, 0], [0, 1.0, 0, 0], [0, 0, 1.0, 0]]]))
+        else:
+            got_names, got = [], []
+            for c in np.unique(child[idx]):
+                inst = mats[idx[child[idx] == c]]  # (i, 3, 4)
+                ln, lm = expand(int(c))  # (m,), (m, 3, 4)
+                rot = np.einsum('iab,mbc->imac', inst[:, :, :3], lm[:, :, :3])
+                tr = np.einsum('iab,mb->ima', inst[:, :, :3], lm[:, :, 3]) + inst[:, None, :, 3]
+                got.append(np.concatenate([rot, tr[..., None]], axis=3).reshape(-1, 3, 4))
+                got_names.append(np.tile(ln, len(inst)))
+            out = (np.concatenate(got_names), np.concatenate(got))
+        memo[p] = out
+        return out
+    leaf_names, leaf_mats = expand(roots[0])
+    return {'ok': True, 'products': products, 'instances': n, 'names': sorted(names, key=names.get),
+            'leaf_names': leaf_names, 'leaf_matrices': leaf_mats}

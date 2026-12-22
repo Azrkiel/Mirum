@@ -316,7 +316,7 @@ class _Assembly:
         if entry is None:
             raise self.err('MEL-C031', span, f'{snippet(name)!r} is not an export of {child.name!r}')
         if want == 'point' and entry['kind'] != 'point':
-            raise self.err('MEL-C034', span, f'{name} is not a point; attach joins exported points')
+            raise self.err('MEL-C033', span, f'{child.name}.{name} is not a point; attach joins exported points')
         if want == 'face':
             geometry = entry.get('geometry')
             if entry.get('type', 'face') != 'face' or geometry is None or 'surface' not in geometry:
@@ -338,9 +338,10 @@ class _Assembly:
     def other(self, ref: Ref) -> _Placement:
         pl = self.placed.get(ref.parts[0])
         if pl is None:
-            raise self.err('MEL-C006', ref.span, f'{snippet(ref.parts[0])!r} is not a placement above this one')
+            raise self.err('MEL-C031', ref.span, f'{snippet(ref.parts[0])!r} is not a placement above this one')
         if pl.kind != 'place':
-            raise self.err('MEL-C034', ref.span, f'{ref.parts[0]} is an array; name one placement')
+            raise self.err('MEL-C035', ref.span, f'{ref.parts[0]} is an array; name one placement (an array element '
+                           'cannot be named in 0.5)')
         if pl.rotation is None:
             raise self.err('MEL-C034', ref.span, f'{ref.parts[0]} is turned by an angle that is not a quarter turn, '
                            'so its points are not exact')
