@@ -214,12 +214,15 @@ def resolve(shape, refs: list[str], signatures: dict, step: str, want: str):
 # ---------------------------------------------------------------- steps
 
 def build(ir: dict, times: list | None = None, cache: 'StepCache | None' = None, geometry: dict | None = None,
-          units: dict | None = None, built: dict | None = None, signatures: dict | None = None):
+          units: dict | None = None, built: dict | None = None, signatures: dict | None = None,
+          origins: dict | None = None):
     """``geometry`` (MEL speed S3): step ids whose shapes a cached verdict measures; each gets the SHA-256 of its
     B-rep text taken right after the step is built or reused, before a later step can change it in place.
     ``units`` (MEL 0.4, U2): content hash -> {"ir", "exports"} of every imported part; each part is built once
-    per request (``built``) and each import gets a copy of its output and the signatures of its exports."""
-    global O
+    per request (``built``) and each import gets a copy of its output and the signatures of its exports.
+    ``origins`` (MEL roadmap M5): step id -> [(face, origin step id)] for every solid step, from the kernel's own
+    history of each step; recording it changes no shape. Not used with ``cache`` (a reused step has no history)."""
+    global O, _HIST
     O = _occ()
     steps = ir['construction']['steps']
     shapes: dict[str, object] = {}
@@ -234,6 +237,8 @@ def build(ir: dict, times: list | None = None, cache: 'StepCache | None' = None,
                 continue
             if op == 'import':  # U2: the imported part, built from its own IR once per content hash
                 shapes[sid], signatures[sid] = _import(sid, a, units or {}, built)
+                if origins is not None:  # M5: every face of an imported part comes from its import line
+                    origins[sid] = [(f, (sid,)) for f in _faces(shapes[sid])]
                 if geometry is not None and sid in geometry:
                     geometry[sid] = geometry_sha256(shapes[sid])
                 continue
@@ -242,7 +247,13 @@ def build(ir: dict, times: list | None = None, cache: 'StepCache | None' = None,
                     geometry[sid] = geometry_sha256(shapes[sid])
                 continue
             t0 = time.perf_counter_ns()
-            shapes[sid] = _step(op, sid, a, shapes, sketches, signatures)
+            _HIST = [] if origins is not None else None
+            try:
+                shapes[sid] = _step(op, sid, a, shapes, sketches, signatures)
+                if origins is not None:
+                    _carry(op, sid, a, shapes[sid], _HIST, origins)
+            finally:
+                _HIST = None
             if times is not None:
                 times.append([f'step:{op}:{sid}', time.perf_counter_ns() - t0])
         except StepFailure:
@@ -565,6 +576,7 @@ def _step(op, sid, a, shapes, sketches, signatures):
         maker = cls(_target(a, 'target', shapes), _target(a, 'tool', shapes))
         if not maker.IsDone():
             raise StepFailure('MEL-X002', sid, 'the boolean operation failed')
+        _history('maker', maker)
         return _clean(maker.Shape())
     if op in ('fillet', 'chamfer'):
         target = _target(a, 'target', shapes)
@@ -603,8 +615,9 @@ def _step(op, sid, a, shapes, sketches, signatures):
             else:
                 ax = O['gp_Ax1'](O['gp_Pnt'](0, 0, 0), O['gp_Dir'](*G.AXIS_VECTORS[a['axis']['text']]))
                 t.SetRotation(ax, math.radians(k * a['step']['value']))
-            moved = O['BRepBuilderAPI'].BRepBuilderAPI_Transform(target, t, True).Shape()
-            builder.Add(comp, moved)
+            maker = O['BRepBuilderAPI'].BRepBuilderAPI_Transform(target, t, True)
+            _history('copy', maker)
+            builder.Add(comp, maker.Shape())
         return comp
     if op == 'sweep':
         profile = sketches[a['profile']['target']]
@@ -631,6 +644,7 @@ def _done(maker, sid):
         raise StepFailure('MEL-X002', sid, 'the kernel could not build this step') from None
     if not maker.IsDone():
         raise StepFailure('MEL-X002', sid, 'the kernel could not build this step')
+    _history('maker', maker)
     return maker.Shape()
 
 
@@ -638,7 +652,73 @@ def _clean(shape):
     from OCP.ShapeUpgrade import ShapeUpgrade_UnifySameDomain
     unify = ShapeUpgrade_UnifySameDomain(shape, True, True, True)
     unify.Build()
+    _history('unify', unify.History())
     return unify.Shape()
+
+
+# ---------------------------------------------------------------- face origins (MEL roadmap M5)
+# Each face of a step's solid gets the step that made it: a face that comes from an input face (kept, or changed
+# by the step's maker or by the same-domain clean-up) keeps that face's origin; any other face was made by this
+# step. Read from the kernel's history objects, recorded while the step is built; nothing here changes a shape.
+
+_HIST: list | None = None
+
+
+def _history(kind: str, obj) -> None:
+    if _HIST is not None:
+        _HIST.append((kind, obj))
+
+
+def _faces(shape) -> list:
+    return [O['TopoDS'].Face_s(f) for f in explore(shape, O['TopAbs_FACE'])]
+
+
+def _images(face, hist: list) -> list:
+    current = [face]
+    for kind, h in hist:
+        following = []
+        for f in current:
+            if (h.IsRemoved(f) if kind == 'unify' else h.IsDeleted(f)):
+                continue
+            mods = list(h.Modified(f))
+            following.extend(mods if mods else [f])
+        current = following
+    return current
+
+
+def _carry(op: str, sid: str, a: dict, result, hist: list, origins: dict) -> None:
+    """origins[sid] = [(face, origin step ids)]: a face merged from several input faces (a union of coplanar faces,
+    cleaned up into one) keeps every origin, in build order."""
+    faces = _faces(result)
+    got: list = [[] for _ in faces]
+
+    def assign(image, steps):
+        for i, f in enumerate(faces):
+            if f.IsSame(image):
+                got[i].extend(o for o in steps if o not in got[i])
+                return
+    inputs = {'boolean': ('target', 'tool'), 'fillet': ('target',), 'chamfer': ('target',), 'shell': ('target',),
+              'pattern': ('target',)}.get(op, ())
+    for key in inputs:
+        source = origins.get(a[key]['target'], [])
+        if op == 'pattern':  # each copy: the transform's own history
+            for _, h in hist:
+                for f, steps in source:
+                    for g in list(h.Modified(f)) or [f]:
+                        assign(g, steps)
+            continue
+        for f, steps in source:
+            for g in _images(f, hist):
+                assign(g, steps)
+    origins[sid] = [(f, tuple(got[i]) or (sid,)) for i, f in enumerate(faces)]
+
+
+def face_map(ir: dict, origins: dict) -> list:
+    """``mirum_face_map_v0_1`` rows for the output solid: face index (explorer order), the steps it comes from (one,
+    or several for faces merged in a union) and their source spans."""
+    spans = {s['id']: s.get('span') for s in ir['construction']['steps']}
+    return [{'face': i, 'steps': list(steps), 'spans': [spans.get(o) for o in steps]}
+            for i, (_, steps) in enumerate(origins.get(ir['output'], []))]
 
 
 # ---------------------------------------------------------------- measurement
@@ -769,7 +849,8 @@ def run_request(request: dict) -> dict:
             geometry = {s: None for p in ir['check_plan']['predicates']
                         if p['kind'] == 'clearance_ge' and p['evaluation'] == 'measured' for s in p['subjects']}
         built: dict = {}
-        shapes, _ = build(ir, step_times, cache, geometry, units=request.get('units'), built=built)
+        origins = {} if request.get('face_map') is True and cache is None else None
+        shapes, _ = build(ir, step_times, cache, geometry, units=request.get('units'), built=built, origins=origins)
         timing.append(['build', time.perf_counter_ns() - t0])
         timing.extend(step_times)
         output = shapes[ir['output']]
@@ -797,6 +878,8 @@ def run_request(request: dict) -> dict:
         result = {'ok': True, 'measured': measured, 'reread': reread_result,
                   'step_sha256': hashlib.sha256(data).hexdigest(), 'step_bytes': len(data),
                   'predicates': verdicts}
+        if origins is not None:  # MEL roadmap M5
+            result['face_map'] = {'schema': 'mirum_face_map_v0_1', 'faces': face_map(ir, origins)}
         if built:  # MEL 0.4 (U2): each imported part, built once per content hash in this request
             result['parts_built'] = sorted(built)
         if cache is not None:

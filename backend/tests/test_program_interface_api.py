@@ -852,7 +852,7 @@ D5_EXPECTED = {
     ('POST', '/revisions/{rid}/compare'), ('GET', '/revisions/{rid}/artifacts/{fmt}'),
     # MEL roadmap M4: structured patches
     ('POST', '/programs/{pid}/patch'), ('POST', '/programs/{pid}/patch/preview'),
-    ('POST', '/programs/{pid}/patch/derive'),
+    ('POST', '/programs/{pid}/patch/derive'), ('POST', '/programs/{pid}/view-edit'),  # + MEL roadmap M5
 }
 MEL_CASES = json.loads((F08 / 'mel_cases.json').read_text(encoding='utf-8'))['cases']
 
@@ -868,7 +868,7 @@ def _case_source(case) -> bytes:
 
 def test_registry_routes_equal_the_d5_list():
     registry = {(r.method, r.path) for op in api.OPERATIONS for r in op.routes}
-    assert registry == D5_EXPECTED and len(D5_EXPECTED) == 22  # 18 + MEL speed S1 check + 3 MEL M4 patch routes
+    assert registry == D5_EXPECTED and len(D5_EXPECTED) == 23  # 18 + MEL speed S1 check + 3 MEL M4 patch routes + MEL M5 view-edit
 
 
 class Http:

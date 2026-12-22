@@ -109,3 +109,28 @@ def derive(program_id: str, head_revision_id: str, head: bytes, source: bytes) -
     return api.PatchDerived(program_id=program_id, head_revision_id=head_revision_id,
                             base_source_sha256=sha256(head), source_sha256=sha256(source),
                             derived_patch=derive_patch(head, source))
+
+
+def view_edit(program_id: str, head_revision_id: str, head: bytes, target: str, value: str,
+              source_id: str | None = None) -> api.ViewEditResult:
+    """MEL roadmap M5: the patch a view edit amounts to, or the refusal and what may be edited instead."""
+    from engineering.language.view_edit import view_edit as edit
+    r = edit(head, target, value)
+    common = dict(program_id=program_id, head_revision_id=head_revision_id, base_source_sha256=sha256(head))
+    if r['ok']:
+        return api.ViewEditResult(**common, ok=True, patch=r['patch'], source_sha256=r['source_sha256'],
+                                  patched_source=r['source'].decode('utf-8'),
+                                  reach=api.PatchReach(op=r['reach']['op'], fields=tuple(r['reach']['fields'])))
+    code = r['error']['code']
+    if code in api.ERROR_TABLE:
+        err = api.error(code)
+    else:  # the head or the new value does not parse: the MEL diagnostic's own envelope
+        from engineering.language.diagnostics import make
+        err = api.from_construct(make(code, _span_of(r['error'])), source_id=source_id)
+    return api.ViewEditResult(**common, ok=False, error=err, offers=tuple(r['offers']))
+
+
+def _span_of(error: dict):
+    from engineering.language.diagnostics import Position, Span
+    s = error.get('span') or {'line': 1, 'column': 1, 'end_line': 1, 'end_column': 1}
+    return Span(Position(0, s['line'], s['column']), Position(0, s['end_line'], s['end_column']))

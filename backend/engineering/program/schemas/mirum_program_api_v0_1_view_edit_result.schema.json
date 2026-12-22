@@ -1,0 +1,392 @@
+{
+  "$defs": {
+    "ErrorSpan": {
+      "additionalProperties": false,
+      "properties": {
+        "column": {
+          "maximum": 1000000000,
+          "minimum": 1,
+          "title": "Column",
+          "type": "integer"
+        },
+        "end_column": {
+          "maximum": 1000000000,
+          "minimum": 1,
+          "title": "End Column",
+          "type": "integer"
+        },
+        "end_line": {
+          "maximum": 1000000000,
+          "minimum": 1,
+          "title": "End Line",
+          "type": "integer"
+        },
+        "line": {
+          "maximum": 1000000000,
+          "minimum": 1,
+          "title": "Line",
+          "type": "integer"
+        },
+        "source_id": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Id"
+        }
+      },
+      "required": [
+        "line",
+        "column",
+        "end_line",
+        "end_column"
+      ],
+      "title": "ErrorSpan",
+      "type": "object"
+    },
+    "InterfaceError": {
+      "additionalProperties": false,
+      "properties": {
+        "api_version": {
+          "const": "mirum_interface_error_v0_1",
+          "default": "mirum_interface_error_v0_1",
+          "enum": [
+            "mirum_interface_error_v0_1"
+          ],
+          "title": "Api Version",
+          "type": "string"
+        },
+        "category": {
+          "enum": [
+            "lexical",
+            "syntax",
+            "semantic",
+            "resource",
+            "plan",
+            "revision",
+            "capacity",
+            "request",
+            "service"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "changed": {
+          "default": "nothing_written",
+          "enum": [
+            "nothing_written",
+            "revision_staged",
+            "job_admitted"
+          ],
+          "title": "Changed",
+          "type": "string"
+        },
+        "code": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.-]{1,64}$",
+          "title": "Code",
+          "type": "string"
+        },
+        "field": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[a-z_][a-z0-9_]{0,63}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Field"
+        },
+        "hint": {
+          "anyOf": [
+            {
+              "maxLength": 240,
+              "pattern": "^[ -~]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hint"
+        },
+        "kind": {
+          "enum": [
+            "invalid_source",
+            "unsupported",
+            "unavailable",
+            "refused",
+            "conflict",
+            "expired",
+            "integrity",
+            "busy",
+            "not_found",
+            "too_large",
+            "programs_disabled",
+            "unauthorized",
+            "invalid_request"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "message": {
+          "maxLength": 240,
+          "pattern": "^[ -~]*$",
+          "title": "Message",
+          "type": "string"
+        },
+        "next_action": {
+          "enum": [
+            "none",
+            "fix_source",
+            "fix_request",
+            "refresh_and_rebase",
+            "re_review",
+            "retry_later",
+            "restage",
+            "use_supported_capability",
+            "contact_operator",
+            "authenticate"
+          ],
+          "title": "Next Action",
+          "type": "string"
+        },
+        "operation_ids": {
+          "default": [],
+          "items": {
+            "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+            "type": "string"
+          },
+          "maxItems": 16,
+          "title": "Operation Ids",
+          "type": "array"
+        },
+        "requirement_ids": {
+          "default": [],
+          "items": {
+            "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+            "type": "string"
+          },
+          "maxItems": 16,
+          "title": "Requirement Ids",
+          "type": "array"
+        },
+        "retry_after": {
+          "anyOf": [
+            {
+              "maximum": 86400,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Retry After"
+        },
+        "retryable": {
+          "title": "Retryable",
+          "type": "boolean"
+        },
+        "span": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorSpan"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "kind",
+        "code",
+        "category",
+        "message",
+        "retryable",
+        "next_action"
+      ],
+      "title": "InterfaceError",
+      "type": "object"
+    },
+    "PatchReach": {
+      "additionalProperties": false,
+      "description": "What one op changes: the fields it edits, and for a let or a renamed item every field that reads it.",
+      "properties": {
+        "api_version": {
+          "const": "mirum_program_api_v0_1",
+          "default": "mirum_program_api_v0_1",
+          "enum": [
+            "mirum_program_api_v0_1"
+          ],
+          "title": "Api Version",
+          "type": "string"
+        },
+        "fields": {
+          "default": [],
+          "items": {
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[a-z0-9_.\\[\\]]{1,200}$",
+            "type": "string"
+          },
+          "maxItems": 1024,
+          "title": "Fields",
+          "type": "array"
+        },
+        "op": {
+          "enum": [
+            "set",
+            "insert",
+            "remove",
+            "rename"
+          ],
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op"
+      ],
+      "title": "PatchReach",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The mel_patch_v0_1 a view edit amounts to (send it through patch or propose_patch), or why it may not be\nwritten, with the targets that may be edited instead. Nothing is staged.",
+  "properties": {
+    "api_version": {
+      "const": "mirum_program_api_v0_1",
+      "default": "mirum_program_api_v0_1",
+      "enum": [
+        "mirum_program_api_v0_1"
+      ],
+      "title": "Api Version",
+      "type": "string"
+    },
+    "base_source_sha256": {
+      "maxLength": 64,
+      "minLength": 64,
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Base Source Sha256",
+      "type": "string"
+    },
+    "error": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/InterfaceError"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "head_revision_id": {
+      "maxLength": 32,
+      "minLength": 32,
+      "pattern": "^[0-9a-f]{32}$",
+      "title": "Head Revision Id",
+      "type": "string"
+    },
+    "offers": {
+      "default": [],
+      "items": {
+        "maxLength": 200,
+        "minLength": 1,
+        "pattern": "^[a-z0-9_.\\[\\]]{1,200}$",
+        "type": "string"
+      },
+      "maxItems": 256,
+      "title": "Offers",
+      "type": "array"
+    },
+    "ok": {
+      "title": "Ok",
+      "type": "boolean"
+    },
+    "patch": {
+      "anyOf": [
+        {
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Patch"
+    },
+    "patched_source": {
+      "anyOf": [
+        {
+          "maxLength": 262144,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Patched Source"
+    },
+    "program_id": {
+      "maxLength": 32,
+      "minLength": 32,
+      "pattern": "^[0-9a-f]{32}$",
+      "title": "Program Id",
+      "type": "string"
+    },
+    "reach": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PatchReach"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "source_sha256": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "minLength": 64,
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Source Sha256"
+    }
+  },
+  "required": [
+    "program_id",
+    "head_revision_id",
+    "base_source_sha256",
+    "ok"
+  ],
+  "title": "ViewEditResult",
+  "type": "object"
+}
