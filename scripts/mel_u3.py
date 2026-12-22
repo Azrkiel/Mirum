@@ -38,7 +38,7 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 import mel_u3_models as M  # noqa: E402
 
 FROZEN = ROOT / 'backend' / 'tests' / 'fixtures' / 'u3'
-FROZEN_MANIFEST_SHA256 = 'ad73ba9a63b8ec577a5f12c5f2c1255f6e1d0f1f2face1fa9020730fb8ef0312'  # manifest.json, frozen
+FROZEN_MANIFEST_SHA256 = '7304284c257d0075025980b9781e86d3d9f5c70e594685aae679d8761fbfb6cd'  # manifest.json, frozen
 MEMORY_CAP = 4 * 1024 ** 3  # bytes (proposed, LANGUAGE-0.5.md section 8)
 TARGETS = {'clearance_seconds': 300, 'front_cold_seconds': 60, 'front_edit_ms': 200, 'placement_bytes': 150,
            'step_error_mm': 1e-6}
@@ -501,14 +501,14 @@ def _memory_failure(exc: BaseException) -> bool:
     return isinstance(exc, MemoryError) or 'OutOfMemory' in text or 'bad_alloc' in text
 
 
-def field_job(n: int, step_dir: str) -> dict:
+def field_job(n: int, step_dir: str, model: str = 'field') -> dict:
     """One bolt-field request in this process (run capped by ``_capped``): build, measure and certify with the
     STEP; the certificate, measurements and sources go to ``request.json`` for the rechecker, which runs in its own
     capped process (``recheck_job``). A memory failure is MEL-R012, and the request's files are removed: no
     partial output."""
     out_dir = Path(step_dir)
     try:
-        root, store = M.bolt_field(n)
+        root, store = M.bolt_field(n) if model == 'field' else M.over_cap()
         graph, out, _ = _certify(root.decode(), {h: s.decode() for h, s in store.items()}, step_limit=10 ** 9,
                                  out_dir=out_dir, recheck=False)
         cert = out['certificates'][graph.root]
@@ -556,7 +556,7 @@ def _clear(d: Path) -> None:
         shutil.rmtree(child, ignore_errors=True) if child.is_dir() else child.unlink(missing_ok=True)
 
 
-def bolt_field_gate(n: int = 1000, over: int = 1500) -> dict:
+def bolt_field_gate(n: int = 1000) -> dict:
     t0 = time.perf_counter()
     work = Path(tempfile.mkdtemp(prefix='u3-field-'))
     main = _capped(['field-job', '--n', str(n), '--dir', str(work)], work=work)
@@ -564,7 +564,7 @@ def bolt_field_gate(n: int = 1000, over: int = 1500) -> dict:
         {'returncode': None, 'result': None, 'peak_rss_mb': None, 'wall_seconds': None}
     _clear(work)
     work2 = Path(tempfile.mkdtemp(prefix='u3-over-'))
-    over_cap = _capped(['field-job', '--n', str(over), '--dir', str(work2)], work=work2)
+    over_cap = _capped(['field-job', '--model', 'over-cap', '--dir', str(work2)], work=work2)
     r = main['result'] or {}
     checks = {c['text']: c for c in r.get('checks', [])}
     clear = checks.get('check clearance(field) >= 4 mm;', {})
@@ -585,7 +585,7 @@ def bolt_field_gate(n: int = 1000, over: int = 1500) -> dict:
         'rechecker_seconds': (recheck['result'] or {}).get('seconds'),
         'rechecker_peak_rss_mb': (recheck['result'] or {}).get('peak_rss_mb'),
         'peak_rss_mb': (r or {}).get('peak_rss_mb'), 'cap_mb': MEMORY_CAP // 2 ** 20, 'wall_seconds': main['wall_seconds'],
-        'over_cap': {'bolts': over * over, 'returncode': over_cap['returncode'], 'code': (o.get('error') or {}).get('code'),
+        'over_cap': {'bolts': 2_000_000, 'returncode': over_cap['returncode'], 'code': (o.get('error') or {}).get('code'),
                      'files_left': o.get('files_left'), 'wall_seconds': over_cap['wall_seconds'],
                      'stderr_tail': over_cap['stderr_tail'][-300:]}}
     summary['passed'] = (main['returncode'] == 0 and r.get('ok') and summary['part_builds'] == 1
@@ -707,9 +707,11 @@ def main(argv=None) -> int:
     parser.add_argument('--n', type=int, default=1000)
     parser.add_argument('--parts', type=int, default=100_000)
     parser.add_argument('--dir')
+    parser.add_argument('--model', default='field', choices=('field', 'over-cap'))
     args = parser.parse_args(argv)
     if args.command in ('field-job', 'recheck-job'):
-        result = field_job(args.n, args.dir) if args.command == 'field-job' else recheck_job(args.dir)
+        result = field_job(args.n, args.dir, 'field' if args.model == 'field' else 'over') \
+            if args.command == 'field-job' else recheck_job(args.dir)
         Path(args.out).write_text(json.dumps(result, default=str))
         return 0 if result['ok'] else 1
     m = manifest()
@@ -736,7 +738,7 @@ def main(argv=None) -> int:
         result = {'ten_million': ten_million_gate(args.parts)}
         ok = result['ten_million']['summary']['passed']
     result.update(environment=environment(), frozen=m['files'], manifest_root_hashes={
-        k: m[k] for k in ('bolt_field', 'mixed', 'ten_million')})
+        k: m[k] for k in ('bolt_field', 'over_cap', 'mixed', 'ten_million')})
     text = json.dumps(result, indent=1, sort_keys=True, default=str) + '\n'
     if args.out:
         Path(args.out).write_text(text, encoding='utf-8')
