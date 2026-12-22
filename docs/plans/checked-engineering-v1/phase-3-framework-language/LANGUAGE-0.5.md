@@ -1,8 +1,9 @@
 # Mirum Engineering Language (MEL) 0.5 specification
 
-Status: **draft for Kevin's approval** (scale plan U3.1 and guarantees plan R4: the spec before any code). Nothing
-in this file is implemented yet. Numbers marked **proposed** are proposals approved with the section. Extension:
-.mir. Plan: [2026-12-22-mel-0.5-assemblies.md](../../2026-12-22-mel-0.5-assemblies.md).
+Status: approved by Kevin on 2026-12-22 (PR #216; scale plan U3.1 and guarantees plan R4: the spec before any
+code). Typed faces and edges (section 2) are implemented ([evidence](evidence/mel-0.5/R4.md)); assemblies (sections 3
+to 9) follow. Numbers marked **proposed** are proposals approved with the section. Extension: .mir. Plan:
+[2026-12-22-mel-0.5-assemblies.md](../../2026-12-22-mel-0.5-assemblies.md).
 
 MEL 0.5 is [MEL 0.4](LANGUAGE-0.4.md) plus typed faces and edges (section 2, R4) and assembly units (sections 3 to
 9, U3). Everything in LANGUAGE-0.4.md applies to `"0.5"` files except where this document says otherwise. `"0.1"`
