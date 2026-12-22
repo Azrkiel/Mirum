@@ -500,6 +500,17 @@ class ProgramInterface:
                                            head_source, request.patch, request.source_id)
 
     @_guarded
+    async def view_edit(self, request: api.ViewEditRequest, *, client):
+        """MEL M5: the patch a dragged dimension amounts to; nothing is staged."""
+        from . import patching
+        head, head_source = self._head_source(request.program_id, client)
+        if self._stateless.locked():
+            raise _fail(api.busy('slot_busy'))
+        async with self._stateless:
+            return await asyncio.to_thread(patching.view_edit, request.program_id, head.revision.revision_id,
+                                           head_source, request.target, request.value, request.source_id)
+
+    @_guarded
     async def patch_derive(self, source: bytes, request: api.PatchDeriveRequest, *, client):
         from . import patching
         source = self._source_bytes(source)

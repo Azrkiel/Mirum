@@ -4,7 +4,7 @@ Stdlib only, no MCP SDK. An HTTP client of the engineering API (D3): every tool 
 engineering.program.client.ProgramClient. The server holds no store, no service and no key.
 
 Tools are exactly the registry operations whose transports include mcp (D12): validate, format, plan,
-propose, propose_patch, patch_preview, patch_derive, status, inspect, history, diff, run, cancel. create, review, restore, rebuild and export are not
+propose, propose_patch, patch_preview, patch_derive, view_edit, status, inspect, history, diff, run, cancel. create, review, restore, rebuild and export are not
 exposed. inputSchema comes from interface.mcp_input_schema (the same request models the CLI uses). No
 argument is a path, URL or directory: MEL source is a string argument, sent as raw bytes.
 
@@ -189,6 +189,8 @@ class McpServer:
             result = self._propose_patch(request)
         elif name == 'patch_preview':
             result = client.patch_preview(request.program_id, request.patch, request.source_id)
+        elif name == 'view_edit':
+            result = client.view_edit(request.program_id, request.target, request.value, request.source_id)
         elif name == 'patch_derive':
             result = client.patch_derive(request.program_id, source, request.source_id)
         elif name == 'status':
