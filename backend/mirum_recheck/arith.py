@@ -89,10 +89,11 @@ class Arith:
     def __init__(self, lookup, charge):
         self.lookup, self.charge = lookup, charge
         self.found: dict[str, dict] = {}
+        self.scope = ''  # MEL 0.4: the instance an expression is expanded in
 
     def note(self, node: dict, rule: str, value: float, d: tuple) -> None:
         at = node['op_span']
-        oid = f"op.{at['line']}.{at['column']}.{rule}"
+        oid = f"op.{at['line']}.{at['column']}.{rule}" + (f'.{self.scope}' if self.scope else '')
         self.found.setdefault(oid, {'id': oid, 'span': node['span'], 'value': 0.0 if value == 0 else value,
                                     'unit': unit_text(d), 'rule': rule})
 

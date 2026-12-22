@@ -185,7 +185,7 @@
   },
   {
    "backend": "occt",
-   "case": "version 0.4",
+   "case": "version 0.9",
    "expected": "MEL-P003",
    "got": "MEL-P003",
    "last_accepted_revision_kept": true,
