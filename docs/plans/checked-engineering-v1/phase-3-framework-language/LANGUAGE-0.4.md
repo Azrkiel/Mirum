@@ -305,5 +305,7 @@ Details the approved text left open, fixed by the implementation (plan
 - Because sources name parts by content hash, an edit to a part changes the import line of every unit above it.
   13.6's guarantee is about the front end (parsing the body, lowering, checks): the units above rerun only the
   hash path (zeroing and restoring import hashes, content hashes, linking and the model hash).
-- The independent rechecker does not cover parts and imports yet: it reports them as not covered. So no import's
-  certificate counts as verified, and no importer relies on an import's `ensures` until it does.
+- The independent rechecker (`mirum_recheck.recheck_units`, U2.R) rechecks a model of units from their source maps,
+  imports first, each importer against its own summaries of its imports. An import's certificate counts as
+  verified only when it is built, every obligation and predicate holds (a part without ensures stops at L1, which
+  leaves nothing unproven) and the rechecker agrees; only then does an importer rely on that import's `ensures`.
