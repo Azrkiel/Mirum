@@ -9,7 +9,7 @@ import pytest
 from engineering import proposal_contract as pc
 
 from backend.tests.test_engineering_e05_api import (  # noqa: F401
-    REGEN_PROMPT, SECRET, _engineering_key_only, ai_client, assert_unavailable, offline_models, post_ai, runtime,
+    REGEN_PROMPT, SECRET, ai_client, assert_unavailable, offline_models, post_ai, runtime,
     spend_rows)
 
 

@@ -9,7 +9,7 @@ exists on this design: MateType/MATE_CONSTRAINTS lookup, Fixed solver datum,
 run_assembler translation guard, and the kinematic-metadata tests (assembly
 placement is closed-form via cad_utils.assemble_mated_parts now).
 
-Requires pydantic (schemas) but no CadQuery/OCC/Gemini.
+Requires pydantic (schemas) but no CadQuery/OCC/model.
     python -m pytest backend/tests/test_p0_fixes.py
 """
 
@@ -202,8 +202,6 @@ def test_timeout_classifier_matches_configurable_message():
 # ---------------------------------------------------------------------------
 
 def test_verification_payload_failures_are_path_redacted():
-    import os
-    os.environ.setdefault("GEMINI_API_KEY_HEAVY", "test-key")
     from main import _sanitize_report_payload
     payload = {
         "part_id": "p", "attempt": 1, "passed": False, "degraded": True,

@@ -6,6 +6,7 @@ import time
 import zipfile
 import pytest
 from fastapi.testclient import TestClient
+from backend.tests.signed_in import SIGNED_IN
 from backend.tests.test_native_api_hardening_ports import main,offline_models
 from backend.tests.test_engineering_contracts import data,review_for
 from engineering.contracts import BriefDraft
@@ -25,7 +26,7 @@ def ai_client(tmp_path,monkeypatch,offline_models):
     import config
     monkeypatch.setattr(config,'ENGINEERING_AI_DRAFTS',True)
     monkeypatch.setenv('MIRUM_ENGINEERING_DATA_DIR',str(tmp_path/'engineering'))
-    with TestClient(main.app) as c:
+    with TestClient(main.app,headers=SIGNED_IN) as c:
         main.app.state.limiter.reset()
         yield c
 
@@ -129,7 +130,7 @@ def test_revision_conflicts_missing_inputs_and_auth(client,monkeypatch):
 
 def test_no_provider_typed_route_and_ai_failure_remains_reviewable(ai_client,monkeypatch):
     client=ai_client
-    monkeypatch.delenv('GEMINI_API_KEY_HEAVY',raising=False)
+    monkeypatch.delenv('MIRUM_CHATGPT_URL',raising=False)
     finalized(client)
     response=client.post('/engineering/v1/drafts',json={'mode':'ai','prompt':'Describe a beam','input':{}})
     assert response.status_code==503,response.text
@@ -185,9 +186,8 @@ def test_ai_flag_off_rejects_ai_mode_without_provider_or_key(client,monkeypatch)
     def forbid(name):
         def fail(*args,**kwargs): touched.append(name); raise AssertionError(name)
         return fail
-    monkeypatch.setattr(proposer_module.GeminiProposalProvider,'__init__',forbid('init'))
-    monkeypatch.setattr(proposer_module.GeminiProposalProvider,'available',property(forbid('available')))
-    monkeypatch.setenv('GEMINI_API_KEY_HEAVY','must-not-be-read')
+    monkeypatch.setattr(proposer_module.ChatGPTProposalProvider,'__init__',forbid('init'))
+    monkeypatch.setattr(proposer_module.ChatGPTProposalProvider,'available',property(forbid('available')))
     assert main.app.state.engineering.proposer is None
     response=client.post('/engineering/v1/drafts',json={'mode':'ai','prompt':'Describe a beam','input':{}})
     assert response.status_code==503
@@ -203,12 +203,29 @@ def test_ai_flag_off_leaves_form_mode_and_legacy_generate_unchanged(client):
     assert '/engineering/generate' in {getattr(route,'path',None) for route in main.app.routes}
 
 
-def test_ai_flag_on_reports_enabled_and_availability_follows_key(ai_client,monkeypatch):
-    monkeypatch.setenv('GEMINI_API_KEY_HEAVY','fixture-not-sent')
-    on=ai_client.get('/engineering/v1/capabilities').json()
+def test_ai_flag_on_reports_enabled_and_availability_follows_the_connection_service(ai_client,monkeypatch):
+    monkeypatch.setenv('MIRUM_CHATGPT_URL','http://chatgpt.invalid:8765')
+    monkeypatch.setenv('MIRUM_ACCESS_TOKEN','fixture-access')
+    gate={'X-Mirum-Access-Token':'fixture-access'}
+    on=ai_client.get('/engineering/v1/capabilities',headers=gate).json()
     assert on['ai_enabled'] is True and on['ai_available'] is True
-    monkeypatch.delenv('GEMINI_API_KEY_HEAVY')
-    assert ai_client.get('/engineering/v1/capabilities').json()['ai_available'] is False
+    monkeypatch.delenv('MIRUM_CHATGPT_URL')
+    assert ai_client.get('/engineering/v1/capabilities',headers=gate).json()['ai_available'] is False
+
+
+@pytest.mark.parametrize('capability',['rectangular_cantilever','regen_chamber'])
+@pytest.mark.parametrize('missing',list(SIGNED_IN))
+def test_ai_draft_without_a_sign_in_or_model_says_so_and_spends_nothing(ai_client,capability,missing):
+    from backend.tests.test_engineering_e05_api import REGEN_PROMPT
+    value=main.app.state.engineering
+    del ai_client.headers[missing]
+    before=value.proposer.budget.used()
+    response=ai_client.post('/engineering/v1/drafts',json={'capability':capability,'mode':'ai','prompt':REGEN_PROMPT,'input':{}})
+    assert response.status_code==503,response.text
+    body=response.json()
+    assert body['code']=='sign_in_required' and body['state']=='unavailable' and body['prepared'] is None
+    assert 'Sign in with ChatGPT' in body['reasons'][0]
+    assert value.proposer.budget.used()==before
 
 
 def test_capabilities_keep_the_beam_first_and_add_review_fields_and_availability(client):

@@ -1,41 +1,30 @@
-"""Provider is a local double, including client/key path; never network."""
-import asyncio
+"""The model is a local double; never network."""
 import json
-import sys
-from types import ModuleType, SimpleNamespace
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from backend import generation_provider
 from backend.dragsters import extraction
 from backend.dragsters.spec_v2 import parse_v2
 from backend.dragsters.styles import load_preset
 
 
+SELECTION = generation_provider.ChatGPTSelection(model='fixture-model', session='s' * 43)
+
+
 @pytest.fixture
 def provider(monkeypatch):
     extraction._provider_calls.clear()
-    monkeypatch.setenv('GEMINI_API_KEY_HEAVY', 'unit-test-placeholder')
-    sdk = ModuleType('google.generativeai')
     model = MagicMock()
     model.generate_content_async = AsyncMock(return_value=SimpleNamespace(text='{"changes":[],"unsupported":[],"questions":[]}'))
-    sdk.GenerativeModel = MagicMock(return_value=model)
-    sdk.configure = MagicMock(side_effect=AssertionError('Global client mutation'))
-    low = ModuleType('google.ai.generativelanguage_v1beta')
-    client = MagicMock()
-    client.transport.close = AsyncMock()
-    low.GenerativeServiceAsyncClient = MagicMock(return_value=client)
-    google = ModuleType('google'); google.__path__ = []
-    google.generativeai = sdk
-    ai = ModuleType('google.ai'); ai.__path__ = []
-    ai.generativelanguage_v1beta = low
-    google.ai = ai
-    for name, module in [('google', google), ('google.ai', ai),
-                         ('google.generativeai', sdk), ('google.ai.generativelanguage_v1beta', low)]:
-        monkeypatch.setitem(sys.modules, name, module)
+    factory = MagicMock(return_value=model)
+    monkeypatch.setattr(generation_provider, 'generation_model', factory)
     def answer(changes=(), unsupported=(), questions=()):
         model.generate_content_async.return_value = SimpleNamespace(text=json.dumps(dict(
             changes=list(changes), unsupported=list(unsupported), questions=list(questions))))
-    return SimpleNamespace(model=model, sdk=sdk, low=low, client=client, answer=answer)
+    with generation_provider.use_selection(SELECTION):
+        yield SimpleNamespace(model=model, factory=factory, answer=answer)
 
 
 def change(field, value, unit='mm', op='set'):
@@ -70,13 +59,10 @@ async def test_supported_explicit_quantities(provider, prompt, style, patch, pat
     assert result['provenance'][path] == 'supplied'
     assert path in result['changed_fields']
     parse_v2(json.dumps(spec))
-    provider.low.GenerativeServiceAsyncClient.assert_called_once_with(client_options={'api_key':'unit-test-placeholder'})
-    assert provider.model._async_client is provider.client
-    provider.client.transport.close.assert_awaited_once()
+    assert provider.factory.call_args.args == (SELECTION,)
+    assert provider.model.generate_content_async.await_count == 1
     config = provider.model.generate_content_async.call_args.kwargs['generation_config']
-    assert config['temperature'] == 0 and config['max_output_tokens'] == 2048
-    assert provider.model.generate_content_async.call_args.kwargs['request_options'] == {'timeout':30}
-    assert not any(token in json.dumps(config['response_schema']) for token in ('anyOf','$ref','exclusiveMinimum'))
+    assert config == {'response_schema': extraction.RESPONSE_SCHEMA}
 
 
 @pytest.mark.asyncio
@@ -107,7 +93,7 @@ async def test_density_conversion(provider):
 async def test_style_clarifications_do_not_call_provider(provider, prompt):
     result = await extraction.interpret(prompt, None)
     assert result['status'] == 'needs_clarification' and result['questions']
-    provider.sdk.GenerativeModel.assert_not_called()
+    provider.factory.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -145,21 +131,22 @@ async def test_size_shape_caps(provider, text):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('failure', [TimeoutError('private key'), RuntimeError('/tmp/private unit-test-placeholder')])
+@pytest.mark.parametrize('failure', [TimeoutError('private detail'), RuntimeError('/tmp/private ' + 's' * 43),
+                                     generation_provider.ChatGPTGenerationError('usage_limit')])
 async def test_provider_failure_is_typed_and_redacted(provider, failure):
     provider.model.generate_content_async.side_effect = failure
     with pytest.raises(extraction.ExtractionUnavailable) as caught:
         await extraction.interpret('wedge', None)
-    assert 'private' not in str(caught.value) and 'placeholder' not in str(caught.value)
-    provider.client.transport.close.assert_awaited_once()
+    assert str(caught.value) == extraction.UNAVAILABLE_MESSAGE
 
 
 @pytest.mark.asyncio
-async def test_missing_key(provider, monkeypatch):
-    monkeypatch.delenv('GEMINI_API_KEY_HEAVY')
-    with pytest.raises(extraction.ExtractionUnavailable):
-        await extraction.interpret('wedge', None)
-    provider.sdk.GenerativeModel.assert_not_called()
+async def test_without_a_sign_in_there_is_no_call_and_no_spend(provider):
+    with generation_provider.use_selection(None):
+        with pytest.raises(extraction.ExtractionUnavailable):
+            await extraction.interpret('wedge', None)
+    provider.factory.assert_not_called()
+    assert len(extraction._provider_calls) == 0
 
 
 @pytest.mark.asyncio
@@ -280,24 +267,6 @@ def test_clean_helper_edge_cases():
     assert extraction._clean('a\tb\r\nc') == 'a b c'
     assert extraction._clean('<>') == '(no detail)'
     assert len(extraction._clean('x' * 1000)) == 200
-
-
-@pytest.mark.asyncio
-async def test_missing_sdk_slot_fails_closed(provider):
-    provider.sdk.GenerativeModel.return_value = SimpleNamespace(
-        generate_content_async=AsyncMock())  # no _async_client attribute
-    with pytest.raises(extraction.ExtractionUnavailable):
-        await extraction.interpret('wedge 220', None)
-    provider.sdk.GenerativeModel.return_value.generate_content_async.assert_not_awaited()
-    assert len(extraction._provider_calls) == 0
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize('missing', ['google.generativeai', 'google.ai.generativelanguage_v1beta'])
-async def test_import_failure_is_typed_unavailable(provider, monkeypatch, missing):
-    monkeypatch.setitem(sys.modules, missing, None)  # makes the import raise ImportError
-    with pytest.raises(extraction.ExtractionUnavailable):
-        await extraction.interpret('wedge 220', None)
 
 
 @pytest.mark.asyncio

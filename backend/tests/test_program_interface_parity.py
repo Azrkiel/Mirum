@@ -1223,7 +1223,6 @@ def parity_app(tmp_path, monkeypatch, mode='stub', *, evals=None, strict=False):
     if mode != 'stub':
         pytest.importorskip('cadquery')
     import importlib
-    os.environ.setdefault('GEMINI_API_KEY_HEAVY', 'offline-fixture-never-sent')
     main = importlib.import_module('main')
     from fastapi.testclient import TestClient
     monkeypatch.setenv('MIRUM_ENGINEERING_DATA_DIR', str(Path(tmp_path) / 'engineering'))
@@ -1696,7 +1695,6 @@ def live_server(tmp_path, monkeypatch):
     if os.name != 'posix':
         pytest.skip('the app uses the posix SQLiteStore')
     import importlib
-    os.environ.setdefault('GEMINI_API_KEY_HEAVY', 'offline-fixture-never-sent')
     main = importlib.import_module('main')
     monkeypatch.setenv('MIRUM_ENGINEERING_DATA_DIR', str(tmp_path / 'engineering'))
     monkeypatch.setenv('MIRUM_ENGINEERING_PROGRAMS', '1')

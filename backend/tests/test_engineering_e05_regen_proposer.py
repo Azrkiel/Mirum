@@ -213,7 +213,7 @@ def test_oversized_reply_unavailable():
     assert proposal.state == 'unavailable' and provider.calls == 1 and budget.used() == 1
 
 
-def test_provider_schema_is_gemini_subset():
+def test_provider_schema_is_a_small_subset():
     schema = provider_schema()
     assert schema['type_'] == 'OBJECT'
     assert schema['properties']['fields']['properties']['channel_count'] == {'type_': 'INTEGER', 'nullable': True}

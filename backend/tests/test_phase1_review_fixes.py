@@ -6,16 +6,15 @@
 """
 import asyncio
 import json
-import os
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-os.environ.setdefault('GEMINI_API_KEY_HEAVY', 'offline-fixture-never-sent')
 import main
 from schemas import AssemblyManifest, DesignRequirements, MatingRule, PartDefinition
 
+from backend.tests.signed_in import SIGNED_IN
 from backend.tests.test_native_api_hardening_ports import events, offline_models  # noqa: F401
 from backend.tests.test_solid_set_acceptance import box, compound, inspector, step
 
@@ -75,7 +74,7 @@ def test_single_part_propulsion_metadata_survives_acceptance(offline_models, mon
     monkeypatch.setattr(main, 'run_rea', AsyncMock(return_value=DesignRequirements(
         primary_function='nozzle', propulsion_spec=PropulsionSpec(
             propulsion_type='nozzle', throat_diameter_mm=40.0, exit_diameter_mm=130.0))))
-    with TestClient(main.app) as client:
+    with TestClient(main.app, headers=SIGNED_IN) as client:
         result = events(client.post('/generate', json={'prompt': 'fixture nozzle'}))[-1]
     assert result['status'] == 'done', result
     metadata = result['geometry_certificate']['requested_spec_metadata']
@@ -110,7 +109,7 @@ def test_refine_reuse_step_cannot_escape_work_dir(offline_models, monkeypatch): 
         return await original_execute(script)
 
     monkeypatch.setattr(main, 'execute_cad_script', recording_execute)
-    with TestClient(main.app) as client:
+    with TestClient(main.app, headers=SIGNED_IN) as client:
         client.post('/refine', json={'original_manifest': manifest,
                                      'original_scripts': {hostile: BOX_SOURCE},
                                      'refinement_prompt': 'keep unchanged'})

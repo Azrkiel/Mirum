@@ -38,6 +38,29 @@ def test_feasibility_and_clarification_do_not_call_provider(monkeypatch):
         assert c.post('/cem/glider/discover',json={'requirements':{'launch':{'method':'drop'},'discovery':{'families':['box']}}}).status_code==422
 
 
+def test_words_are_translated_with_the_account_of_the_request(monkeypatch):
+    import generation_provider
+    from types import SimpleNamespace
+    from backend.tests.signed_in import SELECTION,SIGNED_IN
+    seen=[]
+    class Model:
+        async def generate_content_async(self,prompt,*,generation_config=None):
+            requirements=GliderMissionRequirements(launch={'method':'drop'}).model_dump_json()
+            return SimpleNamespace(text=json.dumps(dict(requirements_json=requirements,questions=[])))
+    def factory(selection,*,system_instruction):
+        seen.append(generation_provider.require_selection(selection)); return Model()
+    monkeypatch.setattr(generation_provider,'generation_model',factory)
+    app=app_for(api.Jobs(),monkeypatch)
+    body={'prompt':'Maximize distance from a drop at 10 m'}
+    with TestClient(app,headers=SIGNED_IN) as c:
+        r=c.post('/cem/glider/requirements',json=body)
+        assert r.status_code==200 and r.json()['status']=='review_requirements',r.text
+    assert seen==[SELECTION]
+    with TestClient(app,raise_server_exceptions=False) as c:
+        r=c.post('/cem/glider/requirements',json=body)
+        assert r.status_code==409 and r.json()['provider_error']=='sign_in_required'
+
+
 def test_busy_states_membership_and_no_rejected_bundle(monkeypatch,tmp_path):
     manager=api.Jobs()
     monkeypatch.setenv('MIRUM_WORK_DIR',str(tmp_path))

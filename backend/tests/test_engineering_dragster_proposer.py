@@ -110,11 +110,11 @@ def test_the_rules_proposer_is_registered_and_reads_no_key_and_builds_no_provide
         def get(self, key, default=None):
             reads.append(key)
             return super().get(key, default)
-    monkeypatch.setattr(os, 'environ', Watching({'GEMINI_API_KEY_HEAVY': 'must-not-be-read'}))
+    monkeypatch.setattr(os, 'environ', Watching({'MIRUM_CHATGPT_SESSION': 'must-not-be-read'}))
     from engineering.proposer import rules_proposer
     proposer = rules_proposer('co2_dragster')
     proposer.propose(RULES_PROMPT)
-    assert not [k for k in reads if 'KEY' in str(k)]
+    assert not [k for k in reads if 'CHATGPT' in str(k)]
     assert not [m for m in set(sys.modules) - before if m.startswith('google')]
 
 
@@ -235,14 +235,14 @@ def test_flag_off_builds_no_provider_and_reads_no_key(monkeypatch):
         def get(self, key, default=None):
             reads.append(key)
             return super().get(key, default)
-    monkeypatch.setattr(os, 'environ', Watching({'GEMINI_API_KEY_HEAVY': 'must-not-be-read'}))
+    monkeypatch.setattr(os, 'environ', Watching({'MIRUM_CHATGPT_SESSION': 'must-not-be-read'}))
     from dragsters import extraction
     called = []
     monkeypatch.setattr(extraction, 'interpret', lambda *a, **k: called.append(1))
     monkeypatch.setattr(extraction, '_response', lambda *a, **k: called.append(2))
     from engineering.dragster_proposer import make_ai_proposer
     assert make_ai_proposer(enabled=False) is None
-    assert called == [] and not [k for k in reads if 'KEY' in str(k) or 'GEMINI' in str(k)]
+    assert called == [] and not [k for k in reads if 'CHATGPT' in str(k)]
     assert not [m for m in set(sys.modules) - before if m.startswith('google')]
 
 

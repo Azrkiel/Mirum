@@ -8,7 +8,6 @@ import os
 import secrets
 from collections import Counter
 from pathlib import Path
-from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -22,12 +21,10 @@ from backend.tests.test_chatgpt_generation import (
     SINGLE,
     freeform,
     provider,
-    reply_for,
-    step_for,
 )
 from chatgpt_connection.server import SESSION_HEADER
+from generation_provider import MODEL_HEADER
 
-GENERATION_SESSION_HEADER = "X-Mirum-Generation-Session"
 CHECKED = "Design a CO2 dragster with a low wedge body"
 
 
@@ -162,9 +159,7 @@ def test_invalid_plan_ids_fail_before_inference_or_cad(client, provider, monkeyp
         (headers, {**approval, "plan_id": secrets.token_urlsafe(32)}),
         (headers, {**approval, "prompt": SINGLE + " Round the corners."}),
         (headers, {**approval, "model": "fixture-other"}),
-        (headers, {"prompt": SINGLE, "provider": "gemini", "plan_id": plan["plan_id"]}),
         (chatgpt_headers(other_session), approval),
-        ({}, {**approval, "chatgpt_session": selection.session}),
         (headers, {**approval, "prompt": CHECKED}),
     ]
     response_bodies = []
@@ -177,6 +172,9 @@ def test_invalid_plan_ids_fail_before_inference_or_cad(client, provider, monkeyp
             assert secret not in response.text
             assert secret not in caplog.text
     assert all(body == response_bodies[0] for body in response_bodies)
+    # A session in the body is not a sign-in.
+    unsigned = client.post("/generate", json={**approval, "chatgpt_session": selection.session})
+    assert unsigned.status_code == 409 and unsigned.json()["provider_error"] == "sign_in_required"
     assert fixture.calls == expected_calls
 
 
@@ -266,52 +264,35 @@ def test_checked_capability_routes_before_chatgpt_binding(client, provider, monk
     assert fixture.calls == []
 
 
-@pytest.mark.parametrize("mode", ["explicit-gemini", "legacy-approved", "legacy-direct"])
-def test_gemini_and_legacy_clients_keep_existing_provider(client, provider, monkeypatch, mode):
+def test_no_request_can_choose_gemini(client, provider, monkeypatch):
     fixture, connect = provider
     selection = connect()
-    gemini_calls = []
-    body = {"prompt": SINGLE}
-    headers = {}
-    if mode == "explicit-gemini":
-        body["provider"] = "gemini"
-        headers = {GENERATION_SESSION_HEADER: secrets.token_urlsafe(32), **chatgpt_headers(selection)}
-
-    class GeminiModel:
-        def __init__(self, *, model_name, system_instruction):
-            self.name = model_name
-
-        async def generate_content_async(self, prompt, *, generation_config):
-            stage = step_for(prompt)
-            gemini_calls.append((stage, self.name))
-            value = reply_for(stage, prompt)
-            return SimpleNamespace(text=value if isinstance(value, str) else json.dumps(value))
-
-    async def score(*args, **kwargs):
-        return None
-
-    monkeypatch.setattr(agents.genai, "GenerativeModel", GeminiModel)
-    monkeypatch.setattr(agents, "_score_and_log", score)
-    if mode == "legacy-direct":
-        assert_downloads(client, events(client.post("/generate", json=body))[-1])
-        assert [stage for stage, _ in gemini_calls] == ["requirements", "planning", "classification", "machinist"]
-        assert fixture.calls == []
-        return
-
-    questions = client.post("/clarify", json=body, headers=headers)
-    assert questions.json()["ambiguities"] == ["What is the hole spacing?"]
-    requirements = client.post("/requirements", json=body, headers=headers)
-    assert requirements.json()["status"] == "ok"
-    response, plan = preview(client, body, headers)
-    if mode == "legacy-approved":
-        assert "HttpOnly" in response.headers["set-cookie"]
-    approval = {**body, "plan_id": plan["plan_id"]}
-    other_headers = {GENERATION_SESSION_HEADER: secrets.token_urlsafe(32)} if headers else {}
-    other = TestClient(main.app, headers=GATE).post("/generate", json=approval, headers=other_headers)
-    assert other.status_code == 409, other.text
-    result = events(client.post("/generate", json=approval, headers=headers))[-1]
-    assert_downloads(client, result)
-    assert [stage for stage, _ in gemini_calls] == [
-        "clarification", "requirements", "requirements", "planning", "classification", "machinist",
-    ]
+    forbid_execution(monkeypatch)
+    for path in ("/clarify", "/requirements", "/plan", "/generate"):
+        response = client.post(path, json={**chatgpt_request(selection), "provider": "gemini"},
+                               headers=chatgpt_headers(selection))
+        assert response.status_code == 422, response.text
     assert fixture.calls == []
+
+
+def test_without_a_sign_in_nothing_runs_and_nothing_is_remembered(client, provider, monkeypatch):
+    fixture, connect = provider
+    selection = connect()
+    forbid_execution(monkeypatch)
+    for path in ("/clarify", "/requirements", "/plan", "/generate"):
+        for headers in ({}, {SESSION_HEADER: "short"}):
+            response = client.post(path, json=chatgpt_request(selection), headers=headers)
+            assert response.status_code == 409, response.text
+            assert response.json()["provider_error"] == "sign_in_required"
+            assert "set-cookie" not in response.headers
+        response = client.post(path, json={"prompt": SINGLE}, headers=chatgpt_headers(selection))
+        assert response.status_code == 400 and response.json()["detail"] == "Select a ChatGPT model."
+    assert fixture.calls == []
+
+
+def test_the_model_can_come_in_a_header(client, provider):
+    fixture, connect = provider
+    selection = connect()
+    headers = {**chatgpt_headers(selection), MODEL_HEADER: selection.model}
+    assert client.post("/clarify", json={"prompt": SINGLE}, headers=headers).status_code == 200
+    assert [call[1] for call in fixture.calls] == [selection.model]

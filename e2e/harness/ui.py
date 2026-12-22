@@ -293,8 +293,9 @@ class TextToCad(Workspace):
         return self.alerts().filter(has_text=re.compile(r"Checked design: "))
 
     @property
-    def failure_alert(self) -> Locator:
-        return self.alerts().filter(has_text=re.compile(r"Planning failed|Could not reach backend|Generation failed"))
+    def sign_in_alert(self) -> Locator:
+        """Free-form generation needs the visitor's own ChatGPT sign-in, which this stack does not have."""
+        return self.alerts().filter(has_text=re.compile(r"your own ChatGPT account|ChatGPT connection"))
 
 
 class StaleBanner(Workspace):

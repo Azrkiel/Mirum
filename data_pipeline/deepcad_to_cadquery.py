@@ -7,8 +7,9 @@ format) into (description, CadQuery) training pairs for Machinist SFT.
 Pipeline stages:
   1. Convert DeepCAD JSON sequences → CadQuery Python scripts
   2. Filter: execute each script through OCCT; keep only successes (~70%)
-  3. For each success, generate 3 natural-language descriptions via Gemini
-     (Abstract / Technical / Detailed) using multi-view render prompts
+  3. For each success, 3 natural-language descriptions (Abstract / Technical /
+     Detailed). Switched off (2026-12-22): this used Gemini, which Mirum no longer
+     calls. ``run_pipeline`` refuses until an ``annotate`` function is passed in.
   4. Output: data/deepcad_cq_pairs.jsonl
 
 Usage:
@@ -26,10 +27,9 @@ Output JSONL format:
      "deepcad_id": "00000001"}
 
 External dependencies:
-    pip install google-generativeai tqdm cadquery
+    pip install tqdm cadquery
     DeepCAD dataset: https://github.com/ChrisWu1997/DeepCAD
 
-NOTE: Domain classification uses the same Gemini classifier as production.
 """
 
 from __future__ import annotations
@@ -182,76 +182,6 @@ def validate_cadquery_script(code: str) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Gemini annotation
-# ---------------------------------------------------------------------------
-
-ANNOTATION_SYSTEM = (
-    "You are annotating a 3D CAD part for a machine learning training dataset. "
-    "You will be given the CadQuery Python code that generates the part. "
-    "Generate three accurate natural-language descriptions at different "
-    "specificity levels. Be accurate — only describe what the code actually generates."
-)
-
-ANNOTATION_TEMPLATE = """\
-The following CadQuery code generates a 3D mechanical part. \
-Generate three natural-language descriptions at different specificity levels.
-
-CadQuery code:
-{code_excerpt}
-
-Return JSON:
-{{
-  "abstract": "<1 sentence, object type only, no dimensions>",
-  "technical": "<2-3 sentences with key geometric features and approximate dimensions>",
-  "detailed": "<full specification including all features, dimensions, and suggested material/application>"
-}}
-"""
-
-
-def annotate_script(
-    code: str,
-    model_name: str = "gemini-3.1-flash-lite-preview",
-    api_key: str | None = None,
-) -> dict[str, str] | None:
-    """Generate text descriptions for a CadQuery script using Gemini."""
-    try:
-        import google.generativeai as genai
-
-        # Code-annotation task → lite tier.
-        key = api_key or os.environ.get("GEMINI_API_KEY_LITE")
-        if not key:
-            raise RuntimeError("GEMINI_API_KEY_LITE not set")
-        genai.configure(api_key=key)
-
-        model = genai.GenerativeModel(
-            model_name=model_name,
-            system_instruction=ANNOTATION_SYSTEM,
-        )
-        code_excerpt = "\n".join(code.splitlines()[:80])
-        prompt = ANNOTATION_TEMPLATE.format(code_excerpt=code_excerpt)
-
-        response = model.generate_content(
-            prompt,
-            generation_config={
-                "response_mime_type": "application/json",
-                "response_schema": {
-                    "type": "object",
-                    "properties": {
-                        "abstract":  {"type": "string"},
-                        "technical": {"type": "string"},
-                        "detailed":  {"type": "string"},
-                    },
-                    "required": ["abstract", "technical", "detailed"],
-                },
-            },
-        )
-        return json.loads(response.text)
-    except Exception as exc:
-        logger.warning("Annotation failed: %s", exc)
-        return None
-
-
-# ---------------------------------------------------------------------------
 # Domain classification (reuse production classifier)
 # ---------------------------------------------------------------------------
 
@@ -275,7 +205,7 @@ def run_pipeline(
     deepcad_dir: str,
     output_path: str,
     max_samples: int = 0,
-    api_key: str | None = None,
+    annotate=None,
 ) -> dict:
     """Process DeepCAD JSON files → validated CadQuery → annotated pairs.
 
@@ -283,11 +213,13 @@ def run_pipeline(
         deepcad_dir: Directory containing DeepCAD .json files.
         output_path: Output JSONL path.
         max_samples: If > 0, stop after this many samples (for testing).
-        api_key: Gemini API key. Defaults to GEMINI_API_KEY env var.
+        annotate: ``annotate(code)`` returning abstract, technical and detailed descriptions, or None.
 
     Returns:
         Summary statistics dict.
     """
+    if annotate is None:
+        raise RuntimeError("DeepCAD annotation used Gemini and is switched off; pass an annotate function")
     json_dir = Path(deepcad_dir)
     if not json_dir.exists():
         raise FileNotFoundError(
@@ -337,8 +269,7 @@ def run_pipeline(
                 continue
             stats["validated"] += 1
 
-            # Annotate with Gemini
-            annotations = annotate_script(code, api_key=api_key)
+            annotations = annotate(code)
             if annotations is None:
                 stats["failed_annotate"] += 1
                 continue
@@ -386,8 +317,6 @@ def _parse_args():
                    help="Output JSONL path")
     p.add_argument("--max-samples", type=int, default=0,
                    help="Max samples to process (0 = all)")
-    p.add_argument("--api-key", default=None,
-                   help="Gemini API key for lite-tier annotation calls (default: GEMINI_API_KEY_LITE env var)")
     return p.parse_args()
 
 
@@ -397,6 +326,5 @@ if __name__ == "__main__":
         deepcad_dir=args.deepcad_dir,
         output_path=args.output,
         max_samples=args.max_samples,
-        api_key=args.api_key,
     )
     print(json.dumps(summary, indent=2))

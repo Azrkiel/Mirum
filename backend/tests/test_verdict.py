@@ -15,13 +15,8 @@ Run directly:
 
 from __future__ import annotations
 
-import os
 import sys
 from pathlib import Path
-
-# agents.py / main.py assert GEMINI_API_KEY_HEAVY at import time.  Provide a
-# dummy so imports succeed in CI / bare-stdlib runs.  No LLM call is made.
-os.environ.setdefault("GEMINI_API_KEY_HEAVY", "test-dummy-key-not-used")
 
 # Path setup: backend/ on sys.path; repo root on sys.path so `analysis.*` resolves.
 _BACKEND = Path(__file__).resolve().parent.parent
@@ -124,11 +119,10 @@ def test_verdict_ms_min_unevaluated_when_all_margins_absent():
 # ---------------------------------------------------------------------------
 
 def test_rea_schema_includes_design_targets():
-    import agents
-    schema = agents._REA_BASE_SCHEMA  # the structured-output dict
-    props = schema["properties"]
-    assert "design_targets" in props
-    dt = props["design_targets"]["properties"]
+    from schemas import DesignRequirements
+    schema = DesignRequirements.model_json_schema()  # what the requirements stage asks the model for
+    assert "design_targets" in schema["properties"]
+    dt = schema["$defs"]["DesignTargets"]["properties"]
     assert set(dt) == {"cl_max_min", "l_d_min", "stall_alpha_min",
                        "ms_min", "v_ne_min_ms"}
 

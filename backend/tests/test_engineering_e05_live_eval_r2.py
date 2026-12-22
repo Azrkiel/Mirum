@@ -281,9 +281,8 @@ def test_main_refuses_without_round_2_before_any_load(extra, monkeypatch, tmp_pa
     monkeypatch.setenv('MIRUM_ENGINEERING_AI_DRAFTS', '0')
     monkeypatch.setattr(e05, 'load_corpora', boom)
     monkeypatch.setattr(e05, 'build_proposer', boom)
-    monkeypatch.setattr(e05, 'load_credential', boom)
     with pytest.raises(SystemExit) as exit_info:
-        e05.main([str(tmp_path / 'out'), 'glider_cem', SHA, str(tmp_path / 'cred'),
+        e05.main([str(tmp_path / 'out'), 'glider_cem', SHA,
                   '--run-id', 'r1', '--authorization', 'owner-test', '--image-id', IMAGE, *extra])
     assert exit_info.value.code == 2
 
@@ -353,7 +352,7 @@ def test_default_budget_is_the_round2_cap_and_stops_exactly_there(capability, mo
 # pinned corpora (v2 where present) must stay proposed and accurate after grounding (D3/D4/D5), so the fixes
 # cannot break the run-1 passes. Offline: no key, no network.
 class _PromptKeyedProvider:
-    """GeminiProposalProvider stand-in: replies with the fixture of the case whose prompt is in the request."""
+    """ChatGPTProposalProvider stand-in: replies with the fixture of the case whose prompt is in the request."""
     available = True
 
     def __init__(self, cases):
@@ -447,15 +446,13 @@ def test_regen_v2_differs_from_v1_only_in_r05_r13_expected_content():
         assert case == other, case_id
 
 
-@pytest.mark.parametrize('where', ['run', 'load_credential'])
-def test_main_prints_only_the_class_name_when_run_raises(where, monkeypatch, tmp_path, capsys):
+def test_main_prints_only_the_class_name_when_run_raises(monkeypatch, tmp_path, capsys):
     def boom(*args, **kwargs):
         raise RuntimeError(CANARY)
 
     monkeypatch.setenv('MIRUM_ENGINEERING_AI_DRAFTS', '0')
-    monkeypatch.setattr(e05, 'load_credential', lambda path: None)
-    monkeypatch.setattr(e05, where, boom)
-    code = e05.main([str(tmp_path / 'out'), 'glider_cem', SHA, str(tmp_path / 'cred'),
+    monkeypatch.setattr(e05, 'run', boom)
+    code = e05.main([str(tmp_path / 'out'), 'glider_cem', SHA,
                      '--run-id', 'r1', '--authorization', 'owner-test', '--image-id', IMAGE,
                      '--round', '2'])
     captured = capsys.readouterr()

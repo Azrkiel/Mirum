@@ -19,12 +19,10 @@ from __future__ import annotations
 
 import ast
 import asyncio
-import os
 import pathlib
 import sys
 from pathlib import Path
 
-os.environ.setdefault("GEMINI_API_KEY_HEAVY", "test-dummy-key-not-used")
 
 _BACKEND = Path(__file__).resolve().parent.parent
 _ROOT = _BACKEND.parent

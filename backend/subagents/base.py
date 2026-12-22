@@ -5,8 +5,8 @@ Contract
 --------
 Every subagent:
   1. Has an ``agent_type`` property matching an AgentType literal.
-  2. Has a ``model`` property that reads from ModelRegistry (T4-10) or falls
-     back to a hardcoded default.  This is the hot-swap hook.
+  2. Has a ``model`` property for telemetry: the ChatGPT model of the current
+     request, or "none".
   3. Implements ``async def run(ctx: SubagentContext) -> SubagentMessage``.
      The method MUST NOT raise — all errors are caught and returned as
      SubagentMessage.error(...).  This keeps the Orchestrator's gather()
@@ -48,8 +48,7 @@ class SubagentBase(TelemetryMixin, ABC):
     They inherit:
       - ``run(ctx)`` — wraps ``_run`` with timing + error catch → always
         returns a SubagentMessage, never raises
-      - ``model`` property — default implementation returns "none"; override
-        to pull from ModelRegistry (T4-10)
+      - ``model`` property — the current request's ChatGPT model, or "none"
     """
 
     # ------------------------------------------------------------------
@@ -68,24 +67,16 @@ class SubagentBase(TelemetryMixin, ABC):
         ...
 
     # ------------------------------------------------------------------
-    # Model property (override in T4-10 to use ModelRegistry)
+    # Model property
     # ------------------------------------------------------------------
 
     @property
     def model(self) -> str:
-        """Gemini model id for this subagent, read from ModelRegistry (T4-10).
-
-        Returns "" for non-LLM subagents (assembler, aero) and the
-        registry's configured model_id for LLM subagents.  Subclasses
-        may override this property to bypass the registry during testing.
-        """
+        """The ChatGPT model selected for the current request, or "none"."""
+        from generation_provider import ChatGPTGenerationError, require_selection  # noqa: PLC0415
         try:
-            from subagents.model_registry import ModelRegistry  # noqa: PLC0415
-            model_id = ModelRegistry.instance().get(self.agent_type).model_id
-            # "" is the _NO_LLM sentinel (no LLM calls); expose as "none" to
-            # callers so the telemetry / test contract is uniform.
-            return model_id or "none"
-        except Exception:  # noqa: BLE001
+            return require_selection().model
+        except ChatGPTGenerationError:
             return "none"
 
     # ------------------------------------------------------------------

@@ -22,7 +22,7 @@ Integration:
 
 Status: PRODUCTION-READY
   - Full OCCT implementation using BRepLProp_SLProps.
-  - VLM-based saddle region flagging (stub, requires Gemini Vision + rendered image).
+  - VLM-based saddle region flagging (stub, requires a signed-in ChatGPT model + rendered image).
   - Integrates into Critic Loop via continuity_check.py pattern.
 
 Dependencies:
@@ -35,7 +35,6 @@ import logging
 import math
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional
 
 logger = logging.getLogger(__name__)
 
@@ -326,27 +325,25 @@ def _load_step(step_path: str):
 async def check_curvature_via_vlm(
     rendered_image_path: str,
     part_description: str,
-    api_key: Optional[str] = None,
 ) -> GaussianCurvatureResult:
     """Identify surface curvature problems via VLM zebra-striping analysis.
 
     A zebra-stripe rendering pattern is a standard industrial method for
     visually detecting curvature discontinuities and saddle regions. This
-    stub uses Gemini Vision to analyze a rendered screenshot for surface
+    stub uses the signed-in ChatGPT model to analyze a rendered screenshot for surface
     quality indicators.
 
     Args:
         rendered_image_path: Path to a rendered screenshot of the part (PNG/JPG).
             Ideally rendered with a zebra-stripe environment map.
         part_description: Original part description for context.
-        api_key: Gemini API key.
 
     Returns:
         GaussianCurvatureResult with VLM-based assessment.
 
     Status: STUB — requires:
         1. Rendering pipeline to produce zebra-stripe screenshots (T1-07 GLB viewer)
-        2. Gemini Vision API call with the rendered image
+        2. Model call with the rendered image
         3. Structured output schema for surface quality scoring
     """
     logger.info("VLM curvature analysis starting for %s", rendered_image_path)
@@ -388,7 +385,7 @@ async def check_curvature_via_vlm(
             except OSError:
                 pass
 
-    # --- Step 2: Call Gemini Vision ---
+    # --- Step 2: Ask the model ---
     vision_system_prompt = (
         "You are a mechanical surface quality inspector. This image shows a 3D rendered "
         "part with a simulated zebra-stripe environment map for curvature analysis.\n\n"
@@ -406,15 +403,9 @@ async def check_curvature_via_vlm(
     )
 
     try:
-        import google.generativeai as genai  # noqa: PLC0415
-        from config import GEMINI_MODEL_HEAVY  # noqa: PLC0415
+        from generation_provider import generation_model  # noqa: PLC0415
 
-        model_name = api_key or GEMINI_MODEL_HEAVY  # api_key param repurposed as model override
-        # Normalise: if api_key looks like an API key (not a model id), use default model
-        if api_key and not api_key.startswith("gemini"):
-            model_name = GEMINI_MODEL_HEAVY
-
-        model = genai.GenerativeModel(model_name=model_name)
+        model = generation_model(None, system_instruction="You inspect renders of manufactured surfaces. Return JSON.")
         image_part = {"mime_type": "image/png", "data": png_bytes}
 
         import asyncio as _asyncio  # noqa: PLC0415
@@ -429,21 +420,13 @@ async def check_curvature_via_vlm(
             import concurrent.futures as _cf  # noqa: PLC0415
 
             async def _call_vision():
-                return await model.generate_content_async(
-                    [vision_system_prompt, image_part],
-                    generation_config={"response_mime_type": "application/json"},
-                )
+                return await model.generate_content_async([vision_system_prompt, image_part])
 
             with _cf.ThreadPoolExecutor(max_workers=1) as pool:
                 future = pool.submit(_asyncio.run, _call_vision())
                 response = future.result(timeout=60)
         else:
-            response = _asyncio.run(
-                model.generate_content_async(
-                    [vision_system_prompt, image_part],
-                    generation_config={"response_mime_type": "application/json"},
-                )
-            )
+            response = _asyncio.run(model.generate_content_async([vision_system_prompt, image_part]))
 
         data = _json.loads(response.text)
         severity = int(data.get("severity", 0))

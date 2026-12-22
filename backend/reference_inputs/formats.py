@@ -20,7 +20,7 @@ FORMATS = {
 # Formats that carry no unit of length at all: the user has to say it.
 UNITLESS = frozenset({'stl', 'obj'})
 MAX_ZIP_ENTRIES = 2000
-MAX_PAGE_BYTES = 7 * 1024**2  # all pages of one file; two files stay under Gemini's 20 MB inline limit
+MAX_PAGE_BYTES = 7 * 1024**2  # all pages of one file; two files stay under the 20 MB of pictures one request may carry
 MM_PER_UNIT = {'mm': 1.0, 'cm': 10.0, 'm': 1000.0, 'in': 25.4, 'ft': 304.8}
 
 

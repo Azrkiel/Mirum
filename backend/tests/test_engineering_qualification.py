@@ -1,8 +1,8 @@
-"""Qualification tools enforce fixed corpus, literal credentials and budgets."""
+"""Qualification tools enforce fixed corpus, the runner's own sign-in and budgets."""
 import json
 import hashlib
 import pytest
-from scripts.checked_engineering_live_eval import load_credential,CORPUS_SHA256
+from scripts.checked_engineering_live_eval import CORPUS_SHA256
 
 import asyncio
 from pathlib import Path
@@ -31,17 +31,22 @@ def result_file(tmp_path):
     return json.loads((tmp_path/'output'/'live.json').read_text())
 
 
-def test_only_literal_existing_gemini_key_is_loaded(tmp_path,monkeypatch):
-    monkeypatch.delenv('GEMINI_API_KEY_HEAVY',raising=False)
-    monkeypatch.delenv('OTHER_SECRET',raising=False)
-    path=tmp_path/'provider.env'
-    path.write_text('OTHER_SECRET=private\nGEMINI_API_KEY="fixture-key.stage" # comment\nGEMINI_API_KEYS=ignored-pool\n')
-    assert load_credential(path)=='GEMINI_API_KEY'
-    import os
-    assert os.environ['GEMINI_API_KEY_HEAVY']=='fixture-key.stage'
-    assert 'OTHER_SECRET' not in os.environ and 'GEMINI_API_KEYS' not in os.environ
-    path.write_text('GEMINI_API_KEY=$(do_not_execute)')
-    with pytest.raises(ValueError): load_credential(path)
+@pytest.mark.parametrize('tool', ['qualification', 'diagnostic'])
+def test_without_a_sign_in_the_tools_make_no_call(tmp_path, monkeypatch, tool):
+    from engineering import proposer
+    from scripts import checked_engineering_live_diagnostic as diagnostic
+    def forbidden(*args, **kwargs): raise AssertionError('no model call without a sign-in')
+    monkeypatch.setattr(proposer, 'generation_model', forbidden)
+    for name in ('MIRUM_CHATGPT_SESSION', 'MIRUM_CHATGPT_MODEL'): monkeypatch.delenv(name, raising=False)
+    if tool == 'qualification':
+        code = asyncio.run(evaluation.main(tmp_path/'output', tmp_path/'state', 'a'*40, run_id='offline-test',
+            authorization='offline-fixtures-only', previous_run='none', image_id='sha256:'+'b'*64))
+        report = result_file(tmp_path)
+    else:
+        code = asyncio.run(diagnostic.main(tmp_path/'output', tmp_path/'state', case_id='C01', authorization='offline'))
+        report = json.loads((tmp_path/'output'/'diagnostic.json').read_text())
+    assert code == 2 and report['blocker'] == 'No ChatGPT sign-in given; no live calls made'
+    assert not (tmp_path/'state').exists()
 
 
 def test_live_corpus_identity_and_category_counts_are_fixed():
@@ -503,7 +508,7 @@ def standin(name, code):
 def observed_failure(monkeypatch, error):
     async def stub(self, *args, **kwargs):
         raise error
-    monkeypatch.setattr(evaluation.GeminiProposalProvider, 'generate', stub)
+    monkeypatch.setattr(evaluation.ChatGPTProposalProvider, 'generate', stub)
     provider = evaluation.ObservedProvider()
     with pytest.raises(type(error)):
         asyncio.run(provider.generate('prompt', {}, None))
@@ -516,14 +521,6 @@ def test_observed_provider_records_exception_name_and_code_string(monkeypatch, n
     record = observed_failure(monkeypatch, standin(name, code))
     assert record['exception'] == name and record['code'] == str(code)
     assert record['provider_error_masked'] is False
-
-
-@pytest.mark.parametrize('name,code', [('ClientError', 429), ('ServerError', 503), ('ServerError', 504)])
-def test_observed_provider_records_real_genai_errors(monkeypatch, name, code):
-    errors = pytest.importorskip('google.genai.errors')
-    error = getattr(errors, name)(code, {'error': {'code': code, 'message': 'quota', 'status': 'RESOURCE_EXHAUSTED'}})
-    record = observed_failure(monkeypatch, error)
-    assert record['exception'] == name and record['code'] == str(code)
 
 
 def test_observed_provider_flags_the_masked_key_echo_error(monkeypatch):
@@ -548,17 +545,12 @@ def end_to_end_provider(monkeypatch, bad, error):
         output = self.outputs.pop(0)
         if index == bad: raise error
         return ProviderReply(text=output, prompt_tokens=10, output_tokens=20)
-    monkeypatch.setattr(evaluation.GeminiProposalProvider, 'generate', stub)
+    monkeypatch.setattr(evaluation.ChatGPTProposalProvider, 'generate', stub)
     return Real()
 
 
-@pytest.mark.parametrize('real', [False, True])
-def test_real_exception_429_flows_through_observed_provider_and_run_continues(tmp_path, monkeypatch, real):
-    if real:
-        errors = pytest.importorskip('google.genai.errors')
-        error = errors.ClientError(429, {'error': {'code': 429, 'message': 'quota', 'status': 'RESOURCE_EXHAUSTED'}})
-    else:
-        error = standin('ClientError', 429)
+def test_exception_429_flows_through_observed_provider_and_run_continues(tmp_path, monkeypatch):
+    error = standin('ClientError', 429)
     bad = indexes('ambiguous')[2]
     provider = end_to_end_provider(monkeypatch, bad, error)
     assert run_evaluation(tmp_path, monkeypatch, provider) == 0
@@ -569,30 +561,17 @@ def test_real_exception_429_flows_through_observed_provider_and_run_continues(tm
     assert len(report['cases']) == 30 and len(provider.calls) == 30 and 'blocker' not in report
 
 
-def test_real_exception_504_flows_through_observed_provider_and_run_continues(tmp_path, monkeypatch):
-    errors = pytest.importorskip('google.genai.errors')
-    error = errors.ServerError(504, {'error': {'code': 504, 'message': 'deadline', 'status': 'DEADLINE_EXCEEDED'}})
+@pytest.mark.parametrize('code,rejected', [('usage_limit', False), ('session_expired', True)])
+def test_a_plan_or_sign_in_failure_stops_the_run(tmp_path, monkeypatch, code, rejected):
+    from generation_provider import ChatGPTGenerationError
     bad = indexes('ambiguous')[2]
-    provider = end_to_end_provider(monkeypatch, bad, error)
-    assert run_evaluation(tmp_path, monkeypatch, provider) == 0
-    report = result_file(tmp_path)
-    case = report['cases'][bad]
-    assert case['provider_unavailable'] is True and case['unavailable_reason'] == 'http_504'
-    assert case['provider_failures'][0]['exception'] == 'ServerError' and case['provider_failures'][0]['code'] == '504'
-    assert len(report['cases']) == 30 and len(provider.calls) == 30 and 'blocker' not in report
-
-
-def test_real_504_with_credential_rejection_message_stops_the_run(tmp_path, monkeypatch):
-    errors = pytest.importorskip('google.genai.errors')
-    error = errors.ServerError(504, {'error': {'code': 504, 'message': 'API key not valid. Please pass a valid API key.',
-                                               'status': 'INVALID_ARGUMENT'}})
-    bad = indexes('ambiguous')[2]
-    provider = end_to_end_provider(monkeypatch, bad, error)
+    provider = end_to_end_provider(monkeypatch, bad, ChatGPTGenerationError(code))
     assert run_evaluation(tmp_path, monkeypatch, provider) == 2
     report = result_file(tmp_path)
     case = report['cases'][-1]
     assert case['provider_unavailable'] is False and case['stop_reason']
-    assert case['provider_failures'][0]['credential_rejected'] is True
+    assert case['provider_failures'][0]['code'] == code
+    assert case['provider_failures'][0]['credential_rejected'] is rejected
     assert len(report['cases']) == bad + 1 and len(provider.calls) == bad + 1
 
 

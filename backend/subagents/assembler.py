@@ -16,8 +16,7 @@ SubagentMessage is emitted — a failed check sets ``payload["interp_ok"]``
 to False with a description, but does NOT cause an error message.  The
 Orchestrator / Critic decides whether to retry.
 
-No LLM call in the assembler — the ``model`` property returns "" (no-LLM
-entry in ModelRegistry).
+No LLM call in the assembler — the ``model`` property returns "".
 """
 
 from __future__ import annotations

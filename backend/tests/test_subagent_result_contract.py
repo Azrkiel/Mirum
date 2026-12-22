@@ -9,7 +9,7 @@ These tests run the REAL ``run_critic_loop()`` and stub only its seams:
   model  ``classify_part``, ``run_machinist``, ``run_rea``, ``run_planner``
   CAD    ``execute_cad_script`` (sandbox), ``_save_part_step`` (STEP export),
          ``verification.geometry.certify_geometry`` (OCC)
-  I/O    ``log_attempt``, ``add_to_index``, ``_score_and_log``,
+  I/O    ``log_attempt``, ``add_to_index``,
          ``write_subagent_span`` (telemetry, retrieval index, LVM scoring)
 
 Offline and deterministic: no network, no subprocess, no telemetry or index
@@ -95,7 +95,7 @@ class _CriticLoopTestCase(unittest.IsolatedAsyncioTestCase):
     """Runs the real run_critic_loop() with its model, CAD and I/O seams stubbed."""
 
     def setUp(self) -> None:
-        # Model seams (Gemini). Each Machinist attempt returns PART_CODE unless a test overrides it.
+        # Model seams. Each Machinist attempt returns PART_CODE unless a test overrides it.
         self._patch(agents, "classify_part", new=mock.AsyncMock(return_value={"domain": "A"}))
         self.run_machinist = self._patch(
             agents, "run_machinist", new=mock.AsyncMock(return_value=PART_CODE)
@@ -110,10 +110,9 @@ class _CriticLoopTestCase(unittest.IsolatedAsyncioTestCase):
         )
         self._stub_geometry_module()
 
-        # I/O seams. Telemetry, the retrieval index and LVM scoring are never written.
+        # I/O seams. Telemetry and the retrieval index are never written.
         self.log_attempt = self._patch(agents, "log_attempt")
         self._patch(agents, "add_to_index")
-        self._patch(agents, "_score_and_log", new=mock.AsyncMock())
         self.write_span = self._patch(telemetry_mixin, "write_subagent_span")
 
     def _patch(self, owner, name: str, **kwargs):

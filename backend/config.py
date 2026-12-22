@@ -1,41 +1,12 @@
 """
 Mirum / T2CIII — Centralised runtime configuration.
 
-All Gemini model strings, rate-limit constants, and tunable pipeline
-knobs live here.  Import from this module instead of defining MODULE-level
-MODEL constants in individual files.
+Rate-limit constants and tunable pipeline knobs live here. Import from this
+module instead of defining module-level constants in individual files.
 
-Model strings were last validated 2026-05-13.  If a string starts returning
-404 / PERMISSION_DENIED, check:
-  1. The Gemini API model catalogue for your project tier.
-  2. output/baseline-followup-todo.md for the documented 404-fix history.
+There is no model name and no model key here: every model call uses the model a
+person selected from their own ChatGPT account (see generation_provider.py).
 """
-
-# ---------------------------------------------------------------------------
-# Gemini model identifiers
-# ---------------------------------------------------------------------------
-
-# Pro tier — Planner, REA (deepest reasoning; slower, higher cost)
-GEMINI_MODEL_PRO: str = "gemini-3.1-pro-preview"
-
-# Heavy tier — Machinist, Critic, Refiner, eval (fast, capable flash)
-GEMINI_MODEL_HEAVY: str = "gemini-3.5-flash"
-
-# Lite tier — domain classifier, PMI LLM extraction (fast, cheap calls).
-# Was gemini-3.1-flash-lite-preview, retired by Google (404) on/before 2026-05-26;
-# migrated to gemini-3.5-flash (same as Heavy) — the cheapest reachable model.
-GEMINI_MODEL_LITE: str = "gemini-3.5-flash"
-
-# Checked beam preparation has its own qualification/configuration boundary.
-# 2026-11-17: owner switched from gemini-3.6-flash (HTTP 503 "high demand" off the laptop,
-# 45 s stalls on it) to gemini-4-hydrogen. Explicit, documented change; needs live requalification.
-GEMINI_MODEL_ENGINEERING_PREPARATION: str = "gemini-4-hydrogen"
-# Separate from legacy clarifier limits; live requalification is required.
-GEMINI_ENGINEERING_MAX_OUTPUT_TOKENS: int = 4096
-# google-genai ThinkingLevel for checked preparation. Qualification calls stalled to the 45 s
-# deadline on the old SDK, which cannot cap thinking. "low" is the lowest level every Gemini 3+
-# family accepts; "minimal" is not accepted by every model, so it is not used until requalified.
-GEMINI_ENGINEERING_THINKING_LEVEL: str = "low"
 
 # ---------------------------------------------------------------------------
 # Pipeline tuning knobs
@@ -77,20 +48,18 @@ def _env_flag(name: str, default: bool = False) -> bool:
 
 
 # Checked-beam AI draft preparation (POST /engineering/v1/drafts with mode "ai").
-# OFF by default: not live-qualified. When off, no provider is constructed and
-# no API key is read for this feature. Typed/form mode is unaffected.
+# OFF by default: not live-qualified with ChatGPT models. When off, no provider
+# is constructed. Typed/form mode is unaffected.
 ENGINEERING_AI_DRAFTS: bool = _env_flag("MIRUM_ENGINEERING_AI_DRAFTS", False)
 
 # --- Checked-beam abuse limits (public, anonymous API). Every value is a
 # deliberate quota; none changes an engineering tolerance or acceptance rule.
-# AI provider spend: calls (including repair calls) per rolling 24 h, process-wide.
+# Model calls (including repair calls) per rolling 24 h, process-wide. They use each
+# person's own ChatGPT plan; this still bounds what one server will send.
 # 0 means no provider calls at all.
 ENGINEERING_AI_DAILY_CALLS: int = max(0, _env_int("MIRUM_ENGINEERING_AI_DAILY_CALLS", 200))
 # Provider calls allowed in flight at once (process-wide).
 ENGINEERING_AI_CONCURRENCY: int = max(1, _env_int("MIRUM_ENGINEERING_AI_CONCURRENCY", 2))
-# Local diagnostic only: build gRPC roots from the OS trust store instead of
-# gRPC's bundled roots (needed behind TLS-intercepting antivirus). Default off.
-ENGINEERING_TLS_OS_TRUST: bool = _env_flag("MIRUM_ENGINEERING_TLS_OS_TRUST", False)
 # Native-slot fairness: jobs one client may submit per rolling hour, and how long
 # a refused submit is remembered when deciding whether to re-admit another client.
 ENGINEERING_JOBS_PER_CLIENT_HOUR: int = max(1, _env_int("MIRUM_ENGINEERING_JOBS_PER_CLIENT_HOUR", 6))

@@ -192,15 +192,6 @@ def test_evidence_contains_ids_states_and_counts_only(tmp_path):
         assert key in evidence
 
 
-def test_credential_refuses_a_set_pro_key(tmp_path, monkeypatch):
-    monkeypatch.delenv('GEMINI_API_KEY_HEAVY', raising=False)
-    monkeypatch.setenv('GEMINI_API_KEY_PRO', 'set')
-    cred = tmp_path / 'provider.env'
-    cred.write_text('GEMINI_API_KEY_HEAVY=abc123\n', encoding='utf-8')
-    with pytest.raises(ValueError):
-        e05.load_credential(cred)
-
-
 def test_budget_is_per_capability_and_cannot_be_refunded():
     budget = e05.CountingBudget(2)
     assert budget.reserve()
@@ -212,27 +203,26 @@ def test_budget_is_per_capability_and_cannot_be_refunded():
     assert budget.used() == 2
 
 
-def test_harness_has_no_legacy_client_and_main_never_imports_google_generativeai(tmp_path, monkeypatch):
-    """The glider uses the engineering provider (D5); the harness must not configure the legacy
-    google.generativeai global client any more."""
-    import sys
-    assert not hasattr(e05, 'configure_legacy_client')
-    imported = []
-    real_import = __import__
+@pytest.mark.parametrize('session,seen', [('s' * 43, ('fixture-model', 's' * 43)), ('', None)])
+def test_main_runs_as_the_person_who_started_it(tmp_path, monkeypatch, session, seen):
+    from generation_provider import ChatGPTGenerationError, require_selection
+    found = []
 
-    def spy(name, *args, **kwargs):
-        if name.startswith('google.generativeai'):
-            imported.append(name)
-        return real_import(name, *args, **kwargs)
+    def run(*args, **kwargs):
+        try:
+            selection = require_selection()
+            found.append((selection.model, selection.session))
+        except ChatGPTGenerationError:
+            found.append(None)
+        return dict(qualification='passed')
 
-    monkeypatch.setattr('builtins.__import__', spy)
-    monkeypatch.delitem(sys.modules, 'google.generativeai', raising=False)
     monkeypatch.setenv('MIRUM_ENGINEERING_AI_DRAFTS', '0')  # main() sets it; restored on teardown
-    monkeypatch.setattr(e05, 'load_credential', lambda path: 'GEMINI_API_KEY_HEAVY')
-    monkeypatch.setattr(e05, 'run', lambda *a, **k: dict(qualification='passed'))
-    code = e05.main([str(tmp_path / 'out'), 'glider_cem', 'a' * 40, str(tmp_path / 'cred'),
+    monkeypatch.setenv('MIRUM_CHATGPT_SESSION', session)
+    monkeypatch.setenv('MIRUM_CHATGPT_MODEL', 'fixture-model')
+    monkeypatch.setattr(e05, 'run', run)
+    code = e05.main([str(tmp_path / 'out'), 'glider_cem', 'a' * 40,
                      '--run-id', 'r1', '--authorization', 'owner-test', '--image-id', 'img', '--round', '2'])
-    assert code == 0 and imported == []
+    assert code == 0 and found == [seen]
 
 
 def test_evidence_is_on_disk_for_finished_capabilities_when_a_later_one_crashes(tmp_path):

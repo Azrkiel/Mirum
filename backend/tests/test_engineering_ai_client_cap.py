@@ -16,6 +16,7 @@ import pytest
 from engineering import proposal_contract as pc
 from engineering.store import (AI_CLIENT_CAP_ENV, AI_CLIENT_CAP_REASON, ClientAiRequestCap, SQLiteStore,
                                parse_ai_client_cap)
+from backend.tests.signed_in import SIGNED_IN
 
 try:  # registers the repo's offline_models fixture where fastapi exists (CI); a no-op on the host
     from backend.tests.test_native_api_hardening_ports import offline_models  # noqa: F401
@@ -141,11 +142,6 @@ def test_real_store_has_the_table_and_the_cap_survives_restart(tmp_path):
 
 # --- CI only: HTTP --------------------------------------------------------------------------
 
-@pytest.fixture(autouse=True)
-def _engineering_key_only(monkeypatch):
-    monkeypatch.delenv('GEMINI_API_KEY_PRO', raising=False)
-
-
 def _client(request, monkeypatch, tmp_path, flag):
     pytest.importorskip('fastapi.testclient')
     from fastapi.testclient import TestClient
@@ -161,7 +157,7 @@ def _client(request, monkeypatch, tmp_path, flag):
 @pytest.fixture
 def ai_client(request, tmp_path, monkeypatch):
     TestClient, main = _client(request, monkeypatch, tmp_path, True)
-    with TestClient(main.app) as c:
+    with TestClient(main.app, headers=SIGNED_IN) as c:
         main.app.state.limiter.reset()
         yield c
 

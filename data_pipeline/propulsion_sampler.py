@@ -3,7 +3,7 @@
 Samples valid aerospace ``PropulsionSpec`` instances across the Domain F shape
 profiles (nozzle, nozzle+chamber, combustion chamber, nacelle/inlet cowl,
 afterburner duct), uniformly within the envelope that ``propulsion.validation.
-validate_all`` accepts. Pure Python, no Gemini.
+validate_all`` accepts. Pure Python, no model call.
 
 After the rocket → aerospace re-scope, Domain F geometry is produced by the
 revolve-first helpers ``make_nozzle_profile`` / ``make_combustion_chamber`` /

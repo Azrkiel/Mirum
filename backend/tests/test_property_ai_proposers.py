@@ -210,3 +210,19 @@ def test_dragster_rules_proposer_is_total_deterministic_and_valid(prompt):
             assert any(issue.reason == DIGIT_REASON for issue in issues)
 
 
+# --------------------------------------------------------------------------- the schema sent to the model
+
+@PROPERTY
+@given(st.recursive(
+    st.fixed_dictionaries({'type_': st.sampled_from(['STRING', 'NUMBER'])}, optional={'nullable': st.just(True)}),
+    lambda child: st.fixed_dictionaries({'type_': st.just('OBJECT'), 'properties': st.dictionaries(
+        st.sampled_from(['type_', 'nullable', 'properties', 'enum', 'mode']), child, max_size=4)}), max_leaves=8))
+def test_schema_translation_keeps_every_field_whatever_its_name(node):
+    from engineering.proposer import plain_schema
+    def same(old, new):
+        kind = old['type_'].lower()
+        assert new['type'] == ([kind, 'null'] if old.get('nullable') else kind)
+        assert set(new) == set(old) - {'type_', 'nullable'} | {'type'}
+        assert set(new.get('properties', {})) == set(old.get('properties', {}))
+        for name, child in old.get('properties', {}).items(): same(child, new['properties'][name])
+    same(node, plain_schema(node))

@@ -29,14 +29,12 @@ async def extract(prompt):
     questions = clarifications(prompt)
     if questions:
         return dict(status='needs_clarification', questions=questions)
-    import google.generativeai as genai
-    from config import GEMINI_MODEL_PRO
-    # A deliberately flat SDK schema: no anyOf/exclusiveMinimum/$ref conversion.
+    from generation_provider import generation_model
     schema = dict(type='object', properties={
         'requirements_json': dict(type='string'),
         'questions': dict(type='array', items=dict(type='string'))},
         required=['requirements_json', 'questions'])
-    model = genai.GenerativeModel(GEMINI_MODEL_PRO, system_instruction=(
+    model = generation_model(None, system_instruction=(
         'Translate the user request into the attached typed engineering requirements schema. '
         'Never calculate physics, performance, sizing or geometry. Never output executable code. '
         'Return requirements_json as a JSON string and questions as an array. '
@@ -45,9 +43,8 @@ async def extract(prompt):
         'in minimum_performance. All environmental effects other than still air require explicit user choice. '
         'Use only documented defaults and make the result reviewable. Schema: ' +
         json.dumps(GliderMissionRequirements.model_json_schema())))
-    response = await asyncio.wait_for(model.generate_content_async(prompt, generation_config={
-        'temperature': 0, 'max_output_tokens': 4096, 'response_mime_type': 'application/json',
-        'response_schema': schema}), timeout=30)
+    response = await asyncio.wait_for(
+        model.generate_content_async(prompt, generation_config={'response_schema': schema}), timeout=35)
     if len(response.text) > 32768:
         raise ValueError('Extraction exceeded response budget')
     value = json.loads(response.text)

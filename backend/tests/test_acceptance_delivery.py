@@ -3,12 +3,10 @@ import asyncio
 import hashlib
 import importlib
 import importlib.util
-import os
 import struct
 
 import pytest
 
-os.environ.setdefault('GEMINI_API_KEY_HEAVY', 'offline-fixture-never-sent')
 
 
 def service():
