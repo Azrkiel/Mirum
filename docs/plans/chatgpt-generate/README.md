@@ -1,5 +1,7 @@
 # Sign in with ChatGPT for Mirum generation
 
+**Since 2026-12-22 ChatGPT is the only provider.** Gemini was removed, so where this plan offers it as a choice, there is none. The rest is kept as the design record.
+
 Make ChatGPT the default provider for free-form generation in local Mirum. An engineer connects their own ChatGPT account, selects a model available through their plan, describes a part and downloads the resulting STEP and GLB. Gemini remains available by explicit choice. The model proposes geometry and repairs. Mirum executes the CadQuery, measures the delivered geometry and reports the scope of the checks. The first target is a single-user Docker installation with an eligible ChatGPT account. Paid or remotely hosted distribution has a separate OpenAI partner path. [OpenAI integration scope](https://developers.openai.com/siwc/token-sharing-open-source)
 
 The first implementation assignment is [Stage 1, sign in and describe one part](stage-1.md). The remaining stages below describe the product integration and its acceptance criteria.

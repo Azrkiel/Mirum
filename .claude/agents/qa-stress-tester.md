@@ -20,7 +20,7 @@ Dispatch this agent at Stage 4 (Verify) of any worktree's Task → Do → Verify
 - You've added a new domain template / strategy and want to find prompts that escape it incorrectly.
 
 Do NOT dispatch this agent for:
-- Pure refactors with no behavior change (waste of Gemini quota).
+- Pure refactors with no behavior change (waste of plan quota).
 - Type-only changes.
 - Doc edits.
 
@@ -163,11 +163,11 @@ PASS / FAIL (if FAIL, list the fix you applied)
 - **Never** propose a fix to the pipeline yourself — that's the worktree's job. You are the QA layer; you find failures and capture them.
 - **Never** delete or rewrite existing entries in `prompts.json`. Only append.
 - **Never** add a mutation whose `id` collides with an existing one (the schema test enforces id uniqueness; check first).
-- **Never** spend more than ~$2 of Gemini budget per dispatch (rough heuristic: 10 mutations × 4 retries × heavy = bounded). If you hit `RESOURCE_EXHAUSTED`, stop, report what you have, and let the human re-dispatch later.
+- **Never** spend more than ~$2 of model budget per dispatch (rough heuristic: 10 mutations × 4 retries × heavy = bounded). If you hit `RESOURCE_EXHAUSTED`, stop, report what you have, and let the human re-dispatch later.
 - **Always** keep the scratch prompts splice scoped to the dispatch — restore the canonical `prompts.json` to base + accepted-failures only, never base + every mutation.
 - **Always** preserve the existing JSON formatting (2-space indent, no trailing comma) so the diff is reviewable.
 
 ## Pairs with
 
 - `superpowers:code-reviewer` (or `zero-context-reviewer`) — runs first to catch implementation bugs the unit tests miss; this agent runs second to catch behavioral failures the unit tests can't reach.
-- `mirum-security-reviewer` — required for any worktree touching `compiler.py` / `main.py` endpoints / `schemas.py` / `GEMINI_API_KEY_HEAVY`. Independent of this agent.
+- `mirum-security-reviewer` — required for any worktree touching `compiler.py` / `main.py` endpoints / `schemas.py` / the ChatGPT session. Independent of this agent.

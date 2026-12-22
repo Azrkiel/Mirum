@@ -157,7 +157,7 @@ runs:
           --memory 4g --memory-swap 4g --pids-limit 512 \
           --tmpfs /tmp:rw,size=256m,mode=1777 --tmpfs /tmp/mirum:rw,size=256m,uid=10001,gid=10001,mode=0700 \
           -v "$vol:/tmp/mirum/engineering" \
-          -e MIRUM_ACCESS_TOKEN -e GEMINI_API_KEY_HEAVY=offline-fixture-never-sent \
+          -e MIRUM_ACCESS_TOKEN \
           mirum-backend:release)
         cleanup() { docker logs "$cid" > "$RUNNER_TEMP/regen-smoke-container.log" 2>&1 || true; docker rm -f "$cid" >/dev/null 2>&1 || true; docker volume rm -f "$vol" >/dev/null 2>&1 || true; }
         trap cleanup EXIT

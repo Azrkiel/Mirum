@@ -1,7 +1,7 @@
 name: B13 step 12 provider-free rehearsal
 
 # Proves, with no secret, no provider and the AI flag OFF, every post-proposal selector of the step-12 driver
-# before the one paid dispatch: the typed reference draft of the same corpus case goes through the SAME review
+# (the paid Gemini dispatch it prepared left on 2026-12-22): the typed reference draft of the same corpus case goes through the SAME review
 # UI (review values vs expected, acknowledge, finalize, run, poll, download, sha256 vs API), the proposal
 # ledger is read at every checkpoint (must stay at 0 calls) and the backend access log is checked. Uploads
 # JSON and PNG only.
@@ -10,9 +10,7 @@ on:
     paths:
       - "scripts/b13_step12_ui.py"
       - ".github/ci-requirements/b13-step12-playwright.lock"
-      - "e2e/compose/b13-step12.override.yml"
       - "e2e/compose/b13-step12-rehearsal.override.yml"
-      - ".github/workflows/b13-step12.yml"
       - ".github/workflows/b13-step12-rehearsal.yml"
       - "frontend/engineering_ui.py"
   workflow_dispatch:

@@ -79,7 +79,7 @@ Files never raise the assurance of a result.
 - Pictures are rebuilt from pixels, so metadata and the original bytes go no further. The upload itself is not kept. What
   was read stays in memory for up to one hour.
 - In release mode the API hides its own environment from other processes of its user, so a parser bug in a worker cannot read
-  the provider keys through its parent. XFOIL and AVL get no keys either. Files that the API's
+  the access token through its parent. XFOIL and AVL get no secrets either. Files that the API's
   user can read are still in reach of such a bug, and so is the init process that `compose.release.yml` puts in front of the API.
 - A clarifying question can hold words from a file. Answers are therefore sent apart (`answers` in the request), and the
   requirements model sees only the answer, unless the question is one of the fixed size questions worded in `context.py`.
@@ -101,7 +101,7 @@ two reading slots for 45 seconds, so visitors on two networks together can still
 
 The tests use fixture models and real CAD. They show that the plumbing, measurements and rules work. Only live runs can show:
 
-- how accurately Gemini or a ChatGPT model reads real drawings and photos,
+- how accurately a ChatGPT model reads real drawings and photos,
 - how often the generated part matches a drawing or a 3D file,
 - that the ChatGPT subscription service accepts inline pictures on this path (the request follows the public Responses format).
 
