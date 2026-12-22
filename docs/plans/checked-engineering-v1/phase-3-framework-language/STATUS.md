@@ -65,7 +65,7 @@ Plan: [2026-12-21-mel-0.4-components.md](../../2026-12-21-mel-0.4-components.md)
 
 | Phase | State | Evidence |
 |---|---|---|
-| M3 components (typed pure templates, `use`, call depth 8, scoped names, MEL-C027, R007, R008) | open PR: every gate item passes locally: 126/126 programs equal their longhand IR, 102/102 seeded faults at their code and span, same work units in a fresh process, names stable in 89/89 edits, rechecker agrees on 228/228, all R1 and R2 programs migrate | [M3.md](evidence/mel-0.4/M3.md), [M3.json](evidence/mel-0.4/M3.json) |
-| R3 contracts (`requires`, `ensures`, MEL-C025, interface hash) | next, on 0.4 | |
+| M3 components (typed pure templates, `use`, call depth 8, scoped names, MEL-C027, R007, R008) | merged (PR #209, `d927892`); every gate item passes in CI (job `mel-m3`, same digest as locally; R5's gate passes in the gate image): 126/126 programs equal their longhand IR, 102/102 seeded faults at their code and span, same work units in a fresh process, names stable in 89/89 edits, rechecker agrees on 228/228, all R1 and R2 programs migrate | [M3.md](evidence/mel-0.4/M3.md), [M3.json](evidence/mel-0.4/M3.json) |
+| R3 contracts (`where`, `requires`, `ensures value` and `ensures measured`, MEL-C025, interface hash, contract review) | open PR: every pure gate item passes locally: 36/36 seeded violations refused at the call or clause with the evaluated arguments, 20/20 measured programs carry instance-scoped predicates, 13/13 interface edits told apart, rechecker agrees on 127/127, M3 unchanged | [R3.md](evidence/mel-0.4/R3.md), [R3.json](evidence/mel-0.4/R3.json), plan [2026-12-21-mel-r3-contracts.md](../../2026-12-21-mel-r3-contracts.md) |
 | U1 query compiler (incremental, content-addressed store) | after R3 | |
 | U2 part imports (`use part`, `mirum.lock`) | after U1; the imports section of LANGUAGE-0.4.md goes to Kevin for approval before its code merges | |

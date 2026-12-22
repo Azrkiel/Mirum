@@ -74,16 +74,40 @@ def _item(item) -> dict:
     raise TypeError(f'not a MEL 0.2 item: {type(item).__name__}')  # pragma: no cover - parser invariant
 
 
+def _compares(parts) -> list:
+    return [{'op': c.op, 'left': _value(c.left), 'right': _value(c.right), 'span': _span(c.span),
+             'op_span': _span(c.op_span)} for c in parts]
+
+
+def _clause(c) -> dict:
+    if c.kind == 'ensures_measured':
+        return {'kind': c.kind, 'measure': c.measure, 'subjects': [_value(r) for r in c.subjects], 'op': c.op,
+                'limit': _value(c.limit), 'span': _span(c.span), 'measure_span': _span(c.measure_span),
+                'op_span': _span(c.op_span)}
+    return {'kind': c.kind, 'parts': _compares(c.parts), 'span': _span(c.span)}
+
+
+def _component(c) -> dict:
+    params = []
+    for p in c.params:
+        row = {'name': p.name, 'type': p.type, 'span': _span(p.span), 'name_span': _span(p.name_span),
+               'type_span': _span(p.type_span)}
+        if p.where:  # MEL 0.4 (R3)
+            row['where'] = _compares(p.where)
+        params.append(row)
+    out = {'name': c.name, 'params': params, 'items': [_item(i) for i in c.items], 'span': _span(c.span),
+           'name_span': _span(c.name_span)}
+    if c.clauses:  # MEL 0.4 (R3)
+        out['clauses'] = [_clause(k) for k in c.clauses]
+    return out
+
+
 def program_source_map(program: ProgramV2, source: bytes, *, source_id: str | None = None) -> dict:
     out = {'schema_version': SOURCE_MAP_VERSION, 'version': program.version, 'design': program.design,
            'source_sha256': hashlib.sha256(source).hexdigest(), 'items': [_item(i) for i in program.items],
            'design_span': _span(program.design_span), 'block_span': _span(program.block_span)}
     if program.components:  # MEL 0.4
-        out['components'] = [{'name': c.name, 'params': [{'name': p.name, 'type': p.type, 'span': _span(p.span),
-                                                           'name_span': _span(p.name_span),
-                                                           'type_span': _span(p.type_span)} for p in c.params],
-                              'items': [_item(i) for i in c.items], 'span': _span(c.span),
-                              'name_span': _span(c.name_span)} for c in program.components]
+        out['components'] = [_component(c) for c in program.components]
     if source_id is not None:
         out['source_id'] = source_id
     return out

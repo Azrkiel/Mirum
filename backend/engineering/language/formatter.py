@@ -125,12 +125,37 @@ def _items_v2(lines: list[str], items, ind: str) -> None:
             raise TypeError('unknown MEL 0.2 item')
 
 
+def _compares(parts) -> str:
+    return ' and '.join(f'{_value_v2(c.left, "")} {c.op} {_value_v2(c.right, "")}' for c in parts)
+
+
+def clause_text(c) -> str:
+    """The canonical text of one R3 contract clause (also what the interface hash covers)."""
+    if c.kind == 'requires':
+        return f'requires {_compares(c.parts)};'
+    if c.kind == 'ensures_value':
+        return f'ensures value {_compares(c.parts)};'
+    subjects = ', '.join(r.text for r in c.subjects)
+    return f'ensures measured {c.measure}({subjects}) {c.op} {_value_v2(c.limit, "")};'
+
+
+def where_text(param) -> str:
+    return _compares(param.where)
+
+
 def format_program_v0_2(program) -> str:
     lines: list[str] = []
     _statement(lines, program.header_notes, '', f'language mirum {json.dumps(program.version, ensure_ascii=True)};')
     for comp in program.components:  # MEL 0.4: components before the design
-        params = ', '.join(f'{p.name}: {p.type}' for p in comp.params)
-        _statement(lines, comp.notes, '', f'component {comp.name}({params}) {{')
+        params = ', '.join(f'{p.name}: {p.type}' + (f' where {_compares(p.where)}' if p.where else '')
+                           for p in comp.params)
+        if comp.clauses:  # R3: contract clauses between the parameters and the body
+            _statement(lines, comp.notes, '', f'component {comp.name}({params})')
+            for c in comp.clauses:
+                _statement(lines, c.notes, '  ', '  ' + clause_text(c))
+            lines.append('{')
+        else:
+            _statement(lines, comp.notes, '', f'component {comp.name}({params}) {{')
         _items_v2(lines, comp.items, '  ')
         lines += _comment_lines(comp.close_notes.leading, '  ')
         lines.append(_with_trailing('}', comp.close_notes.trailing))

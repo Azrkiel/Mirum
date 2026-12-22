@@ -10,7 +10,7 @@ import re
 import unicodedata
 from fractions import Fraction
 
-from .arith import EXPRESSION_KINDS, Arith, Problem, as_literal
+from .arith import EXPRESSION_KINDS, Arith, Problem, as_literal, text_of, unit_text
 from .exact import (CANONICAL_UNIT, SystemIssue, circle_centre, closed_segments_meet, exact_quantity, orient,
                     solve_system, to_float)
 
@@ -158,6 +158,8 @@ class Derivation:
         self.folded: dict[int, dict] = {}
         self.taken: dict[str, str] = {}  # MEL 0.3: body -> the step that took it
         self.at: str | None = None
+        self.contracts: list[tuple] = []  # MEL 0.4 (R3): contract comparisons, in expansion order
+        self.interfaces: dict[str, str] = {}  # MEL 0.4 (R3): component -> interface hash
 
     # ------------------------------------------------------------ small helpers
     def span(self, s: dict) -> dict:
@@ -352,6 +354,8 @@ class Derivation:
                                                                     int(o['id'].split('.')[2]), o['id'].split('.')[3],
                                                                     o['id'].split('.')[4:])):
             self.oblige(op['id'], op['span'], op['value'], op['unit'], op['rule'])
+        for oid, sp, sign, unit, rule in self.contracts:
+            self.oblige(oid, sp, sign, unit, rule, holds=True)
         for item, by in uses:
             self.oblige('design.linear.' + item['name'], item['name_span'], by, 'step', 'linear')
         self.oblige('design.steps', sm['block_span'], len(self.steps), 'steps', f'le:{MAX_STEPS}')
@@ -392,6 +396,7 @@ class Derivation:
                 if it['item'] in ('require', 'field'):
                     raise _no('MEL-C027', it['span'], 'require or a capability field in a component')
                 self.plain(it['name'], it['name_span'])
+            self.contract_rules(comp)
             self.comps[comp['name']] = (idx, comp)
         for it in self.smap['items']:
             if it['item'] in ('let', 'name', 'step', 'use'):
@@ -450,6 +455,13 @@ class Derivation:
         local = {}
         for p in comp['params']:
             local[p['name']] = self.bind(p, given[p['name']], f"{inst}__{p['name']}")
+            if p.get('where'):
+                self.decide(inst, p['where'], local, f"where.{p['name']}", given[p['name']]['value']['span'])
+        k = 0
+        for c in comp.get('clauses', []):
+            if c['kind'] == 'requires':
+                k += 1
+                self.decide(inst, c['parts'], local, f'requires.{k}', it['name_span'])
         saved = (self.scope, self.visible, self.depth)
         self.scope, self.visible, self.depth = inst, idx, self.depth + 1
         self.arith.scope = inst
@@ -466,6 +478,95 @@ class Derivation:
         finally:
             self.scope, self.visible, self.depth = saved
             self.arith.scope = saved[0]
+        self.ensures(comp, inst, local)
+
+    # ------------------------------------------------------------ MEL 0.4 (R3) contracts
+    def contract_rules(self, comp: dict) -> None:
+        params = comp['params']
+        values = {p['name'] for p in params if p['type'] != 'solid'}
+        for i, p in enumerate(params):
+            if p.get('where'):
+                if p['type'] == 'solid':
+                    raise _no('MEL-C027', p['where'][0]['span'], 'a solid takes no where')
+                allowed = {q['name'] for q in params[:i + 1] if q['type'] != 'solid'}
+                for c in p['where']:
+                    _reads_only(c['left'], allowed)
+                    _reads_only(c['right'], allowed)
+        lets = {it['name'] for it in comp['items'] if it['item'] == 'let'}
+        solids = {it['name'] for it in comp['items'] if it['item'] in ('step', 'name')}
+        for c in comp.get('clauses', []):
+            if c['kind'] == 'ensures_measured':
+                rule = MEASURES.get(c['measure'])
+                if rule is None:
+                    raise _no('MEL-C027', c['measure_span'], 'unknown measure')
+                if len(c['subjects']) != rule[0]:
+                    raise _no('MEL-C027', c['measure_span'], 'wrong number of steps')
+                if c['op'] not in rule[1]:
+                    raise _no('MEL-C027', c['op_span'], 'comparison not allowed for this measure')
+                for r in c['subjects']:
+                    if r['parts'][0] not in solids:
+                        raise _no('MEL-C006', r['span'], 'not a step of the component')
+                _reads_only(c['limit'], values)
+            else:
+                allowed = values | (lets if c['kind'] == 'ensures_value' else set())
+                for part in c['parts']:
+                    _reads_only(part['left'], allowed)
+                    _reads_only(part['right'], allowed)
+        self.interfaces[comp['name']] = interface_hash(comp)
+
+    def decide(self, inst: str, parts: list, local: dict, label: str, at: dict) -> None:
+        saved = self.arith.scope
+        self.arith.scope = inst
+        try:
+            for k, c in enumerate(parts, 1):
+                self.charge(1, c['span'])
+                ld, llo, lhi, _ = self.arith.value(_map_value(c['left'], local))
+                rd, rlo, rhi, _ = self.arith.value(_map_value(c['right'], local))
+                if tuple(ld) != tuple(rd):
+                    raise _no('MEL-C010', c['span'], 'compares different dimensions')
+                lo, hi = rlo - lhi, rhi - llo
+                sign = 1 if lo > 0 else -1 if hi < 0 else 0 if lo == hi == 0 else None
+                if sign is None:
+                    raise _no('MEL-C026', c['span'], 'comparison not decided')
+                if sign not in CMP_HOLDS[c['op']]:
+                    raise _no('MEL-C025', at, 'contract clause fails')
+                self.contracts.append((f'contract.{inst}.{label}.{k}', c['span'], sign, unit_text(tuple(ld)),
+                                       'cmp:' + c['op']))
+        finally:
+            self.arith.scope = saved
+
+    def ensures(self, comp: dict, inst: str, local: dict) -> None:
+        n = m = 0
+        for c in comp.get('clauses', []):
+            if c['kind'] == 'ensures_value':
+                n += 1
+                self.decide(inst, c['parts'], local, f'ensures.{n}', c['span'])
+            elif c['kind'] == 'ensures_measured':
+                m += 1
+                subjects = []
+                for r in c['subjects']:
+                    step, sel, sp = self.target({**r, 'parts': [local[r['parts'][0]]]})
+                    if sel is not None or self.env[step].makes != 'solid':
+                        raise _no('MEL-C007', r['span'], 'not a whole solid')
+                    subjects.append(step)
+                saved = self.arith.scope
+                self.arith.scope = inst
+                try:
+                    self.charge(1, c['span'])
+                    d, _, _, f = self.arith.value(_map_value(c['limit'], local))
+                finally:
+                    self.arith.scope = saved
+                volume = c['measure'] == 'volume'
+                if tuple(d) != ((3, 0, 0, 0, 0) if volume else (1, 0, 0, 0, 0)):
+                    raise _no('MEL-C010', c['limit']['span'], 'wrong dimension for the measure')
+                cmp = 'le' if c['op'] == '<=' else 'ge'
+                kind = f'volume_{cmp}' if volume else 'clearance_ge' if c['measure'] == 'distance' \
+                    else f"{c['measure']}_le"
+                self.predicates.append({'id': f'ensures.{inst}.{m}', 'reads': [], 'span': self.span(c['span']),
+                                        'inputs': {}, 'kind': kind, 'subjects': subjects,
+                                        'limit': {'kind': 'quantity', 'dimension': 'volume' if volume else 'length',
+                                                  'value': 0.0 if f == 0 else f, 'unit': 'mm3' if volume else 'mm'},
+                                        'comparison': cmp, 'evaluation': 'measured'})
 
     def bind(self, p: dict, arg: dict, name: str) -> str:
         v = arg['value']
@@ -1180,11 +1281,67 @@ def in_world(sk: Sketch, p):
     return tuple(sk.offset * k + p[0] * x + p[1] * y for x, y, k in zip(u_ax, v_ax, normal))
 
 
-def derive(smap: dict) -> tuple[dict, list[dict], int]:
-    """(IR record as a plain dict without the fixed-requirements hash, obligations, work units)."""
+def derive(smap: dict) -> tuple[dict, list[dict], int, dict]:
+    """(IR record as a plain dict without the fixed-requirements hash, obligations, work units, interface hashes
+    of the declared components)."""
     d = Derivation(smap)
     ir = d.run()
-    return ir, d.obligations, d.work
+    return ir, d.obligations, d.work, d.interfaces
+
+
+MEASURES = {'volume': (1, ('<=', '>=')), 'extent_x': (1, ('<=',)), 'extent_y': (1, ('<=',)),
+            'extent_z': (1, ('<=',)), 'distance': (2, ('>=',))}
+CMP_HOLDS = {'<': (1,), '<=': (0, 1), '>': (-1,), '>=': (-1, 0), '==': (0,), '!=': (-1, 1)}
+
+
+def _reads_only(n: dict, allowed) -> None:
+    k = n['kind']
+    if k == 'ref':
+        if len(n['parts']) != 1 or n['parts'][0] not in allowed:
+            raise _no('MEL-C006', n['span'], 'a contract clause reads a name it may not')
+    elif k == 'binary':
+        _reads_only(n['left'], allowed)
+        _reads_only(n['right'], allowed)
+    elif k in ('neg', 'sqrt', 'paren'):
+        _reads_only(n[{'neg': 'operand', 'sqrt': 'arg', 'paren': 'inner'}[k]], allowed)
+    elif k != 'quantity':
+        raise _no('MEL-C009', n['span'], 'a contract clause compares quantities only')
+
+
+def _map_value(n: dict, local: dict) -> dict:
+    k = n['kind']
+    if k == 'ref':
+        return {**n, 'parts': [local.get(n['parts'][0], '?' + n['parts'][0])] + list(n['parts'][1:])}
+    if k == 'binary':
+        return {**n, 'left': _map_value(n['left'], local), 'right': _map_value(n['right'], local)}
+    if k in ('neg', 'sqrt', 'paren'):
+        key = {'neg': 'operand', 'sqrt': 'arg', 'paren': 'inner'}[k]
+        return {**n, key: _map_value(n[key], local)}
+    return dict(n)
+
+
+def _cmp_text(parts: list) -> str:
+    return ' and '.join(f"{text_of(c['left'])} {c['op']} {text_of(c['right'])}" for c in parts)
+
+
+def interface_hash(comp: dict) -> str:
+    import hashlib
+    import json
+    clauses = []
+    for c in comp.get('clauses', []):
+        if c['kind'] == 'requires':
+            clauses.append(f"requires {_cmp_text(c['parts'])};")
+        elif c['kind'] == 'ensures_value':
+            clauses.append(f"ensures value {_cmp_text(c['parts'])};")
+        else:
+            subjects = ', '.join('.'.join(r['parts']) for r in c['subjects'])
+            clauses.append(f"ensures measured {c['measure']}({subjects}) {c['op']} {text_of(c['limit'])};")
+    payload = {'component': comp['name'],
+               'params': [{'name': p['name'], 'type': p['type'],
+                           'where': _cmp_text(p['where']) if p.get('where') else None} for p in comp['params']],
+               'clauses': clauses}
+    data = json.dumps(payload, sort_keys=True, separators=(',', ':'), ensure_ascii=True).encode('ascii')
+    return hashlib.sha256(data).hexdigest()
 
 
 def _remap(it: dict, fn, fresh: bool) -> dict:
