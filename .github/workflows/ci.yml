@@ -361,12 +361,70 @@ jobs:
           echo "MEL-R4-JSON-GZ-B64 $(gzip -9c R4-gate.json | base64 -w0)"
           exit $status
 
+  mel-u3:
+    # MEL 0.5 U3 (assemblies), the front end: the frozen fixtures (>= 10 positive and >= 10 negative per
+    # construct, through the compiler, the query compiler, the formatter and the rechecker), placement data per
+    # instance, the mixed assembly's front end (10,000 parts, 1,000,000 placements: cold and one-step edits) and
+    # MEL 0.1 to 0.3 verdict digests. Pure Python, no CAD.
+    name: MEL U3 assemblies front end (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install the pinned pure dependencies
+        run: python -m pip install pydantic==2.9.2 pydantic_core==2.23.4 pytest==8.3.3
+      - name: Run the U3 tests
+        env:
+          PYTHONPATH: .:backend
+        run: python -m pytest -q -p no:cacheprovider backend/tests/test_mel_u3_assemblies.py
+      - name: Run the U3 front-end gate
+        env:
+          PYTHONPATH: .:backend
+          MEL_U3_CI_JOB: mel-u3
+        run: |
+          status=0
+          python scripts/mel_u3.py front --out U3-front.json || status=$?
+          echo "MEL-U3F-JSON-GZ-B64 $(gzip -9c U3-front.json | base64 -w0)"
+          exit $status
+
+  mel-u3-ten-million:
+    # MEL 0.5 U3: the 10,000,000-step model of 100,000 parts through the front end, every worker under the 4 GiB
+    # memory cap. Pure Python, no CAD. Runs only for mel-0.5/ pull requests; not part of any merge gate.
+    name: MEL U3 ten-million-step model (Linux)
+    needs: [changes]
+    if: needs.changes.outputs.code == 'true' && startsWith(github.head_ref, 'mel-0.5/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install the pinned pure dependencies
+        run: python -m pip install pydantic==2.9.2 pydantic_core==2.23.4
+      - name: Compile the 10,000,000-step model
+        env:
+          PYTHONPATH: .:backend
+          MEL_U3_CI_JOB: mel-u3-ten-million
+        run: |
+          status=0
+          python scripts/mel_u3.py ten-million --out U3-ten-million.json || status=$?
+          echo "MEL-U3T-JSON-GZ-B64 $(gzip -9c U3-ten-million.json | base64 -w0)"
+          exit $status
+
   # One check name for every fast job, so a merge rule can require "Quick checks"
   # without listing each job. Add any new fast job to `needs` (test_quick_checks_config.py checks).
   quick-checks:
     name: Quick checks
     needs: [lint, schema-tests, chatgpt-stage-1, airfoil-unit-tests, aero-integration-tests, mel-frontend-windows,
-            mel-r1, mel-r2, mel-m3, mel-r3, mel-u2, mel-r4]
+            mel-r1, mel-r2, mel-m3, mel-r3, mel-u2, mel-r4, mel-u3]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -655,6 +713,75 @@ jobs:
         with:
           name: mel-r4-measured
           path: out/R4-measured.json
+          retention-days: 30
+          if-no-files-found: error
+
+  mel-u3-measured:
+    # MEL 0.5 U3 in the gate image: every positive fixture built (each part once), measured, certified, its STEP
+    # re-read and rechecked; the brute-force samples of 10,000 placements (indexed pairs equal all pairs, and the
+    # rechecker's own sweep agrees). Runs only for mel-0.5/ pull requests; not part of any merge gate.
+    name: MEL U3 measured assemblies (gate image)
+    needs: [changes, native-image]
+    if: needs.changes.outputs.code == 'true' && startsWith(github.head_ref, 'mel-0.5/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-image
+      - name: Load the verification image
+        run: gunzip -c mirum-integration-verify.tar.gz | docker load
+      - name: Build, measure and certify the fixtures and samples offline in the gate image
+        run: |
+          mkdir -p out && chmod 777 out
+          digest=$(docker image inspect --format '{{.Id}}' mirum-integration-verify)
+          echo "image $digest"
+          status=0
+          docker run --rm --network none --read-only --init             --cap-drop ALL --security-opt no-new-privileges             --memory 8g --cpus 4 --tmpfs /tmp:rw,exec,size=2g,mode=1777             -v "$PWD/out:/out" -e MIRUM_IMAGE_DIGEST="$digest" -e MEL_U3_CI_JOB=mel-u3-measured             mirum-integration-verify             python scripts/mel_u3.py measured --out /out/U3-measured.json || status=$?
+          echo "MEL-U3M-JSON-GZ-B64 $(gzip -9c out/U3-measured.json | base64 -w0)"
+          exit $status
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mel-u3-measured
+          path: out/U3-measured.json
+          retention-days: 30
+          if-no-files-found: error
+
+  mel-u3-bolt-field:
+    # MEL 0.5 U3 in the gate image: the 1,000,000-bolt field in a worker capped at 4 GiB (one bolt build and one
+    # bolt certificate, the clearance verdict and its time, the STEP re-read with 1,000,000 instances), and a
+    # seeded over-cap request refused with MEL-R012 and no partial output. Runs only for mel-0.5/ pull requests;
+    # not part of any merge gate.
+    name: MEL U3 bolt field (gate image)
+    needs: [changes, native-image]
+    if: needs.changes.outputs.code == 'true' && startsWith(github.head_ref, 'mel-0.5/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-image
+      - name: Load the verification image
+        run: gunzip -c mirum-integration-verify.tar.gz | docker load
+      - name: Certify the bolt field and the over-cap request offline in the gate image
+        run: |
+          mkdir -p out && chmod 777 out
+          digest=$(docker image inspect --format '{{.Id}}' mirum-integration-verify)
+          echo "image $digest"
+          status=0
+          docker run --rm --network none --read-only --init             --cap-drop ALL --security-opt no-new-privileges             --memory 12g --cpus 4 --tmpfs /tmp:rw,exec,size=3g,mode=1777             -v "$PWD/out:/out" -e MIRUM_IMAGE_DIGEST="$digest" -e MEL_U3_CI_JOB=mel-u3-bolt-field             mirum-integration-verify             python scripts/mel_u3.py bolt-field --out /out/U3-bolt-field.json || status=$?
+          echo "MEL-U3B-JSON-GZ-B64 $(gzip -9c out/U3-bolt-field.json | base64 -w0)"
+          exit $status
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mel-u3-bolt-field
+          path: out/U3-bolt-field.json
           retention-days: 30
           if-no-files-found: error
 

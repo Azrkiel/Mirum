@@ -109,12 +109,23 @@ def _block_v2(lines: list, head: str, notes, fields, close_notes, indent: str) -
 
 
 def _items_v2(lines: list[str], items, ind: str) -> None:
-    from .syntax import Field, ImportDecl, LetDecl, NameDecl, RequireDecl, StepDecl, UseDecl
+    from .syntax import (CheckDecl, ExportDecl, Field, ImportDecl, LetDecl, NameDecl, PlaceDecl, RequireDecl,
+                         StepDecl, UseDecl)
     for item in items:
         if isinstance(item, StepDecl):
             _block_v2(lines, f'{ind}{item.kind} {item.name}', item.notes, item.fields, item.close_notes, ind)
         elif isinstance(item, ImportDecl):  # U2
-            _statement(lines, item.notes, ind, f'{ind}use part {item.name} = {import_target_text(item)};')
+            _statement(lines, item.notes, ind, f'{ind}use {item.unit} {item.name} = {import_target_text(item)};')
+        elif isinstance(item, PlaceDecl):  # MEL 0.5 (U3)
+            if item.fields:
+                _block_v2(lines, f'{ind}{item.kind} {item.name} = {item.child}', item.notes, item.fields,
+                          item.close_notes, ind)
+            else:
+                _statement(lines, item.notes, ind, f'{ind}{item.kind} {item.name} = {item.child};')
+        elif isinstance(item, ExportDecl):  # MEL 0.5 (U3): an assembly's export
+            _statement(lines, item.notes, ind, ind + header_text(item))
+        elif isinstance(item, CheckDecl):  # MEL 0.5 (U3)
+            _statement(lines, item.notes, ind, ind + check_text(item))
         elif isinstance(item, UseDecl):
             _block_v2(lines, f'{ind}use {item.component} {item.name}', item.notes, item.args, item.close_notes, ind)
         elif isinstance(item, RequireDecl):
@@ -148,6 +159,14 @@ def header_text(h) -> str:
     if h.kind == 'export':
         return f'export {h.name} = {_value_v2(h.value, "")};'
     return clause_text(h)
+
+
+def check_text(c) -> str:
+    """MEL 0.5 (U3): the canonical text of an assembly check (also what the interface hash covers)."""
+    if c.check == 'no_interference':
+        return 'check no_interference;'
+    subjects = ', '.join(r.text for r in c.subjects)
+    return f'check clearance({subjects}) {c.op} {_value_v2(c.limit, "")};'
 
 
 def import_target_text(item) -> str:
