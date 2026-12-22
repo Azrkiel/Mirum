@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -27,6 +28,8 @@ class ContentStore:
     """``root`` holds ``ab/cdef…`` blobs and ``refs/<name>`` pointers (a pointer is itself a blob's hash)."""
 
     root: Path
+    compress: bool = False  # U4: new blobs written zlib-compressed as ``<digest>.z`` (still named and checked by
+    # the SHA-256 of their content); a store reads both forms whatever this says
     reads: int = 0
     writes: int = 0
     corrupted: list = field(default_factory=list)  # hashes whose bytes did not match, in the order found
@@ -43,11 +46,13 @@ class ContentStore:
     def put(self, data: bytes) -> str:
         digest = sha256_hex(data)
         path = self._path(digest)
-        if not path.exists():
-            path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = path.with_name(f'.{path.name}.{os.getpid()}.tmp')
-            tmp.write_bytes(data)
-            os.replace(tmp, path)
+        packed = path.with_name(path.name + '.z')
+        if not path.exists() and not packed.exists():
+            target, body = (packed, zlib.compress(data, 6)) if self.compress else (path, data)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            tmp = target.with_name(f'.{target.name}.{os.getpid()}.tmp')
+            tmp.write_bytes(body)
+            os.replace(tmp, target)
             self.writes += 1
         return digest
 
@@ -57,7 +62,15 @@ class ContentStore:
         try:
             data = path.read_bytes()
         except FileNotFoundError:
-            return None
+            path = path.with_name(path.name + '.z')
+            try:
+                data = path.read_bytes()
+            except FileNotFoundError:
+                return None
+            try:
+                data = zlib.decompress(data)
+            except zlib.error:
+                data = b''  # unreadable: reported and removed below, as any blob that does not match its name
         self.reads += 1
         if sha256_hex(data) != digest:
             self.corrupted.append(digest)
@@ -71,7 +84,11 @@ class ContentStore:
         try:
             data = self._path(digest).read_bytes()
         except FileNotFoundError:
-            return None
+            packed = self._path(digest)
+            try:
+                data = zlib.decompress(packed.with_name(packed.name + '.z').read_bytes())
+            except (FileNotFoundError, zlib.error):
+                return None
         self.reads += 1
         return data
 

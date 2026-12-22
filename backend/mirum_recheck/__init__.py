@@ -221,14 +221,31 @@ def recheck_assembly(source_map: dict, *, ir_bytes: bytes | None = None, compile
     return result
 
 
+def _timeless(value):
+    """A measurement without its wall-clock seconds: the same build measured twice keys the memo the same."""
+    if isinstance(value, dict):
+        return {k: _timeless(v) for k, v in value.items() if k != 'seconds'}
+    if isinstance(value, list):
+        return [_timeless(v) for v in value]
+    return value
+
+
 def recheck_units(units: dict, root: str, *, ir_bytes: dict | None = None, certificates: dict | None = None,
-                  measurements: dict | None = None, sources: dict | None = None) -> dict:
+                  measurements: dict | None = None, sources: dict | None = None, memo: dict | None = None,
+                  counts: dict | None = None) -> dict:
     """MEL 0.4 (U2): recheck a model of units, every import before its importer. ``units``: content hash -> source
     map. Each part is rechecked once; an importer is checked against this rechecker's own summaries of its
     imports (interface, height and the level it agreed on), never the compiler's. Returns content hash -> result;
-    a unit whose import is missing, refused or in a cycle is refused (MEL-C028, its own code, MEL-C030)."""
+    a unit whose import is missing, refused or in a cycle is refused (MEL-C028, its own code, MEL-C030).
+    U4.4 (composed recheck): with ``memo`` (kept by the caller between calls), a unit whose source, IR,
+    certificate, measurement and import summaries all hash as they did when this rechecker last verified it is
+    carried from the memo; every other unit is rechecked, and since a certificate cites its children's
+    certificates by hash, an edit reaches exactly the edited unit and its ancestors. ``counts`` gets 'rechecked'
+    and 'carried' (content hashes, in order)."""
     out: dict = {}
     active: list = []
+    keys: dict = {}
+    carried: set = set()
 
     def one(h: str) -> dict:
         if h in out:
@@ -248,15 +265,33 @@ def recheck_units(units: dict, root: str, *, ir_bytes: dict | None = None, certi
                 summaries[it['target'][7:]] = summary(child['unit_full'],
                                                       child['level']['reported'] if child.get('agree') else None)
         active.pop()
+        if memo is not None:
+            irb = (ir_bytes or {}).get(h)
+            keys[h] = sha256(canonical({
+                'unit': h, 'source_map': sha256(canonical(smap)),
+                'ir': sha256(irb if isinstance(irb, bytes) else canonical(irb)),
+                'certificate': sha256(canonical((certificates or {}).get(h))),
+                'measurement': sha256(canonical(_timeless((measurements or {}).get(h)))),
+                'source': sha256((sources or {}).get(h) or b''), 'imports': sha256(canonical(summaries))}))
+            if keys[h] in memo:
+                out[h] = memo[keys[h]]
+                carried.add(h)
+                if counts is not None:
+                    counts.setdefault('carried', []).append(h)
+                return out[h]
         r = recheck(smap, ir_bytes=(ir_bytes or {}).get(h), compiler_code=None if (ir_bytes or {}).get(h) else 'refused',
                     certificate=(certificates or {}).get(h), measurement=(measurements or {}).get(h),
                     source=(sources or {}).get(h), imports=summaries)
+        if counts is not None:
+            counts.setdefault('rechecked', []).append(h)
         out[h] = r
         return r
     one(root)
     # MEL 0.5 (U3): each assembly certificate's checks against this rechecker's own sweep and verdicts
     records = {h: r['record'] for h, r in out.items() if r.get('kind') == 'assembly' and 'record' in r}
     for h in records:
+        if h in carried:  # its checks were rechecked with it, before it went into the memo
+            continue
         cert = (certificates or {}).get(h)
         if cert is None or not cert.get('checks') and not records[h]['checks']:
             continue
@@ -266,6 +301,10 @@ def recheck_units(units: dict, root: str, *, ir_bytes: dict | None = None, certi
         if not c['agree']:
             out[h]['agree'] = False
             out[h]['differences'] = out[h]['differences'] + c['differences']
+    if memo is not None:
+        for h, k in keys.items():
+            if h not in carried and h in out:
+                memo[k] = out[h]
     return out
 
 

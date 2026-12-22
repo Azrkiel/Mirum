@@ -1,0 +1,138 @@
+{
+ "poison": [
+  {
+   "case": "step_bytes",
+   "part_rank": 683
+  },
+  {
+   "case": "manifest_bytes",
+   "part_rank": 562
+  },
+  {
+   "case": "other_ocp_wheel",
+   "part_rank": 519
+  },
+  {
+   "case": "other_c_library",
+   "part_rank": 680
+  },
+  {
+   "case": "forged_certificate",
+   "part_rank": 70
+  }
+ ],
+ "seed": 20261222,
+ "slice": {
+  "groups": 10,
+  "parts": 1000,
+  "per": 100
+ },
+ "slice_edit": {
+  "depth": 11,
+  "group": 7,
+  "index": 24
+ },
+ "ten_million_edits": [
+  {
+   "part": 67829,
+   "peg": 14,
+   "x": 35
+  },
+  {
+   "part": 68153,
+   "peg": 10,
+   "x": 29
+  },
+  {
+   "part": 12523,
+   "peg": 11,
+   "x": 26
+  },
+  {
+   "part": 79371,
+   "peg": 11,
+   "x": 35
+  },
+  {
+   "part": 30264,
+   "peg": 6,
+   "x": 7
+  },
+  {
+   "part": 56259,
+   "peg": 7,
+   "x": 19
+  },
+  {
+   "part": 80598,
+   "peg": 12,
+   "x": 12
+  },
+  {
+   "part": 96094,
+   "peg": 11,
+   "x": 35
+  },
+  {
+   "part": 97923,
+   "peg": 21,
+   "x": 22
+  },
+  {
+   "part": 97426,
+   "peg": 7,
+   "x": 9
+  },
+  {
+   "part": 82645,
+   "peg": 2,
+   "x": 41
+  },
+  {
+   "part": 517,
+   "peg": 3,
+   "x": 5
+  },
+  {
+   "part": 65989,
+   "peg": 8,
+   "x": 41
+  },
+  {
+   "part": 15701,
+   "peg": 6,
+   "x": 40
+  },
+  {
+   "part": 67023,
+   "peg": 31,
+   "x": 32
+  },
+  {
+   "part": 91707,
+   "peg": 15,
+   "x": 29
+  },
+  {
+   "part": 26281,
+   "peg": 27,
+   "x": 41
+  },
+  {
+   "part": 72389,
+   "peg": 3,
+   "x": 9
+  },
+  {
+   "part": 4288,
+   "peg": 11,
+   "x": 5
+  },
+  {
+   "part": 6384,
+   "peg": 20,
+   "x": 16
+  }
+ ],
+ "ten_million_parts": 100000
+}
