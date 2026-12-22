@@ -1,0 +1,52 @@
+{
+ "ci_job": "mel-m5 run 51136795737 commit fceea8a9301c4c59a1b1a26918bf09618c74a512",
+ "frozen": {
+  "view_edits.json": "beced5106928879f4b76bf15a499dbd19db7903dfbd1b8392eca90ace44b3f53"
+ },
+ "image": null,
+ "items": {
+  "1": {
+   "edits": 122,
+   "equal": 122,
+   "errata": [
+    "expression-060",
+    "expression-061"
+   ],
+   "misses": [],
+   "pass": true,
+   "seconds": 0.98
+  },
+  "2": {
+   "bare_lets": 20,
+   "expressions": 18,
+   "pass": true,
+   "refused_with_their_lets": 18,
+   "seconds": 0.12,
+   "wrote_the_let": 20
+  },
+  "3": {
+   "applied": 15,
+   "arguments": 15,
+   "bodies": 15,
+   "pass": true,
+   "refused": 15,
+   "seconds": 0.2
+  },
+  "5": {
+   "pass": true,
+   "seconds": 3.82,
+   "summary": "6 passed, 5 warnings in 2.88s"
+  },
+  "6": {
+   "changed": [],
+   "frozen_files": 617,
+   "pass": true,
+   "r5": "the mel-r5 CI job (gate image) runs R5 gate on this branch",
+   "replay_and_verdict_tests": "50 passed, 1 warning in 0.89s",
+   "seconds": 1.14,
+   "source": "scripts/mel_m4.py item 6 (frozen outputs of main at bbf1d20)"
+  }
+ },
+ "pass": true,
+ "python": "3.11.18"
+}
