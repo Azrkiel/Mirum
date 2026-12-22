@@ -332,12 +332,41 @@ jobs:
           echo "MEL-U2R-JSON-GZ-B64 $(gzip -9c U2R-gate.json | base64 -w0)"
           exit $status
 
+  mel-r4:
+    # MEL 0.5 R4 (typed faces and edges): the frozen corpus of positive programs (same IR as 0.4, the rechecker
+    # agreeing with every kind obligation) and of seeded wrong-kind requests (each one 0.4 accepts, refused in 0.5
+    # with MEL-C033 at its span by the compiler and the rechecker). Pure Python, no CAD.
+    name: MEL R4 typed faces and edges (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install the pinned pure dependencies
+        run: python -m pip install pydantic==2.9.2 pydantic_core==2.23.4 pytest==8.3.3
+      - name: Run the R4 tests
+        env:
+          PYTHONPATH: .:backend
+        run: python -m pytest -q -p no:cacheprovider backend/tests/test_mel_r4_kinds.py
+      - name: Run the R4 gate
+        env:
+          PYTHONPATH: .:backend
+        run: |
+          status=0
+          python scripts/mel_r4.py all --out R4-gate.json || status=$?
+          echo "MEL-R4-JSON-GZ-B64 $(gzip -9c R4-gate.json | base64 -w0)"
+          exit $status
+
   # One check name for every fast job, so a merge rule can require "Quick checks"
   # without listing each job. Add any new fast job to `needs` (test_quick_checks_config.py checks).
   quick-checks:
     name: Quick checks
     needs: [lint, schema-tests, chatgpt-stage-1, airfoil-unit-tests, aero-integration-tests, mel-frontend-windows,
-            mel-r1, mel-r2, mel-m3, mel-r3, mel-u2]
+            mel-r1, mel-r2, mel-m3, mel-r3, mel-u2, mel-r4]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -592,6 +621,40 @@ jobs:
           path: |
             out/U2-measured.json
             out/U2R-measured.json
+          retention-days: 30
+          if-no-files-found: error
+
+  mel-r4-measured:
+    # MEL 0.5 R4 items 3 to 5: every selector of every kind-bearing step in the corpus checked against the B-rep
+    # OCCT builds in the gate image, the seeded requests built as 0.4, and the M3 corpus's MEL-X002 count as 0.4
+    # and as 0.5. Runs only for mel-0.5/ pull requests; not part of any merge gate.
+    name: MEL R4 measured kinds (gate image)
+    needs: [changes, native-image]
+    if: needs.changes.outputs.code == 'true' && startsWith(github.head_ref, 'mel-0.5/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-image
+      - name: Load the verification image
+        run: gunzip -c mirum-integration-verify.tar.gz | docker load
+      - name: Check every selector's kind on the built B-rep offline in the gate image
+        run: |
+          mkdir -p out && chmod 777 out
+          digest=$(docker image inspect --format '{{.Id}}' mirum-integration-verify)
+          echo "image $digest"
+          status=0
+          docker run --rm --network none --read-only --init             --cap-drop ALL --security-opt no-new-privileges             --memory 8g --cpus 4 --tmpfs /tmp:rw,exec,size=2g,mode=1777             -v "$PWD/out:/out" -e MIRUM_IMAGE_DIGEST="$digest"             mirum-integration-verify             python scripts/mel_r4.py measured --out /out/R4-measured.json || status=$?
+          echo "MEL-R4M-JSON-GZ-B64 $(gzip -9c out/R4-measured.json | base64 -w0)"
+          exit $status
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mel-r4-measured
+          path: out/R4-measured.json
           retention-days: 30
           if-no-files-found: error
 

@@ -180,6 +180,7 @@ CONSTRUCTION = {
     'MEL-C030': 'Import cycle',
     'MEL-C031': 'Not exported by the imported part',  # reading a non-export, or naming an imported step
     'MEL-C032': 'Not a part',  # a part with require, or not one solid; importing a design
+    'MEL-C033': 'Selector of the wrong kind',  # MEL 0.5 (R4): typed faces and edges
 }
 RESOURCE = {
     'MEL-R001': 'More than 2,000 steps',
@@ -239,6 +240,8 @@ HINTS.update({
     'MEL-C030': 'Remove one import of the cycle named in the message; imports form a tree or a DAG.',
     'MEL-C031': 'Read only what the part exports; to change one of its steps, edit the part itself.',
     'MEL-C032': 'A part takes no require block and ends with one solid; only parts can be imported.',
+    'MEL-C033': 'Select a face or edge of the kind the field takes: planar faces for remove, corner edges for '
+                'fillet and chamfer.',
     'MEL-R001': 'Use at most 2,000 steps.',
     'MEL-R002': 'Use at most 256 pattern instances in total.',
     'MEL-R003': 'Point the alias at its target directly; chains are limited to depth 8.',

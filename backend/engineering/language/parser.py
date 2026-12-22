@@ -505,7 +505,8 @@ from .syntax import (Clause, Compare, ComponentDecl, ExportDecl, ImportDecl, Mea
                      Ref, UseDecl)
 
 V0_4 = '0.4'
-CONSTRUCTION_VERSIONS = (V0_2, V0_3, V0_4)
+V0_5 = '0.5'  # MEL 0.5 (LANGUAGE-0.5.md): 0.4 plus typed faces and edges (R4)
+CONSTRUCTION_VERSIONS = (V0_2, V0_3, V0_4, V0_5)
 
 
 def parse_v0_4(source: bytes | str) -> ProgramV2:
@@ -513,11 +514,18 @@ def parse_v0_4(source: bytes | str) -> ProgramV2:
     return _ParserV4(tokens, comments).program()
 
 
+def parse_v0_5(source: bytes | str) -> ProgramV2:
+    tokens, comments = tokenize_v0_4(source)
+    return _ParserV5(tokens, comments).program()
+
+
 def parse_construction(source: bytes | str) -> ProgramV2:  # noqa: F811 - 0.4 joins the 0.2 and 0.3 frontends
     """Parse a 0.2, 0.3 or 0.4 source with its own frontend (the header picks it)."""
     version = sniff_version(source)
     if version == V0_4:
         return parse_v0_4(source)
+    if version == V0_5:
+        return parse_v0_5(source)
     return parse_v0_3(source) if version == V0_3 else parse_v0_2(source)
 
 
@@ -743,3 +751,9 @@ class _ParserV4(_ParserV3):
             return UseDecl(comp.text, name.text, args, Span(tok.span.start, close.span.end), comp.span, name.span,
                            notes, close_notes)
         return super()._item(lead)
+
+
+class _ParserV5(_ParserV4):
+    """MEL 0.5 (R4): the 0.4 grammar; kinds are checked by the compiler."""
+
+    VERSION = V0_5
