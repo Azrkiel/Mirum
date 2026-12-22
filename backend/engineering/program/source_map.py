@@ -12,7 +12,7 @@ from __future__ import annotations
 import hashlib
 
 from engineering.language.diagnostics import Span
-from engineering.language.parser import (V0_2, V0_3, V0_4, parse_v0_2, parse_v0_3, parse_v0_4,
+from engineering.language.parser import (V0_2, V0_3, V0_4, V0_5, parse_v0_2, parse_v0_3, parse_v0_4, parse_v0_5,
                                          sniff_version)
 from engineering.language.syntax import (BinOp, Field, LetDecl, ListV2, NameDecl, Neg, Paren, ProgramV2, Quantity,
                                          Ref, RequireDecl, Sqrt, StepDecl, String, UseDecl)
@@ -129,7 +129,7 @@ def source_map(source: bytes | str, *, source_id: str | None = None) -> dict:
     ``ValueError``."""
     data = source.encode('utf-8') if isinstance(source, str) else bytes(source)
     version = sniff_version(data)
-    if version not in (V0_2, V0_3, V0_4):
+    if version not in (V0_2, V0_3, V0_4, V0_5):
         raise ValueError('not a MEL 0.2, 0.3 or 0.4 source')
-    program = {V0_3: parse_v0_3, V0_4: parse_v0_4}.get(version, parse_v0_2)(data)
+    program = {V0_3: parse_v0_3, V0_4: parse_v0_4, V0_5: parse_v0_5}.get(version, parse_v0_2)(data)
     return program_source_map(program, data, source_id=source_id)

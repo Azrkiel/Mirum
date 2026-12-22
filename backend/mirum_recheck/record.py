@@ -15,7 +15,9 @@ RULE_TEXT = {'gt0': '> 0', 'in(0,360]': 'in (0, 360]', 'int[2,256]': 'a whole nu
              'linear': 'moved exactly once or the output',
              # MEL 0.4 (R3): a contract comparison, decided exactly; the value is the sign of right - left
              'cmp:<': 'right - left > 0', 'cmp:<=': 'right - left >= 0', 'cmp:>': 'right - left < 0',
-             'cmp:>=': 'right - left <= 0', 'cmp:==': 'right - left = 0', 'cmp:!=': 'right - left != 0'}
+             'cmp:>=': 'right - left <= 0', 'cmp:==': 'right - left = 0', 'cmp:!=': 'right - left != 0',
+             # MEL 0.5 (R4): a selector's kind
+             'kind:planar': 'a planar face', 'kind:corner': 'an edge between faces that meet at a corner'}
 
 
 def _plain(v):

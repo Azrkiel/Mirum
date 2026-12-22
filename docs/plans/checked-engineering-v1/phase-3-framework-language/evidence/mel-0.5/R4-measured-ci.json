@@ -1,0 +1,5962 @@
+{
+ "environment": {
+  "cpus": 4,
+  "platform": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.36",
+  "python": "3.10.22"
+ },
+ "frozen": {
+  "corpus.json": "5cf90a262109a0f51b6037caee3a901d8be7df5dd2376c6443c88fe165cbfc8c"
+ },
+ "item3": {
+  "mismatches": [],
+  "pass": true,
+  "programs_built": 45,
+  "selectors_checked": 455
+ },
+ "item4": {
+  "by_outcome": {
+   "MEL-X002": 10,
+   "built": 12
+  },
+  "pass": true,
+  "requests": [
+   {
+    "error": null,
+    "id": "r4-n001",
+    "note": "shell removes an extruded arc side (cylindrical)",
+    "outcome": "built"
+   },
+   {
+    "error": null,
+    "id": "r4-n002",
+    "note": "the same on YZ",
+    "outcome": "built"
+   },
+   {
+    "error": null,
+    "id": "r4-n003",
+    "note": "shell removes a slot end (cylindrical)",
+    "outcome": "built"
+   },
+   {
+    "error": {
+     "code": "MEL-X002",
+     "message": "the kernel could not build this step",
+     "step": "h"
+    },
+    "id": "r4-n004",
+    "note": "shell removes a cylinder wall",
+    "outcome": "MEL-X002"
+   },
+   {
+    "error": null,
+    "id": "r4-n005",
+    "note": "second of two faces is cylindrical",
+    "outcome": "built"
+   },
+   {
+    "error": null,
+    "id": "r4-n006",
+    "note": "shell removes a revolved cylinder",
+    "outcome": "built"
+   },
+   {
+    "error": null,
+    "id": "r4-n007",
+    "note": "shell removes a revolved cone",
+    "outcome": "built"
+   },
+   {
+    "error": {
+     "code": "MEL-X002",
+     "message": "the kernel returned the body unchanged (shell not applied)",
+     "step": "h"
+    },
+    "id": "r4-n008",
+    "note": "shell removes a revolved sphere",
+    "outcome": "MEL-X002"
+   },
+   {
+    "error": {
+     "code": "MEL-X002",
+     "message": "the kernel returned the body unchanged (shell not applied)",
+     "step": "h"
+    },
+    "id": "r4-n009",
+    "note": "shell removes a revolved torus",
+    "outcome": "MEL-X002"
+   },
+   {
+    "error": null,
+    "id": "r4-n010",
+    "note": "shell removes the face of a segment on the axis (none)",
+    "outcome": "built"
+   },
+   {
+    "error": null,
+    "id": "r4-n011",
+    "note": "cap then the on-axis segment",
+    "outcome": "built"
+   },
+   {
+    "error": {
+     "code": "MEL-X002",
+     "message": "the kernel could not build this step",
+     "step": "h"
+    },
+    "id": "r4-n012",
+    "note": "shell removes a torus made from a circle",
+    "outcome": "MEL-X002"
+   },
+   {
+    "error": {
+     "code": "MEL-X002",
+     "message": "the kernel could not build this step",
+     "step": "f"
+    },
+    "id": "r4-n013",
+    "note": "fillet where a line meets an arc tangentially",
+    "outcome": "MEL-X002"
+   },
+   {
+    "error": {
+     "code": "MEL-X002",
+     "message": "the kernel could not build this step",
+     "step": "f"
+    },
+    "id": "r4-n014",
+    "note": "fillet where an arc meets a line tangentially",
+    "outcome": "MEL-X002"
+   },
+   {
+    "error": null,
+    "id": "r4-n015",
+    "note": "fillet of every side edge of a slot",
+    "outcome": "built"
+   },
+   {
+    "error": {
+     "code": "MEL-X002",
+     "message": "the kernel could not build this step",
+     "step": "f"
+    },
+    "id": "r4-n016",
+    "note": "chamfer a tangent joint",
+    "outcome": "MEL-X002"
+   },
+   {
+    "error": null,
+    "id": "r4-n017",
+    "note": "chamfer every side edge of a stadium",
+    "outcome": "built"
+   },
+   {
+    "error": null,
+    "id": "r4-n018",
+    "note": "one corner edge, one tangent edge",
+    "outcome": "built"
+   },
+   {
+    "error": {
+     "code": "MEL-X002",
+     "message": "the kernel could not build this step",
+     "step": "f"
+    },
+    "id": "r4-n019",
+    "note": "a tangent edge through a name",
+    "outcome": "MEL-X002"
+   },
+   {
+    "error": null,
+    "id": "r4-n020",
+    "note": "a cylindrical side through a copy",
+    "outcome": "built"
+   },
+   {
+    "error": {
+     "code": "MEL-X002",
+     "message": "the kernel could not build this step",
+     "step": "h"
+    },
+    "id": "r4-n021",
+    "note": "shell after a fillet, cylinder wall",
+    "outcome": "MEL-X002"
+   },
+   {
+    "error": {
+     "code": "MEL-X002",
+     "message": "the kernel could not build this step",
+     "step": "h"
+    },
+    "id": "r4-n022",
+    "note": "full-turn revolve, cone",
+    "outcome": "MEL-X002"
+   }
+  ]
+ },
+ "item5": {
+  "c033_as_0_5": 0,
+  "failures": [
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 5 solids, not 1",
+     "step": "u1"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 5 solids, not 1",
+     "step": "u1"
+    },
+    "id": "m3-004"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 5 solids, not 1",
+     "step": "u1"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 5 solids, not 1",
+     "step": "u1"
+    },
+    "id": "m3-010"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 4 solids, not 1",
+     "step": "u1"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 4 solids, not 1",
+     "step": "u1"
+    },
+    "id": "m3-013"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 4 solids, not 1",
+     "step": "u1"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 4 solids, not 1",
+     "step": "u1"
+    },
+    "id": "m3-015"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 3 solids, not 1",
+     "step": "u2"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 3 solids, not 1",
+     "step": "u2"
+    },
+    "id": "m3-016"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 5 solids, not 1",
+     "step": "u1"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 5 solids, not 1",
+     "step": "u1"
+    },
+    "id": "m3-018"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 4 solids, not 1",
+     "step": "u1"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 4 solids, not 1",
+     "step": "u1"
+    },
+    "id": "m3-020"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 5 solids, not 1",
+     "step": "u1"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 5 solids, not 1",
+     "step": "u1"
+    },
+    "id": "m3-023"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 3 solids, not 1",
+     "step": "u1"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 3 solids, not 1",
+     "step": "u1"
+    },
+    "id": "m3-024"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 5 solids, not 1",
+     "step": "u1"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 5 solids, not 1",
+     "step": "u1"
+    },
+    "id": "m3-026"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 5 solids, not 1",
+     "step": "u1"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 5 solids, not 1",
+     "step": "u1"
+    },
+    "id": "m3-027"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 5 solids, not 1",
+     "step": "u1"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 5 solids, not 1",
+     "step": "u1"
+    },
+    "id": "m3-029"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 5 solids, not 1",
+     "step": "u1"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 5 solids, not 1",
+     "step": "u1"
+    },
+    "id": "m3-032"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 4 solids, not 1",
+     "step": "u1"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 4 solids, not 1",
+     "step": "u1"
+    },
+    "id": "m3-033"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 3 solids, not 1",
+     "step": "u2"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 3 solids, not 1",
+     "step": "u2"
+    },
+    "id": "m3-037"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 3 solids, not 1",
+     "step": "u2"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 3 solids, not 1",
+     "step": "u2"
+    },
+    "id": "m3-039"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 5 solids, not 1",
+     "step": "u2"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 5 solids, not 1",
+     "step": "u2"
+    },
+    "id": "m3-042"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 5 solids, not 1",
+     "step": "u1"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 5 solids, not 1",
+     "step": "u1"
+    },
+    "id": "m3-043"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 3 solids, not 1",
+     "step": "u3"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 3 solids, not 1",
+     "step": "u3"
+    },
+    "id": "m3-045"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 4 solids, not 1",
+     "step": "u2"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 4 solids, not 1",
+     "step": "u2"
+    },
+    "id": "m3-046"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 4 solids, not 1",
+     "step": "u1"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 4 solids, not 1",
+     "step": "u1"
+    },
+    "id": "m3-052"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 5 solids, not 1",
+     "step": "u2"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 5 solids, not 1",
+     "step": "u2"
+    },
+    "id": "m3-053"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 3 solids, not 1",
+     "step": "u1"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 3 solids, not 1",
+     "step": "u1"
+    },
+    "id": "m3-054"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 4 solids, not 1",
+     "step": "u1"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 4 solids, not 1",
+     "step": "u1"
+    },
+    "id": "m3-055"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 4 solids, not 1",
+     "step": "u4"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 4 solids, not 1",
+     "step": "u4"
+    },
+    "id": "m3-056"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 5 solids, not 1",
+     "step": "u1"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 5 solids, not 1",
+     "step": "u1"
+    },
+    "id": "m3-059"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 4 solids, not 1",
+     "step": "u2"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 4 solids, not 1",
+     "step": "u2"
+    },
+    "id": "m3-062"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 4 solids, not 1",
+     "step": "u2"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 4 solids, not 1",
+     "step": "u2"
+    },
+    "id": "m3-063"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 5 solids, not 1",
+     "step": "u2"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 5 solids, not 1",
+     "step": "u2"
+    },
+    "id": "m3-064"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 3 solids, not 1",
+     "step": "u3"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 3 solids, not 1",
+     "step": "u3"
+    },
+    "id": "m3-066"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 2 solids, not 1",
+     "step": "h2__body"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 2 solids, not 1",
+     "step": "h2__body"
+    },
+    "id": "m3-067"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 4 solids, not 1",
+     "step": "u2"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 4 solids, not 1",
+     "step": "u2"
+    },
+    "id": "m3-069"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 5 solids, not 1",
+     "step": "u1"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 5 solids, not 1",
+     "step": "u1"
+    },
+    "id": "m3-071"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 3 solids, not 1",
+     "step": "u2"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 3 solids, not 1",
+     "step": "u2"
+    },
+    "id": "m3-073"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 4 solids, not 1",
+     "step": "u2"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 4 solids, not 1",
+     "step": "u2"
+    },
+    "id": "m3-074"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 2 solids, not 1",
+     "step": "h3__body"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 2 solids, not 1",
+     "step": "h3__body"
+    },
+    "id": "m3-081"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 5 solids, not 1",
+     "step": "u2"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 5 solids, not 1",
+     "step": "u2"
+    },
+    "id": "m3-082"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 3 solids, not 1",
+     "step": "u1"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 3 solids, not 1",
+     "step": "u1"
+    },
+    "id": "m3-083"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 4 solids, not 1",
+     "step": "u3"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 4 solids, not 1",
+     "step": "u3"
+    },
+    "id": "m3-084"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 3 solids, not 1",
+     "step": "u4"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 3 solids, not 1",
+     "step": "u4"
+    },
+    "id": "m3-085"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 2 solids, not 1",
+     "step": "u3"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 2 solids, not 1",
+     "step": "u3"
+    },
+    "id": "m3-088"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 3 solids, not 1",
+     "step": "u1"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 3 solids, not 1",
+     "step": "u1"
+    },
+    "id": "m3-092"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 3 solids, not 1",
+     "step": "u4"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 3 solids, not 1",
+     "step": "u4"
+    },
+    "id": "m3-099"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 2 solids, not 1",
+     "step": "u3"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 2 solids, not 1",
+     "step": "u3"
+    },
+    "id": "m3-105"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 2 solids, not 1",
+     "step": "e2__body"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 2 solids, not 1",
+     "step": "e2__body"
+    },
+    "id": "m3-106"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 3 solids, not 1",
+     "step": "u1"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 3 solids, not 1",
+     "step": "u1"
+    },
+    "id": "m3-107"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 4 solids, not 1",
+     "step": "u1"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 4 solids, not 1",
+     "step": "u1"
+    },
+    "id": "m3-110"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 5 solids, not 1",
+     "step": "u3"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 5 solids, not 1",
+     "step": "u3"
+    },
+    "id": "m3-115"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 5 solids, not 1",
+     "step": "u1"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 5 solids, not 1",
+     "step": "u1"
+    },
+    "id": "m3-117"
+   },
+   {
+    "0.4": {
+     "code": "MEL-X004",
+     "message": "the step produced 3 solids, not 1",
+     "step": "u2"
+    },
+    "0.5": {
+     "code": "MEL-X004",
+     "message": "the step produced 3 solids, not 1",
+     "step": "u2"
+    },
+    "id": "m3-118"
+   }
+  ],
+  "pass": true,
+  "programs": 126,
+  "x002_as_0_4": 0,
+  "x002_as_0_5": 0
+ },
+ "rows": [
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p001",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p001",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p001",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p001",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_1",
+   "selector": "start_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p001",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_1",
+   "selector": "end_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p001",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_4 and side_1",
+   "selector": "side_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p001",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "side_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p001",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_2",
+   "selector": "start_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p001",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_2",
+   "selector": "end_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p001",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_1 and side_2",
+   "selector": "side_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p001",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "side_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p001",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_3",
+   "selector": "start_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p001",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_3",
+   "selector": "end_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p001",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_2 and side_3",
+   "selector": "side_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p001",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "side_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p001",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_4",
+   "selector": "start_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p001",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_4",
+   "selector": "end_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p001",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_3 and side_4",
+   "selector": "side_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p002",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p002",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p002",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p002",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_1",
+   "selector": "start_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p002",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_1",
+   "selector": "end_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p002",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_4 and side_1",
+   "selector": "side_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p002",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "side_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p002",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_2",
+   "selector": "start_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p002",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_2",
+   "selector": "end_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p002",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_1 and side_2",
+   "selector": "side_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p002",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "side_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p002",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_3",
+   "selector": "start_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p002",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_3",
+   "selector": "end_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p002",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_2 and side_3",
+   "selector": "side_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p002",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "side_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p002",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_4",
+   "selector": "start_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p002",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_4",
+   "selector": "end_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p002",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_3 and side_4",
+   "selector": "side_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p003",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p003",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p003",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p003",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_1",
+   "selector": "start_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p003",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_1",
+   "selector": "end_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p003",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_4 and side_1",
+   "selector": "side_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "cylindrical"
+   ],
+   "id": "r4-p003",
+   "kind": "cylindrical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "circular"
+   ],
+   "id": "r4-p003",
+   "kind": "circular",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_2",
+   "selector": "start_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "circular"
+   ],
+   "id": "r4-p003",
+   "kind": "circular",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_2",
+   "selector": "end_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p003",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_1 and side_2",
+   "selector": "side_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p003",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p003",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_3",
+   "selector": "start_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p003",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_3",
+   "selector": "end_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p003",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_2 and side_3",
+   "selector": "side_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p003",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p003",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_4",
+   "selector": "start_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p003",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_4",
+   "selector": "end_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p003",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_3 and side_4",
+   "selector": "side_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p004",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p004",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p004",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p004",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_1",
+   "selector": "start_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p004",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_1",
+   "selector": "end_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p004",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_4 and side_1",
+   "selector": "side_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "cylindrical"
+   ],
+   "id": "r4-p004",
+   "kind": "cylindrical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "circular"
+   ],
+   "id": "r4-p004",
+   "kind": "circular",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_2",
+   "selector": "start_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "circular"
+   ],
+   "id": "r4-p004",
+   "kind": "circular",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_2",
+   "selector": "end_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": false,
+   "id": "r4-p004",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_1 and side_2",
+   "selector": "side_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p004",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p004",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_3",
+   "selector": "start_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p004",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_3",
+   "selector": "end_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": false,
+   "id": "r4-p004",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_2 and side_3",
+   "selector": "side_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p004",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p004",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_4",
+   "selector": "start_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p004",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_4",
+   "selector": "end_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p004",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_3 and side_4",
+   "selector": "side_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p005",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p005",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p005",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p005",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_1",
+   "selector": "start_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p005",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_1",
+   "selector": "end_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": false,
+   "id": "r4-p005",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_4 and side_1",
+   "selector": "side_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "cylindrical"
+   ],
+   "id": "r4-p005",
+   "kind": "cylindrical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "circular"
+   ],
+   "id": "r4-p005",
+   "kind": "circular",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_2",
+   "selector": "start_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "circular"
+   ],
+   "id": "r4-p005",
+   "kind": "circular",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_2",
+   "selector": "end_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": false,
+   "id": "r4-p005",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_1 and side_2",
+   "selector": "side_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p005",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p005",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_3",
+   "selector": "start_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p005",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_3",
+   "selector": "end_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": false,
+   "id": "r4-p005",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_2 and side_3",
+   "selector": "side_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "cylindrical"
+   ],
+   "id": "r4-p005",
+   "kind": "cylindrical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "circular"
+   ],
+   "id": "r4-p005",
+   "kind": "circular",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_4",
+   "selector": "start_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "circular"
+   ],
+   "id": "r4-p005",
+   "kind": "circular",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_4",
+   "selector": "end_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": false,
+   "id": "r4-p005",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_3 and side_4",
+   "selector": "side_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p006",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p006",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "cylindrical"
+   ],
+   "id": "r4-p006",
+   "kind": "cylindrical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "circular"
+   ],
+   "id": "r4-p006",
+   "kind": "circular",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_1",
+   "selector": "start_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "circular"
+   ],
+   "id": "r4-p006",
+   "kind": "circular",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_1",
+   "selector": "end_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p007",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p007",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p007",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p007",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_1",
+   "selector": "start_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p007",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_1",
+   "selector": "end_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p007",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_4 and side_1",
+   "selector": "side_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p007",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "side_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p007",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_2",
+   "selector": "start_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p007",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_2",
+   "selector": "end_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p007",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_1 and side_2",
+   "selector": "side_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p007",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "side_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p007",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_3",
+   "selector": "start_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p007",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_3",
+   "selector": "end_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p007",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_2 and side_3",
+   "selector": "side_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p007",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "side_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p007",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_4",
+   "selector": "start_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p007",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_4",
+   "selector": "end_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p007",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_3 and side_4",
+   "selector": "side_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p008",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p008",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p008",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p008",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_1",
+   "selector": "start_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p008",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_1",
+   "selector": "end_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p008",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_4 and side_1",
+   "selector": "side_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p008",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "side_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p008",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_2",
+   "selector": "start_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p008",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_2",
+   "selector": "end_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p008",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_1 and side_2",
+   "selector": "side_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p008",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "side_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p008",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_3",
+   "selector": "start_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p008",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_3",
+   "selector": "end_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p008",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_2 and side_3",
+   "selector": "side_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p008",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "side_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p008",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_4",
+   "selector": "start_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p008",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_4",
+   "selector": "end_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p008",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_3 and side_4",
+   "selector": "side_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p009",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p009",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p009",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p009",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_1",
+   "selector": "start_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p009",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_1",
+   "selector": "end_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p009",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_4 and side_1",
+   "selector": "side_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "cylindrical"
+   ],
+   "id": "r4-p009",
+   "kind": "cylindrical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "circular"
+   ],
+   "id": "r4-p009",
+   "kind": "circular",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_2",
+   "selector": "start_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "circular"
+   ],
+   "id": "r4-p009",
+   "kind": "circular",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_2",
+   "selector": "end_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p009",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_1 and side_2",
+   "selector": "side_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p009",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p009",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_3",
+   "selector": "start_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p009",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_3",
+   "selector": "end_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p009",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_2 and side_3",
+   "selector": "side_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p009",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p009",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_4",
+   "selector": "start_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p009",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_4",
+   "selector": "end_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p009",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_3 and side_4",
+   "selector": "side_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p010",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p010",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p010",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p010",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_1",
+   "selector": "start_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p010",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_1",
+   "selector": "end_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p010",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_4 and side_1",
+   "selector": "side_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "cylindrical"
+   ],
+   "id": "r4-p010",
+   "kind": "cylindrical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "circular"
+   ],
+   "id": "r4-p010",
+   "kind": "circular",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_2",
+   "selector": "start_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "circular"
+   ],
+   "id": "r4-p010",
+   "kind": "circular",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_2",
+   "selector": "end_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": false,
+   "id": "r4-p010",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_1 and side_2",
+   "selector": "side_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p010",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p010",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_3",
+   "selector": "start_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p010",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_3",
+   "selector": "end_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": false,
+   "id": "r4-p010",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_2 and side_3",
+   "selector": "side_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p010",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p010",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_4",
+   "selector": "start_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p010",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_4",
+   "selector": "end_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p010",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_3 and side_4",
+   "selector": "side_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p011",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p011",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p011",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p011",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_1",
+   "selector": "start_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p011",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_1",
+   "selector": "end_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": false,
+   "id": "r4-p011",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_4 and side_1",
+   "selector": "side_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "cylindrical"
+   ],
+   "id": "r4-p011",
+   "kind": "cylindrical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "circular"
+   ],
+   "id": "r4-p011",
+   "kind": "circular",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_2",
+   "selector": "start_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "circular"
+   ],
+   "id": "r4-p011",
+   "kind": "circular",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_2",
+   "selector": "end_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": false,
+   "id": "r4-p011",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_1 and side_2",
+   "selector": "side_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p011",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p011",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_3",
+   "selector": "start_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p011",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_3",
+   "selector": "end_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": false,
+   "id": "r4-p011",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_2 and side_3",
+   "selector": "side_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "cylindrical"
+   ],
+   "id": "r4-p011",
+   "kind": "cylindrical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "circular"
+   ],
+   "id": "r4-p011",
+   "kind": "circular",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_4",
+   "selector": "start_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "circular"
+   ],
+   "id": "r4-p011",
+   "kind": "circular",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_4",
+   "selector": "end_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": false,
+   "id": "r4-p011",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_3 and side_4",
+   "selector": "side_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p012",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p012",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "cylindrical"
+   ],
+   "id": "r4-p012",
+   "kind": "cylindrical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "circular"
+   ],
+   "id": "r4-p012",
+   "kind": "circular",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_1",
+   "selector": "start_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "circular"
+   ],
+   "id": "r4-p012",
+   "kind": "circular",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_1",
+   "selector": "end_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p013",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p013",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p013",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p013",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_1",
+   "selector": "start_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p013",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_1",
+   "selector": "end_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p013",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_4 and side_1",
+   "selector": "side_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p013",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "side_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p013",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_2",
+   "selector": "start_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p013",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_2",
+   "selector": "end_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p013",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_1 and side_2",
+   "selector": "side_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p013",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "side_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p013",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_3",
+   "selector": "start_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p013",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_3",
+   "selector": "end_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p013",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_2 and side_3",
+   "selector": "side_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p013",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "side_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p013",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_4",
+   "selector": "start_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p013",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_4",
+   "selector": "end_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p013",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_3 and side_4",
+   "selector": "side_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p014",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p014",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p014",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p014",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_1",
+   "selector": "start_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p014",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_1",
+   "selector": "end_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p014",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_4 and side_1",
+   "selector": "side_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p014",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "side_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p014",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_2",
+   "selector": "start_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p014",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_2",
+   "selector": "end_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p014",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_1 and side_2",
+   "selector": "side_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p014",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "side_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p014",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_3",
+   "selector": "start_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p014",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_3",
+   "selector": "end_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p014",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_2 and side_3",
+   "selector": "side_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p014",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "side_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p014",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_4",
+   "selector": "start_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p014",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_4",
+   "selector": "end_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p014",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_3 and side_4",
+   "selector": "side_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p015",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p015",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p015",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p015",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_1",
+   "selector": "start_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p015",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_1",
+   "selector": "end_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p015",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_4 and side_1",
+   "selector": "side_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "cylindrical"
+   ],
+   "id": "r4-p015",
+   "kind": "cylindrical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "circular"
+   ],
+   "id": "r4-p015",
+   "kind": "circular",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_2",
+   "selector": "start_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "circular"
+   ],
+   "id": "r4-p015",
+   "kind": "circular",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_2",
+   "selector": "end_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p015",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_1 and side_2",
+   "selector": "side_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p015",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p015",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_3",
+   "selector": "start_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p015",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_3",
+   "selector": "end_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p015",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_2 and side_3",
+   "selector": "side_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p015",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p015",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_4",
+   "selector": "start_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p015",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_4",
+   "selector": "end_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p015",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_3 and side_4",
+   "selector": "side_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p016",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p016",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p016",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p016",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_1",
+   "selector": "start_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p016",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_1",
+   "selector": "end_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p016",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_4 and side_1",
+   "selector": "side_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "cylindrical"
+   ],
+   "id": "r4-p016",
+   "kind": "cylindrical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "circular"
+   ],
+   "id": "r4-p016",
+   "kind": "circular",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_2",
+   "selector": "start_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "circular"
+   ],
+   "id": "r4-p016",
+   "kind": "circular",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_2",
+   "selector": "end_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": false,
+   "id": "r4-p016",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_1 and side_2",
+   "selector": "side_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p016",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p016",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_3",
+   "selector": "start_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p016",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_3",
+   "selector": "end_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": false,
+   "id": "r4-p016",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_2 and side_3",
+   "selector": "side_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p016",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p016",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_4",
+   "selector": "start_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p016",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_4",
+   "selector": "end_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p016",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_3 and side_4",
+   "selector": "side_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p017",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p017",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p017",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p017",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_1",
+   "selector": "start_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p017",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_1",
+   "selector": "end_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": false,
+   "id": "r4-p017",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_4 and side_1",
+   "selector": "side_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "cylindrical"
+   ],
+   "id": "r4-p017",
+   "kind": "cylindrical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "circular"
+   ],
+   "id": "r4-p017",
+   "kind": "circular",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_2",
+   "selector": "start_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "circular"
+   ],
+   "id": "r4-p017",
+   "kind": "circular",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_2",
+   "selector": "end_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": false,
+   "id": "r4-p017",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_1 and side_2",
+   "selector": "side_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p017",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p017",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_3",
+   "selector": "start_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p017",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_3",
+   "selector": "end_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": false,
+   "id": "r4-p017",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_2 and side_3",
+   "selector": "side_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "cylindrical"
+   ],
+   "id": "r4-p017",
+   "kind": "cylindrical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "circular"
+   ],
+   "id": "r4-p017",
+   "kind": "circular",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_4",
+   "selector": "start_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "circular"
+   ],
+   "id": "r4-p017",
+   "kind": "circular",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_4",
+   "selector": "end_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": false,
+   "id": "r4-p017",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_3 and side_4",
+   "selector": "side_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p018",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p018",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "cylindrical"
+   ],
+   "id": "r4-p018",
+   "kind": "cylindrical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "circular"
+   ],
+   "id": "r4-p018",
+   "kind": "circular",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_1",
+   "selector": "start_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "circular"
+   ],
+   "id": "r4-p018",
+   "kind": "circular",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_1",
+   "selector": "end_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p019",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "cylindrical"
+   ],
+   "id": "r4-p019",
+   "kind": "cylindrical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_2",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "conical"
+   ],
+   "id": "r4-p019",
+   "kind": "conical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_3",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "toroidal"
+   ],
+   "id": "r4-p019",
+   "kind": "toroidal",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_4",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "spherical"
+   ],
+   "id": "r4-p019",
+   "kind": "spherical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_5",
+   "step": "r"
+  },
+  {
+   "brep": "5 faces for 5 non-empty sides and caps",
+   "id": "r4-p019",
+   "kind": "none",
+   "ok": true,
+   "resolved_by": "point (the 0.4 signature found no face)",
+   "selector": "side_6",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p020",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "cylindrical"
+   ],
+   "id": "r4-p020",
+   "kind": "cylindrical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_2",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "conical"
+   ],
+   "id": "r4-p020",
+   "kind": "conical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_3",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "toroidal"
+   ],
+   "id": "r4-p020",
+   "kind": "toroidal",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_4",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "spherical"
+   ],
+   "id": "r4-p020",
+   "kind": "spherical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_5",
+   "step": "r"
+  },
+  {
+   "brep": "7 faces for 7 non-empty sides and caps",
+   "id": "r4-p020",
+   "kind": "none",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_6",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p020",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p020",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p021",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "cylindrical"
+   ],
+   "id": "r4-p021",
+   "kind": "cylindrical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_2",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "conical"
+   ],
+   "id": "r4-p021",
+   "kind": "conical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_3",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "toroidal"
+   ],
+   "id": "r4-p021",
+   "kind": "toroidal",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_4",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "spherical"
+   ],
+   "id": "r4-p021",
+   "kind": "spherical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_5",
+   "step": "r"
+  },
+  {
+   "brep": "7 faces for 7 non-empty sides and caps",
+   "id": "r4-p021",
+   "kind": "none",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_6",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p021",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p021",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p022",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "cylindrical"
+   ],
+   "id": "r4-p022",
+   "kind": "cylindrical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_2",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "conical"
+   ],
+   "id": "r4-p022",
+   "kind": "conical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_3",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "toroidal"
+   ],
+   "id": "r4-p022",
+   "kind": "toroidal",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_4",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "spherical"
+   ],
+   "id": "r4-p022",
+   "kind": "spherical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_5",
+   "step": "r"
+  },
+  {
+   "brep": "5 faces for 5 non-empty sides and caps",
+   "id": "r4-p022",
+   "kind": "none",
+   "ok": true,
+   "resolved_by": "point (the 0.4 signature found no face)",
+   "selector": "side_6",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p023",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "cylindrical"
+   ],
+   "id": "r4-p023",
+   "kind": "cylindrical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_2",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "conical"
+   ],
+   "id": "r4-p023",
+   "kind": "conical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_3",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "toroidal"
+   ],
+   "id": "r4-p023",
+   "kind": "toroidal",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_4",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "spherical"
+   ],
+   "id": "r4-p023",
+   "kind": "spherical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_5",
+   "step": "r"
+  },
+  {
+   "brep": "7 faces for 7 non-empty sides and caps",
+   "id": "r4-p023",
+   "kind": "none",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_6",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p023",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p023",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p024",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "cylindrical"
+   ],
+   "id": "r4-p024",
+   "kind": "cylindrical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_2",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "conical"
+   ],
+   "id": "r4-p024",
+   "kind": "conical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_3",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "toroidal"
+   ],
+   "id": "r4-p024",
+   "kind": "toroidal",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_4",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "spherical"
+   ],
+   "id": "r4-p024",
+   "kind": "spherical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_5",
+   "step": "r"
+  },
+  {
+   "brep": "7 faces for 7 non-empty sides and caps",
+   "id": "r4-p024",
+   "kind": "none",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_6",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p024",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p024",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p025",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "cylindrical"
+   ],
+   "id": "r4-p025",
+   "kind": "cylindrical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_2",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "conical"
+   ],
+   "id": "r4-p025",
+   "kind": "conical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_3",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "toroidal"
+   ],
+   "id": "r4-p025",
+   "kind": "toroidal",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_4",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "spherical"
+   ],
+   "id": "r4-p025",
+   "kind": "spherical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_5",
+   "step": "r"
+  },
+  {
+   "brep": "5 faces for 5 non-empty sides and caps",
+   "id": "r4-p025",
+   "kind": "none",
+   "ok": true,
+   "resolved_by": "point (the 0.4 signature found no face)",
+   "selector": "side_6",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p026",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "cylindrical"
+   ],
+   "id": "r4-p026",
+   "kind": "cylindrical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_2",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "conical"
+   ],
+   "id": "r4-p026",
+   "kind": "conical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_3",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "toroidal"
+   ],
+   "id": "r4-p026",
+   "kind": "toroidal",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_4",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "spherical"
+   ],
+   "id": "r4-p026",
+   "kind": "spherical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_5",
+   "step": "r"
+  },
+  {
+   "brep": "7 faces for 7 non-empty sides and caps",
+   "id": "r4-p026",
+   "kind": "none",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_6",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p026",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p026",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p027",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "cylindrical"
+   ],
+   "id": "r4-p027",
+   "kind": "cylindrical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_2",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "conical"
+   ],
+   "id": "r4-p027",
+   "kind": "conical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_3",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "toroidal"
+   ],
+   "id": "r4-p027",
+   "kind": "toroidal",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_4",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "spherical"
+   ],
+   "id": "r4-p027",
+   "kind": "spherical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_5",
+   "step": "r"
+  },
+  {
+   "brep": "7 faces for 7 non-empty sides and caps",
+   "id": "r4-p027",
+   "kind": "none",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_6",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p027",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p027",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p028",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "cylindrical"
+   ],
+   "id": "r4-p028",
+   "kind": "cylindrical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_2",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "conical"
+   ],
+   "id": "r4-p028",
+   "kind": "conical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_3",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "toroidal"
+   ],
+   "id": "r4-p028",
+   "kind": "toroidal",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_4",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "spherical"
+   ],
+   "id": "r4-p028",
+   "kind": "spherical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_5",
+   "step": "r"
+  },
+  {
+   "brep": "5 faces for 5 non-empty sides and caps",
+   "id": "r4-p028",
+   "kind": "none",
+   "ok": true,
+   "resolved_by": "point (the 0.4 signature found no face)",
+   "selector": "side_6",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p029",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "cylindrical"
+   ],
+   "id": "r4-p029",
+   "kind": "cylindrical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_2",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "conical"
+   ],
+   "id": "r4-p029",
+   "kind": "conical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_3",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "toroidal"
+   ],
+   "id": "r4-p029",
+   "kind": "toroidal",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_4",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "spherical"
+   ],
+   "id": "r4-p029",
+   "kind": "spherical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_5",
+   "step": "r"
+  },
+  {
+   "brep": "7 faces for 7 non-empty sides and caps",
+   "id": "r4-p029",
+   "kind": "none",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_6",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p029",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p029",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p030",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "cylindrical"
+   ],
+   "id": "r4-p030",
+   "kind": "cylindrical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_2",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "conical"
+   ],
+   "id": "r4-p030",
+   "kind": "conical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_3",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "toroidal"
+   ],
+   "id": "r4-p030",
+   "kind": "toroidal",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_4",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "spherical"
+   ],
+   "id": "r4-p030",
+   "kind": "spherical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_5",
+   "step": "r"
+  },
+  {
+   "brep": "7 faces for 7 non-empty sides and caps",
+   "id": "r4-p030",
+   "kind": "none",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_6",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p030",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p030",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p031",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "cylindrical"
+   ],
+   "id": "r4-p031",
+   "kind": "cylindrical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_2",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "conical"
+   ],
+   "id": "r4-p031",
+   "kind": "conical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_3",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "toroidal"
+   ],
+   "id": "r4-p031",
+   "kind": "toroidal",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_4",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "spherical"
+   ],
+   "id": "r4-p031",
+   "kind": "spherical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_5",
+   "step": "r"
+  },
+  {
+   "brep": "5 faces for 5 non-empty sides and caps",
+   "id": "r4-p031",
+   "kind": "none",
+   "ok": true,
+   "resolved_by": "point (the 0.4 signature found no face)",
+   "selector": "side_6",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p032",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "cylindrical"
+   ],
+   "id": "r4-p032",
+   "kind": "cylindrical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_2",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "conical"
+   ],
+   "id": "r4-p032",
+   "kind": "conical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_3",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "toroidal"
+   ],
+   "id": "r4-p032",
+   "kind": "toroidal",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_4",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "spherical"
+   ],
+   "id": "r4-p032",
+   "kind": "spherical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_5",
+   "step": "r"
+  },
+  {
+   "brep": "7 faces for 7 non-empty sides and caps",
+   "id": "r4-p032",
+   "kind": "none",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_6",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p032",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p032",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p033",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "cylindrical"
+   ],
+   "id": "r4-p033",
+   "kind": "cylindrical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_2",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "conical"
+   ],
+   "id": "r4-p033",
+   "kind": "conical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_3",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "toroidal"
+   ],
+   "id": "r4-p033",
+   "kind": "toroidal",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_4",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "spherical"
+   ],
+   "id": "r4-p033",
+   "kind": "spherical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_5",
+   "step": "r"
+  },
+  {
+   "brep": "7 faces for 7 non-empty sides and caps",
+   "id": "r4-p033",
+   "kind": "none",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_6",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p033",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p033",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p034",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "cylindrical"
+   ],
+   "id": "r4-p034",
+   "kind": "cylindrical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_2",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "conical"
+   ],
+   "id": "r4-p034",
+   "kind": "conical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_3",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "toroidal"
+   ],
+   "id": "r4-p034",
+   "kind": "toroidal",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_4",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "spherical"
+   ],
+   "id": "r4-p034",
+   "kind": "spherical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_5",
+   "step": "r"
+  },
+  {
+   "brep": "5 faces for 5 non-empty sides and caps",
+   "id": "r4-p034",
+   "kind": "none",
+   "ok": true,
+   "resolved_by": "point (the 0.4 signature found no face)",
+   "selector": "side_6",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p035",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "cylindrical"
+   ],
+   "id": "r4-p035",
+   "kind": "cylindrical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_2",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "conical"
+   ],
+   "id": "r4-p035",
+   "kind": "conical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_3",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "toroidal"
+   ],
+   "id": "r4-p035",
+   "kind": "toroidal",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_4",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "spherical"
+   ],
+   "id": "r4-p035",
+   "kind": "spherical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_5",
+   "step": "r"
+  },
+  {
+   "brep": "7 faces for 7 non-empty sides and caps",
+   "id": "r4-p035",
+   "kind": "none",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_6",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p035",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p035",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p036",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "cylindrical"
+   ],
+   "id": "r4-p036",
+   "kind": "cylindrical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_2",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "conical"
+   ],
+   "id": "r4-p036",
+   "kind": "conical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_3",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "toroidal"
+   ],
+   "id": "r4-p036",
+   "kind": "toroidal",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_4",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "spherical"
+   ],
+   "id": "r4-p036",
+   "kind": "spherical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_5",
+   "step": "r"
+  },
+  {
+   "brep": "7 faces for 7 non-empty sides and caps",
+   "id": "r4-p036",
+   "kind": "none",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_6",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p036",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p036",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "toroidal"
+   ],
+   "id": "r4-p037",
+   "kind": "toroidal",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "toroidal"
+   ],
+   "id": "r4-p038",
+   "kind": "toroidal",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p038",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p038",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p039",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "w"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p039",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "w"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p040",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "w"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p040",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "point (the 0.4 signature found no face)",
+   "selector": "end_cap",
+   "step": "w"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p041",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "l"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p041",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "l"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p042",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "l"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p042",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "l"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p043",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p043",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p043",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p043",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_1",
+   "selector": "start_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p043",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_1",
+   "selector": "end_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p043",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_4 and side_1",
+   "selector": "side_edge_1",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p043",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "side_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p043",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_2",
+   "selector": "start_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p043",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_2",
+   "selector": "end_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p043",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_1 and side_2",
+   "selector": "side_edge_2",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p043",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "side_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p043",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_3",
+   "selector": "start_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p043",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_3",
+   "selector": "end_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p043",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_2 and side_3",
+   "selector": "side_edge_3",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p043",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "side_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p043",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of start_cap and side_4",
+   "selector": "start_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "id": "r4-p043",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of end_cap and side_4",
+   "selector": "end_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "line"
+   ],
+   "brep_corner": true,
+   "id": "r4-p043",
+   "kind": "line",
+   "ok": true,
+   "resolved_by": "shared edge of side_3 and side_4",
+   "selector": "side_edge_4",
+   "step": "e"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p044",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_1",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "cylindrical"
+   ],
+   "id": "r4-p044",
+   "kind": "cylindrical",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_2",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p044",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_3",
+   "step": "r"
+  },
+  {
+   "brep": "5 faces for 5 non-empty sides and caps",
+   "id": "r4-p044",
+   "kind": "none",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "side_4",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p044",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p044",
+   "kind": "planar",
+   "ok": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "r"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p045",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "start_cap",
+   "step": "l"
+  },
+  {
+   "brep": [
+    "planar"
+   ],
+   "id": "r4-p045",
+   "kind": "planar",
+   "ok": true,
+   "plane": true,
+   "resolved_by": "signature",
+   "selector": "end_cap",
+   "step": "l"
+  }
+ ],
+ "seconds": 20.9
+}

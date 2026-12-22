@@ -35,7 +35,7 @@ def format_program(program: Program) -> str:
 def format_source(source: bytes | str) -> str:
     """Parse then format (raises the first MelError of the source). "0.2" sources use the 0.2
     formatter, which keeps comments; every other source takes the frozen v0.1 path above."""
-    from .parser import V0_2, V0_3, V0_4, parse_v0_2, parse_v0_3, parse_v0_4, sniff_version
+    from .parser import V0_2, V0_3, V0_4, V0_5, parse_v0_2, parse_v0_3, parse_v0_4, parse_v0_5, sniff_version
     version = sniff_version(source)
     if version == V0_2:
         return format_program_v0_2(parse_v0_2(source))
@@ -43,6 +43,8 @@ def format_source(source: bytes | str) -> str:
         return format_program_v0_2(parse_v0_3(source))
     if version == V0_4:  # MEL 0.4: components before the design, then the 0.3 layout
         return format_program_v0_2(parse_v0_4(source))
+    if version == V0_5:  # MEL 0.5 (R4): the 0.4 layout
+        return format_program_v0_2(parse_v0_5(source))
     return format_program(parse(source))
 
 
