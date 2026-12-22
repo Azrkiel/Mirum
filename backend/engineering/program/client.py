@@ -325,6 +325,10 @@ class ProgramClient:
         return self._program_json('patch_preview', api.PatchPreviewRequest, program_id=program_id, patch=patch,
                                   source_id=source_id)
 
+    def view_edit(self, program_id: str, target: str, value: str, source_id: str | None = None) -> api.ViewEditResult:
+        return self._program_json('view_edit', api.ViewEditRequest, program_id=program_id, target=target, value=value,
+                                  source_id=source_id)
+
     def patch_derive(self, program_id: str, source: bytes, source_id: str | None = None) -> api.PatchDerived:
         spec = api.OPERATIONS_BY_NAME['patch_derive']
         req = self._model(api.PatchDeriveRequest, program_id=program_id, source_id=source_id)
