@@ -296,6 +296,10 @@ class _Compiler:
         if ref.parts[0] == 'require':
             raise _err('MEL-C007', ref.span, 'a requirement value is not a step or a selector')
         sym = self._lookup(ref)
+        if len(ref.parts) > 2 and sym.part is not None:  # U2: b.head.x names a step inside an imported part
+            raise _err('MEL-C031', ref.span, f'{snippet(ref.parts[0] + "." + ref.parts[1])!r} would be a step '
+                       f'inside the imported part {sym.part.name!r}: its steps are not visible here and are '
+                       'edited only in its own source')
         if len(ref.parts) > 2:
             raise _err('MEL-C008', ref.span, f'{snippet(ref.text)!r} has more than one selector')
         if sym.kind == 'name':

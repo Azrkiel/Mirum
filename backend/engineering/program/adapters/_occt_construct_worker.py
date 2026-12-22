@@ -768,7 +768,8 @@ def run_request(request: dict) -> dict:
         if request.get('verdict_cache') is True:
             geometry = {s: None for p in ir['check_plan']['predicates']
                         if p['kind'] == 'clearance_ge' and p['evaluation'] == 'measured' for s in p['subjects']}
-        shapes, _ = build(ir, step_times, cache, geometry, units=request.get('units'))
+        built: dict = {}
+        shapes, _ = build(ir, step_times, cache, geometry, units=request.get('units'), built=built)
         timing.append(['build', time.perf_counter_ns() - t0])
         timing.extend(step_times)
         output = shapes[ir['output']]
@@ -796,6 +797,8 @@ def run_request(request: dict) -> dict:
         result = {'ok': True, 'measured': measured, 'reread': reread_result,
                   'step_sha256': hashlib.sha256(data).hexdigest(), 'step_bytes': len(data),
                   'predicates': verdicts}
+        if built:  # MEL 0.4 (U2): each imported part, built once per content hash in this request
+            result['parts_built'] = sorted(built)
         if cache is not None:
             result['cache'] = cache.report()
         if vcache is not None:
