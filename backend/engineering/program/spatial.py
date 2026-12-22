@@ -375,21 +375,37 @@ class LatticeSearch(Search):
 
 def _offset_bounds(rows, ext, sizes) -> list:
     """For each grid row k, a bound b_k with |o_k| <= b_k for every offset whose moved box can meet the box: from
-    the row vectors' inverse when they are independent, else the row's own length."""
+    the rows' pseudo-inverse (A A^T)^-1 A, in exact rationals, when they are independent, else the row's length."""
     n = len(rows)
-    import numpy as np
-    a = np.array([[float(r[c]) for c in range(3)] for r in rows])  # n x 3
+    a = [[Fraction(r[c]) for c in range(3)] for r in rows]  # n x 3
+    g = [[sum(a[i][c] * a[j][c] for c in range(3)) for j in range(n)] for i in range(n)]
+    inv = _inverse(g)
+    if inv is None:  # dependent rows: no bound tighter than the grid itself
+        return [m - 1 for m in sizes]
+    pinv = [[sum(inv[k][j] * a[j][c] for j in range(n)) for c in range(3)] for k in range(n)]
     bounds = []
-    try:
-        pinv = np.linalg.pinv(a.T)  # n x 3: o = pinv @ off for off in the rows' span
-        if np.linalg.matrix_rank(a) < n:
-            raise np.linalg.LinAlgError
-        for k in range(n):
-            b = sum(abs(pinv[k][c]) * ext[c] for c in range(3))
-            bounds.append(min(sizes[k] - 1, int(b) + 1))
-    except np.linalg.LinAlgError:
-        bounds = [m - 1 for m in sizes]
+    for k in range(n):
+        b = sum(abs(float(pinv[k][c])) * ext[c] for c in range(3))
+        bounds.append(min(sizes[k] - 1, int(b) + 1))
     return bounds
+
+
+def _inverse(m: list):
+    """The inverse of a small square matrix of Fractions by Gauss-Jordan, or None when it is singular."""
+    n = len(m)
+    aug = [list(row) + [Fraction(int(i == j)) for j in range(n)] for i, row in enumerate(m)]
+    for col in range(n):
+        pivot = next((r for r in range(col, n) if aug[r][col] != 0), None)
+        if pivot is None:
+            return None
+        aug[col], aug[pivot] = aug[pivot], aug[col]
+        p = aug[col][col]
+        aug[col] = [x / p for x in aug[col]]
+        for r in range(n):
+            if r != col and aug[r][col] != 0:
+                f = aug[r][col]
+                aug[r] = [x - f * y for x, y in zip(aug[r], aug[col])]
+    return [row[n:] for row in aug]
 
 
 def find(index: Index, root_node: _Node, check: dict, nodes_by_name: dict, *, explicit: bool = False) -> Collector:
