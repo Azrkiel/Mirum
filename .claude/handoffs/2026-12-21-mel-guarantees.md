@@ -44,5 +44,5 @@ cross-platform digest) and `PYTHONPATH=.:backend python scripts/mel_r2.py all --
 
 U1 (query compiler) merged as PR #211 (`256b79c`). The U2 spec (LANGUAGE-0.4.md section 13) was approved by Kevin and
 merged as PR #212; U2 merged as PR #213 (`5db4556`), gate `scripts/mel_u2.py all` and `measured`, CI jobs
-`mel-u2` and `mel-u2-measured`. Next after U2: rechecker support for parts and imports (until then no importer
-relies on an import's `ensures`), then U3 placements (MEL 0.5).
+`mel-u2` and `mel-u2-measured`. Kevin then asked for rechecker support for parts and imports (U2.R, `scripts/mel_u2r.py`, branch
+`mel-0.4/u2-recheck`) and then U3 placements (MEL 0.5), whose spec section goes to Kevin before its code merges.

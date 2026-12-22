@@ -7,7 +7,7 @@ file is read just to find the unit to compile; nothing else on disk or on the ne
 Each unit gets its own certificate (R5's record). An importer's certificate cites each import's certificate by
 hash and its level, adds only its own obligations, and reports a level no higher than its lowest import's. It
 relies on an import's ``ensures`` only when that import's certificate is verified: built, every obligation and
-predicate passed, and agreed by the independent rechecker (which does not cover parts and imports yet).
+predicate passed, and agreed by the independent rechecker (``mirum_recheck.recheck_units``, U2.R).
 """
 from __future__ import annotations
 
@@ -67,11 +67,10 @@ def certificate_sha256(cert: dict) -> str:
 
 
 def verified(cert: dict, rechecked: bool | None = None) -> bool:
-    """Built, every obligation and predicate passed, and the independent rechecker agreed (``rechecked`` True).
-    The rechecker does not cover parts and imports yet (U2), so no import is verified and no importer relies on
-    an import's ensures."""
-    level = cert['level']
-    return (level['reported'] is not None and level['blocked_by'] is None and rechecked is True
+    """Built, every obligation and predicate passed, and the independent rechecker agreed (``rechecked`` True,
+    from ``mirum_recheck.recheck_units``). Without the rechecker's verdict nothing is verified."""
+    level = cert['level']  # a part with no ensures stops at L1 'no_requirements': nothing is left unproven
+    return (level['reported'] is not None and level['blocked_by'] in (None, 'no_requirements') and rechecked is True
             and all(o['holds'] for o in cert['obligations'])
             and all(p['state'] == 'passed' for p in cert['predicates']))
 

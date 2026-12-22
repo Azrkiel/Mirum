@@ -56,9 +56,7 @@ Scale plan item U2. Evidence: `docs/plans/checked-engineering-v1/phase-3-framewo
    fixture builds one with the store's hash check off (`verify=False`), which stands in for a collision.
 3. **Depth** is a unit's height (its longest import chain), checked at the import that would exceed 64, so it is a
    property of the unit and memoizes.
-4. **The rechecker does not cover parts or imports yet.** It returns `not_covered` and never agrees by default.
-   So no import certificate is "verified", and no importer relies on an import's `ensures`: the safe reading of
-   13.5. Extending `mirum_recheck` is follow-up work.
+4. **The rechecker** did not cover parts or imports when U2 merged; U2.R (below) added it.
 5. **Garbage collection.** In a dev run of the 10,000-part tree, one unit's 2 s compile deadline was hit during a
    full collection over the large heap; the gate harness freezes the built objects (`gc.freeze`) after the cold
    compile. The compiler is unchanged.
@@ -71,3 +69,14 @@ Frozen inputs in `backend/tests/fixtures/mel_scale/u2/` (seed 20261226), their S
 the 10,000-part tree's manifest, 100 edits and 88 construct fixtures (at least 10 positive and 10 negative per
 construct: part, export, import, a part's ensures measured). `scripts/mel_u2.py all` (CI job `mel-u2`) and
 `measured` (CI job `mel-u2-measured`, gate image) score items 1 to 8 listed in the script's docstring.
+
+## 4. U2.R: the rechecker covers parts and imports
+
+Kevin asked for this next (2026-12-22). `mirum_recheck` (stdlib only, sharing no module with the compiler) now
+derives a part's header, exports, interface and hash, and an import's `part.import` step, selectors, linear rule
+and registry v0_9 from the source map, with MEL-C028 to C032 and R009. `recheck_units` rechecks a model imports
+first: an importer sees only the rechecker's own summary of each import (interface, height, and the level it
+agreed on), refuses a source map whose bytes do not hash to its name (MEL-C028), and caps an importer's level at
+its lowest import's. It compares the unit (kind, interface hash) and the cited imports with the certificate.
+`part_units.verified` needs its verdict. Gate: `scripts/mel_u2r.py` on U2's frozen fixtures and tree plus 72
+seeded tampers frozen before scoring; evidence `evidence/mel-scale/U2R.md`.
