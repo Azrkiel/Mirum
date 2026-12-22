@@ -71,7 +71,9 @@ def test_questions_and_refusals_are_passed_on_as_plain_text():
                                   '{"kind": "shape", "shape": "../x"}', '{"kind": "design", "mel": 3}',
                                   '{"kind": "shape", "shape": "rocket-chamber", "values": {"__class__": 1}}',
                                   '[' * 100_000, '{"kind": "design", "mel": "\\ud800"}',
-                                  json.dumps({'kind': 'design', 'mel': 'import cadquery as cq\nresult = cq'})])
+                                  json.dumps({'kind': 'design', 'mel': 'import cadquery as cq\nresult = cq'})],
+                         ids=['prose', 'list', 'empty', 'values-list', 'no-such-shape', 'mel-number', 'dunder', 'deep',
+                              'half-character', 'python'])
 def test_anything_else_is_refused(text):
     with pytest.raises(SizeError):
         describe.draft(replies(text, text, text), 'a part')

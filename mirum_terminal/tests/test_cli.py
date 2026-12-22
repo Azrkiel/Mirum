@@ -134,7 +134,7 @@ def test_colour_only_on_a_terminal():
 def _view(tmp_path, title='Part', note='n'):
     points = np.array([[0, 0, 0], [10, 0, 0], [0, 20, 0], [0, 0, 30]], dtype=np.float32)
     faces = np.array([[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]], dtype=np.uint32)
-    preview.write_view(tmp_path / 'view.html', title, [('Body', points, faces)], notes=[note], cut=1)
+    preview.write_view(tmp_path / 'view.html', title, [('Body', points, faces)], notes=[note], cut=(1, .5))
     return points, faces, (tmp_path / 'view.html').read_text(encoding='utf-8')
 
 
