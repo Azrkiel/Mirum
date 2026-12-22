@@ -1,0 +1,2737 @@
+{
+ "corpus": {
+  "rows": [
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "accepted",
+    "clause": "where",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-001",
+    "ir_sha256": "32a2b2fb7ec194494890d88c9cab4e96c6cba26ffea68f604f0dae599be04bd3",
+    "not_evaluated_listed": true,
+    "predicates": [],
+    "requirements_unaffected": true,
+    "work_units": 1806
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "accepted",
+    "clause": "requires",
+    "contract_obligations": 1,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-002",
+    "ir_sha256": "a45c387ac485ec5a18b3448347d7c259eaf1738cf4443e1f07de8ab3cdbc90be",
+    "not_evaluated_listed": true,
+    "predicates": [],
+    "requirements_unaffected": true,
+    "work_units": 1806
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "accepted",
+    "clause": "ensures_value",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-003",
+    "ir_sha256": "416fdca2309c059c251c6878c4d03bf53941e0088aacfd66f2a6aa3a0e73ff22",
+    "not_evaluated_listed": true,
+    "predicates": [],
+    "requirements_unaffected": true,
+    "work_units": 1808
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "accepted",
+    "clause": "where",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-004",
+    "ir_sha256": "39ce867ce817196c141f553a974be111061d8b269630da5b996d3f2e526ef835",
+    "not_evaluated_listed": true,
+    "predicates": [],
+    "requirements_unaffected": true,
+    "work_units": 1806
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "accepted",
+    "clause": "requires",
+    "contract_obligations": 1,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-005",
+    "ir_sha256": "923d8c39a19473476cd9d32ddd1598def575d76999faf875793b3980c4e4f68c",
+    "not_evaluated_listed": true,
+    "predicates": [],
+    "requirements_unaffected": true,
+    "work_units": 1806
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "accepted",
+    "clause": "ensures_value",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-006",
+    "ir_sha256": "bf4f3eed5e44219cb5b731d163a4bc9b403ab2c59910c5eab21dfd5ffc9664a7",
+    "not_evaluated_listed": true,
+    "predicates": [],
+    "requirements_unaffected": true,
+    "work_units": 1808
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "accepted",
+    "clause": "where",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-007",
+    "ir_sha256": "bb89e4423a7a52b082044845b02a37ca5d2d45e168697335c0510acdf4eaa17a",
+    "not_evaluated_listed": true,
+    "predicates": [],
+    "requirements_unaffected": true,
+    "work_units": 1806
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "accepted",
+    "clause": "requires",
+    "contract_obligations": 1,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-008",
+    "ir_sha256": "ec753c08b92f55a64fb80e535e0fc8b3105c6469abd363717628d7d3b79245b4",
+    "not_evaluated_listed": true,
+    "predicates": [],
+    "requirements_unaffected": true,
+    "work_units": 1806
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "accepted",
+    "clause": "ensures_value",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-009",
+    "ir_sha256": "794a9965612e23109a9781418f3248e5102ae7a193d7bd86c09ebe7d0b4bd5bc",
+    "not_evaluated_listed": true,
+    "predicates": [],
+    "requirements_unaffected": true,
+    "work_units": 1808
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "accepted",
+    "clause": "where",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-010",
+    "ir_sha256": "ba9860bb3ed8ac1a560387f118ab05f99e993e13257a0ec992c8a987cb8bd4fa",
+    "not_evaluated_listed": true,
+    "predicates": [],
+    "requirements_unaffected": true,
+    "work_units": 1806
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "accepted",
+    "clause": "requires",
+    "contract_obligations": 1,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-011",
+    "ir_sha256": "10a2117976b9923dc505009f0e25eef529873e311f2a83b64bc4f34b490baf4b",
+    "not_evaluated_listed": true,
+    "predicates": [],
+    "requirements_unaffected": true,
+    "work_units": 1806
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "accepted",
+    "clause": "ensures_value",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-012",
+    "ir_sha256": "1ca62db91711223eb1df2db14df21d2850ec093ae16c7f59970479e55da75b03",
+    "not_evaluated_listed": true,
+    "predicates": [],
+    "requirements_unaffected": true,
+    "work_units": 1808
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "accepted",
+    "clause": "where",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-013",
+    "ir_sha256": "456a017be57a2fd7ed61c55223d728d1f612b07b18efa788591c5b9d7a31e9c2",
+    "not_evaluated_listed": true,
+    "predicates": [],
+    "requirements_unaffected": true,
+    "work_units": 1806
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "accepted",
+    "clause": "requires",
+    "contract_obligations": 1,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-014",
+    "ir_sha256": "9255828fce53ea260a8a694ae476eb85139c8bb951cf3057679323ca67b315a7",
+    "not_evaluated_listed": true,
+    "predicates": [],
+    "requirements_unaffected": true,
+    "work_units": 1806
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "accepted",
+    "clause": "ensures_value",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-015",
+    "ir_sha256": "b5b662c5dfd89509f452863063c0b4ddb36a2ee3f23efb9a2c3d8d86bee84f15",
+    "not_evaluated_listed": true,
+    "predicates": [],
+    "requirements_unaffected": true,
+    "work_units": 1808
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "accepted",
+    "clause": "where",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-016",
+    "ir_sha256": "9cff43c61998248fd19a45e2d1876683709596ffd694ef7af2dc44a265be4dad",
+    "not_evaluated_listed": true,
+    "predicates": [],
+    "requirements_unaffected": true,
+    "work_units": 1806
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "accepted",
+    "clause": "requires",
+    "contract_obligations": 1,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-017",
+    "ir_sha256": "fda5c6b04cdc9bbca4a4a143ce605ce37ee441415a9e1125e7c6ad77247b464e",
+    "not_evaluated_listed": true,
+    "predicates": [],
+    "requirements_unaffected": true,
+    "work_units": 1806
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "accepted",
+    "clause": "ensures_value",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-018",
+    "ir_sha256": "8c0e9167b111a71fc7268f23d684fbb2019adfbc50dddbd705178a0790aa3d69",
+    "not_evaluated_listed": true,
+    "predicates": [],
+    "requirements_unaffected": true,
+    "work_units": 1808
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "accepted",
+    "clause": "where",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-019",
+    "ir_sha256": "81002649416e62c6f19183112dcbd1b413f0c7a8e8af2de00d92473e91af55ad",
+    "not_evaluated_listed": true,
+    "predicates": [],
+    "requirements_unaffected": true,
+    "work_units": 1806
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "accepted",
+    "clause": "requires",
+    "contract_obligations": 1,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-020",
+    "ir_sha256": "3afc6c3e950a752922fe66f9127e85d0a403a0c1c2fb2a0ce975248acdf1561f",
+    "not_evaluated_listed": true,
+    "predicates": [],
+    "requirements_unaffected": true,
+    "work_units": 1806
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "accepted",
+    "clause": "ensures_value",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-021",
+    "ir_sha256": "96ba48d1e9ef106823f2ab6662f655bbd886792cc2f1af4351f1bde976c0d61d",
+    "not_evaluated_listed": true,
+    "predicates": [],
+    "requirements_unaffected": true,
+    "work_units": 1808
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "accepted",
+    "clause": "where",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-022",
+    "ir_sha256": "040e8f61669124b4b8ab338c7eeb33b5e215480565aabe8d7c235e8d465f4a9b",
+    "not_evaluated_listed": true,
+    "predicates": [],
+    "requirements_unaffected": true,
+    "work_units": 1806
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "accepted",
+    "clause": "requires",
+    "contract_obligations": 1,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-023",
+    "ir_sha256": "41441cc44a0764a4f03cc0262c6f80cb3ee938d9d4f284e0bf0c0da3b9d68bed",
+    "not_evaluated_listed": true,
+    "predicates": [],
+    "requirements_unaffected": true,
+    "work_units": 1806
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "accepted",
+    "clause": "ensures_value",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-024",
+    "ir_sha256": "48f651bb50c97b20436e7809be3c304796641e7aaadd302186a80698071eead6",
+    "not_evaluated_listed": true,
+    "predicates": [],
+    "requirements_unaffected": true,
+    "work_units": 1808
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "accepted",
+    "clause": "where",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-025",
+    "ir_sha256": "bf7f5f66cb5b1e4260562179158d456ed68ce22927f47874b97ecfe00f68d6c4",
+    "not_evaluated_listed": true,
+    "predicates": [],
+    "requirements_unaffected": true,
+    "work_units": 1806
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "accepted",
+    "clause": "requires",
+    "contract_obligations": 1,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-026",
+    "ir_sha256": "89af3a4fedec0394304ee64ef69e31cdd998f2fa2c80a70768361fced8b33e65",
+    "not_evaluated_listed": true,
+    "predicates": [],
+    "requirements_unaffected": true,
+    "work_units": 1806
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "accepted",
+    "clause": "ensures_value",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-027",
+    "ir_sha256": "50e11e4def50cd3deeccae292ad628794de2dc3181aa7f92d3637de2a0a74937",
+    "not_evaluated_listed": true,
+    "predicates": [],
+    "requirements_unaffected": true,
+    "work_units": 1808
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "accepted",
+    "clause": "where",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-028",
+    "ir_sha256": "3359226c021c28a7ff06137a34875e7e42cf189a03eb2c44fa6d191bcc5d9228",
+    "not_evaluated_listed": true,
+    "predicates": [],
+    "requirements_unaffected": true,
+    "work_units": 1806
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "accepted",
+    "clause": "requires",
+    "contract_obligations": 1,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-029",
+    "ir_sha256": "5ba7a8d9c87c00c4e764225222811446d6911412f38affda6405c81652ac2f54",
+    "not_evaluated_listed": true,
+    "predicates": [],
+    "requirements_unaffected": true,
+    "work_units": 1806
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "accepted",
+    "clause": "ensures_value",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-030",
+    "ir_sha256": "4f6909dd1de5e891063c9fdb4e9817ba37b70623154c6899102fd2f7508242c2",
+    "not_evaluated_listed": true,
+    "predicates": [],
+    "requirements_unaffected": true,
+    "work_units": 1808
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "accepted",
+    "clause": "where",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-031",
+    "ir_sha256": "1051c89bf6925032a17ae78d9f852d40bac2021a460b5d8332ef24fe78f1004e",
+    "not_evaluated_listed": true,
+    "predicates": [],
+    "requirements_unaffected": true,
+    "work_units": 1806
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "accepted",
+    "clause": "requires",
+    "contract_obligations": 1,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-032",
+    "ir_sha256": "048698585f7580c09c8563e1f5c3fa5669bd8f63b4f641f1155350420546ccc2",
+    "not_evaluated_listed": true,
+    "predicates": [],
+    "requirements_unaffected": true,
+    "work_units": 1806
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "accepted",
+    "clause": "ensures_value",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-033",
+    "ir_sha256": "8d04d8179874fc3608101041c9796b3bd9a1f443bfda8872665feccbcff6ff70",
+    "not_evaluated_listed": true,
+    "predicates": [],
+    "requirements_unaffected": true,
+    "work_units": 1808
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "accepted",
+    "clause": "where",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-034",
+    "ir_sha256": "e93a9f714c5688e485598cc1938f8191738fb8cb7759220794019bce8e34fb74",
+    "not_evaluated_listed": true,
+    "predicates": [],
+    "requirements_unaffected": true,
+    "work_units": 1806
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "accepted",
+    "clause": "requires",
+    "contract_obligations": 1,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-035",
+    "ir_sha256": "8241a5d0742259bdd3421892df10e1912f2ea454d1506405f41cd6aaa6ec66aa",
+    "not_evaluated_listed": true,
+    "predicates": [],
+    "requirements_unaffected": true,
+    "work_units": 1806
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "accepted",
+    "clause": "ensures_value",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-036",
+    "ir_sha256": "318928b667bda5d6726649433a0c41fd592f9c007be80d19e1d460d8bbaba98b",
+    "not_evaluated_listed": true,
+    "predicates": [],
+    "requirements_unaffected": true,
+    "work_units": 1808
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "measured",
+    "clause": "ensures_measured",
+    "contract_obligations": 0,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-037",
+    "ir_sha256": "d3a92f015b02627850409604879275f28b6a0d0b68225cdd2bb41fb1d57c3ff6",
+    "not_evaluated_listed": true,
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 448.0,
+      "subjects": [
+       "k__pin"
+      ]
+     },
+     {
+      "id": "ensures.k.2",
+      "kind": "volume_ge",
+      "limit": 422.4,
+      "subjects": [
+       "k__pin"
+      ]
+     },
+     {
+      "id": "ensures.k.3",
+      "kind": "extent_z_le",
+      "limit": 8.08,
+      "subjects": [
+       "k__pin"
+      ]
+     },
+     {
+      "id": "ensures.k.4",
+      "kind": "extent_x_le",
+      "limit": 8.08,
+      "subjects": [
+       "k__pin"
+      ]
+     }
+    ],
+    "requirements_unaffected": true,
+    "work_units": 1816
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "measured",
+    "clause": "ensures_measured",
+    "contract_obligations": 0,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-038",
+    "ir_sha256": "986b1123c89c144a8857c09f909b49b1d3072dba8a1155031d4b9f45acf80e1c",
+    "not_evaluated_listed": true,
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 196.0,
+      "subjects": [
+       "k__pin"
+      ]
+     },
+     {
+      "id": "ensures.k.2",
+      "kind": "volume_ge",
+      "limit": 168.0,
+      "subjects": [
+       "k__pin"
+      ]
+     },
+     {
+      "id": "ensures.k.3",
+      "kind": "extent_z_le",
+      "limit": 14.14,
+      "subjects": [
+       "k__pin"
+      ]
+     },
+     {
+      "id": "ensures.k.4",
+      "kind": "extent_x_le",
+      "limit": 4.04,
+      "subjects": [
+       "k__pin"
+      ]
+     }
+    ],
+    "requirements_unaffected": true,
+    "work_units": 1816
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "measured",
+    "clause": "ensures_measured",
+    "contract_obligations": 0,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-039",
+    "ir_sha256": "a4602b3cdedc4663647bcdefc3e9758648c584e3a8c1088c0f3b35d0dc1b860e",
+    "not_evaluated_listed": true,
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 1764.0,
+      "subjects": [
+       "k__pin"
+      ]
+     },
+     {
+      "id": "ensures.k.2",
+      "kind": "volume_ge",
+      "limit": 1512.0,
+      "subjects": [
+       "k__pin"
+      ]
+     },
+     {
+      "id": "ensures.k.3",
+      "kind": "extent_z_le",
+      "limit": 14.14,
+      "subjects": [
+       "k__pin"
+      ]
+     },
+     {
+      "id": "ensures.k.4",
+      "kind": "extent_x_le",
+      "limit": 12.120000000000001,
+      "subjects": [
+       "k__pin"
+      ]
+     }
+    ],
+    "requirements_unaffected": true,
+    "work_units": 1816
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "measured",
+    "clause": "ensures_measured",
+    "contract_obligations": 0,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-040",
+    "ir_sha256": "da0a06c1d0fbe212ad1461557eb835af6c0aa80c170f219cbada673406f1fbbd",
+    "not_evaluated_listed": true,
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 252.0,
+      "subjects": [
+       "k__pin"
+      ]
+     },
+     {
+      "id": "ensures.k.2",
+      "kind": "volume_ge",
+      "limit": 237.59999999999997,
+      "subjects": [
+       "k__pin"
+      ]
+     },
+     {
+      "id": "ensures.k.3",
+      "kind": "extent_z_le",
+      "limit": 8.08,
+      "subjects": [
+       "k__pin"
+      ]
+     },
+     {
+      "id": "ensures.k.4",
+      "kind": "extent_x_le",
+      "limit": 6.0600000000000005,
+      "subjects": [
+       "k__pin"
+      ]
+     }
+    ],
+    "requirements_unaffected": true,
+    "work_units": 1816
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "measured",
+    "clause": "ensures_measured",
+    "contract_obligations": 0,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-041",
+    "ir_sha256": "d975f7ac147c8344446bc2c09b3851304b908afebe5c4720647fe0606498c930",
+    "not_evaluated_listed": true,
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 84.0,
+      "subjects": [
+       "k__pin"
+      ]
+     },
+     {
+      "id": "ensures.k.2",
+      "kind": "volume_ge",
+      "limit": 72.0,
+      "subjects": [
+       "k__pin"
+      ]
+     },
+     {
+      "id": "ensures.k.3",
+      "kind": "extent_z_le",
+      "limit": 6.0600000000000005,
+      "subjects": [
+       "k__pin"
+      ]
+     },
+     {
+      "id": "ensures.k.4",
+      "kind": "extent_x_le",
+      "limit": 4.04,
+      "subjects": [
+       "k__pin"
+      ]
+     }
+    ],
+    "requirements_unaffected": true,
+    "work_units": 1816
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "measured",
+    "clause": "ensures_measured",
+    "contract_obligations": 0,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-042",
+    "ir_sha256": "ac4d6a5a2b64d05441a8b94f27994baa8bfffeb17490148f2c176a5777637725",
+    "not_evaluated_listed": true,
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 157.5,
+      "subjects": [
+       "k__pin"
+      ]
+     },
+     {
+      "id": "ensures.k.2",
+      "kind": "volume_ge",
+      "limit": 139.5,
+      "subjects": [
+       "k__pin"
+      ]
+     },
+     {
+      "id": "ensures.k.3",
+      "kind": "extent_z_le",
+      "limit": 5.05,
+      "subjects": [
+       "k__pin"
+      ]
+     },
+     {
+      "id": "ensures.k.4",
+      "kind": "extent_x_le",
+      "limit": 6.0600000000000005,
+      "subjects": [
+       "k__pin"
+      ]
+     }
+    ],
+    "requirements_unaffected": true,
+    "work_units": 1816
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "measured",
+    "clause": "ensures_measured",
+    "contract_obligations": 0,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-043",
+    "ir_sha256": "6edff730f2a5049be5473f1a51b7297d2acb4d4d4f1f5b5d1672ee1016f6d493",
+    "not_evaluated_listed": true,
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 210.0,
+      "subjects": [
+       "k__pin"
+      ]
+     },
+     {
+      "id": "ensures.k.2",
+      "kind": "volume_ge",
+      "limit": 198.0,
+      "subjects": [
+       "k__pin"
+      ]
+     },
+     {
+      "id": "ensures.k.3",
+      "kind": "extent_z_le",
+      "limit": 15.15,
+      "subjects": [
+       "k__pin"
+      ]
+     },
+     {
+      "id": "ensures.k.4",
+      "kind": "extent_x_le",
+      "limit": 4.04,
+      "subjects": [
+       "k__pin"
+      ]
+     }
+    ],
+    "requirements_unaffected": true,
+    "work_units": 1816
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "measured",
+    "clause": "ensures_measured",
+    "contract_obligations": 0,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-044",
+    "ir_sha256": "44ffbfb6830bfa2e8320de747c2948bc1ad751f3d17c0d2765dfe8e015699842",
+    "not_evaluated_listed": true,
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 224.0,
+      "subjects": [
+       "k__pin"
+      ]
+     },
+     {
+      "id": "ensures.k.2",
+      "kind": "volume_ge",
+      "limit": 198.4,
+      "subjects": [
+       "k__pin"
+      ]
+     },
+     {
+      "id": "ensures.k.3",
+      "kind": "extent_z_le",
+      "limit": 4.04,
+      "subjects": [
+       "k__pin"
+      ]
+     },
+     {
+      "id": "ensures.k.4",
+      "kind": "extent_x_le",
+      "limit": 8.08,
+      "subjects": [
+       "k__pin"
+      ]
+     }
+    ],
+    "requirements_unaffected": true,
+    "work_units": 1816
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "measured",
+    "clause": "ensures_measured",
+    "contract_obligations": 0,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-045",
+    "ir_sha256": "c0e534d48f6ec75e75e2f8dd6cc5467010051a796eb5ffd8060339fda55c7776",
+    "not_evaluated_listed": true,
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 840.0,
+      "subjects": [
+       "k__pin"
+      ]
+     },
+     {
+      "id": "ensures.k.2",
+      "kind": "volume_ge",
+      "limit": 744.0,
+      "subjects": [
+       "k__pin"
+      ]
+     },
+     {
+      "id": "ensures.k.3",
+      "kind": "extent_z_le",
+      "limit": 15.15,
+      "subjects": [
+       "k__pin"
+      ]
+     },
+     {
+      "id": "ensures.k.4",
+      "kind": "extent_x_le",
+      "limit": 8.08,
+      "subjects": [
+       "k__pin"
+      ]
+     }
+    ],
+    "requirements_unaffected": true,
+    "work_units": 1816
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "measured",
+    "clause": "ensures_measured",
+    "contract_obligations": 0,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-046",
+    "ir_sha256": "07bb5fc05c5e328941cf791df317cec05553a42b3333cd1c00c88fcfc2116e0f",
+    "not_evaluated_listed": true,
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 787.5,
+      "subjects": [
+       "k__pin"
+      ]
+     },
+     {
+      "id": "ensures.k.2",
+      "kind": "volume_ge",
+      "limit": 742.5,
+      "subjects": [
+       "k__pin"
+      ]
+     },
+     {
+      "id": "ensures.k.3",
+      "kind": "extent_z_le",
+      "limit": 9.09,
+      "subjects": [
+       "k__pin"
+      ]
+     },
+     {
+      "id": "ensures.k.4",
+      "kind": "extent_x_le",
+      "limit": 10.1,
+      "subjects": [
+       "k__pin"
+      ]
+     }
+    ],
+    "requirements_unaffected": true,
+    "work_units": 1816
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "measured",
+    "clause": "ensures_measured",
+    "contract_obligations": 0,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-047",
+    "ir_sha256": "4b1831bf0310129c88955c289cc5b1184430b32ab64c650204da9a51117573b0",
+    "not_evaluated_listed": true,
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 196.0,
+      "subjects": [
+       "k__pin"
+      ]
+     },
+     {
+      "id": "ensures.k.2",
+      "kind": "volume_ge",
+      "limit": 173.6,
+      "subjects": [
+       "k__pin"
+      ]
+     },
+     {
+      "id": "ensures.k.3",
+      "kind": "extent_z_le",
+      "limit": 14.14,
+      "subjects": [
+       "k__pin"
+      ]
+     },
+     {
+      "id": "ensures.k.4",
+      "kind": "extent_x_le",
+      "limit": 4.04,
+      "subjects": [
+       "k__pin"
+      ]
+     }
+    ],
+    "requirements_unaffected": true,
+    "work_units": 1816
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "measured",
+    "clause": "ensures_measured",
+    "contract_obligations": 0,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-048",
+    "ir_sha256": "4619391b04eebbd214d696f46935db1ca10cc1c92d89db27becf4ac588f3785d",
+    "not_evaluated_listed": true,
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 1225.0,
+      "subjects": [
+       "k__pin"
+      ]
+     },
+     {
+      "id": "ensures.k.2",
+      "kind": "volume_ge",
+      "limit": 1085.0,
+      "subjects": [
+       "k__pin"
+      ]
+     },
+     {
+      "id": "ensures.k.3",
+      "kind": "extent_z_le",
+      "limit": 14.14,
+      "subjects": [
+       "k__pin"
+      ]
+     },
+     {
+      "id": "ensures.k.4",
+      "kind": "extent_x_le",
+      "limit": 10.1,
+      "subjects": [
+       "k__pin"
+      ]
+     }
+    ],
+    "requirements_unaffected": true,
+    "work_units": 1816
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "measured",
+    "clause": "ensures_measured",
+    "contract_obligations": 0,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-049",
+    "ir_sha256": "a080eb9e2ca000ce063579de7e5b5339368624cecf44f18bfa9edf98349402ce",
+    "not_evaluated_listed": true,
+    "predicates": [
+     {
+      "id": "ensures.two.1",
+      "kind": "clearance_ge",
+      "limit": 7.0,
+      "subjects": [
+       "two__a",
+       "two__b"
+      ]
+     }
+    ],
+    "requirements_unaffected": true,
+    "work_units": 2936
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "measured",
+    "clause": "ensures_measured",
+    "contract_obligations": 0,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-050",
+    "ir_sha256": "0b08fa2aec192eb894c527866ecf1bd662962466982c0aa8e378746380eed87a",
+    "not_evaluated_listed": true,
+    "predicates": [
+     {
+      "id": "ensures.two.1",
+      "kind": "clearance_ge",
+      "limit": 6.0,
+      "subjects": [
+       "two__a",
+       "two__b"
+      ]
+     }
+    ],
+    "requirements_unaffected": true,
+    "work_units": 2936
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "measured",
+    "clause": "ensures_measured",
+    "contract_obligations": 0,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-051",
+    "ir_sha256": "70c71c678f0a9c6afba21430b54ddb73963e0d95dfbd705de6efa4cf53baf7b7",
+    "not_evaluated_listed": true,
+    "predicates": [
+     {
+      "id": "ensures.two.1",
+      "kind": "clearance_ge",
+      "limit": 3.0,
+      "subjects": [
+       "two__a",
+       "two__b"
+      ]
+     }
+    ],
+    "requirements_unaffected": true,
+    "work_units": 2936
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "measured",
+    "clause": "ensures_measured",
+    "contract_obligations": 0,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-052",
+    "ir_sha256": "d8bea2f5cd563ee352e9fffc1085ffbe0761eb58eed773be9a40175094e76548",
+    "not_evaluated_listed": true,
+    "predicates": [
+     {
+      "id": "ensures.two.1",
+      "kind": "clearance_ge",
+      "limit": 4.0,
+      "subjects": [
+       "two__a",
+       "two__b"
+      ]
+     }
+    ],
+    "requirements_unaffected": true,
+    "work_units": 2936
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "measured",
+    "clause": "ensures_measured",
+    "contract_obligations": 0,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-053",
+    "ir_sha256": "66f64aca76ac7525f21cb4014a2bb57d32d209fff93fc335fbaba7a6538f53d1",
+    "not_evaluated_listed": true,
+    "predicates": [
+     {
+      "id": "ensures.two.1",
+      "kind": "clearance_ge",
+      "limit": 3.0,
+      "subjects": [
+       "two__a",
+       "two__b"
+      ]
+     }
+    ],
+    "requirements_unaffected": true,
+    "work_units": 2936
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "measured",
+    "clause": "ensures_measured",
+    "contract_obligations": 0,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-054",
+    "ir_sha256": "7d48a35da62b9604bcfc853632e9dd08f56d2bd32ecd3bc5de9cf2929d869808",
+    "not_evaluated_listed": true,
+    "predicates": [
+     {
+      "id": "ensures.two.1",
+      "kind": "clearance_ge",
+      "limit": 9.0,
+      "subjects": [
+       "two__a",
+       "two__b"
+      ]
+     }
+    ],
+    "requirements_unaffected": true,
+    "work_units": 2936
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "measured",
+    "clause": "ensures_measured",
+    "contract_obligations": 0,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-055",
+    "ir_sha256": "81ad31932fa196628a326c5d5dfb63eb10cdb99d1b338c40ce024debcc11d236",
+    "not_evaluated_listed": true,
+    "predicates": [
+     {
+      "id": "ensures.o__inner.1",
+      "kind": "volume_le",
+      "limit": 76.80000000000001,
+      "subjects": [
+       "o__inner__pin"
+      ]
+     }
+    ],
+    "requirements_unaffected": true,
+    "work_units": 1820
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "measured",
+    "clause": "ensures_measured",
+    "contract_obligations": 0,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "id": "r3-056",
+    "ir_sha256": "32b7edbe7efea07cc173c79181a1af94f8ec66ec7a860760d63082f52ee255fd",
+    "not_evaluated_listed": true,
+    "predicates": [
+     {
+      "id": "ensures.o__inner.1",
+      "kind": "volume_le",
+      "limit": 172.8,
+      "subjects": [
+       "o__inner__pin"
+      ]
+     }
+    ],
+    "requirements_unaffected": true,
+    "work_units": 1820
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "violation",
+    "clause": "where",
+    "code": "MEL-C025",
+    "column": 56,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-057",
+    "line": 10,
+    "message": "boss k: r where 0 mm < r and r <= 8 mm fails with r = 9 mm",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "violation",
+    "clause": "requires",
+    "code": "MEL-C025",
+    "column": 12,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-058",
+    "line": 12,
+    "message": "boss k: requires h >= r fails with h = 2 mm, r = 3 mm",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "violation",
+    "clause": "ensures_value",
+    "code": "MEL-C025",
+    "column": 3,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-059",
+    "line": 3,
+    "message": "boss k: ensures value r * 2 <= 5 mm fails with r = 4 mm",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "violation",
+    "clause": "where",
+    "code": "MEL-C025",
+    "column": 56,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-060",
+    "line": 10,
+    "message": "boss k: r where 0 mm < r and r <= 7 mm fails with r = 0 mm",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "violation",
+    "clause": "requires",
+    "code": "MEL-C025",
+    "column": 12,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-061",
+    "line": 12,
+    "message": "boss k: requires h >= r fails with h = 2 mm, r = 6 mm",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "violation",
+    "clause": "ensures_value",
+    "code": "MEL-C025",
+    "column": 3,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-062",
+    "line": 3,
+    "message": "boss k: ensures value r * 2 <= 4 mm fails with r = 6 mm",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "violation",
+    "clause": "where",
+    "code": "MEL-C025",
+    "column": 56,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-063",
+    "line": 10,
+    "message": "boss k: r where 0 mm < r and r <= 8 mm fails with r = 9 mm",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "violation",
+    "clause": "requires",
+    "code": "MEL-C025",
+    "column": 12,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-064",
+    "line": 12,
+    "message": "boss k: requires h >= r fails with h = 2 mm, r = 4 mm",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "violation",
+    "clause": "ensures_value",
+    "code": "MEL-C025",
+    "column": 3,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-065",
+    "line": 3,
+    "message": "boss k: ensures value r * 2 <= 5 mm fails with r = 6 mm",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "violation",
+    "clause": "where",
+    "code": "MEL-C025",
+    "column": 56,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-066",
+    "line": 10,
+    "message": "boss k: r where 0 mm < r and r <= 9 mm fails with r = 0 mm",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "violation",
+    "clause": "requires",
+    "code": "MEL-C025",
+    "column": 12,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-067",
+    "line": 12,
+    "message": "boss k: requires h >= r fails with h = 1 mm, r = 5 mm",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "violation",
+    "clause": "ensures_value",
+    "code": "MEL-C025",
+    "column": 3,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-068",
+    "line": 3,
+    "message": "boss k: ensures value r * 2 <= 5 mm fails with r = 3 mm",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "violation",
+    "clause": "where",
+    "code": "MEL-C025",
+    "column": 56,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-069",
+    "line": 10,
+    "message": "boss k: r where 0 mm < r and r <= 8 mm fails with r = 10 mm",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "violation",
+    "clause": "requires",
+    "code": "MEL-C025",
+    "column": 12,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-070",
+    "line": 12,
+    "message": "boss k: requires h >= r fails with h = 2 mm, r = 3 mm",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "violation",
+    "clause": "ensures_value",
+    "code": "MEL-C025",
+    "column": 3,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-071",
+    "line": 3,
+    "message": "boss k: ensures value r * 2 <= 6 mm fails with r = 4 mm",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "violation",
+    "clause": "where",
+    "code": "MEL-C025",
+    "column": 56,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-072",
+    "line": 10,
+    "message": "boss k: r where 0 mm < r and r <= 5 mm fails with r = 0 mm",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "violation",
+    "clause": "requires",
+    "code": "MEL-C025",
+    "column": 12,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-073",
+    "line": 12,
+    "message": "boss k: requires h >= r fails with h = 2 mm, r = 5 mm",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "violation",
+    "clause": "ensures_value",
+    "code": "MEL-C025",
+    "column": 3,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-074",
+    "line": 3,
+    "message": "boss k: ensures value r * 2 <= 5 mm fails with r = 7 mm",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "violation",
+    "clause": "where",
+    "code": "MEL-C025",
+    "column": 56,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-075",
+    "line": 10,
+    "message": "boss k: r where 0 mm < r and r <= 8 mm fails with r = 11 mm",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "violation",
+    "clause": "requires",
+    "code": "MEL-C025",
+    "column": 12,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-076",
+    "line": 12,
+    "message": "boss k: requires h >= r fails with h = 1 mm, r = 5 mm",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "violation",
+    "clause": "ensures_value",
+    "code": "MEL-C025",
+    "column": 3,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-077",
+    "line": 3,
+    "message": "boss k: ensures value r * 2 <= 6 mm fails with r = 5 mm",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "violation",
+    "clause": "where",
+    "code": "MEL-C025",
+    "column": 56,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-078",
+    "line": 10,
+    "message": "boss k: r where 0 mm < r and r <= 7 mm fails with r = 0 mm",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "violation",
+    "clause": "requires",
+    "code": "MEL-C025",
+    "column": 12,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-079",
+    "line": 12,
+    "message": "boss k: requires h >= r fails with h = 2 mm, r = 4 mm",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "violation",
+    "clause": "ensures_value",
+    "code": "MEL-C025",
+    "column": 3,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-080",
+    "line": 3,
+    "message": "boss k: ensures value r * 2 <= 6 mm fails with r = 5 mm",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "violation",
+    "clause": "where",
+    "code": "MEL-C025",
+    "column": 56,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-081",
+    "line": 10,
+    "message": "boss k: r where 0 mm < r and r <= 9 mm fails with r = 13 mm",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "violation",
+    "clause": "requires",
+    "code": "MEL-C025",
+    "column": 12,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-082",
+    "line": 12,
+    "message": "boss k: requires h >= r fails with h = 5 mm, r = 6 mm",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "violation",
+    "clause": "ensures_value",
+    "code": "MEL-C025",
+    "column": 3,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-083",
+    "line": 3,
+    "message": "boss k: ensures value r * 2 <= 8 mm fails with r = 6 mm",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "violation",
+    "clause": "where",
+    "code": "MEL-C025",
+    "column": 56,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-084",
+    "line": 10,
+    "message": "boss k: r where 0 mm < r and r <= 7 mm fails with r = 0 mm",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "violation",
+    "clause": "requires",
+    "code": "MEL-C025",
+    "column": 12,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-085",
+    "line": 12,
+    "message": "boss k: requires h >= r fails with h = 2 mm, r = 4 mm",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "violation",
+    "clause": "ensures_value",
+    "code": "MEL-C025",
+    "column": 3,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-086",
+    "line": 3,
+    "message": "boss k: ensures value r * 2 <= 5 mm fails with r = 5 mm",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "violation",
+    "clause": "where",
+    "code": "MEL-C025",
+    "column": 56,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-087",
+    "line": 10,
+    "message": "boss k: r where 0 mm < r and r <= 9 mm fails with r = 12 mm",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "violation",
+    "clause": "requires",
+    "code": "MEL-C025",
+    "column": 12,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-088",
+    "line": 12,
+    "message": "boss k: requires h >= r fails with h = 2 mm, r = 3 mm",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "violation",
+    "clause": "ensures_value",
+    "code": "MEL-C025",
+    "column": 3,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-089",
+    "line": 3,
+    "message": "boss k: ensures value r * 2 <= 8 mm fails with r = 5 mm",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "violation",
+    "clause": "where",
+    "code": "MEL-C025",
+    "column": 56,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-090",
+    "line": 10,
+    "message": "boss k: r where 0 mm < r and r <= 5 mm fails with r = 0 mm",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "violation",
+    "clause": "requires",
+    "code": "MEL-C025",
+    "column": 12,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-091",
+    "line": 12,
+    "message": "boss k: requires h >= r fails with h = 3 mm, r = 5 mm",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "violation",
+    "clause": "ensures_value",
+    "code": "MEL-C025",
+    "column": 3,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-092",
+    "line": 3,
+    "message": "boss k: ensures value r * 2 <= 5 mm fails with r = 4 mm",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "fault",
+    "clause": "reads_later_param",
+    "code": "MEL-C006",
+    "column": 71,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-093",
+    "line": 2,
+    "message": "a contract clause cannot read 'h' here",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "fault",
+    "clause": "reads_let_in_requires",
+    "code": "MEL-C006",
+    "column": 12,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-094",
+    "line": 3,
+    "message": "a contract clause cannot read 'q' here",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "fault",
+    "clause": "reads_step",
+    "code": "MEL-C006",
+    "column": 17,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-095",
+    "line": 3,
+    "message": "a contract clause cannot read 'pin' here",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "fault",
+    "clause": "unknown_measure",
+    "code": "MEL-C027",
+    "column": 20,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-096",
+    "line": 3,
+    "message": "unknown measure 'mass'; use volume, extent_x, extent_y, extent_z, distance",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "fault",
+    "clause": "measure_arity",
+    "code": "MEL-C027",
+    "column": 20,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-097",
+    "line": 3,
+    "message": "distance measures 2 steps",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "fault",
+    "clause": "measure_direction",
+    "code": "MEL-C027",
+    "column": 34,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-098",
+    "line": 3,
+    "message": "ensures measured extent_z takes <=",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "fault",
+    "clause": "measure_unknown_step",
+    "code": "MEL-C006",
+    "column": 27,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-099",
+    "line": 3,
+    "message": "'cap' is not a step of 'boss'",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "fault",
+    "clause": "measure_dimension",
+    "code": "MEL-C010",
+    "column": 35,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-100",
+    "line": 3,
+    "message": "volume is compared with a volume, not mm^2",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "fault",
+    "clause": "compare_dimensions",
+    "code": "MEL-C010",
+    "column": 12,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-101",
+    "line": 3,
+    "message": "> compares mm with 1",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "fault",
+    "clause": "undecided",
+    "code": "MEL-C026",
+    "column": 12,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-102",
+    "line": 3,
+    "message": "cannot decide requires sqrt(r * r * 2) * sqrt(2 * h * h) == 2 * r * h",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "fault",
+    "clause": "where_on_solid",
+    "code": "MEL-C027",
+    "column": 34,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-103",
+    "line": 2,
+    "message": "base is a solid: a where clause refines a value parameter",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "fault",
+    "clause": "reads_later_param",
+    "code": "MEL-C006",
+    "column": 71,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-104",
+    "line": 2,
+    "message": "a contract clause cannot read 'h' here",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "fault",
+    "clause": "reads_let_in_requires",
+    "code": "MEL-C006",
+    "column": 12,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-105",
+    "line": 3,
+    "message": "a contract clause cannot read 'q' here",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "fault",
+    "clause": "reads_step",
+    "code": "MEL-C006",
+    "column": 17,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-106",
+    "line": 3,
+    "message": "a contract clause cannot read 'pin' here",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "fault",
+    "clause": "unknown_measure",
+    "code": "MEL-C027",
+    "column": 20,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-107",
+    "line": 3,
+    "message": "unknown measure 'mass'; use volume, extent_x, extent_y, extent_z, distance",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "fault",
+    "clause": "measure_arity",
+    "code": "MEL-C027",
+    "column": 20,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-108",
+    "line": 3,
+    "message": "distance measures 2 steps",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "fault",
+    "clause": "measure_direction",
+    "code": "MEL-C027",
+    "column": 34,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-109",
+    "line": 3,
+    "message": "ensures measured extent_z takes <=",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "fault",
+    "clause": "measure_unknown_step",
+    "code": "MEL-C006",
+    "column": 27,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-110",
+    "line": 3,
+    "message": "'cap' is not a step of 'boss'",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "fault",
+    "clause": "measure_dimension",
+    "code": "MEL-C010",
+    "column": 35,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-111",
+    "line": 3,
+    "message": "volume is compared with a volume, not mm^2",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "fault",
+    "clause": "compare_dimensions",
+    "code": "MEL-C010",
+    "column": 12,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-112",
+    "line": 3,
+    "message": "> compares mm with 1",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "fault",
+    "clause": "undecided",
+    "code": "MEL-C026",
+    "column": 12,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-113",
+    "line": 3,
+    "message": "cannot decide requires sqrt(r * r * 2) * sqrt(2 * h * h) == 2 * r * h",
+    "same_span": true
+   },
+   {
+    "agree": true,
+    "as_expected": true,
+    "category": "fault",
+    "clause": "where_on_solid",
+    "code": "MEL-C027",
+    "column": 34,
+    "decision": "refused",
+    "format_round_trip": true,
+    "id": "r3-114",
+    "line": 2,
+    "message": "base is a solid: a where clause refines a value parameter",
+    "same_span": true
+   },
+   {
+    "after_agree": true,
+    "agree": true,
+    "as_expected": true,
+    "category": "interface",
+    "clause": "where_bound",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "guarded_accepted": false,
+    "guarded_reason": "contract_changed",
+    "id": "r3-115",
+    "interface_changed": true,
+    "ir_sha256": "3a7e1fb3355450ee94d32421eff1a9f8384cf3be25e3040b0c20c05e048d4b05",
+    "not_evaluated_listed": true,
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 324.0,
+      "subjects": [
+       "k__pin"
+      ]
+     }
+    ],
+    "requirements_unaffected": true,
+    "review_flagged": true,
+    "work_units": 1810
+   },
+   {
+    "after_agree": true,
+    "agree": true,
+    "as_expected": true,
+    "category": "interface",
+    "clause": "where_removed",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "guarded_accepted": false,
+    "guarded_reason": "contract_changed",
+    "id": "r3-116",
+    "interface_changed": true,
+    "ir_sha256": "119c85a406bd867c45b75b09bd871d1f2a21455b2593c31377807e4cd08549f9",
+    "not_evaluated_listed": true,
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 324.0,
+      "subjects": [
+       "k__pin"
+      ]
+     }
+    ],
+    "requirements_unaffected": true,
+    "review_flagged": true,
+    "work_units": 1810
+   },
+   {
+    "after_agree": true,
+    "agree": true,
+    "as_expected": true,
+    "category": "interface",
+    "clause": "requires_changed",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "guarded_accepted": false,
+    "guarded_reason": "contract_changed",
+    "id": "r3-117",
+    "interface_changed": true,
+    "ir_sha256": "ee1a39b1581091aca7523e024ba2bbec574d1510e7a12219da98987171d0ec21",
+    "not_evaluated_listed": true,
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 324.0,
+      "subjects": [
+       "k__pin"
+      ]
+     }
+    ],
+    "requirements_unaffected": true,
+    "review_flagged": true,
+    "work_units": 1810
+   },
+   {
+    "after_agree": true,
+    "agree": true,
+    "as_expected": true,
+    "category": "interface",
+    "clause": "requires_added",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "guarded_accepted": false,
+    "guarded_reason": "contract_changed",
+    "id": "r3-118",
+    "interface_changed": true,
+    "ir_sha256": "a594996ba30b240a4488ad2958807d5d9e57b1ab4789cf414250ac260198f7d0",
+    "not_evaluated_listed": true,
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 324.0,
+      "subjects": [
+       "k__pin"
+      ]
+     }
+    ],
+    "requirements_unaffected": true,
+    "review_flagged": true,
+    "work_units": 1810
+   },
+   {
+    "after_agree": true,
+    "agree": true,
+    "as_expected": true,
+    "category": "interface",
+    "clause": "ensures_limit",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "guarded_accepted": false,
+    "guarded_reason": "contract_changed",
+    "id": "r3-119",
+    "interface_changed": true,
+    "ir_sha256": "88250d5be7da3eb1053c87c2573d132eb9af241fa7fcace1f493fae0bc65dc42",
+    "not_evaluated_listed": true,
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 324.0,
+      "subjects": [
+       "k__pin"
+      ]
+     }
+    ],
+    "requirements_unaffected": true,
+    "review_flagged": true,
+    "work_units": 1810
+   },
+   {
+    "after_agree": true,
+    "agree": true,
+    "as_expected": true,
+    "category": "interface",
+    "clause": "ensures_removed",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "guarded_accepted": false,
+    "guarded_reason": "contract_changed",
+    "id": "r3-120",
+    "interface_changed": true,
+    "ir_sha256": "71c843f915dfa99cdcd1465277821a116f7165db5482989c92399cfc173e42bf",
+    "not_evaluated_listed": true,
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 324.0,
+      "subjects": [
+       "k__pin"
+      ]
+     }
+    ],
+    "requirements_unaffected": true,
+    "review_flagged": true,
+    "work_units": 1810
+   },
+   {
+    "after_agree": true,
+    "agree": true,
+    "as_expected": true,
+    "category": "interface",
+    "clause": "param_type",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "guarded_accepted": false,
+    "guarded_reason": "contract_changed",
+    "id": "r3-121",
+    "interface_changed": true,
+    "ir_sha256": "628e82ee0a8ed25cf3f3944fbff3277b1910cc0a2155854308a9c95670ecf03f",
+    "not_evaluated_listed": true,
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 324.0,
+      "subjects": [
+       "k__pin"
+      ]
+     }
+    ],
+    "requirements_unaffected": true,
+    "review_flagged": true,
+    "work_units": 1810
+   },
+   {
+    "after_agree": true,
+    "agree": true,
+    "as_expected": true,
+    "category": "interface",
+    "clause": "param_renamed",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "guarded_accepted": false,
+    "guarded_reason": "contract_changed",
+    "id": "r3-122",
+    "interface_changed": true,
+    "ir_sha256": "b9d6571fa485c1177225700402e7eaf54aa6fbe2604d322e1b010ba1c6f56bd2",
+    "not_evaluated_listed": true,
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 324.0,
+      "subjects": [
+       "k__pin"
+      ]
+     }
+    ],
+    "requirements_unaffected": true,
+    "review_flagged": true,
+    "work_units": 1810
+   },
+   {
+    "after_agree": true,
+    "agree": true,
+    "as_expected": true,
+    "category": "interface",
+    "clause": "body_offset",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "guarded_accepted": true,
+    "guarded_reason": null,
+    "id": "r3-123",
+    "interface_changed": false,
+    "ir_sha256": "68d2e9495319b15c211a80967db2eab166a62c1a868fa7d970e8788e308005ce",
+    "not_evaluated_listed": true,
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 324.0,
+      "subjects": [
+       "k__pin"
+      ]
+     }
+    ],
+    "requirements_unaffected": true,
+    "review_flagged": false,
+    "work_units": 1810
+   },
+   {
+    "after_agree": true,
+    "agree": true,
+    "as_expected": true,
+    "category": "interface",
+    "clause": "body_let",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "guarded_accepted": true,
+    "guarded_reason": null,
+    "id": "r3-124",
+    "interface_changed": false,
+    "ir_sha256": "cf977b63a51d97f4ea9e07711e695c7ea2e97f1833fb17eb9f5e53b84d891020",
+    "not_evaluated_listed": true,
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 324.0,
+      "subjects": [
+       "k__pin"
+      ]
+     }
+    ],
+    "requirements_unaffected": true,
+    "review_flagged": false,
+    "work_units": 1810
+   },
+   {
+    "after_agree": true,
+    "agree": true,
+    "as_expected": true,
+    "category": "interface",
+    "clause": "body_profile",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "guarded_accepted": true,
+    "guarded_reason": null,
+    "id": "r3-125",
+    "interface_changed": false,
+    "ir_sha256": "a934720cf3a95fbad9ef2ddf55a5412e3bddc4d9423005b4e532b73379ebdfca",
+    "not_evaluated_listed": true,
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 324.0,
+      "subjects": [
+       "k__pin"
+      ]
+     }
+    ],
+    "requirements_unaffected": true,
+    "review_flagged": false,
+    "work_units": 1810
+   },
+   {
+    "after_agree": true,
+    "agree": true,
+    "as_expected": true,
+    "category": "interface",
+    "clause": "body_comment",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "guarded_accepted": true,
+    "guarded_reason": null,
+    "id": "r3-126",
+    "interface_changed": false,
+    "ir_sha256": "f3de33790550c76a608803ba5473c986609f1bdad6ac0cbdf8b8ddbca43422ff",
+    "not_evaluated_listed": true,
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 324.0,
+      "subjects": [
+       "k__pin"
+      ]
+     }
+    ],
+    "requirements_unaffected": true,
+    "review_flagged": false,
+    "work_units": 1810
+   },
+   {
+    "after_agree": true,
+    "agree": true,
+    "as_expected": true,
+    "category": "interface",
+    "clause": "format_only",
+    "contract_obligations": 2,
+    "decision": "accepted",
+    "differences": [],
+    "format_round_trip": true,
+    "guarded_accepted": true,
+    "guarded_reason": null,
+    "id": "r3-127",
+    "interface_changed": false,
+    "ir_sha256": "2bde64fc8f1f622a6c3bd96d0a57540bb238b2d8c7cbc353651b9e43a74d31b2",
+    "not_evaluated_listed": true,
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 324.0,
+      "subjects": [
+       "k__pin"
+      ]
+     }
+    ],
+    "requirements_unaffected": true,
+    "review_flagged": false,
+    "work_units": 1810
+   }
+  ],
+  "summary": {
+   "accepted": 69,
+   "agree": 127,
+   "by": {
+    "accepted:ensures_value": {
+     "as_expected": 12,
+     "programs": 12
+    },
+    "accepted:requires": {
+     "as_expected": 12,
+     "programs": 12
+    },
+    "accepted:where": {
+     "as_expected": 12,
+     "programs": 12
+    },
+    "fault:compare_dimensions": {
+     "as_expected": 2,
+     "programs": 2
+    },
+    "fault:measure_arity": {
+     "as_expected": 2,
+     "programs": 2
+    },
+    "fault:measure_dimension": {
+     "as_expected": 2,
+     "programs": 2
+    },
+    "fault:measure_direction": {
+     "as_expected": 2,
+     "programs": 2
+    },
+    "fault:measure_unknown_step": {
+     "as_expected": 2,
+     "programs": 2
+    },
+    "fault:reads_later_param": {
+     "as_expected": 2,
+     "programs": 2
+    },
+    "fault:reads_let_in_requires": {
+     "as_expected": 2,
+     "programs": 2
+    },
+    "fault:reads_step": {
+     "as_expected": 2,
+     "programs": 2
+    },
+    "fault:undecided": {
+     "as_expected": 2,
+     "programs": 2
+    },
+    "fault:unknown_measure": {
+     "as_expected": 2,
+     "programs": 2
+    },
+    "fault:where_on_solid": {
+     "as_expected": 2,
+     "programs": 2
+    },
+    "interface:body_comment": {
+     "as_expected": 1,
+     "programs": 1
+    },
+    "interface:body_let": {
+     "as_expected": 1,
+     "programs": 1
+    },
+    "interface:body_offset": {
+     "as_expected": 1,
+     "programs": 1
+    },
+    "interface:body_profile": {
+     "as_expected": 1,
+     "programs": 1
+    },
+    "interface:ensures_limit": {
+     "as_expected": 1,
+     "programs": 1
+    },
+    "interface:ensures_removed": {
+     "as_expected": 1,
+     "programs": 1
+    },
+    "interface:format_only": {
+     "as_expected": 1,
+     "programs": 1
+    },
+    "interface:param_renamed": {
+     "as_expected": 1,
+     "programs": 1
+    },
+    "interface:param_type": {
+     "as_expected": 1,
+     "programs": 1
+    },
+    "interface:requires_added": {
+     "as_expected": 1,
+     "programs": 1
+    },
+    "interface:requires_changed": {
+     "as_expected": 1,
+     "programs": 1
+    },
+    "interface:where_bound": {
+     "as_expected": 1,
+     "programs": 1
+    },
+    "interface:where_removed": {
+     "as_expected": 1,
+     "programs": 1
+    },
+    "measured:ensures_measured": {
+     "as_expected": 20,
+     "programs": 20
+    },
+    "violation:ensures_value": {
+     "as_expected": 12,
+     "programs": 12
+    },
+    "violation:requires": {
+     "as_expected": 12,
+     "programs": 12
+    },
+    "violation:where": {
+     "as_expected": 12,
+     "programs": 12
+    }
+   },
+   "format_passed": true,
+   "format_round_trip": 127,
+   "item2_passed": true,
+   "item3_pure_passed": true,
+   "item4_passed": true,
+   "missed": [],
+   "programs": 127,
+   "rechecker_passed": true,
+   "refused": 58,
+   "same_span": 58,
+   "verdict_digest": "e81d424b5bd13a036c29defd58d165ceac534a3893b024d001f3807f6c340522"
+  }
+ },
+ "environment": {
+  "ci_job": null,
+  "cpu_count": 4,
+  "image": null,
+  "platform": "Linux-6.18.44-fc-v3140-x86_64-with-glibc2.39",
+  "python": "3.11.18"
+ },
+ "frozen_corpus_sha256": "e7f5bc7abbd8c8b87846c65af52668a4bac49ffa0216d92889fe5d3524ec6f60",
+ "m3_unchanged": {
+  "equivalent": {
+   "equivalent": 126,
+   "programs": 126
+  },
+  "expected": "522aaad35ed6b72c116ce7de8a4bc35d5f9587cb80f6e2e1479b6e8fa4bb6c0e",
+  "passed": true,
+  "verdict_digest": "522aaad35ed6b72c116ce7de8a4bc35d5f9587cb80f6e2e1479b6e8fa4bb6c0e"
+ },
+ "m4_patches": "not applicable: no M4 structured patches exist on main; ConstructSession(fixed_contracts=True) is the path they will take"
+}

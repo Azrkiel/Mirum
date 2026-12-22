@@ -30,10 +30,10 @@ CHECK_PLAN_VERSION_V0_2 = 'mirum_check_plan_v0_2'
 MAX_STEPS = 2000
 MAX_IR_BYTES = 16 * 1024 * 1024
 
-DimensionV2 = Literal['length', 'angle', 'mass', 'density', 'temperature', 'dimensionless']
+DimensionV2 = Literal['length', 'angle', 'mass', 'density', 'temperature', 'dimensionless', 'volume']  # volume: R3
 CANONICAL_UNIT_V2: dict[str, str] = {
     'length': 'mm', 'angle': 'deg', 'mass': 'kg', 'density': 'kg_per_mm3', 'temperature': 'K',
-    'dimensionless': '1',
+    'dimensionless': '1', 'volume': 'mm3',
 }
 StepId = Annotated[str, StringConstraints(pattern=r'^[A-Za-z_][A-Za-z0-9_]{0,63}$')]
 Target = Annotated[str, StringConstraints(pattern=r'^[A-Za-z_][A-Za-z0-9_]{0,63}(\.[A-Za-z_][A-Za-z0-9_]{0,63})?$')]
@@ -117,9 +117,10 @@ class LetReadV2(IRModel):
 
 
 class PredicateV2(IRModel):
-    id: Annotated[str, StringConstraints(pattern=r'^require\.[a-z][a-z0-9_]{0,63}$')]
+    # MEL 0.4 (R3): a component's measured ensures is ``ensures.<instance>.<n>``, on the instance's own steps
+    id: Annotated[str, StringConstraints(pattern=r'^(require\.[a-z][a-z0-9_]{0,63}|ensures\.[a-z][a-z0-9_]{0,63}\.[1-9][0-9]{0,3})$')]
     kind: Literal['mass_le', 'envelope_le', 'clearance_ge', 'min_wall_ge', 'safety_factor_ge',
-                  'temperature_range']
+                  'temperature_range', 'volume_le', 'volume_ge', 'extent_x_le', 'extent_y_le', 'extent_z_le']
     subjects: tuple[StepId, ...]
     limit: ValueV2
     inputs: dict[Annotated[str, StringConstraints(pattern=r'^[a-z][a-z0-9_]{0,63}$')], ValueV2] = {}
@@ -205,7 +206,9 @@ def fixed_requirements_sha256(predicates, reads) -> str:
         return m.model_dump(mode='json', exclude_none=True) if isinstance(m, IRModel) else m
     payload = {
         'schema': CHECK_PLAN_VERSION_V0_2,
-        'predicates': [{k: v for k, v in dump(p).items() if k != 'span'} for p in predicates],
+        # the design's own requirements only: a component's measured ensures (R3) is not a requirement
+        'predicates': [{k: v for k, v in dump(p).items() if k != 'span'} for p in predicates
+                       if dump(p)['id'].startswith('require.')],
         'reads': [dump(r) for r in reads],
     }
     return hashlib.sha256(canonical_json_v2(payload).encode('ascii')).hexdigest()

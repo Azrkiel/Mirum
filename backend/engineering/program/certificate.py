@@ -30,7 +30,11 @@ RULE_TEXT = {'gt0': '> 0', 'in(0,360]': 'in (0, 360]', 'int[2,256]': 'a whole nu
              # MEL 0.3 (R1) operator obligations, decided exactly at compile time
              'nonzero': 'not zero', 'nonnegative': 'not negative', 'finite': 'finite in binary64',
              # MEL 0.3 (R2): the value is the step that moved the solid, or 'output'
-             'linear': 'moved exactly once or the output'}
+             'linear': 'moved exactly once or the output',
+             # MEL 0.4 (R3): a contract comparison, decided exactly; the value is the sign of right - left
+             'cmp:<': 'right - left > 0', 'cmp:<=': 'right - left >= 0', 'cmp:>': 'right - left < 0',
+             'cmp:>=': 'right - left <= 0', 'cmp:==': 'right - left = 0', 'cmp:!=': 'right - left != 0'}
+_CMP_HOLDS = {'<': (1,), '<=': (0, 1), '>': (-1,), '>=': (-1, 0), '==': (0,), '!=': (-1, 1)}
 POSITIVE_FIELDS = {'extrude': ('distance',), 'fillet': ('radius',), 'chamfer': ('distance',),
                    'shell': ('thickness',)}
 _ROOT = Path(__file__).resolve().parents[2]
@@ -58,6 +62,8 @@ def _span(span: dict, source_id: str | None) -> dict:
 
 
 def _holds(value, rule: str) -> bool:
+    if rule.startswith('cmp:'):  # MEL 0.4 (R3)
+        return value in _CMP_HOLDS[rule[4:]]
     if rule == 'linear':
         return isinstance(value, str) and value != ''
     if rule == 'nonzero':
@@ -119,7 +125,7 @@ def obligation_key(ob: dict, step_hashes: dict) -> str:
 
 
 def obligations_of(ir, source_map: dict, work_units: int, operator_obligations=(),
-                   linear_obligations=(), expanded_items=()) -> list[dict]:
+                   linear_obligations=(), expanded_items=(), contract_obligations=()) -> list[dict]:
     """Every value obligation of a compiled 0.2 design, in source order, from its IR (values as compiled) and its
     source map (spans of the fields as written)."""
     sid = getattr(ir.provenance, 'source_id', None)
@@ -177,6 +183,10 @@ def obligations_of(ir, source_map: dict, work_units: int, operator_obligations=(
         sp = op['span']
         add(op['id'], {'line': sp.start.line, 'column': sp.start.column, 'end_line': sp.end.line,
                        'end_column': sp.end.column}, op['value'], op['unit'], op['rule'])
+    for ob in contract_obligations:  # MEL 0.4: one per contract comparison, in expansion order (MEL R3)
+        sp = ob['span']
+        add(ob['id'], {'line': sp.start.line, 'column': sp.start.column, 'end_line': sp.end.line,
+                       'end_column': sp.end.column}, ob['value'], ob['unit'], ob['rule'])
     for ob in linear_obligations:  # MEL 0.3: one per solid, in source order (MEL R2)
         sp = ob['span']
         add(ob['id'], {'line': sp.start.line, 'column': sp.start.column, 'end_line': sp.end.line,
@@ -236,7 +246,8 @@ def certificate(compiled, source_map: dict, *, measurement: dict | None = None,
     obligations = obligations_of(ir, source_map, compiled.work_units,
                                  getattr(compiled, 'operator_obligations', ()),
                                  getattr(compiled, 'linear_obligations', ()),
-                                 getattr(compiled, 'expanded_items', ()))
+                                 getattr(compiled, 'expanded_items', ()),
+                                 getattr(compiled, 'contract_obligations', ()))
     hashes = step_content_hashes(ir)
     carried = {o['key'] for o in (previous or {}).get('obligations', []) if o.get('holds') and 'key' in o}
     for ob in obligations:
@@ -274,7 +285,9 @@ def certificate(compiled, source_map: dict, *, measurement: dict | None = None,
                     'source_sha256': compiled.source_sha256,
                     'fixed_requirements_sha256': compiled.fixed_requirements_sha256,
                     'compiler_version': compiled.compiler_version, 'language_version': compiled.language_version,
-                    'work_units': compiled.work_units},
+                    'work_units': compiled.work_units,
+                    # MEL 0.4 (R3): each declared component's interface hash (parameters, refinements, clauses)
+                    **({'interfaces': dict(compiled.interfaces)} if getattr(compiled, 'interfaces', None) else {})},
         'obligations': obligations,
         'predicates': predicates,
         'assumptions': {'environment': environment, 'materials': materials,
