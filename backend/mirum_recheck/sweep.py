@@ -21,10 +21,11 @@ _AXIS = {'X': 0, 'Y': 1, 'Z': 2}
 
 def _orientations() -> list:
     """The 24 rotation matrices, sorted by their rows in descending order (index 0 is the identity)."""
-    from itertools import permutations, product
+    perms = [(0, 1, 2), (0, 2, 1), (1, 0, 2), (1, 2, 0), (2, 0, 1), (2, 1, 0)]
+    signs = [(a, b, c) for a in (1, -1) for b in (1, -1) for c in (1, -1)]
     out = []
-    for p in permutations(range(3)):
-        for s in product((1, -1), repeat=3):
+    for p in perms:
+        for s in signs:
             m = tuple(tuple(s[i] if j == p[i] else 0 for j in range(3)) for i in range(3))
             det = (m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
                    + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]))

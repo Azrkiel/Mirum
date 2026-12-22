@@ -8,7 +8,6 @@ from __future__ import annotations
 import hashlib
 import json
 from fractions import Fraction
-from itertools import permutations, product
 
 from .derive import Derivation, _decimal, _no
 
@@ -28,7 +27,9 @@ def _parity(perm) -> int:
     return -1 if inv % 2 else 1
 
 
-_ALL = [(p, s) for p in permutations(range(3)) for s in product((1, -1), repeat=3)
+_PERMS = [(0, 1, 2), (0, 2, 1), (1, 0, 2), (1, 2, 0), (2, 0, 1), (2, 1, 0)]
+_SIGNS = [(a, b, c) for a in (1, -1) for b in (1, -1) for c in (1, -1)]
+_ALL = [(p, s) for p in _PERMS for s in _SIGNS
         if _parity(p) * s[0] * s[1] * s[2] == 1]
 _RANK = {_rows(p, s): k for k, (p, s) in enumerate(sorted(_ALL, key=lambda ps: _rows(*ps), reverse=True))}
 IDENTITY = ((0, 1, 2), (1, 1, 1))
