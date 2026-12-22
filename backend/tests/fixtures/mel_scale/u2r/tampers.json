@@ -1,0 +1,364 @@
+{
+ "tampers": [
+  {
+   "case": "import.pos.union",
+   "kind": "ir.import.content_sha256",
+   "what": "the importer IR names another content hash"
+  },
+  {
+   "case": "import.pos.union",
+   "kind": "ir.import.interface_sha256",
+   "what": "the importer IR names another interface hash"
+  },
+  {
+   "case": "import.pos.union",
+   "kind": "ir.import.part",
+   "what": "the importer IR names another part"
+  },
+  {
+   "case": "import.pos.union",
+   "kind": "ir.registry",
+   "what": "registry v0_8 for a unit that imports"
+  },
+  {
+   "case": "import.pos.union",
+   "kind": "cert.unit.interface_sha256",
+   "what": "a part certificate's interface hash"
+  },
+  {
+   "case": "import.pos.union",
+   "kind": "cert.unit.kind",
+   "what": "a part certified as a design"
+  },
+  {
+   "case": "import.pos.union",
+   "kind": "cert.imports.drop",
+   "what": "an importer certificate drops a citation"
+  },
+  {
+   "case": "import.pos.union",
+   "kind": "cert.imports.content_sha256",
+   "what": "an importer cites another content hash"
+  },
+  {
+   "case": "import.pos.union",
+   "kind": "cert.imports.interface_sha256",
+   "what": "an importer cites another interface hash"
+  },
+  {
+   "case": "import.pos.union",
+   "kind": "cert.level.raised",
+   "what": "an importer's level above its import's"
+  },
+  {
+   "case": "import.pos.union",
+   "kind": "cert.obligation.linear",
+   "what": "an import's linear obligation removed"
+  },
+  {
+   "case": "import.pos.union",
+   "kind": "cert.predicate.dropped",
+   "what": "a part's ensures predicate removed"
+  },
+  {
+   "case": "import.pos.chain",
+   "kind": "ir.import.content_sha256",
+   "what": "the importer IR names another content hash"
+  },
+  {
+   "case": "import.pos.chain",
+   "kind": "ir.import.interface_sha256",
+   "what": "the importer IR names another interface hash"
+  },
+  {
+   "case": "import.pos.chain",
+   "kind": "ir.import.part",
+   "what": "the importer IR names another part"
+  },
+  {
+   "case": "import.pos.chain",
+   "kind": "ir.registry",
+   "what": "registry v0_8 for a unit that imports"
+  },
+  {
+   "case": "import.pos.chain",
+   "kind": "cert.unit.interface_sha256",
+   "what": "a part certificate's interface hash"
+  },
+  {
+   "case": "import.pos.chain",
+   "kind": "cert.unit.kind",
+   "what": "a part certified as a design"
+  },
+  {
+   "case": "import.pos.chain",
+   "kind": "cert.imports.drop",
+   "what": "an importer certificate drops a citation"
+  },
+  {
+   "case": "import.pos.chain",
+   "kind": "cert.imports.content_sha256",
+   "what": "an importer cites another content hash"
+  },
+  {
+   "case": "import.pos.chain",
+   "kind": "cert.imports.interface_sha256",
+   "what": "an importer cites another interface hash"
+  },
+  {
+   "case": "import.pos.chain",
+   "kind": "cert.level.raised",
+   "what": "an importer's level above its import's"
+  },
+  {
+   "case": "import.pos.chain",
+   "kind": "cert.obligation.linear",
+   "what": "an import's linear obligation removed"
+  },
+  {
+   "case": "import.pos.chain",
+   "kind": "cert.predicate.dropped",
+   "what": "a part's ensures predicate removed"
+  },
+  {
+   "case": "import.pos.two_imports",
+   "kind": "ir.import.content_sha256",
+   "what": "the importer IR names another content hash"
+  },
+  {
+   "case": "import.pos.two_imports",
+   "kind": "ir.import.interface_sha256",
+   "what": "the importer IR names another interface hash"
+  },
+  {
+   "case": "import.pos.two_imports",
+   "kind": "ir.import.part",
+   "what": "the importer IR names another part"
+  },
+  {
+   "case": "import.pos.two_imports",
+   "kind": "ir.registry",
+   "what": "registry v0_8 for a unit that imports"
+  },
+  {
+   "case": "import.pos.two_imports",
+   "kind": "cert.unit.interface_sha256",
+   "what": "a part certificate's interface hash"
+  },
+  {
+   "case": "import.pos.two_imports",
+   "kind": "cert.unit.kind",
+   "what": "a part certified as a design"
+  },
+  {
+   "case": "import.pos.two_imports",
+   "kind": "cert.imports.drop",
+   "what": "an importer certificate drops a citation"
+  },
+  {
+   "case": "import.pos.two_imports",
+   "kind": "cert.imports.content_sha256",
+   "what": "an importer cites another content hash"
+  },
+  {
+   "case": "import.pos.two_imports",
+   "kind": "cert.imports.interface_sha256",
+   "what": "an importer cites another interface hash"
+  },
+  {
+   "case": "import.pos.two_imports",
+   "kind": "cert.level.raised",
+   "what": "an importer's level above its import's"
+  },
+  {
+   "case": "import.pos.two_imports",
+   "kind": "cert.obligation.linear",
+   "what": "an import's linear obligation removed"
+  },
+  {
+   "case": "import.pos.two_imports",
+   "kind": "cert.predicate.dropped",
+   "what": "a part's ensures predicate removed"
+  },
+  {
+   "case": "import.pos.shared",
+   "kind": "ir.import.content_sha256",
+   "what": "the importer IR names another content hash"
+  },
+  {
+   "case": "import.pos.shared",
+   "kind": "ir.import.interface_sha256",
+   "what": "the importer IR names another interface hash"
+  },
+  {
+   "case": "import.pos.shared",
+   "kind": "ir.import.part",
+   "what": "the importer IR names another part"
+  },
+  {
+   "case": "import.pos.shared",
+   "kind": "ir.registry",
+   "what": "registry v0_8 for a unit that imports"
+  },
+  {
+   "case": "import.pos.shared",
+   "kind": "cert.unit.interface_sha256",
+   "what": "a part certificate's interface hash"
+  },
+  {
+   "case": "import.pos.shared",
+   "kind": "cert.unit.kind",
+   "what": "a part certified as a design"
+  },
+  {
+   "case": "import.pos.shared",
+   "kind": "cert.imports.drop",
+   "what": "an importer certificate drops a citation"
+  },
+  {
+   "case": "import.pos.shared",
+   "kind": "cert.imports.content_sha256",
+   "what": "an importer cites another content hash"
+  },
+  {
+   "case": "import.pos.shared",
+   "kind": "cert.imports.interface_sha256",
+   "what": "an importer cites another interface hash"
+  },
+  {
+   "case": "import.pos.shared",
+   "kind": "cert.level.raised",
+   "what": "an importer's level above its import's"
+  },
+  {
+   "case": "import.pos.shared",
+   "kind": "cert.obligation.linear",
+   "what": "an import's linear obligation removed"
+  },
+  {
+   "case": "import.pos.shared",
+   "kind": "cert.predicate.dropped",
+   "what": "a part's ensures predicate removed"
+  },
+  {
+   "case": "import.pos.part_importer",
+   "kind": "ir.import.content_sha256",
+   "what": "the importer IR names another content hash"
+  },
+  {
+   "case": "import.pos.part_importer",
+   "kind": "ir.import.interface_sha256",
+   "what": "the importer IR names another interface hash"
+  },
+  {
+   "case": "import.pos.part_importer",
+   "kind": "ir.import.part",
+   "what": "the importer IR names another part"
+  },
+  {
+   "case": "import.pos.part_importer",
+   "kind": "ir.registry",
+   "what": "registry v0_8 for a unit that imports"
+  },
+  {
+   "case": "import.pos.part_importer",
+   "kind": "cert.unit.interface_sha256",
+   "what": "a part certificate's interface hash"
+  },
+  {
+   "case": "import.pos.part_importer",
+   "kind": "cert.unit.kind",
+   "what": "a part certified as a design"
+  },
+  {
+   "case": "import.pos.part_importer",
+   "kind": "cert.imports.drop",
+   "what": "an importer certificate drops a citation"
+  },
+  {
+   "case": "import.pos.part_importer",
+   "kind": "cert.imports.content_sha256",
+   "what": "an importer cites another content hash"
+  },
+  {
+   "case": "import.pos.part_importer",
+   "kind": "cert.imports.interface_sha256",
+   "what": "an importer cites another interface hash"
+  },
+  {
+   "case": "import.pos.part_importer",
+   "kind": "cert.level.raised",
+   "what": "an importer's level above its import's"
+  },
+  {
+   "case": "import.pos.part_importer",
+   "kind": "cert.obligation.linear",
+   "what": "an import's linear obligation removed"
+  },
+  {
+   "case": "import.pos.part_importer",
+   "kind": "cert.predicate.dropped",
+   "what": "a part's ensures predicate removed"
+  },
+  {
+   "case": "import.pos.fillet_export",
+   "kind": "ir.import.content_sha256",
+   "what": "the importer IR names another content hash"
+  },
+  {
+   "case": "import.pos.fillet_export",
+   "kind": "ir.import.interface_sha256",
+   "what": "the importer IR names another interface hash"
+  },
+  {
+   "case": "import.pos.fillet_export",
+   "kind": "ir.import.part",
+   "what": "the importer IR names another part"
+  },
+  {
+   "case": "import.pos.fillet_export",
+   "kind": "ir.registry",
+   "what": "registry v0_8 for a unit that imports"
+  },
+  {
+   "case": "import.pos.fillet_export",
+   "kind": "cert.unit.interface_sha256",
+   "what": "a part certificate's interface hash"
+  },
+  {
+   "case": "import.pos.fillet_export",
+   "kind": "cert.unit.kind",
+   "what": "a part certified as a design"
+  },
+  {
+   "case": "import.pos.fillet_export",
+   "kind": "cert.imports.drop",
+   "what": "an importer certificate drops a citation"
+  },
+  {
+   "case": "import.pos.fillet_export",
+   "kind": "cert.imports.content_sha256",
+   "what": "an importer cites another content hash"
+  },
+  {
+   "case": "import.pos.fillet_export",
+   "kind": "cert.imports.interface_sha256",
+   "what": "an importer cites another interface hash"
+  },
+  {
+   "case": "import.pos.fillet_export",
+   "kind": "cert.level.raised",
+   "what": "an importer's level above its import's"
+  },
+  {
+   "case": "import.pos.fillet_export",
+   "kind": "cert.obligation.linear",
+   "what": "an import's linear obligation removed"
+  },
+  {
+   "case": "import.pos.fillet_export",
+   "kind": "cert.predicate.dropped",
+   "what": "a part's ensures predicate removed"
+  }
+ ]
+}
