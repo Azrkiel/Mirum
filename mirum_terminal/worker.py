@@ -12,6 +12,7 @@ import json
 import os
 import sys
 import threading
+import time
 from pathlib import Path
 
 if __package__ in (None, ''):  # run as a script: -I keeps this folder and the current one off sys.path
@@ -65,9 +66,22 @@ def _limit_memory() -> None:
 
 def _stop_with_parent() -> None:
     """The parent keeps our stdin open. When it closes, the parent is gone or done with us."""
+    if os.name == 'nt':
+        import ctypes
+        import msvcrt
+        from ctypes import wintypes
+        kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+        kernel.PeekNamedPipe.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD] + [ctypes.c_void_p] * 3
+        handle = msvcrt.get_osfhandle(0)
+
     def wait():
-        while os.read(0, 4096):  # not sys.stdin, whose lock would be held as Python shuts down
-            pass
+        if os.name == 'nt':
+            # A waiting read would hold the pipe, and loading any library that looks at stdin would then hang.
+            while kernel.PeekNamedPipe(handle, None, 0, None, None, None):
+                time.sleep(0.5)
+        else:
+            while os.read(0, 4096):  # not sys.stdin, whose lock would be held as Python shuts down
+                pass
         os._exit(1)
     threading.Thread(target=wait, daemon=True).start()
 
