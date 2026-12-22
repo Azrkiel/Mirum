@@ -14,7 +14,6 @@ diagnostic itself (frozen outputs never carry it):
 """
 from __future__ import annotations
 
-import ast
 import re
 
 from .diagnostics import CONSTRUCTION, EXECUTION, LEXICAL, RESOURCE, SEMANTIC, SYNTAX, Diagnostic
@@ -41,10 +40,9 @@ def _allowed(d: Diagnostic):
     if d.code == 'MEL-C013':
         m = re.search(r'must be one of (\[.*\])', msg)
         if m:
-            try:
-                return {'choices': list(ast.literal_eval(m.group(1)))}
-            except (ValueError, SyntaxError):
-                pass
+            choices = [a or b for a, b in re.findall(r"'([^']*)'|\"([^\"]*)\"", m.group(1))]
+            if choices:
+                return {'choices': choices}
         return {'text': msg}
     if d.code == 'MEL-C012':
         if re.search(r'greater than zero|> 0(?![.\d])', msg):
@@ -66,7 +64,7 @@ def _allowed(d: Diagnostic):
 
 def _locate(source: bytes, offset: int):
     """(item name, field name) of the innermost design item and field around a byte offset, or (None, None)."""
-    from .patch import _Source
+    from .patch import _Source, _attr
     try:
         src = _Source(source)
     except Exception:  # noqa: BLE001 - a source that does not parse has no items to point at
@@ -74,8 +72,8 @@ def _locate(source: bytes, offset: int):
     for it in src.items:
         if not it.span.start.offset <= offset <= it.span.end.offset:
             continue
-        name = getattr(it, 'name', None)
-        for f in (getattr(it, 'fields', None) or getattr(it, 'args', None) or ()):
+        name = _attr(it, 'name', None)
+        for f in (_attr(it, 'fields', None) or _attr(it, 'args', None) or ()):
             if f.span.start.offset <= offset <= f.span.end.offset:
                 return name, f.name
         return name, None
