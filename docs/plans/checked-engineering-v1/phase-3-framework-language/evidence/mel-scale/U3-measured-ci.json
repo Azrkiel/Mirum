@@ -1,0 +1,1450 @@
+{
+ "environment": {
+  "ci_job": "mel-u3-measured",
+  "cpus": 4,
+  "image": "sha256:5131b9b8cd3b485c17df9d1f08cdfb464135ff7781d8df8626a4a69b4c0fe968",
+  "platform": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.36",
+  "python": "3.10.22"
+ },
+ "frozen": {
+  "fixtures.json": "14b8f702d81a99da589fa74114f3cccadb3d1e42197361a9aeb4d65fbf622915",
+  "samples.json": "bb2b4ec9e55e65ffbc26b685174ceeeb39cccba011d2d15e6ad2afecba5b4ac8"
+ },
+ "manifest_root_hashes": {
+  "bolt_field": {
+   "parts": 1,
+   "root_sha256": "7865a0cbf9e63b044d9c6da19d5d180ee385cabef6dcf6685b9fed933fc9f0c4"
+  },
+  "mixed": {
+   "groups": 100,
+   "parts": 10000,
+   "placements": 1000000,
+   "root_sha256": "cd1b7cecb721e95c882a473ccdf9638b29889e5325bd5f12219e496e0f5c0104",
+   "units": 10101
+  },
+  "over_cap": {
+   "root_sha256": "43bc4acba0912e6c601a7dad8bd77c8fdeeb5e0737f44a802044da4cdc47b6b3"
+  },
+  "ten_million": {
+   "root_sha256": "37dc15f83e376edd18ebb15ca963412ed6581ca87607d7331dce8c2e074301f4",
+   "units": 101011
+  }
+ },
+ "measured": {
+  "rows": [
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "assembly.pos.0",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 1,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 2
+    },
+    "units": 3
+   },
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 1,
+    "id": "assembly.pos.1",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 1,
+    "part_certificates": 1,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 2,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 2
+    },
+    "units": 2
+   },
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "assembly.pos.2",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 3,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 4
+    },
+    "units": 4
+   },
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "assembly.pos.3",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 4,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 4
+    },
+    "units": 4
+   },
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "assembly.pos.4",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 6,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 7
+    },
+    "units": 7
+   },
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "assembly.pos.5",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 4,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 4
+    },
+    "units": 4
+   },
+   {
+    "checks": [
+     [
+      "check.1",
+      "passed",
+      0,
+      0
+     ]
+    ],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "assembly.pos.6",
+    "level": {
+     "blocked_by": "import:plate",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 1,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 2
+    },
+    "units": 3
+   },
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "assembly.pos.7",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 5,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 4
+    },
+    "units": 4
+   },
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 1,
+    "id": "assembly.pos.8",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 1,
+    "part_certificates": 1,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 1,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 2
+    },
+    "units": 2
+   },
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "assembly.pos.9",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 2,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 3
+    },
+    "units": 3
+   },
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "place.pos.0",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 2,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 3
+    },
+    "units": 3
+   },
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "place.pos.1",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 2,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 3
+    },
+    "units": 3
+   },
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "place.pos.2",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 2,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 3
+    },
+    "units": 3
+   },
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "place.pos.3",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 2,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 3
+    },
+    "units": 3
+   },
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "place.pos.4",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 2,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 3
+    },
+    "units": 3
+   },
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "place.pos.5",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 2,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 2
+    },
+    "units": 3
+   },
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "place.pos.6",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 2,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 2
+    },
+    "units": 3
+   },
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "place.pos.7",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 2,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 3
+    },
+    "units": 3
+   },
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "place.pos.8",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 2,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 3
+    },
+    "units": 3
+   },
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "place.pos.9",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 2,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 3
+    },
+    "units": 3
+   },
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "array.pos.0",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 5,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 2
+    },
+    "units": 3
+   },
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "array.pos.1",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": null,
+    "units": 3
+   },
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "array.pos.2",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 32,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 2
+    },
+    "units": 3
+   },
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "array.pos.3",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 4,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 2
+    },
+    "units": 3
+   },
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "array.pos.4",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 12,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 2
+    },
+    "units": 3
+   },
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "array.pos.5",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 3,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 2
+    },
+    "units": 3
+   },
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "array.pos.6",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 3,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 2
+    },
+    "units": 3
+   },
+   {
+    "checks": [
+     [
+      "check.1",
+      "passed",
+      0,
+      0
+     ],
+     [
+      "check.2",
+      "passed",
+      16,
+      16
+     ]
+    ],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "array.pos.7",
+    "level": {
+     "blocked_by": "import:plate",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 17,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 3
+    },
+    "units": 3
+   },
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "array.pos.8",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 7,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 2
+    },
+    "units": 3
+   },
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "array.pos.9",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 6,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 4
+    },
+    "units": 4
+   },
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "export.pos.0",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 1,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 2
+    },
+    "units": 3
+   },
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "export.pos.1",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 1,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 2
+    },
+    "units": 3
+   },
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "export.pos.2",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 2,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 3
+    },
+    "units": 3
+   },
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "export.pos.3",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 2,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 3
+    },
+    "units": 3
+   },
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "export.pos.4",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 1,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 2
+    },
+    "units": 3
+   },
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "export.pos.5",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 2,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 3
+    },
+    "units": 3
+   },
+   {
+    "checks": [
+     [
+      "check.1",
+      "passed",
+      0,
+      0
+     ]
+    ],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "export.pos.6",
+    "level": {
+     "blocked_by": "import:plate",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 1,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 2
+    },
+    "units": 3
+   },
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "export.pos.7",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 2,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 2
+    },
+    "units": 3
+   },
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "export.pos.8",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 2,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 3
+    },
+    "units": 3
+   },
+   {
+    "checks": [],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "export.pos.9",
+    "level": {
+     "blocked_by": "no_requirements",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 1,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 2
+    },
+    "units": 3
+   },
+   {
+    "checks": [
+     [
+      "check.1",
+      "passed",
+      0,
+      0
+     ]
+    ],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "check.pos.0",
+    "level": {
+     "blocked_by": "import:plate",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 1,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 2
+    },
+    "units": 3
+   },
+   {
+    "checks": [
+     [
+      "check.1",
+      "passed",
+      1,
+      1
+     ]
+    ],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "check.pos.1",
+    "level": {
+     "blocked_by": "import:plate",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 2,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 3
+    },
+    "units": 3
+   },
+   {
+    "checks": [
+     [
+      "check.1",
+      "passed",
+      2,
+      1
+     ]
+    ],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "check.pos.2",
+    "level": {
+     "blocked_by": "import:plate",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 3,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 2
+    },
+    "units": 3
+   },
+   {
+    "checks": [
+     [
+      "check.1",
+      "failed",
+      2,
+      1
+     ]
+    ],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "check.pos.3",
+    "level": {
+     "blocked_by": "check:check.1",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 3,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 2
+    },
+    "units": 3
+   },
+   {
+    "checks": [
+     [
+      "check.1",
+      "passed",
+      3,
+      3
+     ]
+    ],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "check.pos.4",
+    "level": {
+     "blocked_by": "import:plate",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 4,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 3
+    },
+    "units": 3
+   },
+   {
+    "checks": [
+     [
+      "check.1",
+      "passed",
+      0,
+      0
+     ]
+    ],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "check.pos.5",
+    "level": {
+     "blocked_by": "import:plate",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 1,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 2
+    },
+    "units": 3
+   },
+   {
+    "checks": [
+     [
+      "check.1",
+      "passed",
+      0,
+      0
+     ],
+     [
+      "check.2",
+      "passed",
+      0,
+      0
+     ]
+    ],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "check.pos.6",
+    "level": {
+     "blocked_by": "import:plate",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 1,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 2
+    },
+    "units": 3
+   },
+   {
+    "checks": [
+     [
+      "check.1",
+      "passed",
+      0,
+      0
+     ]
+    ],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "check.pos.7",
+    "level": {
+     "blocked_by": "import:plate",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 2,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 2
+    },
+    "units": 3
+   },
+   {
+    "checks": [
+     [
+      "check.1",
+      "passed",
+      1,
+      1
+     ]
+    ],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "check.pos.8",
+    "level": {
+     "blocked_by": "import:plate",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 2,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 3
+    },
+    "units": 3
+   },
+   {
+    "checks": [
+     [
+      "check.1",
+      "passed",
+      0,
+      0
+     ]
+    ],
+    "differences": [],
+    "distinct_parts": 2,
+    "id": "check.pos.9",
+    "level": {
+     "blocked_by": "import:plate",
+     "gates": false,
+     "reported": "L1"
+    },
+    "ok": true,
+    "part_builds": 2,
+    "part_certificates": 2,
+    "rechecker_agrees": true,
+    "step": {
+     "instances": 4,
+     "matches": true,
+     "max_placement_error_mm": 0.0,
+     "products": 2
+    },
+    "units": 3
+   }
+  ],
+  "summary": {
+   "checks": 15,
+   "ok": 50,
+   "passed": true,
+   "positives": 50,
+   "step_checked": 49
+  }
+ },
+ "samples": {
+  "rows": [
+   {
+    "brute_pairs": 342,
+    "check": "check clearance(grid) >= 2 mm;",
+    "equal": true,
+    "indexed_pairs": 342,
+    "leaves": 100,
+    "pose_classes": 4,
+    "rechecker_classes_equal": true,
+    "rechecker_pairs": 342,
+    "sample": "sample0",
+    "seconds": {
+     "brute": 0.0,
+     "index": 0.004,
+     "rechecker": 0.01
+    }
+   },
+   {
+    "brute_pairs": 58,
+    "check": "check clearance(ring, grid) >= 1 mm;",
+    "equal": true,
+    "indexed_pairs": 58,
+    "leaves": 200,
+    "pose_classes": 58,
+    "rechecker_classes_equal": true,
+    "rechecker_pairs": 58,
+    "sample": "sample0",
+    "seconds": {
+     "brute": 0.0,
+     "index": 0.02,
+     "rechecker": 0.01
+    }
+   },
+   {
+    "brute_pairs": 11,
+    "check": "check clearance(k0, k1) >= 3 mm;",
+    "equal": true,
+    "indexed_pairs": 11,
+    "leaves": 200,
+    "pose_classes": 11,
+    "rechecker_classes_equal": true,
+    "rechecker_pairs": 11,
+    "sample": "sample0",
+    "seconds": {
+     "brute": 0.0,
+     "index": 0.009,
+     "rechecker": 0.01
+    }
+   },
+   {
+    "brute_pairs": 25946,
+    "check": "check no_interference;",
+    "equal": true,
+    "indexed_pairs": 25946,
+    "leaves": 10000,
+    "pose_classes": 25766,
+    "rechecker_classes_equal": true,
+    "rechecker_pairs": 25946,
+    "sample": "sample0",
+    "seconds": {
+     "brute": 3.56,
+     "index": 32.891,
+     "rechecker": 2.06
+    }
+   },
+   {
+    "brute_pairs": 342,
+    "check": "check clearance(grid) >= 2 mm;",
+    "equal": true,
+    "indexed_pairs": 342,
+    "leaves": 100,
+    "pose_classes": 4,
+    "rechecker_classes_equal": true,
+    "rechecker_pairs": 342,
+    "sample": "sample1",
+    "seconds": {
+     "brute": 0.0,
+     "index": 0.032,
+     "rechecker": 0.01
+    }
+   },
+   {
+    "brute_pairs": 58,
+    "check": "check clearance(ring, grid) >= 1 mm;",
+    "equal": true,
+    "indexed_pairs": 58,
+    "leaves": 200,
+    "pose_classes": 58,
+    "rechecker_classes_equal": true,
+    "rechecker_pairs": 58,
+    "sample": "sample1",
+    "seconds": {
+     "brute": 0.0,
+     "index": 0.02,
+     "rechecker": 0.01
+    }
+   },
+   {
+    "brute_pairs": 7,
+    "check": "check clearance(k0, k1) >= 3 mm;",
+    "equal": true,
+    "indexed_pairs": 7,
+    "leaves": 200,
+    "pose_classes": 7,
+    "rechecker_classes_equal": true,
+    "rechecker_pairs": 7,
+    "sample": "sample1",
+    "seconds": {
+     "brute": 0.0,
+     "index": 0.007,
+     "rechecker": 0.01
+    }
+   },
+   {
+    "brute_pairs": 15283,
+    "check": "check no_interference;",
+    "equal": true,
+    "indexed_pairs": 15283,
+    "leaves": 10000,
+    "pose_classes": 15218,
+    "rechecker_classes_equal": true,
+    "rechecker_pairs": 15283,
+    "sample": "sample1",
+    "seconds": {
+     "brute": 3.52,
+     "index": 27.652,
+     "rechecker": 1.43
+    }
+   },
+   {
+    "brute_pairs": 342,
+    "check": "check clearance(grid) >= 2 mm;",
+    "equal": true,
+    "indexed_pairs": 342,
+    "leaves": 100,
+    "pose_classes": 4,
+    "rechecker_classes_equal": true,
+    "rechecker_pairs": 342,
+    "sample": "sample2",
+    "seconds": {
+     "brute": 0.0,
+     "index": 0.022,
+     "rechecker": 0.01
+    }
+   },
+   {
+    "brute_pairs": 58,
+    "check": "check clearance(ring, grid) >= 1 mm;",
+    "equal": true,
+    "indexed_pairs": 58,
+    "leaves": 200,
+    "pose_classes": 58,
+    "rechecker_classes_equal": true,
+    "rechecker_pairs": 58,
+    "sample": "sample2",
+    "seconds": {
+     "brute": 0.0,
+     "index": 0.02,
+     "rechecker": 0.01
+    }
+   },
+   {
+    "brute_pairs": 3,
+    "check": "check clearance(k0, k1) >= 3 mm;",
+    "equal": true,
+    "indexed_pairs": 3,
+    "leaves": 200,
+    "pose_classes": 3,
+    "rechecker_classes_equal": true,
+    "rechecker_pairs": 3,
+    "sample": "sample2",
+    "seconds": {
+     "brute": 0.0,
+     "index": 0.006,
+     "rechecker": 0.01
+    }
+   },
+   {
+    "brute_pairs": 12587,
+    "check": "check no_interference;",
+    "equal": true,
+    "indexed_pairs": 12587,
+    "leaves": 10000,
+    "pose_classes": 12551,
+    "rechecker_classes_equal": true,
+    "rechecker_pairs": 12587,
+    "sample": "sample2",
+    "seconds": {
+     "brute": 3.5,
+     "index": 26.459,
+     "rechecker": 1.29
+    }
+   }
+  ],
+  "summary": {
+   "checks": 12,
+   "equal": 12,
+   "passed": true,
+   "placements_each": [
+    10000,
+    10000,
+    10000
+   ],
+   "rechecker_equal": 12,
+   "samples": 3
+  }
+ }
+}
