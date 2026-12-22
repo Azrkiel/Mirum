@@ -2,8 +2,8 @@
 
 Status: components implemented (M3 of the MEL roadmap; [plan](../../2026-12-21-mel-0.4-components.md),
 [evidence](evidence/mel-0.4/M3.md)); component contracts implemented (R3, section 12;
-[plan](../../2026-12-21-mel-r3-contracts.md), [evidence](evidence/mel-0.4/R3.md)). Part imports (U2) are planned and
-will be added in their own section before their code merges; that section goes to Kevin for approval first. Extension: .mir.
+[plan](../../2026-12-21-mel-r3-contracts.md), [evidence](evidence/mel-0.4/R3.md)). Part imports (U2) are proposed in
+section 13, which waits for Kevin's approval before any of its code merges. Extension: .mir.
 MEL 0.4 is [MEL 0.3](LANGUAGE-0.3.md) plus components. Everything in LANGUAGE-0.3.md applies to `"0.4"` files except
 where this document says otherwise. `"0.1"`, `"0.2"` and `"0.3"` files keep their frontends byte for byte.
 
@@ -177,3 +177,111 @@ component boss(base: solid, r: length where 0 mm < r and r <= 20 mm, h: length)
   boolean body { operation = "union"; target = base; tool = pin; }
 }
 ```
+
+## 13. Part units and imports (U2): proposed, waiting for Kevin's approval
+
+No code for this section merges until Kevin approves it (scale plan U2.1). Numbers marked **proposed** are the scale
+plan's own proposals. Sections 1 to 12 are unchanged by it, and so are MEL 0.1 to 0.3.
+
+### 13.1 Parts
+
+A part is a 0.4 file whose block is `part` instead of `design`. It builds exactly one solid (its last step, as in a
+design), takes no arguments and has no `require` block. It may declare and use components and import other parts.
+Between its name and its `{` it may list exports and measured ensures, as a component lists its contract:
+
+```
+language mirum "0.4";
+part bolt
+  export head_face = head.end_cap;
+  export tip = [0 mm, 0 mm, 0 mm];
+  ensures measured volume(out) <= 2000 mm * 1 mm * 1 mm;
+  ensures measured extent_z(out) <= 40 mm;
+{
+  sketch s { plane = "XY"; offset = 0 mm; profile = [["circle", 0 mm, 0 mm, 4 mm]]; }
+  extrude shank { profile = s; distance = 30 mm; }
+  sketch h { plane = "XY"; offset = 30 mm; profile = [["circle", 0 mm, 0 mm, 7 mm]]; }
+  extrude head { profile = h; distance = 5 mm; }
+  boolean out { operation = "union"; target = shank; tool = head; }
+}
+```
+
+- `part` and `export` become 0.4 keywords.
+- **Exports** are all an importer may read: a selector of one of the part's steps (`export n = step.selector;`) or a
+  point (`export n = [x, y, z];`, three lengths).
+- **Contract**: `ensures measured` clauses (section 12's measures) on the part's own steps, with limits written as
+  constants. They are the part's CheckPlan predicates, measured when the part is built and certified.
+- **Interface**: the part's name, its exports (name, and the selector with its step's kind, or the point) and its
+  clauses, each as the formatter writes it. The **interface hash** is the SHA-256 of their canonical JSON; the
+  part's **content hash** is the SHA-256 of its source bytes.
+
+### 13.2 Imports
+
+```
+language mirum "0.4";
+design bracket {
+  use part bolt = sha256:3f5a…;   // the part's content hash, 64 hex digits
+  sketch s { ... }
+  extrude plate { profile = s; distance = 8 mm; }
+  boolean out { operation = "union"; target = plate; tool = bolt; }
+}
+```
+
+- `use part <name> = sha256:<64 hex>;` imports the part with that content hash. Imports come first in a design or
+  part body. The name is local to the importer.
+- The import is a solid named `<name>`: R2's linear rule applies, so it is moved once or copied with `copy`. Its
+  exports read as `<name>.<export>`. Its steps are never visible and can never be edited from the importer.
+- The part stays where its own source puts it: 0.4 has no placement transform (placements are U3, in MEL 0.5).
+- In the importer's IR the import is one step (operation `part.import`) holding the part's name, content hash and
+  interface hash; the part is compiled and built from its own source, once per content hash, however many designs
+  import it.
+
+### 13.3 Where sources come from
+
+- The compiler reads only the content store and the lock file `mirum.lock` (**proposed** name). The lock file maps
+  readable unit names to content hashes for people and tools; sources name parts only by `sha256:`. A path, a URL or
+  a bare name in an import is a compile error. The compiler never reads the file system outside the store, or the
+  network.
+- A hash with no store entry, or an entry whose bytes do not hash to its name, is a compile error.
+
+### 13.4 Caps
+
+- Every unit keeps today's per-file caps (64 KiB, 10,000 tokens, 2,000 steps, 1,000,000 work units).
+- The import graph is acyclic: a cycle is an error at the import that closes it. Its depth is at most 64
+  (**proposed**): depth 65 is an error. A model holds at most 10,000,000 units (**proposed**).
+- A refused import refuses the whole unit: no partial IR or record.
+
+### 13.5 Records and certificates
+
+- Each part compiles to a unit record (**proposed** `mirum_unit_ir_v0_1`) beside ProgramIR v0.2: its IR, its
+  interface and interface hash, and its imports by hash.
+- Each part has its own certificate (R5's record). An importer's certificate cites each import's certificate by
+  hash and adds only its own obligations. An importer relies on an import's `ensures` only if that certificate
+  verified, and its level is never higher than its lowest import's.
+- A proposal that changes a part's interface hash is a contract change and goes to review, as in section 12.
+
+### 13.6 Incremental compile (U1)
+
+An importer's queries read only an import's interface. An edit inside a part that keeps its interface hash reruns
+no query in any other unit; an edit that changes it reruns exactly the units that import it and their ancestors'
+hash paths.
+
+### 13.7 Diagnostics (codes **proposed**)
+
+| Code | Meaning |
+|---|---|
+| MEL-C028 | Import not found: no store entry for the hash, or its bytes do not match |
+| MEL-C029 | An import names a path, URL or bare name instead of `sha256:<hex>` |
+| MEL-C030 | Import cycle |
+| MEL-R009 | Import graph deeper than 64 |
+| MEL-C031 | Reading what an import does not export, or editing an imported step |
+| MEL-C032 | A part with a `require` block, or one that does not build exactly one solid |
+
+### 13.8 Gate (scale plan U2)
+
+At least 10 positive and 10 negative fixtures per new construct (**proposed**), including an import cycle, depth 65,
+a path import, a hash with no store entry, an attempt to edit an imported step and an interface mismatch; a
+generated import tree of 10,000 parts (**proposed**); and the plan's criteria: every negative refused with its code
+and span and no partial record; an edit inside a part that keeps its interface reruns no query in another unit; an
+edit that changes it reruns exactly its importers; a one-step edit on the 10,000-part tree within 200 ms in the
+front end (**proposed**); a certificate per part, cited by hash; the same result offline with only the store and
+lock file; MEL 0.1 to 0.3 byte-identical.
