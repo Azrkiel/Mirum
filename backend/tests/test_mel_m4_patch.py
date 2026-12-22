@@ -72,3 +72,28 @@ def test_a_patch_that_breaks_compilation_still_applies_but_reports_the_op():
     # removing w leaves the sketch reading an undefined name: the patch applies (it parses), compile reports it
     r = apply_patch(HEAD, P({'op': 'remove', 'name': 'w'}))
     assert r['ok'] and b'let w =' not in r['source']
+
+
+PART = b'''language mirum "0.4";
+part bolt
+  export head_face = head.end_cap;
+  ensures measured volume(out) <= 2000 mm * 1 mm * 1 mm;
+{
+  sketch s { plane = "XY"; offset = 0 mm; profile = [["circle", 0 mm, 0 mm, 4 mm]]; }
+  extrude shank { profile = s; distance = 30 mm; }
+  sketch h { plane = "XY"; offset = 30 mm; profile = [["circle", 0 mm, 0 mm, 7 mm]]; }
+  extrude head { profile = h; distance = 5 mm; }
+  boolean out { operation = "union"; target = shank; tool = head; }
+}
+'''
+
+
+def test_rename_follows_a_parts_header_references():
+    """Found by the M4 gate (rename-155): a part's exports and ensures name its own steps."""
+    head = format_source(PART).encode()
+    patch = {'schema': 'mel_patch_v0_1', 'base_source_sha256': sha256(head),
+             'ops': [{'op': 'rename', 'from': 'out', 'to': 'whole'}, {'op': 'rename', 'from': 'head', 'to': 'cap'}]}
+    r = apply_patch(head, patch)
+    assert r['ok'] and b'volume(whole)' in r['source'] and b'export head_face = cap.end_cap;' in r['source']
+    assert b'boolean whole' in r['source'] and b'extrude cap' in r['source']
+    assert r['ops'][0]['fields'] == ['header.ensures_measured']
