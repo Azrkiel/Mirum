@@ -1,0 +1,3305 @@
+{
+ "environment": {
+  "ci_job": "mel-u2 run 50948131472 commit 7c1dd1f3fccebdb1ef6e45ac61bd50a3a3c4e594",
+  "cpu_count": 4,
+  "image": null,
+  "platform": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+  "python": "3.11.18"
+ },
+ "fixtures": {
+  "rows": [
+   {
+    "code_ok": true,
+    "construct": "part",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "part.pos.0",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "part",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "part.pos.1",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "part",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "part.pos.2",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "part",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "part.pos.3",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "part",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "part.pos.4",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "part",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "part.pos.5",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "part",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "part.pos.6",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "part",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "part.pos.7",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "part",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "part.pos.8",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "part",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "part.pos.9",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "part",
+    "expect": "MEL-C032",
+    "format_ok": true,
+    "got": "MEL-C032",
+    "id": "part.neg.require",
+    "message": "a part has no require block: it takes no arguments and states its contract as ensures measured clauses in its header",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     8,
+     3,
+     8,
+     30
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "part",
+    "expect": "MEL-C032",
+    "format_ok": true,
+    "got": "MEL-C032",
+    "id": "part.neg.last_set",
+    "message": "the last step 'ps' produces solid_set, not a solid; a part builds exactly one solid",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     13,
+     3,
+     13,
+     99
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "part",
+    "expect": "MEL-C032",
+    "format_ok": true,
+    "got": "MEL-C032",
+    "id": "part.neg.import_design",
+    "message": "sha256:b868046b9343... is a design, not a part; only a part can be imported",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     3,
+     16,
+     3,
+     86
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "part",
+    "expect": "MEL-C020",
+    "format_ok": true,
+    "got": "MEL-C020",
+    "id": "part.neg.no_steps",
+    "message": "a construction design needs at least one step",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     2,
+     6,
+     2,
+     10
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "part",
+    "expect": "MEL-P004",
+    "format_ok": true,
+    "got": "MEL-P004",
+    "id": "part.neg.args",
+    "message": "Expected '{', found '('",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     2,
+     7,
+     2,
+     7
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "part",
+    "expect": "MEL-P004",
+    "format_ok": true,
+    "got": "MEL-P004",
+    "id": "part.neg.v03",
+    "message": "Expected 'design', found 'part'",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     2,
+     1,
+     2,
+     4
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "part",
+    "expect": "MEL-P004",
+    "format_ok": true,
+    "got": "MEL-P004",
+    "id": "part.neg.requires_clause",
+    "message": "Expected '{', found 'requires'",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     6,
+     3,
+     6,
+     10
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "part",
+    "expect": "MEL-P004",
+    "format_ok": true,
+    "got": "MEL-P004",
+    "id": "part.neg.value_clause",
+    "message": "A part states ensures measured clauses only; value clauses belong to components",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     6,
+     3,
+     6,
+     28
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "part",
+    "expect": "MEL-S010",
+    "format_ok": true,
+    "got": "MEL-S010",
+    "id": "part.neg.name",
+    "message": "design name must be lower case: a letter, then letters, digits or _ (at most 64)",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     2,
+     6,
+     2,
+     9
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "part",
+    "expect": "MEL-C023",
+    "format_ok": true,
+    "got": "MEL-C023",
+    "id": "part.neg.second_solid",
+    "message": "solid 'extra' is never used: move it into a later step, make it the last step, or delete it",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     12,
+     11,
+     12,
+     15
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "export",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "export.pos.0",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "export",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "export.pos.1",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "export",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "export.pos.2",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "export",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "export.pos.3",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "export",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "export.pos.4",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "export",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "export.pos.5",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "export",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "export.pos.6",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "export",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "export.pos.7",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "export",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "export.pos.8",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "export",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "export.pos.9",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "export",
+    "expect": "MEL-C009",
+    "format_ok": true,
+    "got": "MEL-C009",
+    "id": "export.neg.whole_step",
+    "message": "an export is a selector such as head.end_cap, or a point [x, y, z]",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     5,
+     14,
+     5,
+     17
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "export",
+    "expect": "MEL-C008",
+    "format_ok": true,
+    "got": "MEL-C008",
+    "id": "export.neg.no_selector",
+    "message": "step 'head' (extrude) has no selector 'top'",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     5,
+     14,
+     5,
+     21
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "export",
+    "expect": "MEL-C006",
+    "format_ok": true,
+    "got": "MEL-C006",
+    "id": "export.neg.unknown_step",
+    "message": "'nope' is not defined above this use",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     5,
+     14,
+     5,
+     25
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "export",
+    "expect": "MEL-C008",
+    "format_ok": true,
+    "got": "MEL-C008",
+    "id": "export.neg.two_selectors",
+    "message": "'head.end_cap.x' has more than one selector",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     5,
+     14,
+     5,
+     27
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "export",
+    "expect": "MEL-C009",
+    "format_ok": true,
+    "got": "MEL-C009",
+    "id": "export.neg.point_two",
+    "message": "an export is a selector such as head.end_cap, or a point [x, y, z]",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     5,
+     14,
+     5,
+     25
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "export",
+    "expect": "MEL-C010",
+    "format_ok": true,
+    "got": "MEL-C010",
+    "id": "export.neg.point_angle",
+    "message": "a point export is three lengths, not deg",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     5,
+     27,
+     5,
+     31
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "export",
+    "expect": "MEL-C005",
+    "format_ok": true,
+    "got": "MEL-C005",
+    "id": "export.neg.duplicate",
+    "message": "export 'rim' is declared twice",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     5,
+     10,
+     5,
+     12
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "export",
+    "expect": "MEL-C008",
+    "format_ok": true,
+    "got": "MEL-C008",
+    "id": "export.neg.sketch",
+    "message": "step 's' (sketch) has no selector 'end_cap'",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     5,
+     14,
+     5,
+     22
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "export",
+    "expect": "MEL-C027",
+    "format_ok": true,
+    "got": "MEL-C027",
+    "id": "export.neg.dunder",
+    "message": "'a__b' contains \"__\", which MEL 0.4 keeps for expanded names",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     5,
+     10,
+     5,
+     13
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "export",
+    "expect": "MEL-C009",
+    "format_ok": true,
+    "got": "MEL-C009",
+    "id": "export.neg.string",
+    "message": "an export is a selector such as head.end_cap, or a point [x, y, z]",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     5,
+     14,
+     5,
+     19
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "import",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "import.pos.union",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "import",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "import.pos.fillet_export",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "import",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "import.pos.name_export",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "import",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "import.pos.copy",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "import",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "import.pos.point_let",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "import",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "import.pos.two_imports",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "import",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "import.pos.chain",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "import",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "import.pos.shared",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "import",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "import.pos.part_importer",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "import",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "import.pos.reexport",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "import",
+    "expect": "MEL-C028",
+    "format_ok": true,
+    "got": "MEL-C028",
+    "id": "import.neg.missing_hash",
+    "message": "no store entry for sha256:111111111111...",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "not applicable (store entry missing or hash check off)",
+    "query_ok": true,
+    "span": [
+     3,
+     16,
+     3,
+     86
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "import",
+    "expect": "MEL-C029",
+    "format_ok": true,
+    "got": "MEL-C029",
+    "id": "import.neg.path",
+    "message": "the import names a path or URL; write sha256: and the part's 64 lower-case hex digit content hash",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     3,
+     16,
+     3,
+     31
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "import",
+    "expect": "MEL-C029",
+    "format_ok": true,
+    "got": "MEL-C029",
+    "id": "import.neg.url",
+    "message": "the import names a path or URL; write sha256: and the part's 64 lower-case hex digit content hash",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     3,
+     16,
+     3,
+     45
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "import",
+    "expect": "MEL-C029",
+    "format_ok": true,
+    "got": "MEL-C029",
+    "id": "import.neg.bare_name",
+    "message": "the import names a bare name; write sha256: and the part's 64 lower-case hex digit content hash",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     3,
+     16,
+     3,
+     19
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "import",
+    "expect": "MEL-C029",
+    "format_ok": true,
+    "got": "MEL-C029",
+    "id": "import.neg.short_hash",
+    "message": "the import names a malformed content hash; write sha256: and the part's 64 lower-case hex digit content hash",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     3,
+     16,
+     3,
+     62
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "import",
+    "expect": "MEL-C031",
+    "format_ok": true,
+    "got": "MEL-C031",
+    "id": "import.neg.edit_imported_step",
+    "message": "'b.head' would be a step inside the imported part 'bolt': its steps are not visible here and are edited only in its own source",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     7,
+     37,
+     7,
+     52
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "import",
+    "expect": "MEL-C031",
+    "format_ok": true,
+    "got": "MEL-C031",
+    "id": "import.neg.read_internal_step",
+    "message": "part 'bolt' (imported as 'b') does not export 'shank'; its steps are not visible here and are edited only in its own source",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     7,
+     37,
+     7,
+     43
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "import",
+    "expect": "MEL-C031",
+    "format_ok": true,
+    "got": "MEL-C031",
+    "id": "import.neg.interface_mismatch",
+    "message": "part 'bolt' (imported as 'b') does not export 'rim'; its steps are not visible here and are edited only in its own source",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     7,
+     37,
+     7,
+     41
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "import",
+    "expect": "MEL-C031",
+    "format_ok": true,
+    "got": "MEL-C031",
+    "id": "import.neg.point_as_selector",
+    "message": "b.tip is a point export, not a selector",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     7,
+     12,
+     7,
+     16
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "import",
+    "expect": "MEL-C028",
+    "format_ok": true,
+    "got": "MEL-C028",
+    "id": "import.neg.bad_bytes",
+    "message": "the store entry for sha256:a461849a0dd5... does not hash to its name",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     3,
+     16,
+     3,
+     86
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "import",
+    "expect": "MEL-C022",
+    "format_ok": true,
+    "got": "MEL-C022",
+    "id": "import.neg.used_twice",
+    "message": "solid 'b' was already moved into 'out'; use a copy step to use it twice",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     7,
+     60,
+     7,
+     60
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "import",
+    "expect": "MEL-C023",
+    "format_ok": true,
+    "got": "MEL-C023",
+    "id": "import.neg.unused",
+    "message": "imported part 'b' is never used: move it into a step or delete the import",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     3,
+     12,
+     3,
+     12
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "import",
+    "expect": "MEL-P004",
+    "format_ok": true,
+    "got": "MEL-P004",
+    "id": "import.neg.after_items",
+    "message": "Imports come first in a design or part body",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     4,
+     3,
+     4,
+     5
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "import",
+    "expect": "MEL-P004",
+    "format_ok": true,
+    "got": "MEL-P004",
+    "id": "import.neg.in_component",
+    "message": "A component cannot import a part; imports belong to a design or part body",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     3,
+     3,
+     3,
+     5
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "import",
+    "expect": "MEL-C005",
+    "format_ok": true,
+    "got": "MEL-C005",
+    "id": "import.neg.duplicate_name",
+    "message": "'b' is already defined",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     4,
+     10,
+     4,
+     10
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "import",
+    "expect": "MEL-C030",
+    "format_ok": true,
+    "got": "MEL-C030",
+    "id": "import.neg.cycle",
+    "message": "import cycle: sha256:bbbbbbbbbbbb -> sha256:aaaaaaaaaaaa -> sha256:bbbbbbbbbbbb",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "not applicable (store entry missing or hash check off)",
+    "query_ok": true,
+    "span": [
+     5,
+     16,
+     5,
+     86
+    ],
+    "span_ok": true,
+    "unit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   {
+    "code_ok": true,
+    "construct": "import",
+    "expect": "MEL-R009",
+    "format_ok": true,
+    "got": "MEL-R009",
+    "id": "import.neg.depth_65",
+    "message": "the import graph below 'b' is 65 deep; at most 64",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     3,
+     16,
+     3,
+     86
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "import",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "import.pos.depth_64",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "ensures",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "ensures.pos.0",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "ensures",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "ensures.pos.1",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "ensures",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "ensures.pos.2",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "ensures",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "ensures.pos.3",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "ensures",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "ensures.pos.4",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "ensures",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "ensures.pos.5",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "ensures",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "ensures.pos.6",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "ensures",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "ensures.pos.7",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "ensures",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "ensures.pos.8",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "ensures",
+    "expect": "ok",
+    "format_ok": true,
+    "got": "ok",
+    "id": "ensures.pos.9",
+    "message": null,
+    "no_partial_record": true,
+    "ok": true,
+    "query": "ok",
+    "query_ok": true,
+    "span": null,
+    "span_ok": true,
+    "unit": null
+   },
+   {
+    "code_ok": true,
+    "construct": "ensures",
+    "expect": "MEL-C027",
+    "format_ok": true,
+    "got": "MEL-C027",
+    "id": "ensures.neg.unknown_measure",
+    "message": "unknown measure 'mass'; use volume, extent_x, extent_y, extent_z, distance",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     6,
+     20,
+     6,
+     23
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "ensures",
+    "expect": "MEL-C027",
+    "format_ok": true,
+    "got": "MEL-C027",
+    "id": "ensures.neg.arity",
+    "message": "volume measures 1 step",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     6,
+     20,
+     6,
+     25
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "ensures",
+    "expect": "MEL-C027",
+    "format_ok": true,
+    "got": "MEL-C027",
+    "id": "ensures.neg.op",
+    "message": "ensures measured extent_x takes <=",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     6,
+     34,
+     6,
+     35
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "ensures",
+    "expect": "MEL-C010",
+    "format_ok": true,
+    "got": "MEL-C010",
+    "id": "ensures.neg.dims",
+    "message": "extent_x is compared with a length, not deg",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     6,
+     37,
+     6,
+     41
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "ensures",
+    "expect": "MEL-C010",
+    "format_ok": true,
+    "got": "MEL-C010",
+    "id": "ensures.neg.volume_dims",
+    "message": "volume is compared with a volume, not mm",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     6,
+     35,
+     6,
+     38
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "ensures",
+    "expect": "MEL-C006",
+    "format_ok": true,
+    "got": "MEL-C006",
+    "id": "ensures.neg.reads_name",
+    "message": "a contract clause cannot read 'tip' here",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     6,
+     37,
+     6,
+     39
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "ensures",
+    "expect": "MEL-C006",
+    "format_ok": true,
+    "got": "MEL-C006",
+    "id": "ensures.neg.unknown_subject",
+    "message": "'nope' is not defined above this use",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     6,
+     29,
+     6,
+     32
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "ensures",
+    "expect": "MEL-C007",
+    "format_ok": true,
+    "got": "MEL-C007",
+    "id": "ensures.neg.sketch_subject",
+    "message": "'s' must be a whole solid of 'bolt'",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     6,
+     29,
+     6,
+     29
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "ensures",
+    "expect": "MEL-C027",
+    "format_ok": true,
+    "got": "MEL-C027",
+    "id": "ensures.neg.lt",
+    "message": "ensures measured extent_x takes <=",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     6,
+     34,
+     6,
+     34
+    ],
+    "span_ok": true,
+    "unit": "root"
+   },
+   {
+    "code_ok": true,
+    "construct": "ensures",
+    "expect": "MEL-C027",
+    "format_ok": true,
+    "got": "MEL-C027",
+    "id": "ensures.neg.distance_le",
+    "message": "ensures measured distance takes >=",
+    "no_partial_record": true,
+    "ok": true,
+    "query": "same diagnostic",
+    "query_ok": true,
+    "span": [
+     6,
+     42,
+     6,
+     43
+    ],
+    "span_ok": true,
+    "unit": "root"
+   }
+  ],
+  "summary": {
+   "cases": 88,
+   "named_negatives": {
+    "import.neg.cycle": "MEL-C030",
+    "import.neg.depth_65": "MEL-R009",
+    "import.neg.edit_imported_step": "MEL-C031",
+    "import.neg.interface_mismatch": "MEL-C031",
+    "import.neg.missing_hash": "MEL-C028",
+    "import.neg.path": "MEL-C029"
+   },
+   "ok": 88,
+   "passed": true,
+   "per_construct": {
+    "ensures.negative": 10,
+    "ensures.positive": 10,
+    "export.negative": 10,
+    "export.positive": 10,
+    "import.negative": 17,
+    "import.positive": 11,
+    "part.negative": 10,
+    "part.positive": 10
+   },
+   "query_checked": 86
+  }
+ },
+ "frozen": {
+  "edits.json": "3b421467ca20271044868af7cff67264fb78582e631496fa9f4974861619bcc4",
+  "fixtures.json": "9509b6a30fc3fddb390e14b7595b08697b5595e41055b4fb88e345e14826e059",
+  "manifest.json": "4f7c2186dd9ed87bbfbcb98e6363190cfb5a98743fe42e36833aa17c3d0b62e7"
+ },
+ "tree": {
+  "after_edits_equal_one_shot": {
+   "differ": 0,
+   "first": [],
+   "units": 10001
+  },
+  "certificates": {
+   "bad": 0,
+   "citations": 10062,
+   "parts": 10000,
+   "seconds": 12.22,
+   "units": 10001
+  },
+  "cold_equal": {
+   "differ": 0,
+   "first": [],
+   "units": 10001
+  },
+  "cold_ok": true,
+  "edit_rows": [
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p09955"
+    ],
+    "front_end_units": [
+     "p09955"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0088,
+    "unit": "p09955",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p00026"
+    ],
+    "front_end_units": [
+     "p00026"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 17,
+    "seconds": 0.0071,
+    "unit": "p00026",
+    "units_rewritten": 3
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p02363"
+    ],
+    "front_end_units": [
+     "p02363"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 27,
+    "seconds": 0.0058,
+    "unit": "p02363",
+    "units_rewritten": 5
+   },
+   {
+    "change": "export",
+    "expected_front_end_units": [
+     "p01205",
+     "p07392"
+    ],
+    "front_end_units": [
+     "p01205",
+     "p07392"
+    ],
+    "interface_changed": true,
+    "ok": true,
+    "queries_run": 34,
+    "seconds": 0.0104,
+    "unit": "p07392",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p06681"
+    ],
+    "front_end_units": [
+     "p06681"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0077,
+    "unit": "p06681",
+    "units_rewritten": 6
+   },
+   {
+    "change": "export",
+    "expected_front_end_units": [
+     "p01604",
+     "p09785"
+    ],
+    "front_end_units": [
+     "p01604",
+     "p09785"
+    ],
+    "interface_changed": true,
+    "ok": true,
+    "queries_run": 34,
+    "seconds": 0.0102,
+    "unit": "p09785",
+    "units_rewritten": 6
+   },
+   {
+    "change": "export",
+    "expected_front_end_units": [
+     "p01512",
+     "p09228"
+    ],
+    "front_end_units": [
+     "p01512",
+     "p09228"
+    ],
+    "interface_changed": true,
+    "ok": true,
+    "queries_run": 34,
+    "seconds": 0.0103,
+    "unit": "p09228",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p01765"
+    ],
+    "front_end_units": [
+     "p01765"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 27,
+    "seconds": 0.0064,
+    "unit": "p01765",
+    "units_rewritten": 5
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p02365"
+    ],
+    "front_end_units": [
+     "p02365"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 27,
+    "seconds": 0.0064,
+    "unit": "p02365",
+    "units_rewritten": 5
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p07380"
+    ],
+    "front_end_units": [
+     "p07380"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0075,
+    "unit": "p07380",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p07007"
+    ],
+    "front_end_units": [
+     "p07007"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0079,
+    "unit": "p07007",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p07876"
+    ],
+    "front_end_units": [
+     "p07876"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.007,
+    "unit": "p07876",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p07158"
+    ],
+    "front_end_units": [
+     "p07158"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0077,
+    "unit": "p07158",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p07551"
+    ],
+    "front_end_units": [
+     "p07551"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0072,
+    "unit": "p07551",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p04809"
+    ],
+    "front_end_units": [
+     "p04809"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0074,
+    "unit": "p04809",
+    "units_rewritten": 6
+   },
+   {
+    "change": "export",
+    "expected_front_end_units": [
+     "p00310",
+     "p01857"
+    ],
+    "front_end_units": [
+     "p00310",
+     "p01857"
+    ],
+    "interface_changed": true,
+    "ok": true,
+    "queries_run": 29,
+    "seconds": 0.008,
+    "unit": "p01857",
+    "units_rewritten": 5
+   },
+   {
+    "change": "export",
+    "expected_front_end_units": [
+     "p00674",
+     "p04170"
+    ],
+    "front_end_units": [
+     "p00674",
+     "p04170"
+    ],
+    "interface_changed": true,
+    "ok": true,
+    "queries_run": 34,
+    "seconds": 0.0083,
+    "unit": "p04170",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p03576"
+    ],
+    "front_end_units": [
+     "p03576"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0063,
+    "unit": "p03576",
+    "units_rewritten": 6
+   },
+   {
+    "change": "limit",
+    "expected_front_end_units": [
+     "p00853",
+     "p05236"
+    ],
+    "front_end_units": [
+     "p00853",
+     "p05236"
+    ],
+    "interface_changed": true,
+    "ok": true,
+    "queries_run": 34,
+    "seconds": 0.0092,
+    "unit": "p05236",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p08493"
+    ],
+    "front_end_units": [
+     "p08493"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0074,
+    "unit": "p08493",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p06454"
+    ],
+    "front_end_units": [
+     "p06454"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0075,
+    "unit": "p06454",
+    "units_rewritten": 6
+   },
+   {
+    "change": "export",
+    "expected_front_end_units": [
+     "p01016",
+     "p06266"
+    ],
+    "front_end_units": [
+     "p01016",
+     "p06266"
+    ],
+    "interface_changed": true,
+    "ok": true,
+    "queries_run": 34,
+    "seconds": 0.0104,
+    "unit": "p06266",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p07185"
+    ],
+    "front_end_units": [
+     "p07185"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0078,
+    "unit": "p07185",
+    "units_rewritten": 6
+   },
+   {
+    "change": "limit",
+    "expected_front_end_units": [
+     "p00342",
+     "p02055"
+    ],
+    "front_end_units": [
+     "p00342",
+     "p02055"
+    ],
+    "interface_changed": true,
+    "ok": true,
+    "queries_run": 29,
+    "seconds": 0.0093,
+    "unit": "p02055",
+    "units_rewritten": 5
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p09894"
+    ],
+    "front_end_units": [
+     "p09894"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0074,
+    "unit": "p09894",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p08087"
+    ],
+    "front_end_units": [
+     "p08087"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0072,
+    "unit": "p08087",
+    "units_rewritten": 6
+   },
+   {
+    "change": "export",
+    "expected_front_end_units": [
+     "p00884",
+     "p05419"
+    ],
+    "front_end_units": [
+     "p00884",
+     "p05419"
+    ],
+    "interface_changed": true,
+    "ok": true,
+    "queries_run": 34,
+    "seconds": 0.009,
+    "unit": "p05419",
+    "units_rewritten": 6
+   },
+   {
+    "change": "export",
+    "expected_front_end_units": [
+     "p00265",
+     "p01607"
+    ],
+    "front_end_units": [
+     "p00265",
+     "p01607"
+    ],
+    "interface_changed": true,
+    "ok": true,
+    "queries_run": 29,
+    "seconds": 0.0094,
+    "unit": "p01607",
+    "units_rewritten": 5
+   },
+   {
+    "change": "export",
+    "expected_front_end_units": [
+     "p00346",
+     "p02085"
+    ],
+    "front_end_units": [
+     "p00346",
+     "p02085"
+    ],
+    "interface_changed": true,
+    "ok": true,
+    "queries_run": 29,
+    "seconds": 0.009,
+    "unit": "p02085",
+    "units_rewritten": 5
+   },
+   {
+    "change": "limit",
+    "expected_front_end_units": [
+     "p00901",
+     "p05520"
+    ],
+    "front_end_units": [
+     "p00901",
+     "p05520"
+    ],
+    "interface_changed": true,
+    "ok": true,
+    "queries_run": 34,
+    "seconds": 0.0095,
+    "unit": "p05520",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p02863"
+    ],
+    "front_end_units": [
+     "p02863"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0073,
+    "unit": "p02863",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p06951"
+    ],
+    "front_end_units": [
+     "p06951"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.008,
+    "unit": "p06951",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p06831"
+    ],
+    "front_end_units": [
+     "p06831"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0084,
+    "unit": "p06831",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p03774"
+    ],
+    "front_end_units": [
+     "p03774"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0073,
+    "unit": "p03774",
+    "units_rewritten": 6
+   },
+   {
+    "change": "export",
+    "expected_front_end_units": [
+     "p01081",
+     "p06632"
+    ],
+    "front_end_units": [
+     "p01081",
+     "p06632"
+    ],
+    "interface_changed": true,
+    "ok": true,
+    "queries_run": 34,
+    "seconds": 0.0107,
+    "unit": "p06632",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p06074"
+    ],
+    "front_end_units": [
+     "p06074"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.013,
+    "unit": "p06074",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p05398"
+    ],
+    "front_end_units": [
+     "p05398"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0078,
+    "unit": "p05398",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p02755"
+    ],
+    "front_end_units": [
+     "p02755"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 47,
+    "seconds": 0.0108,
+    "unit": "p02755",
+    "units_rewritten": 9
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p08298"
+    ],
+    "front_end_units": [
+     "p08298"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0075,
+    "unit": "p08298",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p03453"
+    ],
+    "front_end_units": [
+     "p03453"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0078,
+    "unit": "p03453",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p04303"
+    ],
+    "front_end_units": [
+     "p04303"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0078,
+    "unit": "p04303",
+    "units_rewritten": 6
+   },
+   {
+    "change": "limit",
+    "expected_front_end_units": [
+     "p00696",
+     "p04301"
+    ],
+    "front_end_units": [
+     "p00696",
+     "p04301"
+    ],
+    "interface_changed": true,
+    "ok": true,
+    "queries_run": 34,
+    "seconds": 0.0127,
+    "unit": "p04301",
+    "units_rewritten": 6
+   },
+   {
+    "change": "limit",
+    "expected_front_end_units": [
+     "p01426",
+     "p08694"
+    ],
+    "front_end_units": [
+     "p01426",
+     "p08694"
+    ],
+    "interface_changed": true,
+    "ok": true,
+    "queries_run": 34,
+    "seconds": 0.0172,
+    "unit": "p08694",
+    "units_rewritten": 6
+   },
+   {
+    "change": "limit",
+    "expected_front_end_units": [
+     "p00670",
+     "p04153"
+    ],
+    "front_end_units": [
+     "p00670",
+     "p04153"
+    ],
+    "interface_changed": true,
+    "ok": true,
+    "queries_run": 34,
+    "seconds": 0.016,
+    "unit": "p04153",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p00941"
+    ],
+    "front_end_units": [
+     "p00941"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 27,
+    "seconds": 0.0151,
+    "unit": "p00941",
+    "units_rewritten": 5
+   },
+   {
+    "change": "export",
+    "expected_front_end_units": [
+     "p00205",
+     "p01233"
+    ],
+    "front_end_units": [
+     "p00205",
+     "p01233"
+    ],
+    "interface_changed": true,
+    "ok": true,
+    "queries_run": 29,
+    "seconds": 0.0173,
+    "unit": "p01233",
+    "units_rewritten": 5
+   },
+   {
+    "change": "export",
+    "expected_front_end_units": [
+     "p00615",
+     "p03742"
+    ],
+    "front_end_units": [
+     "p00615",
+     "p03742"
+    ],
+    "interface_changed": true,
+    "ok": true,
+    "queries_run": 34,
+    "seconds": 0.0167,
+    "unit": "p03742",
+    "units_rewritten": 6
+   },
+   {
+    "change": "export",
+    "expected_front_end_units": [
+     "p00209",
+     "p01255"
+    ],
+    "front_end_units": [
+     "p00209",
+     "p01255"
+    ],
+    "interface_changed": true,
+    "ok": true,
+    "queries_run": 29,
+    "seconds": 0.0108,
+    "unit": "p01255",
+    "units_rewritten": 5
+   },
+   {
+    "change": "export",
+    "expected_front_end_units": [
+     "p00774",
+     "p04775"
+    ],
+    "front_end_units": [
+     "p00774",
+     "p04775"
+    ],
+    "interface_changed": true,
+    "ok": true,
+    "queries_run": 34,
+    "seconds": 0.0096,
+    "unit": "p04775",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p07601"
+    ],
+    "front_end_units": [
+     "p07601"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0078,
+    "unit": "p07601",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p00911"
+    ],
+    "front_end_units": [
+     "p00911"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 27,
+    "seconds": 0.0068,
+    "unit": "p00911",
+    "units_rewritten": 5
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p06699"
+    ],
+    "front_end_units": [
+     "p06699"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0071,
+    "unit": "p06699",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p01936"
+    ],
+    "front_end_units": [
+     "p01936"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 27,
+    "seconds": 0.0067,
+    "unit": "p01936",
+    "units_rewritten": 5
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p05966"
+    ],
+    "front_end_units": [
+     "p05966"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0083,
+    "unit": "p05966",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p02118"
+    ],
+    "front_end_units": [
+     "p02118"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 27,
+    "seconds": 0.0061,
+    "unit": "p02118",
+    "units_rewritten": 5
+   },
+   {
+    "change": "limit",
+    "expected_front_end_units": [
+     "p00451",
+     "p02680"
+    ],
+    "front_end_units": [
+     "p00451",
+     "p02680"
+    ],
+    "interface_changed": true,
+    "ok": true,
+    "queries_run": 34,
+    "seconds": 0.0088,
+    "unit": "p02680",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p09127"
+    ],
+    "front_end_units": [
+     "p09127"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0081,
+    "unit": "p09127",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p06039"
+    ],
+    "front_end_units": [
+     "p06039"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0078,
+    "unit": "p06039",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p08431"
+    ],
+    "front_end_units": [
+     "p08431"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0075,
+    "unit": "p08431",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p05845"
+    ],
+    "front_end_units": [
+     "p05845"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0078,
+    "unit": "p05845",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p01540"
+    ],
+    "front_end_units": [
+     "p01540"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 27,
+    "seconds": 0.0083,
+    "unit": "p01540",
+    "units_rewritten": 5
+   },
+   {
+    "change": "export",
+    "expected_front_end_units": [
+     "p00718",
+     "p04422"
+    ],
+    "front_end_units": [
+     "p00718",
+     "p04422"
+    ],
+    "interface_changed": true,
+    "ok": true,
+    "queries_run": 34,
+    "seconds": 0.0103,
+    "unit": "p04422",
+    "units_rewritten": 6
+   },
+   {
+    "change": "export",
+    "expected_front_end_units": [
+     "p00662",
+     "p04081"
+    ],
+    "front_end_units": [
+     "p00662",
+     "p04081"
+    ],
+    "interface_changed": true,
+    "ok": true,
+    "queries_run": 34,
+    "seconds": 0.0091,
+    "unit": "p04081",
+    "units_rewritten": 6
+   },
+   {
+    "change": "limit",
+    "expected_front_end_units": [
+     "p01241",
+     "p07601"
+    ],
+    "front_end_units": [
+     "p01241",
+     "p07601"
+    ],
+    "interface_changed": true,
+    "ok": true,
+    "queries_run": 34,
+    "seconds": 0.0101,
+    "unit": "p07601",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p07689"
+    ],
+    "front_end_units": [
+     "p07689"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0067,
+    "unit": "p07689",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p00881"
+    ],
+    "front_end_units": [
+     "p00881"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 27,
+    "seconds": 0.0076,
+    "unit": "p00881",
+    "units_rewritten": 5
+   },
+   {
+    "change": "export",
+    "expected_front_end_units": [
+     "p01439",
+     "p08773"
+    ],
+    "front_end_units": [
+     "p01439",
+     "p08773"
+    ],
+    "interface_changed": true,
+    "ok": true,
+    "queries_run": 34,
+    "seconds": 0.0098,
+    "unit": "p08773",
+    "units_rewritten": 6
+   },
+   {
+    "change": "limit",
+    "expected_front_end_units": [
+     "p00452",
+     "p02686"
+    ],
+    "front_end_units": [
+     "p00452",
+     "p02686"
+    ],
+    "interface_changed": true,
+    "ok": true,
+    "queries_run": 34,
+    "seconds": 0.0091,
+    "unit": "p02686",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p08983"
+    ],
+    "front_end_units": [
+     "p08983"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0078,
+    "unit": "p08983",
+    "units_rewritten": 6
+   },
+   {
+    "change": "limit",
+    "expected_front_end_units": [
+     "p00081",
+     "p00493"
+    ],
+    "front_end_units": [
+     "p00081",
+     "p00493"
+    ],
+    "interface_changed": true,
+    "ok": true,
+    "queries_run": 29,
+    "seconds": 0.0111,
+    "unit": "p00493",
+    "units_rewritten": 5
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p05748"
+    ],
+    "front_end_units": [
+     "p05748"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0076,
+    "unit": "p05748",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p01053"
+    ],
+    "front_end_units": [
+     "p01053"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 27,
+    "seconds": 0.0072,
+    "unit": "p01053",
+    "units_rewritten": 5
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p06906"
+    ],
+    "front_end_units": [
+     "p06906"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0084,
+    "unit": "p06906",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p03022"
+    ],
+    "front_end_units": [
+     "p03022"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 37,
+    "seconds": 0.0088,
+    "unit": "p03022",
+    "units_rewritten": 7
+   },
+   {
+    "change": "limit",
+    "expected_front_end_units": [
+     "p00879",
+     "p05395"
+    ],
+    "front_end_units": [
+     "p00879",
+     "p05395"
+    ],
+    "interface_changed": true,
+    "ok": true,
+    "queries_run": 34,
+    "seconds": 0.0098,
+    "unit": "p05395",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p06291"
+    ],
+    "front_end_units": [
+     "p06291"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0076,
+    "unit": "p06291",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p00689"
+    ],
+    "front_end_units": [
+     "p00689"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 27,
+    "seconds": 0.0094,
+    "unit": "p00689",
+    "units_rewritten": 5
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p07098"
+    ],
+    "front_end_units": [
+     "p07098"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0072,
+    "unit": "p07098",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p09301"
+    ],
+    "front_end_units": [
+     "p09301"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0076,
+    "unit": "p09301",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p07212"
+    ],
+    "front_end_units": [
+     "p07212"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.008,
+    "unit": "p07212",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p06792"
+    ],
+    "front_end_units": [
+     "p06792"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0082,
+    "unit": "p06792",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p08595"
+    ],
+    "front_end_units": [
+     "p08595"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0074,
+    "unit": "p08595",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p03776"
+    ],
+    "front_end_units": [
+     "p03776"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0075,
+    "unit": "p03776",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p03349"
+    ],
+    "front_end_units": [
+     "p03349"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0074,
+    "unit": "p03349",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p00255"
+    ],
+    "front_end_units": [
+     "p00255"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 22,
+    "seconds": 0.0065,
+    "unit": "p00255",
+    "units_rewritten": 4
+   },
+   {
+    "change": "limit",
+    "expected_front_end_units": [
+     "p01271",
+     "p07812"
+    ],
+    "front_end_units": [
+     "p01271",
+     "p07812"
+    ],
+    "interface_changed": true,
+    "ok": true,
+    "queries_run": 34,
+    "seconds": 0.0102,
+    "unit": "p07812",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p05648"
+    ],
+    "front_end_units": [
+     "p05648"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0078,
+    "unit": "p05648",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p06974"
+    ],
+    "front_end_units": [
+     "p06974"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0078,
+    "unit": "p06974",
+    "units_rewritten": 6
+   },
+   {
+    "change": "limit",
+    "expected_front_end_units": [
+     "p00844",
+     "p05172"
+    ],
+    "front_end_units": [
+     "p00844",
+     "p05172"
+    ],
+    "interface_changed": true,
+    "ok": true,
+    "queries_run": 34,
+    "seconds": 0.0102,
+    "unit": "p05172",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p01749"
+    ],
+    "front_end_units": [
+     "p01749"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 27,
+    "seconds": 0.0061,
+    "unit": "p01749",
+    "units_rewritten": 5
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p03521"
+    ],
+    "front_end_units": [
+     "p03521"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.007,
+    "unit": "p03521",
+    "units_rewritten": 6
+   },
+   {
+    "change": "export",
+    "expected_front_end_units": [
+     "p01529",
+     "p09320"
+    ],
+    "front_end_units": [
+     "p01529",
+     "p09320"
+    ],
+    "interface_changed": true,
+    "ok": true,
+    "queries_run": 34,
+    "seconds": 0.0101,
+    "unit": "p09320",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p05474"
+    ],
+    "front_end_units": [
+     "p05474"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0078,
+    "unit": "p05474",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p05132"
+    ],
+    "front_end_units": [
+     "p05132"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0079,
+    "unit": "p05132",
+    "units_rewritten": 6
+   },
+   {
+    "change": "limit",
+    "expected_front_end_units": [
+     "p00812",
+     "p05002"
+    ],
+    "front_end_units": [
+     "p00812",
+     "p05002"
+    ],
+    "interface_changed": true,
+    "ok": true,
+    "queries_run": 34,
+    "seconds": 0.0105,
+    "unit": "p05002",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p08387"
+    ],
+    "front_end_units": [
+     "p08387"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0079,
+    "unit": "p08387",
+    "units_rewritten": 6
+   },
+   {
+    "change": "export",
+    "expected_front_end_units": [
+     "p00292",
+     "p01758"
+    ],
+    "front_end_units": [
+     "p00292",
+     "p01758"
+    ],
+    "interface_changed": true,
+    "ok": true,
+    "queries_run": 29,
+    "seconds": 0.0092,
+    "unit": "p01758",
+    "units_rewritten": 5
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p01051"
+    ],
+    "front_end_units": [
+     "p01051"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 27,
+    "seconds": 0.0074,
+    "unit": "p01051",
+    "units_rewritten": 5
+   },
+   {
+    "change": "export",
+    "expected_front_end_units": [
+     "p00780",
+     "p04822"
+    ],
+    "front_end_units": [
+     "p00780",
+     "p04822"
+    ],
+    "interface_changed": true,
+    "ok": true,
+    "queries_run": 34,
+    "seconds": 0.0105,
+    "unit": "p04822",
+    "units_rewritten": 6
+   },
+   {
+    "change": "distance",
+    "expected_front_end_units": [
+     "p09053"
+    ],
+    "front_end_units": [
+     "p09053"
+    ],
+    "interface_changed": false,
+    "ok": true,
+    "queries_run": 32,
+    "seconds": 0.0083,
+    "unit": "p09053",
+    "units_rewritten": 6
+   }
+  ],
+  "edits": {
+   "count": 100,
+   "interface_changed": 34,
+   "interface_kept": 66,
+   "item2_kept_front_end_only_in_the_part": true,
+   "item3_changed_front_end_exactly_part_and_importers": true,
+   "max_queries_run": 47,
+   "max_units_rewritten": 9,
+   "seconds_max": 0.0173,
+   "seconds_p50": 0.0079,
+   "within_budget": 100
+  },
+  "height": 5,
+  "manifest_root_ok": true,
+  "offline": {
+   "same_records_and_ir": true,
+   "store_reads": 10001,
+   "units": 10001
+  },
+  "one_shot_cold_seconds": 14.525,
+  "parts": 10000,
+  "passed": true,
+  "query_cold_seconds": 23.207,
+  "shared_parts": 62,
+  "units": 10001
+ },
+ "unchanged": {
+  "m3_verdict_digest": "522aaad35ed6b72c116ce7de8a4bc35d5f9587cb80f6e2e1479b6e8fa4bb6c0e",
+  "passed": true,
+  "r3_verdict_digest": "e81d424b5bd13a036c29defd58d165ceac534a3893b024d001f3807f6c340522"
+ }
+}

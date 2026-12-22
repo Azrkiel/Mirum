@@ -1,0 +1,800 @@
+{
+ "environment": {
+  "ci_job": "mel-u2-measured run 50948131472 commit 7c1dd1f3fccebdb1ef6e45ac61bd50a3a3c4e594",
+  "cpu_count": 4,
+  "image": "sha256:81da5a7e750b0991729ff54593424543dd715012873f83e1e80e0532c9682c3b",
+  "platform": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.36",
+  "python": "3.10.22"
+ },
+ "frozen": {
+  "edits.json": "3b421467ca20271044868af7cff67264fb78582e631496fa9f4974861619bcc4",
+  "fixtures.json": "9509b6a30fc3fddb390e14b7595b08697b5595e41055b4fb88e345e14826e059",
+  "manifest.json": "4f7c2186dd9ed87bbfbcb98e6363190cfb5a98743fe42e36833aa17c3d0b62e7"
+ },
+ "measured": {
+  "rows": [
+   {
+    "id": "part.pos.0",
+    "ok": true,
+    "units": [
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L2",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [
+       [
+        "ensures.bolt_0.1",
+        "passed"
+       ]
+      ],
+      "unit": "bolt_0"
+     }
+    ]
+   },
+   {
+    "id": "part.pos.1",
+    "ok": true,
+    "units": [
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L2",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [
+       [
+        "ensures.bolt_1.1",
+        "passed"
+       ]
+      ],
+      "unit": "bolt_1"
+     }
+    ]
+   },
+   {
+    "id": "part.pos.2",
+    "ok": true,
+    "units": [
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L2",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [
+       [
+        "ensures.bolt_2.1",
+        "passed"
+       ]
+      ],
+      "unit": "bolt_2"
+     }
+    ]
+   },
+   {
+    "id": "part.pos.3",
+    "ok": true,
+    "units": [
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L2",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [
+       [
+        "ensures.bolt_3.1",
+        "passed"
+       ]
+      ],
+      "unit": "bolt_3"
+     }
+    ]
+   },
+   {
+    "id": "part.pos.4",
+    "ok": true,
+    "units": [
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L2",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [
+       [
+        "ensures.bolt_4.1",
+        "passed"
+       ]
+      ],
+      "unit": "bolt_4"
+     }
+    ]
+   },
+   {
+    "id": "part.pos.5",
+    "ok": true,
+    "units": [
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L2",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [
+       [
+        "ensures.bolt_5.1",
+        "passed"
+       ]
+      ],
+      "unit": "bolt_5"
+     }
+    ]
+   },
+   {
+    "id": "part.pos.6",
+    "ok": true,
+    "units": [
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L2",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [
+       [
+        "ensures.bolt_6.1",
+        "passed"
+       ]
+      ],
+      "unit": "bolt_6"
+     }
+    ]
+   },
+   {
+    "id": "part.pos.7",
+    "ok": true,
+    "units": [
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L2",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [
+       [
+        "ensures.bolt_7.1",
+        "passed"
+       ]
+      ],
+      "unit": "bolt_7"
+     }
+    ]
+   },
+   {
+    "id": "part.pos.8",
+    "ok": true,
+    "units": [
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L2",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [
+       [
+        "ensures.bolt_8.1",
+        "passed"
+       ]
+      ],
+      "unit": "bolt_8"
+     }
+    ]
+   },
+   {
+    "id": "part.pos.9",
+    "ok": true,
+    "units": [
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L2",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [
+       [
+        "ensures.bolt_9.1",
+        "passed"
+       ]
+      ],
+      "unit": "bolt_9"
+     }
+    ]
+   },
+   {
+    "id": "import.pos.union",
+    "ok": true,
+    "units": [
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L2",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [
+       [
+        "ensures.bolt.1",
+        "passed"
+       ]
+      ],
+      "unit": "bolt"
+     },
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L1",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [],
+      "unit": "bracket"
+     }
+    ]
+   },
+   {
+    "id": "import.pos.fillet_export",
+    "ok": true,
+    "units": [
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L2",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [
+       [
+        "ensures.bolt.1",
+        "passed"
+       ]
+      ],
+      "unit": "bolt"
+     },
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L1",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [],
+      "unit": "bracket"
+     }
+    ]
+   },
+   {
+    "id": "import.pos.name_export",
+    "ok": true,
+    "units": [
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L2",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [
+       [
+        "ensures.bolt.1",
+        "passed"
+       ]
+      ],
+      "unit": "bolt"
+     },
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L1",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [],
+      "unit": "bracket"
+     }
+    ]
+   },
+   {
+    "id": "import.pos.copy",
+    "ok": true,
+    "units": [
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L2",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [
+       [
+        "ensures.bolt.1",
+        "passed"
+       ]
+      ],
+      "unit": "bolt"
+     },
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L1",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [],
+      "unit": "bracket"
+     }
+    ]
+   },
+   {
+    "id": "import.pos.point_let",
+    "ok": true,
+    "units": [
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L2",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [
+       [
+        "ensures.bolt.1",
+        "passed"
+       ]
+      ],
+      "unit": "bolt"
+     },
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L1",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [],
+      "unit": "bracket"
+     }
+    ]
+   },
+   {
+    "id": "import.pos.two_imports",
+    "ok": true,
+    "units": [
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L2",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [
+       [
+        "ensures.nut.1",
+        "passed"
+       ]
+      ],
+      "unit": "nut"
+     },
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L2",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [
+       [
+        "ensures.bolt.1",
+        "passed"
+       ]
+      ],
+      "unit": "bolt"
+     },
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L1",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [],
+      "unit": "bracket"
+     }
+    ]
+   },
+   {
+    "id": "import.pos.chain",
+    "ok": true,
+    "units": [
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L2",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [
+       [
+        "ensures.bolt.1",
+        "passed"
+       ]
+      ],
+      "unit": "bolt"
+     },
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L1",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [],
+      "unit": "mid"
+     },
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L1",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [],
+      "unit": "bracket"
+     }
+    ]
+   },
+   {
+    "id": "import.pos.shared",
+    "ok": true,
+    "units": [
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L2",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [
+       [
+        "ensures.bolt.1",
+        "passed"
+       ]
+      ],
+      "unit": "bolt"
+     },
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L1",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [],
+      "unit": "mid"
+     },
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L1",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [],
+      "unit": "bracket"
+     }
+    ]
+   },
+   {
+    "id": "import.pos.part_importer",
+    "ok": true,
+    "units": [
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L2",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [
+       [
+        "ensures.bolt.1",
+        "passed"
+       ]
+      ],
+      "unit": "bolt"
+     },
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L1",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [],
+      "unit": "mid"
+     }
+    ]
+   },
+   {
+    "id": "import.pos.reexport",
+    "ok": true,
+    "units": [
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L2",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [
+       [
+        "ensures.bolt.1",
+        "passed"
+       ]
+      ],
+      "unit": "bolt"
+     },
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L1",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [],
+      "unit": "mid"
+     },
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L1",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [],
+      "unit": "bracket"
+     }
+    ]
+   },
+   {
+    "id": "ensures.pos.0",
+    "ok": true,
+    "units": [
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L2",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [
+       [
+        "ensures.bolt.1",
+        "passed"
+       ]
+      ],
+      "unit": "bolt"
+     }
+    ]
+   },
+   {
+    "id": "ensures.pos.1",
+    "ok": true,
+    "units": [
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L2",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [
+       [
+        "ensures.bolt.1",
+        "passed"
+       ]
+      ],
+      "unit": "bolt"
+     }
+    ]
+   },
+   {
+    "id": "ensures.pos.2",
+    "ok": true,
+    "units": [
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L2",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [
+       [
+        "ensures.bolt.1",
+        "passed"
+       ]
+      ],
+      "unit": "bolt"
+     }
+    ]
+   },
+   {
+    "id": "ensures.pos.3",
+    "ok": true,
+    "units": [
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L2",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [
+       [
+        "ensures.bolt.1",
+        "passed"
+       ]
+      ],
+      "unit": "bolt"
+     }
+    ]
+   },
+   {
+    "id": "ensures.pos.4",
+    "ok": true,
+    "units": [
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L2",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [
+       [
+        "ensures.bolt.1",
+        "passed"
+       ]
+      ],
+      "unit": "bolt"
+     }
+    ]
+   },
+   {
+    "id": "ensures.pos.5",
+    "ok": true,
+    "units": [
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L2",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [
+       [
+        "ensures.bolt.1",
+        "passed"
+       ]
+      ],
+      "unit": "bolt"
+     }
+    ]
+   },
+   {
+    "id": "ensures.pos.6",
+    "ok": true,
+    "units": [
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L2",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [
+       [
+        "ensures.bolt.1",
+        "passed"
+       ]
+      ],
+      "unit": "bolt"
+     }
+    ]
+   },
+   {
+    "id": "ensures.pos.7",
+    "ok": true,
+    "units": [
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L2",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [
+       [
+        "ensures.bolt.1",
+        "passed"
+       ]
+      ],
+      "unit": "bolt"
+     }
+    ]
+   },
+   {
+    "id": "ensures.pos.8",
+    "ok": true,
+    "units": [
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L2",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [
+       [
+        "ensures.bolt.1",
+        "passed"
+       ]
+      ],
+      "unit": "bolt"
+     }
+    ]
+   },
+   {
+    "id": "ensures.pos.9",
+    "ok": true,
+    "units": [
+     {
+      "built": true,
+      "cites_ok": true,
+      "error": null,
+      "level": "L2",
+      "level_capped": true,
+      "parts_built_once": true,
+      "predicates": [
+       [
+        "ensures.bolt.1",
+        "passed"
+       ]
+      ],
+      "unit": "bolt"
+     }
+    ]
+   }
+  ],
+  "summary": {
+   "cases": 30,
+   "ok": 30,
+   "passed": true,
+   "predicates": 31,
+   "units_built": 44
+  }
+ }
+}
