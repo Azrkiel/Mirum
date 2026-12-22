@@ -174,6 +174,12 @@ CONSTRUCTION = {
     'MEL-C025': 'Component contract does not hold',  # MEL 0.4 (R3): where, requires or ensures value is false
     'MEL-C026': 'Obligation cannot be decided',  # MEL 0.3 (R1): refused, never passed
     'MEL-C027': 'Not allowed in a component or a 0.4 name',  # MEL 0.4 (M3)
+    # MEL 0.4 (U2, LANGUAGE-0.4.md section 13.7)
+    'MEL-C028': 'Import not found',  # no store entry for the hash, or its bytes do not hash to it
+    'MEL-C029': 'Import names a path, URL or bare name',
+    'MEL-C030': 'Import cycle',
+    'MEL-C031': 'Not exported by the imported part',  # reading a non-export, or naming an imported step
+    'MEL-C032': 'Not a part',  # a part with require, or not one solid; importing a design
 }
 RESOURCE = {
     'MEL-R001': 'More than 2,000 steps',
@@ -184,6 +190,8 @@ RESOURCE = {
     'MEL-R006': 'Compile deadline exceeded',
     'MEL-R007': 'Component calls nested deeper than 8',  # MEL 0.4 (M3)
     'MEL-R008': 'Expanded name longer than 64 characters',  # MEL 0.4 (M3)
+    'MEL-R009': 'Import graph deeper than 64',  # MEL 0.4 (U2)
+    'MEL-R010': 'More than 10,000,000 units in a model',  # MEL 0.4 (U2)
 }
 EXECUTION = {
     'MEL-X001': 'Step not supported by the backend',
@@ -224,6 +232,13 @@ HINTS.update({
                 'a sqrt that cancels exactly.',
     'MEL-C027': 'A component body holds let, name, steps and use, with parameter types length, angle, mass, '
                 'density, temperature, number, count or solid; names may not contain "__".',
+    'MEL-C028': 'Put the part in the content store (and mirum.lock) or fix the hash; an entry must hash to its '
+                'name.',
+    'MEL-C029': 'Import a part by its content hash: use part name = sha256:<64 hex digits>; mirum.lock maps names '
+                'to hashes.',
+    'MEL-C030': 'Remove one import of the cycle named in the message; imports form a tree or a DAG.',
+    'MEL-C031': 'Read only what the part exports; to change one of its steps, edit the part itself.',
+    'MEL-C032': 'A part takes no require block and ends with one solid; only parts can be imported.',
     'MEL-R001': 'Use at most 2,000 steps.',
     'MEL-R002': 'Use at most 256 pattern instances in total.',
     'MEL-R003': 'Point the alias at its target directly; chains are limited to depth 8.',
@@ -232,6 +247,8 @@ HINTS.update({
     'MEL-R006': 'Shorten or simplify the source so it compiles within 2 seconds.',
     'MEL-R007': 'Flatten the component calls to at most 8 levels.',
     'MEL-R008': 'Use shorter instance or item names; an expanded name is limited to 64 characters.',
+    'MEL-R009': 'Flatten the import graph to at most 64 levels.',
+    'MEL-R010': 'Split the model; it may hold at most 10,000,000 units.',
     'MEL-X001': 'Choose a backend that supports this step; there is no fallback.',
     'MEL-X002': 'Change the step values; the kernel could not build them.',
     'MEL-X003': 'Select a face or edge that still exists at this point of the design.',

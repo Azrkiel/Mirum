@@ -18,8 +18,8 @@ from fractions import Fraction
 
 from .diagnostics import MelError, Position, Span, make, snippet
 from .sketch_solver import Equation, Segment, arc_center, cross, segments_intersect, solve
-from .syntax import (Field, LetDecl, ListV2, NameDecl, ProgramV2, Quantity, Ref, RequireDecl, StepDecl,
-                     String, UseDecl)
+from .syntax import (Field, ImportDecl, LetDecl, ListV2, NameDecl, ProgramV2, Quantity, Ref, RequireDecl,
+                     StepDecl, String, UseDecl)
 
 __all__ = ['CompiledConstruction', 'compile_construction_program', 'UNITS_V0_2', 'convert_quantity',
            'STEP_FIELDS', 'WORK_UNITS', 'MAX_STEPS', 'MAX_PATTERN_INSTANCES', 'MAX_ALIAS_DEPTH',
@@ -95,6 +95,8 @@ REQUIRE_FIELDS = ('mass_max', 'density', 'envelope', 'clearance', 'min_wall', 's
 WORK_UNITS = {'let': 1, 'name': 1, 'require_field': 10, 'boolean': 1000}
 WORK_UNITS['copy'] = 100  # MEL 0.3 (R2): the copy step
 WORK_UNITS['use'] = 10  # MEL 0.4: each component call, plus its body's own costs
+WORK_UNITS['import'] = 10  # MEL 0.4 (U2): each import; the part's own costs count in its own unit
+IMPORT_REGISTRY_VERSION = 'mirum_operation_registry_v0_9'  # U2: v0_8 plus part.import
 # MEL 0.3 (R2): fields that move (consume) a solid; every other read of a solid borrows it.
 CONSUMING_FIELDS = {'boolean': ('target', 'tool'), 'fillet': ('target',), 'chamfer': ('target',),
                     'shell': ('target',), 'pattern': ('target',)}
@@ -116,6 +118,22 @@ class CompiledConstruction:
     expanded_items: tuple = ()  # MEL 0.4: steps and require in expansion order, as source-map items
     contract_obligations: tuple = ()  # MEL 0.4 (R3): one per contract comparison, in expansion order
     interfaces: tuple = ()  # MEL 0.4 (R3): (component, interface SHA-256) for every declared component
+    # MEL 0.4 (U2): 'design' or 'part'; a part's interface (name, exports, clauses) and its SHA-256, the
+    # export -> {'step', 'selector'} or {'point'} map a build resolves, and each import by hash
+    unit_kind: str = 'design'
+    interface: dict | None = None
+    interface_sha256: str | None = None
+    exports: tuple = ()
+    imports: tuple = ()
+
+
+@dataclass(frozen=True)
+class ImportedPart:
+    """MEL 0.4 (U2): what an importer may know of a part: its interface, nothing of its steps."""
+    name: str
+    content_sha256: str
+    interface_sha256: str
+    exports: dict  # export -> {'kind': 'selector', 'step_kind', 'selector', 'type', 'count'} | {'kind': 'point', ...}
 
 
 # ---------------------------------------------------------------- helpers
@@ -158,6 +176,7 @@ class _Symbol:
     depth: int = 0
     alias_of: str | None = None  # MEL 0.3 copy step: the IR step it duplicates (copies are not IR steps)
     exports: dict | None = None  # MEL 0.4 instance: body name -> expanded name, for steps and names
+    part: ImportedPart | None = None  # MEL 0.4 (U2): the imported part a part.import step stands for
     body: str | None = None  # MEL 0.3 name of a whole solid: the body it names, for linearity
 
 
@@ -238,6 +257,8 @@ class _Compiler:
         self.moved: dict[str, str] = {}  # MEL 0.3 (R2): body -> the step that moved it
         self.linear_faults: list | None = None  # migration only: collect every C022/C023 instead of stopping
         self._current: str | None = None  # the step being lowered
+        self.import_fn = None  # MEL 0.4 (U2): ImportDecl -> ImportedPart, or raises the import's diagnostic
+        self.imported: list = []  # MEL 0.4 (U2): (ImportDecl, ImportedPart) in source order
 
     # ------------------------------------------------------------ resources
     def _cost(self, units: int, span: Span) -> None:
@@ -314,6 +335,12 @@ class _Compiler:
 
     def _check_selector(self, step: str, selector: str, span: Span):
         sym = self.symbols[step]
+        if sym.part is not None and selector not in sym.selectors:  # U2: only exports are visible
+            found = sym.part.exports.get(selector)
+            what = (f'{step}.{selector} is a point export, not a selector' if found is not None else
+                    f'part {sym.part.name!r} (imported as {step!r}) does not export {snippet(selector)!r}; its '
+                    'steps are not visible here and are edited only in its own source')
+            raise _err('MEL-C031', span, what)
         if selector not in sym.selectors:
             raise _err('MEL-C008', span, f'step {snippet(step)!r} ({sym.step_kind}) has no selector '
                        f'{snippet(selector)!r}')
@@ -471,10 +498,17 @@ class _Compiler:
             else:
                 self._step(item)
         last = steps[-1]
+        part = program.unit_kind == 'part'
         if self.symbols[last.name].produces != 'solid':
-            raise _err('MEL-C020', last.span, f'the last step {last.name!r} produces '
-                       f'{self.symbols[last.name].produces}, not a solid')
+            raise _err('MEL-C032' if part else 'MEL-C020', last.span, f'the last step {last.name!r} produces '
+                       f'{self.symbols[last.name].produces}, not a solid'
+                       + ('; a part builds exactly one solid' if part else ''))
         linear = self._linearity(steps) if self.v3 else ()
+        if self.imported:
+            linear = self._import_linearity() + linear
+        interface = exports = None
+        if part:
+            interface, exports = self._part_header()
         output = self.symbols[last.name].alias_of or last.name
         from engineering.program.ir_v0_2 import LetReadV2, PredicateV2
         reads = [{'name': k, 'value': self.let_reads[k]} for k in sorted(self.let_reads)]
@@ -486,7 +520,7 @@ class _Compiler:
             'language_version': program.version,
             'compiler_version': {LANGUAGE_VERSION: COMPILER_VERSION, LANGUAGE_VERSION_V0_3: COMPILER_VERSION_V0_3,
                                  LANGUAGE_VERSION_V0_4: COMPILER_VERSION_V0_4}[program.version],
-            'registry_version': REGISTRY_VERSION,
+            'registry_version': IMPORT_REGISTRY_VERSION if self.imported else REGISTRY_VERSION,
             'design': program.design,
             'construction': {'schema_version': 'mirum_construction_graph_v0_2', 'steps': self.steps},
             'names': self.names, 'output': output,
@@ -508,6 +542,12 @@ class _Compiler:
                      'linear_obligations': linear, 'expanded_items': tuple(self.expanded_items),
                      'contract_obligations': tuple(self.contract_obligations),
                      'interfaces': tuple(sorted(self.interfaces.items()))}
+        if self.v4 and (part or self.imported):
+            extra.update(unit_kind=program.unit_kind, interface=interface,
+                         interface_sha256=unit_interface_sha256(interface) if part else None,
+                         exports=tuple(exports or ()),
+                         imports=tuple({'name': d.name, 'content_sha256': p.content_sha256,
+                                        'interface_sha256': p.interface_sha256} for d, p in self.imported))
         return CompiledConstruction(ir=ir, ir_bytes=data, ir_sha256=hashlib.sha256(data).hexdigest(),
                                     source_sha256=record['provenance']['source_sha256'],
                                     fixed_requirements_sha256=fixed, work_units=self.work, **extra)
@@ -555,6 +595,13 @@ class _Compiler:
         """A let that names another let: that let's value (a literal, or the folded value of an expression)."""
         from .expressions import fold
         sym = self._lookup(ref)
+        if sym.part is not None and len(ref.parts) == 2:  # U2: a point export reads as a list of three lengths
+            found = sym.part.exports.get(ref.parts[1])
+            if found is None:
+                self._check_selector(ref.parts[0], ref.parts[1], ref.span)
+            if found['kind'] == 'point':
+                return ListV2(tuple(Quantity(x, 'mm', ref.span) for x in found['point']), ref.span)
+            raise _err('MEL-C009', ref.span, f'{snippet(ref.text)!r} is a selector export, not a value')
         if sym.kind != 'let':
             raise _err('MEL-C009', ref.span, f'a let value cannot reference the {sym.kind} {snippet(ref.text)!r}')
         if len(ref.parts) != 1:
@@ -618,11 +665,16 @@ class _Compiler:
         elif isinstance(item, NameDecl):
             self._name(item)
         elif isinstance(item, RequireDecl):
+            if self.program.unit_kind == 'part':
+                raise _err('MEL-C032', item.span, 'a part has no require block: it takes no arguments and states '
+                           'its contract as ensures measured clauses in its header')
             self._require(item)
             self.expanded_items.append({'item': 'require', 'fields': [{'name': f.name, 'span': _span_map(f.span)}
                                                                       for f in item.fields]})
         elif isinstance(item, UseDecl):
             self._use(item)
+        elif isinstance(item, ImportDecl):
+            self._import(item)
         else:
             self._step(item)
             self.expanded_items.append({'item': 'step', 'name': item.name, 'kind': item.kind,
@@ -686,6 +738,107 @@ class _Compiler:
         finally:
             self._scope, self._visible, self._depth = saved
         self._ensures(comp, inst, env)
+
+    # ------------------------------------------------------------ MEL 0.4 (U2): parts and imports
+    def _import(self, item: ImportDecl) -> None:
+        self._cost(WORK_UNITS['import'], item.span)
+        if item.target_kind != 'hash' or not _HASH.fullmatch(item.target):
+            what = {'string': 'a path or URL', 'name': 'a bare name'}.get(item.target_kind,
+                                                                          'a malformed content hash')
+            raise _err('MEL-C029', item.target_span, f'the import names {what}; write sha256: and the part\'s '
+                       '64 lower-case hex digit content hash')
+        self._plain_name(item.name, item.name_span)
+        if item.name in self.symbols or item.name in ('require', 'design'):
+            raise _err('MEL-C005', item.name_span, f'{snippet(item.name)!r} is already defined')
+        if self.import_fn is None:
+            raise _err('MEL-C028', item.target_span, f'no content store to resolve {item.target[:15]}...; compile '
+                       'with the store and lock file')
+        part = self.import_fn(item)
+        selectors = {n: e['type'] for n, e in part.exports.items() if e['kind'] == 'selector'}
+        self._declare(item.name, item.name_span, _Symbol('step', item.name_span, step_kind='part.import',
+                                                         produces='solid', selectors=selectors, part=part))
+        self.steps.append({'id': item.name, 'operation': 'part.import', 'operation_version': OPERATION_VERSION,
+                           'args': {'part': {'kind': 'text', 'text': part.name},
+                                    'content_sha256': {'kind': 'text', 'text': part.content_sha256},
+                                    'interface_sha256': {'kind': 'text', 'text': part.interface_sha256}},
+                           'inputs': [], 'produces': 'solid', 'span': self._span_dict(item.span)})
+        self.imported.append((item, part))
+
+    def _import_linearity(self) -> tuple:
+        """R2's rule for imports: each imported solid is moved exactly once (an import is never the output)."""
+        out = []
+        for item, _ in self.imported:
+            if item.name not in self.moved:
+                self._current = item.name
+                self._linear_fault(_err('MEL-C023', item.name_span, f'imported part {item.name!r} is never used: '
+                                        'move it into a step or delete the import'), item.name)
+                continue
+            out.append({'id': f'design.linear.{item.name}', 'span': item.name_span, 'value': self.moved[item.name],
+                        'unit': 'step', 'rule': 'linear'})
+        return tuple(out)
+
+    def _part_header(self) -> tuple[dict, list]:
+        """A part's exports and measured clauses, read after its body: the interface (what importers see) and
+        the export map a build resolves."""
+        from .expressions import dims_text
+        program = self.program
+        listed, internal, clauses, m = [], [], [], 0
+        seen = set()
+        for h in program.header:
+            self._check(h.span)
+            if h.kind != 'export':
+                m += 1
+                self._part_clause(h, m)
+                clauses.append(_clause_text(h))
+                continue
+            self._plain_name(h.name, h.name_span)
+            if h.name in seen:
+                raise _err('MEL-C005', h.name_span, f'export {h.name!r} is declared twice')
+            seen.add(h.name)
+            self._cost(1, h.span)
+            if isinstance(h.value, Ref):
+                step, selector, span = self._resolve_target(h.value)
+                if selector is None:
+                    raise _err('MEL-C009', h.value.span, 'an export is a selector such as head.end_cap, or a point '
+                               '[x, y, z]')
+                sym = self.symbols[step]
+                kind = sym.selectors[selector]
+                count = 1
+                if kind in ('edges', 'faces'):
+                    count = sym.sketch.segment_count if sym.sketch is not None else \
+                        sym.part.exports[selector]['count'] if sym.part is not None else 1
+                listed.append({'name': h.name, 'kind': 'selector', 'step_kind': sym.step_kind,
+                               'selector': selector, 'type': kind, 'count': count})
+                internal.append({'name': h.name, 'step': step, 'selector': selector})
+                continue
+            if not (isinstance(h.value, ListV2) and len(h.value.items) == 3):
+                raise _err('MEL-C009', _span(h.value), 'an export is a selector such as head.end_cap, or a point '
+                           '[x, y, z]')
+            point = []
+            for node in h.value.items:
+                val = self._evaluate(node)
+                if tuple(val.dims) != (1, 0, 0, 0, 0):
+                    raise _err('MEL-C010', _span(node), f'a point export is three lengths, not {dims_text(val.dims)}')
+                point.append(_decimal_text(val.exact, _span(node)))
+            listed.append({'name': h.name, 'kind': 'point', 'point': point})
+            internal.append({'name': h.name, 'point': point})
+        interface = {'part': program.design, 'exports': listed, 'clauses': clauses}
+        return interface, internal
+
+    def _part_clause(self, clause, n: int) -> None:
+        """A part's ensures measured: R3's rules, on the part's own steps, with a constant limit."""
+        spec = MEASURES.get(clause.measure)
+        if spec is None:
+            raise _err('MEL-C027', clause.measure_span, f'unknown measure {snippet(clause.measure)!r}; use '
+                       + ', '.join(MEASURES))
+        if len(clause.subjects) != spec[0]:
+            raise _err('MEL-C027', clause.measure_span, f'{clause.measure} measures {spec[0]} step'
+                       + ('s' if spec[0] > 1 else ''))
+        if clause.op not in spec[1]:
+            raise _err('MEL-C027', clause.op_span, f'ensures measured {clause.measure} takes ' + ' or '.join(spec[1]))
+        _clause_reads(clause.limit, set())
+        env = {r.parts[0]: r.parts[0] for r in clause.subjects}
+        self._measured(_Named(self.program.design), self.program.design, clause, env, n)
 
     # ------------------------------------------------------------ MEL 0.4 (R3): contracts
     def _check_contract(self, comp) -> None:
@@ -1024,7 +1177,7 @@ class _Compiler:
         self._cost(WORK_UNITS['copy'], item.span)
         src = self.symbols[step]
         return _Symbol('step', item.name_span, step_kind=src.step_kind, produces=src.produces, sketch=src.sketch,
-                       selectors=dict(src.selectors), alias_of=step)
+                       selectors=dict(src.selectors), alias_of=step, part=src.part)
 
     def _selector_list(self, fields, name: str, want: tuple[str, ...], target: str) -> tuple[list, list]:
         value = self._value(fields, name)
@@ -1052,7 +1205,8 @@ class _Compiler:
             step, selector = text.split('.')
             sym = self.symbols[step]
             if sym.selectors[selector] in ('edges', 'faces'):
-                n = sym.sketch.segment_count if sym.sketch is not None else 1
+                n = sym.sketch.segment_count if sym.sketch is not None else \
+                    sym.part.exports[selector]['count'] if sym.part is not None else 1
                 count += n
             else:
                 count += 1
@@ -1615,6 +1769,44 @@ def _where_text(prm) -> str:
     return where_text(prm)
 
 
+class _Named:
+    def __init__(self, name: str):
+        self.name = name
+
+
+import re as _re  # noqa: E402
+
+_HASH = _re.compile('sha256:[0-9a-f]{64}')
+
+
+def _decimal_text(exact, span: Span) -> str:
+    """An exact length as a decimal number text in mm (a point export), or MEL-C012 if it does not terminate."""
+    if not isinstance(exact, Fraction):
+        raise _err('MEL-C012', span, 'a point export coordinate must be an exact decimal length')
+    num, den = exact.numerator, exact.denominator
+    k = 0
+    while den % 10 and (den % 2 == 0 or den % 5 == 0):
+        num, den, k = num * (10 // (2 if den % 2 == 0 else 5)), den // (2 if den % 2 == 0 else 5), k + 1
+    while den % 10 == 0:
+        den //= 10
+        k += 1
+    if den != 1:
+        raise _err('MEL-C012', span, 'a point export coordinate must be an exact decimal length')
+    sign = '-' if num < 0 else ''
+    digits = str(abs(num)).rjust(k + 1, '0')
+    text = digits if k == 0 else digits[:-k] + '.' + digits[-k:]
+    if '.' in text:
+        text = text.rstrip('0').rstrip('.')
+    return sign + text
+
+
+def unit_interface_sha256(interface: dict) -> str:
+    """U2: SHA-256 of a part's interface (its name, exports and clauses), canonical JSON."""
+    import json
+    data = json.dumps(interface, sort_keys=True, separators=(',', ':'), ensure_ascii=True).encode('ascii')
+    return hashlib.sha256(data).hexdigest()
+
+
 def interface_sha256(comp) -> str:
     """SHA-256 of a component's interface: its name, its parameters (name, type, refinement) and its clauses in
     order, each as the formatter writes it. A body edit never changes it."""
@@ -1712,7 +1904,7 @@ def _dot3(a, b):
 
 def compile_construction_program(program: ProgramV2, source: bytes, *, source_id: str | None = None,
                                  deadline_s: float = 2.0, clock=time.monotonic,
-                                 linear_faults: list | None = None) -> CompiledConstruction:
+                                 linear_faults: list | None = None, imports=None) -> CompiledConstruction:
     """``linear_faults`` (MEL 0.3 migration only): a list that collects every double use and dead body
     (MEL-C022, C023) instead of stopping at the first; the caller must refuse the program when it is not empty."""
     start = clock()
@@ -1726,6 +1918,7 @@ def compile_construction_program(program: ProgramV2, source: bytes, *, source_id
                    'digits or _ (at most 64)', 'design')
     compiler = _Compiler(program, source, source_id, deadline)
     compiler.linear_faults = linear_faults
+    compiler.import_fn = imports
     return compiler.run()
 
 

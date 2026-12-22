@@ -550,9 +550,11 @@ def _compile_v0_2_capability(data: bytes, source_id: str | None, guard: _Deadlin
 
 
 def compile_construction(source: bytes | str, *, source_id: str | None = None,
-                         deadline_s: float = MAX_DEADLINE_S, clock=time.monotonic):
+                         deadline_s: float = MAX_DEADLINE_S, clock=time.monotonic, imports=None):
     """Compile a MEL 0.2 construction design to ProgramIR v0.2 (``lower_construct``).
 
+    ``imports`` (MEL 0.4, U2): called with the parsed program before it is lowered; it resolves the program's
+    imports (compiling the parts, outside this unit's deadline) and returns ImportDecl -> ImportedPart.
     Raises MelError with one diagnostic; never returns partial IR."""
     from .lexer import decode
     from .lower_construct import compile_construction_program
@@ -576,4 +578,6 @@ def compile_construction(source: bytes | str, *, source_id: str | None = None,
     remaining = limit - (clock() - start)
     if remaining <= 0:
         raise make('MEL-R006', program.design_span, f'compile deadline of {limit:g} s exceeded')
-    return compile_construction_program(program, data, source_id=source_id, deadline_s=remaining, clock=clock)
+    resolver = imports(program) if imports is not None else None
+    return compile_construction_program(program, data, source_id=source_id, deadline_s=remaining, clock=clock,
+                                        imports=resolver)
