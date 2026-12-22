@@ -54,6 +54,7 @@ import time
 from pathlib import Path
 from typing import TypedDict
 
+from analysis.child_env import child_env
 from analysis.lifting_line import WingPolarPoint, prandtl_lifting_line
 
 logger = logging.getLogger("mirum.analysis.avl")
@@ -465,6 +466,7 @@ def run_avl_analysis(
                 text=True,
                 timeout=timeout_s,
                 cwd=wdir,
+                env=child_env(),
             )
         except FileNotFoundError as exc:
             raise AvlNotFoundError(

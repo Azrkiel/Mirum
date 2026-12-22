@@ -34,6 +34,8 @@ import logging
 import os
 from typing import Any
 
+from analysis.child_env import child_env
+
 logger = logging.getLogger("mirum.analysis.plots")
 
 # ---------------------------------------------------------------------------
@@ -289,6 +291,7 @@ def _run_xfoil_cp(
                 capture_output=True,
                 text=True,
                 timeout=20,
+                env=child_env(),
             )
         except FileNotFoundError as exc:
             raise RuntimeError(

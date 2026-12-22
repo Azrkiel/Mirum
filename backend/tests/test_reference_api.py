@@ -275,6 +275,28 @@ def test_clarifying_questions_carry_no_number_the_user_did_not_give(client, mode
     assert questions == ['Is the 8 mm hole through?', 'Which material?']
 
 
+def test_answers_reach_the_size_reader_without_the_files_words(client, models):
+    models.reading['missing'] = ['hole position, the length is one metre']
+    ref = upload(client, files.picture())
+    answers = [dict(question='File 1 does not give this: hole position, the length is one metre', answer='centred'),
+               dict(question='File 1 shows no readable sizes. What is the overall length?', answer='120 mm')]
+    plan = ask(client, '/plan', 'Make this', (ref, 'reproduce'), answers=answers)
+    assert plan['status'] == 'ok'
+    rea, = models.stage('requirements')
+    assert 'centred' in rea.text and 'metre' not in rea.text and 'What is the overall length?: 120 mm' in rea.text
+    assert 'one metre: centred' in models.stage('plan')[0].text
+    body = dict(prompt='Make this', references=[dict(reference_id=ref['reference_id'], role='reproduce')], plan_id=plan['plan_id'])
+    assert client.post('/generate', json=body).status_code == 409, 'a plan belongs to its answers too'
+    assert ask(client, '/generate', 'Make this', (ref, 'reproduce'), plan_id=plan['plan_id'], answers=answers)[-1]['status'] == 'done'
+
+
+@pytest.mark.parametrize('key,who', [('203.0.113.9', '203.0.113.9'), ('2001:db8:1:2:3::4', '2001:db8:1:2::/64'),
+                                     ('2001:db8:1:2:ffff::1', '2001:db8:1:2::/64'), ('testclient', 'testclient')])
+def test_an_ipv6_network_is_one_visitor(key, who):
+    from reference_inputs.api import visitor
+    assert visitor(key) == who
+
+
 def test_retrieval_skips_parts_made_from_files(tmp_path, monkeypatch):
     import retrieval
     log = tmp_path / 'log.jsonl'

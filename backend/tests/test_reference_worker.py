@@ -68,6 +68,11 @@ def test_deciding_the_type_is_quick_for_any_bytes(data):
     assert time.perf_counter() - start < 2
 
 
+def test_a_mesh_with_faces_counted_from_the_end_is_an_obj():
+    data = b'v 0 0 0\nv 1 0 0\nv 0 1 0\nf -3 -2 -1\n'
+    assert detect(data) == 'obj' and mesh.parse_obj(data).shape == (1, 3, 3)
+
+
 def test_a_text_dxf_may_start_with_comments():
     assert detect(b'999\r\nmade by x\r\n999\r\n\r\n  0\r\nSECTION\r\n') == 'dxf'
     with pytest.raises(ReferenceError):
@@ -144,6 +149,39 @@ def test_a_small_component_tree_cannot_unfold_without_end():
     with pytest.raises(ReferenceError, match='too many components'):
         mesh.parse_3mf(data)
     assert time.perf_counter() - start < 5
+
+
+def test_repeating_a_part_costs_its_whole_size_each_time():
+    """Security review N1: a mesh was parsed again for every placement, and corners without a triangle were free."""
+    def placed(triangles, corners=5000):
+        points = '<vertex x="1" y="2" z="3"/>' * corners
+        return files.threemf(BOX, xml=f'<model><resources><object id="1"><mesh><vertices>{points}</vertices><triangles>'
+                                      f'{triangles}</triangles></mesh></object></resources><build>' + '<item objectid="1"/>' * 9000
+                                      + '</build></model>')
+    start = time.perf_counter()
+    with pytest.raises(ReferenceError, match='no triangles'):
+        mesh.parse_3mf(placed(''))
+    with pytest.raises(ReferenceError, match='more than'):
+        mesh.parse_3mf(placed('<triangle v1="0" v2="1" v3="2"/>'))
+    assert time.perf_counter() - start < 8
+
+
+@pytest.mark.parametrize('count', [5_000, 300_000])
+def test_a_mesh_of_large_overlapping_triangles_is_still_drawn_in_time(count):
+    """Security review N1: every triangle covers the view, so filling them all would take minutes."""
+    rng = np.random.default_rng(1)
+    stack = np.tile(np.array([[0., 0, 0], [100, 0, 0], [0, 100, 0]]), (count, 1, 1))
+    stack[..., 2] = rng.random((count, 1)) * 100
+    start = time.perf_counter()
+    picture = mesh.render_view(stack, 'top')
+    assert time.perf_counter() - start < 12
+    assert picture.shape == (760, 760) and (picture < 255).any()
+
+
+def test_an_ordinary_part_is_drawn_at_full_size():
+    """The limit above must not touch real parts: neighbouring pixel pairs differ somewhere only at full size."""
+    picture = mesh.render_view(files.box(100, 60, 12), 'iso')
+    assert not (picture[::2, ::2] == picture[1::2, 1::2]).all()
 
 
 def test_3mf_expansion_is_capped(monkeypatch):

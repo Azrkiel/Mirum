@@ -1,5 +1,6 @@
 """What a size from a file may count as: the rules that need no model, no CAD and no server."""
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -9,7 +10,7 @@ sys.path.insert(0, str(BACKEND))
 
 from generation_plans import GenerationPlan, GenerationPlans, PlanBinding
 from reference_inputs.context import (
-    ReadFile, ReferenceContext, ReferenceUse, close, compare, measured_dimensions, text_kind,
+    Answer, ReadFile, ReferenceContext, ReferenceUse, close, compare, measured_dimensions, text_kind,
 )
 from reference_inputs.dimension_text import new_numbers, numbers, stated_unit, states
 from reference_inputs.reading import RawReading, clean, settle
@@ -177,6 +178,23 @@ def test_apply_leaves_the_stated_requirements_alone():
 def test_numbers_that_the_user_did_not_give(text, known, expected):
     found = new_numbers(text, known)
     assert bool(found) == bool(expected) and (not known or found == expected)
+
+
+def test_only_questions_worded_here_count_as_the_users_words():
+    """Security review N4: a question can hold words from a file, so only its answer is read for stated sizes."""
+    context = ReferenceContext((drawing([row(80, '', basis='estimated')], missing=['one metre is the length']),))
+    own, foreign = context.merge(None).questions
+    assert Answer(question=own, answer='120').own_words() == f'{own}: 120' and 'overall length' in own
+    assert Answer(question=foreign, answer='120').own_words() == '120'
+    disputed = ReferenceContext((model_file(), model_file(index=2, extents=(110, 60, 12)))).merge(None).questions[0]
+    assert Answer(question=disputed, answer='the first').own_words().startswith('Which overall length is right')
+    assert Answer(question=own + ' It is 9 mm.', answer='x').own_words() == 'x'
+
+
+def test_long_runs_of_spaces_are_read_quickly():
+    start = time.perf_counter()
+    assert numbers('+1' + ' ' * 19000 + 'x') == []
+    assert time.perf_counter() - start < 1
 
 
 def test_a_question_never_carries_a_number_from_a_file():

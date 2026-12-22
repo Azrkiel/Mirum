@@ -59,7 +59,7 @@ from exporters import get_available_formats
 from generation_plans import GenerationPlan, GenerationPlans, PlanBinding
 from generation_provider import ChatGPTGenerationError, ChatGPTSelection, GenerationSelection
 from reference_inputs.context import (
-    MAX_REFERENCES, RECREATE_PROMPT, ReferenceContext, ReferenceUse, build_context, compare_result,
+    MAX_REFERENCES, RECREATE_PROMPT, Answer, ReferenceContext, ReferenceUse, build_context, compare_result,
 )
 from reference_inputs.dimension_text import new_numbers
 from reference_inputs.formats import ReferenceError
@@ -320,9 +320,19 @@ class GenerateRequest(BaseModel):
         description="Files uploaded through POST /references, each with the role it plays in this request.",
     )
 
+    answers: list[Answer] = Field(
+        default_factory=list, max_length=5,
+        description="Answers to questions from /clarify. With files, send them here and not inside the prompt.",
+    )
+
     def brief(self) -> str:
-        """The prompt, or a plain request to recreate the file when only a file was sent."""
-        return self.prompt if self.prompt.strip() or not self.references else RECREATE_PROMPT
+        """The prompt with any answers, or a plain request to recreate the file when only a file was sent."""
+        start = self.prompt if self.prompt.strip() or not self.references else RECREATE_PROMPT
+        return "\n".join([start, *(["\nAdditional context:"] if self.answers else []), *(a.full() for a in self.answers)])
+
+    def own_words(self) -> str:
+        """The same without any question that a file could have had a part in."""
+        return "\n".join([self.prompt, *(a.own_words() for a in self.answers)])
 
 
 class FreeformRequest(GenerateRequest):
@@ -385,7 +395,7 @@ def _plan_binding(
     if session is None:
         return None
     digest = hashlib.sha256(f"{source}:{session}".encode()).digest()
-    return PlanBinding(digest, provider, body.model, body.prompt,
+    return PlanBinding(digest, provider, body.model, body.brief(),
                        tuple((r.reference_id, r.role) for r in body.references))
 
 
@@ -892,9 +902,10 @@ async def _read_references(body: GenerateRequest, selection) -> ReferenceContext
 async def _text_requirements(body: GenerateRequest, selection_kwargs: dict):
     """REA on the user's own words only. It never sees file contents, so no size from a file can
     come back from it looking like something the user stated."""
-    if body.references and not body.prompt.strip():
+    words = body.own_words()
+    if body.references and not words.strip():
         return None
-    return await run_rea(body.prompt, **selection_kwargs)
+    return await run_rea(words, **selection_kwargs)
 
 
 def _provider_failure(exc: ChatGPTGenerationError) -> str:
@@ -1746,13 +1757,13 @@ async def clarify_prompt(body: FreeformRequest, request: Request):
     selection = _generation_selection(body, request)
     references = await _read_references(body, selection)
     if references is None:
-        return {"ambiguities": await run_clarifier(body.prompt, **_selection_kwargs(selection))}
+        return {"ambiguities": await run_clarifier(body.brief(), **_selection_kwargs(selection))}
     # Questions the file itself raises come first; they need no model beyond the one that read the drawing.
     questions = references.report()["questions"][:4]
     asked = await run_clarifier(body.brief(), references=references, **_selection_kwargs(selection))
     # The page sends each question back beside its answer, as the user's own words. A number that only the file
     # holds must not come back that way and outrank what was measured.
-    asked = [q for q in asked if not new_numbers(q, body.prompt)]
+    asked = [q for q in asked if not new_numbers(q, body.own_words())]
     return {"ambiguities": list(dict.fromkeys(questions + asked))[:5]}
 
 
@@ -1857,6 +1868,8 @@ async def plan_assembly(body: FreeformRequest, request: Request, response: Respo
     plan_id = _generation_plans.store(
         binding, GenerationPlan(requirements, manifest, references=references, stated_dimensions=stated_dimensions),
         ttl=PLAN_TTL_SECONDS)
+    if references is not None:  # its pictures leave memory on time, not with the next plan
+        asyncio.get_running_loop().call_later(PLAN_TTL_SECONDS + 1, _generation_plans.purge)
 
     return {
         "status": "ok",

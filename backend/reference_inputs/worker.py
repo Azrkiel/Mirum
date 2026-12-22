@@ -140,6 +140,7 @@ def read_dxf(data: bytes, out: Path) -> dict:
                 break
         from ezdxf.addons.drawing import matplotlib as draw
         from ezdxf.addons.drawing.config import Configuration, ImagePolicy
+        space.dxf_layout.dxf.current_style_sheet = ''  # a plot style named by the file would be opened too
         # A DXF names its pictures by path, and by default they would be opened from this machine's disk.
         draw.qsave(space, out / 'sheet.png', bg='#FFFFFF', fg='#000000', dpi=SHEET_DPI, size_inches=(15, 10.5),
                    config=Configuration(image_policy=ImagePolicy.IGNORE))

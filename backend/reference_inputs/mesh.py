@@ -5,6 +5,7 @@ import io
 import math
 import re
 import zipfile
+from functools import cache
 
 import numpy as np
 
@@ -13,6 +14,7 @@ from .formats import ReferenceError
 MAX_TRIANGLES = 1_000_000
 MAX_3MF_XML_BYTES = 200 * 1024 * 1024
 MAX_3MF_PLACEMENTS = 10_000
+FILL_BUDGET = 60_000_000  # pixels per view filled one triangle at a time; about 1 to 3 seconds
 _3MF_UNITS = {'micron': 0.001, 'millimeter': 1.0, 'centimeter': 10.0, 'inch': 25.4, 'foot': 304.8, 'meter': 1000.0}
 
 
@@ -103,6 +105,18 @@ def parse_3mf(data: bytes) -> tuple[np.ndarray, float]:
         out: list[np.ndarray] = []
         total = placements = 0
 
+        @cache  # an object can be placed thousands of times: read its XML once
+        def content(object_id: str) -> tuple:
+            node = objects[object_id]
+            points, index = np.empty((0, 3)), np.empty((0, 3), dtype=int)
+            if (mesh := node.find(f'{ns}mesh')) is not None:
+                index = np.array([[int(t.get(a)) for a in ('v1', 'v2', 'v3')] for t in mesh.iter(f'{ns}triangle')])
+                if len(index):
+                    points = np.array([[float(v.get(a)) for a in 'xyz'] for v in mesh.iter(f'{ns}vertex')]).reshape(-1, 3)
+                    if index.min() < 0 or index.max() >= len(points):
+                        raise ReferenceError('The 3MF file names a corner that it does not define.')
+            return points, index, [(p.get('objectid'), _matrix(p.get('transform'))) for p in node.iter(f'{ns}component')]
+
         def add(object_id: str | None, matrix: np.ndarray, depth: int) -> None:
             nonlocal total, placements
             placements += 1  # a small tree of components can unfold into billions, with no triangle in any of them
@@ -110,21 +124,14 @@ def parse_3mf(data: bytes) -> tuple[np.ndarray, float]:
                 raise ReferenceError('The 3MF file places too many components. Export it as a single mesh or as STEP.')
             if depth > 16 or object_id not in objects:
                 raise ReferenceError('The 3MF file has a broken component structure.')
-            node = objects[object_id]
-            mesh = node.find(f'{ns}mesh')
-            if mesh is not None:
-                points = np.array([[float(v.get(a)) for a in 'xyz'] for v in mesh.iter(f'{ns}vertex')])
-                index = np.array([[int(t.get(a)) for a in ('v1', 'v2', 'v3')] for t in mesh.iter(f'{ns}triangle')])
-                if len(index) and (index.min() < 0 or index.max() >= len(points)):
-                    raise ReferenceError('The 3MF file names a corner that it does not define.')
-                total += len(index)
+            points, index, parts = content(object_id)
+            if len(index):
+                total += max(len(index), len(points) // 3)  # corners that no triangle uses are work too
                 if total > MAX_TRIANGLES:
                     raise ReferenceError(f'The mesh has more than {MAX_TRIANGLES:,} triangles. Export a coarser one.')
-                if len(index):
-                    moved = np.c_[points, np.ones(len(points))] @ matrix
-                    out.append(moved[:, :3][index])
-            for part in node.iter(f'{ns}component'):
-                add(part.get('objectid'), _matrix(part.get('transform')) @ matrix, depth + 1)
+                out.append((np.c_[points, np.ones(len(points))] @ matrix)[:, :3][index])
+            for part, transform in parts:
+                add(part, transform @ matrix, depth + 1)
 
         for item in root.iter(f'{ns}item'):
             add(item.get('objectid'), _matrix(item.get('transform')), 0)
@@ -180,7 +187,8 @@ def _paint(depth: np.ndarray, image: np.ndarray, cell: np.ndarray, z: np.ndarray
 def render_view(triangles: np.ndarray, name: str, size: int = 760) -> np.ndarray:
     """Shaded orthographic picture as a (size, size) uint8 array, drawn into a depth buffer.
 
-    Triangles of a few pixels are sampled in batches; larger ones are filled one at a time.
+    Triangles of a few pixels are sampled in batches; larger ones are filled one at a time. A mesh of very many large,
+    overlapping triangles is drawn smaller and enlarged, and at the smallest size only some of them are drawn.
     """
     right, up, toward = _view(name)
     flat = triangles.reshape(-1, 3)
@@ -199,6 +207,13 @@ def render_view(triangles: np.ndarray, name: str, size: int = 760) -> np.ndarray
     p[..., 1] = size / 2 - p[..., 1]
     low, high = p[..., :2].min(axis=1), p[..., :2].max(axis=1)
     extent = (high - low).max(axis=1)
+    large = np.nonzero(extent > 12)[0]
+    # A triangle costs its bounding box, plus the fixed price of one step of the loop (about 5,000 pixels).
+    cost = float((np.minimum(high[large], size) - np.maximum(low[large], 0)).prod(axis=1).sum()) + 5000.0 * len(large)
+    if cost > FILL_BUDGET:
+        if size > 200:
+            return np.kron(render_view(triangles, name, size // 2), np.ones((2, 2), dtype=np.uint8))
+        large = large[::math.ceil(cost / FILL_BUDGET)]
     depth, image = np.full(size * size, -np.inf), np.full(size * size, 255.0)
 
     def sample(rows: np.ndarray, weights: np.ndarray) -> None:
@@ -221,7 +236,7 @@ def render_view(triangles: np.ndarray, name: str, size: int = 760) -> np.ndarray
             u, v = i[mask] / level, j[mask] / level
             sample(rows, np.stack([1 - u - v, u, v], axis=1))
     buffer, picture = depth.reshape(size, size), image.reshape(size, size)
-    for t in np.nonzero(extent > 12)[0]:
+    for t in large:
         x0, y0 = np.maximum(np.floor(low[t]).astype(int), 0)
         x1, y1 = np.minimum(np.ceil(high[t]).astype(int) + 1, size)
         (ax, ay, az), (bx, by, bz), (cx, cy, cz) = p[t]

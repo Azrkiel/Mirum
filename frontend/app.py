@@ -8,7 +8,7 @@ import base64
 import json
 import os
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import requests
@@ -42,11 +42,14 @@ class GenerationSelection:
     provider: str
     account: ConnectedAccount | None = None
     references: tuple = ()  # attached files: {"reference_id", "role"}
+    answers: tuple = ()  # with files only: {"question", "answer"}, kept apart because a question can hold a file's words
 
     def payload(self, prompt: str) -> dict:
         body = {"prompt": prompt, "provider": self.provider}
         if self.references:
             body["references"] = list(self.references)
+            if self.answers:
+                body["answers"] = list(self.answers)
         if self.account is not None:
             body["model"] = self.account.model
         return body
@@ -1266,7 +1269,7 @@ with inputs_col:
             for index, question in enumerate(st.session_state.pending_clarifications):
                 answer = st.text_input(_md(question), key=f"clarify_{index}_{hash(question)}", placeholder="Optional")
                 if answer.strip():
-                    answers.append(f"{question}: {answer}")
+                    answers.append({"question": question, "answer": answer.strip()[:1000]})
 
             col_skip, col_cont = st.columns([1, 2])
             with col_skip:
@@ -1276,7 +1279,10 @@ with inputs_col:
             if skip or use_answers:
                 p = st.session_state.pending_prompt
                 if use_answers and answers:
-                    p += "\n\nAdditional context:\n" + "\n".join(answers)
+                    if pending.references:
+                        pending = replace(pending, answers=tuple(answers))
+                    else:
+                        p += "\n\nAdditional context:\n" + "\n".join(f"{a['question']}: {a['answer']}" for a in answers)
                 _clear_generation_preview()
                 _preview_generation(p, pending, progress_ph)
 

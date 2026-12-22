@@ -26,6 +26,9 @@ ROLE_TEXT = {
     'modify': 'start from this part and change it as the request says',
     'context': 'the new part has to work with this one; do not model this one',
 }
+# Questions worded here, not by a file or a model. Only these may stand beside an answer where the user's own sizes are read.
+OWN_SIZE_QUESTION = re.compile(r'File \d shows no readable sizes\. What is the overall length\?'
+                               r'|Which [a-z ]{5,20} is right: [\d.e+-]+ mm(?: and [\d.e+-]+ mm)*\?')
 RECREATE_PROMPT = 'Recreate the part shown in the attached reference file.'
 _WORDS = {'length': 'overall_length', 'long': 'overall_length', 'width': 'overall_width', 'wide': 'overall_width',
           'height': 'overall_height', 'tall': 'overall_height', 'diameter': 'outer_diameter', 'od': 'outer_diameter',
@@ -39,6 +42,19 @@ class ReferenceUse(BaseModel):
     model_config = ConfigDict(extra='forbid', frozen=True)
     reference_id: str = Field(min_length=20, max_length=64, pattern=r'^[A-Za-z0-9_-]+$')
     role: Literal['reproduce', 'modify', 'context']
+
+
+class Answer(BaseModel):
+    """One clarifying question and what the user wrote. They stay apart, because a question can hold words from a file."""
+    model_config = ConfigDict(extra='forbid', frozen=True)
+    question: str = Field(max_length=600)
+    answer: str = Field(min_length=1, max_length=1000)
+
+    def full(self) -> str:
+        return f'{self.question}: {self.answer}'
+
+    def own_words(self) -> str:
+        return self.full() if OWN_SIZE_QUESTION.fullmatch(self.question) else self.answer
 
 
 def quoted(text: str) -> str:

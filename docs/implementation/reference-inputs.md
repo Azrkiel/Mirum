@@ -69,6 +69,7 @@ Files never raise the assurance of a result.
 
 - 20 MB per upload, checked while reading. Two files are read at a time and further uploads are refused, not queued. One
   visitor can have one upload in progress and 16 files kept, so nobody can take every slot or push out other people's files.
+  An IPv6 /64 counts as one visitor. Without `MIRUM_TRUSTED_CLIENT_HEADER` everyone behind the page counts as one visitor.
 - The API itself only looks at the first bytes to decide the type, with checks whose time grows in step with the size.
 - Parsing happens in its own process: 45 seconds, 2 GB, no keys in its environment, temporary folder removed afterwards. This is
   a resource limit, not an OS sandbox, the same as for the STEP acceptance worker.
@@ -78,9 +79,11 @@ Files never raise the assurance of a result.
 - Pictures are rebuilt from pixels, so metadata and the original bytes go no further. The upload itself is not kept. What
   was read stays in memory for up to one hour.
 - In release mode the API hides its own environment from other processes of its user, so a parser bug in a worker cannot read
-  the provider keys through its parent. Files that the API's user can read are still in reach of such a bug.
-- Questions made from a file carry no number that the user did not give, because the answer returns beside the question as the
-  user's own words.
+  the provider keys through its parent. XFOIL and AVL get no keys either. Files that the API's
+  user can read are still in reach of such a bug, and so is the init process that `compose.release.yml` puts in front of the API.
+- A clarifying question can hold words from a file. Answers are therefore sent apart (`answers` in the request), and the
+  requirements model sees only the answer, unless the question is one of the fixed size questions worded in `context.py`.
+  Questions also carry no number that the user did not give.
 - Text in a file is content. It reaches the planner only as bounded, quoted lines labelled as data, and the instructions say not to
   follow it. A model can still be influenced by words in a picture; what limits the damage is that sizes are checked by
   code and generated scripts run in the existing sandbox.
@@ -91,7 +94,8 @@ Settings (environment): `MIRUM_REFERENCE_MAX_BYTES`, `MIRUM_REFERENCE_TTL_S`, `M
 `MIRUM_REFERENCE_MAX_STORE_BYTES`, `MIRUM_REFERENCE_MAX_PER_CLIENT`.
 
 Known limits: requests with files send their pictures with the reading, the plan and every code attempt, so they cost more than
-text. They have the same per-minute limits, but like the rest of the free-form path no daily cap.
+text. They have the same per-minute limits, but like the rest of the free-form path no daily cap. A slow file can hold one of the
+two reading slots for 45 seconds, so visitors on two networks together can still delay uploads for others.
 
 ## Not proven yet
 
