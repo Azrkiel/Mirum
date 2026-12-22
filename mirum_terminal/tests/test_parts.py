@@ -1,0 +1,103 @@
+"""Builds every ready-made shape for real, in its own process, as ``mirum make`` does. Needs the CAD kernel."""
+import json
+import math
+
+import pytest
+
+from mirum_terminal import build, mel, shapes
+
+cq = pytest.importorskip('cadquery')
+
+# Smaller jobs than the defaults, so the suite stays quick; the workflow also builds every default from the
+# installed command.
+QUICK = {'rocket-chamber': {'voxel_size_mm': 0.5, 'channel_radius_mm': 1.0, 'wall_thickness_mm': 8.0,
+                            'channel_count': 20}, 'glider': {'evaluations': 12}}
+
+
+def make(shape, tmp_path, values=None, **job):
+    values = values or {}
+    spec = shape.spec(values)
+    job = {'title': shape.title, 'shape': shape.id, **job}
+    job.update({'source': spec.decode(), 'name': shape.id} if isinstance(spec, bytes) else {'values': values})
+    return build.run(job, name=shape.id, timeout_s=900, root=tmp_path)
+
+
+@pytest.mark.parametrize('shape_id', [s.id for s in shapes.catalog()])
+def test_every_shape_builds_and_passes_its_checks(shape_id, tmp_path):
+    folder, result = make(shapes.get(shape_id), tmp_path, QUICK.get(shape_id))
+    assert result['checks'] and all(c['passed'] for c in result['checks'])
+    assert {f[0] for f in result['files']} | {'sizes.csv'} == {p.name for p in folder.iterdir()}
+    assert all((folder / f[0]).stat().st_size > 100 for f in result['files'])
+    assert [p for p in tmp_path.iterdir()] == [folder]  # nothing left behind
+
+
+def solid(folder):
+    return cq.importers.importStep(str(next(folder.glob('*.step')))).val()
+
+
+def design(tmp_path, body, name='t'):
+    source = f'language mirum "0.3";\ndesign {name} {{\n{body}\n}}\n'.encode()
+    folder, result = make(mel.shape(source, id=name, title=name), tmp_path)
+    return folder, result
+
+
+def test_a_drilled_plate_has_the_closed_form_volume(tmp_path):
+    folder, _ = design(tmp_path, '''
+      let n = 7;
+      sketch s { plane = "XY"; offset = 0 mm; profile = [["circle", 0 mm, 0 mm, 50 mm]]; }
+      extrude plate { profile = s; distance = 8 mm; }
+      sketch h { plane = "XY"; offset = 0 mm; profile = [["circle", 35 mm, 0 mm, 4 mm]]; }
+      extrude hole { profile = h; distance = 8 mm; }
+      pattern holes { target = hole; arrangement = "polar"; count = n; axis = "Z";
+        step = (360 deg - 0.000001 deg) / n; }
+      boolean out { operation = "subtract"; target = plate; tool = holes; }''')
+    assert solid(folder).Volume() == pytest.approx(math.pi * 8 * (50**2 - 7 * 4**2), rel=1e-9)
+
+
+def test_the_housing_has_the_symmetry_and_size_its_numbers_say(tmp_path):
+    housing = shapes.get('motor-housing')
+    folder, _ = make(housing, tmp_path, {'fin_count': 24})
+    part = solid(folder)
+    box = part.BoundingBox()
+    assert (box.xlen, box.ylen, box.zlen) == pytest.approx((170, 170, 120), abs=1e-3)
+    # Euler: V - E + F - (inner loops) = 2 (1 - g) for one shell. Through holes: bearing bore, 8 bolts and the
+    # cable entry, which opens the already open bore: 1 + 8 + 1.
+    faces, edges, vertices = part.Faces(), part.Edges(), part.Vertices()
+    inner = sum(len(f.innerWires()) for f in faces)
+    assert len(vertices) - len(edges) + len(faces) - inner == 2 * (1 - 10)
+
+
+def test_the_manifold_block_is_as_long_as_its_stations(tmp_path):
+    folder, _ = make(shapes.get('valve-manifold'), tmp_path, {'stations': 4})
+    assert solid(folder).BoundingBox().xlen == pytest.approx(4 * 38 + 24, abs=1e-6)
+
+
+def test_a_limit_the_part_breaks_is_reported_as_broken(tmp_path):
+    _, result = design(tmp_path, '''
+      require { envelope = [10 mm, 10 mm, 10 mm]; min_wall = 1 mm; }
+      sketch s { plane = "XY"; offset = 0 mm; profile = [["circle", 0 mm, 0 mm, 6 mm]]; }
+      extrude out { profile = s; distance = 5 mm; }''')
+    assert {'name': 'Overall size limit', 'passed': False} in result['checks']
+    assert any('Min wall' in n and 'cannot measure' in n for n in result['notes'])
+
+
+def test_a_part_the_kernel_cannot_make_says_which_step(tmp_path):
+    with pytest.raises(build.BuildError, match='round'):
+        design(tmp_path, '''
+          sketch s { plane = "XY"; offset = 0 mm; profile = [["start", 0 mm, 0 mm], ["line", "du", 10 mm, "horizontal"],
+            ["line", "vertical", "dv", 10 mm], ["line", "u", 0 mm, "horizontal"], ["close"]]; }
+          extrude b { profile = s; distance = 5 mm; }
+          fillet round { target = b; edges = b.side_edges; radius = 30 mm; }''')
+    assert not list(tmp_path.iterdir())
+
+
+def test_modules_that_do_not_fit_are_refused_with_the_size_they_need(tmp_path):
+    with pytest.raises(build.BuildError, match='do not fit'):
+        make(shapes.get('equipment-bay'), tmp_path, {'length_mm': 200.0})
+
+
+def test_report_and_view_agree_with_the_file(tmp_path):
+    folder, _ = make(shapes.get('valve-manifold'), tmp_path)
+    report = json.loads((folder / 'report.json').read_text())
+    assert report['measured']['volume'] == pytest.approx(solid(folder).Volume(), rel=1e-6)
+    assert 'Hydraulic valve manifold' in (folder / 'view.html').read_text(encoding='utf-8')

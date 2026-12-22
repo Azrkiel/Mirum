@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Mirum</title>
+<style>
+:root { --bg: #0b0f14; --panel: #111820; --line: #243040; --text: #dbe5ee; --dim: #8b9bab; --ok: #7ddc9a; --bad: #ff8a7a; --accent: #f2b56b; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; background: var(--bg); color: var(--text); font: 14px/1.5 ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace; }
+aside { overflow: auto; padding: 20px; background: var(--panel); border-right: 1px solid var(--line); }
+h1 { margin: 0 0 16px; font-size: 18px; line-height: 1.3; text-wrap: balance; }
+h2 { margin: 22px 0 6px; font-size: 13px; font-weight: 600; color: var(--accent); }
+dl { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin: 0; }
+dt { color: var(--dim); }
+dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+ul { margin: 0; padding: 0; list-style: none; }
+li.ok::before { content: "ok  "; color: var(--ok); }
+li.bad::before { content: "no  "; color: var(--bad); }
+p { margin: 6px 0; color: var(--dim); }
+label.part { display: flex; gap: 8px; align-items: center; }
+main { position: relative; min-width: 0; }
+canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.bar { position: absolute; left: 16px; right: 16px; bottom: 16px; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 10px 12px; background: rgba(17, 24, 32, .92); border: 1px solid var(--line); border-radius: 6px; }
+.bar input[type=range] { flex: 1 1 140px; accent-color: var(--accent); }
+button, select { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 4px 10px; }
+button:hover, select:hover { border-color: var(--accent); }
+input[type=checkbox] { accent-color: var(--accent); }
+#trouble { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; }
+[hidden] { display: none !important; }
+@media (max-width: 760px) { body { display: block; } main { height: 68vh; } aside { border: 0; border-top: 1px solid var(--line); } body { display: flex; flex-direction: column-reverse; justify-content: flex-end; height: auto; } }
+</style>
+</head>
+<body>
+<aside>
+  <h1 id="title"></h1>
+  <dl id="facts"></dl>
+  <section id="checks-box"><h2>Checks</h2><ul id="checks"></ul></section>
+  <section id="parts-box"><h2>Parts</h2><div id="parts"></div></section>
+  <section id="sizes-box"><h2>Sizes</h2><dl id="sizes"></dl></section>
+  <section id="files-box"><h2>Files</h2><dl id="files"></dl></section>
+  <div id="notes"></div>
+</aside>
+<main>
+  <canvas id="view" tabindex="0" aria-label="3D view of the part. Drag to turn it, scroll to zoom, arrow keys also turn it."></canvas>
+  <div id="trouble" hidden></div>
+  <div class="bar">
+    <label for="axis">Cut through</label>
+    <select id="axis"><option value="">off</option><option value="0">X</option><option value="1">Y</option><option value="2">Z</option></select>
+    <input id="depth" type="range" min="0" max="1000" value="500" aria-label="Where to cut">
+    <button id="reset" type="button">Reset view</button>
+  </div>
+</main>
+<script>
+"use strict";
+const data = "MIRUM_VIEW_DATA";
+const $ = (id) => document.getElementById(id);
+
+// ---- the text panel: everything goes in as text, never as HTML
+document.title = data.title + " | Mirum";
+$("title").textContent = data.title;
+function rows(target, list) {
+  for (const [name, value] of list) {
+    const dt = document.createElement("dt"), dd = document.createElement("dd");
+    dt.textContent = name; dd.textContent = value;
+    $(target).append(dt, dd);
+  }
+}
+rows("facts", data.facts);
+rows("sizes", data.sizes);
+for (const [name, what] of data.files) {
+  const dt = document.createElement("dt");
+  dt.style.gridColumn = "1 / -1"; dt.textContent = name; dt.title = what;
+  $("files").append(dt);
+}
+for (const check of data.checks) {
+  const li = document.createElement("li");
+  li.className = check.passed ? "ok" : "bad"; li.textContent = check.name;
+  $("checks").append(li);
+}
+for (const note of data.notes) {
+  const p = document.createElement("p");
+  p.textContent = note; $("notes").append(p);
+}
+for (const name of ["checks", "sizes", "files"]) $(name + "-box").hidden = !data[name].length;
+$("parts-box").hidden = data.parts.length < 2;
+
+// ---- the 3D view
+const canvas = $("view");
+const gl = canvas.getContext("webgl2", { antialias: true, alpha: false });
+function trouble(text) { $("trouble").textContent = text; $("trouble").hidden = false; }
+
+const COLORS = [[.72,.78,.84],[.95,.71,.42],[.49,.80,.72],[.62,.68,.93],[.90,.55,.52],[.72,.84,.50],[.80,.62,.86],[.55,.78,.93]];
+const VERTEX = `#version 300 es
+in vec3 p; in vec3 n; uniform mat3 turn; uniform vec3 centre; uniform vec2 scale; uniform vec2 shift; uniform float far;
+out vec3 at; out vec3 normal; out vec3 seen;
+void main() { at = p; normal = turn * n; vec3 q = turn * (p - centre); seen = q;
+  gl_Position = vec4(q.xy * scale + shift, -q.z / far, 1.); }`;
+const FRAGMENT = `#version 300 es
+precision highp float; in vec3 at; in vec3 normal; in vec3 seen; uniform vec3 color; uniform vec4 cut; out vec4 shade;
+void main() {
+  if (dot(at, cut.xyz) > cut.w) discard;
+  if (!gl_FrontFacing) { shade = vec4(.93, .45, .27, 1.); return; }
+  vec3 flatN = normalize(cross(dFdx(seen), dFdy(seen)));
+  vec3 n = normalize(normal);
+  if (dot(n, flatN) < .8) n = flatN;
+  float key = max(dot(n, normalize(vec3(.35, .55, .75))), 0.), fill = max(dot(n, normalize(vec3(-.7, .1, .4))), 0.);
+  float edge = pow(1. - max(n.z, 0.), 3.);
+  float gloss = pow(max(dot(n, normalize(vec3(.18, .28, .94))), 0.), 60.);
+  shade = vec4(color * (.20 + .66 * key + .22 * fill) + vec3(.10, .15, .20) * edge + .22 * gloss, 1.);
+}`;
+
+async function unpack(text, Kind) {
+  const bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"));
+  return new Kind(await new Response(stream).arrayBuffer());
+}
+
+function normals(points, faces) {
+  const out = new Float32Array(points.length);
+  for (let i = 0; i < faces.length; i += 3) {
+    const a = faces[i] * 3, b = faces[i + 1] * 3, c = faces[i + 2] * 3;
+    const ux = points[b] - points[a], uy = points[b + 1] - points[a + 1], uz = points[b + 2] - points[a + 2];
+    const vx = points[c] - points[a], vy = points[c + 1] - points[a + 1], vz = points[c + 2] - points[a + 2];
+    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+    for (const k of [a, b, c]) { out[k] += x; out[k + 1] += y; out[k + 2] += z; }
+  }
+  return out;
+}
+
+async function start() {
+  if (!gl) return trouble("This browser cannot show 3D here. The CAD file is in the same folder.");
+  const program = gl.createProgram();
+  for (const [kind, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) {
+    const shader = gl.createShader(kind);
+    gl.shaderSource(shader, source); gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+    gl.attachShader(program, shader);
+  }
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+  gl.useProgram(program);
+  const at = (name) => gl.getUniformLocation(program, name);
+  const spot = { turn: at("turn"), centre: at("centre"), scale: at("scale"), shift: at("shift"), far: at("far"), color: at("color"), cut: at("cut") };
+
+  const parts = [];
+  for (const [i, part] of data.parts.entries()) {
+    const grid = await unpack(part.points, Uint16Array), faces = await unpack(part.faces, Uint32Array);
+    const points = new Float32Array(grid.length);
+    for (let k = 0; k < grid.length; k++) points[k] = data.low[k % 3] + grid[k] / 65535 * data.span[k % 3];
+    const shape = gl.createVertexArray();
+    gl.bindVertexArray(shape);
+    for (const [name, values] of [["p", points], ["n", normals(points, faces)]]) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, values, gl.STATIC_DRAW);
+      const where = gl.getAttribLocation(program, name);
+      gl.enableVertexAttribArray(where); gl.vertexAttribPointer(where, 3, gl.FLOAT, false, 0, 0);
+    }
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, faces, gl.STATIC_DRAW);
+    const entry = { shape, count: faces.length, color: COLORS[i % COLORS.length], on: true };
+    parts.push(entry);
+    const label = document.createElement("label"), box = document.createElement("input"), dot = document.createElement("span");
+    label.className = "part"; box.type = "checkbox"; box.checked = true;
+    dot.textContent = part.name; dot.style.color = "rgb(" + entry.color.map((c) => Math.round(c * 255)).join(",") + ")";
+    box.addEventListener("change", () => { entry.on = box.checked; draw(); });
+    label.append(box, dot); $("parts").append(label);
+  }
+
+  const centre = data.low.map((v, i) => v + data.span[i] / 2);
+  const radius = Math.hypot(...data.span) / 2;
+  const home = { yaw: -.7, pitch: .45, zoom: 1, x: 0, y: 0 };
+  let eye = { ...home }, waiting = false;
+  function draw() { if (!waiting) { waiting = true; requestAnimationFrame(paint); } }
+  function paint() {
+    waiting = false;
+    const ratio = Math.min(devicePixelRatio || 1, 2), w = Math.max(1, Math.round(canvas.clientWidth * ratio)), h = Math.max(1, Math.round(canvas.clientHeight * ratio));
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    gl.viewport(0, 0, w, h); gl.clearColor(.043, .059, .078, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
+    const cy = Math.cos(eye.yaw), sy = Math.sin(eye.yaw), cp = Math.cos(eye.pitch), sp = Math.sin(eye.pitch);
+    // Z up. Columns of the rotation from part axes to view axes (right, up, toward the viewer).
+    gl.uniformMatrix3fv(spot.turn, false, [cy, sp * sy, -cp * sy, -sy, sp * cy, -cp * cy, 0, cp, sp]);
+    gl.uniform3fv(spot.centre, centre);
+    const fit = .88 * eye.zoom / radius * Math.min(1, w / h);
+    gl.uniform2f(spot.scale, fit * h / w, fit);
+    gl.uniform2f(spot.shift, eye.x, eye.y); gl.uniform1f(spot.far, radius * 1.05);
+    const axis = $("axis").value, normal = [0, 0, 0];
+    let limit = 1e9;
+    if (axis !== "") { // take away the side that faces the viewer in the starting view
+      const k = +axis, side = k === 1 ? -1 : 1;
+      normal[k] = side; limit = side * (data.low[k] + data.span[k] * $("depth").value / 1000);
+    }
+    gl.uniform4f(spot.cut, ...normal, limit);
+    for (const part of parts) {
+      if (!part.on) continue;
+      gl.bindVertexArray(part.shape); gl.uniform3fv(spot.color, part.color);
+      gl.drawElements(gl.TRIANGLES, part.count, gl.UNSIGNED_INT, 0);
+    }
+  }
+  const fingers = new Map();
+  canvas.addEventListener("pointerdown", (e) => { fingers.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture(e.pointerId); });
+  for (const end of ["pointerup", "pointercancel"]) canvas.addEventListener(end, (e) => fingers.delete(e.pointerId));
+  canvas.addEventListener("pointermove", (e) => {
+    const last = fingers.get(e.pointerId);
+    if (!last) return;
+    const dx = e.clientX - last[0], dy = e.clientY - last[1];
+    if (fingers.size === 2) {
+      const other = [...fingers].find(([id]) => id !== e.pointerId)[1];
+      const before = Math.hypot(last[0] - other[0], last[1] - other[1]), after = Math.hypot(e.clientX - other[0], e.clientY - other[1]);
+      if (before > 0) zoom(after / before);
+    } else if (e.shiftKey || e.buttons & 6) { eye.x += 2 * dx / canvas.clientWidth; eye.y -= 2 * dy / canvas.clientHeight; }
+    else turn(dx * .008, dy * .008);
+    fingers.set(e.pointerId, [e.clientX, e.clientY]); draw();
+  });
+  function turn(yaw, pitch) { eye.yaw += yaw; eye.pitch = Math.max(-1.57, Math.min(1.57, eye.pitch + pitch)); draw(); }
+  function zoom(by) { eye.zoom = Math.max(.3, Math.min(30, eye.zoom * by)); draw(); }
+  canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+  canvas.addEventListener("wheel", (e) => { e.preventDefault(); zoom(Math.exp(-e.deltaY * .0012)); }, { passive: false });
+  canvas.addEventListener("keydown", (e) => {
+    const move = { ArrowLeft: [-.1, 0], ArrowRight: [.1, 0], ArrowUp: [0, -.1], ArrowDown: [0, .1] }[e.key];
+    if (move) turn(...move); else if (e.key === "+" || e.key === "=") zoom(1.15); else if (e.key === "-") zoom(1 / 1.15); else return;
+    e.preventDefault();
+  });
+  $("axis").addEventListener("input", () => { $("depth").disabled = $("axis").value === ""; draw(); });
+  $("depth").addEventListener("input", draw);
+  $("reset").addEventListener("click", () => { eye = { ...home }; draw(); });
+  $("axis").value = data.cut === null ? "" : String(data.cut);
+  $("depth").disabled = data.cut === null;
+  new ResizeObserver(draw).observe(canvas);
+  draw();
+  document.body.dataset.ready = "yes";
+}
+start().catch((error) => trouble("The 3D view could not start: " + error.message));
+</script>
+</body>
+</html>

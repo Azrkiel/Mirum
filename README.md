@@ -104,6 +104,17 @@ Results can also be returned as plots (`/analysis/plots`) or a PDF
 
 ## Running it
 
+**In your terminal, without Docker** (Windows, macOS, Linux): pick a ready-made part or describe one with your own
+ChatGPT plan, and get the CAD file and a 3D view. With [uv](https://docs.astral.sh/uv/) installed:
+
+```bash
+uv tool install --python 3.12 https://github.com/Azrkiel/Mirum/archive/refs/heads/main.zip
+mirum
+```
+
+See [the terminal guide](docs/terminal.md) for what it can make and what still needs Docker. The rest of this
+section is the Docker version.
+
 For the deterministic **PicoGK regen chamber browser app**, see
 [the browser guide](docs/implementation/regen-browser.md). It provides parameter
 inputs, a 3D mesh preview, and STL/report downloads without an LLM key. After
@@ -303,6 +314,7 @@ backend/
   tests/
 analysis/              Standalone analysis: airfoil (XFOIL), structures,
                        AVL, lifting line, plots, PDF report
+mirum_terminal/        The terminal app (docs/terminal.md)
 frontend/
   app.py               Streamlit UI
 data_pipeline/         Dataset preparation scripts (scaffold)
