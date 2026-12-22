@@ -114,14 +114,6 @@ jobs:
             google-chrome $flags --dump-dom "file://$PWD/$page" 2>/dev/null > dom.html
             grep -q 'data-ready="yes"' dom.html || { echo "$name did not start"; exit 1; }
           done
-      - name: TEMPORARY small pictures in the log
-        run: |
-          du -k parts/*/* | sort -rn | head -30
-          python3 -m venv pics && pics/bin/pip -q install pillow==12.2.0 || pics/bin/pip -q install pillow
-          for shot in shots/*.png; do
-            pics/bin/python -c "import sys; from PIL import Image; i=Image.open(sys.argv[1]).convert('RGB'); i.thumbnail((760,760)); i.save('small.jpg',quality=62)" "$shot"
-            echo "PICTURE $(basename "$shot")"; base64 -w 4000 small.jpg; echo "ENDPICTURE"
-          done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
