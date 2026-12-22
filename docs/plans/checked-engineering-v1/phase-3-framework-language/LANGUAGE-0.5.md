@@ -208,3 +208,41 @@ the bolt field within 5 minutes on 16 cores; front end on the mixed assembly wit
 one-step edit that keeps its unit's interface; the delivered STEP holds one bolt definition, re-reads with 1,000,000
 instances and matches within 1e-6 mm; no worker over the memory cap and a seeded over-cap part refused with MEL-R012;
 MEL 0.1 to 0.4 byte-identical.
+
+## 12. As built (U3)
+
+Choices the implementation made where the sections above leave room, recorded with the U3 gate
+([U3.md](evidence/mel-scale/U3.md)).
+
+- **Orientation numbers.** The 24 rotation matrices of the quarter turns, each a signed permutation with
+  determinant 1, sorted by their rows in descending order; number 0 is the identity. The compiler
+  (`engineering/language/assembly.py`) and the rechecker (`mirum_recheck/sweep.py`) build the list independently
+  and a test checks they are equal.
+- **Diagnostics.** An unknown placement named by `attach`, `seat` or an export is MEL-C031, as section 4 says; a
+  point named where a face is wanted, or a face where a point is wanted, is MEL-C033; naming an array where one
+  placement is wanted, an item out of order, a check operator other than `>=` and a check with more than two
+  subjects are MEL-C035; an unknown check subject is MEL-C006 (an undefined name); a count, ring or limit out of
+  range is MEL-C012; a limit that is not a length is MEL-C010. The rechecker refuses each at the same code.
+- **The spatial index** (`engineering/program/spatial.py`) is implicit: each assembly's items get one binary
+  hierarchy in the assembly's own frame (sorted by box centre, split at the median of the longest extent), built
+  once however often the assembly is placed; an array is split by its index ranges, a grid's range box is computed
+  from its rows without visiting elements. A whole grid array's pairs come from its lattice: element e and e + o
+  are a candidate pair exactly when the element box and the box moved by o's offset meet, so each offset is one
+  pose class covering prod(n_k - |o_k|) pairs.
+- **Pose classes** are keyed by both parts' content hashes and the exact relative transform, in the canonical
+  direction (the smaller of the two keys); a pair with a transform that is not exact (a ring of 30 degree steps) is
+  its own class, keyed by its two paths in order. The certificate lists every class with its pair count.
+- **Building.** Each distinct part is built once in the construct worker and certified once; the measure worker
+  reads each part's delivered STEP (it does not rebuild it) and takes one BRepExtrema distance per pose class,
+  and a common volume for pairs at distance 0.
+- **STEP.** OCCT's XCAF writer writes one instance per item; each further array element's instance entities are
+  written by copy with its own placement, and directions are shared. The delivered verifier parses the whole file
+  with OCCT's STEP reader and walks OCCT's typed entities (every CONTEXT_DEPENDENT_SHAPE_REPRESENTATION, its
+  transform and the products it joins) from the root to every placed part, comparing each placement with the
+  record within 1e-6 mm. OCCT's B-rep transfer (TransferRoots) is quadratic in the instances of one shared
+  definition (each instance searches every other user of the definition), so it also runs on every file of at most
+  10,000 instances, where it must give the same solids at the same placements.
+- **Placement data per instance** is measured on the record: each place or array entry's canonical JSON bytes
+  divided by the instances it places (1 for a place, its element count for an array).
+- **Memory cap.** A worker's data segment is capped with RLIMIT_DATA at 4 GiB; a memory failure is MEL-R012 and the
+  request's files are removed.
