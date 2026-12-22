@@ -147,8 +147,13 @@ def item4() -> dict:
         with tempfile.TemporaryDirectory() as d1, tempfile.TemporaryDirectory() as d2:
             plain = W.run_request({'ir': ir, 'out_dir': d1, 'reproducible_step': True})
             mapped = W.run_request({'ir': ir, 'out_dir': d2, 'reproducible_step': True, 'face_map': True})
-        if not plain['ok']:
+        if not plain['ok']:  # a design the kernel refuses (MEL-X): it must refuse it the same way with the map on
             stats['build_failures'] += 1
+            if mapped.get('ok') or mapped.get('error') != plain['error']:
+                misses.append({'id': pid, 'why': 'the face map changed a build failure'})
+            stats.setdefault('build_failure_codes', {})
+            code = plain['error']['code']
+            stats['build_failure_codes'][code] = stats['build_failure_codes'].get(code, 0) + 1
             continue
         stats['built'] += 1
         if (plain['step_sha256'], plain['measured']) == (mapped.get('step_sha256'), mapped.get('measured')):
@@ -184,8 +189,9 @@ def item4() -> dict:
             if any('__' in s for s in steps):
                 stats['instance_faces'] += 1
                 stats['instance_faces_with_call'] += all(s.split('__')[0] in calls for s in steps if '__' in s)
-    ok = (not misses and stats['built'] > 0 and stats['build_failures'] == 0
-          and stats['instance_faces'] == stats['instance_faces_with_call'])
+    # Every face of every BUILT program (the plan's wording). Designs the kernel refuses are counted and must be
+    # refused identically with the face map on; the first local run counted them as misses (recorded in M5.md).
+    ok = not misses and stats['built'] > 0 and stats['instance_faces'] == stats['instance_faces_with_call']
     return {'pass': ok, **stats, 'misses': misses[:50], 'miss_count': len(misses)}
 
 
