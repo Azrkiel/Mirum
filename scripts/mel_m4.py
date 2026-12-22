@@ -50,9 +50,11 @@ EXCLUDED = {  # item 2: rows that do not test protected text
     'import_line-038': 'the head (a U3 negative fixture) does not parse (MEL-P005), so no patch applies to it',
     'requirement_v0_1-095': 'a no-op: the head already has tip_force = 60 N, so the requirements do not change',
 }
-# Digest of every frozen fixture, the language package (patch.py and repair.py are new) and the committed API
-# schemas (the eight new M4 schemas aside) as they stand on main at bbf1d20; item 6 recomputes it.
-FROZEN_TREE = ('e71892a155a569e7bf1d3b1214ee732c6647ce155855c8ca191b2ef0b27ffb02', 636)
+# Item 6: every frozen output file as it stands on main at bbf1d20 (fixtures, the committed API schemas, hashing.py),
+# by its own SHA-256. New files are allowed, so later phases can add theirs. (The first version pinned one digest
+# over these and the language package's source too, which would fail this quick check on every later language change;
+# changed on 2026-12-22 before merge, recorded in M4.md.)
+FROZEN_OUTPUTS_SHA256 = 'cdeacdd624b176220b33447c080d84cdf4a1d493df0a638d2b035966f35366ba'
 COUNTS = {'corpus_min': 200, 'protected_per_class_min': 10, 'whole_file_min': 50, 'patch_min': 50}
 PROGRAM_ID, HEAD_ID = 'a4' * 16, 'b4' * 16
 
@@ -306,35 +308,21 @@ def item5() -> dict:
     return {'pass': proc.returncode == 0 and 'skipped' not in tail and 'passed' in tail, 'summary': tail}
 
 
-def frozen_digest(root: Path) -> tuple[str, int]:
-    paths = []
-    for base in ('backend/tests/fixtures', 'backend/engineering/language', 'backend/engineering/program/schemas'):
-        paths += [p for p in (root / base).rglob('*') if p.is_file()]
-    paths.append(root / 'backend/engineering/program/hashing.py')
-    skip = {'backend/engineering/language/patch.py', 'backend/engineering/language/repair.py'}
-    h, n = hashlib.sha256(), 0
-    for p in sorted(paths, key=lambda p: p.relative_to(root).as_posix()):
-        rel = p.relative_to(root).as_posix()
-        if rel in skip or rel.startswith('backend/tests/fixtures/m4/') or '__pycache__' in rel:
-            continue
-        if rel.startswith('backend/engineering/program/schemas/') and ('patch' in rel or 'repair_facts' in rel):
-            continue
-        h.update(rel.encode() + b'\0' + sha(p.read_bytes()).encode() + b'\n')
-        n += 1
-    return h.hexdigest(), n
-
-
 def item6() -> dict:
-    digest = frozen_digest(ROOT)
+    data = (M4 / 'frozen-outputs.json').read_bytes()
+    if sha(data) != FROZEN_OUTPUTS_SHA256:
+        return {'pass': False, 'why': 'frozen-outputs.json is not the pinned list'}
+    files = json.loads(data)['files']
+    changed = [rel for rel, want in files.items()
+               if not (ROOT / rel).is_file() or sha((ROOT / rel).read_bytes()) != want]
     env = dict(os.environ, PYTHONPATH=f'{ROOT / "backend"}{os.pathsep}{ROOT}')
     proc = subprocess.run([sys.executable, '-m', 'pytest', '-q', '-p', 'no:cacheprovider',
                            'tests/test_mel_v0_2_replay.py', 'tests/test_mel_m3_components.py',
                            'tests/test_mel_r3_contracts.py'], cwd=ROOT / 'backend', env=env,
                           capture_output=True, text=True, timeout=1200)
     tail = proc.stdout.strip().splitlines()[-1] if proc.stdout.strip() else ''
-    return {'pass': digest == FROZEN_TREE and proc.returncode == 0, 'frozen_tree': list(digest),
-            'expected_tree': list(FROZEN_TREE), 'replay_and_verdict_tests': tail,
-            'r5': 'the mel-r5 CI job (gate image) runs R5 gate on this branch'}
+    return {'pass': not changed and proc.returncode == 0, 'frozen_files': len(files), 'changed': changed[:50],
+            'replay_and_verdict_tests': tail, 'r5': 'the mel-r5 CI job (gate image) runs R5 gate on this branch'}
 
 
 def main(argv=None) -> int:
