@@ -427,6 +427,40 @@ jobs:
           echo "MEL-M4-JSON-GZ-B64 $(gzip -9c M4-gate.json | base64 -w0)"
           exit $status
 
+  mel-m5:
+    # MEL roadmap M5 (two-way sync): the frozen 122 view edits against M4's independent oracle, expressions and
+    # component bodies refused, view_edit through Python, CLI, HTTP (the real app) and MCP, and M4's frozen-output
+    # check. No CAD and no network calls; the face map is scored in the gate image (mel-m5-faces).
+    name: MEL M5 view edits (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install the pinned pure dependencies and what the app needs at import time
+        run: >-
+          python -m pip install pydantic==2.9.2 pydantic_core==2.23.4 pytest==8.3.3 fastapi==0.115.0 httpx==0.28.1
+          google-generativeai slowapi numpy -r requirements-glider.lock
+      - name: Run the M5 tests
+        env:
+          PYTHONPATH: .:backend
+          GEMINI_API_KEY_HEAVY: offline-fixture-never-sent
+        run: python -m pytest -q -p no:cacheprovider backend/tests/test_mel_m5_view_edit.py backend/tests/test_mel_m5_transports.py
+      - name: Run the M5 gate
+        env:
+          PYTHONPATH: .:backend
+          GEMINI_API_KEY_HEAVY: offline-fixture-never-sent
+          MEL_M5_CI_JOB: "mel-m5 run ${{ github.run_id }} commit ${{ github.sha }}"
+        run: |
+          status=0
+          python scripts/mel_m5.py all --out M5-gate.json || status=$?
+          echo "MEL-M5-JSON-GZ-B64 $(gzip -9c M5-gate.json | base64 -w0)"
+          exit $status
+
   mel-u3-ten-million:
     # MEL 0.5 U3: the 10,000,000-step model of 100,000 parts through the front end, every worker under the 4 GiB
     # memory cap. Pure Python, no CAD. Runs only for mel-0.5/ pull requests; not part of any merge gate.
@@ -459,7 +493,7 @@ jobs:
   quick-checks:
     name: Quick checks
     needs: [lint, schema-tests, chatgpt-stage-1, airfoil-unit-tests, aero-integration-tests, mel-frontend-windows,
-            mel-r1, mel-r2, mel-m3, mel-r3, mel-u2, mel-r4, mel-u3, mel-m4]
+            mel-r1, mel-r2, mel-m3, mel-r3, mel-u2, mel-r4, mel-u3, mel-m4, mel-m5]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -606,11 +640,11 @@ jobs:
   mel-r5:
     # MEL R5 for 0.2 designs: the design certificate and the independent rechecker. Agreement on every 0.2
     # program and the frozen requirement corpus (built in the gate image), the frozen seeded compiler faults,
-    # the level test and the import test. Runs only for mel-guarantees/, mel-0.4/ and mel-m4/ pull requests; not part
-    # of any merge gate.
+    # the level test and the import test. Runs only for mel-guarantees/, mel-0.4/, mel-m4/ and mel-m5/ pull requests;
+    # not part of any merge gate.
     name: MEL R5 certificate and rechecker (gate image)
     needs: [changes, native-image]
-    if: needs.changes.outputs.code == 'true' && (startsWith(github.head_ref, 'mel-guarantees/') || startsWith(github.head_ref, 'mel-0.4/') || startsWith(github.head_ref, 'mel-m4/'))
+    if: needs.changes.outputs.code == 'true' && (startsWith(github.head_ref, 'mel-guarantees/') || startsWith(github.head_ref, 'mel-0.4/') || startsWith(github.head_ref, 'mel-m4/') || startsWith(github.head_ref, 'mel-m5/'))
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -926,6 +960,41 @@ jobs:
         with:
           name: mel-u4-local
           path: out/U4-local.json
+          retention-days: 30
+          if-no-files-found: error
+
+  mel-m5-faces:
+    # MEL roadmap M5 item 4, in the gate image with the reproducible-STEP setting: every face of every built M1, R4
+    # and M3 program has origin steps with source spans, lies on a surface of those steps' solids, and building with
+    # the face map gives the same STEP bytes and measurements. Runs only for mel-m5/ pull requests; not part of any
+    # merge gate.
+    name: MEL M5 faces to source (gate image)
+    needs: [changes, native-image]
+    if: needs.changes.outputs.code == 'true' && startsWith(github.head_ref, 'mel-m5/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-image
+      - name: Load the verification image
+        run: gunzip -c mirum-integration-verify.tar.gz | docker load
+      - name: Build every program with and without the face map offline in the gate image
+        run: |
+          mkdir -p out && chmod 777 out
+          digest=$(docker image inspect --format '{{.Id}}' mirum-integration-verify)
+          echo "image $digest"
+          status=0
+          docker run --rm --network none --read-only --init             --cap-drop ALL --security-opt no-new-privileges             --memory 8g --cpus 4 --tmpfs /tmp:rw,exec,size=2g,mode=1777             -v "$PWD/out:/out" -e MIRUM_IMAGE_DIGEST="$digest" -e MEL_M5_CI_JOB=mel-m5-faces             -e MIRUM_STEP_REPRODUCIBLE=1             mirum-integration-verify             python scripts/mel_m5.py faces --out /out/M5-faces.json || status=$?
+          echo "MEL-M5F-JSON-GZ-B64 $(gzip -9c out/M5-faces.json | base64 -w0)"
+          exit $status
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mel-m5-faces
+          path: out/M5-faces.json
           retention-days: 30
           if-no-files-found: error
 
