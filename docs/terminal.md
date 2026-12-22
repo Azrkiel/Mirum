@@ -34,7 +34,7 @@ Linux, with no Docker. The finished part opens in your browser in 3D.
 If the terminal does not find `mirum`, run `uv tool update-shell` and open a new one. To update, run the command in
 step 2 again with `--reinstall`. To remove it, run `uv tool uninstall mirum`.
 
-The CAD kernel is a large download. On Windows, a missing `VCRUNTIME140.dll` message means the
+Installed, it takes about 1 GB, most of it the CAD kernel. On Windows, a missing `VCRUNTIME140.dll` message means the
 [Visual C++ runtime](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist) is not installed.
 
 ## What works without signing in
@@ -96,7 +96,7 @@ Mirum checks that the result is one valid solid. It cannot check that it is what
 `pyproject.toml` packages `mirum_terminal/` with the parts of `backend/` it uses. From a checkout:
 
 ```bash
-uv venv && uv pip install -e . pytest==8.3.3 hypothesis==6.168.5
+uv venv --python 3.12 && uv pip install -e . pytest==8.3.3 hypothesis==6.168.5
 uv run --no-sync pytest mirum_terminal/tests
 ```
 

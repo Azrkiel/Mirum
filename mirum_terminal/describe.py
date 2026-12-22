@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from functools import cache
 
 from . import mel, shapes
-from .shapes import Shape, SizeError
+from .shapes import Shape, SizeError, plain
 
 MAX_REPAIRS = 2
 MAX_PROMPT = 4000
@@ -111,12 +111,6 @@ def _object(text: str) -> dict:
     return reply
 
 
-def _plain(value, limit: int) -> str:
-    """Model text for one line of a terminal: no control characters, so it cannot move the cursor or recolour."""
-    text = ' '.join(str(value).split())
-    return ''.join(c for c in text if c.isprintable())[:limit]
-
-
 def _values(shape: Shape, given) -> dict:
     if not isinstance(given, dict):
         raise SizeError('"values" must be an object of sizes')
@@ -124,7 +118,7 @@ def _values(shape: Shape, given) -> dict:
     out = {}
     for key, value in given.items():
         if key not in by_key:
-            raise SizeError(f'{shape.id} has no size {_plain(key, 40)!r}')
+            raise SizeError(f'{shape.id} has no size {plain(key, 40)!r}')
         out[key] = by_key[key].parse(str(value))
     return out
 
@@ -133,15 +127,15 @@ def _read(text: str) -> Drafted:
     reply = _object(text)
     kind = reply.get('kind')
     if kind == 'question':
-        raise Question(_plain(reply.get('question', ''), 300) or 'Can you say more about the part?')
+        raise Question(plain(reply.get('question', ''), 300) or 'Can you say more about the part?')
     if kind == 'cannot':
-        raise CannotDescribe(_plain(reply.get('reason', ''), 300) or 'ChatGPT could not model this part.')
+        raise CannotDescribe(plain(reply.get('reason', ''), 300) or 'ChatGPT could not model this part.')
     assumed = reply.get('assumed') or []
     if not isinstance(assumed, list):
         raise SizeError('"assumed" must be a list')
-    assumed = tuple(a for a in (_plain(a, 200) for a in assumed[:12]) if a)
+    assumed = tuple(a for a in (plain(a, 200) for a in assumed[:12]) if a)
     if kind == 'shape':
-        shape = shapes.get(_plain(reply.get('shape', ''), 60))
+        shape = shapes.get(plain(reply.get('shape', ''), 60))
         values = _values(shape, reply.get('values', {}))
         shape.spec(values)
         return Drafted(shape, values, assumed)
@@ -149,7 +143,7 @@ def _read(text: str) -> Drafted:
         source = reply.get('mel')
         if not isinstance(source, str) or not source.strip():
             raise SizeError('"mel" must be the design source')
-        title = _plain(reply.get('title', ''), 60) or 'Your part'
+        title = plain(reply.get('title', ''), 60) or 'Your part'
         name = re.sub(r'[^a-z0-9]+', '-', title.lower()).strip('-')[:40] or 'part'
         if re.fullmatch(r'con|prn|aux|nul|com\d|lpt\d', name):  # names Windows keeps for itself
             name = f'part-{name}'

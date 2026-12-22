@@ -2,6 +2,7 @@
 import io
 import json
 import re
+import time
 
 import numpy as np
 import pytest
@@ -174,7 +175,8 @@ def test_a_worker_that_fails_leaves_no_folder(tmp_path):
 def test_a_slow_worker_is_stopped(tmp_path, monkeypatch):
     slow = tmp_path / 'slow.py'
     slow.write_text('import time\ntime.sleep(60)\n')
+    started = time.monotonic()
     monkeypatch.setattr(build, 'WORKER', slow)
     with pytest.raises(build.BuildError, match='longer than'):
         build.run({'title': 'x'}, name='x', timeout_s=2, root=tmp_path / 'out')
-    assert not list((tmp_path / 'out').iterdir())
+    assert not list((tmp_path / 'out').iterdir()) and time.monotonic() - started < 30

@@ -39,6 +39,18 @@ def _folder(root: Path, name: str) -> Path:
     raise BuildError(f'Could not find a free folder name in {root}')
 
 
+def _kill(process) -> None:
+    """Stops the worker. In a Windows virtual environment ``python.exe`` only starts the real Python as a child, so
+    there the whole tree has to go."""
+    if process.poll() is not None:
+        return
+    if os.name == 'nt':
+        taskkill = Path(os.environ.get('SystemRoot', r'C:\Windows')) / 'System32' / 'taskkill.exe'
+        subprocess.run([str(taskkill), '/F', '/T', '/PID', str(process.pid)], capture_output=True, check=False)
+    if process.poll() is None:
+        process.kill()
+
+
 def run(job: dict, *, name: str, timeout_s: int, root: Path | None = None, say=lambda text: None) -> tuple[Path, dict]:
     """(finished folder, result record). ``job`` is a worker job without ``out``. Ctrl+C stops the build."""
     root = (root or default_root()).expanduser().resolve()
@@ -58,7 +70,7 @@ def run(job: dict, *, name: str, timeout_s: int, root: Path | None = None, say=l
 
         def stop():
             late.set()
-            process.kill()
+            _kill(process)
         timer = threading.Timer(timeout_s, stop)
         timer.start()
         outcome: dict = {}
@@ -76,9 +88,9 @@ def run(job: dict, *, name: str, timeout_s: int, root: Path | None = None, say=l
             process.wait()
         finally:
             timer.cancel()
-            if process.poll() is None:
-                process.kill()
-                process.wait()
+            _kill(process)
+            process.wait()
+            process.stdout.close()
         if late.is_set():
             raise BuildError(f'The build took longer than {timeout_s // 60} minutes and was stopped')
         if 'result' not in outcome:

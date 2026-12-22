@@ -15,6 +15,12 @@ UNITS = (('_rad_per_mm', 'rad/mm'), ('_g_cm3', 'g/cm3'), ('_mm', 'mm'), ('_kg', 
          ('_m_s', 'm/s'), ('_m', 'm'), ('_frac', ''))
 
 
+def plain(value, limit: int) -> str:
+    """Outside text as part of one terminal line: no control characters, so it cannot move the cursor or recolour."""
+    text = ' '.join(str(value).split())
+    return ''.join(c for c in text if c.isprintable())[:limit]
+
+
 class SizeError(ValueError):
     """Sizes that do not make a valid part, in words for the person who typed them."""
 
@@ -40,7 +46,7 @@ class Size:
         try:
             value = float(text)
         except ValueError:
-            raise SizeError(f'{self.label}: "{text[:40]}" is not a number') from None
+            raise SizeError(f'{self.label}: "{plain(text, 40)}" is not a number') from None
         if value != value or value in (float('inf'), float('-inf')):
             raise SizeError(f'{self.label}: use an ordinary number')
         if isinstance(self.default, int):
@@ -139,7 +145,7 @@ def _chamber() -> Shape:
             raise SizeError('Mesh detail: 0.4 mm is the finest this builder makes')
         return RegenChamberSpec(**fixed, **values)
     return Shape('rocket-chamber', 'Rocket chamber with cooling channels',
-                 'Combustion chamber and nozzle with spiral cooling channels inside the wall', 'STL', '2 to 4 min',
+                 'Combustion chamber and nozzle with spiral cooling channels inside the wall', 'STL', '1 to 3 min',
                  tuple(_size(k, v, labels.get(k)) for k, v in preset.items()), make, timeout_s=1200)
 
 
@@ -156,7 +162,7 @@ def _glider() -> Shape:
         return float(value) if GliderRequest.model_fields[key].annotation is float else value
     return Shape('glider', 'Glider, designed for you',
                  'Searches wing, tail and body designs for the best glide and gives you the winner', 'STL, templates',
-                 '1 to 5 min', tuple(_size(k, default(k), labels.get(k), choices.get(k, ())) for k in keys),
+                 '1 to 3 min', tuple(_size(k, default(k), labels.get(k), choices.get(k, ())) for k in keys),
                  lambda values: GliderRequest(**values, top_k=1), timeout_s=1200)
 
 
@@ -220,4 +226,4 @@ def get(shape_id: str) -> Shape:
     for shape in catalog():
         if shape.id == shape_id:
             return shape
-    raise SizeError(f'There is no shape called "{shape_id}". Run "mirum list" to see them.')
+    raise SizeError(f'There is no shape called "{plain(shape_id, 40)}". Run "mirum list" to see them.')
