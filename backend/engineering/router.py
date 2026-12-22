@@ -22,6 +22,9 @@ class RouteDecision:
     capability_id: str | None
     reason: str
     assurance: str
+    # J0: the highest assurance level the family's claim allows. A ceiling, never an earned
+    # level: results earn their level from their own checks (engineering/assurance.py).
+    assurance_ceiling: str | None = None
 
 
 def _claim(capability_id: str) -> str:
@@ -121,7 +124,9 @@ def route(prompt: str) -> RouteDecision:
         if ok:
             matches.append((cap, why))
     if len(matches) == 1:
-        return RouteDecision(matches[0][0], matches[0][1], _claim(matches[0][0]))
+        from .assurance import ceiling_for_claim
+        claim = _claim(matches[0][0])
+        return RouteDecision(matches[0][0], matches[0][1], claim, ceiling_for_claim(claim))
     if matches:
         ids = ', '.join(sorted(m[0] for m in matches))
         return RouteDecision(None, f'Ambiguous: matches {ids}', UNVERIFIED)

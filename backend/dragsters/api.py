@@ -9,6 +9,30 @@ def event(payload):
     return 'data: ' + json.dumps(payload, allow_nan=False) + '\n\n'
 
 
+def _ladder(states):
+    # Unification J0: the level comes from the report's own checks against the descriptor's
+    # required list; a missing, extra or non-boolean check lowers it (engineering/assurance.py).
+    from engineering.assurance import complete_fields
+    from engineering.capabilities import DRAGSTER
+    return complete_fields(DRAGSTER.id, states, required=DRAGSTER.base_checks)
+
+
+def complete_event(result):
+    """The accepted ``complete`` payload extension: the result plus its assurance level."""
+    from engineering.assurance import report_check_states
+    report = result.get('report') if isinstance(result, dict) else None
+    checks = report.get('checks') if isinstance(report, dict) else None
+    return dict(result, **_ladder(report_check_states(checks or {})))
+
+
+def error_event():
+    """An error delivers no body, so it earns no level."""
+    from engineering.assurance import NONE, LEVEL_TEXT
+    fields = _ladder({})
+    fields['assurance_detail'].update(level=NONE, level_text=LEVEL_TEXT[NONE], reason='no delivered result')
+    return dict(fields, assurance_level=NONE, assurance_checks=[])
+
+
 async def stream(spec, request, safe_error, runner=None):
     """StreamingResponse cancellation owns generation until native cleanup ends."""
     attempt_id = request.state.dragster_attempt_id
@@ -30,12 +54,13 @@ async def stream(spec, request, safe_error, runner=None):
             from .service import artifacts
             artifacts.discard(result['run_id'])
             return
-        yield event(dict(step='complete', status='done', attempt_id=attempt_id, **result))
+        yield event(dict(step='complete', status='done', attempt_id=attempt_id, **complete_event(result)))
         delivered = True
     except asyncio.CancelledError:
         raise
     except Exception as exc:
-        yield event(dict(step='complete', status='error', attempt_id=attempt_id, message=safe_error(exc)))
+        yield event(dict(step='complete', status='error', attempt_id=attempt_id, message=safe_error(exc),
+                         **error_event()))
     finally:
         # Shield repeated disconnect cancellation while the runner reaps children.
         if not task.done():
