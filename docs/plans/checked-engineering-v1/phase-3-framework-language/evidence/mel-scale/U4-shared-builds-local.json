@@ -1,0 +1,50 @@
+{
+ "ci_job": null,
+ "item5": {
+  "certificates_taken_from_store": 0,
+  "entries_shared": 40,
+  "environment": {
+   "adapter_version": "occt-construct-0.2.0",
+   "c_library": "glibc 2.39",
+   "ocp_wheel_sha256": "c64c1fd909723d16e1099f5997dfc19853a337597d636eda893ac944416f8866",
+   "tolerance_policy": "selector_tol=1e-05;volume_eps=1e-10;shell_join=1e-6;loft=1e-6;unify_same_domain=edges,faces,concat_bsplines"
+  },
+  "machine_seconds": {
+   "a": 14.9,
+   "b": 14.0
+  },
+  "parts": 40,
+  "pass": true,
+  "placements": 4000,
+  "published": {
+   "already_shared": 0,
+   "blobs": 158,
+   "bytes": 772726,
+   "packs": 1
+  },
+  "seeded_certificate": "certificate",
+  "verdicts": {
+   "equal": 40
+  }
+ },
+ "item6": {
+  "bytes_per_entry": 19318,
+  "note": "one machine publishes, the other checks; the store keeps one copy",
+  "pass": true,
+  "per_machine_check_requests_worst_case": 7,
+  "per_machine_limits": {
+   "bytes": 4000000000,
+   "requests": 20000
+  },
+  "per_machine_publish_requests": 7,
+  "slice_check_requests": 3,
+  "slice_entries": 40,
+  "slice_publish_requests": 3,
+  "target_bytes": 193181500,
+  "target_entries": 10000,
+  "target_packs": 3,
+  "target_parts": 10000
+ },
+ "pass": true,
+ "python": "3.11.18"
+}
