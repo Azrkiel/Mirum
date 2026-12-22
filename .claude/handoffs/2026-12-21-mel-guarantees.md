@@ -20,8 +20,11 @@ evidence, 0.1 and 0.2 output stays byte-identical and no cache certifies a resul
   R3 contracts: branch `mel-0.4/r3-contracts`, plan `docs/plans/2026-12-21-mel-r3-contracts.md`, spec
   LANGUAGE-0.4.md section 12, corpus `backend/tests/fixtures/r3/corpus.json` (frozen, `e7f5bc7a…`), gate
   `scripts/mel_r3.py all` (CI `mel-r3`) and `measured` in the gate image (CI `mel-r3-measured`), evidence
-  `evidence/mel-0.4/R3.md`. Next: U1 query compiler, then U2 part imports (Kevin approves the imports spec section
-  before its code merges). R4 typed faces needs MEL 0.5.
+  `evidence/mel-0.4/R3.md`. U1 query compiler: branch `mel-scale/u1-query`, plan
+  `docs/plans/2026-12-22-mel-u1-query.md`, modules `engineering/language/query/` and `program/content_store.py`,
+  frozen stand-ins `backend/tests/fixtures/mel_scale/u1/` (manifest `e7048963…`, edits `27dbc420…`), gate
+  `scripts/mel_scale_bench.py u1` (CI `mel-u1`, mel-scale/ branches), evidence `evidence/mel-scale/U1.md`. Next: U2
+  part imports (Kevin approves the imports spec section before its code merges). R4 typed faces needs MEL 0.5.
 
 ## Rules carried
 
