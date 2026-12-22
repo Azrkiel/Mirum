@@ -69,6 +69,7 @@ def models(monkeypatch, tmp_path):
     fixture = Models()
     monkeypatch.setattr(agents, 'generation_model', fixture.factory)
     monkeypatch.setattr(classifier, 'generation_model', fixture.factory)
+    monkeypatch.setattr('generation_provider.generation_model', fixture.factory)  # the reader takes it from there
     monkeypatch.setattr(agents, 'retrieve_few_shots', lambda *_a, **_k: [])
     monkeypatch.setattr(agents, '_MACHINIST_SEMAPHORE', asyncio.Semaphore(3))
     monkeypatch.setattr(main.artifacts, '_RUNS_DIR', tmp_path / 'runs')
@@ -375,7 +376,7 @@ def test_pictures_travel_the_chatgpt_path_as_base64(monkeypatch):
     monkeypatch.setattr(httpx, 'AsyncClient', lambda **k: real(transport=httpx.MockTransport(respond)))
     monkeypatch.setenv('MIRUM_CHATGPT_URL', 'http://chatgpt.test')
     monkeypatch.setenv('MIRUM_ACCESS_TOKEN', 'gate')
-    model = generation_model(ChatGPTSelection('m', 's'), None, model_name='', system_instruction='system')
+    model = generation_model(ChatGPTSelection('m', 's'), system_instruction='system')
     asyncio.run(model.generate_content_async(with_pictures('look', [dict(mime='image/png', data=b'\x89PNG')])))
     asyncio.run(model.generate_content_async(with_pictures('no picture', [])))
     assert seen[0]['prompt'] == 'look'
