@@ -75,14 +75,14 @@ async def test_broken_files_are_refusals_not_crashes(fmt, data):
     assert '/' not in str(refusal.value) and 'Traceback' not in str(refusal.value)
 
 
-def dxf(units=4, override=''):
+def dxf(units=4, override='', factor=1):
     document = ezdxf.new('R2010', setup=True)
     document.header['$INSUNITS'] = units
     space = document.modelspace()
     space.add_lwpolyline([(0, 0), (100, 0), (100, 60), (0, 60)], close=True)
     space.add_circle((20, 20), 3.25)
-    space.add_linear_dim(base=(0, -15), p1=(0, 0), p2=(100, 0), text=override or '<>').render()
-    space.add_diameter_dim(center=(20, 20), radius=3.25, angle=45).render()
+    space.add_linear_dim(base=(0, -15), p1=(0, 0), p2=(100, 0), text=override or '<>', override={'dimlfac': factor}).render()
+    space.add_diameter_dim(center=(20, 20), radius=3.25, angle=45, override={'dimlfac': factor}).render()
     space.add_text('THK 12', dxfattribs={'height': 4}).set_placement((0, 80))
     out = io.StringIO()
     document.write(out)
@@ -105,6 +105,10 @@ async def test_a_dxf_dimension_counts_as_printed_not_as_drawn():
     report, _ = await run_worker(dxf(units=0, override='120'), 'dxf', None)
     assert 120.0 in report['printed_numbers'] and 100.0 not in report['printed_numbers']
     assert report['units'] is None
+    # a sheet drawn in metres and dimensioned in centimetres prints 10000 beside a line of length 100
+    report, _ = await run_worker(dxf(factor=100), 'dxf', None)
+    assert {10000.0, 650.0} <= set(report['printed_numbers']) and 100.0 not in report['printed_numbers']
+    assert report['units'] is None, 'the header gives the unit of the line, not of the scaled number'
 
 
 @pytest.mark.asyncio
