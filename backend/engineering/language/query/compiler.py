@@ -138,13 +138,13 @@ class ModelCompiler:
         self.merkle_nodes = 0
         e = self.engine
 
-        @e.query('compile')
+        @e.query('unit_compile')
         def compile_(ctx, name):
             return one_shot(ctx.input('src:' + name))
 
         @e.query('leaves')
         def leaves(ctx, name):
-            result = ctx.read('compile', name)
+            result = ctx.read('unit_compile', name)
             if not result['ok'] or '"construction"' not in result['ir']:
                 return {'steps': []}
             before = {sid: (text, h) for sid, text, h in (ctx.previous or {}).get('steps', [])}
@@ -200,7 +200,7 @@ class ModelCompiler:
         return self.engine.get('model_root', '')['root']
 
     def compile(self, name: str) -> dict:
-        return self.engine.get('compile', name)
+        return self.engine.get('unit_compile', name)
 
     def leaves(self, name: str) -> list:
         return [h for _, _, h in self.engine.get('leaves', name)['steps']]
