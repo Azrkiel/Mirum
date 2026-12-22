@@ -1,0 +1,698 @@
+{
+ "environment": {
+  "ci_job": "mel-u2-measured run 50963133947 commit 5f97ad2b2f225d53872652753060c3e85149cbda",
+  "cpu_count": 4,
+  "image": "sha256:d5370469015d3175daec427e31a978ee50f6b5e0d525ab17de84bd744cfe4986",
+  "platform": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.36",
+  "python": "3.10.22"
+ },
+ "measured": {
+  "rows": [
+   {
+    "id": "part.pos.0",
+    "ok": true,
+    "units": [
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [],
+      "level": "L2",
+      "rechecker_level": "L2",
+      "relied_on": [],
+      "unit": "bolt_0"
+     }
+    ]
+   },
+   {
+    "id": "part.pos.1",
+    "ok": true,
+    "units": [
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [],
+      "level": "L2",
+      "rechecker_level": "L2",
+      "relied_on": [],
+      "unit": "bolt_1"
+     }
+    ]
+   },
+   {
+    "id": "part.pos.2",
+    "ok": true,
+    "units": [
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [],
+      "level": "L2",
+      "rechecker_level": "L2",
+      "relied_on": [],
+      "unit": "bolt_2"
+     }
+    ]
+   },
+   {
+    "id": "part.pos.3",
+    "ok": true,
+    "units": [
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [],
+      "level": "L2",
+      "rechecker_level": "L2",
+      "relied_on": [],
+      "unit": "bolt_3"
+     }
+    ]
+   },
+   {
+    "id": "part.pos.4",
+    "ok": true,
+    "units": [
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [],
+      "level": "L2",
+      "rechecker_level": "L2",
+      "relied_on": [],
+      "unit": "bolt_4"
+     }
+    ]
+   },
+   {
+    "id": "part.pos.5",
+    "ok": true,
+    "units": [
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [],
+      "level": "L2",
+      "rechecker_level": "L2",
+      "relied_on": [],
+      "unit": "bolt_5"
+     }
+    ]
+   },
+   {
+    "id": "part.pos.6",
+    "ok": true,
+    "units": [
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [],
+      "level": "L2",
+      "rechecker_level": "L2",
+      "relied_on": [],
+      "unit": "bolt_6"
+     }
+    ]
+   },
+   {
+    "id": "part.pos.7",
+    "ok": true,
+    "units": [
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [],
+      "level": "L2",
+      "rechecker_level": "L2",
+      "relied_on": [],
+      "unit": "bolt_7"
+     }
+    ]
+   },
+   {
+    "id": "part.pos.8",
+    "ok": true,
+    "units": [
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [],
+      "level": "L2",
+      "rechecker_level": "L2",
+      "relied_on": [],
+      "unit": "bolt_8"
+     }
+    ]
+   },
+   {
+    "id": "part.pos.9",
+    "ok": true,
+    "units": [
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [],
+      "level": "L2",
+      "rechecker_level": "L2",
+      "relied_on": [],
+      "unit": "bolt_9"
+     }
+    ]
+   },
+   {
+    "id": "import.pos.union",
+    "ok": true,
+    "units": [
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [],
+      "level": "L2",
+      "rechecker_level": "L2",
+      "relied_on": [],
+      "unit": "bolt"
+     },
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [
+       true
+      ],
+      "level": "L1",
+      "rechecker_level": "L1",
+      "relied_on": [
+       true
+      ],
+      "unit": "bracket"
+     }
+    ]
+   },
+   {
+    "id": "import.pos.fillet_export",
+    "ok": true,
+    "units": [
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [],
+      "level": "L2",
+      "rechecker_level": "L2",
+      "relied_on": [],
+      "unit": "bolt"
+     },
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [
+       true
+      ],
+      "level": "L1",
+      "rechecker_level": "L1",
+      "relied_on": [
+       true
+      ],
+      "unit": "bracket"
+     }
+    ]
+   },
+   {
+    "id": "import.pos.name_export",
+    "ok": true,
+    "units": [
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [],
+      "level": "L2",
+      "rechecker_level": "L2",
+      "relied_on": [],
+      "unit": "bolt"
+     },
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [
+       true
+      ],
+      "level": "L1",
+      "rechecker_level": "L1",
+      "relied_on": [
+       true
+      ],
+      "unit": "bracket"
+     }
+    ]
+   },
+   {
+    "id": "import.pos.copy",
+    "ok": true,
+    "units": [
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [],
+      "level": "L2",
+      "rechecker_level": "L2",
+      "relied_on": [],
+      "unit": "bolt"
+     },
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [
+       true
+      ],
+      "level": "L1",
+      "rechecker_level": "L1",
+      "relied_on": [
+       true
+      ],
+      "unit": "bracket"
+     }
+    ]
+   },
+   {
+    "id": "import.pos.point_let",
+    "ok": true,
+    "units": [
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [],
+      "level": "L2",
+      "rechecker_level": "L2",
+      "relied_on": [],
+      "unit": "bolt"
+     },
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [
+       true
+      ],
+      "level": "L1",
+      "rechecker_level": "L1",
+      "relied_on": [
+       true
+      ],
+      "unit": "bracket"
+     }
+    ]
+   },
+   {
+    "id": "import.pos.two_imports",
+    "ok": true,
+    "units": [
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [],
+      "level": "L2",
+      "rechecker_level": "L2",
+      "relied_on": [],
+      "unit": "nut"
+     },
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [],
+      "level": "L2",
+      "rechecker_level": "L2",
+      "relied_on": [],
+      "unit": "bolt"
+     },
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [
+       true,
+       true
+      ],
+      "level": "L1",
+      "rechecker_level": "L1",
+      "relied_on": [
+       true,
+       true
+      ],
+      "unit": "bracket"
+     }
+    ]
+   },
+   {
+    "id": "import.pos.chain",
+    "ok": true,
+    "units": [
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [],
+      "level": "L2",
+      "rechecker_level": "L2",
+      "relied_on": [],
+      "unit": "bolt"
+     },
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [
+       true
+      ],
+      "level": "L1",
+      "rechecker_level": "L1",
+      "relied_on": [
+       true
+      ],
+      "unit": "mid"
+     },
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [
+       true
+      ],
+      "level": "L1",
+      "rechecker_level": "L1",
+      "relied_on": [
+       true
+      ],
+      "unit": "bracket"
+     }
+    ]
+   },
+   {
+    "id": "import.pos.shared",
+    "ok": true,
+    "units": [
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [],
+      "level": "L2",
+      "rechecker_level": "L2",
+      "relied_on": [],
+      "unit": "bolt"
+     },
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [
+       true
+      ],
+      "level": "L1",
+      "rechecker_level": "L1",
+      "relied_on": [
+       true
+      ],
+      "unit": "mid"
+     },
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [
+       true,
+       true
+      ],
+      "level": "L1",
+      "rechecker_level": "L1",
+      "relied_on": [
+       true,
+       true
+      ],
+      "unit": "bracket"
+     }
+    ]
+   },
+   {
+    "id": "import.pos.part_importer",
+    "ok": true,
+    "units": [
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [],
+      "level": "L2",
+      "rechecker_level": "L2",
+      "relied_on": [],
+      "unit": "bolt"
+     },
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [
+       true
+      ],
+      "level": "L1",
+      "rechecker_level": "L1",
+      "relied_on": [
+       true
+      ],
+      "unit": "mid"
+     }
+    ]
+   },
+   {
+    "id": "import.pos.reexport",
+    "ok": true,
+    "units": [
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [],
+      "level": "L2",
+      "rechecker_level": "L2",
+      "relied_on": [],
+      "unit": "bolt"
+     },
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [
+       true
+      ],
+      "level": "L1",
+      "rechecker_level": "L1",
+      "relied_on": [
+       true
+      ],
+      "unit": "mid"
+     },
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [
+       true
+      ],
+      "level": "L1",
+      "rechecker_level": "L1",
+      "relied_on": [
+       true
+      ],
+      "unit": "bracket"
+     }
+    ]
+   },
+   {
+    "id": "ensures.pos.0",
+    "ok": true,
+    "units": [
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [],
+      "level": "L2",
+      "rechecker_level": "L2",
+      "relied_on": [],
+      "unit": "bolt"
+     }
+    ]
+   },
+   {
+    "id": "ensures.pos.1",
+    "ok": true,
+    "units": [
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [],
+      "level": "L2",
+      "rechecker_level": "L2",
+      "relied_on": [],
+      "unit": "bolt"
+     }
+    ]
+   },
+   {
+    "id": "ensures.pos.2",
+    "ok": true,
+    "units": [
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [],
+      "level": "L2",
+      "rechecker_level": "L2",
+      "relied_on": [],
+      "unit": "bolt"
+     }
+    ]
+   },
+   {
+    "id": "ensures.pos.3",
+    "ok": true,
+    "units": [
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [],
+      "level": "L2",
+      "rechecker_level": "L2",
+      "relied_on": [],
+      "unit": "bolt"
+     }
+    ]
+   },
+   {
+    "id": "ensures.pos.4",
+    "ok": true,
+    "units": [
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [],
+      "level": "L2",
+      "rechecker_level": "L2",
+      "relied_on": [],
+      "unit": "bolt"
+     }
+    ]
+   },
+   {
+    "id": "ensures.pos.5",
+    "ok": true,
+    "units": [
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [],
+      "level": "L2",
+      "rechecker_level": "L2",
+      "relied_on": [],
+      "unit": "bolt"
+     }
+    ]
+   },
+   {
+    "id": "ensures.pos.6",
+    "ok": true,
+    "units": [
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [],
+      "level": "L2",
+      "rechecker_level": "L2",
+      "relied_on": [],
+      "unit": "bolt"
+     }
+    ]
+   },
+   {
+    "id": "ensures.pos.7",
+    "ok": true,
+    "units": [
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [],
+      "level": "L2",
+      "rechecker_level": "L2",
+      "relied_on": [],
+      "unit": "bolt"
+     }
+    ]
+   },
+   {
+    "id": "ensures.pos.8",
+    "ok": true,
+    "units": [
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [],
+      "level": "L2",
+      "rechecker_level": "L2",
+      "relied_on": [],
+      "unit": "bolt"
+     }
+    ]
+   },
+   {
+    "id": "ensures.pos.9",
+    "ok": true,
+    "units": [
+     {
+      "agree": true,
+      "built": true,
+      "capped": true,
+      "imports_verified": [],
+      "level": "L2",
+      "rechecker_level": "L2",
+      "relied_on": [],
+      "unit": "bolt"
+     }
+    ]
+   }
+  ],
+  "summary": {
+   "agree": 44,
+   "cases": 30,
+   "imports_cited": 15,
+   "imports_verified": 15,
+   "ok": 30,
+   "passed": true,
+   "units": 44
+  }
+ }
+}
