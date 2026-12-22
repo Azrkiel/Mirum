@@ -18,7 +18,7 @@ CI = ROOT / '.github' / 'workflows' / 'ci.yml'
 # and S2 evidence jobs (gate image, mel-speed branches only, not merge gates).
 NOT_QUICK = {'changes', 'quick-checks', 'native-image', 'native-shard', 'native-integration-sum', 'mel-speed-s1',
              'mel-speed-s2', 'mel-r5', 'mel-speed-s3', 'mel-r3-measured',
-             'mel-u1'}
+             'mel-u1', 'mel-u2-measured'}
 
 
 def _jobs(text):

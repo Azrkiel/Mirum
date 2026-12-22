@@ -39,3 +39,10 @@ evidence, 0.1 and 0.2 output stays byte-identical and no cache certifies a resul
 cross-platform digest) and `PYTHONPATH=.:backend python scripts/mel_r2.py all --out R2.json`, `scripts/mel_m3.py all` and
 `scripts/mel_r3.py all`. CI: `mel-r1`, `mel-r2`, `mel-m3` and `mel-r3` (Linux, quick checks), the R1 step in
 `mel-frontend-windows`, `mel-r5` for `mel-guarantees/` and `mel-0.4/` PRs, and `mel-r3-measured` for `mel-0.4/`.
+
+## State on 2026-12-22
+
+U1 (query compiler) merged as PR #211 (`256b79c`). The U2 spec (LANGUAGE-0.4.md section 13) was approved by Kevin and
+merged as PR #212; U2 is PR #213 (`mel-0.4/u2-imports`), gate `scripts/mel_u2.py all` and `measured`, CI jobs
+`mel-u2` and `mel-u2-measured`. Next after U2: rechecker support for parts and imports (until then no importer
+relies on an import's `ensures`), then U3 placements (MEL 0.5).

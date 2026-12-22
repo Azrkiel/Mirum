@@ -286,3 +286,24 @@ and span and no partial record; an edit inside a part that keeps its interface r
 edit that changes it reruns exactly its importers; a one-step edit on the 10,000-part tree within 200 ms in the
 front end (**proposed**); a certificate per part, cited by hash; the same result offline with only the store and
 lock file; MEL 0.1 to 0.3 byte-identical.
+
+### 13.9 As built (U2)
+
+Details the approved text left open, fixed by the implementation (plan
+[2026-12-22-mel-u2-imports.md](../../2026-12-22-mel-u2-imports.md)):
+
+- `sha256:` followed at once by letters or digits is one token; the compiler requires exactly 64 lower-case hex
+  digits (MEL-C029 otherwise). Imports after another item, or inside a component, are MEL-P004.
+- An export of a selector records the selector's type and multiplicity with the step kind; a point export is three
+  exact decimal lengths in mm and reads as a list of three lengths in a `let`. Reading `b.step.selector` is
+  MEL-C031.
+- Registry `mirum_operation_registry_v0_9` is v0_8 plus `part.import`; a unit uses it exactly when it imports a
+  part, so every unit without imports keeps v0_8 and its bytes.
+- Depth is a unit's height (its longest chain of imports), checked at the import that would make it 65. The unit
+  cap of 10,000,000 is reported as MEL-R010, a code added to 13.7's table. Importing a design is MEL-C032.
+- Each unit keeps its own 2 s deadline; the time to compile its imports is not charged to it.
+- Because sources name parts by content hash, an edit to a part changes the import line of every unit above it.
+  13.6's guarantee is about the front end (parsing the body, lowering, checks): the units above rerun only the
+  hash path (zeroing and restoring import hashes, content hashes, linking and the model hash).
+- The independent rechecker does not cover parts and imports yet: it reports them as not covered. So no import's
+  certificate counts as verified, and no importer relies on an import's `ensures` until it does.

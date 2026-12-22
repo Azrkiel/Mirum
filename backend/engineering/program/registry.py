@@ -412,6 +412,16 @@ _CONSTRUCT_DESCRIPTORS = (
 CONSTRUCT_REGISTRY = OperationRegistry((*NATIVE_BAY_REGISTRY.descriptors(), *_CONSTRUCT_DESCRIPTORS),
                                        version=CONSTRUCT_REGISTRY_VERSION)
 
+# MEL 0.4 (U2, LANGUAGE-0.4.md section 13): v0_8 plus part.import, used only by a unit that imports a part.
+IMPORT_REGISTRY_VERSION = 'mirum_operation_registry_v0_9'
+IMPORT_REGISTRY = OperationRegistry((*CONSTRUCT_REGISTRY.descriptors(), OperationDescriptor(
+    id='part.import', version=CONSTRUCT_OPERATION_VERSION,
+    summary='An imported part: its own source, compiled and built once per content hash.',
+    args=(_text('part'), _text('content_sha256'), _text('interface_sha256')),
+    preconditions=('the store holds the content hash; the part compiles and its interface hash matches',),
+    outputs=(OutputSpec(name='solid', type='solid'),), representations=('brep',), backend_requirements=('occt',),
+    capability_versions=(), executable=True)), version=IMPORT_REGISTRY_VERSION)
+
 def registry_for_capability(capability_id: str, backend: str = 'occt') -> OperationRegistry:
     if backend == NATIVE_BACKEND and capability_id == 'editable_plate':
         return NATIVE_REGISTRY
