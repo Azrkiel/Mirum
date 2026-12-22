@@ -55,6 +55,13 @@ class PatchError(ValueError):
         return {'code': self.code, 'message': self.message, 'hint': EDIT_HINTS[self.code], 'op': self.op}
 
 
+def _attr(node, name: str, default=None):
+    """A syntax node's attribute by a fixed name, read from the node's own fields (the language package never
+    calls getattr)."""
+    data = node.__dict__ if hasattr(node, '__dict__') else {}
+    return data.get(name, default)
+
+
 def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -118,7 +125,7 @@ def _refs(node, out: list) -> list:
             if f.name in ('span', 'notes', 'close_notes', 'name_span', 'kind_span', 'op_span', 'target_span',
                           'child_span', 'check_span', 'component_span', 'item_notes', 'closing'):
                 continue
-            _refs(getattr(node, f.name), out)
+            _refs(node.__dict__[f.name], out)
     return out
 
 
@@ -142,7 +149,7 @@ class _Source:
         self.protected_items = []
         if self.v01:  # a capability design: the fields only a person changes (requirements: see apply_patch_strict)
             for it in self.items:
-                if getattr(it, 'name', None) in PROTECTED_FIELDS:
+                if _attr(it, 'name', None) in PROTECTED_FIELDS:
                     self.protected_items.append(it)
                     self.protected.add(it.name)
             return
@@ -201,7 +208,7 @@ def _target_span(src: _Source, path: str, i: int) -> Span:
         else:
             raise PatchError('MEL-E003', f'{head!r} has fields; name one ({head}.<field>)', i)
     else:
-        fields = getattr(item, 'fields', None) or getattr(item, 'args', None)
+        fields = _attr(item, 'fields', None) or _attr(item, 'args', None)
         f = next((x for x in (fields or ()) if x.name == field), None)
         if f is None:
             raise PatchError('MEL-E003', f'{head!r} has no field {field!r}', i)
@@ -281,8 +288,8 @@ def _shape(src: _Source) -> list:
     """Each item's kind, name and field names, in order: what a set may not change."""
     out = []
     for it in src.items:
-        fields = getattr(it, 'fields', None) or getattr(it, 'args', None) or ()
-        out.append((type(it).__name__, getattr(it, 'name', None), tuple(f.name for f in fields)))
+        fields = _attr(it, 'fields', None) or _attr(it, 'args', None) or ()
+        out.append((type(it).__name__, _attr(it, 'name', None), tuple(f.name for f in fields)))
     return out
 
 
@@ -389,7 +396,7 @@ def reach(source: bytes, op: dict) -> dict:
 
 def _header(src: _Source) -> list:
     """A part's header clauses (exports and measured ensures), which may refer to its steps."""
-    return list(getattr(src.tree, 'header', None) or ())
+    return list(_attr(src.tree, 'header', None) or ())
 
 
 def _readers(src: _Source, name: str) -> set[str]:
@@ -397,7 +404,7 @@ def _readers(src: _Source, name: str) -> set[str]:
     names, frontier, out = {name}, [name], set()
     for k, h in enumerate(_header(src)):
         if any(r.parts[0] == name for r in _refs(h, [])):
-            out.add(f'header.{getattr(h, "name", None) or getattr(h, "kind", None) or k}')
+            out.add(f'header.{_attr(h, "name", None) or _attr(h, "kind", None) or k}')
     while frontier:
         n = frontier.pop()
         for it in src.items:
@@ -406,9 +413,9 @@ def _readers(src: _Source, name: str) -> set[str]:
                     names.add(it.name)
                     frontier.append(it.name)
                 continue
-            for f in (getattr(it, 'fields', None) or getattr(it, 'args', None) or ()):
+            for f in (_attr(it, 'fields', None) or _attr(it, 'args', None) or ()):
                 if any(r.parts[0] in names for r in _refs(f.value, [])):
-                    out.add(f'{getattr(it, "name", "require")}.{f.name}')
+                    out.add(f'{_attr(it, "name", "require")}.{f.name}')
     return out
 
 
@@ -474,12 +481,12 @@ def _derive(h: bytes, n: bytes) -> dict | None:
             if a.text(x.value.span) != b.text(y.value.span):
                 ops.append({'op': 'set', 'path': x.name, 'value': b.text(y.value.span)})
     else:
-        unnamed = lambda s: [s.text(x.span) for x in s.items if getattr(x, 'name', None) not in s.named  # noqa: E731
+        unnamed = lambda s: [s.text(x.span) for x in s.items if _attr(x, 'name', None) not in s.named  # noqa: E731
                              or x is not s.named.get(x.name)]
         if unnamed(a) != unnamed(b):
             return None
-        a_names = [x.name for x in a.items if x is a.named.get(getattr(x, 'name', None))]
-        b_names = [x.name for x in b.items if x is b.named.get(getattr(x, 'name', None))]
+        a_names = [x.name for x in a.items if x is a.named.get(_attr(x, 'name', None))]
+        b_names = [x.name for x in b.items if x is b.named.get(_attr(x, 'name', None))]
         kept = [x for x in a_names if x in b.named]
         if kept != [x for x in b_names if x in a.named]:
             return None  # reordered items are not a patch
@@ -510,9 +517,9 @@ def _item_ops(a: _Source, b: _Source, name: str) -> list:
         return [{'op': 'remove', 'name': name}, {'op': 'insert', 'after': '^', 'text': b.text(y.span)}]
     if hasattr(x, 'value') and not hasattr(x, 'fields'):
         return [{'op': 'set', 'path': name, 'value': b.text(y.value.span)}]
-    fx = getattr(x, 'fields', None) or getattr(x, 'args', None) or ()
-    fy = getattr(y, 'fields', None) or getattr(y, 'args', None) or ()
-    if [f.name for f in fx] != [f.name for f in fy] or getattr(x, 'kind', None) != getattr(y, 'kind', None):
+    fx = _attr(x, 'fields', None) or _attr(x, 'args', None) or ()
+    fy = _attr(y, 'fields', None) or _attr(y, 'args', None) or ()
+    if [f.name for f in fx] != [f.name for f in fy] or _attr(x, 'kind', None) != _attr(y, 'kind', None):
         return []  # a different field set: not a set; derive_patch's final check refuses the result
     return [{'op': 'set', 'path': f'{name}.{f.name}', 'value': b.text(g.value.span)}
             for f, g in zip(fx, fy) if a.text(f.value.span) != b.text(g.value.span)]
