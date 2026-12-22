@@ -462,6 +462,13 @@ def attach_program_routes(app, limiter):
                                             client=client)
         return await serve(request, call)
 
+    async def program_view_edit(request: Request, pid: str):
+        async def call(face, client):
+            data = await _json_body(request)
+            return await face.view_edit(api.parse_model(api.ViewEditRequest, _program_json(data, pid)),
+                                        client=client)
+        return await serve(request, call)
+
     async def program_patch_derive(request: Request, pid: str):
         async def call(face, client):
             source = await _mel_body(request)
@@ -592,6 +599,7 @@ def attach_program_routes(app, limiter):
         ('POST', '/programs/{pid}/patch'): program_patch,
         ('POST', '/programs/{pid}/patch/preview'): program_patch_preview,
         ('POST', '/programs/{pid}/patch/derive'): program_patch_derive,
+        ('POST', '/programs/{pid}/view-edit'): program_view_edit,
         ('GET', '/revisions/{rid}'): revision_status, ('GET', '/revisions/{rid}/evidence'): revision_evidence,
         ('POST', '/revisions/{rid}/review'): revision_review, ('POST', '/revisions/{rid}/run'): revision_run,
         ('POST', '/revisions/{rid}/cancel'): revision_cancel,
@@ -610,6 +618,7 @@ def attach_program_routes(app, limiter):
         ('GET', '/programs/{pid}/history'): '120/minute', ('GET', '/programs/{pid}/journal'): '120/minute',
         ('POST', '/programs/{pid}/revisions'): '10/minute', ('POST', '/programs/{pid}/patch'): '10/minute',
         ('POST', '/programs/{pid}/patch/preview'): '30/minute', ('POST', '/programs/{pid}/patch/derive'): '30/minute',
+        ('POST', '/programs/{pid}/view-edit'): '30/minute',
         ('GET', '/revisions/{rid}'): '120/minute', ('GET', '/revisions/{rid}/evidence'): '120/minute',
         ('POST', '/revisions/{rid}/review'): '30/minute', ('POST', '/revisions/{rid}/run'): '10/minute',
         ('POST', '/revisions/{rid}/cancel'): '30/minute',

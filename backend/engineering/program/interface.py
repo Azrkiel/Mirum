@@ -319,6 +319,15 @@ class PatchPreviewRequest(_Request):
     source_id: SourceId | None = Field(default=None, description='Label for the source in diagnostics.')
 
 
+class ViewEditRequest(_Request):
+    """MEL roadmap M5: a dimension dragged in the model view. ``value`` is MEL value text (a literal)."""
+    program_id: Id32
+    target: Annotated[str, StringConstraints(min_length=1, max_length=200,
+                                             pattern=r'^[a-z][a-z0-9_]{0,63}(\.[a-z][a-z0-9_]{0,63}){0,2}(\[\d{1,3}\])?$')]
+    value: Annotated[str, StringConstraints(min_length=1, max_length=16384)]
+    source_id: SourceId | None = Field(default=None, description='Label for the source in diagnostics.')
+
+
 class PatchDeriveRequest(_Request):
     program_id: Id32
     source_id: SourceId | None = Field(default=None, description='Label for the source in diagnostics.')
@@ -634,7 +643,22 @@ class PatchDerived(_Response):
     derived_patch: dict[str, Any] | None = None
 
 
-RESPONSE_MODELS = RESPONSE_MODELS + (PatchReach, RepairFacts, PatchPreview, PatchDerived)
+class ViewEditResult(_Response):
+    """The mel_patch_v0_1 a view edit amounts to (send it through patch or propose_patch), or why it may not be
+    written, with the targets that may be edited instead. Nothing is staged."""
+    program_id: Id32
+    head_revision_id: Id32
+    base_source_sha256: Sha256
+    ok: bool
+    patch: dict[str, Any] | None = None
+    source_sha256: Sha256 | None = None
+    patched_source: Annotated[str, StringConstraints(max_length=262144)] | None = None
+    reach: PatchReach | None = None
+    error: InterfaceError | None = None
+    offers: Annotated[tuple[_PathText, ...], Field(max_length=256)] = ()
+
+
+RESPONSE_MODELS = RESPONSE_MODELS + (PatchReach, RepairFacts, PatchPreview, PatchDerived, ViewEditResult)
 
 
 class InterfaceFailure(Exception):
@@ -809,6 +833,12 @@ ERROR_TABLE: dict[str, ErrorEntry] = {
     'MEL-E004': _e('refused', 'revision', 'The patch changes protected text',
                    'Requirements, the header, backend, exports, lock fields and import lines are not edited by '
                    'patches.', action='fix_request'),
+    'MEL-E006': _e('invalid_request', 'request',
+                   'The value is an expression or a reference; a view edit writes only literals',
+                   'Edit one of the offered lets, or edit the source by hand.', action='fix_request'),
+    'MEL-E007': _e('invalid_request', 'request', 'The target is inside a component body; edit the call instead',
+                   'Edit one of the offered call arguments; a component body is shared by every instance.',
+                   action='fix_request'),
     'MEL-E005': _e('integrity', 'service', 'The patched source does not format to itself',
                    'Report this defect; the patch layer produced a source that does not format to itself.',
                    action='contact_operator'),
@@ -1057,6 +1087,8 @@ OPERATIONS: tuple[OperationSpec, ...] = (
     _op('patch_preview', PatchPreviewRequest, 'POST', '/programs/{pid}/patch/preview', False, _ALL,
         response=PatchPreview, body='json',
         description='Apply a structured patch to the program head and check the result without staging it.'),
+    _op('view_edit', ViewEditRequest, 'POST', '/programs/{pid}/view-edit', False, _ALL, response=ViewEditResult,
+        body='json', description='Turn a dimension dragged in the model view into a structured patch, without staging.'),
     _op('patch_derive', PatchDeriveRequest, 'POST', '/programs/{pid}/patch/derive', False, _ALL,
         response=PatchDerived, body='mel',
         description='Show the structured patch that turns the program head into MEL source.'),
