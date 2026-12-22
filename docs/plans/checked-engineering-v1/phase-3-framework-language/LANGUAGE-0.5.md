@@ -36,8 +36,10 @@ Edge sets (`start_edges`, `end_edges`, `side_edges`) carry the kind of each memb
 makes no face, so naming it in any field is an error.
 
 A planar face also gets its **plane** when it is exact: a point on it and an outward normal, both exact rationals.
-Extrude caps and the sides of extruded lines always have one; a revolve cap has one only when its angle is a whole
-number of quarter turns. A face without an exact plane is still planar, but section 5's seats cannot use it.
+Extrude and loft caps have one, and so do the sides of an extruded profile made only of lines (its orientation then
+comes from the exact signed area). Revolve and sweep caps, and the line sides of a profile with arcs, are planar
+without a recorded plane in 0.5. A face without an exact plane is still planar, but section 4's seats cannot use
+it.
 
 ### 2.2 Fields that ask for kinds
 
@@ -45,7 +47,7 @@ number of quarter turns. A face without an exact plane is still planar, but sect
 |---|---|---|
 | `shell.remove` | planar faces only (first version) | sent to the kernel |
 | `fillet.edges`, `chamfer.edges` | every edge joins two faces that are not tangent along it: `side_edge_k` is refused when segments k−1 and k meet tangentially there (an exact check on the solved sketch); cap edges always qualify | sent to the kernel |
-| any face or edge field | a selector of kind none is refused | sent to the kernel |
+| any face or edge field, and part exports | a selector of kind none is refused | sent to the kernel (a revolve side on the axis can match other faces) |
 
 A wrong kind is **MEL-C033** (**proposed**) at the selector, naming the kind it has and the kind the field needs.
 Section 2 never changes the IR of a program it accepts: kinds are compile-time facts, recorded only in the
