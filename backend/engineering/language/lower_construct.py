@@ -17,6 +17,7 @@ from decimal import Decimal, localcontext
 from fractions import Fraction
 
 from .diagnostics import MelError, Position, Span, make, snippet
+from .kinds import describe, kind_json, kinds_from_json, selector_kinds
 from .sketch_solver import Equation, Segment, arc_center, cross, segments_intersect, solve
 from .syntax import (Field, ImportDecl, LetDecl, ListV2, NameDecl, ProgramV2, Quantity, Ref, RequireDecl,
                      StepDecl, String, UseDecl)
@@ -31,6 +32,8 @@ LANGUAGE_VERSION_V0_3 = '0.3'  # MEL R1: 0.2 plus arithmetic (LANGUAGE-0.3.md)
 COMPILER_VERSION_V0_3 = 'mirum_mel_compiler_v0_3'
 LANGUAGE_VERSION_V0_4 = '0.4'  # MEL M3: 0.3 plus components (LANGUAGE-0.4.md)
 COMPILER_VERSION_V0_4 = 'mirum_mel_compiler_v0_4'
+LANGUAGE_VERSION_V0_5 = '0.5'  # MEL R4: 0.4 plus typed faces and edges (LANGUAGE-0.5.md section 2)
+COMPILER_VERSION_V0_5 = 'mirum_mel_compiler_v0_5'
 MAX_CALL_DEPTH = 8  # MEL 0.4: nested component calls (MEL-R007)
 PARAM_TYPES = {'length': (1, 0, 0, 0, 0), 'angle': (0, 0, 0, 0, 1), 'mass': (0, 1, 0, 0, 0),
                'density': (-3, 1, 0, 0, 0), 'temperature': (0, 0, 0, 1, 0), 'number': (0, 0, 0, 0, 0),
@@ -117,6 +120,7 @@ class CompiledConstruction:
     linear_obligations: tuple = ()  # MEL 0.3 (R2): one per solid, in source order
     expanded_items: tuple = ()  # MEL 0.4: steps and require in expansion order, as source-map items
     contract_obligations: tuple = ()  # MEL 0.4 (R3): one per contract comparison, in expansion order
+    kind_obligations: tuple = ()  # MEL 0.5 (R4): one per selector a kind-checked field names, in source order
     interfaces: tuple = ()  # MEL 0.4 (R3): (component, interface SHA-256) for every declared component
     # MEL 0.4 (U2): 'design' or 'part'; a part's interface (name, exports, clauses) and its SHA-256, the
     # export -> {'step', 'selector'} or {'point'} map a build resolves, and each import by hash
@@ -178,6 +182,7 @@ class _Symbol:
     exports: dict | None = None  # MEL 0.4 instance: body name -> expanded name, for steps and names
     part: ImportedPart | None = None  # MEL 0.4 (U2): the imported part a part.import step stands for
     body: str | None = None  # MEL 0.3 name of a whole solid: the body it names, for linearity
+    kinds: dict | None = None  # MEL 0.5 (R4): selector -> kind record (kinds.selector_kinds)
 
 
 def selectors_for(step_kind: str, sketch: _Sketch | None, angle_full: bool = True) -> dict[str, str]:
@@ -242,13 +247,15 @@ class _Compiler:
         self.predicates: list[dict] = []
         self.let_reads: dict[str, dict] = {}
         self._reads: set[str] | None = None  # let names read while lowering a require field
-        self.v4 = program.version == LANGUAGE_VERSION_V0_4
+        self.v5 = program.version == LANGUAGE_VERSION_V0_5  # MEL 0.5 (R4): selector kinds are checked
+        self.v4 = program.version == LANGUAGE_VERSION_V0_4 or self.v5  # 0.5 keeps 0.4's rules
         self.v3 = program.version == LANGUAGE_VERSION_V0_3 or self.v4  # 0.4 keeps 0.3's rules
         self.components: dict = {}  # MEL 0.4: name -> (index, ComponentDecl)
         self.expanded: list[StepDecl] = []  # MEL 0.4: every step in expansion order
         self.expanded_items: list[dict] = []  # MEL 0.4: the same, with require, as source-map items
         self._scope = ''  # MEL 0.4: the expanded name of the instance being lowered ('' at the design)
         self.contract_obligations: list[dict] = []  # MEL 0.4 (R3)
+        self.kind_obligations: list[dict] = []  # MEL 0.5 (R4)
         self.interfaces: dict[str, str] = {}  # MEL 0.4 (R3): component -> interface hash
         self._visible = 0  # MEL 0.4: components with an index below this may be used here
         self._depth = 0  # MEL 0.4: nesting of component calls
@@ -523,7 +530,8 @@ class _Compiler:
             'schema_version': 'mirum_program_ir_v0_2',
             'language_version': program.version,
             'compiler_version': {LANGUAGE_VERSION: COMPILER_VERSION, LANGUAGE_VERSION_V0_3: COMPILER_VERSION_V0_3,
-                                 LANGUAGE_VERSION_V0_4: COMPILER_VERSION_V0_4}[program.version],
+                                 LANGUAGE_VERSION_V0_4: COMPILER_VERSION_V0_4,
+                                 LANGUAGE_VERSION_V0_5: COMPILER_VERSION_V0_5}[program.version],
             'registry_version': IMPORT_REGISTRY_VERSION if self.imported else REGISTRY_VERSION,
             'design': program.design,
             'construction': {'schema_version': 'mirum_construction_graph_v0_2', 'steps': self.steps},
@@ -545,6 +553,7 @@ class _Compiler:
                      'operator_obligations': tuple(sorted(self.op_obligations.values(), key=_op_order)),
                      'linear_obligations': linear, 'expanded_items': tuple(self.expanded_items),
                      'contract_obligations': tuple(self.contract_obligations),
+                     'kind_obligations': tuple(self.kind_obligations),
                      'interfaces': tuple(sorted(self.interfaces.items()))}
         if self.v4 and (part or self.imported):
             extra.update(unit_kind=program.unit_kind, interface=interface,
@@ -811,8 +820,15 @@ class _Compiler:
                 if kind in ('edges', 'faces'):
                     count = sym.sketch.segment_count if sym.sketch is not None else \
                         sym.part.exports[selector]['count'] if sym.part is not None else 1
-                listed.append({'name': h.name, 'kind': 'selector', 'step_kind': sym.step_kind,
-                               'selector': selector, 'type': kind, 'count': count})
+                entry = {'name': h.name, 'kind': 'selector', 'step_kind': sym.step_kind,
+                         'selector': selector, 'type': kind, 'count': count}
+                if self.v5:  # MEL 0.5 (R4): the export's kind, and its plane when exact
+                    record = self._kind_of(step, selector, span)
+                    if record.get('kind') == 'none':
+                        raise _err('MEL-C033', span, f'{step}.{selector} is a {describe(record)}; it cannot be '
+                                   'exported')
+                    entry['geometry'] = kind_json(record)
+                listed.append(entry)
                 internal.append({'name': h.name, 'step': step, 'selector': selector})
                 continue
             if not (isinstance(h.value, ListV2) and len(h.value.items) == 3):
@@ -1199,9 +1215,45 @@ class _Compiler:
             text = f'{step}.{selector}'
             if text in refs:
                 raise _err('MEL-C005', span, f'{text} is selected twice', name)
+            if self.v5:
+                self._kind_check(step, selector, span, name, len(refs))
             refs.append(text)
             inputs.append(step)
         return refs, inputs
+
+    def _kind_of(self, step: str, selector: str, span: Span) -> dict:
+        """MEL 0.5 (R4): the kind record of a selector, from the step that made it or an import's interface."""
+        sym = self.symbols[step]
+        if sym.part is not None:
+            geometry = sym.part.exports[selector].get('geometry')
+            if geometry is None:
+                raise _err('MEL-C033', span, f'{step}.{selector} has no recorded kind: {sym.part.name!r} is a 0.4 '
+                           'part; rewrite it as a 0.5 part to use its faces and edges here')
+            return kinds_from_json(geometry)
+        return sym.kinds[selector]
+
+    def _kind_check(self, step: str, selector: str, span: Span, field_name: str, k: int) -> None:
+        """MEL 0.5 (R4): shell.remove takes planar faces; fillet and chamfer edges join faces at a corner
+        (LANGUAGE-0.5.md section 2.2). Every check is an evaluated obligation of the certificate."""
+        record = self._kind_of(step, selector, span)
+        text = f'{step}.{selector}'
+        members = record['members'] if 'members' in record else [(selector, record)]
+        if field_name == 'remove':
+            need, bad = 'planar', next((m for m in members if m[1]['kind'] != 'planar'), None)
+            value = bad[1]['kind'] if bad else 'planar'
+        else:
+            need, bad = 'corner', next((m for m in members if not m[1]['corner']), None)
+            value = 'tangent' if bad else 'corner'
+        self.kind_obligations.append({'id': f'{self._current}.{field_name}.{k}', 'span': span, 'value': value,
+                                      'unit': 'kind', 'rule': 'kind:' + need, 'selector': text})
+        if bad is None:
+            return
+        where = text if bad[0] == selector else f'{text} ({step}.{bad[0]})'
+        if field_name == 'remove':
+            raise _err('MEL-C033', span, f'{where} is a {describe(bad[1])}; remove takes planar faces only in 0.5',
+                       field_name)
+        raise _err('MEL-C033', span, f'{where} is a {describe(bad[1])}, so it cannot be rounded or bevelled; '
+                   'select edges that join faces at a corner', field_name)
 
     def _selected_count(self, refs: list[str]) -> int:
         count = 0
@@ -1416,8 +1468,12 @@ class _Compiler:
         distance = self._positive(self._value(fields, 'distance'), 'length', 'distance')
         self._cost(100 + 10 * sketch.segment_count, item.span)
         args = {'profile': _ref(name), 'distance': self._q('length', distance)}
+        kinds = None
+        if self.v5:
+            dv = self._value(fields, 'distance')
+            kinds = selector_kinds('extrude', sketch, distance=convert_quantity_exact(dv.number, dv.unit)[1])
         return args, [name], _Symbol('step', item.name_span, produces='solid', sketch=sketch,
-                                     selectors=selectors_for('extrude', sketch))
+                                     selectors=selectors_for('extrude', sketch), kinds=kinds)
 
     def _step_revolve(self, item, fields):
         name, sketch = self._sketch_ref(fields, 'profile', 'sketch_closed')
@@ -1437,8 +1493,10 @@ class _Compiler:
             raise _err('MEL-C017', fields['profile'].span, 'the profile lies on both sides of the axis', 'profile')
         self._cost(100 + 10 * sketch.segment_count, item.span)
         args = {'profile': _ref(name), 'axis': {'kind': 'text', 'text': axis}, 'angle': self._q('angle', angle)}
+        kinds = selector_kinds('revolve', sketch, axis=axis, angle_full=angle == 360) if self.v5 else None
         return args, [name], _Symbol('step', item.name_span, produces='solid', sketch=sketch,
-                                     selectors=selectors_for('revolve', sketch, angle_full=angle == 360))
+                                     selectors=selectors_for('revolve', sketch, angle_full=angle == 360),
+                                     kinds=kinds)
 
     def _step_boolean(self, item, fields):
         op = self._choice(self._value(fields, 'operation'), 'boolean_op', 'operation')
@@ -1529,7 +1587,8 @@ class _Compiler:
         self._cost(1000 + 100 * (profile.segment_count + path.segment_count), item.span)
         args = {'profile': _ref(pname), 'path': _ref(tname)}
         return args, [pname, tname], _Symbol('step', item.name_span, produces='solid',
-                                             selectors=selectors_for('sweep', None))
+                                             selectors=selectors_for('sweep', None),
+                                             kinds=selector_kinds('sweep', None) if self.v5 else None)
 
     def _step_loft(self, item, fields):
         value = self._value(fields, 'profiles')
@@ -1561,7 +1620,9 @@ class _Compiler:
         self._cost(1000 + 100 * sum(s.segment_count for s in sketches), item.span)
         args = {'profiles': {'kind': 'list', 'items': [_ref(n) for n in names]},
                 'mode': {'kind': 'text', 'text': mode}}
-        return args, names, _Symbol('step', item.name_span, produces='solid', selectors=selectors_for('loft', None))
+        kinds = selector_kinds('loft', None, profiles=sketches) if self.v5 else None
+        return args, names, _Symbol('step', item.name_span, produces='solid', selectors=selectors_for('loft', None),
+                                    kinds=kinds)
 
     # ------------------------------------------------------------ require
     def _require(self, item: RequireDecl) -> None:

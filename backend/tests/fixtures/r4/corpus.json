@@ -1,0 +1,546 @@
+{
+ "count": 69,
+ "counts": {
+  "negative": 24,
+  "positive": 45
+ },
+ "frozen": "2026-12-22",
+ "plan": "docs/plans/2026-12-22-mel-0.5-assemblies.md",
+ "rows": [
+  {
+   "category": "positive",
+   "id": "r4-p001",
+   "note": "extrude rect on XY",
+   "source": "language mirum \"0.5\";\ndesign r4_p001 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 30 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 10 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude e { profile = s; distance = 12 mm; }\n  shell h { target = e; remove = [e.end_cap, e.side_1]; thickness = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p002",
+   "note": "extrude trapezoid on XY",
+   "source": "language mirum \"0.5\";\ndesign r4_p002 {\n  sketch s { plane = \"XY\"; offset = -7.5 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 20 mm, \"horizontal\"], [\"line\", \"u\", 16 mm, \"v\", 16 mm], [\"line\", \"u\", 4 mm, \"horizontal\"], [\"close\"]]; }\n  extrude e { profile = s; distance = 12 mm; }\n  fillet f { target = e; edges = [e.side_edges, e.end_edges]; radius = 1 mm; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p003",
+   "note": "extrude corner_arc on XY",
+   "source": "language mirum \"0.5\";\ndesign r4_p003 {\n  sketch s { plane = \"XY\"; offset = 5 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 20 mm, \"horizontal\"], [\"arc\", \"via\", 3 mm, 12.0 mm, \"u\", 20 mm, \"v\", 24 mm], [\"line\", \"u\", 0 mm, \"horizontal\"], [\"close\"]]; }\n  extrude e { profile = s; distance = 4 mm; }\n  chamfer f { target = e; edges = [e.side_edge_2, e.side_edge_3]; distance = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p004",
+   "note": "extrude slot on XY",
+   "source": "language mirum \"0.5\";\ndesign r4_p004 {\n  sketch s { plane = \"XY\"; offset = 5 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 40 mm, \"horizontal\"], [\"arc\", \"via\", 5 mm, 5 mm, \"u\", 40 mm, \"v\", 10 mm], [\"line\", \"u\", 0 mm, \"horizontal\"], [\"close\"]]; }\n  extrude e { profile = s; distance = 12 mm; }\n  fillet f { target = e; edges = e.end_edges; radius = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p005",
+   "note": "extrude stadium on XY",
+   "source": "language mirum \"0.5\";\ndesign r4_p005 {\n  sketch s { plane = \"XY\"; offset = 5 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 20 mm, \"horizontal\"], [\"arc\", \"via\", 5 mm, 5 mm, \"u\", 20 mm, \"v\", 10 mm], [\"line\", \"u\", 0 mm, \"horizontal\"], [\"arc\", \"via\", -5 mm, -5 mm, \"u\", 0 mm, \"v\", 0 mm], [\"close\"]]; }\n  extrude e { profile = s; distance = 4 mm; }\n  fillet f { target = e; edges = e.end_edges; radius = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p006",
+   "note": "extrude circle on XY",
+   "source": "language mirum \"0.5\";\ndesign r4_p006 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 5.0 mm]]; }\n  extrude e { profile = s; distance = 6.25 mm; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p007",
+   "note": "extrude rect on YZ",
+   "source": "language mirum \"0.5\";\ndesign r4_p007 {\n  sketch s { plane = \"YZ\"; offset = -7.5 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 20 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 10 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude e { profile = s; distance = 4 mm; }\n  shell h { target = e; remove = [e.end_cap, e.side_1]; thickness = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p008",
+   "note": "extrude trapezoid on YZ",
+   "source": "language mirum \"0.5\";\ndesign r4_p008 {\n  sketch s { plane = \"YZ\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 20 mm, \"horizontal\"], [\"line\", \"u\", 16 mm, \"v\", 24 mm], [\"line\", \"u\", 4 mm, \"horizontal\"], [\"close\"]]; }\n  extrude e { profile = s; distance = 12 mm; }\n  fillet f { target = e; edges = [e.side_edges, e.end_edges]; radius = 1 mm; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p009",
+   "note": "extrude corner_arc on YZ",
+   "source": "language mirum \"0.5\";\ndesign r4_p009 {\n  sketch s { plane = \"YZ\"; offset = -7.5 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 40 mm, \"horizontal\"], [\"arc\", \"via\", 3 mm, 8.0 mm, \"u\", 40 mm, \"v\", 16 mm], [\"line\", \"u\", 0 mm, \"horizontal\"], [\"close\"]]; }\n  extrude e { profile = s; distance = 6.25 mm; }\n  chamfer f { target = e; edges = [e.side_edge_2, e.side_edge_3]; distance = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p010",
+   "note": "extrude slot on YZ",
+   "source": "language mirum \"0.5\";\ndesign r4_p010 {\n  sketch s { plane = \"YZ\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 30 mm, \"horizontal\"], [\"arc\", \"via\", 5 mm, 5 mm, \"u\", 30 mm, \"v\", 10 mm], [\"line\", \"u\", 0 mm, \"horizontal\"], [\"close\"]]; }\n  extrude e { profile = s; distance = 4 mm; }\n  fillet f { target = e; edges = e.end_edges; radius = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p011",
+   "note": "extrude stadium on YZ",
+   "source": "language mirum \"0.5\";\ndesign r4_p011 {\n  sketch s { plane = \"YZ\"; offset = -7.5 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 40 mm, \"horizontal\"], [\"arc\", \"via\", 5 mm, 5 mm, \"u\", 40 mm, \"v\", 10 mm], [\"line\", \"u\", 0 mm, \"horizontal\"], [\"arc\", \"via\", -5 mm, -5 mm, \"u\", 0 mm, \"v\", 0 mm], [\"close\"]]; }\n  extrude e { profile = s; distance = 4 mm; }\n  fillet f { target = e; edges = e.end_edges; radius = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p012",
+   "note": "extrude circle on YZ",
+   "source": "language mirum \"0.5\";\ndesign r4_p012 {\n  sketch s { plane = \"YZ\"; offset = -7.5 mm; profile = [[\"circle\", 0 mm, 0 mm, 5.0 mm]]; }\n  extrude e { profile = s; distance = 4 mm; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p013",
+   "note": "extrude rect on XZ",
+   "source": "language mirum \"0.5\";\ndesign r4_p013 {\n  sketch s { plane = \"XZ\"; offset = -7.5 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 10 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude e { profile = s; distance = 4 mm; }\n  shell h { target = e; remove = [e.end_cap, e.side_1]; thickness = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p014",
+   "note": "extrude trapezoid on XZ",
+   "source": "language mirum \"0.5\";\ndesign r4_p014 {\n  sketch s { plane = \"XZ\"; offset = 5 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 40 mm, \"horizontal\"], [\"line\", \"u\", 36 mm, \"v\", 24 mm], [\"line\", \"u\", 4 mm, \"horizontal\"], [\"close\"]]; }\n  extrude e { profile = s; distance = 6.25 mm; }\n  fillet f { target = e; edges = [e.side_edges, e.end_edges]; radius = 1 mm; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p015",
+   "note": "extrude corner_arc on XZ",
+   "source": "language mirum \"0.5\";\ndesign r4_p015 {\n  sketch s { plane = \"XZ\"; offset = 5 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 40 mm, \"horizontal\"], [\"arc\", \"via\", 3 mm, 5.0 mm, \"u\", 40 mm, \"v\", 10 mm], [\"line\", \"u\", 0 mm, \"horizontal\"], [\"close\"]]; }\n  extrude e { profile = s; distance = 4 mm; }\n  chamfer f { target = e; edges = [e.side_edge_2, e.side_edge_3]; distance = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p016",
+   "note": "extrude slot on XZ",
+   "source": "language mirum \"0.5\";\ndesign r4_p016 {\n  sketch s { plane = \"XZ\"; offset = -7.5 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 40 mm, \"horizontal\"], [\"arc\", \"via\", 5 mm, 5 mm, \"u\", 40 mm, \"v\", 10 mm], [\"line\", \"u\", 0 mm, \"horizontal\"], [\"close\"]]; }\n  extrude e { profile = s; distance = 12 mm; }\n  fillet f { target = e; edges = e.end_edges; radius = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p017",
+   "note": "extrude stadium on XZ",
+   "source": "language mirum \"0.5\";\ndesign r4_p017 {\n  sketch s { plane = \"XZ\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 20 mm, \"horizontal\"], [\"arc\", \"via\", 5 mm, 5 mm, \"u\", 20 mm, \"v\", 10 mm], [\"line\", \"u\", 0 mm, \"horizontal\"], [\"arc\", \"via\", -5 mm, -5 mm, \"u\", 0 mm, \"v\", 0 mm], [\"close\"]]; }\n  extrude e { profile = s; distance = 4 mm; }\n  fillet f { target = e; edges = e.end_edges; radius = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p018",
+   "note": "extrude circle on XZ",
+   "source": "language mirum \"0.5\";\ndesign r4_p018 {\n  sketch s { plane = \"XZ\"; offset = -7.5 mm; profile = [[\"circle\", 0 mm, 0 mm, 5.0 mm]]; }\n  extrude e { profile = s; distance = 12 mm; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p019",
+   "note": "revolve lathe on XZ about Z, 360 deg",
+   "source": "language mirum \"0.5\";\ndesign r4_p019 {\n  sketch s { plane = \"XZ\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 15 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 6 mm], [\"line\", \"u\", 8 mm, \"dv\", 3 mm], [\"arc\", \"via\", -1 mm, 3 mm, \"du\", -5 mm, \"dv\", 5 mm], [\"arc\", \"via\", -1.6 mm, 0.8 mm, \"u\", 0 mm, \"dv\", 1 mm], [\"close\"]]; }\n  revolve r { profile = s; axis = \"Z\"; angle = 360 deg; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p020",
+   "note": "revolve lathe on XZ about Z, 90 deg",
+   "source": "language mirum \"0.5\";\ndesign r4_p020 {\n  sketch s { plane = \"XZ\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 15 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 10 mm], [\"line\", \"u\", 8 mm, \"dv\", 3 mm], [\"arc\", \"via\", -1 mm, 3 mm, \"du\", -5 mm, \"dv\", 5 mm], [\"arc\", \"via\", -1.6 mm, 0.8 mm, \"u\", 0 mm, \"dv\", 1 mm], [\"close\"]]; }\n  revolve r { profile = s; axis = \"Z\"; angle = 90 deg; }\n  shell h { target = r; remove = [r.start_cap, r.side_1]; thickness = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p021",
+   "note": "revolve lathe on XZ about Z, 135 deg",
+   "source": "language mirum \"0.5\";\ndesign r4_p021 {\n  sketch s { plane = \"XZ\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 12 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 6 mm], [\"line\", \"u\", 8 mm, \"dv\", 3 mm], [\"arc\", \"via\", -1 mm, 3 mm, \"du\", -5 mm, \"dv\", 5 mm], [\"arc\", \"via\", -1.6 mm, 0.8 mm, \"u\", 0 mm, \"dv\", 1 mm], [\"close\"]]; }\n  revolve r { profile = s; axis = \"Z\"; angle = 135 deg; }\n  shell h { target = r; remove = [r.start_cap, r.side_1]; thickness = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p022",
+   "note": "revolve lathe on XY about Y, 360 deg",
+   "source": "language mirum \"0.5\";\ndesign r4_p022 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 12 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 6 mm], [\"line\", \"u\", 8 mm, \"dv\", 3 mm], [\"arc\", \"via\", -1 mm, 3 mm, \"du\", -5 mm, \"dv\", 5 mm], [\"arc\", \"via\", -1.6 mm, 0.8 mm, \"u\", 0 mm, \"dv\", 1 mm], [\"close\"]]; }\n  revolve r { profile = s; axis = \"Y\"; angle = 360 deg; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p023",
+   "note": "revolve lathe on XY about Y, 90 deg",
+   "source": "language mirum \"0.5\";\ndesign r4_p023 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 15 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 6 mm], [\"line\", \"u\", 8 mm, \"dv\", 3 mm], [\"arc\", \"via\", -1 mm, 3 mm, \"du\", -5 mm, \"dv\", 5 mm], [\"arc\", \"via\", -1.6 mm, 0.8 mm, \"u\", 0 mm, \"dv\", 1 mm], [\"close\"]]; }\n  revolve r { profile = s; axis = \"Y\"; angle = 90 deg; }\n  shell h { target = r; remove = [r.start_cap, r.side_1]; thickness = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p024",
+   "note": "revolve lathe on XY about Y, 135 deg",
+   "source": "language mirum \"0.5\";\ndesign r4_p024 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 15 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 10 mm], [\"line\", \"u\", 8 mm, \"dv\", 3 mm], [\"arc\", \"via\", -1 mm, 3 mm, \"du\", -5 mm, \"dv\", 5 mm], [\"arc\", \"via\", -1.6 mm, 0.8 mm, \"u\", 0 mm, \"dv\", 1 mm], [\"close\"]]; }\n  revolve r { profile = s; axis = \"Y\"; angle = 135 deg; }\n  shell h { target = r; remove = [r.start_cap, r.side_1]; thickness = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p025",
+   "note": "revolve lathe on YZ about Z, 360 deg",
+   "source": "language mirum \"0.5\";\ndesign r4_p025 {\n  sketch s { plane = \"YZ\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 15 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 6 mm], [\"line\", \"u\", 8 mm, \"dv\", 3 mm], [\"arc\", \"via\", -1 mm, 3 mm, \"du\", -5 mm, \"dv\", 5 mm], [\"arc\", \"via\", -1.6 mm, 0.8 mm, \"u\", 0 mm, \"dv\", 1 mm], [\"close\"]]; }\n  revolve r { profile = s; axis = \"Z\"; angle = 360 deg; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p026",
+   "note": "revolve lathe on YZ about Z, 90 deg",
+   "source": "language mirum \"0.5\";\ndesign r4_p026 {\n  sketch s { plane = \"YZ\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 12 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 10 mm], [\"line\", \"u\", 8 mm, \"dv\", 3 mm], [\"arc\", \"via\", -1 mm, 3 mm, \"du\", -5 mm, \"dv\", 5 mm], [\"arc\", \"via\", -1.6 mm, 0.8 mm, \"u\", 0 mm, \"dv\", 1 mm], [\"close\"]]; }\n  revolve r { profile = s; axis = \"Z\"; angle = 90 deg; }\n  shell h { target = r; remove = [r.start_cap, r.side_1]; thickness = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p027",
+   "note": "revolve lathe on YZ about Z, 135 deg",
+   "source": "language mirum \"0.5\";\ndesign r4_p027 {\n  sketch s { plane = \"YZ\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 15 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 10 mm], [\"line\", \"u\", 8 mm, \"dv\", 3 mm], [\"arc\", \"via\", -1 mm, 3 mm, \"du\", -5 mm, \"dv\", 5 mm], [\"arc\", \"via\", -1.6 mm, 0.8 mm, \"u\", 0 mm, \"dv\", 1 mm], [\"close\"]]; }\n  revolve r { profile = s; axis = \"Z\"; angle = 135 deg; }\n  shell h { target = r; remove = [r.start_cap, r.side_1]; thickness = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p028",
+   "note": "revolve lathe on XY about X, 360 deg",
+   "source": "language mirum \"0.5\";\ndesign r4_p028 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"v\", 12 mm, \"vertical\"], [\"line\", \"horizontal\", \"du\", 6 mm], [\"line\", \"v\", 8 mm, \"du\", 3 mm], [\"arc\", \"via\", 3 mm, -1 mm, \"dv\", -5 mm, \"du\", 5 mm], [\"arc\", \"via\", 0.8 mm, -1.6 mm, \"v\", 0 mm, \"du\", 1 mm], [\"close\"]]; }\n  revolve r { profile = s; axis = \"X\"; angle = 360 deg; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p029",
+   "note": "revolve lathe on XY about X, 90 deg",
+   "source": "language mirum \"0.5\";\ndesign r4_p029 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"v\", 12 mm, \"vertical\"], [\"line\", \"horizontal\", \"du\", 10 mm], [\"line\", \"v\", 8 mm, \"du\", 3 mm], [\"arc\", \"via\", 3 mm, -1 mm, \"dv\", -5 mm, \"du\", 5 mm], [\"arc\", \"via\", 0.8 mm, -1.6 mm, \"v\", 0 mm, \"du\", 1 mm], [\"close\"]]; }\n  revolve r { profile = s; axis = \"X\"; angle = 90 deg; }\n  shell h { target = r; remove = [r.start_cap, r.side_1]; thickness = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p030",
+   "note": "revolve lathe on XY about X, 135 deg",
+   "source": "language mirum \"0.5\";\ndesign r4_p030 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"v\", 12 mm, \"vertical\"], [\"line\", \"horizontal\", \"du\", 6 mm], [\"line\", \"v\", 8 mm, \"du\", 3 mm], [\"arc\", \"via\", 3 mm, -1 mm, \"dv\", -5 mm, \"du\", 5 mm], [\"arc\", \"via\", 0.8 mm, -1.6 mm, \"v\", 0 mm, \"du\", 1 mm], [\"close\"]]; }\n  revolve r { profile = s; axis = \"X\"; angle = 135 deg; }\n  shell h { target = r; remove = [r.start_cap, r.side_1]; thickness = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p031",
+   "note": "revolve lathe on XZ about X, 360 deg",
+   "source": "language mirum \"0.5\";\ndesign r4_p031 {\n  sketch s { plane = \"XZ\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"v\", 15 mm, \"vertical\"], [\"line\", \"horizontal\", \"du\", 6 mm], [\"line\", \"v\", 8 mm, \"du\", 3 mm], [\"arc\", \"via\", 3 mm, -1 mm, \"dv\", -5 mm, \"du\", 5 mm], [\"arc\", \"via\", 0.8 mm, -1.6 mm, \"v\", 0 mm, \"du\", 1 mm], [\"close\"]]; }\n  revolve r { profile = s; axis = \"X\"; angle = 360 deg; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p032",
+   "note": "revolve lathe on XZ about X, 90 deg",
+   "source": "language mirum \"0.5\";\ndesign r4_p032 {\n  sketch s { plane = \"XZ\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"v\", 12 mm, \"vertical\"], [\"line\", \"horizontal\", \"du\", 10 mm], [\"line\", \"v\", 8 mm, \"du\", 3 mm], [\"arc\", \"via\", 3 mm, -1 mm, \"dv\", -5 mm, \"du\", 5 mm], [\"arc\", \"via\", 0.8 mm, -1.6 mm, \"v\", 0 mm, \"du\", 1 mm], [\"close\"]]; }\n  revolve r { profile = s; axis = \"X\"; angle = 90 deg; }\n  shell h { target = r; remove = [r.start_cap, r.side_1]; thickness = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p033",
+   "note": "revolve lathe on XZ about X, 135 deg",
+   "source": "language mirum \"0.5\";\ndesign r4_p033 {\n  sketch s { plane = \"XZ\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"v\", 12 mm, \"vertical\"], [\"line\", \"horizontal\", \"du\", 10 mm], [\"line\", \"v\", 8 mm, \"du\", 3 mm], [\"arc\", \"via\", 3 mm, -1 mm, \"dv\", -5 mm, \"du\", 5 mm], [\"arc\", \"via\", 0.8 mm, -1.6 mm, \"v\", 0 mm, \"du\", 1 mm], [\"close\"]]; }\n  revolve r { profile = s; axis = \"X\"; angle = 135 deg; }\n  shell h { target = r; remove = [r.start_cap, r.side_1]; thickness = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p034",
+   "note": "revolve lathe on YZ about Y, 360 deg",
+   "source": "language mirum \"0.5\";\ndesign r4_p034 {\n  sketch s { plane = \"YZ\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"v\", 12 mm, \"vertical\"], [\"line\", \"horizontal\", \"du\", 6 mm], [\"line\", \"v\", 8 mm, \"du\", 3 mm], [\"arc\", \"via\", 3 mm, -1 mm, \"dv\", -5 mm, \"du\", 5 mm], [\"arc\", \"via\", 0.8 mm, -1.6 mm, \"v\", 0 mm, \"du\", 1 mm], [\"close\"]]; }\n  revolve r { profile = s; axis = \"Y\"; angle = 360 deg; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p035",
+   "note": "revolve lathe on YZ about Y, 90 deg",
+   "source": "language mirum \"0.5\";\ndesign r4_p035 {\n  sketch s { plane = \"YZ\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"v\", 12 mm, \"vertical\"], [\"line\", \"horizontal\", \"du\", 6 mm], [\"line\", \"v\", 8 mm, \"du\", 3 mm], [\"arc\", \"via\", 3 mm, -1 mm, \"dv\", -5 mm, \"du\", 5 mm], [\"arc\", \"via\", 0.8 mm, -1.6 mm, \"v\", 0 mm, \"du\", 1 mm], [\"close\"]]; }\n  revolve r { profile = s; axis = \"Y\"; angle = 90 deg; }\n  shell h { target = r; remove = [r.start_cap, r.side_1]; thickness = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p036",
+   "note": "revolve lathe on YZ about Y, 135 deg",
+   "source": "language mirum \"0.5\";\ndesign r4_p036 {\n  sketch s { plane = \"YZ\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"v\", 12 mm, \"vertical\"], [\"line\", \"horizontal\", \"du\", 10 mm], [\"line\", \"v\", 8 mm, \"du\", 3 mm], [\"arc\", \"via\", 3 mm, -1 mm, \"dv\", -5 mm, \"du\", 5 mm], [\"arc\", \"via\", 0.8 mm, -1.6 mm, \"v\", 0 mm, \"du\", 1 mm], [\"close\"]]; }\n  revolve r { profile = s; axis = \"Y\"; angle = 135 deg; }\n  shell h { target = r; remove = [r.start_cap, r.side_1]; thickness = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p037",
+   "note": "revolve circle into a torus, 360 deg",
+   "source": "language mirum \"0.5\";\ndesign r4_p037 {\n  sketch s { plane = \"XZ\"; offset = 0 mm; profile = [[\"circle\", 10 mm, 0 mm, 3 mm]]; }\n  revolve r { profile = s; axis = \"Z\"; angle = 360 deg; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p038",
+   "note": "revolve circle into a torus, 180 deg",
+   "source": "language mirum \"0.5\";\ndesign r4_p038 {\n  sketch s { plane = \"XZ\"; offset = 0 mm; profile = [[\"circle\", 10 mm, 0 mm, 3 mm]]; }\n  revolve r { profile = s; axis = \"Z\"; angle = 180 deg; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p039",
+   "note": "sweep a circle along a line",
+   "source": "language mirum \"0.5\";\ndesign r4_p039 {\n  sketch p { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 3 mm]]; }\n  sketch t { plane = \"XZ\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"v\", 30 mm, \"vertical\"]]; }\n  sweep w { profile = p; path = t; }\n  shell h { target = w; remove = w.end_cap; thickness = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p040",
+   "note": "sweep a rectangle along a line and an arc",
+   "source": "language mirum \"0.5\";\ndesign r4_p040 {\n  sketch p { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -4 mm, -3 mm], [\"line\", \"du\", 8 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 6 mm], [\"line\", \"horizontal\", \"u\", -4 mm], [\"close\"]]; }\n  sketch t { plane = \"XZ\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"v\", 20 mm, \"vertical\"], [\"arc\", \"via\", 3 mm, 7 mm, \"du\", 10 mm, \"dv\", 10 mm]]; }\n  sweep w { profile = p; path = t; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p041",
+   "note": "ruled loft of rectangles",
+   "source": "language mirum \"0.5\";\ndesign r4_p041 {\n  sketch a { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 20 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 10 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  sketch b { plane = \"XY\"; offset = 15 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 20 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 10 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  sketch c { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 20 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 10 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  loft l { profiles = [a, b, c]; mode = \"ruled\"; }\n  shell h { target = l; remove = [l.start_cap, l.end_cap]; thickness = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p042",
+   "note": "smooth loft of circles",
+   "source": "language mirum \"0.5\";\ndesign r4_p042 {\n  sketch a { plane = \"YZ\"; offset = -5 mm; profile = [[\"circle\", 0 mm, 0 mm, 6 mm]]; }\n  sketch b { plane = \"YZ\"; offset = 10 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  loft l { profiles = [a, b]; mode = \"smooth\"; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p043",
+   "note": "part exporting caps, a side and an edge set",
+   "source": "language mirum \"0.5\";\npart bolt_head\n  export top = e.end_cap;\n  export base = e.start_cap;\n  export flank = e.side_1;\n  export ring = e.side_edges;\n{\n  sketch s { plane = \"XY\"; offset = 2 mm; profile = [[\"start\", -6 mm, -6 mm], [\"line\", \"du\", 12 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 12 mm], [\"line\", \"horizontal\", \"u\", -6 mm], [\"close\"]]; }\n  extrude e { profile = s; distance = 5 mm; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p044",
+   "note": "part exporting revolve faces",
+   "source": "language mirum \"0.5\";\npart shaft\n  export end = r.end_cap;\n  export skin = r.side_2;\n{\n  sketch s { plane = \"XZ\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 4 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"u\", 0 mm, \"horizontal\"], [\"close\"]]; }\n  revolve r { profile = s; axis = \"Z\"; angle = 270 deg; }\n}\n"
+  },
+  {
+   "category": "positive",
+   "id": "r4-p045",
+   "note": "part exporting a loft cap",
+   "source": "language mirum \"0.5\";\npart tube\n  export rim = l.end_cap;\n{\n  sketch a { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 5 mm]]; }\n  sketch b { plane = \"XY\"; offset = 12 mm; profile = [[\"circle\", 0 mm, 0 mm, 5 mm]]; }\n  loft l { profiles = [a, b]; mode = \"ruled\"; }\n}\n"
+  },
+  {
+   "category": "negative",
+   "expect": {
+    "code": "MEL-C033",
+    "column": 34,
+    "line": 5
+   },
+   "id": "r4-n001",
+   "note": "shell removes an extruded arc side (cylindrical)",
+   "source": "language mirum \"0.5\";\ndesign r4_n001 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 30 mm, \"horizontal\"], [\"arc\", \"via\", 3 mm, 8.0 mm, \"u\", 30 mm, \"v\", 16 mm], [\"line\", \"u\", 0 mm, \"horizontal\"], [\"close\"]]; }\n  extrude e { profile = s; distance = 6 mm; }\n  shell h { target = e; remove = e.side_2; thickness = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "negative",
+   "expect": {
+    "code": "MEL-C033",
+    "column": 34,
+    "line": 5
+   },
+   "id": "r4-n002",
+   "note": "the same on YZ",
+   "source": "language mirum \"0.5\";\ndesign r4_n002 {\n  sketch s { plane = \"YZ\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 30 mm, \"horizontal\"], [\"arc\", \"via\", 3 mm, 8.0 mm, \"u\", 30 mm, \"v\", 16 mm], [\"line\", \"u\", 0 mm, \"horizontal\"], [\"close\"]]; }\n  extrude e { profile = s; distance = 6 mm; }\n  shell h { target = e; remove = e.side_2; thickness = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "negative",
+   "expect": {
+    "code": "MEL-C033",
+    "column": 34,
+    "line": 5
+   },
+   "id": "r4-n003",
+   "note": "shell removes a slot end (cylindrical)",
+   "source": "language mirum \"0.5\";\ndesign r4_n003 {\n  sketch s { plane = \"XZ\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 30 mm, \"horizontal\"], [\"arc\", \"via\", 5 mm, 5 mm, \"u\", 30 mm, \"v\", 10 mm], [\"line\", \"u\", 0 mm, \"horizontal\"], [\"close\"]]; }\n  extrude e { profile = s; distance = 6 mm; }\n  shell h { target = e; remove = e.side_2; thickness = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "negative",
+   "expect": {
+    "code": "MEL-C033",
+    "column": 34,
+    "line": 5
+   },
+   "id": "r4-n004",
+   "note": "shell removes a cylinder wall",
+   "source": "language mirum \"0.5\";\ndesign r4_n004 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 8 mm]]; }\n  extrude e { profile = s; distance = 6 mm; }\n  shell h { target = e; remove = e.side_1; thickness = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "negative",
+   "expect": {
+    "code": "MEL-C033",
+    "column": 46,
+    "line": 5
+   },
+   "id": "r4-n005",
+   "note": "second of two faces is cylindrical",
+   "source": "language mirum \"0.5\";\ndesign r4_n005 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 20 mm, \"horizontal\"], [\"arc\", \"via\", 4 mm, 4 mm, \"u\", 20 mm, \"v\", 8 mm], [\"line\", \"u\", 0 mm, \"horizontal\"], [\"arc\", \"via\", -4 mm, -4 mm, \"u\", 0 mm, \"v\", 0 mm], [\"close\"]]; }\n  extrude e { profile = s; distance = 6 mm; }\n  shell h { target = e; remove = [e.end_cap, e.side_4]; thickness = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "negative",
+   "expect": {
+    "code": "MEL-C033",
+    "column": 34,
+    "line": 5
+   },
+   "id": "r4-n006",
+   "note": "shell removes a revolved cylinder",
+   "source": "language mirum \"0.5\";\ndesign r4_n006 {\n  sketch s { plane = \"XZ\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 12 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 8 mm], [\"line\", \"u\", 8 mm, \"dv\", 3 mm], [\"arc\", \"via\", -1 mm, 3 mm, \"du\", -5 mm, \"dv\", 5 mm], [\"arc\", \"via\", -1.6 mm, 0.8 mm, \"u\", 0 mm, \"dv\", 1 mm], [\"close\"]]; }\n  revolve r { profile = s; axis = \"Z\"; angle = 90 deg; }\n  shell h { target = r; remove = r.side_2; thickness = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "negative",
+   "expect": {
+    "code": "MEL-C033",
+    "column": 34,
+    "line": 5
+   },
+   "id": "r4-n007",
+   "note": "shell removes a revolved cone",
+   "source": "language mirum \"0.5\";\ndesign r4_n007 {\n  sketch s { plane = \"XZ\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 12 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 8 mm], [\"line\", \"u\", 8 mm, \"dv\", 3 mm], [\"arc\", \"via\", -1 mm, 3 mm, \"du\", -5 mm, \"dv\", 5 mm], [\"arc\", \"via\", -1.6 mm, 0.8 mm, \"u\", 0 mm, \"dv\", 1 mm], [\"close\"]]; }\n  revolve r { profile = s; axis = \"Z\"; angle = 90 deg; }\n  shell h { target = r; remove = r.side_3; thickness = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "negative",
+   "expect": {
+    "code": "MEL-C033",
+    "column": 34,
+    "line": 5
+   },
+   "id": "r4-n008",
+   "note": "shell removes a revolved sphere",
+   "source": "language mirum \"0.5\";\ndesign r4_n008 {\n  sketch s { plane = \"XZ\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 12 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 8 mm], [\"line\", \"u\", 8 mm, \"dv\", 3 mm], [\"arc\", \"via\", -1 mm, 3 mm, \"du\", -5 mm, \"dv\", 5 mm], [\"arc\", \"via\", -1.6 mm, 0.8 mm, \"u\", 0 mm, \"dv\", 1 mm], [\"close\"]]; }\n  revolve r { profile = s; axis = \"Z\"; angle = 90 deg; }\n  shell h { target = r; remove = r.side_5; thickness = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "negative",
+   "expect": {
+    "code": "MEL-C033",
+    "column": 34,
+    "line": 5
+   },
+   "id": "r4-n009",
+   "note": "shell removes a revolved torus",
+   "source": "language mirum \"0.5\";\ndesign r4_n009 {\n  sketch s { plane = \"XZ\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 12 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 8 mm], [\"line\", \"u\", 8 mm, \"dv\", 3 mm], [\"arc\", \"via\", -1 mm, 3 mm, \"du\", -5 mm, \"dv\", 5 mm], [\"arc\", \"via\", -1.6 mm, 0.8 mm, \"u\", 0 mm, \"dv\", 1 mm], [\"close\"]]; }\n  revolve r { profile = s; axis = \"Z\"; angle = 90 deg; }\n  shell h { target = r; remove = r.side_4; thickness = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "negative",
+   "expect": {
+    "code": "MEL-C033",
+    "column": 34,
+    "line": 5
+   },
+   "id": "r4-n010",
+   "note": "shell removes the face of a segment on the axis (none)",
+   "source": "language mirum \"0.5\";\ndesign r4_n010 {\n  sketch s { plane = \"XZ\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 12 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 8 mm], [\"line\", \"u\", 8 mm, \"dv\", 3 mm], [\"arc\", \"via\", -1 mm, 3 mm, \"du\", -5 mm, \"dv\", 5 mm], [\"arc\", \"via\", -1.6 mm, 0.8 mm, \"u\", 0 mm, \"dv\", 1 mm], [\"close\"]]; }\n  revolve r { profile = s; axis = \"Z\"; angle = 90 deg; }\n  shell h { target = r; remove = r.side_6; thickness = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "negative",
+   "expect": {
+    "code": "MEL-C033",
+    "column": 48,
+    "line": 5
+   },
+   "id": "r4-n011",
+   "note": "cap then the on-axis segment",
+   "source": "language mirum \"0.5\";\ndesign r4_n011 {\n  sketch s { plane = \"XZ\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 12 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 8 mm], [\"line\", \"u\", 8 mm, \"dv\", 3 mm], [\"arc\", \"via\", -1 mm, 3 mm, \"du\", -5 mm, \"dv\", 5 mm], [\"arc\", \"via\", -1.6 mm, 0.8 mm, \"u\", 0 mm, \"dv\", 1 mm], [\"close\"]]; }\n  revolve r { profile = s; axis = \"Z\"; angle = 180 deg; }\n  shell h { target = r; remove = [r.start_cap, r.side_6]; thickness = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "negative",
+   "expect": {
+    "code": "MEL-C033",
+    "column": 34,
+    "line": 5
+   },
+   "id": "r4-n012",
+   "note": "shell removes a torus made from a circle",
+   "source": "language mirum \"0.5\";\ndesign r4_n012 {\n  sketch s { plane = \"XZ\"; offset = 0 mm; profile = [[\"circle\", 10 mm, 0 mm, 3 mm]]; }\n  revolve r { profile = s; axis = \"Z\"; angle = 180 deg; }\n  shell h { target = r; remove = r.side_1; thickness = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "negative",
+   "expect": {
+    "code": "MEL-C033",
+    "column": 34,
+    "line": 5
+   },
+   "id": "r4-n013",
+   "note": "fillet where a line meets an arc tangentially",
+   "source": "language mirum \"0.5\";\ndesign r4_n013 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 30 mm, \"horizontal\"], [\"arc\", \"via\", 5 mm, 5 mm, \"u\", 30 mm, \"v\", 10 mm], [\"line\", \"u\", 0 mm, \"horizontal\"], [\"close\"]]; }\n  extrude e { profile = s; distance = 6 mm; }\n  fillet f { target = e; edges = e.side_edge_2; radius = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "negative",
+   "expect": {
+    "code": "MEL-C033",
+    "column": 34,
+    "line": 5
+   },
+   "id": "r4-n014",
+   "note": "fillet where an arc meets a line tangentially",
+   "source": "language mirum \"0.5\";\ndesign r4_n014 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 30 mm, \"horizontal\"], [\"arc\", \"via\", 5 mm, 5 mm, \"u\", 30 mm, \"v\", 10 mm], [\"line\", \"u\", 0 mm, \"horizontal\"], [\"close\"]]; }\n  extrude e { profile = s; distance = 6 mm; }\n  fillet f { target = e; edges = e.side_edge_3; radius = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "negative",
+   "expect": {
+    "code": "MEL-C033",
+    "column": 34,
+    "line": 5
+   },
+   "id": "r4-n015",
+   "note": "fillet of every side edge of a slot",
+   "source": "language mirum \"0.5\";\ndesign r4_n015 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 30 mm, \"horizontal\"], [\"arc\", \"via\", 5 mm, 5 mm, \"u\", 30 mm, \"v\", 10 mm], [\"line\", \"u\", 0 mm, \"horizontal\"], [\"close\"]]; }\n  extrude e { profile = s; distance = 6 mm; }\n  fillet f { target = e; edges = e.side_edges; radius = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "negative",
+   "expect": {
+    "code": "MEL-C033",
+    "column": 35,
+    "line": 5
+   },
+   "id": "r4-n016",
+   "note": "chamfer a tangent joint",
+   "source": "language mirum \"0.5\";\ndesign r4_n016 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 20 mm, \"horizontal\"], [\"arc\", \"via\", 4 mm, 4 mm, \"u\", 20 mm, \"v\", 8 mm], [\"line\", \"u\", 0 mm, \"horizontal\"], [\"arc\", \"via\", -4 mm, -4 mm, \"u\", 0 mm, \"v\", 0 mm], [\"close\"]]; }\n  extrude e { profile = s; distance = 6 mm; }\n  chamfer f { target = e; edges = e.side_edge_1; distance = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "negative",
+   "expect": {
+    "code": "MEL-C033",
+    "column": 49,
+    "line": 5
+   },
+   "id": "r4-n017",
+   "note": "chamfer every side edge of a stadium",
+   "source": "language mirum \"0.5\";\ndesign r4_n017 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 20 mm, \"horizontal\"], [\"arc\", \"via\", 4 mm, 4 mm, \"u\", 20 mm, \"v\", 8 mm], [\"line\", \"u\", 0 mm, \"horizontal\"], [\"arc\", \"via\", -4 mm, -4 mm, \"u\", 0 mm, \"v\", 0 mm], [\"close\"]]; }\n  extrude e { profile = s; distance = 6 mm; }\n  chamfer f { target = e; edges = [e.end_edges, e.side_edges]; distance = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "negative",
+   "expect": {
+    "code": "MEL-C033",
+    "column": 50,
+    "line": 5
+   },
+   "id": "r4-n018",
+   "note": "one corner edge, one tangent edge",
+   "source": "language mirum \"0.5\";\ndesign r4_n018 {\n  sketch s { plane = \"YZ\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 30 mm, \"horizontal\"], [\"arc\", \"via\", 5 mm, 5 mm, \"u\", 30 mm, \"v\", 10 mm], [\"line\", \"u\", 0 mm, \"horizontal\"], [\"close\"]]; }\n  extrude e { profile = s; distance = 6 mm; }\n  fillet f { target = e; edges = [e.side_edge_1, e.side_edge_2]; radius = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "negative",
+   "expect": {
+    "code": "MEL-C033",
+    "column": 34,
+    "line": 6
+   },
+   "id": "r4-n019",
+   "note": "a tangent edge through a name",
+   "source": "language mirum \"0.5\";\ndesign r4_n019 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 30 mm, \"horizontal\"], [\"arc\", \"via\", 5 mm, 5 mm, \"u\", 30 mm, \"v\", 10 mm], [\"line\", \"u\", 0 mm, \"horizontal\"], [\"close\"]]; }\n  extrude e { profile = s; distance = 6 mm; }\n  name n = e.side_edge_2;\n  fillet f { target = e; edges = n; radius = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "negative",
+   "expect": {
+    "code": "MEL-C033",
+    "column": 34,
+    "line": 6
+   },
+   "id": "r4-n020",
+   "note": "a cylindrical side through a copy",
+   "source": "language mirum \"0.5\";\ndesign r4_n020 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 30 mm, \"horizontal\"], [\"arc\", \"via\", 3 mm, 8.0 mm, \"u\", 30 mm, \"v\", 16 mm], [\"line\", \"u\", 0 mm, \"horizontal\"], [\"close\"]]; }\n  extrude e { profile = s; distance = 6 mm; }\n  copy c { source = e; }\n  shell h { target = c; remove = c.side_2; thickness = 0.5 mm; }\n  boolean u { operation = \"union\"; target = e; tool = h; }\n}\n"
+  },
+  {
+   "category": "negative",
+   "expect": {
+    "code": "MEL-C033",
+    "column": 34,
+    "line": 6
+   },
+   "id": "r4-n021",
+   "note": "shell after a fillet, cylinder wall",
+   "source": "language mirum \"0.5\";\ndesign r4_n021 {\n  sketch s { plane = \"XZ\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 8 mm]]; }\n  extrude e { profile = s; distance = 6 mm; }\n  fillet f { target = e; edges = e.end_edges; radius = 0.5 mm; }\n  shell h { target = f; remove = e.side_1; thickness = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "negative",
+   "expect": {
+    "code": "MEL-C033",
+    "column": 34,
+    "line": 5
+   },
+   "id": "r4-n022",
+   "note": "full-turn revolve, cone",
+   "source": "language mirum \"0.5\";\ndesign r4_n022 {\n  sketch s { plane = \"XZ\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 12 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 8 mm], [\"line\", \"u\", 8 mm, \"dv\", 3 mm], [\"arc\", \"via\", -1 mm, 3 mm, \"du\", -5 mm, \"dv\", 5 mm], [\"arc\", \"via\", -1.6 mm, 0.8 mm, \"u\", 0 mm, \"dv\", 1 mm], [\"close\"]]; }\n  revolve r { profile = s; axis = \"Z\"; angle = 360 deg; }\n  shell h { target = r; remove = r.side_3; thickness = 0.5 mm; }\n}\n"
+  },
+  {
+   "category": "negative",
+   "expect": {
+    "code": "MEL-C033",
+    "column": 34,
+    "line": 5
+   },
+   "id": "r4-n023",
+   "note": "inside a component body",
+   "source": "language mirum \"0.5\";\ncomponent hollow(r: length) {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, r]]; }\n  extrude e { profile = s; distance = 5 mm; }\n  shell h { target = e; remove = e.side_1; thickness = 0.5 mm; }\n}\ndesign r4_n_comp {\n  use hollow a { r = 6 mm; }\n}\n"
+  },
+  {
+   "category": "negative",
+   "expect": {
+    "code": "MEL-C033",
+    "column": 17,
+    "line": 3
+   },
+   "id": "r4-n024",
+   "note": "a part exports a face that is not there",
+   "source": "language mirum \"0.5\";\npart axle\n  export core = r.side_6;\n{\n  sketch s { plane = \"XZ\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"u\", 12 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 8 mm], [\"line\", \"u\", 8 mm, \"dv\", 3 mm], [\"arc\", \"via\", -1 mm, 3 mm, \"du\", -5 mm, \"dv\", 5 mm], [\"arc\", \"via\", -1.6 mm, 0.8 mm, \"u\", 0 mm, \"dv\", 1 mm], [\"close\"]]; }\n  revolve r { profile = s; axis = \"Z\"; angle = 90 deg; }\n}\n"
+  }
+ ],
+ "seed": 20261222
+}

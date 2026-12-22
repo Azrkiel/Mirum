@@ -33,7 +33,9 @@ RULE_TEXT = {'gt0': '> 0', 'in(0,360]': 'in (0, 360]', 'int[2,256]': 'a whole nu
              'linear': 'moved exactly once or the output',
              # MEL 0.4 (R3): a contract comparison, decided exactly; the value is the sign of right - left
              'cmp:<': 'right - left > 0', 'cmp:<=': 'right - left >= 0', 'cmp:>': 'right - left < 0',
-             'cmp:>=': 'right - left <= 0', 'cmp:==': 'right - left = 0', 'cmp:!=': 'right - left != 0'}
+             'cmp:>=': 'right - left <= 0', 'cmp:==': 'right - left = 0', 'cmp:!=': 'right - left != 0',
+             # MEL 0.5 (R4): a selector's kind, computed exactly from the step that made it
+             'kind:planar': 'a planar face', 'kind:corner': 'an edge between faces that meet at a corner'}
 _CMP_HOLDS = {'<': (1,), '<=': (0, 1), '>': (-1,), '>=': (-1, 0), '==': (0,), '!=': (-1, 1)}
 POSITIVE_FIELDS = {'extrude': ('distance',), 'fillet': ('radius',), 'chamfer': ('distance',),
                    'shell': ('thickness',)}
@@ -66,6 +68,8 @@ def _holds(value, rule: str) -> bool:
         return value in _CMP_HOLDS[rule[4:]]
     if rule == 'linear':
         return isinstance(value, str) and value != ''
+    if rule.startswith('kind:'):  # MEL 0.5 (R4)
+        return value == rule[5:]
     if rule == 'nonzero':
         return value != 0
     if rule == 'nonnegative':
@@ -125,7 +129,8 @@ def obligation_key(ob: dict, step_hashes: dict) -> str:
 
 
 def obligations_of(ir, source_map: dict, work_units: int, operator_obligations=(),
-                   linear_obligations=(), expanded_items=(), contract_obligations=()) -> list[dict]:
+                   linear_obligations=(), expanded_items=(), contract_obligations=(),
+                   kind_obligations=()) -> list[dict]:
     """Every value obligation of a compiled 0.2 design, in source order, from its IR (values as compiled) and its
     source map (spans of the fields as written)."""
     sid = getattr(ir.provenance, 'source_id', None)
@@ -184,6 +189,10 @@ def obligations_of(ir, source_map: dict, work_units: int, operator_obligations=(
         add(op['id'], {'line': sp.start.line, 'column': sp.start.column, 'end_line': sp.end.line,
                        'end_column': sp.end.column}, op['value'], op['unit'], op['rule'])
     for ob in contract_obligations:  # MEL 0.4: one per contract comparison, in expansion order (MEL R3)
+        sp = ob['span']
+        add(ob['id'], {'line': sp.start.line, 'column': sp.start.column, 'end_line': sp.end.line,
+                       'end_column': sp.end.column}, ob['value'], ob['unit'], ob['rule'])
+    for ob in kind_obligations:  # MEL 0.5: one per selector a kind-checked field names (MEL R4)
         sp = ob['span']
         add(ob['id'], {'line': sp.start.line, 'column': sp.start.column, 'end_line': sp.end.line,
                        'end_column': sp.end.column}, ob['value'], ob['unit'], ob['rule'])
@@ -247,7 +256,8 @@ def certificate(compiled, source_map: dict, *, measurement: dict | None = None,
                                  getattr(compiled, 'operator_obligations', ()),
                                  getattr(compiled, 'linear_obligations', ()),
                                  getattr(compiled, 'expanded_items', ()),
-                                 getattr(compiled, 'contract_obligations', ()))
+                                 getattr(compiled, 'contract_obligations', ()),
+                                 getattr(compiled, 'kind_obligations', ()))
     hashes = step_content_hashes(ir)
     carried = {o['key'] for o in (previous or {}).get('obligations', []) if o.get('holds') and 'key' in o}
     for ob in obligations:
