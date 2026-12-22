@@ -65,6 +65,16 @@ class ContentStore:
             return None
         return data
 
+    def raw(self, digest: str) -> bytes | None:
+        """MEL 0.4 (U2): the stored bytes unchecked and untouched, or None; the compiler checks them itself so a
+        mismatch is reported as one (MEL-C028) rather than as a missing entry."""
+        try:
+            data = self._path(digest).read_bytes()
+        except FileNotFoundError:
+            return None
+        self.reads += 1
+        return data
+
     def put_json(self, value) -> str:
         return self.put(canonical(value))
 
