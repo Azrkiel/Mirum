@@ -22,6 +22,8 @@ class ConstructRevision:
     fixed_requirements_sha256: str
     step_sha256: str | None
     measured: dict | None
+    interfaces: tuple = ()  # MEL 0.4 (R3): (component, interface SHA-256) of every declared component
+    predicates: tuple = ()  # the worker's predicate verdicts for this revision
 
 
 @dataclass(frozen=True)
@@ -29,6 +31,9 @@ class Proposal:
     accepted: bool
     revision: ConstructRevision | None  # the accepted revision after this proposal (new or unchanged)
     diagnostic: dict | None = None  # code, category, message, hint, span, and field or step
+    # MEL 0.4 (R3): components whose interface hash is new, changed or gone against the accepted revision. A
+    # change to a contract goes to review like a requirement change; with ``fixed_contracts`` it is refused.
+    contract_changes: tuple = ()
 
 
 def _warm_default() -> bool:
@@ -55,6 +60,9 @@ class ConstructSession:
 
     backend: str = 'occt'
     build: bool = True
+    # MEL 0.4 (R3): refuse any proposal that adds, changes or removes a component interface (the setting for an
+    # AI or patch proposal, which may edit component bodies but never contracts)
+    fixed_contracts: bool = False
     workdir: Path | None = None
     revisions: list = field(default_factory=list)
     warm_worker: bool = field(default_factory=_warm_default)
@@ -102,6 +110,17 @@ class ConstructSession:
                                  'field': d.field, 'span': {'line': d.span.start.line, 'column': d.span.start.column,
                                                             'end_line': d.span.end.line,
                                                             'end_column': d.span.end.column}})
+        changes = ()
+        current = self.current
+        if current is not None:
+            changes = contract_changes(dict(current.interfaces), dict(compiled.interfaces))
+        if changes and self.fixed_contracts:
+            names = ', '.join(f'{name} ({what})' for name, what in changes)
+            return Proposal(False, current, {
+                'code': 'contract_changed', 'category': 'review', 'field': None, 'span': None,
+                'message': f'this proposal changes component contracts: {names}',
+                'hint': 'A contract change goes to review; change the component bodies only, or ask for review.'},
+                changes)
         support = construct_supports(compiled.ir, self.backend)
         if not support.supported:
             return self._refuse(_from_construct(support.diagnostics[0]))
@@ -117,10 +136,27 @@ class ConstructSession:
             if not result.ok:
                 return self._refuse(_from_construct(result.diagnostics[0]))
             step_sha, measured = result.step_sha256, dict(result.measured)
+            verdicts = tuple(result.predicates)
+        else:
+            verdicts = ()
         revision = ConstructRevision(len(self.revisions) + 1, data, compiled.source_sha256, compiled.ir_sha256,
-                                     compiled.fixed_requirements_sha256, step_sha, measured)
+                                     compiled.fixed_requirements_sha256, step_sha, measured,
+                                     tuple(getattr(compiled, 'interfaces', ())), verdicts)
         self.revisions.append(revision)
-        return Proposal(True, revision)
+        return Proposal(True, revision, None, changes)
+
+
+def contract_changes(before: dict, after: dict) -> tuple:
+    """(component, 'new' | 'changed' | 'removed') for every interface hash that differs, by name."""
+    out = []
+    for name in sorted(set(before) | set(after)):
+        if name not in before:
+            out.append((name, 'new'))
+        elif name not in after:
+            out.append((name, 'removed'))
+        elif before[name] != after[name]:
+            out.append((name, 'changed'))
+    return tuple(out)
 
 
 def _from_construct(d) -> dict:

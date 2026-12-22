@@ -1,0 +1,2412 @@
+{
+ "count": 127,
+ "counts": {
+  "accepted:ensures_value": 12,
+  "accepted:requires": 12,
+  "accepted:where": 12,
+  "fault:compare_dimensions": 2,
+  "fault:measure_arity": 2,
+  "fault:measure_dimension": 2,
+  "fault:measure_direction": 2,
+  "fault:measure_unknown_step": 2,
+  "fault:reads_later_param": 2,
+  "fault:reads_let_in_requires": 2,
+  "fault:reads_step": 2,
+  "fault:undecided": 2,
+  "fault:unknown_measure": 2,
+  "fault:where_on_solid": 2,
+  "interface:body_comment": 1,
+  "interface:body_let": 1,
+  "interface:body_offset": 1,
+  "interface:body_profile": 1,
+  "interface:ensures_limit": 1,
+  "interface:ensures_removed": 1,
+  "interface:format_only": 1,
+  "interface:param_renamed": 1,
+  "interface:param_type": 1,
+  "interface:requires_added": 1,
+  "interface:requires_changed": 1,
+  "interface:where_bound": 1,
+  "interface:where_removed": 1,
+  "measured:ensures_measured": 20,
+  "violation:ensures_value": 12,
+  "violation:requires": 12,
+  "violation:where": 12
+ },
+ "frozen": "2026-12-22",
+ "plan": "MEL 0.4 R3 (docs/plans/2026-12-21-mel-r3-contracts.md)",
+ "rows": [
+  {
+   "category": "accepted",
+   "clause": "where",
+   "expected": {
+    "decision": "accepted",
+    "predicates": []
+   },
+   "id": "r3-001",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 1 mm < r and r <= 9 mm, h: length) {\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_001 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 8 mm; h = 16 mm; }\n}\n",
+   "source_sha256": "2d02b5ae04fad18664a12de5763507ebfd70bee02142a12daf4a02383fb000a6"
+  },
+  {
+   "category": "accepted",
+   "clause": "requires",
+   "expected": {
+    "decision": "accepted",
+    "predicates": []
+   },
+   "id": "r3-002",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  requires h >= r * 1.5;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_002 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 8 mm; h = 14 mm; }\n}\n",
+   "source_sha256": "25c435e634a1543f901a279b6a1b43fdb0cbb8a961a690bbcade33caeedafffd"
+  },
+  {
+   "category": "accepted",
+   "clause": "ensures_value",
+   "expected": {
+    "decision": "accepted",
+    "predicates": []
+   },
+   "id": "r3-003",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures value r * 2 + h <= 38 mm and h != 0 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_003 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 8 mm; h = 16 mm; }\n}\n",
+   "source_sha256": "7cda263ed17a07a811ba5d4c5a42673ca29b6a959183ec974cc93f3857e395be"
+  },
+  {
+   "category": "accepted",
+   "clause": "where",
+   "expected": {
+    "decision": "accepted",
+    "predicates": []
+   },
+   "id": "r3-004",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 1 mm < r and r <= 8 mm, h: length) {\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_004 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 7 mm; h = 19 mm; }\n}\n",
+   "source_sha256": "238fd2d92f47825009273dde3e2b855d8f4c2f502014a2b78249b137eecbd6a4"
+  },
+  {
+   "category": "accepted",
+   "clause": "requires",
+   "expected": {
+    "decision": "accepted",
+    "predicates": []
+   },
+   "id": "r3-005",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  requires h >= r * 1.5;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_005 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 7 mm; h = 12 mm; }\n}\n",
+   "source_sha256": "2a6b31faee9a7b4b2afcc791b1d7d021275f7d47ef511d6f282baa43dae45498"
+  },
+  {
+   "category": "accepted",
+   "clause": "ensures_value",
+   "expected": {
+    "decision": "accepted",
+    "predicates": []
+   },
+   "id": "r3-006",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures value r * 2 + h <= 36 mm and h != 0 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_006 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 7 mm; h = 19 mm; }\n}\n",
+   "source_sha256": "65d62fcf22f7df1f72880cb1a4171872b49b54225ee4388aee7623d18e33d058"
+  },
+  {
+   "category": "accepted",
+   "clause": "where",
+   "expected": {
+    "decision": "accepted",
+    "predicates": []
+   },
+   "id": "r3-007",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 1 mm < r and r <= 6 mm, h: length) {\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_007 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 7 mm; }\n}\n",
+   "source_sha256": "99afa95b3a1e33918f4b455b626c52012a7a1bd26b5c2dfb7975f75dbafd4d7d"
+  },
+  {
+   "category": "accepted",
+   "clause": "requires",
+   "expected": {
+    "decision": "accepted",
+    "predicates": []
+   },
+   "id": "r3-008",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  requires h >= r * 2;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_008 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 8 mm; }\n}\n",
+   "source_sha256": "95190e041e96d7be3bd23ecc3513f924ed3771e360a1650463b8d0aaa4bfb038"
+  },
+  {
+   "category": "accepted",
+   "clause": "ensures_value",
+   "expected": {
+    "decision": "accepted",
+    "predicates": []
+   },
+   "id": "r3-009",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures value r * 2 + h <= 32 mm and h != 0 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_009 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 7 mm; }\n}\n",
+   "source_sha256": "803f22671ee060ad8f8a7f84a618a7b62ae1ef8be73b5fa6c0dafd8d5c5a04ff"
+  },
+  {
+   "category": "accepted",
+   "clause": "where",
+   "expected": {
+    "decision": "accepted",
+    "predicates": []
+   },
+   "id": "r3-010",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 2 mm < r and r <= 7 mm, h: length) {\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_010 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 4 mm; h = 18 mm; }\n}\n",
+   "source_sha256": "7ad4ac9f68c892e6b9e12ac40307b63191f77327e5beeb23351f9ff4654e7d79"
+  },
+  {
+   "category": "accepted",
+   "clause": "requires",
+   "expected": {
+    "decision": "accepted",
+    "predicates": []
+   },
+   "id": "r3-011",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  requires h >= r * 2;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_011 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 4 mm; h = 11 mm; }\n}\n",
+   "source_sha256": "88acfa581cb87a7bb744ed54c4ffdbded689ec98713f77fb7d289cb2aca6df0a"
+  },
+  {
+   "category": "accepted",
+   "clause": "ensures_value",
+   "expected": {
+    "decision": "accepted",
+    "predicates": []
+   },
+   "id": "r3-012",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures value r * 2 + h <= 34 mm and h != 0 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_012 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 4 mm; h = 18 mm; }\n}\n",
+   "source_sha256": "c73a6b6f51b7b836206613975baea9d734376d99fe73a34ae708c26b927179ca"
+  },
+  {
+   "category": "accepted",
+   "clause": "where",
+   "expected": {
+    "decision": "accepted",
+    "predicates": []
+   },
+   "id": "r3-013",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 2 mm < r and r <= 7 mm, h: length) {\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_013 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 4 mm; h = 14 mm; }\n}\n",
+   "source_sha256": "e9b9a5b7d765f08d21579943cf20c92ca04f48095007c164569b601b09bdeabe"
+  },
+  {
+   "category": "accepted",
+   "clause": "requires",
+   "expected": {
+    "decision": "accepted",
+    "predicates": []
+   },
+   "id": "r3-014",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  requires h >= r * 1.5;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_014 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 4 mm; h = 6 mm; }\n}\n",
+   "source_sha256": "7274c44e32fee4a7ad72fb47390e754fadacab49c14b19081b2edfcfec995a59"
+  },
+  {
+   "category": "accepted",
+   "clause": "ensures_value",
+   "expected": {
+    "decision": "accepted",
+    "predicates": []
+   },
+   "id": "r3-015",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures value r * 2 + h <= 34 mm and h != 0 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_015 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 4 mm; h = 14 mm; }\n}\n",
+   "source_sha256": "a5930ef59185eb12172358171bc6fcfc8f93e677d8c47b002cbd94a5b55543e6"
+  },
+  {
+   "category": "accepted",
+   "clause": "where",
+   "expected": {
+    "decision": "accepted",
+    "predicates": []
+   },
+   "id": "r3-016",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 1 mm < r and r <= 8 mm, h: length) {\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_016 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 6 mm; h = 8 mm; }\n}\n",
+   "source_sha256": "ad58913c58597e30cc6abf48f910023ba8aefd8423e0f142723ef31629ac4aef"
+  },
+  {
+   "category": "accepted",
+   "clause": "requires",
+   "expected": {
+    "decision": "accepted",
+    "predicates": []
+   },
+   "id": "r3-017",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  requires h >= r * 2;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_017 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 6 mm; h = 13 mm; }\n}\n",
+   "source_sha256": "3dbf3045b95fc4f0f9d12148fe07eafc458664898f523bba4829780e22f8959f"
+  },
+  {
+   "category": "accepted",
+   "clause": "ensures_value",
+   "expected": {
+    "decision": "accepted",
+    "predicates": []
+   },
+   "id": "r3-018",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures value r * 2 + h <= 36 mm and h != 0 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_018 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 6 mm; h = 8 mm; }\n}\n",
+   "source_sha256": "658c9e7fe9e316f8b17668f90945c1015269c5aa1880c2dc9a0eddbbb6dbb32a"
+  },
+  {
+   "category": "accepted",
+   "clause": "where",
+   "expected": {
+    "decision": "accepted",
+    "predicates": []
+   },
+   "id": "r3-019",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 3 mm < r and r <= 8 mm, h: length) {\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_019 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 7 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "9eb102ed194909977e94b919ae7ffaa4be02b32f417135b96b0baef646e51f6e"
+  },
+  {
+   "category": "accepted",
+   "clause": "requires",
+   "expected": {
+    "decision": "accepted",
+    "predicates": []
+   },
+   "id": "r3-020",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  requires h >= r * 2;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_020 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 7 mm; h = 14 mm; }\n}\n",
+   "source_sha256": "8dacf57550617aef7c3424aa250e04ec61f22c476314aa71a7894418a8ed6e79"
+  },
+  {
+   "category": "accepted",
+   "clause": "ensures_value",
+   "expected": {
+    "decision": "accepted",
+    "predicates": []
+   },
+   "id": "r3-021",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures value r * 2 + h <= 36 mm and h != 0 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_021 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 7 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "25329742fa0bb03eba9af01deee100d1c0c8c981f7d3e825b82a363d4e710d2c"
+  },
+  {
+   "category": "accepted",
+   "clause": "where",
+   "expected": {
+    "decision": "accepted",
+    "predicates": []
+   },
+   "id": "r3-022",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 1 mm < r and r <= 6 mm, h: length) {\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_022 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 5 mm; h = 6 mm; }\n}\n",
+   "source_sha256": "ebd2fb4208ab15c52c524f265d5f1649de70877fb7224c15b8caef57cc231307"
+  },
+  {
+   "category": "accepted",
+   "clause": "requires",
+   "expected": {
+    "decision": "accepted",
+    "predicates": []
+   },
+   "id": "r3-023",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  requires h >= r * 1.5;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_023 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 5 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "221e6fc8029f2f73feb8580a070bcabf6ba6e51eb488dfb2e45cd16e7914f2d8"
+  },
+  {
+   "category": "accepted",
+   "clause": "ensures_value",
+   "expected": {
+    "decision": "accepted",
+    "predicates": []
+   },
+   "id": "r3-024",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures value r * 2 + h <= 32 mm and h != 0 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_024 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 5 mm; h = 6 mm; }\n}\n",
+   "source_sha256": "575cb91da8533c21491a57d3b9a4b80ca676c811893290dfdd03074729829236"
+  },
+  {
+   "category": "accepted",
+   "clause": "where",
+   "expected": {
+    "decision": "accepted",
+    "predicates": []
+   },
+   "id": "r3-025",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 3 mm < r and r <= 8 mm, h: length) {\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_025 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 7 mm; h = 17 mm; }\n}\n",
+   "source_sha256": "5d0d078d53a8b77da550b92dcaa597af94afa837b3dcde5c6771c2cdf292de98"
+  },
+  {
+   "category": "accepted",
+   "clause": "requires",
+   "expected": {
+    "decision": "accepted",
+    "predicates": []
+   },
+   "id": "r3-026",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  requires h >= r * 3;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_026 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 7 mm; h = 21 mm; }\n}\n",
+   "source_sha256": "63440e7915955521e589b80aa5567a951c0b29c24743332503933921a15c6964"
+  },
+  {
+   "category": "accepted",
+   "clause": "ensures_value",
+   "expected": {
+    "decision": "accepted",
+    "predicates": []
+   },
+   "id": "r3-027",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures value r * 2 + h <= 36 mm and h != 0 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_027 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 7 mm; h = 17 mm; }\n}\n",
+   "source_sha256": "fa420741e8818f30870f83b90326f0881465a7df50a5642af6f3e527ed576805"
+  },
+  {
+   "category": "accepted",
+   "clause": "where",
+   "expected": {
+    "decision": "accepted",
+    "predicates": []
+   },
+   "id": "r3-028",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 1 mm < r and r <= 8 mm, h: length) {\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_028 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 15 mm; }\n}\n",
+   "source_sha256": "5d690dcdeba316d876a9f1ea0557d539b8daee18e5a0b70c6c08802057e63bf3"
+  },
+  {
+   "category": "accepted",
+   "clause": "requires",
+   "expected": {
+    "decision": "accepted",
+    "predicates": []
+   },
+   "id": "r3-029",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  requires h >= r * 1.5;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_029 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 6 mm; }\n}\n",
+   "source_sha256": "80815b813992ea1342d2dd8582a96bf512cbc9a8c7fd06bce11c3c12f3b0b43e"
+  },
+  {
+   "category": "accepted",
+   "clause": "ensures_value",
+   "expected": {
+    "decision": "accepted",
+    "predicates": []
+   },
+   "id": "r3-030",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures value r * 2 + h <= 36 mm and h != 0 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_030 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 15 mm; }\n}\n",
+   "source_sha256": "6c939199c007f7bd8514bfeea202e6be9ad2939a9bb11d73cd9b5d2e593e6ae3"
+  },
+  {
+   "category": "accepted",
+   "clause": "where",
+   "expected": {
+    "decision": "accepted",
+    "predicates": []
+   },
+   "id": "r3-031",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 2 mm < r and r <= 8 mm, h: length) {\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_031 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 4 mm; h = 8 mm; }\n}\n",
+   "source_sha256": "cfe4c864a4e857ae77e8474d77135d864992d01bcb827c414bab1ed12f842853"
+  },
+  {
+   "category": "accepted",
+   "clause": "requires",
+   "expected": {
+    "decision": "accepted",
+    "predicates": []
+   },
+   "id": "r3-032",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  requires h >= r * 3;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_032 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 4 mm; h = 14 mm; }\n}\n",
+   "source_sha256": "f910dcf4dd9c31fd153ed1535766e403b0cb7b4ed00b750d504f77e583f0aa2a"
+  },
+  {
+   "category": "accepted",
+   "clause": "ensures_value",
+   "expected": {
+    "decision": "accepted",
+    "predicates": []
+   },
+   "id": "r3-033",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures value r * 2 + h <= 36 mm and h != 0 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_033 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 4 mm; h = 8 mm; }\n}\n",
+   "source_sha256": "05e5dab1416bca2dfa3db7913a0541c8487b4d163acab71a1c5647b8de23f7bf"
+  },
+  {
+   "category": "accepted",
+   "clause": "where",
+   "expected": {
+    "decision": "accepted",
+    "predicates": []
+   },
+   "id": "r3-034",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 1 mm < r and r <= 8 mm, h: length) {\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_034 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 5 mm; h = 15 mm; }\n}\n",
+   "source_sha256": "c1c2a31feea09bf44e249537c7cdcc5643d64927bc3761e9c693973613171ec6"
+  },
+  {
+   "category": "accepted",
+   "clause": "requires",
+   "expected": {
+    "decision": "accepted",
+    "predicates": []
+   },
+   "id": "r3-035",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  requires h >= r * 3;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_035 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 5 mm; h = 17 mm; }\n}\n",
+   "source_sha256": "58cb7e6c05c6f5b1ea2afa4be8fcc8aafbedb0834f0b9a08ab75bf5edc356b5e"
+  },
+  {
+   "category": "accepted",
+   "clause": "ensures_value",
+   "expected": {
+    "decision": "accepted",
+    "predicates": []
+   },
+   "id": "r3-036",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures value r * 2 + h <= 36 mm and h != 0 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_036 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 5 mm; h = 15 mm; }\n}\n",
+   "source_sha256": "ba3b1a5da46514908783626b6d5fd211d86e933ed4ba87e8b26610bb9a3b4b57"
+  },
+  {
+   "category": "measured",
+   "clause": "ensures_measured",
+   "expected": {
+    "decision": "accepted",
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 448.0,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 402.1238596594935
+     },
+     {
+      "id": "ensures.k.2",
+      "kind": "volume_ge",
+      "limit": 422.4,
+      "state": "failed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 402.1238596594935
+     },
+     {
+      "id": "ensures.k.3",
+      "kind": "extent_z_le",
+      "limit": 8.08,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 8
+     },
+     {
+      "id": "ensures.k.4",
+      "kind": "extent_x_le",
+      "limit": 8.08,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 8
+     }
+    ]
+   },
+   "id": "r3-037",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures measured volume(pin) <= 3.5 * r * r * h;\n  ensures measured volume(pin) >= 3.3 * r * r * h;\n  ensures measured extent_z(pin) <= h * 1.01;\n  ensures measured extent_x(pin) <= r * 2.02;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_037 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 4 mm; h = 8 mm; }\n}\n",
+   "source_sha256": "aaf3472d78e316d662641311da7b369409187fe3d00b7309b2a7f0d1ce6d3f8a"
+  },
+  {
+   "category": "measured",
+   "clause": "ensures_measured",
+   "expected": {
+    "decision": "accepted",
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 196.0,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 175.92918860102841
+     },
+     {
+      "id": "ensures.k.2",
+      "kind": "volume_ge",
+      "limit": 168.0,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 175.92918860102841
+     },
+     {
+      "id": "ensures.k.3",
+      "kind": "extent_z_le",
+      "limit": 14.14,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 14
+     },
+     {
+      "id": "ensures.k.4",
+      "kind": "extent_x_le",
+      "limit": 4.04,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 4
+     }
+    ]
+   },
+   "id": "r3-038",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures measured volume(pin) <= 3.5 * r * r * h;\n  ensures measured volume(pin) >= 3.0 * r * r * h;\n  ensures measured extent_z(pin) <= h * 1.01;\n  ensures measured extent_x(pin) <= r * 2.02;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_038 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 2 mm; h = 14 mm; }\n}\n",
+   "source_sha256": "79fa1a147127919de08edb815795f514d9870c4a20856491f2358d71a974b961"
+  },
+  {
+   "category": "measured",
+   "clause": "ensures_measured",
+   "expected": {
+    "decision": "accepted",
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 1764.0,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 1583.3626974092558
+     },
+     {
+      "id": "ensures.k.2",
+      "kind": "volume_ge",
+      "limit": 1512.0,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 1583.3626974092558
+     },
+     {
+      "id": "ensures.k.3",
+      "kind": "extent_z_le",
+      "limit": 14.14,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 14
+     },
+     {
+      "id": "ensures.k.4",
+      "kind": "extent_x_le",
+      "limit": 12.120000000000001,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 12
+     }
+    ]
+   },
+   "id": "r3-039",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures measured volume(pin) <= 3.5 * r * r * h;\n  ensures measured volume(pin) >= 3.0 * r * r * h;\n  ensures measured extent_z(pin) <= h * 1.01;\n  ensures measured extent_x(pin) <= r * 2.02;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_039 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 6 mm; h = 14 mm; }\n}\n",
+   "source_sha256": "8a00ee040844ff503b1addcdc7876c6d15858fd6f7af073b0f79a0948ea78bc6"
+  },
+  {
+   "category": "measured",
+   "clause": "ensures_measured",
+   "expected": {
+    "decision": "accepted",
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 252.0,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 226.1946710584651
+     },
+     {
+      "id": "ensures.k.2",
+      "kind": "volume_ge",
+      "limit": 237.59999999999997,
+      "state": "failed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 226.1946710584651
+     },
+     {
+      "id": "ensures.k.3",
+      "kind": "extent_z_le",
+      "limit": 8.08,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 8
+     },
+     {
+      "id": "ensures.k.4",
+      "kind": "extent_x_le",
+      "limit": 6.0600000000000005,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 6
+     }
+    ]
+   },
+   "id": "r3-040",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures measured volume(pin) <= 3.5 * r * r * h;\n  ensures measured volume(pin) >= 3.3 * r * r * h;\n  ensures measured extent_z(pin) <= h * 1.01;\n  ensures measured extent_x(pin) <= r * 2.02;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_040 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 8 mm; }\n}\n",
+   "source_sha256": "fa0636ffa4c3f288ccc2f645015a8286dd671d7720636b97c76cad10be4d471d"
+  },
+  {
+   "category": "measured",
+   "clause": "ensures_measured",
+   "expected": {
+    "decision": "accepted",
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 84.0,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 75.39822368615503
+     },
+     {
+      "id": "ensures.k.2",
+      "kind": "volume_ge",
+      "limit": 72.0,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 75.39822368615503
+     },
+     {
+      "id": "ensures.k.3",
+      "kind": "extent_z_le",
+      "limit": 6.0600000000000005,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 6
+     },
+     {
+      "id": "ensures.k.4",
+      "kind": "extent_x_le",
+      "limit": 4.04,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 4
+     }
+    ]
+   },
+   "id": "r3-041",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures measured volume(pin) <= 3.5 * r * r * h;\n  ensures measured volume(pin) >= 3.0 * r * r * h;\n  ensures measured extent_z(pin) <= h * 1.01;\n  ensures measured extent_x(pin) <= r * 2.02;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_041 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 2 mm; h = 6 mm; }\n}\n",
+   "source_sha256": "cd7bd8332b8c6dafafbeb1fea90e1c29c21d49e1521b0c929be98088aac67bfb"
+  },
+  {
+   "category": "measured",
+   "clause": "ensures_measured",
+   "expected": {
+    "decision": "accepted",
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 157.5,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 141.3716694115407
+     },
+     {
+      "id": "ensures.k.2",
+      "kind": "volume_ge",
+      "limit": 139.5,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 141.3716694115407
+     },
+     {
+      "id": "ensures.k.3",
+      "kind": "extent_z_le",
+      "limit": 5.05,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 5
+     },
+     {
+      "id": "ensures.k.4",
+      "kind": "extent_x_le",
+      "limit": 6.0600000000000005,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 6
+     }
+    ]
+   },
+   "id": "r3-042",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures measured volume(pin) <= 3.5 * r * r * h;\n  ensures measured volume(pin) >= 3.1 * r * r * h;\n  ensures measured extent_z(pin) <= h * 1.01;\n  ensures measured extent_x(pin) <= r * 2.02;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_042 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 5 mm; }\n}\n",
+   "source_sha256": "a560bcce662b42119f31f05274d6867a48642f4b124beb3911615e12b1d4c250"
+  },
+  {
+   "category": "measured",
+   "clause": "ensures_measured",
+   "expected": {
+    "decision": "accepted",
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 210.0,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 188.49555921538757
+     },
+     {
+      "id": "ensures.k.2",
+      "kind": "volume_ge",
+      "limit": 198.0,
+      "state": "failed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 188.49555921538757
+     },
+     {
+      "id": "ensures.k.3",
+      "kind": "extent_z_le",
+      "limit": 15.15,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 15
+     },
+     {
+      "id": "ensures.k.4",
+      "kind": "extent_x_le",
+      "limit": 4.04,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 4
+     }
+    ]
+   },
+   "id": "r3-043",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures measured volume(pin) <= 3.5 * r * r * h;\n  ensures measured volume(pin) >= 3.3 * r * r * h;\n  ensures measured extent_z(pin) <= h * 1.01;\n  ensures measured extent_x(pin) <= r * 2.02;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_043 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 2 mm; h = 15 mm; }\n}\n",
+   "source_sha256": "ab52cb3c28b3cfa70700f4c59731748524f580eb4ab81bc1073292f3e2800c3d"
+  },
+  {
+   "category": "measured",
+   "clause": "ensures_measured",
+   "expected": {
+    "decision": "accepted",
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 224.0,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 201.06192982974676
+     },
+     {
+      "id": "ensures.k.2",
+      "kind": "volume_ge",
+      "limit": 198.4,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 201.06192982974676
+     },
+     {
+      "id": "ensures.k.3",
+      "kind": "extent_z_le",
+      "limit": 4.04,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 4
+     },
+     {
+      "id": "ensures.k.4",
+      "kind": "extent_x_le",
+      "limit": 8.08,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 8
+     }
+    ]
+   },
+   "id": "r3-044",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures measured volume(pin) <= 3.5 * r * r * h;\n  ensures measured volume(pin) >= 3.1 * r * r * h;\n  ensures measured extent_z(pin) <= h * 1.01;\n  ensures measured extent_x(pin) <= r * 2.02;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_044 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 4 mm; h = 4 mm; }\n}\n",
+   "source_sha256": "6146a2b411cc4d0d3bff0da324f349f6ae4ab06dfbf9887e2c974cd371275c9d"
+  },
+  {
+   "category": "measured",
+   "clause": "ensures_measured",
+   "expected": {
+    "decision": "accepted",
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 840.0,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 753.9822368615503
+     },
+     {
+      "id": "ensures.k.2",
+      "kind": "volume_ge",
+      "limit": 744.0,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 753.9822368615503
+     },
+     {
+      "id": "ensures.k.3",
+      "kind": "extent_z_le",
+      "limit": 15.15,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 15
+     },
+     {
+      "id": "ensures.k.4",
+      "kind": "extent_x_le",
+      "limit": 8.08,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 8
+     }
+    ]
+   },
+   "id": "r3-045",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures measured volume(pin) <= 3.5 * r * r * h;\n  ensures measured volume(pin) >= 3.1 * r * r * h;\n  ensures measured extent_z(pin) <= h * 1.01;\n  ensures measured extent_x(pin) <= r * 2.02;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_045 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 4 mm; h = 15 mm; }\n}\n",
+   "source_sha256": "64d0a97e0adea0b428bc6748443ae4642f41835a33e5aa19885a99599582c7b1"
+  },
+  {
+   "category": "measured",
+   "clause": "ensures_measured",
+   "expected": {
+    "decision": "accepted",
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 787.5,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 706.8583470577034
+     },
+     {
+      "id": "ensures.k.2",
+      "kind": "volume_ge",
+      "limit": 742.5,
+      "state": "failed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 706.8583470577034
+     },
+     {
+      "id": "ensures.k.3",
+      "kind": "extent_z_le",
+      "limit": 9.09,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 9
+     },
+     {
+      "id": "ensures.k.4",
+      "kind": "extent_x_le",
+      "limit": 10.1,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 10
+     }
+    ]
+   },
+   "id": "r3-046",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures measured volume(pin) <= 3.5 * r * r * h;\n  ensures measured volume(pin) >= 3.3 * r * r * h;\n  ensures measured extent_z(pin) <= h * 1.01;\n  ensures measured extent_x(pin) <= r * 2.02;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_046 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 5 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "d500523bcb7107f403933edc0546e81076df5e53d8d35297618fdf8aaa68cc9d"
+  },
+  {
+   "category": "measured",
+   "clause": "ensures_measured",
+   "expected": {
+    "decision": "accepted",
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 196.0,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 175.92918860102841
+     },
+     {
+      "id": "ensures.k.2",
+      "kind": "volume_ge",
+      "limit": 173.6,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 175.92918860102841
+     },
+     {
+      "id": "ensures.k.3",
+      "kind": "extent_z_le",
+      "limit": 14.14,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 14
+     },
+     {
+      "id": "ensures.k.4",
+      "kind": "extent_x_le",
+      "limit": 4.04,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 4
+     }
+    ]
+   },
+   "id": "r3-047",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures measured volume(pin) <= 3.5 * r * r * h;\n  ensures measured volume(pin) >= 3.1 * r * r * h;\n  ensures measured extent_z(pin) <= h * 1.01;\n  ensures measured extent_x(pin) <= r * 2.02;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_047 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 2 mm; h = 14 mm; }\n}\n",
+   "source_sha256": "dd40dd357895fd09273bbf4c1cf3ae530b7a2168cc3288eed67a96202c25f939"
+  },
+  {
+   "category": "measured",
+   "clause": "ensures_measured",
+   "expected": {
+    "decision": "accepted",
+    "predicates": [
+     {
+      "id": "ensures.k.1",
+      "kind": "volume_le",
+      "limit": 1225.0,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 1099.5574287564277
+     },
+     {
+      "id": "ensures.k.2",
+      "kind": "volume_ge",
+      "limit": 1085.0,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 1099.5574287564277
+     },
+     {
+      "id": "ensures.k.3",
+      "kind": "extent_z_le",
+      "limit": 14.14,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 14
+     },
+     {
+      "id": "ensures.k.4",
+      "kind": "extent_x_le",
+      "limit": 10.1,
+      "state": "passed",
+      "subjects": [
+       "k__pin"
+      ],
+      "value": 10
+     }
+    ]
+   },
+   "id": "r3-048",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures measured volume(pin) <= 3.5 * r * r * h;\n  ensures measured volume(pin) >= 3.1 * r * r * h;\n  ensures measured extent_z(pin) <= h * 1.01;\n  ensures measured extent_x(pin) <= r * 2.02;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_048 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 5 mm; h = 14 mm; }\n}\n",
+   "source_sha256": "1391315ce854a63f977599ba3de9c945b1e2ac3363adcc1289e5a1e521e987d9"
+  },
+  {
+   "category": "measured",
+   "clause": "ensures_measured",
+   "expected": {
+    "decision": "accepted",
+    "predicates": [
+     {
+      "id": "ensures.two.1",
+      "kind": "clearance_ge",
+      "limit": 7,
+      "state": "passed",
+      "subjects": [
+       "two__a",
+       "two__b"
+      ],
+      "value": 8
+     }
+    ]
+   },
+   "id": "r3-049",
+   "source": "language mirum \"0.4\";\ncomponent pins(base: solid, r: length, gap: length)\n  ensures measured distance(a, b) >= gap - 1 mm;\n{\n  let x2 = 10 mm + 2 * r + gap;\n  sketch ca { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", 10 mm, 20 mm, r]]; }\n  sketch cb { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", x2, 20 mm, r]]; }\n  extrude a { profile = ca; distance = 5 mm; }\n  extrude b { profile = cb; distance = 5 mm; }\n  boolean ab { operation = \"union\"; target = base; tool = a; }\n  boolean body { operation = \"union\"; target = ab; tool = b; }\n}\ndesign r3_049 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use pins two { base = plate; r = 4 mm; gap = 8 mm; }\n}\n",
+   "source_sha256": "18900c29dca5cd4e18b467a5448d5e5dca009487f702c8b81316acb1d9fa6644"
+  },
+  {
+   "category": "measured",
+   "clause": "ensures_measured",
+   "expected": {
+    "decision": "accepted",
+    "predicates": [
+     {
+      "id": "ensures.two.1",
+      "kind": "clearance_ge",
+      "limit": 6,
+      "state": "failed",
+      "subjects": [
+       "two__a",
+       "two__b"
+      ],
+      "value": 5
+     }
+    ]
+   },
+   "id": "r3-050",
+   "source": "language mirum \"0.4\";\ncomponent pins(base: solid, r: length, gap: length)\n  ensures measured distance(a, b) >= gap + 1 mm;\n{\n  let x2 = 10 mm + 2 * r + gap;\n  sketch ca { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", 10 mm, 20 mm, r]]; }\n  sketch cb { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", x2, 20 mm, r]]; }\n  extrude a { profile = ca; distance = 5 mm; }\n  extrude b { profile = cb; distance = 5 mm; }\n  boolean ab { operation = \"union\"; target = base; tool = a; }\n  boolean body { operation = \"union\"; target = ab; tool = b; }\n}\ndesign r3_050 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use pins two { base = plate; r = 3 mm; gap = 5 mm; }\n}\n",
+   "source_sha256": "be33d278dd193601f0ae227b8a59a86508de1be496159ab75ab70f25ae32a3aa"
+  },
+  {
+   "category": "measured",
+   "clause": "ensures_measured",
+   "expected": {
+    "decision": "accepted",
+    "predicates": [
+     {
+      "id": "ensures.two.1",
+      "kind": "clearance_ge",
+      "limit": 3,
+      "state": "passed",
+      "subjects": [
+       "two__a",
+       "two__b"
+      ],
+      "value": 4
+     }
+    ]
+   },
+   "id": "r3-051",
+   "source": "language mirum \"0.4\";\ncomponent pins(base: solid, r: length, gap: length)\n  ensures measured distance(a, b) >= gap - 1 mm;\n{\n  let x2 = 10 mm + 2 * r + gap;\n  sketch ca { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", 10 mm, 20 mm, r]]; }\n  sketch cb { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", x2, 20 mm, r]]; }\n  extrude a { profile = ca; distance = 5 mm; }\n  extrude b { profile = cb; distance = 5 mm; }\n  boolean ab { operation = \"union\"; target = base; tool = a; }\n  boolean body { operation = \"union\"; target = ab; tool = b; }\n}\ndesign r3_051 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use pins two { base = plate; r = 4 mm; gap = 4 mm; }\n}\n",
+   "source_sha256": "fad769fa112ba93d7ad0aca044e9604315f9d79e3ad9a56e2e1ae3a1067e515b"
+  },
+  {
+   "category": "measured",
+   "clause": "ensures_measured",
+   "expected": {
+    "decision": "accepted",
+    "predicates": [
+     {
+      "id": "ensures.two.1",
+      "kind": "clearance_ge",
+      "limit": 4,
+      "state": "failed",
+      "subjects": [
+       "two__a",
+       "two__b"
+      ],
+      "value": 3
+     }
+    ]
+   },
+   "id": "r3-052",
+   "source": "language mirum \"0.4\";\ncomponent pins(base: solid, r: length, gap: length)\n  ensures measured distance(a, b) >= gap + 1 mm;\n{\n  let x2 = 10 mm + 2 * r + gap;\n  sketch ca { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", 10 mm, 20 mm, r]]; }\n  sketch cb { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", x2, 20 mm, r]]; }\n  extrude a { profile = ca; distance = 5 mm; }\n  extrude b { profile = cb; distance = 5 mm; }\n  boolean ab { operation = \"union\"; target = base; tool = a; }\n  boolean body { operation = \"union\"; target = ab; tool = b; }\n}\ndesign r3_052 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use pins two { base = plate; r = 2 mm; gap = 3 mm; }\n}\n",
+   "source_sha256": "7557b24df0e421680074aad629845ea3fc61040e58f24aa9dd90aafb780b10d4"
+  },
+  {
+   "category": "measured",
+   "clause": "ensures_measured",
+   "expected": {
+    "decision": "accepted",
+    "predicates": [
+     {
+      "id": "ensures.two.1",
+      "kind": "clearance_ge",
+      "limit": 3,
+      "state": "passed",
+      "subjects": [
+       "two__a",
+       "two__b"
+      ],
+      "value": 4
+     }
+    ]
+   },
+   "id": "r3-053",
+   "source": "language mirum \"0.4\";\ncomponent pins(base: solid, r: length, gap: length)\n  ensures measured distance(a, b) >= gap - 1 mm;\n{\n  let x2 = 10 mm + 2 * r + gap;\n  sketch ca { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", 10 mm, 20 mm, r]]; }\n  sketch cb { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", x2, 20 mm, r]]; }\n  extrude a { profile = ca; distance = 5 mm; }\n  extrude b { profile = cb; distance = 5 mm; }\n  boolean ab { operation = \"union\"; target = base; tool = a; }\n  boolean body { operation = \"union\"; target = ab; tool = b; }\n}\ndesign r3_053 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use pins two { base = plate; r = 3 mm; gap = 4 mm; }\n}\n",
+   "source_sha256": "7df45adc7f3f9c6c609f50f533692c2ccab130903b4906b664f585f12a54b14f"
+  },
+  {
+   "category": "measured",
+   "clause": "ensures_measured",
+   "expected": {
+    "decision": "accepted",
+    "predicates": [
+     {
+      "id": "ensures.two.1",
+      "kind": "clearance_ge",
+      "limit": 9,
+      "state": "failed",
+      "subjects": [
+       "two__a",
+       "two__b"
+      ],
+      "value": 8
+     }
+    ]
+   },
+   "id": "r3-054",
+   "source": "language mirum \"0.4\";\ncomponent pins(base: solid, r: length, gap: length)\n  ensures measured distance(a, b) >= gap + 1 mm;\n{\n  let x2 = 10 mm + 2 * r + gap;\n  sketch ca { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", 10 mm, 20 mm, r]]; }\n  sketch cb { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", x2, 20 mm, r]]; }\n  extrude a { profile = ca; distance = 5 mm; }\n  extrude b { profile = cb; distance = 5 mm; }\n  boolean ab { operation = \"union\"; target = base; tool = a; }\n  boolean body { operation = \"union\"; target = ab; tool = b; }\n}\ndesign r3_054 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use pins two { base = plate; r = 4 mm; gap = 8 mm; }\n}\n",
+   "source_sha256": "029b6c3d7b18451261fc4fbf5ff6d4b2f3eba080643691a57e0eaab28df1abb7"
+  },
+  {
+   "category": "measured",
+   "clause": "ensures_measured",
+   "expected": {
+    "decision": "accepted",
+    "predicates": [
+     {
+      "id": "ensures.o__inner.1",
+      "kind": "volume_le",
+      "limit": 76.80000000000001,
+      "state": "passed",
+      "subjects": [
+       "o__inner__pin"
+      ],
+      "value": 75.39822368615503
+     }
+    ]
+   },
+   "id": "r3-055",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures measured volume(pin) <= 3.2 * r * r * h;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ncomponent outer(base: solid, r: length) {\n  use boss inner { base = base; u = 30 mm; v = 20 mm; r = r; h = 6 mm; }\n  name body = inner.body;\n}\ndesign r3_055 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use outer o { base = plate; r = 2 mm; }\n}\n",
+   "source_sha256": "0c5b3b5a12d20004aa321d705aec6d931bdc887afdffccab734919950d1d2b21"
+  },
+  {
+   "category": "measured",
+   "clause": "ensures_measured",
+   "expected": {
+    "decision": "accepted",
+    "predicates": [
+     {
+      "id": "ensures.o__inner.1",
+      "kind": "volume_le",
+      "limit": 172.8,
+      "state": "passed",
+      "subjects": [
+       "o__inner__pin"
+      ],
+      "value": 169.64600329384882
+     }
+    ]
+   },
+   "id": "r3-056",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures measured volume(pin) <= 3.2 * r * r * h;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ncomponent outer(base: solid, r: length) {\n  use boss inner { base = base; u = 30 mm; v = 20 mm; r = r; h = 6 mm; }\n  name body = inner.body;\n}\ndesign r3_056 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use outer o { base = plate; r = 3 mm; }\n}\n",
+   "source_sha256": "0d7a2dc8c85c6e63d1ac63aef1e0b99eab7c0d8c3ee13291651e1658e48874d4"
+  },
+  {
+   "category": "violation",
+   "clause": "where",
+   "expected": {
+    "at": [
+     10,
+     56
+    ],
+    "code": "MEL-C025",
+    "decision": "refused",
+    "message_has": [
+     "r where 0 mm < r and r <= 8 mm",
+     "r = 9 mm"
+    ]
+   },
+   "id": "r3-057",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 0 mm < r and r <= 8 mm, h: length) {\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_057 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 9 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "c17e563e0a1df112394cb3e21649220983ba78fa00521c4202a32935a84d7164"
+  },
+  {
+   "category": "violation",
+   "clause": "requires",
+   "expected": {
+    "at": [
+     12,
+     12
+    ],
+    "code": "MEL-C025",
+    "decision": "refused",
+    "message_has": [
+     "requires h >= r",
+     "h = 2 mm",
+     "r = 3 mm"
+    ]
+   },
+   "id": "r3-058",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  requires h >= r;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_058 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 2 mm; }\n}\n",
+   "source_sha256": "111cf007337a0fdad18e4d5fe9816bb74ea722cf8c92a866b55647ee41500fb8"
+  },
+  {
+   "category": "violation",
+   "clause": "ensures_value",
+   "expected": {
+    "at": [
+     3,
+     3
+    ],
+    "code": "MEL-C025",
+    "decision": "refused",
+    "message_has": [
+     "ensures value r * 2 <= 5 mm",
+     "r = 4 mm"
+    ]
+   },
+   "id": "r3-059",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures value r * 2 <= 5 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_059 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 4 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "8bb67383c65ebbf6657a8022cca0b27d1ab25e34b19f180c4c24bb6f8328f740"
+  },
+  {
+   "category": "violation",
+   "clause": "where",
+   "expected": {
+    "at": [
+     10,
+     56
+    ],
+    "code": "MEL-C025",
+    "decision": "refused",
+    "message_has": [
+     "r where 0 mm < r and r <= 7 mm",
+     "r = 0 mm"
+    ]
+   },
+   "id": "r3-060",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 0 mm < r and r <= 7 mm, h: length) {\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_060 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 0 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "7f4a76f1333e1daf72681bc8e1b3ebc845abc355c1eef8b9bc3dbc09bed9eb09"
+  },
+  {
+   "category": "violation",
+   "clause": "requires",
+   "expected": {
+    "at": [
+     12,
+     12
+    ],
+    "code": "MEL-C025",
+    "decision": "refused",
+    "message_has": [
+     "requires h >= r",
+     "h = 2 mm",
+     "r = 6 mm"
+    ]
+   },
+   "id": "r3-061",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  requires h >= r;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_061 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 6 mm; h = 2 mm; }\n}\n",
+   "source_sha256": "f1bb11a83434fd4ee914869179e367453c12c64aa8c4738f80217e53c50c1d20"
+  },
+  {
+   "category": "violation",
+   "clause": "ensures_value",
+   "expected": {
+    "at": [
+     3,
+     3
+    ],
+    "code": "MEL-C025",
+    "decision": "refused",
+    "message_has": [
+     "ensures value r * 2 <= 4 mm",
+     "r = 6 mm"
+    ]
+   },
+   "id": "r3-062",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures value r * 2 <= 4 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_062 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 6 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "45b2d14fdac373011e6c78081be7b171098e4321e3fcb42f5d10974784ffb6c7"
+  },
+  {
+   "category": "violation",
+   "clause": "where",
+   "expected": {
+    "at": [
+     10,
+     56
+    ],
+    "code": "MEL-C025",
+    "decision": "refused",
+    "message_has": [
+     "r where 0 mm < r and r <= 8 mm",
+     "r = 9 mm"
+    ]
+   },
+   "id": "r3-063",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 0 mm < r and r <= 8 mm, h: length) {\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_063 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 9 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "337d6d18170b31936e36fb09a7f29c97a37a6d67f08a289edbc74b5e1636dc92"
+  },
+  {
+   "category": "violation",
+   "clause": "requires",
+   "expected": {
+    "at": [
+     12,
+     12
+    ],
+    "code": "MEL-C025",
+    "decision": "refused",
+    "message_has": [
+     "requires h >= r",
+     "h = 2 mm",
+     "r = 4 mm"
+    ]
+   },
+   "id": "r3-064",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  requires h >= r;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_064 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 4 mm; h = 2 mm; }\n}\n",
+   "source_sha256": "59580313b669de23150c6debd093bc9c2622b9d26bb314e555e3b49aaa4b41a6"
+  },
+  {
+   "category": "violation",
+   "clause": "ensures_value",
+   "expected": {
+    "at": [
+     3,
+     3
+    ],
+    "code": "MEL-C025",
+    "decision": "refused",
+    "message_has": [
+     "ensures value r * 2 <= 5 mm",
+     "r = 6 mm"
+    ]
+   },
+   "id": "r3-065",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures value r * 2 <= 5 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_065 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 6 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "ac52508b112bbf4123f6b66624b23a744c701656699cb7b3f18a34e625119238"
+  },
+  {
+   "category": "violation",
+   "clause": "where",
+   "expected": {
+    "at": [
+     10,
+     56
+    ],
+    "code": "MEL-C025",
+    "decision": "refused",
+    "message_has": [
+     "r where 0 mm < r and r <= 9 mm",
+     "r = 0 mm"
+    ]
+   },
+   "id": "r3-066",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 0 mm < r and r <= 9 mm, h: length) {\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_066 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 0 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "61f6e8b3e31aeb45df71bbe7180fd3aafb4f99fdce3b3e15c0e517bb385ccb4d"
+  },
+  {
+   "category": "violation",
+   "clause": "requires",
+   "expected": {
+    "at": [
+     12,
+     12
+    ],
+    "code": "MEL-C025",
+    "decision": "refused",
+    "message_has": [
+     "requires h >= r",
+     "h = 1 mm",
+     "r = 5 mm"
+    ]
+   },
+   "id": "r3-067",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  requires h >= r;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_067 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 5 mm; h = 1 mm; }\n}\n",
+   "source_sha256": "2383d1c2e3c41fef5a86ab23b8c999ffd59df0cee127b23b10afbd385f59c19b"
+  },
+  {
+   "category": "violation",
+   "clause": "ensures_value",
+   "expected": {
+    "at": [
+     3,
+     3
+    ],
+    "code": "MEL-C025",
+    "decision": "refused",
+    "message_has": [
+     "ensures value r * 2 <= 5 mm",
+     "r = 3 mm"
+    ]
+   },
+   "id": "r3-068",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures value r * 2 <= 5 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_068 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "b9c26f7d48c07225da6e6093d5c2d650be67fa34b57d14f3e16f81376a9a43c7"
+  },
+  {
+   "category": "violation",
+   "clause": "where",
+   "expected": {
+    "at": [
+     10,
+     56
+    ],
+    "code": "MEL-C025",
+    "decision": "refused",
+    "message_has": [
+     "r where 0 mm < r and r <= 8 mm",
+     "r = 10 mm"
+    ]
+   },
+   "id": "r3-069",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 0 mm < r and r <= 8 mm, h: length) {\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_069 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 10 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "d35baaef709e7d55cb4b7243ac8645880263ee9162b2945fc3e5b51daeb44b5d"
+  },
+  {
+   "category": "violation",
+   "clause": "requires",
+   "expected": {
+    "at": [
+     12,
+     12
+    ],
+    "code": "MEL-C025",
+    "decision": "refused",
+    "message_has": [
+     "requires h >= r",
+     "h = 2 mm",
+     "r = 3 mm"
+    ]
+   },
+   "id": "r3-070",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  requires h >= r;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_070 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 2 mm; }\n}\n",
+   "source_sha256": "797871acb0d9165e23fc7ca9639ace274a07d11e837d3d8e53ac9965b438b12d"
+  },
+  {
+   "category": "violation",
+   "clause": "ensures_value",
+   "expected": {
+    "at": [
+     3,
+     3
+    ],
+    "code": "MEL-C025",
+    "decision": "refused",
+    "message_has": [
+     "ensures value r * 2 <= 6 mm",
+     "r = 4 mm"
+    ]
+   },
+   "id": "r3-071",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures value r * 2 <= 6 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_071 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 4 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "aae88dfae1b9fc393aa1386d66fcd86cb844f36ed91cd35fd4644431d0d70ceb"
+  },
+  {
+   "category": "violation",
+   "clause": "where",
+   "expected": {
+    "at": [
+     10,
+     56
+    ],
+    "code": "MEL-C025",
+    "decision": "refused",
+    "message_has": [
+     "r where 0 mm < r and r <= 5 mm",
+     "r = 0 mm"
+    ]
+   },
+   "id": "r3-072",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 0 mm < r and r <= 5 mm, h: length) {\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_072 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 0 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "6a5fd776373a9d6cbfcf127af26c68240fecd78a7984535023c687bd7b50a846"
+  },
+  {
+   "category": "violation",
+   "clause": "requires",
+   "expected": {
+    "at": [
+     12,
+     12
+    ],
+    "code": "MEL-C025",
+    "decision": "refused",
+    "message_has": [
+     "requires h >= r",
+     "h = 2 mm",
+     "r = 5 mm"
+    ]
+   },
+   "id": "r3-073",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  requires h >= r;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_073 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 5 mm; h = 2 mm; }\n}\n",
+   "source_sha256": "d2f239623214531fd98c2a503c221f59670a57f509482638f0bd82adb1dc6ce1"
+  },
+  {
+   "category": "violation",
+   "clause": "ensures_value",
+   "expected": {
+    "at": [
+     3,
+     3
+    ],
+    "code": "MEL-C025",
+    "decision": "refused",
+    "message_has": [
+     "ensures value r * 2 <= 5 mm",
+     "r = 7 mm"
+    ]
+   },
+   "id": "r3-074",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures value r * 2 <= 5 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_074 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 7 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "e17991a9ba44a4805979d202ff5f709998c06c2d869d1bb44f3cae84f8f9d55f"
+  },
+  {
+   "category": "violation",
+   "clause": "where",
+   "expected": {
+    "at": [
+     10,
+     56
+    ],
+    "code": "MEL-C025",
+    "decision": "refused",
+    "message_has": [
+     "r where 0 mm < r and r <= 8 mm",
+     "r = 11 mm"
+    ]
+   },
+   "id": "r3-075",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 0 mm < r and r <= 8 mm, h: length) {\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_075 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 11 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "446012277fe9f06ef13150329b95830fd40df16ef72a00b8be517c1c3ef8fc63"
+  },
+  {
+   "category": "violation",
+   "clause": "requires",
+   "expected": {
+    "at": [
+     12,
+     12
+    ],
+    "code": "MEL-C025",
+    "decision": "refused",
+    "message_has": [
+     "requires h >= r",
+     "h = 1 mm",
+     "r = 5 mm"
+    ]
+   },
+   "id": "r3-076",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  requires h >= r;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_076 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 5 mm; h = 1 mm; }\n}\n",
+   "source_sha256": "cf4331f659e9c7c651850e9b0e681570a53c9cda7336ca0983467ddcadae79ca"
+  },
+  {
+   "category": "violation",
+   "clause": "ensures_value",
+   "expected": {
+    "at": [
+     3,
+     3
+    ],
+    "code": "MEL-C025",
+    "decision": "refused",
+    "message_has": [
+     "ensures value r * 2 <= 6 mm",
+     "r = 5 mm"
+    ]
+   },
+   "id": "r3-077",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures value r * 2 <= 6 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_077 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 5 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "632be8a2702b16c2786a652bd1177d9a2d11f55cd28b37c9797fc2d343cb3f22"
+  },
+  {
+   "category": "violation",
+   "clause": "where",
+   "expected": {
+    "at": [
+     10,
+     56
+    ],
+    "code": "MEL-C025",
+    "decision": "refused",
+    "message_has": [
+     "r where 0 mm < r and r <= 7 mm",
+     "r = 0 mm"
+    ]
+   },
+   "id": "r3-078",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 0 mm < r and r <= 7 mm, h: length) {\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_078 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 0 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "e7981d4dc231292950f0a58228d4c96a16d4f07d325b8e124fecae2c2c243954"
+  },
+  {
+   "category": "violation",
+   "clause": "requires",
+   "expected": {
+    "at": [
+     12,
+     12
+    ],
+    "code": "MEL-C025",
+    "decision": "refused",
+    "message_has": [
+     "requires h >= r",
+     "h = 2 mm",
+     "r = 4 mm"
+    ]
+   },
+   "id": "r3-079",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  requires h >= r;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_079 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 4 mm; h = 2 mm; }\n}\n",
+   "source_sha256": "c49726e39a1830e52b16d652e9562aab57a4928b365042e4dae2ca39927036ce"
+  },
+  {
+   "category": "violation",
+   "clause": "ensures_value",
+   "expected": {
+    "at": [
+     3,
+     3
+    ],
+    "code": "MEL-C025",
+    "decision": "refused",
+    "message_has": [
+     "ensures value r * 2 <= 6 mm",
+     "r = 5 mm"
+    ]
+   },
+   "id": "r3-080",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures value r * 2 <= 6 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_080 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 5 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "66ca250e15f08c174983ffdcb2836494691fe7aa0a53eef01a307dfa6baf5b4b"
+  },
+  {
+   "category": "violation",
+   "clause": "where",
+   "expected": {
+    "at": [
+     10,
+     56
+    ],
+    "code": "MEL-C025",
+    "decision": "refused",
+    "message_has": [
+     "r where 0 mm < r and r <= 9 mm",
+     "r = 13 mm"
+    ]
+   },
+   "id": "r3-081",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 0 mm < r and r <= 9 mm, h: length) {\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_081 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 13 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "8f5ead8f02cf96d93b108f6b01655c8508456b9ab5a43d54945d08f217f76cef"
+  },
+  {
+   "category": "violation",
+   "clause": "requires",
+   "expected": {
+    "at": [
+     12,
+     12
+    ],
+    "code": "MEL-C025",
+    "decision": "refused",
+    "message_has": [
+     "requires h >= r",
+     "h = 5 mm",
+     "r = 6 mm"
+    ]
+   },
+   "id": "r3-082",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  requires h >= r;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_082 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 6 mm; h = 5 mm; }\n}\n",
+   "source_sha256": "e29f2742cdbb86581bcec82fee77474023c5198732b95551ecd69fcf067a6f09"
+  },
+  {
+   "category": "violation",
+   "clause": "ensures_value",
+   "expected": {
+    "at": [
+     3,
+     3
+    ],
+    "code": "MEL-C025",
+    "decision": "refused",
+    "message_has": [
+     "ensures value r * 2 <= 8 mm",
+     "r = 6 mm"
+    ]
+   },
+   "id": "r3-083",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures value r * 2 <= 8 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_083 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 6 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "3324e3997bde0250f92883ee2666dda16fac39ae07a54c37069dc8941ea81d53"
+  },
+  {
+   "category": "violation",
+   "clause": "where",
+   "expected": {
+    "at": [
+     10,
+     56
+    ],
+    "code": "MEL-C025",
+    "decision": "refused",
+    "message_has": [
+     "r where 0 mm < r and r <= 7 mm",
+     "r = 0 mm"
+    ]
+   },
+   "id": "r3-084",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 0 mm < r and r <= 7 mm, h: length) {\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_084 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 0 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "dd3362083d745ddcff64efbea6fb56fbb1c95184f6e915561a19a8e0a925799a"
+  },
+  {
+   "category": "violation",
+   "clause": "requires",
+   "expected": {
+    "at": [
+     12,
+     12
+    ],
+    "code": "MEL-C025",
+    "decision": "refused",
+    "message_has": [
+     "requires h >= r",
+     "h = 2 mm",
+     "r = 4 mm"
+    ]
+   },
+   "id": "r3-085",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  requires h >= r;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_085 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 4 mm; h = 2 mm; }\n}\n",
+   "source_sha256": "563b3bae4c8bfa807950eb90ee6f8bfde445870618c0e04ae383f265966b7f76"
+  },
+  {
+   "category": "violation",
+   "clause": "ensures_value",
+   "expected": {
+    "at": [
+     3,
+     3
+    ],
+    "code": "MEL-C025",
+    "decision": "refused",
+    "message_has": [
+     "ensures value r * 2 <= 5 mm",
+     "r = 5 mm"
+    ]
+   },
+   "id": "r3-086",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures value r * 2 <= 5 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_086 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 5 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "1e9f9df97c6825a95df999954220d7c1b1168343453b5ba10a7bc0ee5e8efe81"
+  },
+  {
+   "category": "violation",
+   "clause": "where",
+   "expected": {
+    "at": [
+     10,
+     56
+    ],
+    "code": "MEL-C025",
+    "decision": "refused",
+    "message_has": [
+     "r where 0 mm < r and r <= 9 mm",
+     "r = 12 mm"
+    ]
+   },
+   "id": "r3-087",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 0 mm < r and r <= 9 mm, h: length) {\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_087 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 12 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "90411defe3d9360b440539c90b12b66bad1448d8756ba20a0ddb04b78ccb39cd"
+  },
+  {
+   "category": "violation",
+   "clause": "requires",
+   "expected": {
+    "at": [
+     12,
+     12
+    ],
+    "code": "MEL-C025",
+    "decision": "refused",
+    "message_has": [
+     "requires h >= r",
+     "h = 2 mm",
+     "r = 3 mm"
+    ]
+   },
+   "id": "r3-088",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  requires h >= r;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_088 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 2 mm; }\n}\n",
+   "source_sha256": "f56de4250b1a844ca92c8223d43a67d5a4b8d794fa05c1885a25663a3d94f8df"
+  },
+  {
+   "category": "violation",
+   "clause": "ensures_value",
+   "expected": {
+    "at": [
+     3,
+     3
+    ],
+    "code": "MEL-C025",
+    "decision": "refused",
+    "message_has": [
+     "ensures value r * 2 <= 8 mm",
+     "r = 5 mm"
+    ]
+   },
+   "id": "r3-089",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures value r * 2 <= 8 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_089 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 5 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "e3dfdaae5e569c4c156902cd5b7a3a5cb14b3aa2cd41efc17b8881a7ca13e482"
+  },
+  {
+   "category": "violation",
+   "clause": "where",
+   "expected": {
+    "at": [
+     10,
+     56
+    ],
+    "code": "MEL-C025",
+    "decision": "refused",
+    "message_has": [
+     "r where 0 mm < r and r <= 5 mm",
+     "r = 0 mm"
+    ]
+   },
+   "id": "r3-090",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 0 mm < r and r <= 5 mm, h: length) {\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_090 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 0 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "fa86b30520500fcb9e3d378044fc59c3159c9ff7bfd5406fb449afe19caf50e7"
+  },
+  {
+   "category": "violation",
+   "clause": "requires",
+   "expected": {
+    "at": [
+     12,
+     12
+    ],
+    "code": "MEL-C025",
+    "decision": "refused",
+    "message_has": [
+     "requires h >= r",
+     "h = 3 mm",
+     "r = 5 mm"
+    ]
+   },
+   "id": "r3-091",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  requires h >= r;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_091 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 5 mm; h = 3 mm; }\n}\n",
+   "source_sha256": "ebee34509ef785d9702b9de01cb21efa7bb02bd6ba12f9ce5b9c45af44f5a5dc"
+  },
+  {
+   "category": "violation",
+   "clause": "ensures_value",
+   "expected": {
+    "at": [
+     3,
+     3
+    ],
+    "code": "MEL-C025",
+    "decision": "refused",
+    "message_has": [
+     "ensures value r * 2 <= 5 mm",
+     "r = 4 mm"
+    ]
+   },
+   "id": "r3-092",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures value r * 2 <= 5 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_092 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 4 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "afb433aab84b0a7be5618dd7d5da29274e6a255ec1664ece12dc8eaf1f8d08a9"
+  },
+  {
+   "category": "fault",
+   "clause": "reads_later_param",
+   "expected": {
+    "at": [
+     2,
+     71
+    ],
+    "code": "MEL-C006",
+    "decision": "refused"
+   },
+   "id": "r3-093",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where r < h, h: length) {\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_093 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "ef1c7ee3fbb581098689bf362de16e6771f22d7dce56e70ebc345f84e2441786"
+  },
+  {
+   "category": "fault",
+   "clause": "reads_let_in_requires",
+   "expected": {
+    "at": [
+     3,
+     12
+    ],
+    "code": "MEL-C006",
+    "decision": "refused"
+   },
+   "id": "r3-094",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  requires q > 0 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_094 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "4dbc5f9e1609c454fd5f64648643ae11e6c366efff5dabd77994296555df3b98"
+  },
+  {
+   "category": "fault",
+   "clause": "reads_step",
+   "expected": {
+    "at": [
+     3,
+     17
+    ],
+    "code": "MEL-C006",
+    "decision": "refused"
+   },
+   "id": "r3-095",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures value pin > 0 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_095 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "42df026247ea0c1fba4dabe8b29a9bdafadf9c73459f06c410021abb8d942c83"
+  },
+  {
+   "category": "fault",
+   "clause": "unknown_measure",
+   "expected": {
+    "at": [
+     3,
+     20
+    ],
+    "code": "MEL-C027",
+    "decision": "refused"
+   },
+   "id": "r3-096",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures measured mass(pin) <= 1 kg;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_096 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "6c440cd8c98bdd56cf93f908340617622e98b9e71fca4224e97a9db8fe84b359"
+  },
+  {
+   "category": "fault",
+   "clause": "measure_arity",
+   "expected": {
+    "at": [
+     3,
+     20
+    ],
+    "code": "MEL-C027",
+    "decision": "refused"
+   },
+   "id": "r3-097",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures measured distance(pin) >= 1 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_097 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "81346a10bfc70430a16827c74e235a439030c06ad8d71daded48203849595dcc"
+  },
+  {
+   "category": "fault",
+   "clause": "measure_direction",
+   "expected": {
+    "at": [
+     3,
+     34
+    ],
+    "code": "MEL-C027",
+    "decision": "refused"
+   },
+   "id": "r3-098",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures measured extent_z(pin) >= 1 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_098 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "d46f2054d1802cd1cd2d2b3a6112e9232c95a1ed33ff968f1cd0f8a2ad4adc5e"
+  },
+  {
+   "category": "fault",
+   "clause": "measure_unknown_step",
+   "expected": {
+    "at": [
+     3,
+     27
+    ],
+    "code": "MEL-C006",
+    "decision": "refused"
+   },
+   "id": "r3-099",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures measured volume(cap) <= 1 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_099 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "a09d418f36130a42e2f2cd61a0c07b4427de13d7f736df07824f0e8072c1409f"
+  },
+  {
+   "category": "fault",
+   "clause": "measure_dimension",
+   "expected": {
+    "at": [
+     3,
+     35
+    ],
+    "code": "MEL-C010",
+    "decision": "refused"
+   },
+   "id": "r3-100",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures measured volume(pin) <= r * h;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_100 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "f9edf3e7083d4a8fbeba1d03bf795fa44be22b146864ab8507dd7951728c8548"
+  },
+  {
+   "category": "fault",
+   "clause": "compare_dimensions",
+   "expected": {
+    "at": [
+     3,
+     12
+    ],
+    "code": "MEL-C010",
+    "decision": "refused"
+   },
+   "id": "r3-101",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  requires h > 2;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_101 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "caa052475ca087d10472b08295b3282661caa3f1d4a96dfbbfa48fe568c2984e"
+  },
+  {
+   "category": "fault",
+   "clause": "undecided",
+   "expected": {
+    "at": [
+     3,
+     12
+    ],
+    "code": "MEL-C026",
+    "decision": "refused"
+   },
+   "id": "r3-102",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  requires sqrt(r * r * 2) * sqrt(2 * h * h) == 2 * r * h;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_102 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "12665627fd7a7f76cee84762d8dce6e3ee00e76b86532fd82c147c08766cb06e"
+  },
+  {
+   "category": "fault",
+   "clause": "where_on_solid",
+   "expected": {
+    "at": [
+     2,
+     34
+    ],
+    "code": "MEL-C027",
+    "decision": "refused"
+   },
+   "id": "r3-103",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid where base > 0 mm, u: length, v: length, r: length, h: length) {\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_103 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "be90d4ddd0a911a06dd94ffa896ef81731510319924f85d30b126e8a9e9e8e2b"
+  },
+  {
+   "category": "fault",
+   "clause": "reads_later_param",
+   "expected": {
+    "at": [
+     2,
+     71
+    ],
+    "code": "MEL-C006",
+    "decision": "refused"
+   },
+   "id": "r3-104",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where r < h, h: length) {\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_104 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "1ecff61d2ed060717932a1e7828cb9796a82b664e1ed0113543216b2600850f2"
+  },
+  {
+   "category": "fault",
+   "clause": "reads_let_in_requires",
+   "expected": {
+    "at": [
+     3,
+     12
+    ],
+    "code": "MEL-C006",
+    "decision": "refused"
+   },
+   "id": "r3-105",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  requires q > 0 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_105 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "842e879d992e39cb42afa5a79431de03c320418b88135bf9767301fcfd028411"
+  },
+  {
+   "category": "fault",
+   "clause": "reads_step",
+   "expected": {
+    "at": [
+     3,
+     17
+    ],
+    "code": "MEL-C006",
+    "decision": "refused"
+   },
+   "id": "r3-106",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures value pin > 0 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_106 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "edd88cdb002319dff5b24acaca3ebcef6f2b38f9b33c42be9a18dea82afc64be"
+  },
+  {
+   "category": "fault",
+   "clause": "unknown_measure",
+   "expected": {
+    "at": [
+     3,
+     20
+    ],
+    "code": "MEL-C027",
+    "decision": "refused"
+   },
+   "id": "r3-107",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures measured mass(pin) <= 1 kg;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_107 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "c37f0fe9daf6db613ae1bf7a6b1db962f8c1ed34dfa951a3e0e3a1a6b1801081"
+  },
+  {
+   "category": "fault",
+   "clause": "measure_arity",
+   "expected": {
+    "at": [
+     3,
+     20
+    ],
+    "code": "MEL-C027",
+    "decision": "refused"
+   },
+   "id": "r3-108",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures measured distance(pin) >= 1 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_108 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "087a93e3f62da0231e8f835c1c74d4c0dc16d36037d660081d30602f05f258ca"
+  },
+  {
+   "category": "fault",
+   "clause": "measure_direction",
+   "expected": {
+    "at": [
+     3,
+     34
+    ],
+    "code": "MEL-C027",
+    "decision": "refused"
+   },
+   "id": "r3-109",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures measured extent_z(pin) >= 1 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_109 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "051e7b180ee06381a61606d655a5d449e299651a3edd0800823341d487f47507"
+  },
+  {
+   "category": "fault",
+   "clause": "measure_unknown_step",
+   "expected": {
+    "at": [
+     3,
+     27
+    ],
+    "code": "MEL-C006",
+    "decision": "refused"
+   },
+   "id": "r3-110",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures measured volume(cap) <= 1 mm;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_110 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "159bfbadca95e10fcaa95272523b61ce5396e9d6c3cc4db00c6334689e624aa3"
+  },
+  {
+   "category": "fault",
+   "clause": "measure_dimension",
+   "expected": {
+    "at": [
+     3,
+     35
+    ],
+    "code": "MEL-C010",
+    "decision": "refused"
+   },
+   "id": "r3-111",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  ensures measured volume(pin) <= r * h;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_111 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "8b5217de499ebe8d3d994eb000e3f537d58cd285d5e525b6e66e5896f668894b"
+  },
+  {
+   "category": "fault",
+   "clause": "compare_dimensions",
+   "expected": {
+    "at": [
+     3,
+     12
+    ],
+    "code": "MEL-C010",
+    "decision": "refused"
+   },
+   "id": "r3-112",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  requires h > 2;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_112 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "91eb34adf3c9c04e78bd8e175d20501daf4854fcecdc060d7a3711de3d80d408"
+  },
+  {
+   "category": "fault",
+   "clause": "undecided",
+   "expected": {
+    "at": [
+     3,
+     12
+    ],
+    "code": "MEL-C026",
+    "decision": "refused"
+   },
+   "id": "r3-113",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  requires sqrt(r * r * 2) * sqrt(2 * h * h) == 2 * r * h;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_113 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "85a6df248acc5be5f7e390cb6733aba5206f31ffa607cb176203221f68eac128"
+  },
+  {
+   "category": "fault",
+   "clause": "where_on_solid",
+   "expected": {
+    "at": [
+     2,
+     34
+    ],
+    "code": "MEL-C027",
+    "decision": "refused"
+   },
+   "id": "r3-114",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid where base > 0 mm, u: length, v: length, r: length, h: length) {\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_114 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "6ad071909b26cb0daf28a03048520b9969e417b40b9bafb496c71785ac6bd35a"
+  },
+  {
+   "after": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 0 mm < r and r <= 20 mm, h: length)\n  requires h >= r;\n  ensures measured volume(pin) <= 4 * r * r * h;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_114 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "category": "interface",
+   "clause": "where_bound",
+   "expected": {
+    "interface_changed": true
+   },
+   "id": "r3-115",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 0 mm < r, h: length)\n  requires h >= r;\n  ensures measured volume(pin) <= 4 * r * r * h;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_115 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "f382303e2992aec678fe3a1289d3cdca6915ccce8cf9cd266449d6056b15f805"
+  },
+  {
+   "after": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length, h: length)\n  requires h >= r;\n  ensures measured volume(pin) <= 4 * r * r * h;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_115 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "category": "interface",
+   "clause": "where_removed",
+   "expected": {
+    "interface_changed": true
+   },
+   "id": "r3-116",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 0 mm < r, h: length)\n  requires h >= r;\n  ensures measured volume(pin) <= 4 * r * r * h;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_116 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "3cd61af5f134441085c0a548552a2ae4643fa8ade5b1eb8119a0d01093e4ec14"
+  },
+  {
+   "after": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 0 mm < r, h: length)\n  requires h >= r / 2;\n  ensures measured volume(pin) <= 4 * r * r * h;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_116 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "category": "interface",
+   "clause": "requires_changed",
+   "expected": {
+    "interface_changed": true
+   },
+   "id": "r3-117",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 0 mm < r, h: length)\n  requires h >= r;\n  ensures measured volume(pin) <= 4 * r * r * h;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_117 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "d36d8762a682639ae3dc31ccefedb633f2e86e6a84b2b3de4672f7af6b5bcc07"
+  },
+  {
+   "after": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 0 mm < r, h: length)\n  requires h >= r;\n  requires h <= 50 mm;\n  ensures measured volume(pin) <= 4 * r * r * h;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_117 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "category": "interface",
+   "clause": "requires_added",
+   "expected": {
+    "interface_changed": true
+   },
+   "id": "r3-118",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 0 mm < r, h: length)\n  requires h >= r;\n  ensures measured volume(pin) <= 4 * r * r * h;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_118 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "59363d183b3db5bef43f0cefc1db8954037d80162ca840be5cd8ccf8e4c674bc"
+  },
+  {
+   "after": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 0 mm < r, h: length)\n  requires h >= r;\n  ensures measured volume(pin) <= 5 * r * r * h;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_118 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "category": "interface",
+   "clause": "ensures_limit",
+   "expected": {
+    "interface_changed": true
+   },
+   "id": "r3-119",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 0 mm < r, h: length)\n  requires h >= r;\n  ensures measured volume(pin) <= 4 * r * r * h;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_119 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "577c2f3ca5a09dd01c634c940fb9bb83ddd51c1d1b9155522b75f906096ea081"
+  },
+  {
+   "after": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 0 mm < r, h: length)\n  requires h >= r;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_119 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "category": "interface",
+   "clause": "ensures_removed",
+   "expected": {
+    "interface_changed": true
+   },
+   "id": "r3-120",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 0 mm < r, h: length)\n  requires h >= r;\n  ensures measured volume(pin) <= 4 * r * r * h;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_120 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "677408fac3b2bcdd7d6ca8f34515babf6f87e344e45d1ee92a61e16196848536"
+  },
+  {
+   "after": "language mirum \"0.4\";\ncomponent boss(base: solid, u: number, v: length, r: length where 0 mm < r, h: length)\n  requires h >= r;\n  ensures measured volume(pin) <= 4 * r * r * h;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u * 1 mm, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_120 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "category": "interface",
+   "clause": "param_type",
+   "expected": {
+    "interface_changed": true
+   },
+   "id": "r3-121",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 0 mm < r, h: length)\n  requires h >= r;\n  ensures measured volume(pin) <= 4 * r * r * h;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_121 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "a7b5320e2ce86448156f1410fcb8f49d10d336b29ed6060d0581092d6570f94f"
+  },
+  {
+   "after": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, w: length, r: length where 0 mm < r, h: length)\n  requires h >= r;\n  ensures measured volume(pin) <= 4 * r * r * h;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, w, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_121 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; w = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "category": "interface",
+   "clause": "param_renamed",
+   "expected": {
+    "interface_changed": true
+   },
+   "id": "r3-122",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 0 mm < r, h: length)\n  requires h >= r;\n  ensures measured volume(pin) <= 4 * r * r * h;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_122 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "27b7f16603c36e49c264f8fbf8889542d6bfd64ef0fb211e98bafb5dfae7626a"
+  },
+  {
+   "after": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 0 mm < r, h: length)\n  requires h >= r;\n  ensures measured volume(pin) <= 4 * r * r * h;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm + 0 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_122 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "category": "interface",
+   "clause": "body_offset",
+   "expected": {
+    "interface_changed": false
+   },
+   "id": "r3-123",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 0 mm < r, h: length)\n  requires h >= r;\n  ensures measured volume(pin) <= 4 * r * r * h;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_123 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "409fb110ca2db4dd0042ea81d499ebb0b5548ee3ac82ec47999ddb3ae6c0026b"
+  },
+  {
+   "after": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 0 mm < r, h: length)\n  requires h >= r;\n  ensures measured volume(pin) <= 4 * r * r * h;\n{\n  let rr = r;\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_123 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "category": "interface",
+   "clause": "body_let",
+   "expected": {
+    "interface_changed": false
+   },
+   "id": "r3-124",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 0 mm < r, h: length)\n  requires h >= r;\n  ensures measured volume(pin) <= 4 * r * r * h;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_124 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "d221d99b498fe0fe96e9264e840ece4e544e67433e55475db81aca4bb7fb4105"
+  },
+  {
+   "after": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 0 mm < r, h: length)\n  requires h >= r;\n  ensures measured volume(pin) <= 4 * r * r * h;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r * 1]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_124 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "category": "interface",
+   "clause": "body_profile",
+   "expected": {
+    "interface_changed": false
+   },
+   "id": "r3-125",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 0 mm < r, h: length)\n  requires h >= r;\n  ensures measured volume(pin) <= 4 * r * r * h;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_125 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "5412885207871adabd5a662e25d60ac829de9314e15ba7a5bb796c2330e58303"
+  },
+  {
+   "after": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 0 mm < r, h: length)\n  requires h >= r;\n  ensures measured volume(pin) <= 4 * r * r * h;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  // the pin\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_125 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "category": "interface",
+   "clause": "body_comment",
+   "expected": {
+    "interface_changed": false
+   },
+   "id": "r3-126",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 0 mm < r, h: length)\n  requires h >= r;\n  ensures measured volume(pin) <= 4 * r * r * h;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_126 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "7400733bb7d1e257448fdb6232cb6bf8b242c12e28323548a4c802a741041703"
+  },
+  {
+   "after": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 0 mm < r, h: length)\n  requires   h>=r ;\n  ensures measured volume(pin) <= 4 * r * r * h;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_126 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "category": "interface",
+   "clause": "format_only",
+   "expected": {
+    "interface_changed": false
+   },
+   "id": "r3-127",
+   "source": "language mirum \"0.4\";\ncomponent boss(base: solid, u: length, v: length, r: length where 0 mm < r, h: length)\n  requires h >= r;\n  ensures measured volume(pin) <= 4 * r * r * h;\n{\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", u, v, r]]; }\n  extrude pin { profile = c; distance = h; }\n  boolean body { operation = \"union\"; target = base; tool = pin; }\n}\ndesign r3_127 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 80 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss k { base = plate; u = 20 mm; v = 20 mm; r = 3 mm; h = 9 mm; }\n}\n",
+   "source_sha256": "16f16864971125308d0b4080af7080c0dc9bcce754e7be81b3fcb09749866bbf"
+  }
+ ],
+ "seed": 20261224
+}

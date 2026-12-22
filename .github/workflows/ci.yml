@@ -262,12 +262,42 @@ jobs:
           echo "MEL-M3-JSON-GZ-B64 $(gzip -9c M3-gate.json | base64 -w0)"
           exit $status
 
+  mel-r3:
+    # MEL 0.4 R3 (component contracts): the frozen 127-program corpus. Refinement, requires and ensures value
+    # violations at their code, span and evaluated arguments; measured ensures as instance-scoped predicates;
+    # interface-hash review; the rechecker; the formatter; M3's verdicts unchanged. Pure Python, no CAD.
+    name: MEL R3 contracts (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install the pinned pure dependencies
+        run: python -m pip install pydantic==2.9.2 pydantic_core==2.23.4 pytest==8.3.3
+      - name: Run the R3 tests
+        env:
+          PYTHONPATH: .:backend
+        run: python -m pytest -q -p no:cacheprovider backend/tests/test_mel_r3_contracts.py
+      - name: Run the R3 gate
+        env:
+          PYTHONPATH: .:backend
+          MEL_R3_CI_JOB: "mel-r3 run ${{ github.run_id }} commit ${{ github.sha }}"
+        run: |
+          status=0
+          python scripts/mel_r3.py all --out R3-gate.json || status=$?
+          echo "MEL-R3-JSON-GZ-B64 $(gzip -9c R3-gate.json | base64 -w0)"
+          exit $status
+
   # One check name for every fast job, so a merge rule can require "Quick checks"
   # without listing each job. Add any new fast job to `needs` (test_quick_checks_config.py checks).
   quick-checks:
     name: Quick checks
     needs: [lint, schema-tests, chatgpt-stage-1, airfoil-unit-tests, aero-integration-tests, mel-frontend-windows,
-            mel-r1, mel-r2, mel-m3]
+            mel-r1, mel-r2, mel-m3, mel-r3]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -443,6 +473,40 @@ jobs:
         with:
           name: mel-r5
           path: out/R5-gate.json
+          retention-days: 30
+          if-no-files-found: error
+
+  mel-r3-measured:
+    # MEL 0.4 R3 item 3: every measured ensures of the frozen R3 corpus, built with OCCT in the gate image, reaches
+    # the state its closed-form volume, extent or distance gives, and the rechecker agrees with the certificate.
+    # Runs only for mel-0.4/ pull requests; not part of any merge gate.
+    name: MEL R3 measured ensures (gate image)
+    needs: [changes, native-image]
+    if: needs.changes.outputs.code == 'true' && startsWith(github.head_ref, 'mel-0.4/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-image
+      - name: Load the verification image
+        run: gunzip -c mirum-integration-verify.tar.gz | docker load
+      - name: Build every measured R3 program offline in the gate image
+        run: |
+          mkdir -p out && chmod 777 out
+          digest=$(docker image inspect --format '{{.Id}}' mirum-integration-verify)
+          echo "image $digest"
+          status=0
+          docker run --rm --network none --read-only --init             --cap-drop ALL --security-opt no-new-privileges             --memory 8g --cpus 4 --tmpfs /tmp:rw,exec,size=2g,mode=1777             -v "$PWD/out:/out" -e MIRUM_IMAGE_DIGEST="$digest" -e MEL_R3_CI_JOB="mel-r3-measured run ${{ github.run_id }} commit ${{ github.sha }}"             mirum-integration-verify             python scripts/mel_r3.py measured --out /out/R3-measured.json || status=$?
+          echo "MEL-R3M-JSON-GZ-B64 $(gzip -9c out/R3-measured.json | base64 -w0)"
+          exit $status
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mel-r3-measured
+          path: out/R3-measured.json
           retention-days: 30
           if-no-files-found: error
 

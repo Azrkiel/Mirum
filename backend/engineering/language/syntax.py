@@ -188,13 +188,47 @@ ItemV2 = Union[Field, LetDecl, NameDecl, StepDecl, RequireDecl, UseDecl]
 
 
 @dataclass(frozen=True)
+class Compare:
+    """MEL 0.4 (R3): ``left op right`` in a contract clause, op one of < <= > >= == !=."""
+    op: str
+    left: 'ValueV2'
+    right: 'ValueV2'
+    span: Span = field(compare=False, repr=False)
+    op_span: Span = field(compare=False, repr=False)
+
+
+@dataclass(frozen=True)
+class Clause:
+    """MEL 0.4 (R3): ``requires c and ...;`` (kind ``requires``) or ``ensures value c and ...;`` (``ensures_value``)."""
+    kind: str
+    parts: tuple[Compare, ...]
+    span: Span = field(compare=False, repr=False)
+    notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
+
+
+@dataclass(frozen=True)
+class Measured:
+    """MEL 0.4 (R3): ``ensures measured measure(s[, t]) op limit;``."""
+    measure: str
+    subjects: tuple['Ref', ...]
+    op: str
+    limit: 'ValueV2'
+    span: Span = field(compare=False, repr=False)
+    measure_span: Span = field(compare=False, repr=False)
+    op_span: Span = field(compare=False, repr=False)
+    notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
+    kind: str = 'ensures_measured'
+
+
+@dataclass(frozen=True)
 class Param:
-    """MEL 0.4: one component parameter ``name: type``."""
+    """MEL 0.4: one component parameter ``name: type`` with an optional ``where`` refinement (R3)."""
     name: str
     type: str
     span: Span = field(compare=False, repr=False)
     name_span: Span = field(compare=False, repr=False)
     type_span: Span = field(compare=False, repr=False)
+    where: tuple[Compare, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -207,6 +241,7 @@ class ComponentDecl:
     name_span: Span = field(compare=False, repr=False)
     notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
     close_notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
+    clauses: tuple = ()  # R3: Clause and Measured, in source order, between the parameters and the body
 
 
 @dataclass(frozen=True)
