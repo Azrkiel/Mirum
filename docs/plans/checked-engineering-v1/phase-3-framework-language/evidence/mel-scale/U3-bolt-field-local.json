@@ -1,0 +1,143 @@
+{
+ "bolt_field": {
+  "field": {
+   "check_seconds": [
+    {
+     "distances": 0.078,
+     "index": 0.018
+    },
+    {
+     "distances": 0.0,
+     "index": 0.001
+    }
+   ],
+   "checks": [
+    {
+     "candidate_pairs": 3994002,
+     "id": "check.1",
+     "min_distance": 4.0,
+     "pose_classes": 4,
+     "state": "passed",
+     "text": "check clearance(field) >= 4 mm;"
+    },
+    {
+     "candidate_pairs": 0,
+     "id": "check.2",
+     "min_distance": null,
+     "pose_classes": 0,
+     "state": "passed",
+     "text": "check no_interference;"
+    }
+   ],
+   "leaves": 1000000,
+   "level": {
+    "blocked_by": "import:bolt",
+    "gates": false,
+    "reported": "L1"
+   },
+   "ok": true,
+   "part_builds": 1,
+   "part_certificates": 1,
+   "peak_rss_mb": 3483.8,
+   "step": {
+    "bytes": 561419788,
+    "bytes_per_instance": 561.4,
+    "expected_leaves": 1000000,
+    "instances": 1000000,
+    "matches": true,
+    "max_placement_error_mm": 0.0,
+    "products": 2,
+    "reread_instances": 1000000,
+    "reread_leaves": 1000000,
+    "reread_ok": true,
+    "reread_products": 2,
+    "seconds": {
+     "reread_model": 169.111,
+     "write": 171.701
+    }
+   }
+  },
+  "over_cap": {
+   "error": {
+    "code": "MEL-R012",
+    "message": "the worker went over its memory cap"
+   },
+   "files_left": 0,
+   "ok": false,
+   "reported_by": "parent"
+  },
+  "recheck": {
+   "agree": true,
+   "differences": [],
+   "ok": true,
+   "peak_rss_mb": 1362.8,
+   "seconds": 170.1
+  },
+  "summary": {
+   "cap_mb": 4096,
+   "clearance_min_distance": 4.0,
+   "clearance_pairs": 3994002,
+   "clearance_pose_classes": 4,
+   "clearance_seconds": 0.096,
+   "clearance_state": "passed",
+   "leaves": 1000000,
+   "no_interference": "passed",
+   "over_cap": {
+    "bolts": 2000000,
+    "code": "MEL-R012",
+    "files_left": 0,
+    "returncode": -11,
+    "stderr_tail": "",
+    "wall_seconds": 385.2
+   },
+   "part_builds": 1,
+   "part_certificates": 1,
+   "passed": true,
+   "peak_rss_mb": 3483.8,
+   "rechecker_agrees": true,
+   "rechecker_peak_rss_mb": 1362.8,
+   "rechecker_seconds": 170.1,
+   "seconds": 1103.8,
+   "step_bytes": 561419788,
+   "step_error_mm": 0.0,
+   "step_instances": 1000000,
+   "step_products": 2,
+   "step_seconds": {
+    "reread_model": 169.111,
+    "write": 171.701
+   },
+   "wall_seconds": 547.2
+  }
+ },
+ "environment": {
+  "ci_job": null,
+  "cpus": 4,
+  "image": null,
+  "platform": "Linux-6.18.44-fc-v4990-x86_64-with-glibc2.39",
+  "python": "3.11.18"
+ },
+ "frozen": {
+  "fixtures.json": "14b8f702d81a99da589fa74114f3cccadb3d1e42197361a9aeb4d65fbf622915",
+  "samples.json": "bb2b4ec9e55e65ffbc26b685174ceeeb39cccba011d2d15e6ad2afecba5b4ac8"
+ },
+ "manifest_root_hashes": {
+  "bolt_field": {
+   "parts": 1,
+   "root_sha256": "7865a0cbf9e63b044d9c6da19d5d180ee385cabef6dcf6685b9fed933fc9f0c4"
+  },
+  "mixed": {
+   "groups": 100,
+   "parts": 10000,
+   "placements": 1000000,
+   "root_sha256": "cd1b7cecb721e95c882a473ccdf9638b29889e5325bd5f12219e496e0f5c0104",
+   "units": 10101
+  },
+  "over_cap": {
+   "root_sha256": "43bc4acba0912e6c601a7dad8bd77c8fdeeb5e0737f44a802044da4cdc47b6b3"
+  },
+  "ten_million": {
+   "root_sha256": "37dc15f83e376edd18ebb15ca963412ed6581ca87607d7331dce8c2e074301f4",
+   "units": 101011
+  }
+ }
+}

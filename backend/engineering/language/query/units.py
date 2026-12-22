@@ -143,7 +143,7 @@ class UnitModel:
                     table[id(item)] = None
                     break
                 try:
-                    if face['kind'] != getattr(item, 'unit', 'part') or face['height'] + 1 > self.max_depth:
+                    if face['kind'] != item.unit or face['height'] + 1 > self.max_depth:
                         check_import(item, face['kind'], face['height'], ctx.read('content', child), self.max_depth)
                 except MelError as exc:
                     table[id(item)] = exc
