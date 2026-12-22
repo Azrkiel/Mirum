@@ -10,7 +10,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from . import use_backend
-from .shapes import Shape, Size, SizeError, words
+from .shapes import Shape, Size, SizeError, plain, words
 
 DESIGNS = Path(__file__).with_name('designs')
 MAX_SOURCE = 64 * 1024
@@ -66,13 +66,13 @@ def compile_design(source: bytes):
         compiled = compile_construction(source)
     except MelError as exc:
         d = exc.diagnostic
-        raise DesignError(f'{d.message} (line {d.span.start.line}, {d.code})', {
+        raise DesignError(f'{plain(d.message, 300)} (line {d.span.start.line}, {d.code})', {
             'code': d.code, 'message': d.message, 'hint': d.hint, 'line': d.span.start.line,
             'column': d.span.start.column}) from None
     support = construct_supports(compiled.ir, 'occt')
     if not support.supported:
         d = support.diagnostics[0]
-        raise DesignError(f'{d.message} ({d.code})', {'code': d.code, 'message': d.message, 'hint': d.hint})
+        raise DesignError(f'{plain(d.message, 300)} ({d.code})', {'code': d.code, 'message': d.message, 'hint': d.hint})
     return compiled
 
 

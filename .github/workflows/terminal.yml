@@ -88,7 +88,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: python3 -m pip install --break-system-packages uv==0.11.32 || python -m pip install uv==0.11.32
       - run: |
-          uv venv --python 3.10
+          uv venv --python 3.12
           uv pip install -e . pytest==8.3.3 hypothesis==6.168.5
       - run: uv run --no-sync python -m pytest mirum_terminal/tests -q --tb=short --durations=12 -p no:cacheprovider
 
@@ -111,6 +111,13 @@ jobs:
             google-chrome $flags --screenshot="shots/$name.png" "file://$PWD/$page" 2>/dev/null
             google-chrome $flags --dump-dom "file://$PWD/$page" 2>/dev/null > dom.html
             grep -q 'data-ready="yes"' dom.html || { echo "$name did not start"; exit 1; }
+          done
+      - name: TEMPORARY small pictures in the log
+        run: |
+          du -k parts/*/* | sort -rn | head -30
+          for shot in shots/*.png; do
+            convert "$shot" -resize 760x -quality 62 small.jpg || python3 -c "print('no convert')"
+            echo "PICTURE $(basename "$shot")"; base64 -w 4000 small.jpg; echo "ENDPICTURE"
           done
       - uses: actions/upload-artifact@v4
         if: always()

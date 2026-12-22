@@ -19,7 +19,7 @@ import time
 import uuid
 import webbrowser
 from dataclasses import asdict, replace
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -203,7 +203,8 @@ def _listener(host_header: str, answer: dict, done: threading.Event, state: str)
 
 
 def _server(answer, done, state):
-    class Server(HTTPServer):
+    class Server(ThreadingHTTPServer):  # threads: browsers open spare connections that would block a single one
+        daemon_threads = True
         allow_reuse_address = os.name != 'nt'  # on Windows it would let another program share the port
 
     # OpenAI lets the port differ between sign-ins, so a busy port (the Codex CLI uses the same one) is no problem.

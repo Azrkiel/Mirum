@@ -157,11 +157,14 @@ def test_a_busy_port_is_no_problem(store):
     import socket
     openai = OpenAI()
     with socket.socket() as busy:
+        if os.name != 'nt':  # as the sign-in itself does, so an earlier test's closed socket is not in the way
+            busy.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             busy.bind(('127.0.0.1', signin.CALLBACK_PORT))
         except OSError:
             pass  # something else has it, which is the case under test
-        busy.listen()
+        else:
+            busy.listen()
         signin.sign_in(store, openai.client, open_browser=openai.browser(), wait_s=20)
     assert urlsplit(openai.asked[0]['redirect_uri']).port != signin.CALLBACK_PORT
 
