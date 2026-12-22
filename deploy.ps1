@@ -39,6 +39,11 @@ function Run-SSH {
 # ── Main ─────────────────────────────────────────────────────────────────────
 
 if (-not $LogsOnly) {
+    # Since 2026-12-22 docker-compose.yml is for your own computer: it opens the page without the access
+    # token and holds a ChatGPT sign-in. OpenAI does not allow that sign-in on a hosted server.
+    Write-Host "ERROR: docker-compose.yml no longer runs on a server. The hosted site deploys with deploy/fly/README.md." -ForegroundColor Red
+    exit 1
+
     Write-Host ""
     Write-Host "==> Syncing backend..." -ForegroundColor Yellow
     Run-SCP "C:\Users\Kevin\Developments\T2CIII\backend" "$RDIR/"

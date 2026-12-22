@@ -7,6 +7,7 @@ temporary folder. The id is an unguessable bearer value, like the other resource
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import logging
 import os
@@ -68,8 +69,10 @@ class Reference:
         return sum(len(p['data']) for p in self.pages) + 4096
 
     async def reading(self, index: int, selection=None) -> Reading:
-        """The settled reading of a drawing or picture; the model is asked once per file, provider and model."""
-        key = (type(selection).__name__, getattr(selection, 'model', None))
+        """The settled reading of a drawing or picture; each signed-in person's model is asked once per file."""
+        # By session too: a reading paid for by one person's plan is not handed to someone else with the file's id.
+        session = getattr(selection, 'session', None)
+        key = (getattr(selection, 'model', None), hashlib.sha256(session.encode()).hexdigest() if session else None)
         async with self.lock:
             if key not in self.readings:
                 from generation_provider import ChatGPTGenerationError

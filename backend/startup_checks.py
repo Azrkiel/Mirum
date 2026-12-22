@@ -228,10 +228,10 @@ def enforce(env=os.environ) -> None:
 
 
 def hide_environment() -> bool:
-    """Linux: keep other processes of this user out of ``/proc/<our pid>``, where the provider keys can be read.
+    """Linux: keep other processes of this user out of ``/proc/<our pid>``, where our secrets can be read.
 
     The workers that parse uploads and run generated CAD get a clean environment but share our user, so a parser
-    bug could otherwise reach the keys through their parent. A worker resets the flag on exec, so ProcessRunner
+    bug could otherwise reach the access token or a signed-in session through their parent. A worker resets the flag on exec, so ProcessRunner
     still finds and reaps its own. Returns whether it worked; a failure is logged, never fatal.
     """
     import ctypes

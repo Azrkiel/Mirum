@@ -43,6 +43,9 @@ services:
       # MIRUM_ENGINEERING_MAX_BRIEFS_PER_CLIENT: "100"
       # MIRUM_ENGINEERING_MAX_BODY_BYTES: "65536"
     read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
     tmpfs:
       - /tmp:size=256M
       - /tmp/mirum:size=256M,uid=10001,gid=10001,mode=0700
@@ -82,6 +85,9 @@ services:
       MIRUM_CHATGPT_URL: http://chatgpt:8765
       NO_PROXY: backend,chatgpt,localhost,127.0.0.1
       no_proxy: backend,chatgpt,localhost,127.0.0.1
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
     networks:
       - default
       - chatgpt_private

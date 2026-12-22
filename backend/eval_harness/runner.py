@@ -526,6 +526,9 @@ def main() -> None:
             "It runs on your own ChatGPT plan; backend/eval_harness/README.md shows how to sign in."
         )
 
+    from startup_checks import hide_environment
+    hide_environment()  # the sandboxed scripts run as the same user and must not read the session above
+
     _suppress_side_effects()
 
     prompts = _load_prompts(args.filter, args.regression_for)

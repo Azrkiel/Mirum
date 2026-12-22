@@ -56,7 +56,7 @@ from debug import log_event as debug_log_event
 from exporters import get_available_formats
 from generation_plans import GenerationPlan, GenerationPlans, PlanBinding
 from generation_provider import (
-    SESSION_HEADER, ChatGPTGenerationError, ChatGPTSelection, GenerationSelection, selection_from_headers, session_token,
+    MODEL_PATTERN, SESSION_HEADER, ChatGPTGenerationError, ChatGPTSelection, GenerationSelection, selection_from_headers, session_token,
     use_selection,
 )
 from reference_inputs.context import (
@@ -164,7 +164,8 @@ def _verification_warning(cert: dict | None) -> str:
 async def _lifespan(application: FastAPI):
     from startup_checks import enforce, hide_environment
     enforce()
-    if os.environ.get("MIRUM_DEPLOYMENT") == "release":
+    # The access token opens the ChatGPT connection service too, and signed-in sessions pass through this process.
+    if os.environ.get("MIRUM_DEPLOYMENT") == "release" or os.environ.get("MIRUM_ACCESS_TOKEN"):
         hide_environment()
     from process_runner import ProcessRunner
     from engineering.api_v1 import create_runtime
@@ -328,7 +329,7 @@ class ModelChoice(BaseModel):
     X-Mirum-ChatGPT-Model names the model for requests that leave it out here.
     """
     provider: Literal["chatgpt"] = "chatgpt"
-    model: str | None = Field(default=None, min_length=1, max_length=200)
+    model: str | None = Field(default=None, pattern=MODEL_PATTERN)
 
 
 class FreeformRequest(GenerateRequest, ModelChoice):

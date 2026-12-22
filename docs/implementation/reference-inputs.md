@@ -78,7 +78,7 @@ Files never raise the assurance of a result.
   material files are never opened, PDFium builds carry no JavaScript.
 - Pictures are rebuilt from pixels, so metadata and the original bytes go no further. The upload itself is not kept. What
   was read stays in memory for up to one hour.
-- In release mode the API hides its own environment from other processes of its user, so a parser bug in a worker cannot read
+- When it holds an access token, the API hides its own environment from other processes of its user, so a parser bug in a worker cannot read
   the access token through its parent. XFOIL and AVL get no secrets either. Files that the API's
   user can read are still in reach of such a bug, and so is the init process that `compose.release.yml` puts in front of the API.
 - A clarifying question can hold words from a file. Answers are therefore sent apart (`answers` in the request), and the
