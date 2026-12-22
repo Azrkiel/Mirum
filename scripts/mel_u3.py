@@ -483,17 +483,24 @@ def _capped(command: list[str], cap: int = MEMORY_CAP, timeout: int = 5400, work
             'sys.argv = %r; runpy.run_path(%r, run_name="__main__")' % (cap, cap, [__file__] + command + ['--out', str(out)],
                                                                          __file__))
     t0 = time.perf_counter()
-    proc = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, timeout=timeout)
+    err = Path(tempfile.mkdtemp(prefix='u3-err-')) / 'stderr.txt'
+    with open(err, 'w') as stderr:
+        proc = subprocess.Popen([sys.executable, '-c', code], stdout=subprocess.DEVNULL, stderr=stderr)
+        _, status, usage = os.wait4(proc.pid, 0)  # this child's own peak resident memory
+    proc.returncode = os.waitstatus_to_exitcode(status)
+    stderr_text = err.read_text(errors='replace')
     wall = time.perf_counter() - t0
-    peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss / 1024
+    peak = usage.ru_maxrss / 1024
     result = json.loads(out.read_text()) if out.exists() else None
-    if result is None and work is not None and ('MemoryError' in proc.stderr or 'bad_alloc' in proc.stderr
-                                                or 'OutOfMemory' in proc.stderr or proc.returncode < 0):
+    at_cap = peak >= 0.9 * cap / 2 ** 20
+    if result is None and work is not None and ('MemoryError' in stderr_text or 'bad_alloc' in stderr_text
+                                                or 'OutOfMemory' in stderr_text or (proc.returncode < 0 and at_cap)):
         _clear(work)  # the worker died at its cap before it could report: MEL-R012, and its files are removed
         result = {'ok': False, 'error': {'code': 'MEL-R012', 'message': 'the worker went over its memory cap'},
-                  'files_left': sum(1 for _ in work.rglob('*')), 'reported_by': 'parent'}
+                  'files_left': sum(1 for _ in work.rglob('*')), 'reported_by': 'parent',
+                  'signal': -proc.returncode if proc.returncode < 0 else None, 'child_peak_rss_mb': round(peak, 1)}
     return {'returncode': proc.returncode, 'result': result, 'peak_rss_mb': round(peak, 1),
-            'wall_seconds': round(wall, 1), 'stderr_tail': proc.stderr[-800:] if proc.returncode else ''}
+            'wall_seconds': round(wall, 1), 'stderr_tail': stderr_text[-800:] if proc.returncode else ''}
 
 
 def _memory_failure(exc: BaseException) -> bool:
@@ -583,9 +590,10 @@ def bolt_field_gate(n: int = 1000) -> dict:
         'step_seconds': step.get('seconds'),
         'rechecker_agrees': (recheck['result'] or {}).get('agree'),
         'rechecker_seconds': (recheck['result'] or {}).get('seconds'),
-        'rechecker_peak_rss_mb': (recheck['result'] or {}).get('peak_rss_mb'),
-        'peak_rss_mb': (r or {}).get('peak_rss_mb'), 'cap_mb': MEMORY_CAP // 2 ** 20, 'wall_seconds': main['wall_seconds'],
-        'over_cap': {'bolts': 2_000_000, 'returncode': over_cap['returncode'], 'code': (o.get('error') or {}).get('code'),
+        'rechecker_peak_rss_mb': recheck['peak_rss_mb'],
+        'peak_rss_mb': main['peak_rss_mb'], 'cap_mb': MEMORY_CAP // 2 ** 20, 'wall_seconds': main['wall_seconds'],
+        'over_cap': {'bolts': 2_000_000, 'returncode': over_cap['returncode'],
+                     'child_peak_rss_mb': over_cap['peak_rss_mb'], 'signal': o.get('signal'), 'code': (o.get('error') or {}).get('code'),
                      'files_left': o.get('files_left'), 'wall_seconds': over_cap['wall_seconds'],
                      'stderr_tail': over_cap['stderr_tail'][-300:]}}
     summary['passed'] = (main['returncode'] == 0 and r.get('ok') and summary['part_builds'] == 1
@@ -596,6 +604,8 @@ def bolt_field_gate(n: int = 1000) -> dict:
                          and summary['step_products'] == 2 and summary['step_instances'] == n * n
                          and summary['step_error_mm'] is not None
                          and summary['step_error_mm'] <= TARGETS['step_error_mm'] and summary['rechecker_agrees']
+                         and summary['peak_rss_mb'] < MEMORY_CAP / 2 ** 20
+                         and summary['rechecker_peak_rss_mb'] < MEMORY_CAP / 2 ** 20
                          and summary['over_cap']['code'] == 'MEL-R012' and summary['over_cap']['files_left'] == 0)
     summary['seconds'] = round(time.perf_counter() - t0, 1)
     return {'summary': summary, 'field': r, 'recheck': recheck['result'], 'over_cap': o}
