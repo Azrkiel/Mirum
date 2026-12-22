@@ -1,0 +1,63 @@
+{
+  "additionalProperties": false,
+  "description": "The mel_patch_v0_1 record that turns the head into the sent source, or null when none of the four ops\ncan express the change; review shows a whole-file proposal as this patch.",
+  "properties": {
+    "api_version": {
+      "const": "mirum_program_api_v0_1",
+      "default": "mirum_program_api_v0_1",
+      "enum": [
+        "mirum_program_api_v0_1"
+      ],
+      "title": "Api Version",
+      "type": "string"
+    },
+    "base_source_sha256": {
+      "maxLength": 64,
+      "minLength": 64,
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Base Source Sha256",
+      "type": "string"
+    },
+    "derived_patch": {
+      "anyOf": [
+        {
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Derived Patch"
+    },
+    "head_revision_id": {
+      "maxLength": 32,
+      "minLength": 32,
+      "pattern": "^[0-9a-f]{32}$",
+      "title": "Head Revision Id",
+      "type": "string"
+    },
+    "program_id": {
+      "maxLength": 32,
+      "minLength": 32,
+      "pattern": "^[0-9a-f]{32}$",
+      "title": "Program Id",
+      "type": "string"
+    },
+    "source_sha256": {
+      "maxLength": 64,
+      "minLength": 64,
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Source Sha256",
+      "type": "string"
+    }
+  },
+  "required": [
+    "program_id",
+    "head_revision_id",
+    "base_source_sha256",
+    "source_sha256"
+  ],
+  "title": "PatchDerived",
+  "type": "object"
+}

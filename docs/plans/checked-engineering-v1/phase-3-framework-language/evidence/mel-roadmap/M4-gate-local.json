@@ -1,0 +1,138 @@
+{
+ "ci_job": null,
+ "frozen": {
+  "corpus.json": "f4667d3f818f04e4c79e4b3b9b2eecd5719e5cc509a16e50b28719dc4109d7ba",
+  "proposals.json": "9ce9418e7f51d6107b614c0430ed4cb4e9b02a77a3f775007fe245254016587c",
+  "protected-supplement.json": "064376b17bf5d8f14fd28328352c79135c22e55935bcf39d088975b6e875eb1e",
+  "protected.json": "ddf8ac7ee068f0d758f921fd98e3db7ed733faf2d33b0c78d6ca6d70e98ccb12"
+ },
+ "items": {
+  "1": {
+   "applied": 237,
+   "comments_kept": 237,
+   "derive_equal": 237,
+   "derive_none": 0,
+   "errata": [
+    "rename-120",
+    "rename-124"
+   ],
+   "format_stable": 237,
+   "header_kept": 237,
+   "miss_count": 0,
+   "misses": [],
+   "oracle_equal": 237,
+   "pass": true,
+   "refusals": 40,
+   "refused_as_expected": 40,
+   "seconds": 24.85
+  },
+  "2": {
+   "by_class": {
+    "backend": 14,
+    "exports": 14,
+    "import_line": 15,
+    "lock_field": 14,
+    "require_block": 12,
+    "requirement_read": 29,
+    "requirement_v0_1": 20
+   },
+   "excluded": {
+    "import_line-038": {
+     "got": "MEL-P005",
+     "reason": "the head (a U3 negative fixture) does not parse (MEL-P005), so no patch applies to it"
+    },
+    "requirement_read-003": {
+     "got": "applied",
+     "reason": "the generator replaced the new let's own line, so the requirements read no let; the protected-supplement rows replace them"
+    },
+    "requirement_read-004": {
+     "got": "applied",
+     "reason": "the generator replaced the new let's own line, so the requirements read no let; the protected-supplement rows replace them"
+    },
+    "requirement_read-007": {
+     "got": "applied",
+     "reason": "the generator replaced the new let's own line, so the requirements read no let; the protected-supplement rows replace them"
+    },
+    "requirement_read-010": {
+     "got": "applied",
+     "reason": "the generator replaced the new let's own line, so the requirements read no let; the protected-supplement rows replace them"
+    },
+    "requirement_read-011": {
+     "got": "applied",
+     "reason": "the generator replaced the new let's own line, so the requirements read no let; the protected-supplement rows replace them"
+    },
+    "requirement_read-012": {
+     "got": "applied",
+     "reason": "the generator replaced the new let's own line, so the requirements read no let; the protected-supplement rows replace them"
+    },
+    "requirement_read-015": {
+     "got": "applied",
+     "reason": "the generator replaced the new let's own line, so the requirements read no let; the protected-supplement rows replace them"
+    },
+    "requirement_v0_1-095": {
+     "got": "applied",
+     "reason": "a no-op: the head already has tip_force = 60 N, so the requirements do not change"
+    }
+   },
+   "header": "no op names the header; item 1 checks every applied patch keeps it",
+   "misses": [],
+   "pass": true,
+   "seconds": 1.1,
+   "small": {},
+   "whole_file_guard": {
+    "checked": 50,
+    "refused": 50,
+    "renames": 19
+   }
+  },
+  "3": {
+   "errata": [
+    "patch-008"
+   ],
+   "kinds": {
+    "patch": 60,
+    "whole_file": 60
+   },
+   "misses": [],
+   "pass": true,
+   "replayed_equal": 120,
+   "seconds": 4.11
+  },
+  "4": {
+   "allowed": 38,
+   "allowed_needed": 38,
+   "complete_fixes": 28,
+   "fix_removed_or_replaced": 28,
+   "miss_count": 0,
+   "misses": [],
+   "negatives": 427,
+   "pass": true,
+   "path_inside_item": 347,
+   "path_needed": 347,
+   "rule": 427,
+   "seconds": 8.09,
+   "templates": 246
+  },
+  "5": {
+   "pass": true,
+   "seconds": 24.17,
+   "summary": "12 passed, 3 warnings in 21.49s"
+  },
+  "6": {
+   "expected_tree": [
+    "e71892a155a569e7bf1d3b1214ee732c6647ce155855c8ca191b2ef0b27ffb02",
+    636
+   ],
+   "frozen_tree": [
+    "e71892a155a569e7bf1d3b1214ee732c6647ce155855c8ca191b2ef0b27ffb02",
+    636
+   ],
+   "pass": true,
+   "r5": "the mel-r5 CI job (gate image) runs R5 gate on this branch",
+   "replay_and_verdict_tests": "50 passed in 1.68s",
+   "seconds": 2.61
+  }
+ },
+ "pass": true,
+ "python": "3.11.18"
+}

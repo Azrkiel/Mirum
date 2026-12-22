@@ -298,6 +298,39 @@ class ProgramClient:
         """MCP-only stage: same route as stage. The MCP server supplies the guard hash (D12)."""
         return self._stage('propose', program_id, source, source_id, expected_parent, require_requirements_sha256)
 
+    # ----------------------------------------------------------------------- structured patches (MEL M4)
+
+    def _program_json(self, name, model, **fields):
+        spec = api.OPERATIONS_BY_NAME[name]
+        req = self._model(model, **fields)
+        body = json.dumps(req.model_dump(mode='json', exclude={'program_id'}), sort_keys=True,
+                          separators=(',', ':')).encode('ascii')
+        return self._json(spec, {'pid': req.program_id}, body=body, content_type=_JSON_MEDIA)
+
+    def patch(self, program_id: str, patch: dict, source_id: str | None = None, expected_parent: str | None = None,
+              require_requirements_sha256: str | None = None) -> api.StageResponse:
+        return self._program_json('patch', api.PatchRequest, program_id=program_id, patch=patch,
+                                  source_id=source_id, expected_parent=expected_parent,
+                                  require_requirements_sha256=require_requirements_sha256)
+
+    def propose_patch(self, program_id: str, patch: dict, source_id: str | None = None,
+                      expected_parent: str | None = None,
+                      require_requirements_sha256: str | None = None) -> api.StageResponse:
+        """MCP-only patch: same route as patch. The MCP server supplies the guard hash, as for propose."""
+        return self._program_json('patch', api.PatchRequest, program_id=program_id, patch=patch,
+                                  source_id=source_id, expected_parent=expected_parent,
+                                  require_requirements_sha256=require_requirements_sha256)
+
+    def patch_preview(self, program_id: str, patch: dict, source_id: str | None = None) -> api.PatchPreview:
+        return self._program_json('patch_preview', api.PatchPreviewRequest, program_id=program_id, patch=patch,
+                                  source_id=source_id)
+
+    def patch_derive(self, program_id: str, source: bytes, source_id: str | None = None) -> api.PatchDerived:
+        spec = api.OPERATIONS_BY_NAME['patch_derive']
+        req = self._model(api.PatchDeriveRequest, program_id=program_id, source_id=source_id)
+        return self._json(spec, {'pid': req.program_id}, body=self._mel(source), content_type=api.MEL_MEDIA_TYPE,
+                          headers={api.HEADER_SOURCE_ID: req.source_id})
+
     # -------------------------------------------------------------------------------------- revisions
 
     def review(self, revision_id: str, brief_sha256: str, acknowledged_fields, reviewed_by: str) -> api.RevisionResponse:

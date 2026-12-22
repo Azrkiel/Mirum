@@ -95,6 +95,8 @@ def build_parser(stdout=None) -> argparse.ArgumentParser:
             if _is_tuple(info):
                 sp.add_argument(flag, dest=name, nargs='*', default=[], required=info.is_required(),
                                 help=help_text)
+            elif name == 'patch':
+                sp.add_argument(name, help='mel_patch_v0_1 JSON file (read once, at most 64 KiB).')
             elif info.is_required():
                 sp.add_argument(name, help=help_text)
             else:
@@ -126,6 +128,24 @@ def _read_source(path) -> bytes:
             return handle.read(api.MAX_MEL_BODY_BYTES + 1)
     except (OSError, ValueError):
         raise _Fail(api.invalid_request('invalid_field', field='file')) from None
+
+
+def _read_patch(path) -> dict:
+    """A patch file: one JSON object of at most 64 KiB (MEL M4). The patch layer checks the record itself."""
+    try:
+        if not os.path.isfile(path):
+            raise OSError
+        with open(path, 'rb') as handle:
+            data = handle.read(api.MAX_JSON_BODY_BYTES + 1)
+    except (OSError, ValueError):
+        raise _Fail(api.invalid_request('invalid_field', field='patch')) from None
+    try:
+        value = api.bounded_json_loads(data)
+    except api.BoundsError as exc:
+        raise _Fail(api.error(exc.code)) from None
+    if not isinstance(value, dict):
+        raise _Fail(api.error('malformed_json'))
+    return value
 
 
 def _refuse_out() -> _Fail:
@@ -200,6 +220,8 @@ def _online(ns, environ, transport, stdout) -> int:
     kwargs = {name: getattr(ns, name) for name, _ in _model_fields(spec)}
     if spec.body == 'mel':
         kwargs['source'] = _read_source(ns.file)
+    if 'patch' in kwargs:
+        kwargs['patch'] = _read_patch(kwargs['patch'])
     result = getattr(client, spec.name)(**kwargs)
     stdout.write(_dump(result))
     revision = getattr(result, 'revision', None)
