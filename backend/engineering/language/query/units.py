@@ -49,7 +49,7 @@ def split_source(text: bytes) -> tuple[bytes, list[str]]:
     from engineering.language.lexer import tokenize_v0_4
     from engineering.language.parser import sniff_version
     try:
-        if sniff_version(text) != '0.4':
+        if sniff_version(text) not in ('0.4', '0.5'):
             return text, []
         tokens, _ = tokenize_v0_4(text)
     except MelError:

@@ -480,13 +480,13 @@ def compile_source(source: bytes | str, *, source_id: str | None = None, deadlin
         raise _error('MEL-S016', 'source_id must be a relative label of [A-Za-z0-9._-] segments, at most '
                      '128 characters', _ZERO, 'source_id')
     from .lexer import decode
-    from .parser import V0_2, V0_3, V0_4, sniff_version
+    from .parser import V0_2, V0_3, V0_4, V0_5, sniff_version
     decode(source)  # size, BOM and UTF-8 checks before any encoding below
     data = source.encode('utf-8') if isinstance(source, str) else bytes(source)
     version = sniff_version(data)
     if version == V0_2:
         return _compile_v0_2_capability(data, source_id, guard)
-    if version in (V0_3, V0_4):  # MEL R1: a 0.3 capability design compiles like a 0.2 one (0.4 too, without
+    if version in (V0_3, V0_4, V0_5):  # MEL R1: a 0.3 capability design compiles like a 0.2 one (0.4 too, without
         return _compile_v0_2_capability(data, source_id, guard, version=version)  # components)
     program = parse(data)
     guard.check(program.design_span, 'design')  # security review LOW-1 (PR #138): parse counts too
@@ -518,9 +518,9 @@ def _compile_v0_2_capability(data: bytes, source_id: str | None, guard: _Deadlin
     """A "0.2" (or "0.3") capability design compiles exactly like v0.1 (same capability schemas and codes)."""
     import dataclasses
 
-    from .parser import parse_v0_2, parse_v0_3, parse_v0_4
+    from .parser import parse_v0_2, parse_v0_3, parse_v0_4, parse_v0_5
     from .syntax import Assignment, Field, StepDecl
-    program = {'0.3': parse_v0_3, '0.4': parse_v0_4}.get(version, parse_v0_2)(data)
+    program = {'0.3': parse_v0_3, '0.4': parse_v0_4, '0.5': parse_v0_5}.get(version, parse_v0_2)(data)
     guard.check(program.design_span, 'design')
     if program.components:  # MEL 0.4: components are construction templates
         raise make('MEL-C027', program.components[0].span, 'components are for construction designs; a capability '
@@ -540,7 +540,7 @@ def _compile_v0_2_capability(data: bytes, source_id: str | None, guard: _Deadlin
         value = _to_v0_1_value(f.value)
         if value is None:
             raise _error('MEL-S008', f'{f.name} must be a quantity, a string or a list; capability designs '
-                         'have no references' + (' or arithmetic' if version in ('0.3', '0.4') else ''), f.span,
+                         'have no references' + (' or arithmetic' if version in ('0.3', '0.4', '0.5') else ''), f.span,
                          f.name)
         assignments.append(Assignment(f.name, value, f.span, f.name_span))
     legacy = Program(program.version, program.design, tuple(assignments), program.span, program.design_span,
@@ -558,7 +558,7 @@ def compile_construction(source: bytes | str, *, source_id: str | None = None,
     Raises MelError with one diagnostic; never returns partial IR."""
     from .lexer import decode
     from .lower_construct import compile_construction_program
-    from .parser import V0_2, V0_3, V0_4, parse_v0_2, parse_v0_3, parse_v0_4, sniff_version
+    from .parser import V0_2, V0_3, V0_4, V0_5, parse_v0_2, parse_v0_3, parse_v0_4, parse_v0_5, sniff_version
     from .syntax import Field
     limit = _check_deadline_arg(deadline_s)
     if source_id is not None and not _valid_source_id(source_id):
@@ -567,11 +567,11 @@ def compile_construction(source: bytes | str, *, source_id: str | None = None,
     decode(source)
     data = source.encode('utf-8') if isinstance(source, str) else bytes(source)
     version = sniff_version(data)
-    if version not in (V0_2, V0_3, V0_4):
+    if version not in (V0_2, V0_3, V0_4, V0_5):
         parse(data)  # reports the v0.1 frontend's own error first (header, lexical, syntax)
         raise make('MEL-P003', _ZERO, 'construction designs need language mirum "0.2"')
     start = clock()
-    program = {V0_3: parse_v0_3, V0_4: parse_v0_4}.get(version, parse_v0_2)(data)
+    program = {V0_3: parse_v0_3, V0_4: parse_v0_4, V0_5: parse_v0_5}.get(version, parse_v0_2)(data)
     if program.items and all(isinstance(i, Field) for i in program.items):
         raise make('MEL-C001', program.items[0].span, 'this is a capability design; compile it with '
                    'compile_source')
