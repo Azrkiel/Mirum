@@ -511,6 +511,48 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
+  mel-u1:
+    # MEL scale plan U1 (query-based compiler): the frozen stand-ins of 10,000, 100,000 and 1,000,000 steps and
+    # their edit sets, the S2 edit corpus and every corpus program, through the query engine and its content
+    # store, against today's one-shot compile. Pure Python, no CAD. Runs only for mel-scale/ pull requests; not
+    # part of any merge gate.
+    name: MEL scale U1 query compiler (Linux)
+    needs: [changes]
+    if: needs.changes.outputs.code == 'true' && startsWith(github.head_ref, 'mel-scale/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install the pinned pure dependencies
+        run: python -m pip install pydantic==2.9.2 pydantic_core==2.23.4 pytest==8.3.3
+      - name: Run the U1 tests
+        env:
+          PYTHONPATH: .:backend
+        run: python -m pytest -q -p no:cacheprovider backend/tests/test_mel_scale_u1.py
+      - name: Run the U1 gate (10k, 100k and 1M steps)
+        env:
+          PYTHONPATH: .:backend
+          MEL_U1_CI_JOB: "mel-u1 run ${{ github.run_id }} commit ${{ github.sha }}"
+        run: |
+          status=0
+          python scripts/mel_scale_bench.py u1 --sizes 10k,100k,1m --out U1-gate.json || status=$?
+          # rows are large; the log keeps the gzip of the summary without per-edit rows
+          python -c "import json; d=json.load(open('U1-gate.json')); [s['edits'].pop('rows') for s in d['stand_ins'].values()]; d['s2_edits'].pop('rows'); json.dump(d, open('U1-summary.json','w'), sort_keys=True)"
+          echo "MEL-U1-JSON-GZ-B64 $(gzip -9c U1-summary.json | base64 -w0)"
+          exit $status
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mel-u1
+          path: U1-gate.json
+          retention-days: 30
+          if-no-files-found: error
+
   mel-speed-s3:
     # MEL speed S3 evidence: the frozen 180-edit set (S2's 105 edits and 75 requirement edits, 23 of them
     # mutations), the corpus, the fresh-delivery cases and the seeded damaged verdict, with the step and verdict
