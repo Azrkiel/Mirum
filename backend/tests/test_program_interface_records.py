@@ -33,9 +33,13 @@ D5_ROUTES = {
     ('POST', '/revisions/{rid}/cancel'), ('POST', '/revisions/{rid}/restore'),
     ('POST', '/revisions/{rid}/rebuild'), ('POST', '/revisions/{rid}/compare'),
     ('GET', '/revisions/{rid}/artifacts/{fmt}'),
+    # MEL roadmap M4: structured patches
+    ('POST', '/programs/{pid}/patch'), ('POST', '/programs/{pid}/patch/preview'),
+    ('POST', '/programs/{pid}/patch/derive'),
 }
 OPS = ['validate', 'format', 'plan', 'check', 'program_create', 'stage', 'propose', 'review', 'run', 'status', 'cancel',
-       'inspect', 'history', 'diff', 'restore', 'rebuild', 'export']
+       'inspect', 'history', 'diff', 'restore', 'rebuild', 'export',
+       'patch', 'propose_patch', 'patch_preview', 'patch_derive']
 
 
 def _cases():
@@ -75,19 +79,24 @@ def test_d5_route_set_is_exact():
         '/revisions/{rid}', '/revisions/{rid}/evidence', '/programs/{pid}/journal'}
     assert I.get_operation('diff').http_path == '/revisions/{rid}/compare'
     assert I.get_operation('propose').routes == I.get_operation('stage').routes
+    assert I.get_operation('propose_patch').routes == I.get_operation('patch').routes
 
 
 def test_mcp_set_exact_and_human_only():
     assert set(I.MCP_TOOL_NAMES) == {'validate', 'format', 'plan', 'check', 'propose', 'status', 'inspect',
-                                     'history', 'diff', 'run', 'cancel'}
-    for gone in ('program_create', 'review', 'restore', 'rebuild', 'export', 'stage'):
+                                     'history', 'diff', 'run', 'cancel',
+                                     'propose_patch', 'patch_preview', 'patch_derive'}
+    for gone in ('program_create', 'review', 'restore', 'rebuild', 'export', 'stage', 'patch'):
         assert 'mcp' not in I.get_operation(gone).transports
     assert [op.name for op in I.OPERATIONS if op.human_only] == ['review']
     assert I.get_operation('propose').transports == ('mcp',)
+    assert I.get_operation('propose_patch').transports == ('mcp',)
     assert all(not I.get_operation(n).mutating for n in
-               ('validate', 'format', 'plan', 'check', 'status', 'inspect', 'history', 'diff', 'export'))
+               ('validate', 'format', 'plan', 'check', 'status', 'inspect', 'history', 'diff', 'export',
+                'patch_preview', 'patch_derive'))
     assert all(I.get_operation(n).mutating for n in
-               ('program_create', 'stage', 'propose', 'review', 'run', 'cancel', 'restore', 'rebuild'))
+               ('program_create', 'stage', 'propose', 'review', 'run', 'cancel', 'restore', 'rebuild', 'patch',
+                'propose_patch'))
 
 
 def test_input_models_strict_and_carry_no_source_text():

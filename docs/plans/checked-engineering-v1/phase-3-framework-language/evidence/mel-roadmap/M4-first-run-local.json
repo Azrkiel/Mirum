@@ -1,0 +1,161 @@
+{
+ "ci_job": null,
+ "frozen": {
+  "corpus.json": "f4667d3f818f04e4c79e4b3b9b2eecd5719e5cc509a16e50b28719dc4109d7ba",
+  "proposals.json": "9ce9418e7f51d6107b614c0430ed4cb4e9b02a77a3f775007fe245254016587c",
+  "protected.json": "ddf8ac7ee068f0d758f921fd98e3db7ed733faf2d33b0c78d6ca6d70e98ccb12"
+ },
+ "items": {
+  "1": {
+   "applied": 237,
+   "comments_kept": 237,
+   "derive_equal": 237,
+   "derive_none": 0,
+   "format_stable": 237,
+   "header_kept": 237,
+   "miss_count": 3,
+   "misses": [
+    {
+     "id": "rename-120",
+     "why": "not the oracle source"
+    },
+    {
+     "id": "rename-124",
+     "why": "not the oracle source"
+    },
+    {
+     "id": "rename-155",
+     "why": "not the oracle source"
+    }
+   ],
+   "oracle_equal": 234,
+   "pass": false,
+   "refusals": 40,
+   "refused_as_expected": 40,
+   "seconds": 11.49
+  },
+  "2": {
+   "by_class": {
+    "backend": 14,
+    "exports": 14,
+    "import_line": 16,
+    "lock_field": 14,
+    "require_block": 12,
+    "requirement_read": 16,
+    "requirement_v0_1": 21
+   },
+   "header": "no op names the header; item 1 checks every applied patch keeps it",
+   "misses": [
+    {
+     "id": "requirement_read-002",
+     "why": "whole-file edit keeps the requirements hash"
+    },
+    {
+     "got": "applied",
+     "id": "requirement_read-003"
+    },
+    {
+     "got": "applied",
+     "id": "requirement_read-004"
+    },
+    {
+     "id": "requirement_read-005",
+     "why": "whole-file edit keeps the requirements hash"
+    },
+    {
+     "got": "applied",
+     "id": "requirement_read-007"
+    },
+    {
+     "id": "requirement_read-008",
+     "why": "whole-file edit keeps the requirements hash"
+    },
+    {
+     "got": "applied",
+     "id": "requirement_read-010"
+    },
+    {
+     "got": "applied",
+     "id": "requirement_read-011"
+    },
+    {
+     "got": "applied",
+     "id": "requirement_read-012"
+    },
+    {
+     "id": "requirement_read-014",
+     "why": "whole-file edit keeps the requirements hash"
+    },
+    {
+     "got": "applied",
+     "id": "requirement_read-015"
+    },
+    {
+     "got": "MEL-P005",
+     "id": "import_line-038"
+    },
+    {
+     "got": "applied",
+     "id": "requirement_v0_1-095"
+    },
+    {
+     "id": "requirement_v0_1-095",
+     "why": "whole-file edit keeps the requirements hash"
+    }
+   ],
+   "pass": false,
+   "seconds": 0.54,
+   "small": {},
+   "whole_file_guard": {
+    "checked": 49,
+    "refused": 44
+   }
+  },
+  "3": {
+   "kinds": {
+    "patch": 60,
+    "whole_file": 60
+   },
+   "misses": [],
+   "pass": true,
+   "replayed_equal": 120,
+   "seconds": 2.52
+  },
+  "4": {
+   "allowed": 38,
+   "allowed_needed": 38,
+   "complete_fixes": 28,
+   "fix_removed_or_replaced": 28,
+   "miss_count": 0,
+   "misses": [],
+   "negatives": 427,
+   "pass": true,
+   "path_inside_item": 347,
+   "path_needed": 347,
+   "rule": 427,
+   "seconds": 2.42,
+   "templates": 246
+  },
+  "5": {
+   "pass": true,
+   "seconds": 6.62,
+   "summary": "12 passed, 3 warnings in 5.17s"
+  },
+  "6": {
+   "expected_tree": [
+    "e71892a155a569e7bf1d3b1214ee732c6647ce155855c8ca191b2ef0b27ffb02",
+    636
+   ],
+   "frozen_tree": [
+    "e71892a155a569e7bf1d3b1214ee732c6647ce155855c8ca191b2ef0b27ffb02",
+    636
+   ],
+   "pass": true,
+   "r5": "the mel-r5 CI job (gate image) runs R5 gate on this branch",
+   "replay_and_verdict_tests": "50 passed in 0.84s",
+   "seconds": 1.25
+  }
+ },
+ "pass": false,
+ "python": "3.11.18"
+}

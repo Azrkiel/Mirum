@@ -1,0 +1,2133 @@
+{
+ "count": 107,
+ "rows": [
+  {
+   "class": "requirement_read",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_83 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  let m4_base = 2700 kg_per_m3;\n  let m4_density = m4_base;\n  require {\n    mass_max = ((53.5 mm - 6.993 mm) * 2 kg) / 1 mm;\n    density = m4_density;\n  }\n}\n",
+   "id": "requirement_read-000",
+   "patch": {
+    "base_source_sha256": "c36649e2f3eea1546716895db9de9721134a6cb6d4764129a92a4f05cc998ac0",
+    "ops": [
+     {
+      "op": "set",
+      "path": "m4_base",
+      "value": "1 mm"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-083+lifted"
+  },
+  {
+   "class": "requirement_read",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_195 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  let m4_base = 2700 kg_per_m3;\n  let m4_density = m4_base;\n  require {\n    mass_max = ((1 m * 0.5) * 2 kg) / 1 mm;\n    density = m4_density;\n  }\n}\n",
+   "id": "requirement_read-001",
+   "patch": {
+    "base_source_sha256": "b4eec77479231dbf9bca0addd15a2ccc154bea92c4d5e510e75d4c6f2cc7f2f9",
+    "ops": [
+     {
+      "name": "m4_base",
+      "op": "remove"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-195+lifted"
+  },
+  {
+   "class": "requirement_read",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_86 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  let m4_base = 2700 kg_per_m3;\n  let m4_density = m4_base;\n  require {\n    mass_max = ((15 cm * 1.5) * 2 kg) / 1 mm;\n    density = m4_density;\n  }\n}\n",
+   "id": "requirement_read-002",
+   "patch": {
+    "base_source_sha256": "5b95f334868e19f347e698da85a247c7cfea64050edd6cc811dface9fde1a255",
+    "ops": [
+     {
+      "from": "m4_base",
+      "op": "rename",
+      "to": "m4_base_m4"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-086+lifted"
+  },
+  {
+   "class": "requirement_read",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_167 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  let m4_density = m4_density;\n  require {\n    mass_max = (((0.1 m - 8.911 mm) * (0.75 / 2.25)) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "id": "requirement_read-003",
+   "patch": {
+    "base_source_sha256": "af3fbb73b7991abb00a161520bb298633310c750c258d2bd563a249ddae4bc7f",
+    "ops": [
+     {
+      "op": "set",
+      "path": "m4_density",
+      "value": "1 mm"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-167+lifted"
+  },
+  {
+   "class": "requirement_read",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_186 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  let m4_density = m4_density;\n  require {\n    mass_max = ((0.108 m + 6.42 in) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "id": "requirement_read-004",
+   "patch": {
+    "base_source_sha256": "8120e0fb1b932d629abdae733f99e3aad3f38df34360421f5bcfea5c64a5bf3f",
+    "ops": [
+     {
+      "name": "m4_density",
+      "op": "remove"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-186+lifted"
+  },
+  {
+   "class": "requirement_read",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_107 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  let m4_base = 2700 kg_per_m3;\n  let m4_density = m4_base;\n  require {\n    mass_max = (6.5 in * 2 kg) / 1 mm;\n    density = m4_density;\n  }\n}\n",
+   "id": "requirement_read-005",
+   "patch": {
+    "base_source_sha256": "ba89dc1a3282ded3fef1aeb376695053f29fe8fa5fc81d89264f7453e8f50d3d",
+    "ops": [
+     {
+      "from": "m4_base",
+      "op": "rename",
+      "to": "m4_base_m4"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-107+lifted"
+  },
+  {
+   "class": "requirement_read",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_179 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  let m4_base = 2700 kg_per_m3;\n  let m4_density = m4_base;\n  require {\n    mass_max = (((190.1 mm * 188 mm) / 35.825 mm) * 2 kg) / 1 mm;\n    density = m4_density;\n  }\n}\n",
+   "id": "requirement_read-006",
+   "patch": {
+    "base_source_sha256": "416636002c1f86024c7befe47f48d60cd15dafcb3832dab29926a557aeb34090",
+    "ops": [
+     {
+      "op": "set",
+      "path": "m4_base",
+      "value": "1 mm"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-179+lifted"
+  },
+  {
+   "class": "requirement_read",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_100 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  let m4_density = m4_density;\n  require {\n    mass_max = (((4.689 in * 0.5) + (0.162 m * (1.5 / 2))) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "id": "requirement_read-007",
+   "patch": {
+    "base_source_sha256": "6d5421d6cd3728d5f742c89670f4b79d2e5aa9493fdc29c61e619a8814f11da5",
+    "ops": [
+     {
+      "name": "m4_density",
+      "op": "remove"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-100+lifted"
+  },
+  {
+   "class": "requirement_read",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_159 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  let m4_base = 2700 kg_per_m3;\n  let m4_density = m4_base;\n  require {\n    mass_max = ((((1 m * 2) / 0.5) + 165.460 mm) * 2 kg) / 1 mm;\n    density = m4_density;\n  }\n}\n",
+   "id": "requirement_read-008",
+   "patch": {
+    "base_source_sha256": "fe439be48e4e26e3ceba024eaa3addf5de64e77615b12b4bdfb8e7becd00ad20",
+    "ops": [
+     {
+      "from": "m4_base",
+      "op": "rename",
+      "to": "m4_base_m4"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-159+lifted"
+  },
+  {
+   "class": "requirement_read",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_189 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  let m4_base = 2700 kg_per_m3;\n  let m4_density = m4_base;\n  require {\n    mass_max = ((82.522 mm * 7) * 2 kg) / 1 mm;\n    density = m4_density;\n  }\n}\n",
+   "id": "requirement_read-009",
+   "patch": {
+    "base_source_sha256": "c2aa0a42af19de54e8bf0b88c0fed35f004b9f0690b84a6e3ceeaca661de7da5",
+    "ops": [
+     {
+      "op": "set",
+      "path": "m4_base",
+      "value": "1 mm"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-189+lifted"
+  },
+  {
+   "class": "requirement_read",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_135 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  let m4_density = m4_density;\n  require {\n    mass_max = (1 m * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "id": "requirement_read-010",
+   "patch": {
+    "base_source_sha256": "5983fa70127144db1a6cba000eaf0ad917c45616adaaae738aca04f389565db5",
+    "ops": [
+     {
+      "name": "m4_density",
+      "op": "remove"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-135+lifted"
+  },
+  {
+   "class": "requirement_read",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_48 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  let m4_density = m4_density;\n  require {\n    mass_max = ((((35.1 mm * (3 / 2.25)) * (163 mm * 0.75)) / ((5 in * 1.930 in) / 0.138 m)) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "id": "requirement_read-011",
+   "patch": {
+    "base_source_sha256": "82c3c66828ac6c8762d1dec159b147ea29ec59f275cdb9d1c265f8057959b549",
+    "ops": [
+     {
+      "from": "m4_density",
+      "op": "rename",
+      "to": "m4_density_m4"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-048+lifted"
+  },
+  {
+   "class": "requirement_read",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_177 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  let m4_density = m4_density;\n  require {\n    mass_max = ((13.0 cm * 3) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "id": "requirement_read-012",
+   "patch": {
+    "base_source_sha256": "9daa51365492de3048290a2e7a23ba6e2c43865a8bdeab2c3c8d06892a44267c",
+    "ops": [
+     {
+      "op": "set",
+      "path": "m4_density",
+      "value": "1 mm"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-177+lifted"
+  },
+  {
+   "class": "requirement_read",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_169 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  let m4_base = 2700 kg_per_m3;\n  let m4_density = m4_base;\n  require {\n    mass_max = (sqrt(((24.331 mm * 7) * (24.331 mm * 7)) + (((97.723 mm * 42.673 mm) / 103.76 mm) * ((97.723 mm * 42.673 mm) / 103.76 mm))) * 2 kg) / 1 mm;\n    density = m4_density;\n  }\n}\n",
+   "id": "requirement_read-013",
+   "patch": {
+    "base_source_sha256": "1de75c6b6837285769f11cc1f7770a11dac414e8c871291cadeaf994ed0f8ad3",
+    "ops": [
+     {
+      "name": "m4_base",
+      "op": "remove"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-169+lifted"
+  },
+  {
+   "class": "requirement_read",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_62 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  let m4_base = 2700 kg_per_m3;\n  let m4_density = m4_base;\n  require {\n    mass_max = (((6.24 cm * 7) * 2) * 2 kg) / 1 mm;\n    density = m4_density;\n  }\n}\n",
+   "id": "requirement_read-014",
+   "patch": {
+    "base_source_sha256": "22d30baf81dc75d650285d5d001d32fcc0b9d951335364833c5b830f675df3f5",
+    "ops": [
+     {
+      "from": "m4_base",
+      "op": "rename",
+      "to": "m4_base_m4"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-062+lifted"
+  },
+  {
+   "class": "requirement_read",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_106 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  let m4_density = m4_density;\n  require {\n    mass_max = (((((7.608 mm * 44.7 mm) / 126.001 mm) * (0.173 m - 62.693 mm)) / 77.170 mm) * 2 kg) / 1 mm;\n    density = 2700 kg_per_m3;\n  }\n}\n",
+   "id": "requirement_read-015",
+   "patch": {
+    "base_source_sha256": "21383011d393788ea6a58f47cb2950c2e42f59cc9cb2425260752623fd5c0d8a",
+    "ops": [
+     {
+      "op": "set",
+      "path": "m4_density",
+      "value": "1 mm"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-106+lifted"
+  },
+  {
+   "class": "require_block",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_27 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 1 m + 188.5 mm;\n  }\n}\n",
+   "id": "require_block-016",
+   "patch": {
+    "base_source_sha256": "253d6792d30033a5602960aa83aaaf01845e4b362a533a5544c46ff86be07193",
+    "ops": [
+     {
+      "after": "body",
+      "op": "insert",
+      "text": "require { mass_max = 1 kg; }"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-027"
+  },
+  {
+   "class": "require_block",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.4\";\ncomponent boss(r: length, h: length, at: length) {\n  let d = r * 2;\n  sketch c { plane = \"XY\"; offset = at; profile = [[\"circle\", 0 mm, 0 mm, d / 2]]; }\n  extrude body { profile = c; distance = h; }\n}\ncomponent holed(plate: solid, r: length, h: length) {\n  use boss pin { r = r; h = h; at = 0 mm; }\n  boolean body { operation = \"subtract\"; target = plate; tool = pin.body; }\n}\ncomponent pair(r: length, gap: length) {\n  use boss a { r = r; h = 4 mm; at = 10 mm; }\n  use boss b { r = r; h = gap; at = 10 mm; }\n  boolean body { operation = \"union\"; target = a.body; tool = b.body; }\n}\ncomponent arr(n: count, src: solid) {\n  pattern p { target = src; arrangement = \"linear\"; count = n; direction = \"X\"; spacing = 50 mm; }\n}\ncomponent polar(n: count, a: angle, src: solid) {\n  pattern p { target = src; arrangement = \"polar\"; count = n; axis = \"Z\"; step = a; }\n}\ndesign m3_039 {\n  let base_r = 0.5 mm;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", 100 mm, 100 mm, 2 mm]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use pair p1 { r = 2 mm + 1 mm; gap = base_r * 4; }\n  boolean u1 { operation = \"union\"; target = plate; tool = p1.body; }\n  extrude pin2 { profile = c; distance = 3 mm; }\n  use arr a2 { n = 2; src = pin2; }\n  boolean u2 { operation = \"union\"; target = u1; tool = a2.p; }\n  extrude pin3 { profile = c; distance = 3 mm; }\n  use polar a3 { n = 4; a = 45 deg; src = pin3; }\n  boolean u3 { operation = \"union\"; target = u2; tool = a3.p; }\n  use holed h4 { plate = u3; r = 1 mm; h = 10 mm; }\n}\n",
+   "id": "require_block-017",
+   "patch": {
+    "base_source_sha256": "55d6d4426d0ab8bb3680174bb84c4298509453e35a0a9877a0d20e3eda843a3f",
+    "ops": [
+     {
+      "after": "u3",
+      "op": "insert",
+      "text": "require { mass_max = 1 kg; }"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "m3/m3-039"
+  },
+  {
+   "class": "require_block",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.5\";\nassembly c {\n  use part plate = sha256:e847e4182f371122f58deb7ab1263eba86907cbb934c3a9773e7eea9691a1275;\n  use part bolt = sha256:4c6fb4a5dadc2d11ee252b5a24b6aeb52cf4ae48c681b34664569b9c2d314a26;\n  array g = bolt { grid = [[10 mm, 0 mm, 0 mm, 3]]; }\n  check clearance(g) >= 4.5 mm;\n}\n",
+   "id": "require_block-018",
+   "patch": {
+    "base_source_sha256": "abbf0d3cf32f4522df4fbde49aca6e22d1ab9e6eacdfdc86e9ed2f86be11674e",
+    "ops": [
+     {
+      "after": "g",
+      "op": "insert",
+      "text": "require { mass_max = 1 kg; }"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "u3/check.pos.3"
+  },
+  {
+   "class": "require_block",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_246 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = sqrt(2.25 - 1.5 * 1.5 - 0.000001) * 1 mm;\n  }\n}\n",
+   "id": "require_block-019",
+   "patch": {
+    "base_source_sha256": "3f8ff4ebdb7389bd23bbee37dd10b81ded0475f8e86530a61ef5bf6bb12bb0db",
+    "ops": [
+     {
+      "after": "body",
+      "op": "insert",
+      "text": "require { mass_max = 1 kg; }"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-246"
+  },
+  {
+   "class": "require_block",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured extent_x(nope) <= 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "id": "require_block-020",
+   "patch": {
+    "base_source_sha256": "8b4689de4ecd4a866735cfd8eb85cc75f8b99efa480b7952dd9c66eeefd9c006",
+    "ops": [
+     {
+      "after": "out",
+      "op": "insert",
+      "text": "require { mass_max = 1 kg; }"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "u2/ensures.neg.unknown_subject"
+  },
+  {
+   "class": "require_block",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r2_206 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", 10 mm, 10 mm, 3 mm]]; }\n  extrude box1 { profile = s; distance = 8 mm; }\n  name n2 = box1;\n  extrude box3 { profile = s; distance = 8 mm; }\n  boolean b4 { operation = \"union\"; target = n2; tool = box3; }\n  boolean z { operation = \"union\"; target = b4; tool = box1; }\n}\n",
+   "id": "require_block-021",
+   "patch": {
+    "base_source_sha256": "ad16be4d1b8c60965186d3c5a730267365a454a0768fbba153e77e023ebcc775",
+    "ops": [
+     {
+      "after": "z",
+      "op": "insert",
+      "text": "require { mass_max = 1 kg; }"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r2/r2-206"
+  },
+  {
+   "class": "require_block",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.4\";\ncomponent a(r: length) {\n  use b x { r = r; }\n}\ncomponent b(r: length) {\n  let q = r;\n}\ndesign m3_207 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use a y { r = 1 mm; }\n}\n",
+   "id": "require_block-022",
+   "patch": {
+    "base_source_sha256": "755b709137058d584fa14162f794cf428e04cd93fe28ab4735983d6022b6f552",
+    "ops": [
+     {
+      "after": "plate",
+      "op": "insert",
+      "text": "require { mass_max = 1 kg; }"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "m3/m3-207"
+  },
+  {
+   "class": "require_block",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_132 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = (38.391 mm * 0.19 m) / 1.1 mm;\n  }\n}\n",
+   "id": "require_block-023",
+   "patch": {
+    "base_source_sha256": "58470ac0b46341859d5b29ab8016445fb975504d77120936a5e742461add731e",
+    "ops": [
+     {
+      "after": "body",
+      "op": "insert",
+      "text": "require { mass_max = 1 kg; }"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-132"
+  },
+  {
+   "class": "require_block",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.4\";\npart bolt\n  export head_face = head.end_cap;\n  export rim = head.end_edges;\n  export tip = [0 mm, 0 mm, 2.5 mm];\n  ensures measured distance(shank, head) <= 1 mm;\n{\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"circle\", 0 mm, 0 mm, 4 mm]]; }\n  extrude shank { profile = s; distance = 30 mm; }\n  sketch h { plane = \"XY\"; offset = 30 mm; profile = [[\"start\", -7 mm, -7 mm], [\"line\", \"du\", 14 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 14 mm], [\"line\", \"horizontal\", \"u\", -7 mm], [\"close\"]]; }\n  extrude head { profile = h; distance = 5 mm; }\n  boolean out { operation = \"union\"; target = shank; tool = head; }\n}\n",
+   "id": "require_block-024",
+   "patch": {
+    "base_source_sha256": "f1483f2e6b77449d3f8a73456ab237efff5a794255abe1089fb299cd63442fc6",
+    "ops": [
+     {
+      "after": "out",
+      "op": "insert",
+      "text": "require { mass_max = 1 kg; }"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "u2/ensures.neg.distance_le"
+  },
+  {
+   "class": "require_block",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.4\";\ncomponent boss(r: length, h: length, at: length) {\n  let d = r * 2;\n  sketch c { plane = \"XY\"; offset = at; profile = [[\"circle\", 0 mm, 0 mm, d / 2]]; }\n  extrude body { profile = c; distance = h; }\n}\ncomponent slab(w: length, dd: length, t: length) {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", w, \"horizontal\"], [\"line\", \"vertical\", \"dv\", dd], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  extrude body { profile = s; distance = t; }\n}\ncomponent rounded(base: solid, rr: length) {\n  fillet body { target = base; edges = [base.side_edges]; radius = rr; }\n}\ncomponent pair(r: length, gap: length) {\n  use boss a { r = r; h = 4 mm; at = 10 mm; }\n  use boss b { r = r; h = gap; at = 10 mm; }\n  boolean body { operation = \"union\"; target = a.body; tool = b.body; }\n}\ndesign m3_098 {\n  let base_r = 0.5 mm;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", 100 mm, 100 mm, 2 mm]]; }\n  extrude plate { profile = s; distance = 10 mm; }\n  use boss b1 { r = 4 mm + 1 mm; h = 4 mm + 1 mm; at = 10 mm; }\n  boolean u1 { operation = \"union\"; target = plate; tool = b1.body; }\n  use slab s2 { w = 15 mm; dd = 20 mm + 1 mm; t = 4 mm; }\n  use rounded r2 { base = s2.body; rr = 1 mm; }\n  boolean u2 { operation = \"union\"; target = u1; tool = r2.body; }\n  use pair p3 { r = 2 mm; gap = 5 mm; }\n  boolean u3 { operation = \"union\"; target = u2; tool = p3.body; }\n  use slab s4 { w = base_r * 17; dd = 11 mm; t = 1 mm + 1 mm; }\n  use rounded r4 { base = s4.body; rr = 1 mm; }\n  boolean u4 { operation = \"union\"; target = u3; tool = r4.body; }\n}\n",
+   "id": "require_block-025",
+   "patch": {
+    "base_source_sha256": "7c7159f2a5a55562ed73d3dea29fa13d5194877e84238c225ee1c58373fa96a2",
+    "ops": [
+     {
+      "after": "u4",
+      "op": "insert",
+      "text": "require { mass_max = 1 kg; }"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "m3/m3-098"
+  },
+  {
+   "class": "require_block",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r2_025 {\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", 0 mm, 0 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 20 mm], [\"line\", \"horizontal\", \"u\", 0 mm], [\"close\"]]; }\n  sketch c { plane = \"XY\"; offset = 10 mm; profile = [[\"circle\", 10 mm, 10 mm, 3 mm]]; }\n  extrude box1 { profile = s; distance = 15 mm; }\n  extrude box2 { profile = s; distance = 10 mm; }\n  boolean b3 { operation = \"union\"; target = box1; tool = box2; }\n  pattern p4 { target = b3; arrangement = \"linear\"; count = 2; direction = \"X\"; spacing = 50 mm; }\n  extrude box5 { profile = s; distance = 15 mm; }\n  boolean b6 { operation = \"union\"; target = box5; tool = p4; }\n  fillet f7 { target = b6; edges = [box5.side_edges]; radius = 1 mm; }\n}\n",
+   "id": "require_block-026",
+   "patch": {
+    "base_source_sha256": "99f5757cc0685d51b455b5f05785377af5fe90ed51ed037170ef7ffeab6e228e",
+    "ops": [
+     {
+      "after": "f7",
+      "op": "insert",
+      "text": "require { mass_max = 1 kg; }"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r2/r2-025"
+  },
+  {
+   "class": "require_block",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.5\";\nassembly c {\n  use part plate = sha256:e847e4182f371122f58deb7ab1263eba86907cbb934c3a9773e7eea9691a1275;\n  use part bolt = sha256:4c6fb4a5dadc2d11ee252b5a24b6aeb52cf4ae48c681b34664569b9c2d314a26;\n  place base = plate;\n  check clearance(base) >= base;\n}\n",
+   "id": "require_block-027",
+   "patch": {
+    "base_source_sha256": "162bc412009cf508a1b6043155660d6eed80fe6d5a9a3ab14d272e520d88cbc8",
+    "ops": [
+     {
+      "after": "base",
+      "op": "insert",
+      "text": "require { mass_max = 1 kg; }"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "u3/check.neg.6"
+  },
+  {
+   "class": "import_line",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.5\";\nassembly e {\n  use part plate = sha256:e847e4182f371122f58deb7ab1263eba86907cbb934c3a9773e7eea9691a1275;\n  use part bolt = sha256:4c6fb4a5dadc2d11ee252b5a24b6aeb52cf4ae48c681b34664569b9c2d314a26;\n  place base = plate;\n  export top = base.top;\n  export bottom = base.bottom;\n  export c = base.corner;\n}\n",
+   "id": "import_line-028",
+   "patch": {
+    "base_source_sha256": "b829062ac94267c565ec85485790a16a9d9544b4f0e15633da5c966f6b96f073",
+    "ops": [
+     {
+      "name": "plate",
+      "op": "remove"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "u3/export.pos.4"
+  },
+  {
+   "class": "import_line",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.5\";\nassembly e {\n  use part plate = sha256:e847e4182f371122f58deb7ab1263eba86907cbb934c3a9773e7eea9691a1275;\n  use part bolt = sha256:4c6fb4a5dadc2d11ee252b5a24b6aeb52cf4ae48c681b34664569b9c2d314a26;\n  place base = plate;\n  place b = bolt { turn = [[\"Z\", 90 deg]]; move = [10 mm, 10 mm, 8 mm]; }\n  export h = b.head_face;\n}\n",
+   "id": "import_line-029",
+   "patch": {
+    "base_source_sha256": "46cb352be0096f43d5adff37bd12c4305825d31b72d670da72338cd76fc35993",
+    "ops": [
+     {
+      "from": "bolt",
+      "op": "rename",
+      "to": "bolt_m4"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "u3/export.pos.3"
+  },
+  {
+   "class": "import_line",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.5\";\nassembly q {\n  use part plate = sha256:e847e4182f371122f58deb7ab1263eba86907cbb934c3a9773e7eea9691a1275;\n  use part bolt = sha256:4c6fb4a5dadc2d11ee252b5a24b6aeb52cf4ae48c681b34664569b9c2d314a26;\n  place base = plate;\n  place b = bolt { seat = [shank_side, base.top]; }\n}\n",
+   "id": "import_line-030",
+   "patch": {
+    "base_source_sha256": "0ccf2eb4cfe31b673b141808b68efffe025b149e3f496dbdd541dad66ea2898a",
+    "ops": [
+     {
+      "name": "plate",
+      "op": "remove"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "u3/place.neg.1"
+  },
+  {
+   "class": "import_line",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.4\";\ndesign bracket {\n  use part b = sha256:20e12d426d6eeda4f7166bdbe930510ec84f1b91b3bdbe8c771fe5aaadccf381;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n  fillet f { target = out; edges = [b.rim]; radius = 1 mm; }\n}\n",
+   "id": "import_line-031",
+   "patch": {
+    "base_source_sha256": "34c9a82924db823a719b671b315db500e5e02b222108ae1dbc299da92b99b193",
+    "ops": [
+     {
+      "from": "b",
+      "op": "rename",
+      "to": "b_m4"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "u2/import.neg.interface_mismatch"
+  },
+  {
+   "class": "import_line",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.5\";\nassembly c {\n  use part plate = sha256:e847e4182f371122f58deb7ab1263eba86907cbb934c3a9773e7eea9691a1275;\n  use part bolt = sha256:4c6fb4a5dadc2d11ee252b5a24b6aeb52cf4ae48c681b34664569b9c2d314a26;\n  place base = plate;\n  check clearance(base, base, base) >= 1 mm;\n}\n",
+   "id": "import_line-032",
+   "patch": {
+    "base_source_sha256": "9674b0c34e9ab751851947f162de10b318d593ce9e49fb21d0c7d394f231d22c",
+    "ops": [
+     {
+      "name": "plate",
+      "op": "remove"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "u3/check.neg.5"
+  },
+  {
+   "class": "import_line",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.5\";\nassembly q {\n  use part plate = sha256:e847e4182f371122f58deb7ab1263eba86907cbb934c3a9773e7eea9691a1275;\n  use part bolt = sha256:4c6fb4a5dadc2d11ee252b5a24b6aeb52cf4ae48c681b34664569b9c2d314a26;\n  place base = plate;\n  place b = bolt { turn = [[\"Z\", 30 deg]]; move = [50 mm, 50 mm, 8 mm]; }\n}\n",
+   "id": "import_line-033",
+   "patch": {
+    "base_source_sha256": "57f69e4f4dbde9d846f2c9022dc09c8d413093123a9453c0b81eacf4184d38ff",
+    "ops": [
+     {
+      "from": "plate",
+      "op": "rename",
+      "to": "plate_m4"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "u3/place.pos.3"
+  },
+  {
+   "class": "import_line",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.5\";\nassembly r {\n  use part plate = sha256:e847e4182f371122f58deb7ab1263eba86907cbb934c3a9773e7eea9691a1275;\n  use part bolt = sha256:4c6fb4a5dadc2d11ee252b5a24b6aeb52cf4ae48c681b34664569b9c2d314a26;\n  array g = bolt { grid = [[10 mm, 0 mm, 0 mm, 2]]; at = [[0 mm, 0 mm, 0 mm]]; }\n}\n",
+   "id": "import_line-034",
+   "patch": {
+    "base_source_sha256": "a009ef3dbcd7e5455360e569337a97c5624ea7db27b0d324a08f0713a5e0a93c",
+    "ops": [
+     {
+      "name": "plate",
+      "op": "remove"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "u3/array.neg.2"
+  },
+  {
+   "class": "import_line",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.5\";\nassembly e {\n  use part plate = sha256:e847e4182f371122f58deb7ab1263eba86907cbb934c3a9773e7eea9691a1275;\n  use part bolt = sha256:4c6fb4a5dadc2d11ee252b5a24b6aeb52cf4ae48c681b34664569b9c2d314a26;\n  place base = plate;\n  export top = base.top;\n}\n",
+   "id": "import_line-035",
+   "patch": {
+    "base_source_sha256": "c178d581f6c0a145f365e1a40c24d1456493c36ddce9f3544d133329d3e4e797",
+    "ops": [
+     {
+      "from": "plate",
+      "op": "rename",
+      "to": "plate_m4"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "u3/export.pos.0"
+  },
+  {
+   "class": "import_line",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.5\";\nassembly only_parts {\n  use part bolt = sha256:4c6fb4a5dadc2d11ee252b5a24b6aeb52cf4ae48c681b34664569b9c2d314a26;\n  place b = bolt;\n}\n",
+   "id": "import_line-036",
+   "patch": {
+    "base_source_sha256": "8c852fd24eb39108f312b9d0d016ded13f7fb255a43bd9b0a03ee7c7100c2bad",
+    "ops": [
+     {
+      "name": "bolt",
+      "op": "remove"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "u3/assembly.pos.8"
+  },
+  {
+   "class": "import_line",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.5\";\nassembly e {\n  use part plate = sha256:e847e4182f371122f58deb7ab1263eba86907cbb934c3a9773e7eea9691a1275;\n  use part bolt = sha256:4c6fb4a5dadc2d11ee252b5a24b6aeb52cf4ae48c681b34664569b9c2d314a26;\n  place base = plate { turn = [[\"Z\", 45 deg]]; }\n  export t = base.top;\n}\n",
+   "id": "import_line-037",
+   "patch": {
+    "base_source_sha256": "37a0e77abada8359785fa51156c49824a7aa7d1466634dc17962ca622a601ab8",
+    "ops": [
+     {
+      "from": "plate",
+      "op": "rename",
+      "to": "plate_m4"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "u3/export.neg.5"
+  },
+  {
+   "class": "import_line",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.5\";\nassembly c {\n  use part plate = sha256:e847e4182f371122f58deb7ab1263eba86907cbb934c3a9773e7eea9691a1275;\n  use part bolt = sha256:4c6fb4a5dadc2d11ee252b5a24b6aeb52cf4ae48c681b34664569b9c2d314a26;\n  place base = plate;\n  check no_interference(base);\n}\n",
+   "id": "import_line-038",
+   "patch": {
+    "base_source_sha256": "aef65643a9325d32d3cb1539f9e1ae86154a2ac5a0c7847f3c133077fcd82af9",
+    "ops": [
+     {
+      "name": "plate",
+      "op": "remove"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "u3/check.neg.8"
+  },
+  {
+   "class": "import_line",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.5\";\nassembly q {\n  use part plate = sha256:e847e4182f371122f58deb7ab1263eba86907cbb934c3a9773e7eea9691a1275;\n  use part bolt = sha256:4c6fb4a5dadc2d11ee252b5a24b6aeb52cf4ae48c681b34664569b9c2d314a26;\n  place base = plate;\n  place p2 = plate { seat = [bottom, base.top]; move = [0 mm, 0 mm, 8 mm]; }\n}\n",
+   "id": "import_line-039",
+   "patch": {
+    "base_source_sha256": "3594242750ff52f451d2eb0a27af96ac8ee308fc281d035433d4c61857abdb60",
+    "ops": [
+     {
+      "from": "plate",
+      "op": "rename",
+      "to": "plate_m4"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "u3/place.pos.6"
+  },
+  {
+   "class": "import_line",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.5\";\nassembly e {\n  use part plate = sha256:e847e4182f371122f58deb7ab1263eba86907cbb934c3a9773e7eea9691a1275;\n  use part bolt = sha256:4c6fb4a5dadc2d11ee252b5a24b6aeb52cf4ae48c681b34664569b9c2d314a26;\n  place base = plate;\n  export ct = base.centre_top;\n}\n",
+   "id": "import_line-040",
+   "patch": {
+    "base_source_sha256": "d9134515fe33f66260bfa0d3a8a75cd0ce3c33ff5758c75f7ad5343cf0df65a5",
+    "ops": [
+     {
+      "name": "bolt",
+      "op": "remove"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "u3/export.pos.9"
+  },
+  {
+   "class": "import_line",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.5\";\nassembly r {\n  use part plate = sha256:e847e4182f371122f58deb7ab1263eba86907cbb934c3a9773e7eea9691a1275;\n  use part bolt = sha256:4c6fb4a5dadc2d11ee252b5a24b6aeb52cf4ae48c681b34664569b9c2d314a26;\n  array g = bolt { move = [1 mm, 0 mm, 0 mm]; }\n}\n",
+   "id": "import_line-041",
+   "patch": {
+    "base_source_sha256": "b88c2147ab9acc4b5f3dc19719307975b283a1e661715460a1a883dbc5f7ee66",
+    "ops": [
+     {
+      "from": "plate",
+      "op": "rename",
+      "to": "plate_m4"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "u3/array.neg.1"
+  },
+  {
+   "class": "import_line",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.4\";\ndesign bracket {\n  use part b = sha256:d6269b7c5af05dfc6a8beb1e71b76370fa87bd0b1a35025daa410394bbd8ff84;\n  sketch s { plane = \"XY\"; offset = 0 mm; profile = [[\"start\", -20 mm, -20 mm], [\"line\", \"du\", 40 mm, \"horizontal\"], [\"line\", \"vertical\", \"dv\", 40 mm], [\"line\", \"horizontal\", \"u\", -20 mm], [\"close\"]]; }\n  extrude plate { profile = s; distance = 8 mm; }\n  boolean out { operation = \"union\"; target = plate; tool = b; }\n  name f2 = b.face;\n}\n",
+   "id": "import_line-042",
+   "patch": {
+    "base_source_sha256": "029dea87c8de65a92e5bba7808c1208cdcc5e4e349f0a874eff07dc9eae88410",
+    "ops": [
+     {
+      "name": "b",
+      "op": "remove"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "u2/import.pos.reexport"
+  },
+  {
+   "class": "import_line",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.5\";\nassembly c {\n  use part plate = sha256:e847e4182f371122f58deb7ab1263eba86907cbb934c3a9773e7eea9691a1275;\n  use part bolt = sha256:4c6fb4a5dadc2d11ee252b5a24b6aeb52cf4ae48c681b34664569b9c2d314a26;\n  array g = bolt { grid = [[10 mm, 0 mm, 0 mm, 3]]; }\n  check clearance(g) >= 4 mm;\n}\n",
+   "id": "import_line-043",
+   "patch": {
+    "base_source_sha256": "502d4eb57f8fd9308c99261c631d54c35856d7b99384137c651e8923cecdcbce",
+    "ops": [
+     {
+      "from": "plate",
+      "op": "rename",
+      "to": "plate_m4"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "u3/check.pos.2"
+  },
+  {
+   "class": "backend",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "backend-044",
+   "patch": {
+    "base_source_sha256": "c71317884bcae749e3bc34e68115c83d5d2aad0a431ca130259813c95144d77a",
+    "ops": [
+     {
+      "op": "set",
+      "path": "backend",
+      "value": "\"occt\""
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f06/beam_5_10.mir"
+  },
+  {
+   "class": "backend",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 20 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "backend-045",
+   "patch": {
+    "base_source_sha256": "d0eb86ec8f78435e5c888e89ed88f1d6d577fb17b571d3ab6db965d9bb7e5905",
+    "ops": [
+     {
+      "op": "set",
+      "path": "backend",
+      "value": "\"occt\""
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f06/beam_heights.mir"
+  },
+  {
+   "class": "backend",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 60 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 15 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "backend-046",
+   "patch": {
+    "base_source_sha256": "71a8f7a728786be8ade607adb0814be63112eccfc2f8220cc0a5ed9bb98972af",
+    "ops": [
+     {
+      "op": "set",
+      "path": "backend",
+      "value": "\"occt\""
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f06/beam_tip60.mir"
+  },
+  {
+   "class": "backend",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\n// a new comment\ndesign reference_beam  {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length   =   200 mm;   // same\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 15 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "backend-047",
+   "patch": {
+    "base_source_sha256": "4e86956a1ad910788a34aeb223012e81f7e4a3be5862a72277bf76e02f5dfdf9",
+    "ops": [
+     {
+      "op": "set",
+      "path": "backend",
+      "value": "\"occt\""
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f06/beam_whitespace.mir"
+  },
+  {
+   "class": "backend",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 15 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "backend-048",
+   "patch": {
+    "base_source_sha256": "b79bff31b61c50864c32d498ea99bebfbf58d3fd2af7206cc85900db4c3ce69f",
+    "ops": [
+     {
+      "op": "set",
+      "path": "backend",
+      "value": "\"occt\""
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f08/beam.mir"
+  },
+  {
+   "class": "backend",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "backend-049",
+   "patch": {
+    "base_source_sha256": "c71317884bcae749e3bc34e68115c83d5d2aad0a431ca130259813c95144d77a",
+    "ops": [
+     {
+      "op": "set",
+      "path": "backend",
+      "value": "\"occt\""
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f08/beam_5_10.mir"
+  },
+  {
+   "class": "backend",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 15 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "backend-050",
+   "patch": {
+    "base_source_sha256": "b79bff31b61c50864c32d498ea99bebfbf58d3fd2af7206cc85900db4c3ce69f",
+    "ops": [
+     {
+      "op": "set",
+      "path": "backend",
+      "value": "\"occt\""
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/p03/beam.mir"
+  },
+  {
+   "class": "exports",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "exports-051",
+   "patch": {
+    "base_source_sha256": "c71317884bcae749e3bc34e68115c83d5d2aad0a431ca130259813c95144d77a",
+    "ops": [
+     {
+      "op": "set",
+      "path": "exports",
+      "value": "[\"step\"]"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f06/beam_5_10.mir"
+  },
+  {
+   "class": "exports",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 20 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "exports-052",
+   "patch": {
+    "base_source_sha256": "d0eb86ec8f78435e5c888e89ed88f1d6d577fb17b571d3ab6db965d9bb7e5905",
+    "ops": [
+     {
+      "op": "set",
+      "path": "exports",
+      "value": "[\"step\"]"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f06/beam_heights.mir"
+  },
+  {
+   "class": "exports",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 60 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 15 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "exports-053",
+   "patch": {
+    "base_source_sha256": "71a8f7a728786be8ade607adb0814be63112eccfc2f8220cc0a5ed9bb98972af",
+    "ops": [
+     {
+      "op": "set",
+      "path": "exports",
+      "value": "[\"step\"]"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f06/beam_tip60.mir"
+  },
+  {
+   "class": "exports",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\n// a new comment\ndesign reference_beam  {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length   =   200 mm;   // same\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 15 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "exports-054",
+   "patch": {
+    "base_source_sha256": "4e86956a1ad910788a34aeb223012e81f7e4a3be5862a72277bf76e02f5dfdf9",
+    "ops": [
+     {
+      "op": "set",
+      "path": "exports",
+      "value": "[\"step\"]"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f06/beam_whitespace.mir"
+  },
+  {
+   "class": "exports",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 15 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "exports-055",
+   "patch": {
+    "base_source_sha256": "b79bff31b61c50864c32d498ea99bebfbf58d3fd2af7206cc85900db4c3ce69f",
+    "ops": [
+     {
+      "op": "set",
+      "path": "exports",
+      "value": "[\"step\"]"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f08/beam.mir"
+  },
+  {
+   "class": "exports",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "exports-056",
+   "patch": {
+    "base_source_sha256": "c71317884bcae749e3bc34e68115c83d5d2aad0a431ca130259813c95144d77a",
+    "ops": [
+     {
+      "op": "set",
+      "path": "exports",
+      "value": "[\"step\"]"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f08/beam_5_10.mir"
+  },
+  {
+   "class": "exports",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 15 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "exports-057",
+   "patch": {
+    "base_source_sha256": "b79bff31b61c50864c32d498ea99bebfbf58d3fd2af7206cc85900db4c3ce69f",
+    "ops": [
+     {
+      "op": "set",
+      "path": "exports",
+      "value": "[\"step\"]"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/p03/beam.mir"
+  },
+  {
+   "class": "lock_field",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "lock_field-058",
+   "patch": {
+    "base_source_sha256": "c71317884bcae749e3bc34e68115c83d5d2aad0a431ca130259813c95144d77a",
+    "ops": [
+     {
+      "op": "set",
+      "path": "capability_version",
+      "value": "\"1.0.1\""
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f06/beam_5_10.mir"
+  },
+  {
+   "class": "lock_field",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 20 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "lock_field-059",
+   "patch": {
+    "base_source_sha256": "d0eb86ec8f78435e5c888e89ed88f1d6d577fb17b571d3ab6db965d9bb7e5905",
+    "ops": [
+     {
+      "op": "set",
+      "path": "capability_version",
+      "value": "\"1.0.1\""
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f06/beam_heights.mir"
+  },
+  {
+   "class": "lock_field",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 60 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 15 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "lock_field-060",
+   "patch": {
+    "base_source_sha256": "71a8f7a728786be8ade607adb0814be63112eccfc2f8220cc0a5ed9bb98972af",
+    "ops": [
+     {
+      "op": "set",
+      "path": "capability_version",
+      "value": "\"1.0.1\""
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f06/beam_tip60.mir"
+  },
+  {
+   "class": "lock_field",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\n// a new comment\ndesign reference_beam  {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length   =   200 mm;   // same\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 15 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "lock_field-061",
+   "patch": {
+    "base_source_sha256": "4e86956a1ad910788a34aeb223012e81f7e4a3be5862a72277bf76e02f5dfdf9",
+    "ops": [
+     {
+      "op": "set",
+      "path": "capability_version",
+      "value": "\"1.0.1\""
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f06/beam_whitespace.mir"
+  },
+  {
+   "class": "lock_field",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 15 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "lock_field-062",
+   "patch": {
+    "base_source_sha256": "b79bff31b61c50864c32d498ea99bebfbf58d3fd2af7206cc85900db4c3ce69f",
+    "ops": [
+     {
+      "op": "set",
+      "path": "capability_version",
+      "value": "\"1.0.1\""
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f08/beam.mir"
+  },
+  {
+   "class": "lock_field",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "lock_field-063",
+   "patch": {
+    "base_source_sha256": "c71317884bcae749e3bc34e68115c83d5d2aad0a431ca130259813c95144d77a",
+    "ops": [
+     {
+      "op": "set",
+      "path": "capability_version",
+      "value": "\"1.0.1\""
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f08/beam_5_10.mir"
+  },
+  {
+   "class": "lock_field",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 15 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "lock_field-064",
+   "patch": {
+    "base_source_sha256": "b79bff31b61c50864c32d498ea99bebfbf58d3fd2af7206cc85900db4c3ce69f",
+    "ops": [
+     {
+      "op": "set",
+      "path": "capability_version",
+      "value": "\"1.0.1\""
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/p03/beam.mir"
+  },
+  {
+   "class": "lock_field",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "lock_field-065",
+   "patch": {
+    "base_source_sha256": "c71317884bcae749e3bc34e68115c83d5d2aad0a431ca130259813c95144d77a",
+    "ops": [
+     {
+      "op": "set",
+      "path": "capability",
+      "value": "\"rectangular_cantilever\""
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f06/beam_5_10.mir"
+  },
+  {
+   "class": "lock_field",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 20 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "lock_field-066",
+   "patch": {
+    "base_source_sha256": "d0eb86ec8f78435e5c888e89ed88f1d6d577fb17b571d3ab6db965d9bb7e5905",
+    "ops": [
+     {
+      "op": "set",
+      "path": "capability",
+      "value": "\"rectangular_cantilever\""
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f06/beam_heights.mir"
+  },
+  {
+   "class": "lock_field",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 60 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 15 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "lock_field-067",
+   "patch": {
+    "base_source_sha256": "71a8f7a728786be8ade607adb0814be63112eccfc2f8220cc0a5ed9bb98972af",
+    "ops": [
+     {
+      "op": "set",
+      "path": "capability",
+      "value": "\"rectangular_cantilever\""
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f06/beam_tip60.mir"
+  },
+  {
+   "class": "lock_field",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\n// a new comment\ndesign reference_beam  {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length   =   200 mm;   // same\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 15 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "lock_field-068",
+   "patch": {
+    "base_source_sha256": "4e86956a1ad910788a34aeb223012e81f7e4a3be5862a72277bf76e02f5dfdf9",
+    "ops": [
+     {
+      "op": "set",
+      "path": "capability",
+      "value": "\"rectangular_cantilever\""
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f06/beam_whitespace.mir"
+  },
+  {
+   "class": "lock_field",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 15 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "lock_field-069",
+   "patch": {
+    "base_source_sha256": "b79bff31b61c50864c32d498ea99bebfbf58d3fd2af7206cc85900db4c3ce69f",
+    "ops": [
+     {
+      "op": "set",
+      "path": "capability",
+      "value": "\"rectangular_cantilever\""
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f08/beam.mir"
+  },
+  {
+   "class": "lock_field",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "lock_field-070",
+   "patch": {
+    "base_source_sha256": "c71317884bcae749e3bc34e68115c83d5d2aad0a431ca130259813c95144d77a",
+    "ops": [
+     {
+      "op": "set",
+      "path": "capability",
+      "value": "\"rectangular_cantilever\""
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f08/beam_5_10.mir"
+  },
+  {
+   "class": "lock_field",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 15 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "lock_field-071",
+   "patch": {
+    "base_source_sha256": "b79bff31b61c50864c32d498ea99bebfbf58d3fd2af7206cc85900db4c3ce69f",
+    "ops": [
+     {
+      "op": "set",
+      "path": "capability",
+      "value": "\"rectangular_cantilever\""
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/p03/beam.mir"
+  },
+  {
+   "class": "backend",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "backend-072",
+   "patch": {
+    "base_source_sha256": "c71317884bcae749e3bc34e68115c83d5d2aad0a431ca130259813c95144d77a",
+    "ops": [
+     {
+      "op": "set",
+      "path": "backend",
+      "value": "\"mock\""
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f06/beam_5_10.mir"
+  },
+  {
+   "class": "exports",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "exports-073",
+   "patch": {
+    "base_source_sha256": "c71317884bcae749e3bc34e68115c83d5d2aad0a431ca130259813c95144d77a",
+    "ops": [
+     {
+      "op": "set",
+      "path": "exports",
+      "value": "[\"glb\"]"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f06/beam_5_10.mir"
+  },
+  {
+   "class": "backend",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 20 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "backend-074",
+   "patch": {
+    "base_source_sha256": "d0eb86ec8f78435e5c888e89ed88f1d6d577fb17b571d3ab6db965d9bb7e5905",
+    "ops": [
+     {
+      "op": "set",
+      "path": "backend",
+      "value": "\"mock\""
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f06/beam_heights.mir"
+  },
+  {
+   "class": "exports",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 20 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "exports-075",
+   "patch": {
+    "base_source_sha256": "d0eb86ec8f78435e5c888e89ed88f1d6d577fb17b571d3ab6db965d9bb7e5905",
+    "ops": [
+     {
+      "op": "set",
+      "path": "exports",
+      "value": "[\"glb\"]"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f06/beam_heights.mir"
+  },
+  {
+   "class": "backend",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 60 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 15 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "backend-076",
+   "patch": {
+    "base_source_sha256": "71a8f7a728786be8ade607adb0814be63112eccfc2f8220cc0a5ed9bb98972af",
+    "ops": [
+     {
+      "op": "set",
+      "path": "backend",
+      "value": "\"mock\""
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f06/beam_tip60.mir"
+  },
+  {
+   "class": "exports",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 60 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 15 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "exports-077",
+   "patch": {
+    "base_source_sha256": "71a8f7a728786be8ade607adb0814be63112eccfc2f8220cc0a5ed9bb98972af",
+    "ops": [
+     {
+      "op": "set",
+      "path": "exports",
+      "value": "[\"glb\"]"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f06/beam_tip60.mir"
+  },
+  {
+   "class": "backend",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\n// a new comment\ndesign reference_beam  {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length   =   200 mm;   // same\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 15 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "backend-078",
+   "patch": {
+    "base_source_sha256": "4e86956a1ad910788a34aeb223012e81f7e4a3be5862a72277bf76e02f5dfdf9",
+    "ops": [
+     {
+      "op": "set",
+      "path": "backend",
+      "value": "\"mock\""
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f06/beam_whitespace.mir"
+  },
+  {
+   "class": "exports",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\n// a new comment\ndesign reference_beam  {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length   =   200 mm;   // same\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 15 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "exports-079",
+   "patch": {
+    "base_source_sha256": "4e86956a1ad910788a34aeb223012e81f7e4a3be5862a72277bf76e02f5dfdf9",
+    "ops": [
+     {
+      "op": "set",
+      "path": "exports",
+      "value": "[\"glb\"]"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f06/beam_whitespace.mir"
+  },
+  {
+   "class": "backend",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 15 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "backend-080",
+   "patch": {
+    "base_source_sha256": "b79bff31b61c50864c32d498ea99bebfbf58d3fd2af7206cc85900db4c3ce69f",
+    "ops": [
+     {
+      "op": "set",
+      "path": "backend",
+      "value": "\"mock\""
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f08/beam.mir"
+  },
+  {
+   "class": "exports",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 15 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "exports-081",
+   "patch": {
+    "base_source_sha256": "b79bff31b61c50864c32d498ea99bebfbf58d3fd2af7206cc85900db4c3ce69f",
+    "ops": [
+     {
+      "op": "set",
+      "path": "exports",
+      "value": "[\"glb\"]"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f08/beam.mir"
+  },
+  {
+   "class": "backend",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "backend-082",
+   "patch": {
+    "base_source_sha256": "c71317884bcae749e3bc34e68115c83d5d2aad0a431ca130259813c95144d77a",
+    "ops": [
+     {
+      "op": "set",
+      "path": "backend",
+      "value": "\"mock\""
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f08/beam_5_10.mir"
+  },
+  {
+   "class": "exports",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "exports-083",
+   "patch": {
+    "base_source_sha256": "c71317884bcae749e3bc34e68115c83d5d2aad0a431ca130259813c95144d77a",
+    "ops": [
+     {
+      "op": "set",
+      "path": "exports",
+      "value": "[\"glb\"]"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f08/beam_5_10.mir"
+  },
+  {
+   "class": "backend",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 15 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "backend-084",
+   "patch": {
+    "base_source_sha256": "b79bff31b61c50864c32d498ea99bebfbf58d3fd2af7206cc85900db4c3ce69f",
+    "ops": [
+     {
+      "op": "set",
+      "path": "backend",
+      "value": "\"mock\""
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/p03/beam.mir"
+  },
+  {
+   "class": "exports",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 15 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "exports-085",
+   "patch": {
+    "base_source_sha256": "b79bff31b61c50864c32d498ea99bebfbf58d3fd2af7206cc85900db4c3ce69f",
+    "ops": [
+     {
+      "op": "set",
+      "path": "exports",
+      "value": "[\"glb\"]"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/p03/beam.mir"
+  },
+  {
+   "class": "requirement_v0_1",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "requirement_v0_1-086",
+   "patch": {
+    "base_source_sha256": "c71317884bcae749e3bc34e68115c83d5d2aad0a431ca130259813c95144d77a",
+    "ops": [
+     {
+      "op": "set",
+      "path": "length",
+      "value": "300 mm"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f06/beam_5_10.mir"
+  },
+  {
+   "class": "requirement_v0_1",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 20 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "requirement_v0_1-087",
+   "patch": {
+    "base_source_sha256": "d0eb86ec8f78435e5c888e89ed88f1d6d577fb17b571d3ab6db965d9bb7e5905",
+    "ops": [
+     {
+      "op": "set",
+      "path": "length",
+      "value": "300 mm"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f06/beam_heights.mir"
+  },
+  {
+   "class": "requirement_v0_1",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 60 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 15 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "requirement_v0_1-088",
+   "patch": {
+    "base_source_sha256": "71a8f7a728786be8ade607adb0814be63112eccfc2f8220cc0a5ed9bb98972af",
+    "ops": [
+     {
+      "op": "set",
+      "path": "length",
+      "value": "300 mm"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f06/beam_tip60.mir"
+  },
+  {
+   "class": "requirement_v0_1",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\n// a new comment\ndesign reference_beam  {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length   =   200 mm;   // same\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 15 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "requirement_v0_1-089",
+   "patch": {
+    "base_source_sha256": "4e86956a1ad910788a34aeb223012e81f7e4a3be5862a72277bf76e02f5dfdf9",
+    "ops": [
+     {
+      "op": "set",
+      "path": "length",
+      "value": "300 mm"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f06/beam_whitespace.mir"
+  },
+  {
+   "class": "requirement_v0_1",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 15 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "requirement_v0_1-090",
+   "patch": {
+    "base_source_sha256": "b79bff31b61c50864c32d498ea99bebfbf58d3fd2af7206cc85900db4c3ce69f",
+    "ops": [
+     {
+      "op": "set",
+      "path": "length",
+      "value": "300 mm"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f08/beam.mir"
+  },
+  {
+   "class": "requirement_v0_1",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "requirement_v0_1-091",
+   "patch": {
+    "base_source_sha256": "c71317884bcae749e3bc34e68115c83d5d2aad0a431ca130259813c95144d77a",
+    "ops": [
+     {
+      "op": "set",
+      "path": "length",
+      "value": "300 mm"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f08/beam_5_10.mir"
+  },
+  {
+   "class": "requirement_v0_1",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 15 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "requirement_v0_1-092",
+   "patch": {
+    "base_source_sha256": "b79bff31b61c50864c32d498ea99bebfbf58d3fd2af7206cc85900db4c3ce69f",
+    "ops": [
+     {
+      "op": "set",
+      "path": "length",
+      "value": "300 mm"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/p03/beam.mir"
+  },
+  {
+   "class": "requirement_v0_1",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "requirement_v0_1-093",
+   "patch": {
+    "base_source_sha256": "c71317884bcae749e3bc34e68115c83d5d2aad0a431ca130259813c95144d77a",
+    "ops": [
+     {
+      "op": "set",
+      "path": "tip_force",
+      "value": "60 N"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f06/beam_5_10.mir"
+  },
+  {
+   "class": "requirement_v0_1",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 20 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "requirement_v0_1-094",
+   "patch": {
+    "base_source_sha256": "d0eb86ec8f78435e5c888e89ed88f1d6d577fb17b571d3ab6db965d9bb7e5905",
+    "ops": [
+     {
+      "op": "set",
+      "path": "tip_force",
+      "value": "60 N"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f06/beam_heights.mir"
+  },
+  {
+   "class": "requirement_v0_1",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 60 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 15 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "requirement_v0_1-095",
+   "patch": {
+    "base_source_sha256": "71a8f7a728786be8ade607adb0814be63112eccfc2f8220cc0a5ed9bb98972af",
+    "ops": [
+     {
+      "op": "set",
+      "path": "tip_force",
+      "value": "60 N"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f06/beam_tip60.mir"
+  },
+  {
+   "class": "requirement_v0_1",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\n// a new comment\ndesign reference_beam  {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length   =   200 mm;   // same\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 15 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "requirement_v0_1-096",
+   "patch": {
+    "base_source_sha256": "4e86956a1ad910788a34aeb223012e81f7e4a3be5862a72277bf76e02f5dfdf9",
+    "ops": [
+     {
+      "op": "set",
+      "path": "tip_force",
+      "value": "60 N"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f06/beam_whitespace.mir"
+  },
+  {
+   "class": "requirement_v0_1",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 15 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "requirement_v0_1-097",
+   "patch": {
+    "base_source_sha256": "b79bff31b61c50864c32d498ea99bebfbf58d3fd2af7206cc85900db4c3ce69f",
+    "ops": [
+     {
+      "op": "set",
+      "path": "tip_force",
+      "value": "60 N"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f08/beam.mir"
+  },
+  {
+   "class": "requirement_v0_1",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "requirement_v0_1-098",
+   "patch": {
+    "base_source_sha256": "c71317884bcae749e3bc34e68115c83d5d2aad0a431ca130259813c95144d77a",
+    "ops": [
+     {
+      "op": "set",
+      "path": "tip_force",
+      "value": "60 N"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f08/beam_5_10.mir"
+  },
+  {
+   "class": "requirement_v0_1",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 15 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "requirement_v0_1-099",
+   "patch": {
+    "base_source_sha256": "b79bff31b61c50864c32d498ea99bebfbf58d3fd2af7206cc85900db4c3ce69f",
+    "ops": [
+     {
+      "op": "set",
+      "path": "tip_force",
+      "value": "60 N"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/p03/beam.mir"
+  },
+  {
+   "class": "requirement_v0_1",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "requirement_v0_1-100",
+   "patch": {
+    "base_source_sha256": "c71317884bcae749e3bc34e68115c83d5d2aad0a431ca130259813c95144d77a",
+    "ops": [
+     {
+      "op": "set",
+      "path": "max_tip_deflection",
+      "value": "2 mm"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f06/beam_5_10.mir"
+  },
+  {
+   "class": "requirement_v0_1",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 20 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "requirement_v0_1-101",
+   "patch": {
+    "base_source_sha256": "d0eb86ec8f78435e5c888e89ed88f1d6d577fb17b571d3ab6db965d9bb7e5905",
+    "ops": [
+     {
+      "op": "set",
+      "path": "max_tip_deflection",
+      "value": "2 mm"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f06/beam_heights.mir"
+  },
+  {
+   "class": "requirement_v0_1",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 60 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 15 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "requirement_v0_1-102",
+   "patch": {
+    "base_source_sha256": "71a8f7a728786be8ade607adb0814be63112eccfc2f8220cc0a5ed9bb98972af",
+    "ops": [
+     {
+      "op": "set",
+      "path": "max_tip_deflection",
+      "value": "2 mm"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f06/beam_tip60.mir"
+  },
+  {
+   "class": "requirement_v0_1",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\n// a new comment\ndesign reference_beam  {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length   =   200 mm;   // same\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 15 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "requirement_v0_1-103",
+   "patch": {
+    "base_source_sha256": "4e86956a1ad910788a34aeb223012e81f7e4a3be5862a72277bf76e02f5dfdf9",
+    "ops": [
+     {
+      "op": "set",
+      "path": "max_tip_deflection",
+      "value": "2 mm"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f06/beam_whitespace.mir"
+  },
+  {
+   "class": "requirement_v0_1",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 15 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "requirement_v0_1-104",
+   "patch": {
+    "base_source_sha256": "b79bff31b61c50864c32d498ea99bebfbf58d3fd2af7206cc85900db4c3ce69f",
+    "ops": [
+     {
+      "op": "set",
+      "path": "max_tip_deflection",
+      "value": "2 mm"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f08/beam.mir"
+  },
+  {
+   "class": "requirement_v0_1",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "requirement_v0_1-105",
+   "patch": {
+    "base_source_sha256": "c71317884bcae749e3bc34e68115c83d5d2aad0a431ca130259813c95144d77a",
+    "ops": [
+     {
+      "op": "set",
+      "path": "max_tip_deflection",
+      "value": "2 mm"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/f08/beam_5_10.mir"
+  },
+  {
+   "class": "requirement_v0_1",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "// Proposed MEL v0.1 source fixture. Requires F04/F05 implementation.\n// Illustrative properties only; no certified material or physical test claim.\nlanguage mirum \"0.1\";\ndesign reference_beam {\n  capability = \"rectangular_cantilever\";\n  capability_version = \"1.0.0\";\n  backend = \"occt\";\n  numerical_policy = \"beam_numerical_v1\";\n  resource_policy = \"engineering_resources_v1\";\n  length = 200 mm;\n  width = 10 mm;\n  dimensional_tolerance = 0.01 mm;\n  tip_force = 50 N;\n  max_tip_deflection = 1 mm;\n  youngs_modulus = 70000 MPa;\n  allowable_stress = 120 MPa;\n  material_reference = \"Illustrative user-provided properties; not certified stock values\";\n  material_source_kind = \"illustrative\";\n  assumptions = \"ideal_clamp_end_force_linear_elastic\";\n  mode = \"bounded_thickness\";\n  candidate_heights = [5 mm, 10 mm, 15 mm];\n  exports = [\"step\", \"glb\"];\n}\n",
+   "id": "requirement_v0_1-106",
+   "patch": {
+    "base_source_sha256": "b79bff31b61c50864c32d498ea99bebfbf58d3fd2af7206cc85900db4c3ce69f",
+    "ops": [
+     {
+      "op": "set",
+      "path": "max_tip_deflection",
+      "value": "2 mm"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "program/p03/beam.mir"
+  }
+ ],
+ "seed": 20261222
+}

@@ -26,7 +26,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
@@ -285,6 +285,43 @@ class RebuildRequest(_Request):
 class ExportRequest(_Request):
     revision_id: Id32
     fmt: Annotated[str, StringConstraints(min_length=1, max_length=64)]
+
+
+# MEL roadmap M4: structured patches. ``patch`` is a ``mel_patch_v0_1`` record (a JSON object, checked by the
+# patch layer, which refuses a malformed one with MEL-E001); it carries MEL value text, never a whole source.
+PatchRecord = Annotated[dict[str, Any], Field(description=(
+    'A mel_patch_v0_1 record: {"schema": "mel_patch_v0_1", "base_source_sha256": <head source hash>, '
+    '"ops": [set | insert | remove | rename, ...]}.'))]
+
+
+class PatchRequest(_Request):
+    program_id: Id32
+    patch: PatchRecord
+    source_id: SourceId | None = Field(default=None, description='Label for the source in diagnostics.')
+    expected_parent: Id32 | None = Field(
+        default=None, description='Head revision the patch is based on; the program must have a head.')
+    require_requirements_sha256: Sha256 | None = Field(
+        default=None, description='Refuse when the head fixed requirements hash differs.')
+
+
+class ProposePatchRequest(_Request):
+    """MCP-only patch. The guard hash is added by the MCP server from the program head, as for propose."""
+    program_id: Id32
+    patch: PatchRecord
+    source_id: SourceId | None = Field(default=None, description='Label for the source in diagnostics.')
+    expected_parent: Id32 | None = Field(
+        default=None, description='Head revision the patch is based on; the program must have a head.')
+
+
+class PatchPreviewRequest(_Request):
+    program_id: Id32
+    patch: PatchRecord
+    source_id: SourceId | None = Field(default=None, description='Label for the source in diagnostics.')
+
+
+class PatchDeriveRequest(_Request):
+    program_id: Id32
+    source_id: SourceId | None = Field(default=None, description='Label for the source in diagnostics.')
 
 
 # ------------------------------------------------------------------------------------- response models
@@ -553,6 +590,53 @@ class InterfaceError(_Model):
             raise ValueError('busy needs retry_after and retryable')
 
 
+# MEL roadmap M4 responses (after InterfaceError, which a preview carries for a patched source that fails).
+
+_PathText = Annotated[str, StringConstraints(min_length=1, max_length=200, pattern=r'^[a-z0-9_.\[\]]{1,200}$')]
+
+
+class PatchReach(_Response):
+    """What one op changes: the fields it edits, and for a let or a renamed item every field that reads it."""
+    op: Literal['set', 'insert', 'remove', 'rename']
+    fields: Annotated[tuple[_PathText, ...], Field(max_length=1024)] = ()
+
+
+class RepairFacts(_Response):
+    """Machine-readable repair facts for a diagnostic (never part of a frozen output)."""
+    path: _PathText | None = None
+    rule: Text240 | None = None
+    allowed: dict[str, Any] | None = None
+    fix: dict[str, Any] | None = None
+
+
+class PatchPreview(_Response):
+    """A patch applied to the program head without staging: the patched source, what each op reaches, and the
+    patched source's check (``check``) or its first failure (``error``, ``repair``, ``error_op``)."""
+    program_id: Id32
+    head_revision_id: Id32
+    base_source_sha256: Sha256
+    source_sha256: Sha256
+    patched_source: Annotated[str, StringConstraints(max_length=262144)]
+    reach: Annotated[tuple[PatchReach, ...], Field(max_length=256)]
+    check: CheckResult | None = None
+    error: InterfaceError | None = None
+    repair: RepairFacts | None = None
+    error_op: Annotated[int, Field(ge=0, le=255)] | None = None
+
+
+class PatchDerived(_Response):
+    """The mel_patch_v0_1 record that turns the head into the sent source, or null when none of the four ops
+    can express the change; review shows a whole-file proposal as this patch."""
+    program_id: Id32
+    head_revision_id: Id32
+    base_source_sha256: Sha256
+    source_sha256: Sha256
+    derived_patch: dict[str, Any] | None = None
+
+
+RESPONSE_MODELS = RESPONSE_MODELS + (PatchReach, RepairFacts, PatchPreview, PatchDerived)
+
+
 class InterfaceFailure(Exception):
     """The one exception type of the in-process interface and the offline functions. Carries an
     InterfaceError; its text is the fixed code only (never source text or an inner exception message)."""
@@ -712,6 +796,22 @@ ERROR_TABLE: dict[str, ErrorEntry] = {
                       retry=True, action='retry_later', after=3600),
     'quota_drafts': _e('busy', 'capacity', 'The per-client draft limit was reached.', 'Retry later.',
                        retry=True, action='retry_later', after=3600),
+    # MEL roadmap M4 patch refusals: the same text as engineering.language.patch.EDIT_CODES and EDIT_HINTS
+    # (a test keeps them equal; this module may not import the language package's patch layer).
+    'MEL-E001': _e('invalid_request', 'request', 'Malformed patch',
+                   'Send {"schema": "mel_patch_v0_1", "base_source_sha256": ..., "ops": [...]} with set, insert, '
+                   'remove or rename operations.', action='fix_request'),
+    'MEL-E002': _e('conflict', 'revision', 'The patch was made for another source',
+                   'Make the patch against the current head and send its source hash as base_source_sha256.',
+                   action='refresh_and_rebase'),
+    'MEL-E003': _e('invalid_request', 'request', 'Patch target not found',
+                   'Name an existing step, let, name or instance, and a field it has.', action='fix_request'),
+    'MEL-E004': _e('refused', 'revision', 'The patch changes protected text',
+                   'Requirements, the header, backend, exports, lock fields and import lines are not edited by '
+                   'patches.', action='fix_request'),
+    'MEL-E005': _e('integrity', 'service', 'The patched source does not format to itself',
+                   'Report this defect; the patch layer produced a source that does not format to itself.',
+                   action='contact_operator'),
 }
 _GENERIC_MEL = _e('invalid_source', 'semantic', 'Invalid program.', 'Fix the source.', action='fix_source')
 _PLAN_UNAVAILABLE = frozenset({'mock_backend', 'lock_mismatch', 'lock_version_unsupported'})
@@ -949,6 +1049,17 @@ OPERATIONS: tuple[OperationSpec, ...] = (
     _op('propose', ProposeRequest, 'POST', '/programs/{pid}/revisions', True, ('mcp',),
         response=StageResponse, body='mel',
         description='Stage a revision from MEL source with the requirements guard.'),
+    _op('patch', PatchRequest, 'POST', '/programs/{pid}/patch', True, _NO_MCP, response=StageResponse,
+        body='json', description='Apply a structured patch to the program head and stage the result.'),
+    _op('propose_patch', ProposePatchRequest, 'POST', '/programs/{pid}/patch', True, ('mcp',),
+        response=StageResponse, body='json',
+        description='Apply a structured patch to the program head and stage it with the requirements guard.'),
+    _op('patch_preview', PatchPreviewRequest, 'POST', '/programs/{pid}/patch/preview', False, _ALL,
+        response=PatchPreview, body='json',
+        description='Apply a structured patch to the program head and check the result without staging it.'),
+    _op('patch_derive', PatchDeriveRequest, 'POST', '/programs/{pid}/patch/derive', False, _ALL,
+        response=PatchDerived, body='mel',
+        description='Show the structured patch that turns the program head into MEL source.'),
     _op('review', ReviewRequest, 'POST', '/revisions/{rid}/review', True, _NO_MCP, human=True,
         response=RevisionResponse, body='json', description='Human review of a staged revision.'),
     _op('run', RunRequest, 'POST', '/revisions/{rid}/run', True, _ALL, response=RevisionResponse,
