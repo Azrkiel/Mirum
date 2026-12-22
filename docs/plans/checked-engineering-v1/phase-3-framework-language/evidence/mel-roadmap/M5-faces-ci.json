@@ -1,0 +1,31 @@
+{
+ "ci_job": "mel-m5-faces",
+ "frozen": {
+  "view_edits.json": "beced5106928879f4b76bf15a499dbd19db7903dfbd1b8392eca90ace44b3f53"
+ },
+ "image": "sha256:22edc6d91fcf02457d3fe9ca2c93020804ce87c66551c522120b220be0ba3fc2",
+ "items": {
+  "4": {
+   "build_failure_codes": {
+    "MEL-X004": 50
+   },
+   "build_failures": 50,
+   "built": 275,
+   "compiled": 325,
+   "faces": 2256,
+   "faces_from_boolean_or_pattern": 0,
+   "faces_on_origin_surface": 2256,
+   "faces_with_span": 2256,
+   "instance_faces": 362,
+   "instance_faces_with_call": 362,
+   "miss_count": 0,
+   "misses": [],
+   "pass": true,
+   "programs": 325,
+   "seconds": 86.35,
+   "step_and_measure_identical": 275
+  }
+ },
+ "pass": true,
+ "python": "3.10.22"
+}
