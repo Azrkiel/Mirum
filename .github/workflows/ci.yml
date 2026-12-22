@@ -461,6 +461,62 @@ jobs:
           echo "MEL-M5-JSON-GZ-B64 $(gzip -9c M5-gate.json | base64 -w0)"
           exit $status
 
+  mel-j3r:
+    # J3 repair rates for MEL, offline: the frozen 90-case slice, the whole loop rehearsed with suggested fixes and
+    # recorded answers, the harness tests (Codex replaced by a fake CLI; live runs refused in CI), and M4's
+    # frozen-output check. Never makes a live call: the live run is a command for the owner's machine.
+    name: MEL J3 repair-rate harness (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install the pinned pure dependencies and what the app needs at import time
+        run: >-
+          python -m pip install pydantic==2.9.2 pydantic_core==2.23.4 pytest==8.3.3 fastapi==0.115.0 httpx==0.28.1
+          google-generativeai slowapi numpy -r requirements-glider.lock
+      - name: Run the J3 repair-rate gate
+        env:
+          PYTHONPATH: .:backend
+          MEL_J3R_CI_JOB: "mel-j3r run ${{ github.run_id }} commit ${{ github.sha }}"
+        run: |
+          status=0
+          python scripts/mel_j3r_gate.py --out J3R-gate.json || status=$?
+          echo "MEL-J3R-JSON-GZ-B64 $(gzip -9c J3R-gate.json | base64 -w0)"
+          exit $status
+
+  mel-u4-shared:
+    # U4's shared store client, offline: signatures against AWS's published examples, round trips through a
+    # directory and an S3-compatible stand-in on 127.0.0.1, poisoned stores, the free-tier request budget, and M4's
+    # frozen-output check. No request leaves the runner.
+    name: MEL U4 shared store client (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install the pinned pure dependencies and what the app needs at import time
+        run: >-
+          python -m pip install pydantic==2.9.2 pydantic_core==2.23.4 pytest==8.3.3 fastapi==0.115.0 httpx==0.28.1
+          google-generativeai slowapi numpy -r requirements-glider.lock
+      - name: Run the shared store gate (items 1 to 4 and 7)
+        env:
+          PYTHONPATH: .:backend
+          MEL_U4S_CI_JOB: "mel-u4-shared run ${{ github.run_id }} commit ${{ github.sha }}"
+        run: |
+          status=0
+          python scripts/mel_u4_shared.py pure --out U4S-pure.json || status=$?
+          echo "MEL-U4S-JSON-GZ-B64 $(gzip -9c U4S-pure.json | base64 -w0)"
+          exit $status
+
   mel-u3-ten-million:
     # MEL 0.5 U3: the 10,000,000-step model of 100,000 parts through the front end, every worker under the 4 GiB
     # memory cap. Pure Python, no CAD. Runs only for mel-0.5/ pull requests; not part of any merge gate.
@@ -493,7 +549,7 @@ jobs:
   quick-checks:
     name: Quick checks
     needs: [lint, schema-tests, chatgpt-stage-1, airfoil-unit-tests, aero-integration-tests, mel-frontend-windows,
-            mel-r1, mel-r2, mel-m3, mel-r3, mel-u2, mel-r4, mel-u3, mel-m4, mel-m5]
+            mel-r1, mel-r2, mel-m3, mel-r3, mel-u2, mel-r4, mel-u3, mel-m4, mel-m5, mel-j3r, mel-u4-shared]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -995,6 +1051,41 @@ jobs:
         with:
           name: mel-m5-faces
           path: out/M5-faces.json
+          retention-days: 30
+          if-no-files-found: error
+
+  mel-u4-shared-builds:
+    # U4's shared store, items 5 and 6, in the gate image with the reproducible-STEP setting: two machines build a
+    # 40-part slice of U3's mixed assembly, one shares its build entries through a directory stand-in and the other
+    # compares every part with them (nothing is taken from the store); then requests and bytes are sized against
+    # Oracle's Always Free tier. Runs only for mel-j3/ pull requests; not part of any merge gate.
+    name: MEL U4 shared store builds (gate image)
+    needs: [changes, native-image]
+    if: needs.changes.outputs.code == 'true' && startsWith(github.head_ref, 'mel-j3/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-image
+      - name: Load the verification image
+        run: gunzip -c mirum-integration-verify.tar.gz | docker load
+      - name: Build the slice twice and compare through the shared store, offline in the gate image
+        run: |
+          mkdir -p out && chmod 777 out
+          digest=$(docker image inspect --format '{{.Id}}' mirum-integration-verify)
+          echo "image $digest"
+          status=0
+          docker run --rm --network none --read-only --init             --cap-drop ALL --security-opt no-new-privileges             --memory 8g --cpus 4 --tmpfs /tmp:rw,exec,size=2g,mode=1777             -v "$PWD/out:/out" -e MIRUM_IMAGE_DIGEST="$digest" -e MEL_U4S_CI_JOB=mel-u4-shared-builds             -e MIRUM_STEP_REPRODUCIBLE=1             mirum-integration-verify             python scripts/mel_u4_shared.py builds --out /out/U4S-builds.json || status=$?
+          echo "MEL-U4SB-JSON-GZ-B64 $(gzip -9c out/U4S-builds.json | base64 -w0)"
+          exit $status
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mel-u4-shared-builds
+          path: out/U4S-builds.json
           retention-days: 30
           if-no-files-found: error
 

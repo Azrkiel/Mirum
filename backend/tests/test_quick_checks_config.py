@@ -20,7 +20,7 @@ NOT_QUICK = {'changes', 'quick-checks', 'native-image', 'native-shard', 'native-
              'mel-speed-s2', 'mel-r5', 'mel-speed-s3', 'mel-r3-measured',
              'mel-u1', 'mel-u2-measured', 'mel-r4-measured', 'mel-u3-measured',
              'mel-u3-bolt-field', 'mel-u3-ten-million', 'mel-u4-ten-million', 'mel-u4-local',
-             'mel-m5-faces'}
+             'mel-m5-faces', 'mel-u4-shared-builds'}
 
 
 def _jobs(text):
