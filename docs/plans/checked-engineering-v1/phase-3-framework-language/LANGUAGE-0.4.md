@@ -1,8 +1,9 @@
 # Mirum Engineering Language (MEL) 0.4 specification
 
 Status: components implemented (M3 of the MEL roadmap; [plan](../../2026-12-21-mel-0.4-components.md),
-[evidence](evidence/mel-0.4/M3.md)). Contracts (R3) and part imports (U2) are planned and will be added here, each in
-its own section, before their code merges; the imports section goes to Kevin for approval first. Extension: .mir.
+[evidence](evidence/mel-0.4/M3.md)); component contracts implemented (R3, section 12;
+[plan](../../2026-12-21-mel-r3-contracts.md), [evidence](evidence/mel-0.4/R3.md)). Part imports (U2) are planned and
+will be added in their own section before their code merges; that section goes to Kevin for approval first. Extension: .mir.
 MEL 0.4 is [MEL 0.3](LANGUAGE-0.3.md) plus components. Everything in LANGUAGE-0.3.md applies to `"0.4"` files except
 where this document says otherwise. `"0.1"`, `"0.2"` and `"0.3"` files keep their frontends byte for byte.
 
@@ -13,8 +14,8 @@ MEL-P003 with its 0.2 message.
 
 ## 2. Lexical delta from 0.3
 
-- Keywords: the 0.3 keywords plus `component` and `use`.
-- Punctuation: the 0.3 punctuation plus `:`.
+- Keywords: the 0.3 keywords plus `component`, `use`, `where`, `requires`, `ensures` and `and`.
+- Punctuation: the 0.3 punctuation plus `:`, `<`, `>`, `<=`, `>=`, `==` and `!=`.
 
 ## 3. Grammar delta
 
@@ -72,6 +73,7 @@ steps.
 
 | Code | Category | Meaning |
 |---|---|---|
+| MEL-C025 | semantic | A component contract does not hold: a `where` or `requires` at the call, an `ensures value` at its clause (section 12) |
 | MEL-C027 | semantic | Not allowed in a component or a 0.4 name: `require` or a capability field in a body, an unknown parameter type, a name with `__`, components in a capability design |
 | MEL-R007 | resource | Component calls nested deeper than 8 |
 | MEL-R008 | resource | Expanded name longer than 64 characters |
@@ -114,3 +116,64 @@ design bracket {
 The call expands to the steps `left__c` and `left__body`, the same IR as the longhand design that writes
 `let left__r = 3 mm;`, `let left__h = 4 mm;`, `let left__at = 10 mm;`, `let left__d = left__r * 2;` and the two steps
 under those names.
+
+## 12. Component contracts (R3)
+
+```
+component    = "component" name "(" [param {"," param}] ")" {clause} "{" {body_item} "}"
+param        = name ":" type ["where" compares]
+clause       = "requires" compares ";"
+             | "ensures" "value" compares ";"
+             | "ensures" "measured" measure "(" name ["," name] ")" ("<=" | ">=") expr ";"
+compares     = compare {"and" compare}
+compare      = expr ("<" | "<=" | ">" | ">=" | "==" | "!=") expr
+measure      = "volume" | "extent_x" | "extent_y" | "extent_z" | "distance"
+```
+
+`value` and `measured` are read in place and are not reserved. A clause is a list of facts: comparisons joined by
+`and`, over 0.3 arithmetic, with no `or` and no negation.
+
+- **Reads.** A `where` reads its own parameter and the value parameters before it; `requires` reads the value
+  parameters; `ensures value` reads the value parameters and the body's lets; `ensures measured` names the body's
+  own steps or names as subjects and compares the measure with an expression of the value parameters. Anything
+  else is MEL-C006. A `where` on a `solid` parameter, an unknown measure, a wrong number of subjects, or a
+  comparison a measure does not take (volume takes `<=` and `>=`, extents `<=`, distance `>=`) is MEL-C027.
+- **Decided exactly.** Each comparison is decided by the sign of `right - left` in R1's exact arithmetic; its two
+  sides must have one dimension (MEL-C010); a sign that cannot be decided is MEL-C026. Each comparison adds one
+  work unit, and its operators their usual obligations, per call.
+- **When.** `where` is decided at the call as each argument is bound, `requires` once all are, both before the body
+  expands: false is MEL-C025 at the argument (`where`) or at the instance name (`requires`). `ensures value` is
+  decided after the body expands: false is MEL-C025 at the clause. The message names the component, the instance,
+  the clause and every parameter or let it read, as evaluated for this call (`boss k: r where 0 mm < r and
+  r <= 20 mm fails with r = 30 mm`).
+- **Measured ensures** become CheckPlan predicates with id `ensures.<instance>.<n>` (n counts the component's
+  measured clauses from 1; a nested instance uses its expanded path, `o__inner`), subjects the instance's expanded
+  steps, the limit evaluated at expansion (dimension `volume`, unit `mm3`, for `volume`; `mm` otherwise) and
+  evaluation `measured`. Kinds: `volume_le`, `volume_ge`, `extent_x_le`, `extent_y_le`, `extent_z_le` and
+  `clearance_ge` (distance). The delivered verifier measures them on the subject's own solid; until built they are
+  `not_evaluated`, never passed, and they count toward L2 like a `require`.
+- **Requirements stay the design's own.** `fixed_requirements_sha256` covers the `require.*` predicates only.
+- **Records.** The certificate lists one obligation per comparison (`contract.<instance>.where.<param>.<k>`,
+  `contract.<instance>.requires.<n>.<k>`, `contract.<instance>.ensures.<n>.<k>`; rule `cmp:<op>`, value the sign of
+  `right - left`) after the operator obligations, and `program.interfaces`, each declared component's interface
+  hash. The rechecker derives all of it again from the source map.
+- **Interface hash.** The SHA-256 of the canonical JSON of the component's name, its parameters (name, type and
+  `where` text) and its clauses in order, each as the formatter writes it. Body edits, comments and spacing never
+  change it.
+- **Contract review.** `ConstructSession.propose` reports `contract_changes`: each component whose interface hash is
+  new, changed or gone against the accepted revision. With `fixed_contracts=True` (for an AI or patch proposal) such
+  a proposal is refused with reason `contract_changed` and the accepted revision is kept.
+- **Formatter.** A component with clauses prints its parameter line, then each clause on its own line indented two
+  spaces, then `{` alone on a line. A component with none prints as in section 9.
+
+```
+component boss(base: solid, r: length where 0 mm < r and r <= 20 mm, h: length)
+  requires h >= r;
+  ensures value r * 2 <= 40 mm;
+  ensures measured volume(pin) <= 3.2 * r * r * h;
+{
+  sketch c { plane = "XY"; offset = 10 mm; profile = [["circle", 20 mm, 20 mm, r]]; }
+  extrude pin { profile = c; distance = h; }
+  boolean body { operation = "union"; target = base; tool = pin; }
+}
+```

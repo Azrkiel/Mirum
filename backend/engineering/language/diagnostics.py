@@ -171,6 +171,7 @@ CONSTRUCTION = {
     'MEL-C022': 'Solid moved twice',  # MEL 0.3 (R2): a consuming field reads a body that was already moved
     'MEL-C023': 'Dead body',  # MEL 0.3 (R2): a solid that is neither moved nor the output
     'MEL-C024': 'Operator obligation fails',  # MEL 0.3 (R1): zero divisor, negative sqrt, non-finite result
+    'MEL-C025': 'Component contract does not hold',  # MEL 0.4 (R3): where, requires or ensures value is false
     'MEL-C026': 'Obligation cannot be decided',  # MEL 0.3 (R1): refused, never passed
     'MEL-C027': 'Not allowed in a component or a 0.4 name',  # MEL 0.4 (M3)
 }
@@ -218,6 +219,7 @@ HINTS.update({
     'MEL-C023': 'Move the solid into a later step, make it the last step, or delete it.',
     'MEL-C024': 'Change the expression so the divisor is not zero, the sqrt argument is not negative and the '
                 'result stays finite.',
+    'MEL-C025': 'Change the arguments so the clause named in the message holds, or ask for a contract change.',
     'MEL-C026': 'Rewrite the expression so the quantity named in the message can be decided, for example without '
                 'a sqrt that cancels exactly.',
     'MEL-C027': 'A component body holds let, name, steps and use, with parameter types length, angle, mass, '
