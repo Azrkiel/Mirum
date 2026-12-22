@@ -780,7 +780,8 @@ def tool_list():
 
 def test_tool_set_is_exactly_d12():
     expected = ['validate', 'format', 'plan', 'check', 'propose', 'status', 'inspect', 'history', 'diff', 'run',
-                'cancel', 'propose_patch', 'patch_preview', 'patch_derive']  # + MEL roadmap M4
+                'cancel', 'propose_patch', 'patch_preview', 'patch_derive',  # + MEL roadmap M4
+                'view_edit']  # + MEL roadmap M5
     assert sorted(t['name'] for t in tool_list()) == sorted(expected)
     assert set(M.tool_names()) == set(api.MCP_TOOL_NAMES) == set(expected)
     names = {t['name'] for t in tool_list()}
@@ -1032,7 +1033,7 @@ def test_stdio_loop_roundtrip():
              b'{"jsonrpc":"2.0","id":3,"method":"ping"}')
     out, err = run_loop(lines)
     assert [o.get('id') for o in out] == [1, 2, None, 3]
-    assert len(out[1]['result']['tools']) == 14 and out[2]['error']['code'] == -32700
+    assert len(out[1]['result']['tools']) == 15 and out[2]['error']['code'] == -32700
     assert err == 'mirum-mcp: started\nmirum-mcp: stopped\n'
 
 

@@ -1,0 +1,57 @@
+{
+ "ci_job": null,
+ "frozen": {
+  "view_edits.json": "beced5106928879f4b76bf15a499dbd19db7903dfbd1b8392eca90ace44b3f53"
+ },
+ "image": null,
+ "items": {
+  "1": {
+   "edits": 122,
+   "equal": 120,
+   "misses": [
+    {
+     "got": "7928f0155895a47bc1090509f454cf14d098ddb189bc07ea57ba2915f273d8eb",
+     "id": "expression-060"
+    },
+    {
+     "got": "842ef3bc74affd18d36ab2cc457d7fa0ac45e02e13d1fcb6e482fe8da87bf904",
+     "id": "expression-061"
+    }
+   ],
+   "pass": false,
+   "seconds": 1.16
+  },
+  "2": {
+   "bare_lets": 20,
+   "expressions": 20,
+   "pass": false,
+   "refused_with_their_lets": 18,
+   "seconds": 0.13,
+   "wrote_the_let": 20
+  },
+  "3": {
+   "applied": 15,
+   "arguments": 15,
+   "bodies": 15,
+   "pass": true,
+   "refused": 15,
+   "seconds": 0.2
+  },
+  "5": {
+   "pass": true,
+   "seconds": 5.83,
+   "summary": "6 passed, 3 warnings in 4.09s"
+  },
+  "6": {
+   "changed": [],
+   "frozen_files": 617,
+   "pass": true,
+   "r5": "the mel-r5 CI job (gate image) runs R5 gate on this branch",
+   "replay_and_verdict_tests": "50 passed in 1.06s",
+   "seconds": 1.72,
+   "source": "scripts/mel_m4.py item 6 (frozen outputs of main at bbf1d20)"
+  }
+ },
+ "pass": false,
+ "python": "3.11.18"
+}

@@ -1,0 +1,57 @@
+{
+  "additionalProperties": false,
+  "description": "MEL roadmap M5: a dimension dragged in the model view. ``value`` is MEL value text (a literal).",
+  "properties": {
+    "api_version": {
+      "const": "mirum_program_api_v0_1",
+      "default": "mirum_program_api_v0_1",
+      "enum": [
+        "mirum_program_api_v0_1"
+      ],
+      "title": "Api Version",
+      "type": "string"
+    },
+    "program_id": {
+      "maxLength": 32,
+      "minLength": 32,
+      "pattern": "^[0-9a-f]{32}$",
+      "title": "Program Id",
+      "type": "string"
+    },
+    "source_id": {
+      "anyOf": [
+        {
+          "maxLength": 128,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Label for the source in diagnostics.",
+      "title": "Source Id"
+    },
+    "target": {
+      "maxLength": 200,
+      "minLength": 1,
+      "pattern": "^[a-z][a-z0-9_]{0,63}(\\.[a-z][a-z0-9_]{0,63}){0,2}(\\[\\d{1,3}\\])?$",
+      "title": "Target",
+      "type": "string"
+    },
+    "value": {
+      "maxLength": 16384,
+      "minLength": 1,
+      "title": "Value",
+      "type": "string"
+    }
+  },
+  "required": [
+    "program_id",
+    "target",
+    "value"
+  ],
+  "title": "ViewEditRequest",
+  "type": "object"
+}
