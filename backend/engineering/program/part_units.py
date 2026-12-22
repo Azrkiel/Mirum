@@ -7,7 +7,7 @@ file is read just to find the unit to compile; nothing else on disk or on the ne
 Each unit gets its own certificate (R5's record). An importer's certificate cites each import's certificate by
 hash and its level, adds only its own obligations, and reports a level no higher than its lowest import's. It
 relies on an import's ``ensures`` only when that import's certificate is verified: built, every obligation and
-predicate passed, and not refused by the independent rechecker when its verdict is given.
+predicate passed, and agreed by the independent rechecker (which does not cover parts and imports yet).
 """
 from __future__ import annotations
 
@@ -67,8 +67,11 @@ def certificate_sha256(cert: dict) -> str:
 
 
 def verified(cert: dict, rechecked: bool | None = None) -> bool:
+    """Built, every obligation and predicate passed, and the independent rechecker agreed (``rechecked`` True).
+    The rechecker does not cover parts and imports yet (U2), so no import is verified and no importer relies on
+    an import's ensures."""
     level = cert['level']
-    return (level['reported'] is not None and level['blocked_by'] is None and rechecked is not False
+    return (level['reported'] is not None and level['blocked_by'] is None and rechecked is True
             and all(o['holds'] for o in cert['obligations'])
             and all(p['state'] == 'passed' for p in cert['predicates']))
 

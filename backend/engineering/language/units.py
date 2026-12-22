@@ -17,7 +17,7 @@ from .lower_construct import _HASH, ImportedPart
 from .syntax import ImportDecl
 
 __all__ = ['MAX_IMPORT_DEPTH', 'MAX_UNITS', 'UNIT_RECORD_VERSION', 'UnitError', 'CompiledUnit', 'UnitGraph',
-           'compile_units', 'unit_record', 'imported_part']
+           'compile_units', 'unit_record', 'imported_part', 'check_import', 'unit_record_bytes']
 
 MAX_IMPORT_DEPTH = 64  # proposed in the scale plan, approved with section 13
 MAX_UNITS = 10_000_000  # proposed in the scale plan, approved with section 13
@@ -66,6 +66,16 @@ def imported_part(unit: CompiledUnit, content_sha256: str | None = None) -> Impo
                         {e['name']: e for e in c.interface['exports']})
 
 
+def check_import(item: ImportDecl, kind: str, height: int, digest: str, max_depth: int = MAX_IMPORT_DEPTH) -> None:
+    """An import of a compiled unit: it must be a part (MEL-C032) and keep the graph at most ``max_depth`` deep."""
+    if kind != 'part':
+        raise make('MEL-C032', item.target_span, f'sha256:{digest[:12]}... is a design, not a part; only a part '
+                   'can be imported')
+    if height + 1 > max_depth:
+        raise make('MEL-R009', item.target_span, f'the import graph below {item.name!r} is {height + 1} deep; at '
+                   f'most {max_depth}')
+
+
 def compile_units(source: bytes, fetch, *, verify: bool = True, max_depth: int = MAX_IMPORT_DEPTH,
                   max_units: int = MAX_UNITS, compile_fn=None) -> UnitGraph:
     """Compile ``source`` and every unit it imports. ``verify=False`` skips the check that a store entry hashes
@@ -75,6 +85,7 @@ def compile_units(source: bytes, fetch, *, verify: bool = True, max_depth: int =
     data = bytes(source)
     root = hashlib.sha256(data).hexdigest()
     units: dict[str, CompiledUnit] = {}
+    started = [1]  # units fetched so far, the root included (counted before they finish compiling)
 
     def one(h: str, blob: bytes, path: tuple) -> CompiledUnit:
         heights = [0]
@@ -88,8 +99,9 @@ def compile_units(source: bytes, fetch, *, verify: bool = True, max_depth: int =
                            + ' -> '.join('sha256:' + x[:12] for x in loop))
             child = units.get(ch)
             if child is None:
-                if len(units) + 1 >= max_units:
+                if started[0] + 1 > max_units:
                     raise make('MEL-R010', item.target_span, f'the model holds more than {max_units:,} units')
+                started[0] += 1
                 found = fetch(ch)
                 if found is None:
                     raise make('MEL-C028', item.target_span, f'no store entry for sha256:{ch[:12]}...')
@@ -97,12 +109,7 @@ def compile_units(source: bytes, fetch, *, verify: bool = True, max_depth: int =
                     raise make('MEL-C028', item.target_span, f'the store entry for sha256:{ch[:12]}... does not '
                                'hash to its name')
                 child = one(ch, bytes(found), path + (ch,))
-            if child.compiled.unit_kind != 'part':
-                raise make('MEL-C032', item.target_span, f'sha256:{ch[:12]}... is a design, not a part; only a '
-                           'part can be imported')
-            if child.height + 1 > max_depth:
-                raise make('MEL-R009', item.target_span, f'the import graph below {item.name!r} is '
-                           f'{child.height + 1} deep; at most {max_depth}')
+            check_import(item, child.compiled.unit_kind, child.height, ch, max_depth)
             heights.append(child.height + 1)
             children.append(ch)
             return imported_part(child)

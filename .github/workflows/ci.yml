@@ -292,12 +292,43 @@ jobs:
           echo "MEL-R3-JSON-GZ-B64 $(gzip -9c R3-gate.json | base64 -w0)"
           exit $status
 
+  mel-u2:
+    # MEL 0.4 U2 (part units and imports): the frozen construct fixtures (every negative at its code and span, no
+    # partial record, the query compiler agreeing), the 10,000-part import tree and its edits (front-end reruns,
+    # the 200 ms budget), a certificate per part cited by hash, the offline compile from the store and mirum.lock,
+    # and M3's and R3's verdicts unchanged. Pure Python, no CAD.
+    name: MEL U2 part imports (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install the pinned pure dependencies
+        run: python -m pip install pydantic==2.9.2 pydantic_core==2.23.4 pytest==8.3.3
+      - name: Run the U2 tests
+        env:
+          PYTHONPATH: .:backend
+        run: python -m pytest -q -p no:cacheprovider backend/tests/test_mel_u2_imports.py
+      - name: Run the U2 gate
+        env:
+          PYTHONPATH: .:backend
+          MEL_U2_CI_JOB: "mel-u2 run ${{ github.run_id }} commit ${{ github.sha }}"
+        run: |
+          status=0
+          python scripts/mel_u2.py all --out U2-gate.json || status=$?
+          echo "MEL-U2-JSON-GZ-B64 $(gzip -9c U2-gate.json | base64 -w0)"
+          exit $status
+
   # One check name for every fast job, so a merge rule can require "Quick checks"
   # without listing each job. Add any new fast job to `needs` (test_quick_checks_config.py checks).
   quick-checks:
     name: Quick checks
     needs: [lint, schema-tests, chatgpt-stage-1, airfoil-unit-tests, aero-integration-tests, mel-frontend-windows,
-            mel-r1, mel-r2, mel-m3, mel-r3]
+            mel-r1, mel-r2, mel-m3, mel-r3, mel-u2]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -507,6 +538,41 @@ jobs:
         with:
           name: mel-r3-measured
           path: out/R3-measured.json
+          retention-days: 30
+          if-no-files-found: error
+
+  mel-u2-measured:
+    # MEL 0.4 U2 item 8: every positive part and import fixture built with OCCT in the gate image, each imported
+    # part once per content hash, every part's ensures measured, and each importer's certificate citing its
+    # imports' certificates by hash at a level no higher than theirs. Runs only for mel-0.4/ pull requests; not
+    # part of any merge gate.
+    name: MEL U2 measured imports (gate image)
+    needs: [changes, native-image]
+    if: needs.changes.outputs.code == 'true' && startsWith(github.head_ref, 'mel-0.4/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-image
+      - name: Load the verification image
+        run: gunzip -c mirum-integration-verify.tar.gz | docker load
+      - name: Build every positive U2 fixture offline in the gate image
+        run: |
+          mkdir -p out && chmod 777 out
+          digest=$(docker image inspect --format '{{.Id}}' mirum-integration-verify)
+          echo "image $digest"
+          status=0
+          docker run --rm --network none --read-only --init             --cap-drop ALL --security-opt no-new-privileges             --memory 8g --cpus 4 --tmpfs /tmp:rw,exec,size=2g,mode=1777             -v "$PWD/out:/out" -e MIRUM_IMAGE_DIGEST="$digest" -e MEL_U2_CI_JOB="mel-u2-measured run ${{ github.run_id }} commit ${{ github.sha }}"             mirum-integration-verify             python scripts/mel_u2.py measured --out /out/U2-measured.json || status=$?
+          echo "MEL-U2M-JSON-GZ-B64 $(gzip -9c out/U2-measured.json | base64 -w0)"
+          exit $status
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mel-u2-measured
+          path: out/U2-measured.json
           retention-days: 30
           if-no-files-found: error
 
