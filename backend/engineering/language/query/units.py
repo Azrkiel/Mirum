@@ -46,12 +46,12 @@ def split_source(text: bytes) -> tuple[bytes, list[str]]:
     """(the source with each import's hex digits replaced by zeros, the hashes in order). A source that does not
     lex is returned unchanged; the front end reports its error."""
     from engineering.language.diagnostics import MelError
-    from engineering.language.lexer import tokenize_v0_4
+    from engineering.language.lexer import tokenize_v0_4, tokenize_v0_5
     from engineering.language.parser import sniff_version
     try:
         if sniff_version(text) not in ('0.4', '0.5'):
             return text, []
-        tokens, _ = tokenize_v0_4(text)
+        tokens, _ = (tokenize_v0_5 if sniff_version(text) == '0.5' else tokenize_v0_4)(text)
     except MelError:
         return text, []
     out = bytearray(text)
@@ -143,14 +143,16 @@ class UnitModel:
                     table[id(item)] = None
                     break
                 try:
-                    if face['kind'] != 'part' or face['height'] + 1 > self.max_depth:
+                    if face['kind'] != getattr(item, 'unit', 'part') or face['height'] + 1 > self.max_depth:
                         check_import(item, face['kind'], face['height'], ctx.read('content', child), self.max_depth)
                 except MelError as exc:
                     table[id(item)] = exc
                     break
                 heights.append(face['height'] + 1)
                 table[id(item)] = ImportedPart(face['name'], ZERO, face['interface_sha256'],
-                                               {x['name']: x for x in face['interface']['exports']})
+                                               {x['name']: x for x in face['interface']['exports']}, face['kind'],
+                                               face['interface'].get('leaves', 1) if face['kind'] == 'assembly'
+                                               else 1)
 
             def fn(item):
                 found = table.get(id(item))
@@ -193,11 +195,15 @@ class UnitModel:
             return {'ok': False, 'error': {'unit': name, 'diagnostic': _diag(exc)}}
         ir = json.loads(f['ir'])
         imports = []
-        k = 0
-        for step in ir['construction']['steps']:
-            if step['operation'] == 'part.import':
-                step['args']['content_sha256']['text'] = contents[k]
-                k += 1
+        if f['kind'] == 'assembly':  # MEL 0.5 (U3): the assembly record names its children by content hash
+            for child, h in zip(ir['children'], contents):
+                child['content_sha256'] = h
+        else:
+            k = 0
+            for step in ir['construction']['steps']:
+                if step['operation'] == 'part.import':
+                    step['args']['content_sha256']['text'] = contents[k]
+                    k += 1
         ir['provenance']['source_sha256'] = own
         data = json.dumps(ir, sort_keys=True, separators=(',', ':'), ensure_ascii=True,
                           allow_nan=False).encode('ascii')

@@ -500,9 +500,9 @@ class _ParserV3(_ParserV2):
 
 # ---------------------------------------------------------------- MEL 0.4 (LANGUAGE-0.4.md)
 
-from .lexer import tokenize_v0_4  # noqa: E402
-from .syntax import (Clause, Compare, ComponentDecl, ExportDecl, ImportDecl, Measured, Param,  # noqa: E402
-                     Ref, UseDecl)
+from .lexer import tokenize_v0_4, tokenize_v0_5  # noqa: E402
+from .syntax import (CheckDecl, Clause, Compare, ComponentDecl, ExportDecl, ImportDecl, Measured,  # noqa: E402
+                     Param, PlaceDecl, Ref, UseDecl)
 
 V0_4 = '0.4'
 V0_5 = '0.5'  # MEL 0.5 (LANGUAGE-0.5.md): 0.4 plus typed faces and edges (R4)
@@ -515,7 +515,7 @@ def parse_v0_4(source: bytes | str) -> ProgramV2:
 
 
 def parse_v0_5(source: bytes | str) -> ProgramV2:
-    tokens, comments = tokenize_v0_4(source)
+    tokens, comments = tokenize_v0_5(source)
     return _ParserV5(tokens, comments).program()
 
 
@@ -754,6 +754,92 @@ class _ParserV4(_ParserV3):
 
 
 class _ParserV5(_ParserV4):
-    """MEL 0.5 (R4): the 0.4 grammar; kinds are checked by the compiler."""
+    """MEL 0.5: the 0.4 grammar (R4's kinds are checked by the compiler) plus assembly units (U3):
+
+        assembly = "assembly" name "{" {import} {let | place | export | check} "}"
+        import   = "use" ("part" | "assembly") name "=" hash ";"
+        place    = ("place" | "array") name "=" name (";" | "{" {name "=" value ";"} "}")
+        export   = "export" name "=" ref ";"
+        check    = "check" "clearance" "(" name ["," name] ")" comparison value ";" | "check" "no_interference" ";"
+    """
 
     VERSION = V0_5
+
+    def _block_keyword(self) -> Token:
+        if self.tok.kind == 'keyword' and self.tok.text == 'assembly':
+            self.unit_kind = 'assembly'
+            return self._advance()
+        return super()._block_keyword()
+
+    def _item(self, lead: tuple[str, ...]):
+        tok = self.tok
+        nxt = self.tokens[self.i + 1]
+        if tok.kind == 'keyword' and tok.text == 'use' and nxt.kind == 'keyword' and nxt.text == 'assembly':
+            if self.in_component:
+                raise make('MEL-P004', tok.span, 'A component cannot import an assembly')
+            if self.items_seen:
+                raise make('MEL-P004', tok.span, 'Imports come first in a body')
+            self._advance()
+            item = self._import(lead, tok)
+            return ImportDecl(item.name, item.target, item.target_kind, item.span, item.name_span, item.target_span,
+                              item.notes, 'assembly')
+        if self.unit_kind == 'assembly' and tok.kind == 'keyword' and not self.in_component:
+            if tok.text in ('place', 'array'):
+                self.items_seen = True
+                return self._place(lead)
+            if tok.text == 'export':
+                self.items_seen = True
+                self._advance()
+                name = self._name()
+                self._punct('=', "'='")
+                value = self._value(3)
+                end = self._punct(';', "';'")
+                return ExportDecl(name.text, value, Span(tok.span.start, end.span.end), name.span,
+                                  Notes(lead, self._take_trailing(end.span.end.line)))
+            if tok.text == 'check':
+                self.items_seen = True
+                return self._check(lead)
+        return super()._item(lead)
+
+    def _place(self, lead):
+        tok = self._advance()
+        name = self._name()
+        self._punct('=', "'='")
+        child = self._name()
+        if self._is(';'):
+            end = self._advance()
+            return PlaceDecl(tok.text, name.text, child.text, (), Span(tok.span.start, end.span.end), name.span,
+                             child.span, Notes(lead, self._take_trailing(end.span.end.line)))
+        brace = self._punct('{', "'{' or ';'")
+        notes = Notes(lead, self._take_trailing(brace.span.end.line))
+        fields, close, close_notes = self._block()
+        return PlaceDecl(tok.text, name.text, child.text, fields, Span(tok.span.start, close.span.end), name.span,
+                         child.span, notes, close_notes)
+
+    def _check(self, lead):
+        tok = self._advance()
+        what = self._name()
+        if what.text == 'no_interference':
+            end = self._punct(';', "';'")
+            return CheckDecl('no_interference', (), None, None, Span(tok.span.start, end.span.end), what.span,
+                             Notes(lead, self._take_trailing(end.span.end.line)))
+        if what.text != 'clearance':
+            raise make('MEL-P004', what.span, f'Expected clearance or no_interference after check, found '
+                       f'{_describe(what)}')
+        self._punct('(', "'('")
+        subjects = []
+        while True:
+            subj = self._name()
+            subjects.append(Ref((subj.text,), subj.span))
+            if self._is(','):
+                self._advance()
+                continue
+            break
+        self._punct(')', "')'")
+        if not (self.tok.kind == 'punct' and self.tok.text in self.COMPARISONS):
+            raise self._unexpected('a comparison (>=)')
+        op = self._advance()
+        limit = self._value(1)
+        end = self._punct(';', "';'")
+        return CheckDecl('clearance', tuple(subjects), op.text, limit, Span(tok.span.start, end.span.end), what.span,
+                         Notes(lead, self._take_trailing(end.span.end.line)))

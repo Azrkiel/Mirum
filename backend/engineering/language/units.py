@@ -63,14 +63,20 @@ def unit_record_bytes(record: dict) -> bytes:
 def imported_part(unit: CompiledUnit, content_sha256: str | None = None) -> ImportedPart:
     c = unit.compiled
     return ImportedPart(c.ir.design, content_sha256 or unit.content_sha256, c.interface_sha256,
-                        {e['name']: e for e in c.interface['exports']})
+                        {e['name']: e for e in c.interface['exports']}, c.unit_kind,
+                        getattr(c, 'leaves', 1) if c.unit_kind == 'assembly' else 1)
 
 
 def check_import(item: ImportDecl, kind: str, height: int, digest: str, max_depth: int = MAX_IMPORT_DEPTH) -> None:
     """An import of a compiled unit: it must be a part (MEL-C032) and keep the graph at most ``max_depth`` deep."""
-    if kind != 'part':
-        raise make('MEL-C032', item.target_span, f'sha256:{digest[:12]}... is a design, not a part; only a part '
-                   'can be imported')
+    unit = getattr(item, 'unit', 'part')
+    if kind == 'design' or (kind == 'assembly' and unit == 'part'):
+        raise make('MEL-C032', item.target_span, f'sha256:{digest[:12]}... is {"an assembly" if kind == "assembly" else "a design"}, '
+                   'not a part; ' + ('import it with use assembly' if kind == 'assembly' else 'only a part can be '
+                                     'imported'))
+    if kind == 'part' and unit == 'assembly':
+        raise make('MEL-C035', item.target_span, f'sha256:{digest[:12]}... is a part, not an assembly; import it '
+                   'with use part')
     if height + 1 > max_depth:
         raise make('MEL-R009', item.target_span, f'the import graph below {item.name!r} is {height + 1} deep; at '
                    f'most {max_depth}')
