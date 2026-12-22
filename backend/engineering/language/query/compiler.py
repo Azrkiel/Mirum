@@ -41,7 +41,7 @@ def one_shot(source: bytes) -> dict:
     except MelError:
         version = None
     try:
-        if version in ('0.2', '0.3', '0.4'):
+        if version in ('0.2', '0.3', '0.4', '0.5'):
             c = compile_construction(source)
             return {'ok': True, 'ir': c.ir_bytes.decode('ascii'), 'ir_sha256': c.ir_sha256,
                     'work_units': c.work_units}
