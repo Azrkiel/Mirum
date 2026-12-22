@@ -90,7 +90,7 @@ jobs:
       - run: |
           uv venv --python 3.12
           uv pip install -e . pytest==8.3.3 hypothesis==6.168.5
-      - run: uv run --no-sync python -m pytest mirum_terminal/tests -q --tb=short --durations=12 -p no:cacheprovider
+      - run: uv run --no-sync python -m pytest mirum_terminal/tests -v --tb=short --durations=12 -o faulthandler_timeout=240 -p no:cacheprovider
 
   view:
     name: 3D view in a browser
