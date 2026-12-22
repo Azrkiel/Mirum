@@ -5,12 +5,10 @@ handling are real. These tests target certificate aggregation, not mate quality.
 """
 import asyncio
 import json
-import os
 from unittest.mock import AsyncMock
 
 import pytest
 
-os.environ.setdefault('GEMINI_API_KEY_HEAVY', 'offline-fixture-never-sent')
 import main
 from pydantic import ValidationError
 from schemas import AssemblyManifest, DesignRequirements, MatingRule, PartDefinition

@@ -6,7 +6,6 @@ confirmed only if the same number is also in the file's own text (PDF or DXF). E
 """
 from __future__ import annotations
 
-import json
 import logging
 import math
 import re
@@ -179,15 +178,11 @@ def settle(raw: RawReading, *, index: int, printed_numbers: list[float] | None, 
 
 async def read_pages(pages: list[dict], *, selection=None) -> RawReading:
     """The single model call per file. Provider errors propagate; an unusable reply raises ValueError."""
-    import google.generativeai as genai
-    from agents import MODEL_PRO, _agent_model
-    from generation_provider import ChatGPTSelection, generation_model, picture_parts, validate_chatgpt_json
-    model_name, settings = _agent_model('rea', MODEL_PRO)  # same job and tier as requirements extraction
-    model = generation_model(selection, genai.GenerativeModel, model_name=model_name,
-                             system_instruction=READER_INSTRUCTIONS)
+    from generation_provider import generation_model, picture_parts, validate_chatgpt_json
+    model = generation_model(selection, system_instruction=READER_INSTRUCTIONS)
     response = await model.generate_content_async(
         [f'Transcribe the attached {len(pages)} page(s) of one reference file.', *picture_parts(pages)],
-        generation_config={**settings, 'response_mime_type': 'application/json', 'response_schema': READER_SCHEMA})
+        generation_config={'response_schema': READER_SCHEMA})
     try:
         usage = response.usage_metadata
         from telemetry import log_token_usage
@@ -195,6 +190,4 @@ async def read_pages(pages: list[dict], *, selection=None) -> RawReading:
                         completion_tokens=usage.candidates_token_count or 0)
     except Exception:
         pass
-    if isinstance(selection, ChatGPTSelection):
-        return validate_chatgpt_json(RawReading, response.text)
-    return RawReading.model_validate(json.loads(response.text))
+    return validate_chatgpt_json(RawReading, response.text)

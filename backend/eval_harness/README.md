@@ -41,17 +41,34 @@ Conventions enforced by tests:
 ## Runner CLI
 
 ```bash
-# Inside the backend conda env, with GEMINI_API_KEY_HEAVY set.
+# Inside the backend container, with MIRUM_CHATGPT_SESSION and MIRUM_CHATGPT_MODEL set (below).
 python -m eval_harness.runner [flags]
 ```
 
+The harness makes real model calls on **your own ChatGPT plan**, through the same connection service as the page.
+Sign in once per session, on the computer that runs Mirum:
+
+```python
+# docker compose exec backend python
+import os, httpx
+gate = {"X-Mirum-Access-Token": os.environ["MIRUM_ACCESS_TOKEN"]}
+url = os.environ["MIRUM_CHATGPT_URL"]
+start = httpx.post(url + "/sign-in", headers=gate).json()
+print(start["authorization_url"])          # open it in a browser on this computer and finish the sign-in
+session = {**gate, "X-Mirum-ChatGPT-Session": start["handle"]}
+print(httpx.get(url + "/models", headers=session).json())   # after signing in; pick one slug
+print("MIRUM_CHATGPT_SESSION=" + start["handle"])
+```
+
+The session value works like a password for that sign-in while it lasts: keep it out of files and logs.
+
 | Flag | Purpose |
 |------|---------|
-| `--concurrency N` | Parallel pipeline calls (default 3). Bounded by the Gemini quota; 4–6 is usually safe. |
+| `--concurrency N` | Parallel pipeline calls (default 3). Bounded by your ChatGPT plan. |
 | `--max-retries N` | Critic-loop retry budget per prompt (default 3). |
 | `--filter <prefix>` | Only run prompts whose id startswith `<prefix>`. ANDs with `--regression-for`. |
 | `--regression-for {A,B,C,D,E}` | Only run prompts whose `regression_for` array contains the given letter. The Worktree gate. |
-| `--dry-run` | Print the matching ids and exit. Skips Gemini entirely — runs in any env without `google-generativeai` installed. Use to verify your filter picks up the right slice before paying for a real run. |
+| `--dry-run` | Print the matching ids and exit. Makes no model call and needs no sign-in. Use to verify your filter picks up the right slice before paying for a real run. |
 | `--report-md PATH` | After the run, write a markdown table to `PATH` (id · domain · difficulty · status · lvm · features matched · time_ms · regression_for · notes; sorted by `(domain, id)`). Diff two markdown files between runs to spot regressions. |
 | `--baseline runs/<file>.jsonl` | Diff JSONL results against a prior run; print newly-passing / newly-failing / added / dropped ids. |
 | `--out PATH` | Override the JSONL output path (default: `$MIRUM_EVAL_RUNS_DIR/<epoch>.jsonl`). |
@@ -83,7 +100,7 @@ python -m eval_harness.runner \
 ### Schema test (CI-fast)
 
 ```bash
-# Pure-Python, no Gemini, < 1s.
+# Pure-Python, no model, < 1s.
 python backend/tests/test_prompts_schema.py
 python backend/tests/test_runner_filters.py
 python backend/tests/test_md_report.py
@@ -153,7 +170,7 @@ user feedback. To add one manually:
 ## Out of scope for this harness
 
 - **Visual rendering of the GLB.** That ships with Worktree D's
-  `render_preview.py` and the Gemini vision call. The harness reads
+  `render_preview.py` and the vision call. The harness reads
   `compute_lvm_score`'s output but does not render anything itself.
 - **Live SSE behaviour.** The harness calls `run_critic_loop` directly,
   bypassing the `/generate` SSE endpoint. Worktree A's job-queue tests

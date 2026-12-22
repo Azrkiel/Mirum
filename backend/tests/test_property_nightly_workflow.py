@@ -43,7 +43,7 @@ def test_uses_the_same_offline_sandbox_as_the_gate():
     run = _docker_run(WF.read_text(encoding='utf-8'))
     for flag in ('--network none', '--read-only', '--cap-drop ALL', '--security-opt no-new-privileges',
                  '-e MIRUM_NATIVE_GATE_IMAGE=1', '-e MIRUM_NATIVE_REQUIRE_BINARY=1', '-e MIRUM_NATIVE_KERNEL=1',
-                 '-e MIRUM_NATIVE_BIN=/opt/mirum-native/bin/mirum-native', '-e GEMINI_API_KEY= ', '-e GOOGLE_API_KEY= '):
+                 '-e MIRUM_NATIVE_BIN=/opt/mirum-native/bin/mirum-native',):
             assert flag in run, flag
     for bad in ('--privileged', '--cap-add', '--network host', '--network=host', '/var/run/docker.sock'):
         assert bad not in run, bad

@@ -1,13 +1,14 @@
 """QA verification loop for DA / DB / DF / DG new domains.
 
 Tests three layers without needing a running FastAPI server:
-  1. Classifier routing  — does the Gemini Lite model route each prompt to the
+  1. Classifier routing  — does the model route each prompt to the
                            expected domain?
   2. Strategy injection  — do the right rule blocks fire for each domain?
-  3. Machinist synthesis — does the Gemini Heavy model generate syntactically
+  3. Machinist synthesis — does the model generate syntactically
                            valid Python/CadQuery code for each prompt?
 
-Run from inside the backend Docker container (conda env, GEMINI_API_KEY_HEAVY set):
+Run from inside the backend Docker container (conda env), with your own ChatGPT
+sign-in in MIRUM_CHATGPT_SESSION and MIRUM_CHATGPT_MODEL (see backend/eval_harness/README.md):
 
     python backend/tests/test_new_domains_qa.py
     python backend/tests/test_new_domains_qa.py --suite DA      # DA prompts only
@@ -25,7 +26,6 @@ __test__ = False
 import argparse
 import ast
 import asyncio
-import os
 import sys
 import time
 from dataclasses import dataclass, field
@@ -350,15 +350,16 @@ async def main() -> int:
     parser.add_argument("--verbose", action="store_true")
     args = parser.parse_args()
 
-    api_key = os.environ.get("GEMINI_API_KEY_HEAVY") or os.environ.get("GEMINI_API_KEY")
-    if not api_key and not (args.skip_classifier and args.skip_machinist):
-        print("ERROR: GEMINI_API_KEY_HEAVY not set. Export it or use --skip-classifier --skip-machinist")
+    from generation_provider import selection_from_env, use_selection
+    selection = selection_from_env()
+    if not selection and not (args.skip_classifier and args.skip_machinist):
+        print("ERROR: no ChatGPT sign-in. Set MIRUM_CHATGPT_SESSION and MIRUM_CHATGPT_MODEL, or use --skip-classifier --skip-machinist")
         return 1
+    with use_selection(selection):
+        return await run_cases(args)
 
-    if api_key:
-        import google.generativeai as genai
-        genai.configure(api_key=api_key)
 
+async def run_cases(args) -> int:
     cases = [c for c in QA_CASES if c.suite in args.suite]
     print(f"\n{'='*60}")
     print(f"Mirum new-domain QA — {len(cases)} cases, suites: {args.suite}")

@@ -284,7 +284,7 @@ def test_plans_hold_a_bounded_amount_of_pictures():
     plans = GenerationPlans(max_file_bytes=10_000)
     manifest = AssemblyManifest(assembly_name='a', parts=[PartDefinition(part_id='p', description='d', anchor_tags=['>Z'])],
                                 mating_rules=[])
-    binding = PlanBinding(b'x', 'gemini', None, 'prompt')
+    binding = PlanBinding(b'x', 'model', 'prompt')
     keep = plans.store(binding, GenerationPlan(None, manifest), ttl=60)
     shared = ReferenceContext((model_file(),))
     same = [plans.store(binding, GenerationPlan(None, manifest, references=shared), ttl=60) for _ in range(5)]
@@ -300,10 +300,10 @@ def test_a_plan_is_bound_to_its_files():
     manifest = AssemblyManifest(assembly_name='a', parts=[PartDefinition(part_id='p', description='d', anchor_tags=['>Z'])],
                                 mating_rules=[])
     context = ReferenceContext((model_file(),))
-    binding = PlanBinding(b'x', 'gemini', None, 'prompt', (('id', 'reproduce'),))
+    binding = PlanBinding(b'x', 'model', 'prompt', (('id', 'reproduce'),))
     plan_id = plans.store(binding, GenerationPlan(None, manifest, references=context, stated_dimensions={'a': 1.0}), ttl=60)
-    assert plans.lookup(plan_id, PlanBinding(b'x', 'gemini', None, 'prompt')) is None
-    assert plans.lookup(plan_id, PlanBinding(b'x', 'gemini', None, 'prompt', (('id', 'context'),))) is None
+    assert plans.lookup(plan_id, PlanBinding(b'x', 'model', 'prompt')) is None
+    assert plans.lookup(plan_id, PlanBinding(b'x', 'model', 'prompt', (('id', 'context'),))) is None
     plan = plans.lookup(plan_id, binding)
     assert plan.references is context and plan.stated_dimensions == {'a': 1.0}
 

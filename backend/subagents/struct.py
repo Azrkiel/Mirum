@@ -9,7 +9,7 @@ factors, wing-box bending/shear margins.  That makes it the cheapest
 Domain D analysis stage and safe to run in parallel with the aero
 stage from the Orchestrator.
 
-No LLM call — ``model`` returns "" (no-LLM entry in ModelRegistry).
+No LLM call — ``model`` returns "".
 
 Skip behaviour
 --------------

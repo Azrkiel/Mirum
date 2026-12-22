@@ -182,8 +182,8 @@ def log_token_usage(
     completion_tokens: int,
 ) -> None:
     """Log LLM token consumption for cost analysis."""
-    # Gemini 2.5 Flash pricing (approximate, as of 2026-04):
-    # Input: ~$0.075/1M tokens, Output: ~$0.30/1M tokens
+    # A rough list-price estimate kept so old and new records compare. Calls use the
+    # person's own ChatGPT plan, so nothing is billed at these rates.
     INPUT_PRICE_PER_M = 0.075
     OUTPUT_PRICE_PER_M = 0.30
     estimated_cost_usd = (

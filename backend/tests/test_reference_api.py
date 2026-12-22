@@ -2,7 +2,6 @@
 import asyncio
 import base64
 import json
-import os
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -13,11 +12,11 @@ import pytest
 BACKEND = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND))
 sys.path.insert(0, str(BACKEND / 'tests'))
-os.environ.setdefault('GEMINI_API_KEY_HEAVY', 'offline-fixture-never-sent')
 
 import agents
 import classifier
 import main
+from backend.tests.signed_in import SELECTION, SIGNED_IN
 import reference_files as files
 from fastapi.testclient import TestClient
 from reference_inputs import store as store_module
@@ -43,7 +42,8 @@ class Models:
             ], missing=['hole spacing'])
         self.requirements = dict(primary_function='A plate', connecting_interfaces=[], confidence=1)
 
-    def factory(self, *, model_name, system_instruction):
+    def factory(self, selection, *, system_instruction):
+        assert selection == SELECTION
         async def generate(content, *, generation_config=None):
             text = content if isinstance(content, str) else content[0]
             pictures = [] if isinstance(content, str) else content[1:]
@@ -67,13 +67,8 @@ class Models:
 @pytest.fixture
 def models(monkeypatch, tmp_path):
     fixture = Models()
-    monkeypatch.setattr(agents.genai, 'GenerativeModel', fixture.factory)
-    monkeypatch.setattr(classifier.genai, 'GenerativeModel', fixture.factory)
-
-    async def no_score(*_args):
-        return None
-
-    monkeypatch.setattr(agents, '_score_and_log', no_score)
+    monkeypatch.setattr(agents, 'generation_model', fixture.factory)
+    monkeypatch.setattr(classifier, 'generation_model', fixture.factory)
     monkeypatch.setattr(agents, 'retrieve_few_shots', lambda *_a, **_k: [])
     monkeypatch.setattr(agents, '_MACHINIST_SEMAPHORE', asyncio.Semaphore(3))
     monkeypatch.setattr(main.artifacts, '_RUNS_DIR', tmp_path / 'runs')
@@ -86,7 +81,7 @@ def models(monkeypatch, tmp_path):
 
 @pytest.fixture
 def client(models):
-    with TestClient(main.app) as c:
+    with TestClient(main.app, headers=SIGNED_IN) as c:
         yield c
 
 
@@ -257,8 +252,8 @@ def test_one_visitor_reads_one_file_at_a_time(client, monkeypatch):
 def test_clarifying_questions_carry_no_number_the_user_did_not_give(client, models):
     real = models.factory
 
-    def factory(**kwargs):
-        model = real(**kwargs)
+    def factory(selection, **kwargs):
+        model = real(selection, **kwargs)
         generate = model.generate_content_async
 
         async def ask_with_numbers(content, **k):
@@ -270,7 +265,7 @@ def test_clarifying_questions_carry_no_number_the_user_did_not_give(client, mode
         return model
 
     import unittest.mock
-    with unittest.mock.patch.object(agents.genai, 'GenerativeModel', factory):
+    with unittest.mock.patch.object(agents, 'generation_model', factory):
         questions = ask(client, '/clarify', 'A plate with an 8 mm hole', (upload(client, files.picture()), 'context'))['ambiguities']
     assert questions == ['Is the 8 mm hole through?', 'Which material?']
 

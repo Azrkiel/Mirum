@@ -1,29 +1,25 @@
 """
 LVM Score — Language-Vision Match Evaluation.
 
-Evaluates the semantic accuracy of generated 3D models by asking Gemini
-to compare multi-view renders against the original text prompt.
+Evaluates the semantic accuracy of generated 3D models by asking a
+model to compare multi-view renders against the original text prompt.
 
 Since generating renders requires OCCT visualization infrastructure not
 present in all deployments, this module provides two paths:
-1. Full: render the model and send images to Gemini Vision
-2. Lite: send the generated CadQuery code to Gemini for code-level evaluation
+1. Full: render the model and send images to a vision model
+2. Lite: send the generated CadQuery code to the model for code-level evaluation
 
-The Lite path is always available and provides a useful proxy score.
+Only the Lite path is implemented. The eval harness calls it with the ChatGPT account
+of the person running it; the API never scores a visitor's design in the background.
 """
 
 import asyncio
 import json
 import logging
-import os
 
-import google.generativeai as genai
-
-from config import GEMINI_MODEL_HEAVY
+from generation_provider import generation_model
 
 logger = logging.getLogger("mirum.evaluation")
-
-MODEL = GEMINI_MODEL_HEAVY
 
 _LVM_SCORE_PROMPT = """You are evaluating a CadQuery 3D CAD script that was generated from a text prompt.
 
@@ -53,18 +49,15 @@ async def compute_lvm_score(
 ) -> dict:
     """Compute LVM Score for a generated CadQuery script.
 
-    Uses Gemini to evaluate semantic match between the prompt and the
+    Uses the current ChatGPT selection to evaluate semantic match between the prompt and the
     generated code. This is the 'Lite' path (code-level evaluation).
 
     Returns a dict with keys: semantic_accuracy, feature_completeness,
     geometric_plausibility, lvm_score, missing_features, notes.
     Returns {"lvm_score": None} on failure (non-blocking).
     """
-    if not os.environ.get("GEMINI_API_KEY_HEAVY"):
-        return {"lvm_score": None, "error": "No API key"}
-
     try:
-        model = genai.GenerativeModel(model_name=MODEL)
+        model = generation_model(None, system_instruction="You review CadQuery scripts. Return JSON only.")
         prompt_filled = _LVM_SCORE_PROMPT.format(
             prompt=prompt[:500],
             code=code[:3000],
@@ -72,7 +65,6 @@ async def compute_lvm_score(
         response = await model.generate_content_async(
             prompt_filled,
             generation_config={
-                "response_mime_type": "application/json",
                 "response_schema": {
                     "type": "object",
                     "properties": {

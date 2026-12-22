@@ -7,7 +7,6 @@ Form-based UI with prompt input, CadQuery code viewer, and 3D model viewer.
 import base64
 import json
 import os
-import secrets
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -16,7 +15,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 from streamlit_ace import st_ace
 
-from chatgpt_ui import ConnectedAccount, SESSION_HEADER, render_chatgpt_connection
+from chatgpt_ui import ConnectedAccount, SESSION_HEADER, account_headers, render_chatgpt_connection
 from client_ip import client_ip_headers
 from workspace import apply_workspace, empty_state, page_header, render_navigation, section_header
 
@@ -39,40 +38,26 @@ def _auth_headers() -> dict:
 
 @dataclass(frozen=True)
 class GenerationSelection:
-    provider: str
-    account: ConnectedAccount | None = None
+    account: ConnectedAccount
     references: tuple = ()  # attached files: {"reference_id", "role"}
     answers: tuple = ()  # with files only: {"question", "answer"}, kept apart because a question can hold a file's words
 
     def payload(self, prompt: str) -> dict:
-        body = {"prompt": prompt, "provider": self.provider}
+        body = {"prompt": prompt, "provider": "chatgpt", "model": self.account.model}
         if self.references:
             body["references"] = list(self.references)
             if self.answers:
                 body["answers"] = list(self.answers)
-        if self.account is not None:
-            body["model"] = self.account.model
         return body
 
     def headers(self) -> dict:
-        headers = _auth_headers()
-        if self.account is not None:
-            headers[SESSION_HEADER] = self.account.handle
-        else:
-            if "_generation_session" not in st.session_state:
-                st.session_state._generation_session = secrets.token_urlsafe(32)
-            headers["X-Mirum-Generation-Session"] = st.session_state._generation_session
-        return headers
+        return {**_auth_headers(), SESSION_HEADER: self.account.handle}
 
     def connection_is_current(self, account: ConnectedAccount | None) -> bool:
-        if self.account is None:
-            return True
         return account is not None and account.binding == self.account.binding
 
     def label(self) -> str:
-        if self.account is not None:
-            return f"ChatGPT · {self.account.model_name}"
-        return "Gemini"
+        return f"ChatGPT · {self.account.model_name}"
 
 
 def _generation_client() -> requests.Session:
@@ -1137,10 +1122,26 @@ if ACCESS_GATE and not st.session_state.get("access_token"):
         st.error("Invalid access token, or the backend is still starting. Try again in a moment.")
     st.stop()
 
-# ── Optional ChatGPT connection ─────────────────────────────
+# ── ChatGPT connection ──────────────────────────────────────
+# The only way to use AI in Mirum: each person signs in with their own ChatGPT account and uses their own plan.
 chatgpt_url = os.environ.get("MIRUM_CHATGPT_URL")
 chatgpt_account = render_chatgpt_connection(chatgpt_url, _auth_headers) if chatgpt_url else None
 hosted = ACCESS_GATE or bool(os.environ.get("FLY_APP_NAME"))
+
+
+def _ai_headers() -> dict:
+    """Headers for pages whose AI drafts use the signed-in account and its selected model."""
+    return {**_auth_headers(), **account_headers(chatgpt_account)}
+
+
+def _sign_in_notice() -> str:
+    if chatgpt_url:
+        return "Sign in or reconnect in the ChatGPT connection panel."
+    if hosted:
+        return ("AI generation uses your own ChatGPT account, which works only when Mirum runs on your own computer. "
+                "The checked designs in the menu work here without it.")
+    return "Start Mirum with its ChatGPT connection to sign in. The README shows how."
+
 
 # ── Workspace ───────────────────────────────────────────────
 # U7b: a `route` event queues the target tab; apply it before the radio renders.
@@ -1160,7 +1161,7 @@ if workflow == 'CAD Evaluations':
     st.stop()
 if workflow == 'Checked design':
     from engineering_ui import render_checked
-    render_checked(BACKEND_URL, _auth_headers, render_glb_viewer)
+    render_checked(BACKEND_URL, _ai_headers, render_glb_viewer)
     st.stop()
 if workflow == 'CO2 dragster':
     from dragster_ui import render_dragster
@@ -1168,7 +1169,7 @@ if workflow == 'CO2 dragster':
     st.stop()
 if workflow == 'Physics-based glider CEM':
     from cem_ui import render_cem
-    render_cem(BACKEND_URL, _auth_headers)
+    render_cem(BACKEND_URL, _ai_headers)
     st.stop()
 if workflow == 'Passive glider distance search':
     from glider_ui import render_glider
@@ -1195,12 +1196,9 @@ with inputs_col:
         references, references_ready = render_uploader(BACKEND_URL, _auth_headers)
 
         # 2) Options + Generate button
-        provider = "gemini"
-        if chatgpt_url or not hosted:
-            provider = st.radio(
-                "Generation provider", ("ChatGPT", "Gemini"), key="generation_provider", horizontal=True,
-            ).lower()
-        if provider == "chatgpt" and chatgpt_account is not None and chatgpt_account.model is not None:
+        if not chatgpt_url:
+            st.caption(_sign_in_notice())
+        if chatgpt_account is not None and chatgpt_account.model is not None:
             st.caption(f"Model · {chatgpt_account.model_name}")
 
         st.checkbox(
@@ -1236,16 +1234,12 @@ with inputs_col:
             elif routed is not None:
                 if not apply_route(routed, p):
                     st.error("This request matched a checked capability this page cannot open. Please reload.")
-            elif provider == "chatgpt" and chatgpt_account is None:
-                if chatgpt_url:
-                    st.warning("Sign in or reconnect in the ChatGPT connection panel, or choose Gemini.")
-                else:
-                    st.warning("Enable the local ChatGPT connection to sign in, or choose Gemini.")
-            elif provider == "chatgpt" and chatgpt_account.model is None:
+            elif chatgpt_account is None:
+                st.warning(_sign_in_notice())
+            elif chatgpt_account.model is None:
                 st.warning("Select a model in the ChatGPT connection panel.")
             else:
-                selection = GenerationSelection(
-                    provider, chatgpt_account if provider == "chatgpt" else None, references)
+                selection = GenerationSelection(chatgpt_account, references)
                 questions = fetch_clarifications(p, selection)
                 if questions:
                     st.session_state.pending_selection = selection
@@ -1337,14 +1331,19 @@ with inputs_col:
                     height=80,
                     key="refinement_input",
                 )
-                if st.button("Apply Refinement", key="apply_refinement") and refinement_text.strip():
+                refine = st.button("Apply Refinement", key="apply_refinement") and refinement_text.strip()
+                if refine and (chatgpt_account is None or chatgpt_account.model is None):
+                    st.warning(_sign_in_notice() if chatgpt_account is None
+                               else "Select a model in the ChatGPT connection panel.")
+                elif refine:
                     with st.spinner("Refining design…"):
                         try:
                             import requests as _req
                             resp = _req.post(
                                 f"{BACKEND_URL}/refine",
-                                headers=_auth_headers(),
+                                headers=GenerationSelection(chatgpt_account).headers(),
                                 json={
+                                    "model": chatgpt_account.model,
                                     "original_manifest": st.session_state.last_manifest,
                                     "original_scripts": st.session_state.get("last_scripts", {}),
                                     "refinement_prompt": refinement_text.strip(),

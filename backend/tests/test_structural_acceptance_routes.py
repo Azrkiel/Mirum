@@ -3,6 +3,7 @@ import base64
 import hashlib
 
 from fastapi.testclient import TestClient
+from backend.tests.signed_in import SIGNED_IN
 from backend.tests.test_native_api_hardening_ports import main, offline_models
 
 
@@ -17,7 +18,7 @@ def script(source):
 
 
 def test_run_rejects_loose_topology_and_binds_native_delivery(offline_models):
-    with TestClient(main.app) as client:
+    with TestClient(main.app, headers=SIGNED_IN) as client:
         invalid = client.post('/run', json={'script': script(LOOSE)}).json()
         assert invalid['status'] == 'error', 'Execution success must not publish loose topology'
         assert not invalid.get('glb')
@@ -49,7 +50,7 @@ def test_all_delivery_routes_reject_loose_faces_and_return_measured_evidence(off
                 'original_scripts': {'box': source}, 'refinement_prompt': 'keep unchanged',
             }).json()
         return client.post('/export/parasolid', json={'script': source}).json()
-    with TestClient(main.app) as client:
+    with TestClient(main.app, headers=SIGNED_IN) as client:
         invalid = invoke(client, LOOSE)
         assert invalid['status'] == 'error', (route, invalid)
         assert not invalid.get('glb') and not invalid.get('data_b64')
@@ -69,7 +70,7 @@ def test_all_delivery_routes_reject_loose_faces_and_return_measured_evidence(off
 
 
 def test_generate_source_digest_matches_returned_runnable_source(offline_models):
-    with TestClient(main.app) as client:
+    with TestClient(main.app, headers=SIGNED_IN) as client:
         result = events(client.post('/generate', json={'prompt': 'fixture box'}))[-1]
     assert result['status'] == 'done', result
     assert result['geometry_certificate']['artifacts']['source_sha256'] == hashlib.sha256(

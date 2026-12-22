@@ -2,7 +2,7 @@
 
 Two stacks, selected by the workflow with -k (never by skips):
 - flag_off cases run against the default release stack (AI flag off): no AI control anywhere.
-- every other case runs against e2e/compose/e05-ai-offline.override.yml: flag on, a placeholder key and a backend
+- every other case runs against e2e/compose/e05-ai-offline.override.yml: flag on, nobody signed in and a backend
   on an internal network. The backend is not reachable from the host, so these cases drive the UI only.
 No live model call is possible in either stack.
 """

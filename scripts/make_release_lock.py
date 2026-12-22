@@ -32,7 +32,7 @@ BACKEND_SOURCES = [
 # The existing locks are installed with plain pip in Dockerfile.verify, which silently pulls
 # transitive packages they do not pin. --require-hashes --no-deps needs them explicit.
 # Found by walking every pin's requires_dist (markers evaluated for the release image).
-EXTRA_PINS = {"distro": "1.9.0"}  # google-genai 2.8.0 requires distro<2,>=1.7.0
+EXTRA_PINS: dict[str, str] = {}  # none needed since the Google SDKs left (2026-12-22)
 FRONTEND_ROOTS = "frontend/requirements.txt"
 ENV = {  # release image: python:3.10-slim-bookworm, linux/amd64
     "python_version": "3.10", "python_full_version": "3.10.22",

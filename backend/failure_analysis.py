@@ -299,7 +299,7 @@ def _truncate_code_tail(code: str, limit: int = _MAX_PREV_CODE_CHARS) -> str:
 
 # Plain-language diagnosis per failure class, for the END USER.
 #
-# build_retry_context() writes for Gemini: it contains the previous script, the
+# build_retry_context() writes for the model: it contains the previous script, the
 # active-rule list and a raw OCCT traceback, and telling the model "do not
 # start over" is meaningless to a person. That text was being rendered straight
 # into the UI on failure, so an engineer watching a demo saw the model's own

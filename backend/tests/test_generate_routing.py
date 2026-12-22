@@ -1,15 +1,14 @@
 """U7b: /generate routes registered-capability prompts before any LLM step."""
 import json
-import os
 import sys
 from pathlib import Path
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-os.environ.setdefault('GEMINI_API_KEY_HEAVY', 'offline-fixture-never-sent')
 
 import main
+from backend.tests.signed_in import SIGNED_IN
 from fastapi.testclient import TestClient
 from dragsters.intent import detect
 from schemas import AssemblyManifest, PartDefinition
@@ -38,7 +37,7 @@ def events(client, prompt):
 def client(monkeypatch):
     monkeypatch.setattr(main.limiter, 'enabled', False)
     monkeypatch.delenv('MIRUM_ACCESS_TOKEN', raising=False)
-    with TestClient(main.app) as c:
+    with TestClient(main.app) as c:  # nobody is signed in: routing needs no model
         yield c
 
 
@@ -95,11 +94,11 @@ def test_unrouted_prompt_reaches_pipeline_and_complete_carries_assurance(client,
     manifest = AssemblyManifest(assembly_name='shell', parts=[
         PartDefinition(part_id='shell', description='mouse shell', anchor_tags=['>Z'])], mating_rules=[])
 
-    async def rea(prompt):
+    async def rea(prompt, selection):
         seen.append('rea')
         return None
 
-    async def planner(prompt, requirements=None):
+    async def planner(prompt, requirements=None, selection=None):
         seen.append('planner')
         return manifest
 
@@ -109,6 +108,9 @@ def test_unrouted_prompt_reaches_pipeline_and_complete_carries_assurance(client,
     monkeypatch.setattr(main, 'run_rea', rea)
     monkeypatch.setattr(main, 'run_planner', planner)
     monkeypatch.setattr(main, 'run_critic_loop', critic)
+    refused = client.post('/generate', json={'prompt': PLAIN})
+    assert refused.status_code == 409 and seen == [], 'without a sign-in no stage runs'
+    client.headers.update(SIGNED_IN)
     got = events(client, PLAIN)
     assert seen == ['rea', 'planner', 'machinist']
     assert not any(e['step'] == 'route' for e in got)

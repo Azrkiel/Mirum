@@ -3,7 +3,7 @@ NLP Classification Tier for the Text-to-CAD Strategy Pattern.
 
 Classifies user part descriptions into geometric domains so the Machinist
 can apply the correct CadQuery generation strategy. This is a fast, cheap
-Gemini call that runs before the Machinist to prevent blind primitive-only
+model call that runs before the Machinist to prevent blind primitive-only
 generation.
 
 Domains:
@@ -14,18 +14,13 @@ Domains:
   E (Sheet Metal/Thin-Wall)    — bent plates, enclosure panels, PCB trays (T3-06)
 """
 
-import json
 from typing import Literal
 import re
 
-import google.generativeai as genai
 from pydantic import BaseModel, StrictStr
 
-from config import GEMINI_MODEL_LITE
-from generation_provider import ChatGPTSelection, GenerationSelection, generation_model, validate_chatgpt_json
+from generation_provider import GenerationSelection, generation_model, validate_chatgpt_json
 from propulsion.rea_schema import mentions_propulsion
-
-MODEL = GEMINI_MODEL_LITE
 
 # Decisive lifting-surface (Domain D) and vehicle-body (Domain G) tokens. When
 # any of these is present we defer Domain F routing to the LLM classifier, so a
@@ -36,7 +31,6 @@ _NON_F_GUARD = re.compile(
     r"fuselage|nose cone|ogive|fairing|shroud|capsule|body tube|haack)\b"
 )
 
-# Gemini-compatible schema (no unsupported fields)
 _CLASSIFICATION_SCHEMA = {
     "type": "object",
     "properties": {
@@ -99,7 +93,7 @@ async def classify_part(
     """
     # Deterministic Domain F short-circuit: the two-tier propulsion vocab is
     # homograph-guarded (a single strong token like 'nozzle'/'nacelle'/'afterburner',
-    # or two corroborating weak tokens). It saves a Gemini call and makes Domain F
+    # or two corroborating weak tokens). It saves a model call and makes Domain F
     # routing reproducible — unless a decisive Domain D/G token is also present, in
     # which case we let the LLM classifier apply its priority rules.
     if mentions_propulsion(description) and not _NON_F_GUARD.search(description.lower()):
@@ -109,15 +103,8 @@ async def classify_part(
             "key_params": "",
         }
 
-    # Domain routing decides which strategy prompt the Machinist gets, so it
-    # runs at the registry's temperature 0.0 rather than the API default —
-    # a sampling coin-flip between Domain A and Domain D swaps the entire
-    # rule set out from under the generator.
-    from agents import _agent_model  # noqa: PLC0415 — avoids a circular import at module load
-    _cls_model, _cls_gen = _agent_model("classifier", MODEL)
     model = generation_model(
-        selection, genai.GenerativeModel,
-        model_name=_cls_model,
+        selection,
         system_instruction=(
             "You are a mechanical engineering classifier. Given a part description, "
             "determine which geometric domain it belongs to. "
@@ -197,13 +184,7 @@ async def classify_part(
 
     response = await model.generate_content_async(
         f"Classify this part:\n{description}",
-        generation_config={
-            **_cls_gen,
-            "response_mime_type": "application/json",
-            "response_schema": _CLASSIFICATION_SCHEMA,
-        },
+        generation_config={"response_schema": _CLASSIFICATION_SCHEMA},
     )
 
-    if isinstance(selection, ChatGPTSelection):
-        return validate_chatgpt_json(_Classification, response.text).model_dump()
-    return json.loads(response.text)
+    return validate_chatgpt_json(_Classification, response.text).model_dump()

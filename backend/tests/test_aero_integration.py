@@ -16,7 +16,6 @@ or via pytest once installed:
 """
 from __future__ import annotations
 
-import os
 import sys
 import unittest
 from pathlib import Path
@@ -24,10 +23,6 @@ from pathlib import Path
 # Make sure backend/ is on sys.path so `import schemas` / `import main` work
 _BACKEND = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(_BACKEND))
-
-# Required by backend/main.py at import time. The stage tests never call
-# Gemini, so a placeholder is fine. Set BEFORE importing main.
-os.environ.setdefault("GEMINI_API_KEY_HEAVY", "test-placeholder-not-used")
 
 from schemas import (  # noqa: E402
     AirfoilSpec,

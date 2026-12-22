@@ -15,7 +15,6 @@ import logging
 import os
 import pathlib
 import re
-import secrets
 import time
 import uuid
 from collections.abc import AsyncGenerator
@@ -24,7 +23,6 @@ from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 
 import config
-import google.generativeai as genai
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -57,7 +55,10 @@ from debug import log_error as debug_log_error
 from debug import log_event as debug_log_event
 from exporters import get_available_formats
 from generation_plans import GenerationPlan, GenerationPlans, PlanBinding
-from generation_provider import ChatGPTGenerationError, ChatGPTSelection, GenerationSelection
+from generation_provider import (
+    SESSION_HEADER, ChatGPTGenerationError, ChatGPTSelection, GenerationSelection, selection_from_headers, session_token,
+    use_selection,
+)
 from reference_inputs.context import (
     MAX_REFERENCES, RECREATE_PROMPT, Answer, ReferenceContext, ReferenceUse, build_context, compare_result,
 )
@@ -86,19 +87,6 @@ def _work_path(name: str) -> str:
     APIs accept forward slashes; Docker paths never contain backslashes.
     """
     return str(_WORK_DIR / name).replace("\\", "/")
-
-_GEMINI_KEY_HEAVY = os.environ.get("GEMINI_API_KEY_HEAVY")
-# Pro key is optional — falls back to the Heavy key if not set.
-# Used by Planner and REA (gemini-3.1-pro-preview). If your Google Cloud
-# project exposes all model tiers under one API key, leave PRO unset.
-_GEMINI_KEY_PRO = os.environ.get("GEMINI_API_KEY_PRO") or _GEMINI_KEY_HEAVY
-
-# Configure the global genai client. We use the Pro key when it differs so
-# that the heavier Pro quota bucket is charged for Planner/REA calls.
-# The Heavy key is still active for Machinist/Critic/Refiner via the same
-# global client — both keys must belong to the same Google Cloud project.
-if _GEMINI_KEY_PRO:
-    genai.configure(api_key=_GEMINI_KEY_PRO)
 
 
 def _safe_error(detail: str | Exception) -> str:
@@ -283,8 +271,7 @@ async def audit_log(request: Request, call_next):
 async def access_token_gate(request: Request, call_next):
     """Require X-Mirum-Access-Token on every route when MIRUM_ACCESS_TOKEN is set.
 
-    Unset (local compose, tests) leaves the API open as before. Admin routes
-    still also need their own ADMIN_API_KEY bearer token.
+    Unset (local compose, tests) leaves the API open as before.
     """
     expected = os.environ.get("MIRUM_ACCESS_TOKEN", "")
     if expected:
@@ -335,9 +322,17 @@ class GenerateRequest(BaseModel):
         return "\n".join([self.prompt, *(a.own_words() for a in self.answers)])
 
 
-class FreeformRequest(GenerateRequest):
-    provider: Literal["chatgpt", "gemini"] | None = None
+class ModelChoice(BaseModel):
+    """The signed-in person's ChatGPT model. The session it belongs to comes in the X-Mirum-ChatGPT-Session header.
+
+    X-Mirum-ChatGPT-Model names the model for requests that leave it out here.
+    """
+    provider: Literal["chatgpt"] = "chatgpt"
     model: str | None = Field(default=None, min_length=1, max_length=200)
+
+
+class FreeformRequest(GenerateRequest, ModelChoice):
+    pass
 
 
 class BuildRequest(FreeformRequest):
@@ -347,55 +342,27 @@ class BuildRequest(FreeformRequest):
 
 
 PLAN_TTL_SECONDS = 10 * 60
-_GENERATION_COOKIE = "mirum_generation_session"
-_GENERATION_SESSION_HEADER = "X-Mirum-Generation-Session"
-_CHATGPT_SESSION_HEADER = "X-Mirum-ChatGPT-Session"
-_SESSION_TOKEN = re.compile(r"[A-Za-z0-9_-]{43}")
 _generation_plans = GenerationPlans()
 
 
-def _session_token(value: str | None) -> str | None:
-    return value if value and _SESSION_TOKEN.fullmatch(value) else None
-
-
-def _generation_selection(body: FreeformRequest, request: Request) -> GenerationSelection | None:
-    if body.provider == "chatgpt":
-        if body.model is None:
-            raise HTTPException(400, "Select a ChatGPT model.")
-        handle = _session_token(request.headers.get(_CHATGPT_SESSION_HEADER))
-        if not handle:
-            raise ChatGPTGenerationError("sign_in_required")
-        return ChatGPTSelection(model=body.model, session=handle)
-    if body.model is not None:
-        raise HTTPException(400, "The model field requires the ChatGPT provider.")
-    return body.provider
+def _generation_selection(body: ModelChoice, request: Request) -> GenerationSelection:
+    handle = session_token(request.headers.get(SESSION_HEADER))
+    if not handle:
+        raise ChatGPTGenerationError("sign_in_required")
+    if body.model is None:
+        if (from_headers := selection_from_headers(request.headers)) is not None:
+            return from_headers
+        raise HTTPException(400, "Select a ChatGPT model.")
+    return ChatGPTSelection(model=body.model, session=handle)
 
 
 def _selection_kwargs(selection: GenerationSelection | None) -> dict[str, GenerationSelection]:
     return {"selection": selection} if selection is not None else {}
 
 
-def _plan_binding(
-    body: FreeformRequest, request: Request, response: Response | None = None,
-) -> PlanBinding | None:
-    provider = body.provider or "gemini"
-    if provider == "chatgpt":
-        source = _CHATGPT_SESSION_HEADER
-        session = _session_token(request.headers.get(source))
-    elif _GENERATION_SESSION_HEADER in request.headers:
-        source = _GENERATION_SESSION_HEADER
-        session = _session_token(request.headers.get(source))
-    else:
-        source = _GENERATION_COOKIE
-        session = _session_token(request.cookies.get(source))
-        if session is None and response is not None:
-            session = secrets.token_urlsafe(32)
-            response.set_cookie(source, session, httponly=True, samesite="strict",
-                                secure=request.url.scheme == "https")
-    if session is None:
-        return None
-    digest = hashlib.sha256(f"{source}:{session}".encode()).digest()
-    return PlanBinding(digest, provider, body.model, body.brief(),
+def _plan_binding(body: FreeformRequest, selection: GenerationSelection) -> PlanBinding:
+    digest = hashlib.sha256(f"{SESSION_HEADER}:{selection.session}".encode()).digest()
+    return PlanBinding(digest, selection.model, body.brief(),
                        tuple((r.reference_id, r.role) for r in body.references))
 
 
@@ -1799,9 +1766,7 @@ async def plan_assembly(body: FreeformRequest, request: Request, response: Respo
         return {"status": "routed", "route": event}
     selection = _generation_selection(body, request)
     selection_kwargs = _selection_kwargs(selection)
-    binding = _plan_binding(body, request, response)
-    if binding is None:
-        raise HTTPException(400, "Invalid generation session.")
+    binding = _plan_binding(body, selection)
     response.headers["Cache-Control"] = "no-store"
     plan_t0 = time.monotonic()
     logger.info("/plan: received prompt (%d chars, %d files)", len(body.prompt), len(body.references))
@@ -1818,13 +1783,7 @@ async def plan_assembly(body: FreeformRequest, request: Request, response: Respo
                 "present" if requirements is not None else "none",
             )
         except TimeoutError:
-            if isinstance(selection, ChatGPTSelection):
-                raise ChatGPTGenerationError("stream_timeout") from None
-            logger.warning(
-                "/plan: REA timed out after %.1fs — continuing without requirements",
-                time.monotonic() - rea_t0,
-            )
-            requirements = None
+            raise ChatGPTGenerationError("stream_timeout") from None
         if references is not None:
             stated_dimensions = getattr(requirements, "key_dimensions", None)
             requirements = references.apply(requirements, purpose=body.brief())
@@ -1836,19 +1795,8 @@ async def plan_assembly(body: FreeformRequest, request: Request, response: Respo
                 timeout=150,
             )
         except TimeoutError:
-            if isinstance(selection, ChatGPTSelection):
-                raise ChatGPTGenerationError("stream_timeout") from None
-            elapsed = time.monotonic() - planner_t0
-            logger.error("/plan: Planner timed out after %.1fs", elapsed)
-            debug_log_error(
-                "planner_preview",
-                TimeoutError(f"Planner timed out after {elapsed:.1f}s"),
-                {"prompt": body.prompt[:500]},
-            )
-            return {
-                "status": "error",
-                "detail": f"Planner timed out after {elapsed:.1f}s (Gemini call did not return)",
-            }
+            logger.error("/plan: Planner timed out after %.1fs", time.monotonic() - planner_t0)
+            raise ChatGPTGenerationError("stream_timeout") from None
         logger.info(
             "/plan: Planner finished in %.1fs (%d parts, %d mates) — total %.1fs",
             time.monotonic() - planner_t0,
@@ -1963,7 +1911,8 @@ async def interpret_dragster(body: DragsterInterpretRequest, request: Request):
     if not config.ENGINEERING_AI_DRAFTS:  # flag is read once at import (config); the attribute is checked per request; restart to change
         return JSONResponse(status_code=503, content={'message': _safe_error(UNAVAILABLE_MESSAGE)})
     try:
-        return await interpret(body.prompt, body.base_spec)
+        with use_selection(selection_from_headers(request.headers)):
+            return await interpret(body.prompt, body.base_spec)
     except InvalidBaseSpec:
         return JSONResponse(status_code=422, content={'detail': [
             {'loc': ['body', 'base_spec'], 'msg': 'base_spec failed validation', 'type': 'value_error'}]})
@@ -1981,9 +1930,8 @@ async def generate(body: BuildRequest, request: Request):
     stream_headers = {"Cache-Control": "no-store"}
     plan = None
     if body.plan_id is not None:
-        binding = _plan_binding(body, request)
-        if binding is not None:
-            plan = _generation_plans.lookup(body.plan_id, binding)
+        plan = _generation_plans.lookup(
+            body.plan_id, _plan_binding(body, _generation_selection(body, request)))
         if plan is None:
             raise HTTPException(409, "Plan is invalid or expired. Preview the design again.", headers=stream_headers)
     elif (event := _request_route(body)) is not None:
@@ -2085,7 +2033,7 @@ async def get_stats(request: Request):
 # T2-08: Multi-turn conversational refinement
 # ---------------------------------------------------------------------------
 
-class RefineRequest(BaseModel):
+class RefineRequest(ModelChoice):
     """Request body for /refine."""
     original_manifest: dict = Field(
         ...,
@@ -2169,6 +2117,7 @@ async def refine_assembly(body: RefineRequest, request: Request):
     Refinement telemetry (original_script, refinement_prompt, revised_script)
     is logged for future instruction-following fine-tuning.
     """
+    selection = _generation_selection(body, request)
     # Reconstruct manifest from dict
     from schemas import AssemblyManifest, RefinementRequest as RR
     try:
@@ -2182,7 +2131,10 @@ async def refine_assembly(body: RefineRequest, request: Request):
             original_manifest=original_manifest,
             original_scripts=body.original_scripts,
             refinement_prompt=body.refinement_prompt,
+            selection=selection,
         )
+    except ChatGPTGenerationError:
+        raise
     except Exception as e:
         logger.exception("RefinerAgent failed")
         return {"status": "error", "detail": _safe_error(e)}
@@ -2192,8 +2144,10 @@ async def refine_assembly(body: RefineRequest, request: Request):
     try:
         (updated_manifest, new_scripts, step_files,
          parts_to_regenerate, parts_to_skip) = await _apply_diff_and_export(
-            diff, original_manifest, body.original_scripts,
+            diff, original_manifest, body.original_scripts, selection=selection,
             **({"reusable": False} if body.from_files else {}))
+    except ChatGPTGenerationError:
+        raise
     except Exception as e:
         logger.exception("ManifestDiff apply/rebuild failed")
         return {"status": "error", "detail": _safe_error(e)}
@@ -2566,95 +2520,3 @@ async def annotate_step_with_pmi(body: PMIAnnotateRequest, request: Request):
             for a in pmi.annotations
         ],
     }
-
-
-# ---------------------------------------------------------------------------
-# T4-10: Admin — model registry hot-swap
-# ---------------------------------------------------------------------------
-
-class ModelConfigRequest(BaseModel):
-    """Request body for POST /admin/model-config."""
-    agent_type: str = Field(..., description="Subagent type key (e.g. 'planner', 'critic')")
-    model_id: str | None = Field(None, description="New Gemini model id, or null to leave unchanged")
-    temperature: float | None = Field(None, ge=0.0, le=2.0, description="Sampling temperature")
-    max_tokens: int | None = Field(None, ge=1, le=65536, description="Max output tokens")
-    lite_fallback: str | None = Field(None, description="Lite fallback model id ('' to clear)")
-
-
-def _require_admin(request: Request) -> None:
-    """Validate ADMIN_API_KEY bearer token.  Raises HTTPException on failure."""
-    from fastapi import HTTPException  # noqa: PLC0415
-    admin_key = os.environ.get("ADMIN_API_KEY", "")
-    if not admin_key:
-        raise HTTPException(
-            status_code=503,
-            detail="Admin API is disabled — set ADMIN_API_KEY env var to enable.",
-        )
-    auth_header = request.headers.get("Authorization", "")
-    if not auth_header.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="Missing Bearer token.")
-    token = auth_header.removeprefix("Bearer ").strip()
-    if token != admin_key:
-        raise HTTPException(status_code=403, detail="Invalid admin API key.")
-
-
-@app.post("/admin/model-config")
-@limiter.limit("20/minute")
-async def admin_model_config(body: ModelConfigRequest, request: Request):
-    """Hot-swap the model configuration for a subagent without restarting.
-
-    Requires ``Authorization: Bearer <ADMIN_API_KEY>`` header.
-
-    Returns the updated ModelConfig for the given agent_type, plus a snapshot
-    of the full registry so the caller can verify the change.
-    """
-    _require_admin(request)
-
-    try:
-        from subagents.model_registry import ModelRegistry  # noqa: PLC0415
-    except ImportError:
-        from fastapi import HTTPException  # noqa: PLC0415
-        raise HTTPException(status_code=503, detail="ModelRegistry not available.")
-
-    registry = ModelRegistry.instance()
-
-    try:
-        new_cfg = registry.update(
-            body.agent_type,
-            model_id=body.model_id,
-            temperature=body.temperature,
-            max_tokens=body.max_tokens,
-            lite_fallback=body.lite_fallback,
-        )
-    except Exception as e:
-        from fastapi import HTTPException  # noqa: PLC0415
-        raise HTTPException(status_code=400, detail=f"Registry update failed: {e}")
-
-    return {
-        "status": "ok",
-        "agent_type": body.agent_type,
-        "updated": {
-            "model_id": new_cfg.model_id,
-            "temperature": new_cfg.temperature,
-            "max_tokens": new_cfg.max_tokens,
-            "lite_fallback": new_cfg.lite_fallback,
-        },
-        "registry_snapshot": registry.snapshot(),
-    }
-
-
-@app.get("/admin/model-config")
-@limiter.limit("30/minute")
-async def admin_model_config_get(request: Request):
-    """Return a read-only snapshot of the current ModelRegistry.
-
-    Requires ``Authorization: Bearer <ADMIN_API_KEY>`` header.
-    """
-    _require_admin(request)
-
-    try:
-        from subagents.model_registry import ModelRegistry  # noqa: PLC0415
-        return {"status": "ok", "registry": ModelRegistry.instance().snapshot()}
-    except ImportError:
-        from fastapi import HTTPException  # noqa: PLC0415
-        raise HTTPException(status_code=503, detail="ModelRegistry not available.")

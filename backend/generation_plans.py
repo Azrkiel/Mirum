@@ -4,7 +4,6 @@ import secrets
 import time
 from dataclasses import dataclass, field
 from threading import Lock
-from typing import Literal
 
 from schemas import AssemblyManifest, DesignRequirements
 
@@ -12,8 +11,7 @@ from schemas import AssemblyManifest, DesignRequirements
 @dataclass(frozen=True)
 class PlanBinding:
     session_digest: bytes = field(repr=False)
-    provider: Literal["chatgpt", "gemini"]
-    model: str | None
+    model: str
     prompt: str = field(repr=False)
     references: tuple = ()  # (file id, role) pairs; a plan made from other files is another plan
 

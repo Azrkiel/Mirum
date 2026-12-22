@@ -43,6 +43,8 @@ class CheckedClient:
             message={409:'This revision changed or conflicts. Load the latest draft and review it.',
                 429:'Engineering capacity is busy. Retry after the current job finishes.',410:'This record or package expired. Create and review a new request.',
                 503:'A required service is unavailable. Typed preparation remains available.',422:'Resolve the invalid or unsupported input before review.'}.get(response.status_code,'Checked engineering record or download was not found.')
+            if isinstance(value,dict) and value.get('code')=='sign_in_required':
+                message='Sign in with ChatGPT and select a model to use AI drafts; the typed form remains available.'
             raise APIError(response.status_code,message,value)
         if binary:
             value=response.content
@@ -255,7 +257,7 @@ def render_checked(backend,headers,preview=None):
         st.session_state['checked_entry']='Typed form'; st.rerun()
     if ai_mode_enabled(metadata):
         entry=st.radio('Entry method',['Typed form','AI-assisted draft'],horizontal=True,key='checked_entry')
-        if not metadata['ai_available']: st.caption('AI is unavailable. The typed form works without provider credentials.')
+        if not metadata['ai_available']: st.caption('AI is unavailable. The typed form works without it.')
     else:
         entry='Typed form'; st.session_state['checked_entry']=entry
     if entry=='AI-assisted draft':

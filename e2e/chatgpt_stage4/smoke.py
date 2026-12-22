@@ -68,10 +68,8 @@ def browser_flow(directory, clarify):
         port = os.environ.get("MIRUM_FIXTURE_FRONTEND_PORT", "18501")
         try:
             page.goto(f"http://127.0.0.1:{port}")
-            provider = page.get_by_role("radiogroup", name="Generation provider")
-            expect(provider.get_by_role("radio", name="ChatGPT", exact=True)).to_be_checked()
-            expect(provider.get_by_text("Gemini", exact=True)).to_be_visible()
             sign_in(page)
+            expect(page.get_by_role("radiogroup", name="Generation provider")).to_have_count(0)
             page.get_by_role("combobox", name="Model", exact=True).click()
             page.get_by_role("option", name="Fixture alternate model", exact=True).click()
             expect(page.get_by_role("button", name="Describe test part", exact=True)).to_be_enabled()
@@ -140,8 +138,7 @@ def validate(directory, clarify):
     assert all(call.get("answer_used", False) == (clarify == "continue")
                for call in calls if call["stage"] in {"requirements", "planning"})
     records = evidence("backend")
-    assert any(record.get("gemini_keys_unset") is True for record in records)
-    assert not any(record.get("google_call") for record in records)
+    assert any(record.get("chatgpt_only") is True for record in records)
     preview, = [record["preview"] for record in records if "preview" in record]
     complete, = [record["complete"] for record in records if "complete" in record]
     assert complete["status"] == "done", complete
@@ -179,8 +176,7 @@ def validate(directory, clarify):
         "run_id": complete["run_id"],
         "model": MODEL,
         "calls": counts,
-        "gemini_keys_unset": True,
-        "google_calls": 0,
+        "chatgpt_only": True,
         "joint_checks": joints["joints"],
         "browser_artifact_sha256": hashes,
         "independent_step_measurements": native,

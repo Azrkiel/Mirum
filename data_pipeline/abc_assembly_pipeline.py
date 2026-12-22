@@ -3,7 +3,7 @@ T2-07: ABC Dataset → Synthetic 2-Part Assembly Pipeline.
 
 Clusters ABC Dataset single-part STEP files by geometric type, then
 programmatically assembles compatible part pairs using OCCT constraint
-solving, filters invalid assemblies, and annotates with Gemini.
+solving, filters invalid assemblies, and describes them from a template.
 
 Target: 100K+ valid 2-part assemblies with descriptions.
 
@@ -12,7 +12,7 @@ Pipeline stages:
   2. For compatible type pairs (e.g. cylindrical+prismatic → REVOLUTE), sample N pairs
   3. For each pair: load STEP → select anchor faces → apply cq.Constraint → solve
   4. Run interpenetration check (T1-02)
-  5. Annotate valid assemblies with Gemini (6-view render or code-level)
+  5. Describe valid assemblies from a template
   6. Write output JSONL
 
 Usage:
@@ -35,7 +35,7 @@ Output JSONL format:
     }
 
 External dependencies:
-    pip install cadquery google-generativeai tqdm
+    pip install cadquery tqdm
     ABC Dataset: https://deep-geometry.github.io/abc-dataset/
 
 NOTE: The constraint solver (cq.Assembly.solve) requires CadQuery ≥ 2.3.
@@ -48,7 +48,6 @@ from __future__ import annotations
 import argparse
 import json
 import logging
-import os
 import random
 import sqlite3
 import tempfile
@@ -282,41 +281,10 @@ def attempt_assembly(
 # Annotation
 # ---------------------------------------------------------------------------
 
-def annotate_assembly(
-    part_a_type: str,
-    part_b_type: str,
-    mate_type: str,
-    api_key: str | None = None,
-) -> str | None:
-    """Generate a natural-language description of a synthetic assembly."""
-    try:
-        import google.generativeai as genai
-
-        # Synthetic assembly NL annotation → lite tier.
-        key = api_key or os.environ.get("GEMINI_API_KEY_LITE")
-        if not key:
-            return _fallback_description(part_a_type, part_b_type, mate_type)
-        genai.configure(api_key=key)
-
-        model = genai.GenerativeModel(model_name="gemini-3.1-flash-lite-preview")
-        prompt = (
-            f"Generate a concise (1-2 sentence) natural-language description of a "
-            f"mechanical assembly consisting of:\n"
-            f"  Part A: a {part_a_type} component\n"
-            f"  Part B: a {part_b_type} component\n"
-            f"  Joint type: {mate_type}\n"
-            f"Be specific about the mechanical function. Do not mention that it is "
-            f"synthetic or generated. Output only the description, no JSON."
-        )
-        response = model.generate_content(prompt)
-        return response.text.strip()
-    except Exception:
-        return _fallback_description(part_a_type, part_b_type, mate_type)
-
-
-def _fallback_description(a: str, b: str, mate: str) -> str:
+def annotate_assembly(part_a_type: str, part_b_type: str, mate_type: str) -> str:
+    """A template sentence for a synthetic assembly."""
     return (
-        f"A {mate.lower()} joint connecting a {a} component to a {b} component."
+        f"A {mate_type.lower()} joint connecting a {part_a_type} component to a {part_b_type} component."
     )
 
 
@@ -329,7 +297,6 @@ def run_pipeline(
     output_path: str,
     index_path: str = "data/abc_index.sqlite",
     pairs_per_rule: int = 5000,
-    api_key: str | None = None,
 ) -> dict:
     """Run the full ABC → synthetic assembly pipeline.
 
@@ -338,7 +305,6 @@ def run_pipeline(
         output_path: Output JSONL path.
         index_path: SQLite index for classified parts (built on first run).
         pairs_per_rule: Number of assembly pairs to attempt per compatible rule.
-        api_key: Gemini API key.
 
     Returns:
         Summary statistics.
@@ -358,7 +324,6 @@ def run_pipeline(
         "pairs_attempted": 0,
         "pairs_valid": 0,
         "pairs_failed_assembly": 0,
-        "pairs_failed_annotation": 0,
         "written": 0,
     }
 
@@ -405,11 +370,7 @@ def run_pipeline(
                 rule_valid += 1
 
                 # Annotate
-                description = annotate_assembly(type_a, type_b, mate_type, api_key)
-                if description is None:
-                    stats["pairs_failed_annotation"] += 1
-                    continue
-
+                description = annotate_assembly(type_a, type_b, mate_type)
                 # Build manifest JSON (compact form for training data)
                 manifest = {
                     "assembly_name": f"{type_a}_{type_b}_{mate_type.lower()}_assembly",
@@ -475,8 +436,6 @@ def _parse_args():
                    help="SQLite part index path")
     p.add_argument("--pairs-per-rule", type=int, default=5000,
                    help="Assembly pairs to generate per compatible rule")
-    p.add_argument("--api-key", default=None,
-                   help="Gemini API key for lite-tier annotation calls (default: GEMINI_API_KEY_LITE env var)")
     return p.parse_args()
 
 
@@ -487,6 +446,5 @@ if __name__ == "__main__":
         output_path=args.output,
         index_path=args.index,
         pairs_per_rule=args.pairs_per_rule,
-        api_key=args.api_key,
     )
     print(json.dumps(summary, indent=2))

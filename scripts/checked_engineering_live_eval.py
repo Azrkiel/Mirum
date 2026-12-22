@@ -1,12 +1,14 @@
-"""One resumable bounded V15 run. Never prints credentials, prompts or replies."""
+"""One resumable bounded V15 run. Never prints credentials, prompts or replies.
+
+Spends the ChatGPT plan of whoever runs it, on their own computer: set MIRUM_CHATGPT_SESSION and
+MIRUM_CHATGPT_MODEL as backend/eval_harness/README.md shows. Without them it makes no call.
+"""
 import asyncio
 from collections import Counter
 import hashlib
 import json
-import os
 from pathlib import Path
 import re
-import shlex
 import sys
 import time
 import platform
@@ -14,18 +16,19 @@ from importlib.metadata import version
 
 from engineering.briefs import BriefService
 from engineering.contracts import BriefContent
-from engineering.proposer import BriefProposer,GeminiProposalProvider
+from engineering.proposer import BriefProposer,ChatGPTProposalProvider
 from engineering.proposer import PROMPT_VERSION, SCHEMA_VERSION
 from engineering.capabilities import CAPABILITY
 from engineering.store import SQLiteStore,SQLiteBriefRepository,SQLiteProposalLedger
+from generation_provider import selection_from_env,use_selection
 
 # Owner Q1(b), 2026-11-17: HTTP 429/503 on a case mark that one case unavailable and the run
 # continues (no retry, scoring unchanged). Extended to HTTP 504 on 2026-11-18 (policy v2). Any other provider failure still stops the run.
 TRANSIENT_PROVIDER_FAILURES={('ClientError','429'),('ServerError','503'),('ServerError','504')}
 MAXIMUM_DEADLINE_CASES=3
 PROVIDER_FAILURE_POLICY='b13-unavailable-429-503-504-v2'
-# Any of these flags stops the run. provider_error_masked is the proposer's key-echo replacement
-# RuntimeError, which hides the real 429/credential/model class, so it cannot be trusted.
+# Any of these flags stops the run. A failure of the ChatGPT sign-in, plan or connection is not in the
+# transient table either, so it stops the run too.
 STOP_FLAGS=('tls_certificate_failure','credential_rejected','model_unavailable','provider_error_masked')
 
 
@@ -37,29 +40,18 @@ def policy_digest():
 CORPUS_SHA256='7fb09dcc06626b7fbe31c0e9a2237792ded90ad292651b33e5d4db2ff29bcfea'
 
 
-def load_credential(path):
-    """Read only a single literal Gemini key; no dotenv dependency/evaluation."""
-    values={}
-    for line in Path(path).read_text(encoding='utf-8-sig').splitlines():
-        name,separator,raw=line.strip().removeprefix('export ').partition('=')
-        name=name.strip()
-        if not separator or name not in ('GEMINI_API_KEY_HEAVY','GEMINI_API_KEY'): continue
-        parts=shlex.split(raw,comments=True,posix=True)
-        if len(parts)!=1 or re.fullmatch(r'[A-Za-z0-9_.-]+',parts[0]) is None:
-            raise ValueError('Credential must be one literal key; use the process environment for other formats')
-        values[name]=parts[0]
-    for name in ('GEMINI_API_KEY_HEAVY','GEMINI_API_KEY'):
-        if values.get(name):
-            os.environ['GEMINI_API_KEY_HEAVY']=values[name]
-            return name
-    return None
-
-
-class ObservedProvider(GeminiProposalProvider):
+class ObservedProvider(ChatGPTProposalProvider):
     def __init__(self): self.failures=[]
 
+    @property
+    def available(self): return super().available and selection_from_env() is not None
+
+    def settings(self):
+        with use_selection(selection_from_env()): return super().settings()
+
     async def generate(self,*args,**kwargs):
-        try: return await super().generate(*args,**kwargs)
+        try:
+            with use_selection(selection_from_env()): return await super().generate(*args,**kwargs)
         except Exception as error:
             # Only safe classifications. Never serialize exception text/requests.
             code=getattr(error,'code',None)
@@ -68,8 +60,8 @@ class ObservedProvider(GeminiProposalProvider):
             message=str(error).lower()
             self.failures.append(dict(exception=type(error).__name__,code=str(code) if code is not None else None,
                 tls_certificate_failure='certificate verify failed' in message or 'certificate_verify_failed' in message,
-                credential_rejected='api key not valid' in message or 'api_key_invalid' in message,
-                model_unavailable='model' in message and ('not found' in message or 'not supported' in message),
+                credential_rejected=code in ('sign_in_required','session_expired','access_denied'),
+                model_unavailable=code=='model_unavailable',
                 schema_rejected='response_schema' in message and 'invalid' in message,
                 incomplete_response='did not return a complete candidate' in message,
                 provider_error_masked='ai preparation provider call failed' in message))
@@ -99,7 +91,7 @@ def score(case,result):
         actual_brief_sha256=content.brief_sha256 if content else None)
 
 
-async def main(output,state_root,sha,credentials=None,*,run_id,authorization,previous_run,image_id,pace_seconds=0):
+async def main(output,state_root,sha,*,run_id,authorization,previous_run,image_id,pace_seconds=0):
     if (not all(isinstance(value,str) and value.strip() for value in (run_id,authorization,previous_run,image_id))
             or re.fullmatch(r'[0-9a-f]{40}',sha) is None
             or re.fullmatch(r'sha256:[0-9a-f]{64}',image_id) is None):
@@ -107,10 +99,6 @@ async def main(output,state_root,sha,credentials=None,*,run_id,authorization,pre
     if not (isinstance(pace_seconds,(int,float)) and 0<=pace_seconds<=120):
         raise ValueError('pace_seconds must be between 0 and 120')
     output=Path(output); output.mkdir(parents=True,exist_ok=True)
-    credential_variable=None
-    if credentials:
-        # One existing Gemini key only. No pool, provider or model substitution.
-        credential_variable=load_credential(credentials)
     path=Path('backend/tests/fixtures/engineering/ai-corpus-v1.json')
     corpus=path.read_bytes(); assert hashlib.sha256(corpus).hexdigest()==CORPUS_SHA256,'Fixed corpus changed'
     cases=[{k:v for k,v in case.items() if k!='fixture_response'} for case in json.loads(corpus)['cases']]
@@ -118,7 +106,7 @@ async def main(output,state_root,sha,credentials=None,*,run_id,authorization,pre
     provider=ObservedProvider()
     evidence=dict(tested_implementation_sha=sha,corpus_sha256=CORPUS_SHA256,
         run_id=run_id,authorization=authorization,previous_failed_run=previous_run,image_id=image_id,
-        maximum_calls=60,maximum_calls_per_case=2,credential_variable=credential_variable,
+        maximum_calls=60,maximum_calls_per_case=2,
         cases=[],calls=0,unreviewed_executions=0,fixture_response_used=False,qualification='blocked',
         pace_seconds=pace_seconds,provider_failure_policy=PROVIDER_FAILURE_POLICY,
         maximum_deadline_cases=MAXIMUM_DEADLINE_CASES,provider_unavailable_cases=0,
@@ -132,13 +120,13 @@ async def main(output,state_root,sha,credentials=None,*,run_id,authorization,pre
         temporary.write_text(json.dumps(evidence,indent=2)+'\n')
         temporary.replace(output/'live.json')
     if not provider.available:
-        evidence['blocker']='GEMINI_API_KEY_HEAVY unavailable; no live calls made'; save(); print(json.dumps(evidence)); return 2
+        evidence['blocker']='No ChatGPT sign-in given; no live calls made'; save(); print(json.dumps(evidence)); return 2
     evidence['settings']=provider.settings().model_dump(mode='json')
     evidence['provider']=evidence['settings']['provider']
     identity=dict(run_id=run_id,authorization=authorization,previous_failed_run=previous_run,
         tested_implementation_sha=sha,image_id=image_id,corpus_sha256=CORPUS_SHA256,
         settings=evidence['settings'],python=platform.python_version(),
-        packages={name:version(name) for name in ('google-genai','google-auth','httpx','cadquery','cadquery-ocp','numpy','pydantic')},
+        packages={name:version(name) for name in ('httpx','cadquery','cadquery-ocp','numpy','pydantic')},
         prompt_version=PROMPT_VERSION,schema_version=SCHEMA_VERSION,
         capability=CAPABILITY.id,capability_version=CAPABILITY.version,
         numerical_policy_version=CAPABILITY.numerical.version,resource_policy_version=CAPABILITY.resources.version,
@@ -208,7 +196,7 @@ async def main(output,state_root,sha,credentials=None,*,run_id,authorization,pre
             failure_start=len(provider.failures)
             started=time.monotonic()
             if paced and pace_seconds:
-                await asyncio.sleep(pace_seconds)  # respect the key's rate limit; never a retry
+                await asyncio.sleep(pace_seconds)  # respect the plan's rate limit; never a retry
             paced=True
             result=await proposer.propose(draft_id,expected_revision=1,prompt=case['prompt'])
             audit=ledger.read(draft_id,1)
@@ -273,7 +261,6 @@ if __name__=='__main__':
     import argparse
     parser=argparse.ArgumentParser(description=__doc__)
     for name in ('output','state_root','sha'): parser.add_argument(name)
-    parser.add_argument('credentials',nargs='?')
     for name in ('run-id','authorization','previous-run','image-id'): parser.add_argument('--'+name,required=True)
     parser.add_argument('--pace-seconds',type=float,default=0)
     sys.exit(asyncio.run(main(**vars(parser.parse_args()))))

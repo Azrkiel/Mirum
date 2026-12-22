@@ -1,13 +1,13 @@
 """E05 AI proposer for the ``glider_cem`` capability (Wave E, P3; sparse extraction, fix loop D5).
 
-Asks the beam's provider (``GeminiProposalProvider``, the engineering key; no legacy client) for a
+Asks the beam's provider (``ChatGPTProposalProvider``, the signed-in person's own plan) for a
 sparse set of explicitly stated glider requirements (``glider_extraction``), drops every value the
 prompt does not state (``grounding``), fills the rest from the ``GliderMissionRequirements``
 defaults labelled ``policy`` and returns a ``proposal_contract`` envelope. It never runs physics,
 never finalizes a brief and never returns or logs raw provider text, exception text or the prompt.
 ``calibration_version`` is explicit reviewed policy (the shipped initial snapshot) and is never
 supplied by the model. A calibration-update ask the model lists as an unsupported feature is dropped
-and answered by the calibration clarification instead (fail closed). Importing this module imports no SDK and reads no key.
+and answered by the calibration clarification instead (fail closed). Importing this module reads no key.
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ from . import glider_extraction, grounding, proposal_contract, router
 from .briefs import InputIssue
 from .capabilities import GENERATOR_SPEC_PREFIX, GLIDER
 from .contracts import FieldOrigin, Provenance
-from .proposer import GeminiProposalProvider
+from .proposer import ChatGPTProposalProvider
 
 PROMPT_VERSION = glider_extraction.PROMPT_VERSION
 UNAVAILABLE = ('AI preparation unavailable; typed form remains available',)
@@ -111,7 +111,7 @@ class AiProposer:
 
     def __init__(self, budget, provider=None):
         self.budget = budget
-        self.provider = provider or GeminiProposalProvider()
+        self.provider = provider or ChatGPTProposalProvider()
 
     def _payload(self) -> dict:
         return dict(capability=proposal_contract.reference(GLIDER))

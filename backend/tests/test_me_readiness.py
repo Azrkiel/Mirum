@@ -21,7 +21,6 @@ import types
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-os.environ.setdefault("GEMINI_API_KEY_HEAVY", "test-key")
 
 import artifacts  # noqa: E402
 

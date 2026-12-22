@@ -1,6 +1,4 @@
-"""Provider spend budget and TLS defaults for AI preparation (offline fixtures only)."""
-import asyncio
-
+"""Provider spend budget for AI preparation (offline fixtures only)."""
 import pytest
 
 from backend.tests.test_engineering_proposer import FixtureProvider, propose, response, setup
@@ -44,44 +42,3 @@ def test_in_flight_slot_is_released_after_a_failed_call():
     _, draft, proposer, _ = setup(FixtureProvider([RuntimeError('boom')]), budget=budget)
     assert propose(proposer, draft).state == 'unavailable'
     assert budget.reserve()
-
-
-def test_default_tls_uses_sdk_bundled_roots_and_never_reads_the_os_store(monkeypatch):
-    import ssl
-    from backend.tests.test_engineering_proposer import FakeGenai
-    from engineering.proposer import GeminiProposalProvider, provider_schema
-    import config
-
-    async def failing():
-        raise RuntimeError('offline provider failure')
-
-    def forbidden(*args, **kwargs):
-        raise AssertionError('OS trust store or custom credentials used by default')
-
-    fake = FakeGenai(monkeypatch, behaviour=failing)
-    monkeypatch.setattr(config, 'ENGINEERING_TLS_OS_TRUST', False)
-    monkeypatch.setenv('GEMINI_API_KEY_HEAVY', 'offline-placeholder')
-    monkeypatch.setattr(ssl, 'create_default_context', forbidden)
-    provider = GeminiProposalProvider()
-    with pytest.raises(RuntimeError, match='offline provider failure'):
-        asyncio.run(provider.generate('fixture', provider_schema(), provider.settings()))
-    options = fake.clients[0]['http_options']
-    assert set(fake.clients[0]) == {'api_key', 'vertexai', 'http_options'}
-    assert options.httpx_async_client is None and options.async_client_args is None
-    assert fake.events == ['called', 'closed']
-
-
-def test_os_trust_opt_in_with_an_empty_store_fails_closed(monkeypatch):
-    import ssl
-    from engineering.proposer import GeminiProposalProvider, provider_schema
-    import config
-
-    class Context:
-        def get_ca_certs(self, binary_form=False): return []
-
-    monkeypatch.setenv('GEMINI_API_KEY_HEAVY', 'offline-placeholder')
-    monkeypatch.setattr(ssl, 'create_default_context', lambda *a, **k: Context())
-    monkeypatch.setattr(config, 'ENGINEERING_TLS_OS_TRUST', True)
-    provider = GeminiProposalProvider()
-    with pytest.raises(RuntimeError, match='trusted roots unavailable'):
-        asyncio.run(provider.generate('fixture', provider_schema(), provider.settings()))

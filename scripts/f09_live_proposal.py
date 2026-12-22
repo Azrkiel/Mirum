@@ -1,13 +1,12 @@
-"""F09 AI proposal route harness: rehearsal (provider-free) or live (real Gemini, protected environment).
+"""F09 AI proposal route rehearsal: the whole route with a typed fixture in place of the model.
 
 Route under test, exactly as the workspace drives it: typed POST /drafts mode 'ai' capability beam ->
 frontend.program_workspace._source_from_beam -> POST /mel/plan -> stage on a program with the
 X-Mirum-Require-Requirements guard and source id typed-ai-proposal.mir -> review -> run.
 
-Only --mode differs between rehearsal and live. Rehearsal injects the typed proposer fixture at the provider
-interface (ProposalProvider.generate), the very place the live run uses the real Gemini provider, and
-refuses any credential file and any network connection. Live needs a credential file, a distinct authorized
-run identity and an immutable candidate. Provider calls are counted from the proposal ledger around every step.
+The typed proposer fixture is injected at the provider interface (ProposalProvider.generate) and every
+network connection is refused. The live runs of 2026-11 spent the owner's Gemini key; that mode left with
+Gemini on 2026-12-22. Provider calls are counted from the proposal ledger around every step.
 
 Evidence JSON never contains a prompt, a raw reply, a key or the ledger: only hashes, counts and verdicts.
 """
@@ -96,10 +95,9 @@ def sha(data):
 
 def parse_args(argv):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--mode', choices=('rehearsal', 'live'), required=True)
+    parser.add_argument('--mode', choices=('rehearsal',), required=True)
     parser.add_argument('--evidence-dir', required=True)
     parser.add_argument('--state-dir', required=True)
-    parser.add_argument('--credential-file')
     parser.add_argument('--run-id', default='rehearsal')
     parser.add_argument('--authorization', default='none')
     parser.add_argument('--source-sha', default='none')
@@ -111,16 +109,6 @@ def parse_args(argv):
 def validate(args):
     if not 1 <= args.max_provider_calls <= CEILING:
         raise Blocked('max-provider-calls must be between 1 and %d' % CEILING)
-    if args.mode == 'rehearsal':
-        if args.credential_file:
-            raise Blocked('rehearsal refuses a credential file')
-    else:
-        if not (args.credential_file and Path(args.credential_file).is_file()):
-            raise Blocked('live mode requires an existing credential file')
-        if (not all(isinstance(v, str) and v.strip() and v != 'none' for v in (args.run_id, args.authorization))
-                or re.fullmatch(r'[0-9a-f]{40}', args.source_sha) is None
-                or re.fullmatch(r'sha256:[0-9a-f]{64}', args.image_id) is None):
-            raise Blocked('live mode requires a distinct authorized run identity and an immutable candidate')
     state = Path(args.state_dir)
     if state.exists() and (not state.is_dir() or any(state.iterdir())):
         raise Blocked('state dir must be new or empty; a reserved state root is never reused')
@@ -471,8 +459,7 @@ def execute(args, evidence):
     state.mkdir(parents=True, exist_ok=True)
     work = state / 'work'
     work.mkdir()
-    rehearsal = args.mode == 'rehearsal'
-    network = guard_network() if rehearsal else []
+    network = guard_network()
     sys.path[:0] = [str(ROOT), str(ROOT / 'backend')]
     os.environ.update(MIRUM_ENGINEERING_DATA_DIR=str(state / 'engineering'), MIRUM_WORK_DIR=str(work),
                       MIRUM_ENGINEERING_PROGRAMS='1', MIRUM_ENGINEERING_AI_DRAFTS='1',
@@ -480,14 +467,6 @@ def execute(args, evidence):
                       MIRUM_ENGINEERING_AI_REQUESTS_PER_CLIENT_DAY=str(AI_REQUESTS))
     os.environ.pop('MIRUM_ACCESS_TOKEN', None)
     os.environ.pop('MIRUM_ENGINEERING_REQUIRE_VOLUME', None)
-    if rehearsal:
-        os.environ['GEMINI_API_KEY_HEAVY'] = 'offline-fixture-never-sent'
-        os.environ.pop('GEMINI_API_KEY_PRO', None)
-    else:
-        from scripts.checked_engineering_live_eval import load_credential
-        evidence['credential_variable'] = load_credential(args.credential_file)
-        if not evidence['credential_variable']:
-            raise Blocked('credential file holds no usable Gemini key variable')
     convert, stubbed = load_workspace_helper()
     evidence['workspace_import_stubs'] = stubbed
     import importlib
@@ -502,15 +481,8 @@ def execute(args, evidence):
         runtime = main.app.state.engineering
         assert main.app.state.programs is not None, 'program routes are not enabled'
         assert runtime.ai_enabled and runtime.proposer is not None, 'AI drafts are not enabled'
-        fixture = None
-        if rehearsal:
-            fixture = FixtureProvider()
-            runtime.proposer.provider = fixture
-        else:
-            from scripts.checked_engineering_live_eval import ObservedProvider
-            observed = runtime.proposer.provider = ObservedProvider()
-            if not observed.available:
-                raise Blocked('provider unavailable; no live calls made')
+        fixture = FixtureProvider()
+        runtime.proposer.provider = fixture
         evidence['provider'] = runtime.proposer.provider.settings().model_dump(mode='json')
         w = World(client, runtime, SQLiteProposalLedger(runtime.store), convert, args.max_provider_calls)
         failed = False
@@ -539,15 +511,12 @@ def execute(args, evidence):
             failed = not record['passed']
             write_evidence(Path(args.evidence_dir), evidence)
         evidence['provider_calls'] = w.calls()
-        if fixture is not None:
-            evidence['fixture_calls'] = fixture.calls
-            evidence['fixture_calls_match_ledger'] = fixture.calls == evidence['provider_calls']
-        if not rehearsal:
-            evidence['provider_failures'] = list(observed.failures)
+        evidence['fixture_calls'] = fixture.calls
+        evidence['fixture_calls_match_ledger'] = fixture.calls == evidence['provider_calls']
     evidence['network_attempts'] = len(network)
     ok = (all(s['passed'] for s in evidence['steps']) and len(evidence['steps']) == len(STEPS)
           and evidence['provider_calls'] <= args.max_provider_calls and not network
-          and (not rehearsal or evidence.get('fixture_calls_match_ledger')))
+          and evidence['fixture_calls_match_ledger'])
     evidence['verdict'] = 'passed' if ok else 'failed'
 
 

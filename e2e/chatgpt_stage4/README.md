@@ -1,6 +1,6 @@
 # Stage 4 browser smoke
 
-This smoke uses a synthetic ChatGPT account and canned Responses streams. Mirum handles the browser session, model discovery, planning, repair, assembly, native acceptance and downloads. The backend runs on an internal Docker network and rejects construction of either Google model client. The browser blocks all requests outside loopback.
+This smoke uses a synthetic ChatGPT account and canned Responses streams. Mirum handles the browser session, model discovery, planning, repair, assembly, native acceptance and downloads. The backend runs on an internal Docker network and refuses to start if a Google AI library or a Gemini key is present. The browser blocks all requests outside loopback.
 
 From the repository root, build the fixture stack's images and start it.
 
@@ -11,7 +11,6 @@ docker build -f frontend/Dockerfile -t mirum-stage4-frontend:fixture .
 export COMPOSE_PROJECT_NAME=mirum-stage4
 export MIRUM_ACCESS_TOKEN=stage4-fixture-local-gate
 export MIRUM_FIXTURE_UID="$(id -u)" MIRUM_FIXTURE_GID="$(id -g)"
-unset GEMINI_API_KEY_HEAVY GEMINI_API_KEY_PRO
 docker compose -f e2e/chatgpt_stage4/compose.yml up -d --wait
 ```
 

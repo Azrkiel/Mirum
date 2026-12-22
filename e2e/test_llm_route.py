@@ -1,6 +1,6 @@
 """Text prompts through the UI: a beam prompt routes to checked design with a notice; a prompt
-no capability claims gets an error state, no checked label and no provider request. No key is
-ever configured. The API half lives in test_llm_route_api.py."""
+no capability claims asks for a ChatGPT sign-in, with no checked label and no provider request.
+No ChatGPT connection is configured. The API half lives in test_llm_route_api.py."""
 from __future__ import annotations
 
 import pytest
@@ -25,13 +25,14 @@ def test_beam_prompt_routes_to_checked_design_with_notice(stack, token, page, sh
     assert '"POST /clarify' not in logs and '"POST /plan' not in logs, "UI reached a provider endpoint before routing"
 
 
-def test_non_capability_prompt_gets_error_state_and_no_provider_call(stack, token, page, shot, external_requests):
+def test_non_capability_prompt_asks_for_a_sign_in_and_makes_no_provider_call(stack, token, page, shot, external_requests):
     sign_in(page, stack.config.ui_url, token)
     home = TextToCad(page)
     home.submit_prompt(PLAIN_PROMPT)
-    expect(home.failure_alert.first).to_be_visible(timeout=240_000)
+    expect(home.sign_in_alert.first).to_be_visible(timeout=240_000)
     expect(CheckedFlow(page).checked_label).to_have_count(0)
     expect(home.heading).to_have_text("Text to CAD")
-    shot(page, "route_plain_error")
+    shot(page, "route_plain_sign_in")
     assert external_requests == []
-    assert "generativelanguage.googleapis.com" not in stack.logs(tail=2000), "backend contacted the provider"
+    logs = stack.logs(tail=2000)
+    assert '"POST /clarify' not in logs and '"POST /plan' not in logs, "UI asked for a generation without a sign-in"

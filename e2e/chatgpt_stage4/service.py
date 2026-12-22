@@ -104,20 +104,13 @@ def connection():
 
 
 def backend():
-    assert "GEMINI_API_KEY_HEAVY" not in os.environ
-    assert "GEMINI_API_KEY_PRO" not in os.environ
-    import google.generativeai
-    import google.genai
     import uvicorn
-
-    def forbid_google(*args, **kwargs):
-        record(google_call=True)
-        raise AssertionError("Fixture smoke reached a Google model client")
-
-    google.generativeai.GenerativeModel = forbid_google
-    google.genai.Client = forbid_google
     from main import app
-    record(gemini_keys_unset=True)
+
+    # ChatGPT is the only way to reach a model: no Gemini key in this container, no Google AI library in the app.
+    assert not [name for name in os.environ if name.startswith(("GEMINI", "GOOGLE"))]
+    assert not [name for name in sys.modules if name.startswith(("google.genai", "google.generativeai"))]
+    record(chatgpt_only=True)
 
     async def observe(scope, receive, send):
         path = scope.get("path")

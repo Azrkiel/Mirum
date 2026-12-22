@@ -6,8 +6,7 @@ Pre-Planner clarification: asks the LLM to identify the most critical
 missing specifications in a design prompt. Returns up to 4 clarifying
 questions as a list[str] in the SubagentMessage payload.
 
-Uses GEMINI_MODEL_LITE by default (fast, cheap) — configurable via
-ModelRegistry (T4-10).
+Uses the ChatGPT model selected for the current request.
 
 Empty list behaviour
 --------------------
@@ -42,7 +41,7 @@ class ClarifierSubagent(SubagentBase):
 
     Failure behaviour
     -----------------
-    On any error (Gemini unavailable, JSON parse failure), the payload
+    On any error (model unavailable, JSON parse failure), the payload
     carries an empty list with ``needs_clarification=False`` — the
     Orchestrator proceeds as if no clarification is needed.  Clarification
     is advisory only.

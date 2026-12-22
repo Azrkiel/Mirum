@@ -6,7 +6,6 @@ the script is executed for real.
 """
 import ast
 import glob
-import os
 import re
 import sys
 from pathlib import Path
@@ -15,9 +14,9 @@ from unittest.mock import AsyncMock
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-os.environ.setdefault('GEMINI_API_KEY_HEAVY', 'offline-fixture-never-sent')
 
 import main
+from backend.tests.signed_in import SIGNED_IN
 from fastapi.testclient import TestClient
 from schemas import AssemblyManifest, ManifestDiff, PartDefinition
 
@@ -39,7 +38,7 @@ def test_refine_reuse_step_cannot_escape_work_dir(monkeypatch):
         return await original_execute(script)
 
     monkeypatch.setattr(main, 'execute_cad_script', recording_execute)
-    with TestClient(main.app) as client:
+    with TestClient(main.app, headers=SIGNED_IN) as client:
         client.post('/refine', json={'original_manifest': payload,
                                      'original_scripts': {HOSTILE_ID: BOX_SOURCE},
                                      'refinement_prompt': 'keep unchanged'})

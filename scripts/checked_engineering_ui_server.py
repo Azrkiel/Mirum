@@ -11,9 +11,9 @@ def main():
     evidence=Path('/evidence'); evidence.mkdir(exist_ok=True)
     logs=[(evidence/name).open('w') for name in ('backend.log','frontend.log')]
     env=dict(os.environ,BACKEND_URL='http://127.0.0.1:8000',STREAMLIT_BROWSER_GATHER_USAGE_STATS='false')
-    # UI verification never uses provider credentials. Live V15 is a separate run.
+    # UI verification never uses anyone's sign-in. Live V15 is a separate run.
     for key in list(env):
-        if key.startswith('GEMINI_API_KEY') or key=='GOOGLE_APPLICATION_CREDENTIALS': env.pop(key)
+        if key.startswith('MIRUM_CHATGPT_'): env.pop(key)
     commands=[[sys.executable,'-m','uvicorn','main:app','--host','0.0.0.0','--port','8000'],
         [sys.executable,'-m','streamlit','run','frontend/app.py','--server.address=0.0.0.0','--server.port=8501','--server.headless=true']]
     children=[subprocess.Popen(command,env=env,stdout=log,stderr=log) for command,log in zip(commands,logs)]
