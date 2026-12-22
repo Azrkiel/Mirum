@@ -68,7 +68,8 @@ class UnitModel:
     def __init__(self, store=None, max_depth: int | None = None, max_values: int | None = None,
                  memo_refs=('memo',)):
         from engineering.language.units import MAX_IMPORT_DEPTH
-        self.engine = Engine(store, push=True, max_values=max_values, memo_refs=memo_refs)
+        self.engine = Engine(store, push=True, max_values=max_values, memo_refs=memo_refs,
+                             by_hash=max_values is not None)  # U4: the memo on disk is checked by hashes
         self.max_depth = max_depth or MAX_IMPORT_DEPTH
         e = self.engine
 

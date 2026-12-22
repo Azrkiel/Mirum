@@ -56,10 +56,20 @@ class _Memo:
 class Context:
     """What a running query sees: ``read`` (another query), ``input`` and its own previous output."""
 
-    def __init__(self, engine: 'Engine', previous):
+    def __init__(self, engine: 'Engine', previous, node=None, memo=None):
         self._engine = engine
         self.deps: list = []
-        self.previous = previous
+        self._previous = previous
+        self._lazy = (node, memo) if memo is not None else None  # by_hash: read back only if the query asks
+
+    @property
+    def previous(self):
+        if self._lazy is not None:
+            node, memo = self._lazy
+            self._lazy = None
+            value = self._engine._value(node, memo)
+            self._previous = None if value is _MISSING else value
+        return self._previous
 
     def input(self, key: str) -> bytes:
         data, sha = self._engine.inputs[key]
@@ -78,11 +88,16 @@ class Engine:
     what it read, so a change costs work only above it, not a walk of the whole memo table. Off by default (U1's
     engine checks every dependency on demand); results are the same either way."""
 
-    def __init__(self, store=None, push: bool = False, max_values: int | None = None, memo_refs=('memo',)):
+    def __init__(self, store=None, push: bool = False, max_values: int | None = None, memo_refs=('memo',),
+                 by_hash: bool = False):
         """U4 (local half): with a store, ``max_values`` keeps at most that many query outputs in memory (least
         recently used dropped; a dropped output is read back from the store, hash-checked, when next needed), so a
         model larger than memory keeps its memo on disk. ``memo_refs``: the store refs whose memo tables are
-        loaded and merged (separate processes may each save their own part of one model's table)."""
+        loaded and merged (separate processes may each save their own part of one model's table). ``by_hash``:
+        check a query's dependencies by their memo hashes alone, reading an output back from the store only when a
+        running query reads it (off by default: U1's engine reads each dependency's output as it checks it, so a
+        corrupted entry is found then; with ``by_hash`` it is found, and recomputed, when it is next read)."""
+        self.by_hash = by_hash
         self.store = store
         self.push = push
         self.max_values = max_values if store is not None else None
@@ -135,6 +150,52 @@ class Engine:
 
     # ------------------------------------------------------------ core
     def _get(self, name: str, key: str):
+        if not self.by_hash:
+            return self._get_reading(name, key)
+        node = (name, key)
+        out = self._current(node)
+        if out is not None:
+            value = self._value(node, self.memo[node])
+            if value is not _MISSING:
+                return value, out
+        return self._run(node, self.memo.get(node))
+
+    def _current(self, node) -> str | None:
+        """The hash of the node's output if its memo is current, checked by hashes alone (U4: no output is read
+        back from the store to check a node that depends on it); None if it must run."""
+        if node in self._active:
+            raise RuntimeError(f'query cycle at {node[0]}({node[1]})')
+        memo = self.memo.get(node)
+        if memo is None:
+            return None
+        if memo.verified == self.revision or (self.push and node not in self.dirty and memo.verified >= 0):
+            return memo.out
+        if self._deps_unchanged(memo):
+            memo.verified = self.revision
+            self.counters.queries_reused += 1
+            self.dirty.discard(node)
+            if self.push:  # a memo loaded from the store has no reverse edges yet: add them as it is verified
+                for name_, key_, _ in memo.deps:
+                    self.rdeps.setdefault((name_, key_), set()).add(node)
+            return memo.out
+        return None
+
+    def _sha(self, node) -> str:
+        out = self._current(node)
+        return out if out is not None else self._run(node, self.memo.get(node))[1]
+
+    def _deps_unchanged(self, memo: _Memo) -> bool:
+        for name, key, sha in memo.deps:
+            if name == _INPUT:
+                now = self.inputs.get(key)
+                if now is None or now[1] != sha:
+                    return False
+            elif (self._sha((name, key)) if self.by_hash else self._get_reading(name, key)[1]) != sha:
+                return False
+        return True
+
+    def _get_reading(self, name: str, key: str):
+        """U1's check: each dependency's output is read (from the store if need be) as it is checked."""
         node = (name, key)
         if node in self._active:
             raise RuntimeError(f'query cycle at {name}({key})')
@@ -150,29 +211,22 @@ class Engine:
                 memo.verified = self.revision
                 self.counters.queries_reused += 1
                 self.dirty.discard(node)
-                if self.push:  # a memo loaded from the store has no reverse edges yet: add them as it is verified
+                if self.push:
                     for name_, key_, _ in memo.deps:
                         self.rdeps.setdefault((name_, key_), set()).add(node)
                 return value, memo.out
         return self._run(node, memo)
 
-    def _deps_unchanged(self, memo: _Memo) -> bool:
-        for name, key, sha in memo.deps:
-            if name == _INPUT:
-                now = self.inputs.get(key)
-                if now is None or now[1] != sha:
-                    return False
-            elif self._get(name, key)[1] != sha:
-                return False
-        return True
-
     def _run(self, node, memo):
         name, key = node
         previous = None
-        if memo is not None:
-            value = self._value(node, memo)
-            previous = None if value is _MISSING else value
-        ctx = Context(self, previous)
+        if memo is not None and self.by_hash:
+            ctx = Context(self, None, node, memo)
+        else:
+            if memo is not None:
+                value = self._value(node, memo)
+                previous = None if value is _MISSING else value
+            ctx = Context(self, previous)
         self._active.add(node)
         try:
             value = self.fns[name](ctx, key)

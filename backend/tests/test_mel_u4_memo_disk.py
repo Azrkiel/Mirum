@@ -47,3 +47,21 @@ def test_merged_tables_and_warm_push_sees_edits(tmp_path):
     w.set_input('k2', b'longer than before')
     assert w.get('total', 'k0,k1,k2,k3') == 18 + 18
     assert w.counters.by_query == {'total': 2, 'len': 1}
+
+
+def test_by_hash_checks_without_reading_and_a_corrupted_output_is_recomputed(tmp_path):
+    root = tmp_path / 's'
+    e = _engine(ContentStore(root))
+    for k in ('k0', 'k1'):
+        e.set_input(k, k.encode())
+    assert e.get('total', 'k0,k1') == 4
+    e.save()
+    store = ContentStore(root)
+    w = _engine(store, by_hash=True)
+    for k in ('k0', 'k1'):
+        w.set_input(k, k.encode())
+    assert w.get('total', 'k0,k1') == 4 and store.reads == 2  # the memo table and the one output read
+    victim = w.memo[('len', 'k0')].out
+    p = store._path(victim)
+    p.write_bytes(b'99')
+    assert w.get('len', 'k0') == 2 and victim in store.corrupted and w.counters.by_query == {'len': 1}

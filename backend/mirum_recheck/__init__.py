@@ -221,6 +221,15 @@ def recheck_assembly(source_map: dict, *, ir_bytes: bytes | None = None, compile
     return result
 
 
+def _timeless(value):
+    """A measurement without its wall-clock seconds: the same build measured twice keys the memo the same."""
+    if isinstance(value, dict):
+        return {k: _timeless(v) for k, v in value.items() if k != 'seconds'}
+    if isinstance(value, list):
+        return [_timeless(v) for v in value]
+    return value
+
+
 def recheck_units(units: dict, root: str, *, ir_bytes: dict | None = None, certificates: dict | None = None,
                   measurements: dict | None = None, sources: dict | None = None, memo: dict | None = None,
                   counts: dict | None = None) -> dict:
@@ -262,7 +271,7 @@ def recheck_units(units: dict, root: str, *, ir_bytes: dict | None = None, certi
                 'unit': h, 'source_map': sha256(canonical(smap)),
                 'ir': sha256(irb if isinstance(irb, bytes) else canonical(irb)),
                 'certificate': sha256(canonical((certificates or {}).get(h))),
-                'measurement': sha256(canonical((measurements or {}).get(h))),
+                'measurement': sha256(canonical(_timeless((measurements or {}).get(h)))),
                 'source': sha256((sources or {}).get(h) or b''), 'imports': sha256(canonical(summaries))}))
             if keys[h] in memo:
                 out[h] = memo[keys[h]]
