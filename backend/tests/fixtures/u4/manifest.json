@@ -1,0 +1,13 @@
+{
+ "files": {
+  "edits.json": "472e68782aa16005120d0a39b6550c574b9d2dba6e1d0300a310b9ce82ce9d42"
+ },
+ "generator_sha256": "bb5d4b87859f2cc8b4d0af800749b32459287fb527dd46e2050ccf37834da9f9",
+ "slice_root_sha256": "d33ca55e154ce94721cb1406502094eb52b4efd16600d0a6585c70f87dad2b91",
+ "slice_units": 1011,
+ "ten_million_root_sha256": {
+  "root_sha256": "37dc15f83e376edd18ebb15ca963412ed6581ca87607d7331dce8c2e074301f4",
+  "units": 101011
+ },
+ "u3_generator_sha256": "350d46e2b18db936944f39861036d276fae21213c650731766124676d7ba29ea"
+}
