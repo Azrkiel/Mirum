@@ -143,8 +143,9 @@ async def test_provider_failure_is_typed_and_redacted(provider, failure):
 @pytest.mark.asyncio
 async def test_without_a_sign_in_there_is_no_call_and_no_spend(provider):
     with generation_provider.use_selection(None):
-        with pytest.raises(extraction.ExtractionUnavailable):
+        with pytest.raises(generation_provider.ChatGPTGenerationError) as caught:
             await extraction.interpret('wedge', None)
+    assert caught.value.code == 'sign_in_required'
     provider.factory.assert_not_called()
     assert len(extraction._provider_calls) == 0
 

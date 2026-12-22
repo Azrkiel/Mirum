@@ -76,8 +76,9 @@ def test_cap_reached_is_the_same_safe_503_without_provider(client, monkeypatch):
     assert response.json() == {'message': 'Text interpretation is unavailable right now; the parameter form still works.'}
 
 
-def test_without_a_sign_in_503(client):
-    assert client.post('/dragsters/interpret', json={'prompt':'wedge'}).status_code == 503
+def test_without_a_sign_in_it_asks_for_one(client):
+    response = client.post('/dragsters/interpret', json={'prompt':'wedge'})
+    assert response.status_code == 409 and response.json()['provider_error'] == 'sign_in_required'
 
 
 def test_early_pipeline_route_without_provider(client, monkeypatch):

@@ -1,6 +1,8 @@
 """What a size from a file may count as: the rules that need no model, no CAD and no server."""
+import asyncio
 import sys
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -313,3 +315,26 @@ def test_the_role_has_no_default():
         ReferenceUse(reference_id='a' * 43)
     with pytest.raises(ValueError):
         ReferenceUse(reference_id='../../../etc/passwd/xxxxxxxx', role='context')
+
+
+def test_a_reading_is_kept_for_the_person_whose_plan_paid_for_it(monkeypatch):
+    from generation_provider import ChatGPTSelection
+    from reference_inputs import store as store_module
+
+    asked = []
+
+    async def read_pages(pages, *, selection):
+        asked.append(selection)
+        return RawReading.model_validate(dict(document_type='drawing', shape='a plate', units_text='mm', dimensions=[], missing=[]))
+
+    monkeypatch.setattr(store_module, 'read_pages', read_pages)
+    first = ChatGPTSelection(model='m', session='a' * 43)
+    second, other_model = replace(first, session='b' * 43), replace(first, model='n')
+    file = Reference(id='r', format='png', name='p.png', pages=[], page_count=1, units=None, chosen_units=None)
+
+    async def read_all():
+        for selection in (first, first, second, other_model, second):
+            await file.reading(1, selection)
+    asyncio.run(read_all())
+    assert asked == [first, second, other_model]
+    assert not any(selection.session in repr(file.readings) for selection in asked)

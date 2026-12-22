@@ -65,10 +65,16 @@ def test_gemini_cannot_be_asked_for(client, path):
     assert response.status_code == 422, response.text
 
 
-@pytest.mark.parametrize('path', ['/dragsters/interpret'])
-def test_a_checked_form_draft_without_a_sign_in_is_refused(client, path):
-    response = client.post(path, json={'prompt': 'a wedge dragster'})
+def test_dragster_words_without_a_sign_in_are_refused(client):
+    response = client.post('/dragsters/interpret', json={'prompt': 'a wedge dragster'})
     assert response.status_code == 409, response.text
+    assert response.json()['provider_error'] == 'sign_in_required'
+
+
+@pytest.mark.parametrize('model', ['bad model', 'model\n', '../x\r\ny', '', 'm' * 201])
+def test_a_model_name_in_the_body_is_checked_like_the_header(client, model):
+    response = client.post('/plan', json={**FREE_FORM['/plan'], 'model': model}, headers=SIGNED_IN)
+    assert response.status_code == 422, response.text
 
 
 @pytest.mark.parametrize('method', ['GET', 'POST', 'PUT'])

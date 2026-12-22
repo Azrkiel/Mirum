@@ -56,7 +56,8 @@ GenerationSelection = ChatGPTSelection
 SESSION_HEADER = "X-Mirum-ChatGPT-Session"
 MODEL_HEADER = "X-Mirum-ChatGPT-Model"
 _SESSION_TOKEN = re.compile(r"[A-Za-z0-9_-]{43}")
-_MODEL_SLUG = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}")
+MODEL_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$"
+_MODEL_SLUG = re.compile(MODEL_PATTERN)
 
 # The selection of the request being served, for model calls made below an interface that has no
 # selection argument (checked drafts, the dragster and glider translators). Each request runs in its
@@ -85,8 +86,8 @@ def selection_from_env() -> ChatGPTSelection | None:
     The API never reads these, so a server can't be given an account that its visitors would share.
     backend/eval_harness/README.md shows how to get them.
     """
-    session, model = session_token(os.environ.get("MIRUM_CHATGPT_SESSION")), os.environ.get("MIRUM_CHATGPT_MODEL")
-    return ChatGPTSelection(model=model, session=session) if session and model else None
+    session, model = session_token(os.environ.get("MIRUM_CHATGPT_SESSION")), os.environ.get("MIRUM_CHATGPT_MODEL") or ""
+    return ChatGPTSelection(model=model, session=session) if session and _MODEL_SLUG.fullmatch(model) else None
 
 
 @contextmanager
