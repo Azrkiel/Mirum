@@ -423,6 +423,9 @@ def tokenize_v0_3(source: bytes | str) -> tuple[list[Token], list[Comment]]:
 
 
 class _ScannerV0_3(_ScannerV0_2):
+    PUNCT = PUNCTUATION_V0_3
+    WORDS = KEYWORDS_V0_3
+
     def run(self) -> list[Token]:
         text, n, i = self.text, self.n, 0
         while i < n:
@@ -440,7 +443,7 @@ class _ScannerV0_3(_ScannerV0_2):
                 i = end
             elif ch == '.' and i + 1 < n and text[i + 1] in _DIGITS:
                 raise _ScanError('MEL-L009', i, i + 1, 'Malformed number: no bare decimal point')
-            elif ch in PUNCTUATION_V0_3:
+            elif ch in self.PUNCT:
                 self._add('punct', ch, i, i)
                 i += 1
             elif ch == '"':
@@ -464,5 +467,28 @@ class _ScannerV0_3(_ScannerV0_2):
             raise _ScanError('MEL-L007', i, j - 1)
         if word in RESERVED:
             raise _ScanError('MEL-L008', i, j - 1, f'{word!r} is reserved')
-        self._add('keyword' if word in KEYWORDS_V0_3 else 'ident', word, i, j - 1)
+        self._add('keyword' if word in self.WORDS else 'ident', word, i, j - 1)
         return j
+
+
+# ---------------------------------------------------------------- MEL 0.4 (LANGUAGE-0.4.md)
+
+KEYWORDS_V0_4 = KEYWORDS_V0_3 | {'component', 'use'}
+PUNCTUATION_V0_4 = PUNCTUATION_V0_3 | frozenset(':')
+
+
+def tokenize_v0_4(source: bytes | str) -> tuple[list[Token], list[Comment]]:
+    """MEL 0.4 tokens plus comment trivia: 0.3 plus the keywords component and use and the punctuation ':'."""
+    holder: list = []
+
+    def factory(src):
+        scanner = _ScannerV0_4(src)
+        holder.append(scanner)
+        return scanner
+    tokens = _tokenize(source, factory)
+    return tokens, holder[0].comments
+
+
+class _ScannerV0_4(_ScannerV0_3):
+    PUNCT = PUNCTUATION_V0_4
+    WORDS = KEYWORDS_V0_4

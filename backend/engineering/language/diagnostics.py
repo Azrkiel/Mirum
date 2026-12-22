@@ -172,6 +172,7 @@ CONSTRUCTION = {
     'MEL-C023': 'Dead body',  # MEL 0.3 (R2): a solid that is neither moved nor the output
     'MEL-C024': 'Operator obligation fails',  # MEL 0.3 (R1): zero divisor, negative sqrt, non-finite result
     'MEL-C026': 'Obligation cannot be decided',  # MEL 0.3 (R1): refused, never passed
+    'MEL-C027': 'Not allowed in a component or a 0.4 name',  # MEL 0.4 (M3)
 }
 RESOURCE = {
     'MEL-R001': 'More than 2,000 steps',
@@ -180,6 +181,8 @@ RESOURCE = {
     'MEL-R004': 'Values nested deeper than 32',
     'MEL-R005': 'More than 1,000,000 work units',
     'MEL-R006': 'Compile deadline exceeded',
+    'MEL-R007': 'Component calls nested deeper than 8',  # MEL 0.4 (M3)
+    'MEL-R008': 'Expanded name longer than 64 characters',  # MEL 0.4 (M3)
 }
 EXECUTION = {
     'MEL-X001': 'Step not supported by the backend',
@@ -217,12 +220,16 @@ HINTS.update({
                 'result stays finite.',
     'MEL-C026': 'Rewrite the expression so the quantity named in the message can be decided, for example without '
                 'a sqrt that cancels exactly.',
+    'MEL-C027': 'A component body holds let, name, steps and use, with parameter types length, angle, mass, '
+                'density, temperature, number, count or solid; names may not contain "__".',
     'MEL-R001': 'Use at most 2,000 steps.',
     'MEL-R002': 'Use at most 256 pattern instances in total.',
     'MEL-R003': 'Point the alias at its target directly; chains are limited to depth 8.',
     'MEL-R004': 'Reduce list nesting to at most 32 levels.',
     'MEL-R005': 'Simplify the design; it exceeds 1,000,000 work units.',
     'MEL-R006': 'Shorten or simplify the source so it compiles within 2 seconds.',
+    'MEL-R007': 'Flatten the component calls to at most 8 levels.',
+    'MEL-R008': 'Use shorter instance or item names; an expanded name is limited to 64 characters.',
     'MEL-X001': 'Choose a backend that supports this step; there is no fallback.',
     'MEL-X002': 'Change the step values; the kernel could not build them.',
     'MEL-X003': 'Select a face or edge that still exists at this point of the design.',

@@ -151,8 +151,9 @@ class ProvenanceV2(IRModel):
 
 class ProgramIRV0_2(IRModel):
     schema_version: Literal['mirum_program_ir_v0_2']
-    language_version: Literal['0.2', '0.3']  # 0.3 (MEL R1) adds arithmetic; its IR records folded values
-    compiler_version: Literal['mirum_mel_compiler_v0_2', 'mirum_mel_compiler_v0_3']
+    language_version: Literal['0.2', '0.3', '0.4']  # 0.3 (MEL R1) adds arithmetic, 0.4 (M3) components; the IR
+    compiler_version: Literal['mirum_mel_compiler_v0_2', 'mirum_mel_compiler_v0_3',  # records folded, expanded
+                              'mirum_mel_compiler_v0_4']  # values only
     registry_version: Literal['mirum_operation_registry_v0_8']
     design: Annotated[str, StringConstraints(pattern=r'^[a-z][a-z0-9_]{0,63}$')]
     construction: ConstructionGraphV0_2

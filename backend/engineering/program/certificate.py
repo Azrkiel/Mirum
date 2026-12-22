@@ -119,7 +119,7 @@ def obligation_key(ob: dict, step_hashes: dict) -> str:
 
 
 def obligations_of(ir, source_map: dict, work_units: int, operator_obligations=(),
-                   linear_obligations=()) -> list[dict]:
+                   linear_obligations=(), expanded_items=()) -> list[dict]:
     """Every value obligation of a compiled 0.2 design, in source order, from its IR (values as compiled) and its
     source map (spans of the fields as written)."""
     sid = getattr(ir.provenance, 'source_id', None)
@@ -133,7 +133,7 @@ def obligations_of(ir, source_map: dict, work_units: int, operator_obligations=(
         out.append(ob)
 
     instances = 0
-    for item in source_map['items']:
+    for item in expanded_items or source_map['items']:  # MEL 0.4: the expanded design, in expansion order
         if item['item'] == 'step':
             if item['kind'] == 'copy':  # MEL 0.3: a copy is not an IR step and has no value obligations
                 continue
@@ -235,7 +235,8 @@ def certificate(compiled, source_map: dict, *, measurement: dict | None = None,
     ir = compiled.ir
     obligations = obligations_of(ir, source_map, compiled.work_units,
                                  getattr(compiled, 'operator_obligations', ()),
-                                 getattr(compiled, 'linear_obligations', ()))
+                                 getattr(compiled, 'linear_obligations', ()),
+                                 getattr(compiled, 'expanded_items', ()))
     hashes = step_content_hashes(ir)
     carried = {o['key'] for o in (previous or {}).get('obligations', []) if o.get('holds') and 'key' in o}
     for ob in obligations:
