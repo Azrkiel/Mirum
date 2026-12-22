@@ -129,10 +129,11 @@ def test_restarted_worker_starts_with_an_empty_cache(bench):
     assert again.ok and again.cache['reused'] == [] and sorted(again.cache['rebuilt']) == ['block', 'body']
 
 
-def test_step_cache_is_off_by_default_and_needs_the_warm_worker(monkeypatch, tmp_path):
+def test_step_cache_is_on_by_default_and_needs_the_warm_worker(monkeypatch, tmp_path):
     monkeypatch.delenv('MIRUM_OCCT_STEP_CACHE', raising=False)
-    assert not step_cache_enabled() and ConstructSession().step_cache is False
+    assert step_cache_enabled() and ConstructSession().step_cache is True  # this module runs on POSIX only
     assert not step_cache_enabled({'MIRUM_OCCT_STEP_CACHE': 'true'})
+    assert not step_cache_enabled({'MIRUM_OCCT_STEP_CACHE': '0'})
     one_shot = OcctConstructAdapter(step_cache=True)  # no worker: the setting has no effect
     r = one_shot.build_sync(_ir((CORPUS / '001_box_1.mir').read_text(encoding='utf-8')), tmp_path / 'o')
     assert r.ok and r.cache is None

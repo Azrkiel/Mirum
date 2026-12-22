@@ -735,21 +735,134 @@ STEP_CACHE_SETTING = 'MIRUM_OCCT_STEP_CACHE'
 VERDICT_CACHE_SETTING = 'MIRUM_OCCT_VERDICT_CACHE'
 
 
+def _on_by_default(name: str, environ=None) -> bool:
+    """The MEL speed settings are on when unset or exactly ``1`` and off for any other value (``0``, ``false``,
+    an empty string, ...), so an unrecognised value falls back to the one-shot build of before S1. They are on
+    by default only on POSIX: the warm worker needs POSIX process groups, so elsewhere they stay off unless
+    set to ``1``."""
+    value = (os.environ if environ is None else environ).get(name)
+    if value is None:
+        return os.name == 'posix'
+    return value == '1'
+
+
 def verdict_cache_enabled(environ=None) -> bool:
-    """Off unless ``MIRUM_OCCT_VERDICT_CACHE`` is exactly ``1`` (MEL speed S3). It needs the warm worker and is
-    used with the step cache: clearance verdicts are carried only from that worker process."""
-    return (os.environ if environ is None else environ).get(VERDICT_CACHE_SETTING) == '1'
+    """``MIRUM_OCCT_VERDICT_CACHE`` (MEL speed S3), on by default on POSIX; any value but ``1`` turns it off. It
+    needs the warm worker and is used with the step cache: clearance verdicts are carried only from that worker
+    process."""
+    return _on_by_default(VERDICT_CACHE_SETTING, environ)
 
 
 def step_cache_enabled(environ=None) -> bool:
-    """Off unless ``MIRUM_OCCT_STEP_CACHE`` is exactly ``1`` (MEL speed S2). It needs the warm worker: the cache
-    lives in that worker process only."""
-    return (os.environ if environ is None else environ).get(STEP_CACHE_SETTING) == '1'
+    """``MIRUM_OCCT_STEP_CACHE`` (MEL speed S2), on by default on POSIX; any value but ``1`` turns it off. It
+    needs the warm worker: the cache lives in that worker process only."""
+    return _on_by_default(STEP_CACHE_SETTING, environ)
 
 
 def warm_worker_enabled(environ=None) -> bool:
-    """The warm-worker setting. Off unless ``MIRUM_OCCT_WARM_WORKER`` is exactly ``1``."""
-    return (os.environ if environ is None else environ).get(WARM_WORKER_SETTING) == '1'
+    """``MIRUM_OCCT_WARM_WORKER`` (MEL speed S1), on by default on POSIX; any value but ``1`` turns it off."""
+    return _on_by_default(WARM_WORKER_SETTING, environ)
+
+
+WARM_WORKER_MAX_SETTING = 'MIRUM_OCCT_WARM_WORKER_MAX'
+WARM_WORKER_MAX_DEFAULT = 4
+_WARM_WORKER_MAX_LIMIT = 64
+
+
+def warm_worker_max(environ=None) -> int:
+    """The most warm workers one server process may hold at once (security review finding 2 on PR #201).
+    ``MIRUM_OCCT_WARM_WORKER_MAX``, a whole number clamped to 1..64; default 4. Each worker may use up to
+    1,536 MiB (RLIMIT_AS) and keeps at most 512 cached steps."""
+    raw = (os.environ if environ is None else environ).get(WARM_WORKER_MAX_SETTING)
+    if raw is None or not raw.strip().isdecimal():
+        return WARM_WORKER_MAX_DEFAULT
+    return max(1, min(_WARM_WORKER_MAX_LIMIT, int(raw.strip())))
+
+
+class WarmWorkerLimitReached(RuntimeError):
+    """Raised by ``WarmConstructWorker()`` when this process already holds ``warm_worker_max()`` workers. The
+    caller builds with a one-shot process instead (same bytes, no step cache)."""
+
+
+def _new_slot_table():
+    import itertools
+    import threading
+    return threading.Lock(), set(), itertools.count(1)
+
+
+_WARM_SLOTS_LOCK, _WARM_SLOTS, _WARM_SLOT_IDS = _new_slot_table()
+
+
+def warm_workers_in_use() -> int:
+    """How many warm workers this process holds now (created and not yet closed or collected)."""
+    with _WARM_SLOTS_LOCK:
+        return len(_WARM_SLOTS)
+
+
+def _take_warm_slot(key: int) -> None:
+    limit = warm_worker_max()
+    with _WARM_SLOTS_LOCK:
+        if len(_WARM_SLOTS) >= limit:
+            raise WarmWorkerLimitReached(f'{len(_WARM_SLOTS)} warm construct workers already running '
+                                         f'(limit {limit}, {WARM_WORKER_MAX_SETTING})')
+        _WARM_SLOTS.add(key)
+
+
+def _give_warm_slot(key: int) -> None:
+    with _WARM_SLOTS_LOCK:
+        _WARM_SLOTS.discard(key)
+
+
+class _WarmProcess:
+    """The live process of one warm worker and its slot. Kept apart from ``WarmConstructWorker`` so that a
+    worker that is garbage-collected without ``close()`` still has its process killed and its slot freed."""
+
+    def __init__(self, slot: int):
+        self.slot = slot
+        self.proc = None
+        self.token = None
+
+    def kill(self):
+        proc, token, self.proc, self.token = self.proc, self.token, None, None
+        if proc is None:
+            return
+        try:
+            os.killpg(proc.pid, 9)
+        except (OSError, ProcessLookupError):
+            pass
+        if token:
+            _kill_token_processes(token)
+        try:
+            proc.wait(timeout=5)
+        except Exception:  # noqa: BLE001 - best effort reap
+            pass
+        for stream in (proc.stdin, proc.stdout):
+            try:
+                stream.close()
+            except Exception:  # noqa: BLE001
+                pass
+
+    def shutdown(self):
+        try:
+            self.kill()
+        finally:
+            _give_warm_slot(self.slot)
+
+
+def _kill_token_processes(token: str) -> None:
+    """Linux: SIGKILL every process that still carries this worker's MIRUM_PROCESS_TOKEN, as ProcessRunner does
+    after a one-shot build (a descendant that left the worker's process group is found this way)."""
+    try:
+        from process_runner import ProcessRunner, _token_pids
+    except ImportError:  # pragma: no cover - backend/ is always on the path where the worker runs
+        return
+    for _ in range(5):
+        pids = _token_pids(token)
+        if not pids:
+            return
+        for pid in pids:
+            ProcessRunner._kill_token_process(pid)
+        time.sleep(0.01)
 
 
 class WarmConstructWorker:
@@ -758,11 +871,24 @@ class WarmConstructWorker:
     Same limits as a one-shot build: the trusted ``_memory_entry.py`` wrapper sets RLIMIT_AS before Python
     starts, the process runs in its own session with the minimal construct environment, and a request that
     takes longer than ``timeout_s`` or returns no result kills the process. The next request then starts a
-    fresh one (``restarts`` counts them). One request at a time; ``request`` is thread-safe."""
+    fresh one (``restarts`` counts them). One request at a time; ``request`` is thread-safe.
+
+    Like a one-shot build through ``ProcessRunner``, every worker process carries a fresh
+    ``MIRUM_PROCESS_TOKEN`` (a kill also reaps any process still carrying it) and, when an engineering job
+    owner is set, ``MIRUM_ENGINEERING_OWNER``, so ``recover_process_owner`` finds it after a server crash
+    (security review finding 1 on PR #201). A process holds at most ``warm_worker_max()`` workers at once
+    (finding 2); creating one more raises ``WarmWorkerLimitReached``. ``close()``, or garbage collection of an
+    unclosed worker, kills the process and frees the slot."""
 
     def __init__(self, *, python: str | None = None, timeout_s: int = _CONSTRUCT_TIMEOUT_S,
                  memory_mb: int = _WORKER_MEMORY_MB, cwd: str | None = None, test_hooks: bool = False):
         import threading
+        import weakref
+        from process_runner import process_owner
+        self._state = _WarmProcess(next(_WARM_SLOT_IDS))
+        _take_warm_slot(self._state.slot)
+        self._finalizer = weakref.finalize(self, self._state.shutdown)
+        self._owner = process_owner.get()  # the job owner when the worker was made; read again at each start
         self._test_hooks = test_hooks
         self._environment = None
         self._python = python or sys.executable
@@ -770,13 +896,17 @@ class WarmConstructWorker:
         self._memory_mb = memory_mb
         self._cwd = cwd or tempfile.gettempdir()
         self._lock = threading.Lock()
-        self._proc = None
         self.starts = 0
         self.restarts = 0
 
     @property
+    def _proc(self):
+        return self._state.proc
+
+    @property
     def pid(self) -> int | None:
-        return None if self._proc is None or self._proc.poll() is not None else self._proc.pid
+        proc = self._state.proc
+        return None if proc is None or proc.poll() is not None else proc.pid
 
     def rss_kb(self) -> int | None:
         """Resident memory of the worker process in KiB (Linux /proc), or None."""
@@ -792,9 +922,13 @@ class WarmConstructWorker:
         return None
 
     def _start(self):
+        import secrets
         import subprocess
+        from process_runner import process_owner
         if os.name != 'posix':
             raise OSError('the warm construct worker needs POSIX process groups')
+        if not self._finalizer.alive:
+            raise RuntimeError('the warm construct worker is closed')
         entry = Path(__file__).resolve().parents[3] / '_memory_entry.py'
         command = [sys.executable, '-I', str(entry), str(self._memory_mb * 1024 * 1024), self._python,
                    str(_CONSTRUCT_WORKER), '--serve']
@@ -804,28 +938,19 @@ class WarmConstructWorker:
         env = _construct_env()
         if self._test_hooks:
             env['MIRUM_CONSTRUCT_CACHE_TEST_HOOKS'] = '1'
+        token = secrets.token_hex(16)
+        env['MIRUM_PROCESS_TOKEN'] = token
+        owner = process_owner.get() or self._owner
+        if owner:
+            env['MIRUM_ENGINEERING_OWNER'] = owner
         self._environment = None  # a new process reports its environment again
-        self._proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                      stderr=subprocess.DEVNULL, cwd=self._cwd, env=env,
-                                      start_new_session=True)
+        self._state.token = token
+        self._state.proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                            stderr=subprocess.DEVNULL, cwd=self._cwd, env=env,
+                                            start_new_session=True)
 
     def _kill(self):
-        proc, self._proc = self._proc, None
-        if proc is None:
-            return
-        try:
-            os.killpg(proc.pid, 9)
-        except (OSError, ProcessLookupError):
-            pass
-        try:
-            proc.wait(timeout=5)
-        except Exception:  # noqa: BLE001 - best effort reap
-            pass
-        for stream in (proc.stdin, proc.stdout):
-            try:
-                stream.close()
-            except Exception:  # noqa: BLE001
-                pass
+        self._state.kill()
 
     def request(self, payload: bytes):
         """Send one request line and read one result line. Returns the parsed report, or None (the process
@@ -895,5 +1020,6 @@ class WarmConstructWorker:
         return bool(isinstance(report, Mapping) and report.get('ok'))
 
     def close(self):
+        """Kill the process and free this worker's slot. The worker cannot be used again."""
         with self._lock:
-            self._kill()
+            self._finalizer()
