@@ -11,7 +11,7 @@ without text. The files are read once, and what they say is used in planning, co
 | 3MF | Own parser, no model | Exact mesh size in the file's own unit, area, volume when closed, four views |
 | STL, OBJ | Own parser, no model | The same, but these formats store no unit: the user picks it, or the sizes stay estimates |
 | PDF drawing | Pages drawn with PDFium, text layer read, then one model reading | Sizes with the text they were printed as, form, what is missing |
-| DXF drawing | Drawn with ezdxf, dimension text read, then one model reading | The same, and the unit from the DXF header |
+| DXF drawing | Drawn with ezdxf, dimension text read, then one model reading | The same, and the unit from the DXF header (unless its dimensions are scaled) |
 | PNG, JPEG, WebP, TIFF, BMP | Decoded and encoded again, then one model reading | The same, without a text layer to confirm sizes |
 
 Why these: they are what CAD tools, scanners, phones and slicers export, and each can be read with a library the

@@ -117,7 +117,7 @@ def read_dxf(data: bytes, out: Path) -> dict:
         if len(space) == 0:
             raise ReferenceError('The DXF drawing is empty.')
         printed: list = []
-        dimensions = 0
+        dimensions, scaled = 0, False
 
         def take(entity) -> None:
             kind = entity.dxftype()
@@ -130,6 +130,7 @@ def read_dxf(data: bytes, out: Path) -> dict:
             take(entity)
             if entity.dxftype() == 'DIMENSION':
                 dimensions += 1
+                scaled |= abs(float(entity.override().get('dimlfac', 1) or 1) - 1) > 1e-9
                 before = len(printed)
                 for part in entity.virtual_entities():  # the text exactly as it is drawn
                     take(part)
@@ -147,7 +148,8 @@ def read_dxf(data: bytes, out: Path) -> dict:
         raise
     except Exception:
         raise ReferenceError('The DXF drawing is damaged or uses features that cannot be read.') from None
-    units = {1: 'in', 2: 'ft', 4: 'mm', 5: 'cm', 6: 'm'}.get(code)
+    # The header names the unit of the coordinates. A dimension scale prints another unit, which nothing names.
+    units = None if scaled else {1: 'in', 2: 'ft', 4: 'mm', 5: 'cm', 6: 'm'}.get(code)
     return dict(pages=pages, page_count=1, printed_numbers=printed, units=units, dimension_entities=dimensions)
 
 
