@@ -444,7 +444,7 @@ class _ScannerV0_3(_ScannerV0_2):
                 i = end
             elif ch == '.' and i + 1 < n and text[i + 1] in _DIGITS:
                 raise _ScanError('MEL-L009', i, i + 1, 'Malformed number: no bare decimal point')
-            elif text[i:i + 2] in self.PAIRS:
+            elif self.PAIRS and ch in '<>=!' and text[i:i + 2] in self.PAIRS:
                 self._add('punct', text[i:i + 2], i, i + 1)
                 i += 2
             elif ch in self.PUNCT:

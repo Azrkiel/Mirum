@@ -17,7 +17,10 @@ evidence, 0.1 and 0.2 output stays byte-identical and no cache certifies a resul
 - **MEL 0.4 (Kevin: "yes, start mel 0.4"):** plan `docs/plans/2026-12-21-mel-0.4-components.md`, spec
   `LANGUAGE-0.4.md`. M3 components: branch `mel-0.4/m3-components`, corpus `backend/tests/fixtures/m3/corpus.json`
   (frozen, `24fe6769…`), gate `scripts/mel_m3.py all`, CI job `mel-m3`, evidence `evidence/mel-0.4/M3.md`.
-  Order after M3: R3 contracts, U1 query compiler, U2 part imports (Kevin approves the imports spec section
+  R3 contracts: branch `mel-0.4/r3-contracts`, plan `docs/plans/2026-12-21-mel-r3-contracts.md`, spec
+  LANGUAGE-0.4.md section 12, corpus `backend/tests/fixtures/r3/corpus.json` (frozen, `e7f5bc7a…`), gate
+  `scripts/mel_r3.py all` (CI `mel-r3`) and `measured` in the gate image (CI `mel-r3-measured`), evidence
+  `evidence/mel-0.4/R3.md`. Next: U1 query compiler, then U2 part imports (Kevin approves the imports spec section
   before its code merges). R4 typed faces needs MEL 0.5.
 
 ## Rules carried
@@ -30,6 +33,6 @@ evidence, 0.1 and 0.2 output stays byte-identical and no cache certifies a resul
 ## Commands
 
 `PYTHONPATH=.:backend python scripts/mel_r1.py all --out R1.json` (pure Python; `verdicts` alone for the
-cross-platform digest) and `PYTHONPATH=.:backend python scripts/mel_r2.py all --out R2.json`, and `scripts/mel_m3.py all`. CI: `mel-r1`,
-`mel-r2` and `mel-m3` (Linux, quick checks), the R1 step in `mel-frontend-windows`, and `mel-r5` for
-`mel-guarantees/` and `mel-0.4/` PRs.
+cross-platform digest) and `PYTHONPATH=.:backend python scripts/mel_r2.py all --out R2.json`, `scripts/mel_m3.py all` and
+`scripts/mel_r3.py all`. CI: `mel-r1`, `mel-r2`, `mel-m3` and `mel-r3` (Linux, quick checks), the R1 step in
+`mel-frontend-windows`, `mel-r5` for `mel-guarantees/` and `mel-0.4/` PRs, and `mel-r3-measured` for `mel-0.4/`.
