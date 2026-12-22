@@ -153,9 +153,9 @@ class ProvenanceV2(IRModel):
 
 class ProgramIRV0_2(IRModel):
     schema_version: Literal['mirum_program_ir_v0_2']
-    language_version: Literal['0.2', '0.3', '0.4']  # 0.3 (MEL R1) adds arithmetic, 0.4 (M3) components; the IR
+    language_version: Literal['0.2', '0.3', '0.4', '0.5']  # 0.3 (MEL R1) adds arithmetic, 0.4 (M3) components; the IR
     compiler_version: Literal['mirum_mel_compiler_v0_2', 'mirum_mel_compiler_v0_3',  # records folded, expanded
-                              'mirum_mel_compiler_v0_4']  # values only
+                              'mirum_mel_compiler_v0_4', 'mirum_mel_compiler_v0_5']  # values only
     # MEL 0.4 (U2): v0_9 is v0_8 plus part.import; a unit uses it only when it imports a part, so every other
     # record (0.2 to 0.4) keeps v0_8 and its bytes
     registry_version: Literal['mirum_operation_registry_v0_8', 'mirum_operation_registry_v0_9']
@@ -177,7 +177,7 @@ class ProgramIRV0_2(IRModel):
             raise ProgramError('IR010', 'registry v0_9 is used exactly when a unit imports a part',
                                'registry_version')
         for s in imports:
-            if self.language_version != '0.4' or sorted(s.args) != ['content_sha256', 'interface_sha256', 'part'] \
+            if self.language_version not in ('0.4', '0.5') or sorted(s.args) != ['content_sha256', 'interface_sha256', 'part'] \
                     or any(s.args[k].kind != 'text' for k in s.args) or s.inputs or s.produces != 'solid':
                 raise ProgramError('IR010', f'part.import step {s.id!r} is malformed', 'construction')
         return self

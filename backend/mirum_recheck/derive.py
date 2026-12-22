@@ -10,6 +10,9 @@ import re
 import unicodedata
 from fractions import Fraction
 
+from .kinds import check as kind_check
+from .kinds import export_form
+from .kinds import kinds as kinds_of
 from .arith import EXPRESSION_KINDS, Arith, Problem, as_literal, text_of, unit_text
 from .exact import (CANONICAL_UNIT, SystemIssue, circle_centre, closed_segments_meet, exact_quantity, orient,
                     solve_system, to_float)
@@ -106,6 +109,7 @@ class Entity:
         self.names_body = kw.get('names_body')  # MEL 0.3: an alias of a whole solid names this body
         self.exports = kw.get('exports')  # MEL 0.4 instance: body name -> expanded name
         self.part = kw.get('part')  # MEL 0.4 (U2): an imported part's rechecked summary
+        self.kinds = kw.get('kinds')  # MEL 0.5 (R4): selector -> kind, in the interface form
 
 
 def selectors(kind: str, sketch: Sketch | None, full_turn: bool = True) -> dict:
@@ -155,8 +159,9 @@ class Derivation:
         self.reading: set | None = None
         self.obligations: list[dict] = []
         # MEL 0.3 (LANGUAGE-0.3.md): arithmetic, its operator obligations and each expression's folded literal
-        self.v4 = smap.get('version') == '0.4'
-        self.v3 = smap.get('version') in ('0.3', '0.4')
+        self.v5 = smap.get('version') == '0.5'
+        self.v4 = smap.get('version') in ('0.4', '0.5')
+        self.v3 = smap.get('version') in ('0.3', '0.4', '0.5')
         self.comps: dict = {}
         self.expanded: list[dict] = []
         self.scope, self.visible, self.depth = '', 0, 0
@@ -166,6 +171,7 @@ class Derivation:
         self.at: str | None = None
         self.contracts: list[tuple] = []  # MEL 0.4 (R3): contract comparisons, in expansion order
         self.interfaces: dict[str, str] = {}  # MEL 0.4 (R3): component -> interface hash
+        self.kinds_found: list[tuple] = []  # MEL 0.5 (R4): kind obligations, in source order
 
     # ------------------------------------------------------------ small helpers
     def span(self, s: dict) -> dict:
@@ -375,6 +381,8 @@ class Derivation:
             self.oblige(op['id'], op['span'], op['value'], op['unit'], op['rule'])
         for oid, sp, sign, unit, rule in self.contracts:
             self.oblige(oid, sp, sign, unit, rule, holds=True)
+        for oid, sp, value, rule in self.kinds_found:  # MEL 0.5 (R4)
+            self.oblige(oid, sp, value, 'kind', rule)
         for item, by in uses:
             self.oblige('design.linear.' + item['name'], item['name_span'], by, 'step', 'linear')
         self.oblige('design.steps', sm['block_span'], len(self.steps), 'steps', f'le:{MAX_STEPS}')
@@ -650,8 +658,14 @@ class Derivation:
                 if kind in ('edges', 'faces'):
                     count = ent.sketch.count if ent.sketch is not None else \
                         ent.part['exports'][sel]['count'] if ent.part is not None else 1
-                listed.append({'name': h['name'], 'kind': 'selector', 'step_kind': ent.kind, 'selector': sel,
-                               'type': kind, 'count': count})
+                entry = {'name': h['name'], 'kind': 'selector', 'step_kind': ent.kind, 'selector': sel,
+                         'type': kind, 'count': count}
+                if self.v5:
+                    form = self.kind_entry(step, sel, v['span'])
+                    if form.get('surface') == 'none':
+                        raise _no('MEL-C033', v['span'], 'a face that sweeps no area cannot be exported')
+                    entry['geometry'] = export_form(form)
+                listed.append(entry)
                 internal.append({'name': h['name'], 'step': step, 'selector': sel})
                 continue
             if v['kind'] != 'list' or len(v['items']) != 3:
@@ -895,9 +909,24 @@ class Derivation:
             label = f'{step}.{sel}'
             if label in chosen:
                 raise _no('MEL-C005', sp, 'selected twice')
+            if self.v5:
+                value, holds = kind_check(name, self.kind_entry(step, sel, sp))
+                if not holds:
+                    raise _no('MEL-C033', sp, 'a selector of the wrong kind')
+                self.kinds_found.append((f'{self.at}.{name}.{len(chosen)}', sp, value, 'kind:'
+                                         + ('planar' if name == 'remove' else 'corner')))
             chosen.append(label)
             steps.append(step)
         return chosen, steps
+
+    def kind_entry(self, step: str, sel: str, sp: dict) -> dict:
+        ent = self.env[step]
+        if ent.part is not None:
+            entry = ent.part['exports'][sel].get('geometry')
+            if entry is None:
+                raise _no('MEL-C033', sp, 'an export of a 0.4 part has no kind')
+            return entry
+        return ent.kinds[sel]
 
     def selected(self, chosen) -> int:
         total = 0
@@ -1081,8 +1110,12 @@ class Derivation:
         dist = self.positive(self.val(fields, 'distance'), 'length', f"{item['name']}.distance",
                              fields['distance']['span'])
         self.charge(100 + 10 * sk.count, item['span'])
+        kd = None
+        if self.v5:
+            dv = self.val(fields, 'distance')
+            kd = kinds_of('extrude', sk, distance=exact_quantity(dv['number'], dv['unit'])[1])
         return ({'profile': ref_ir(sname), 'distance': quantity_ir('length', dist)}, [sname],
-                Entity('step', makes='solid', sketch=sk, selectors=selectors('extrude', sk)))
+                Entity('step', makes='solid', sketch=sk, selectors=selectors('extrude', sk), kinds=kd))
 
     def kind_revolve(self, item, fields):
         sname, sk = self.sketch_input(fields, 'profile', 'sketch_closed')
@@ -1103,8 +1136,10 @@ class Derivation:
         if any(c > 0 for c in coords) and any(c < 0 for c in coords):
             raise _no('MEL-C017', fields['profile']['span'], 'profile on both sides of the axis')
         self.charge(100 + 10 * sk.count, item['span'])
+        kd = kinds_of('revolve', sk, axis=axis, full_turn=angle == 360) if self.v5 else None
         return ({'profile': ref_ir(sname), 'axis': text_ir(axis), 'angle': quantity_ir('angle', angle)}, [sname],
-                Entity('step', makes='solid', sketch=sk, selectors=selectors('revolve', sk, angle == 360)))
+                Entity('step', makes='solid', sketch=sk, selectors=selectors('revolve', sk, angle == 360),
+                       kinds=kd))
 
     def kind_boolean(self, item, fields):
         op = self.choice(self.val(fields, 'operation'), 'operation')
@@ -1197,7 +1232,8 @@ class Derivation:
             raise _no('MEL-C017', fields['profile']['span'], 'profile plane misses the path start')
         self.charge(1000 + 100 * (prof.count + path.count), item['span'])
         return ({'profile': ref_ir(pname), 'path': ref_ir(tname)}, [pname, tname],
-                Entity('step', makes='solid', selectors=selectors('sweep', None)))
+                Entity('step', makes='solid', selectors=selectors('sweep', None),
+                       kinds=kinds_of('sweep', None) if self.v5 else None))
 
     def kind_loft(self, item, fields):
         v = self.val(fields, 'profiles')
@@ -1225,7 +1261,8 @@ class Derivation:
                 raise _no('MEL-C017', v['items'][k]['span'], 'loft segment counts')
         self.charge(1000 + 100 * sum(s.count for s in sks), item['span'])
         return ({'profiles': {'kind': 'list', 'items': [ref_ir(n) for n in names]}, 'mode': text_ir(mode)}, names,
-                Entity('step', makes='solid', selectors=selectors('loft', None)))
+                Entity('step', makes='solid', selectors=selectors('loft', None),
+                       kinds=kinds_of('loft', None, profiles=sks) if self.v5 else None))
 
     # ------------------------------------------------------------ requirements (section 9)
     def require(self, item):
