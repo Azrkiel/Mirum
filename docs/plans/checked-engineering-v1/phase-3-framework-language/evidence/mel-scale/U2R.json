@@ -1,0 +1,1430 @@
+{
+ "environment": {
+  "ci_job": null,
+  "cpu_count": 4,
+  "image": null,
+  "platform": "Linux-6.18.44-fc-v4990-x86_64-with-glibc2.39",
+  "python": "3.11.18"
+ },
+ "fixtures": {
+  "rows": [
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "part.pos.0",
+    "ok": true,
+    "units": 1
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "part.pos.1",
+    "ok": true,
+    "units": 1
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "part.pos.2",
+    "ok": true,
+    "units": 1
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "part.pos.3",
+    "ok": true,
+    "units": 1
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "part.pos.4",
+    "ok": true,
+    "units": 1
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "part.pos.5",
+    "ok": true,
+    "units": 1
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "part.pos.6",
+    "ok": true,
+    "units": 1
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "part.pos.7",
+    "ok": true,
+    "units": 1
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "part.pos.8",
+    "ok": true,
+    "units": 1
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "part.pos.9",
+    "ok": true,
+    "units": 1
+   },
+   {
+    "compiler": "MEL-C032",
+    "expect": "MEL-C032",
+    "id": "part.neg.require",
+    "ok": true,
+    "rechecker": "MEL-C032",
+    "unit_is_root": true
+   },
+   {
+    "compiler": "MEL-C032",
+    "expect": "MEL-C032",
+    "id": "part.neg.last_set",
+    "ok": true,
+    "rechecker": "MEL-C032",
+    "unit_is_root": true
+   },
+   {
+    "compiler": "MEL-C032",
+    "expect": "MEL-C032",
+    "id": "part.neg.import_design",
+    "ok": true,
+    "rechecker": "MEL-C032",
+    "unit_is_root": true
+   },
+   {
+    "compiler": "MEL-C020",
+    "expect": "MEL-C020",
+    "id": "part.neg.no_steps",
+    "ok": true,
+    "rechecker": "MEL-C020",
+    "unit_is_root": true
+   },
+   {
+    "compiler": "MEL-P004",
+    "expect": "MEL-P004",
+    "id": "part.neg.args",
+    "note": "not applicable: refused by the trusted parser, no source map to recheck",
+    "ok": true,
+    "rechecker": null
+   },
+   {
+    "compiler": "MEL-P004",
+    "expect": "MEL-P004",
+    "id": "part.neg.v03",
+    "note": "not applicable: refused by the trusted parser, no source map to recheck",
+    "ok": true,
+    "rechecker": null
+   },
+   {
+    "compiler": "MEL-P004",
+    "expect": "MEL-P004",
+    "id": "part.neg.requires_clause",
+    "note": "not applicable: refused by the trusted parser, no source map to recheck",
+    "ok": true,
+    "rechecker": null
+   },
+   {
+    "compiler": "MEL-P004",
+    "expect": "MEL-P004",
+    "id": "part.neg.value_clause",
+    "note": "not applicable: refused by the trusted parser, no source map to recheck",
+    "ok": true,
+    "rechecker": null
+   },
+   {
+    "compiler": "MEL-S010",
+    "expect": "MEL-S010",
+    "id": "part.neg.name",
+    "ok": true,
+    "rechecker": "MEL-S010",
+    "unit_is_root": true
+   },
+   {
+    "compiler": "MEL-C023",
+    "expect": "MEL-C023",
+    "id": "part.neg.second_solid",
+    "ok": true,
+    "rechecker": "MEL-C023",
+    "unit_is_root": true
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "export.pos.0",
+    "ok": true,
+    "units": 1
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "export.pos.1",
+    "ok": true,
+    "units": 1
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "export.pos.2",
+    "ok": true,
+    "units": 1
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "export.pos.3",
+    "ok": true,
+    "units": 1
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "export.pos.4",
+    "ok": true,
+    "units": 1
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "export.pos.5",
+    "ok": true,
+    "units": 1
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "export.pos.6",
+    "ok": true,
+    "units": 1
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "export.pos.7",
+    "ok": true,
+    "units": 1
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "export.pos.8",
+    "ok": true,
+    "units": 1
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "export.pos.9",
+    "ok": true,
+    "units": 1
+   },
+   {
+    "compiler": "MEL-C009",
+    "expect": "MEL-C009",
+    "id": "export.neg.whole_step",
+    "ok": true,
+    "rechecker": "MEL-C009",
+    "unit_is_root": true
+   },
+   {
+    "compiler": "MEL-C008",
+    "expect": "MEL-C008",
+    "id": "export.neg.no_selector",
+    "ok": true,
+    "rechecker": "MEL-C008",
+    "unit_is_root": true
+   },
+   {
+    "compiler": "MEL-C006",
+    "expect": "MEL-C006",
+    "id": "export.neg.unknown_step",
+    "ok": true,
+    "rechecker": "MEL-C006",
+    "unit_is_root": true
+   },
+   {
+    "compiler": "MEL-C008",
+    "expect": "MEL-C008",
+    "id": "export.neg.two_selectors",
+    "ok": true,
+    "rechecker": "MEL-C008",
+    "unit_is_root": true
+   },
+   {
+    "compiler": "MEL-C009",
+    "expect": "MEL-C009",
+    "id": "export.neg.point_two",
+    "ok": true,
+    "rechecker": "MEL-C009",
+    "unit_is_root": true
+   },
+   {
+    "compiler": "MEL-C010",
+    "expect": "MEL-C010",
+    "id": "export.neg.point_angle",
+    "ok": true,
+    "rechecker": "MEL-C010",
+    "unit_is_root": true
+   },
+   {
+    "compiler": "MEL-C005",
+    "expect": "MEL-C005",
+    "id": "export.neg.duplicate",
+    "ok": true,
+    "rechecker": "MEL-C005",
+    "unit_is_root": true
+   },
+   {
+    "compiler": "MEL-C008",
+    "expect": "MEL-C008",
+    "id": "export.neg.sketch",
+    "ok": true,
+    "rechecker": "MEL-C008",
+    "unit_is_root": true
+   },
+   {
+    "compiler": "MEL-C027",
+    "expect": "MEL-C027",
+    "id": "export.neg.dunder",
+    "ok": true,
+    "rechecker": "MEL-C027",
+    "unit_is_root": true
+   },
+   {
+    "compiler": "MEL-C009",
+    "expect": "MEL-C009",
+    "id": "export.neg.string",
+    "ok": true,
+    "rechecker": "MEL-C009",
+    "unit_is_root": true
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "import.pos.union",
+    "ok": true,
+    "units": 2
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "import.pos.fillet_export",
+    "ok": true,
+    "units": 2
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "import.pos.name_export",
+    "ok": true,
+    "units": 2
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "import.pos.copy",
+    "ok": true,
+    "units": 2
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "import.pos.point_let",
+    "ok": true,
+    "units": 2
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "import.pos.two_imports",
+    "ok": true,
+    "units": 3
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "import.pos.chain",
+    "ok": true,
+    "units": 3
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "import.pos.shared",
+    "ok": true,
+    "units": 3
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "import.pos.part_importer",
+    "ok": true,
+    "units": 2
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "import.pos.reexport",
+    "ok": true,
+    "units": 3
+   },
+   {
+    "compiler": "MEL-C028",
+    "expect": "MEL-C028",
+    "id": "import.neg.missing_hash",
+    "ok": true,
+    "rechecker": "MEL-C028",
+    "unit_is_root": true
+   },
+   {
+    "compiler": "MEL-C029",
+    "expect": "MEL-C029",
+    "id": "import.neg.path",
+    "ok": true,
+    "rechecker": "MEL-C029",
+    "unit_is_root": true
+   },
+   {
+    "compiler": "MEL-C029",
+    "expect": "MEL-C029",
+    "id": "import.neg.url",
+    "ok": true,
+    "rechecker": "MEL-C029",
+    "unit_is_root": true
+   },
+   {
+    "compiler": "MEL-C029",
+    "expect": "MEL-C029",
+    "id": "import.neg.bare_name",
+    "ok": true,
+    "rechecker": "MEL-C029",
+    "unit_is_root": true
+   },
+   {
+    "compiler": "MEL-C029",
+    "expect": "MEL-C029",
+    "id": "import.neg.short_hash",
+    "ok": true,
+    "rechecker": "MEL-C029",
+    "unit_is_root": true
+   },
+   {
+    "compiler": "MEL-C031",
+    "expect": "MEL-C031",
+    "id": "import.neg.edit_imported_step",
+    "ok": true,
+    "rechecker": "MEL-C031",
+    "unit_is_root": true
+   },
+   {
+    "compiler": "MEL-C031",
+    "expect": "MEL-C031",
+    "id": "import.neg.read_internal_step",
+    "ok": true,
+    "rechecker": "MEL-C031",
+    "unit_is_root": true
+   },
+   {
+    "compiler": "MEL-C031",
+    "expect": "MEL-C031",
+    "id": "import.neg.interface_mismatch",
+    "ok": true,
+    "rechecker": "MEL-C031",
+    "unit_is_root": true
+   },
+   {
+    "compiler": "MEL-C031",
+    "expect": "MEL-C031",
+    "id": "import.neg.point_as_selector",
+    "ok": true,
+    "rechecker": "MEL-C031",
+    "unit_is_root": true
+   },
+   {
+    "compiler": "MEL-C028",
+    "expect": "MEL-C028",
+    "id": "import.neg.bad_bytes",
+    "ok": true,
+    "rechecker": "MEL-C028",
+    "unit_is_root": true
+   },
+   {
+    "compiler": "MEL-C022",
+    "expect": "MEL-C022",
+    "id": "import.neg.used_twice",
+    "ok": true,
+    "rechecker": "MEL-C022",
+    "unit_is_root": true
+   },
+   {
+    "compiler": "MEL-C023",
+    "expect": "MEL-C023",
+    "id": "import.neg.unused",
+    "ok": true,
+    "rechecker": "MEL-C023",
+    "unit_is_root": true
+   },
+   {
+    "compiler": "MEL-P004",
+    "expect": "MEL-P004",
+    "id": "import.neg.after_items",
+    "note": "not applicable: refused by the trusted parser, no source map to recheck",
+    "ok": true,
+    "rechecker": null
+   },
+   {
+    "compiler": "MEL-P004",
+    "expect": "MEL-P004",
+    "id": "import.neg.in_component",
+    "note": "not applicable: refused by the trusted parser, no source map to recheck",
+    "ok": true,
+    "rechecker": null
+   },
+   {
+    "compiler": "MEL-C005",
+    "expect": "MEL-C005",
+    "id": "import.neg.duplicate_name",
+    "ok": true,
+    "rechecker": "MEL-C005",
+    "unit_is_root": true
+   },
+   {
+    "compiler": "MEL-C030",
+    "expect": "MEL-C030",
+    "id": "import.neg.cycle",
+    "note": "stand-in hashes do not hash to their names: the rechecker refuses the root's import as MEL-C028",
+    "ok": true,
+    "rechecker": "MEL-C028",
+    "unit_is_root": false
+   },
+   {
+    "compiler": "MEL-R009",
+    "expect": "MEL-R009",
+    "id": "import.neg.depth_65",
+    "ok": true,
+    "rechecker": "MEL-R009",
+    "unit_is_root": true
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "import.pos.depth_64",
+    "ok": true,
+    "units": 65
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "ensures.pos.0",
+    "ok": true,
+    "units": 1
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "ensures.pos.1",
+    "ok": true,
+    "units": 1
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "ensures.pos.2",
+    "ok": true,
+    "units": 1
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "ensures.pos.3",
+    "ok": true,
+    "units": 1
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "ensures.pos.4",
+    "ok": true,
+    "units": 1
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "ensures.pos.5",
+    "ok": true,
+    "units": 1
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "ensures.pos.6",
+    "ok": true,
+    "units": 1
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "ensures.pos.7",
+    "ok": true,
+    "units": 1
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "ensures.pos.8",
+    "ok": true,
+    "units": 1
+   },
+   {
+    "disagree": [],
+    "expect": "ok",
+    "id": "ensures.pos.9",
+    "ok": true,
+    "units": 1
+   },
+   {
+    "compiler": "MEL-C027",
+    "expect": "MEL-C027",
+    "id": "ensures.neg.unknown_measure",
+    "ok": true,
+    "rechecker": "MEL-C027",
+    "unit_is_root": true
+   },
+   {
+    "compiler": "MEL-C027",
+    "expect": "MEL-C027",
+    "id": "ensures.neg.arity",
+    "ok": true,
+    "rechecker": "MEL-C027",
+    "unit_is_root": true
+   },
+   {
+    "compiler": "MEL-C027",
+    "expect": "MEL-C027",
+    "id": "ensures.neg.op",
+    "ok": true,
+    "rechecker": "MEL-C027",
+    "unit_is_root": true
+   },
+   {
+    "compiler": "MEL-C010",
+    "expect": "MEL-C010",
+    "id": "ensures.neg.dims",
+    "ok": true,
+    "rechecker": "MEL-C010",
+    "unit_is_root": true
+   },
+   {
+    "compiler": "MEL-C010",
+    "expect": "MEL-C010",
+    "id": "ensures.neg.volume_dims",
+    "ok": true,
+    "rechecker": "MEL-C010",
+    "unit_is_root": true
+   },
+   {
+    "compiler": "MEL-C006",
+    "expect": "MEL-C006",
+    "id": "ensures.neg.reads_name",
+    "ok": true,
+    "rechecker": "MEL-C006",
+    "unit_is_root": true
+   },
+   {
+    "compiler": "MEL-C006",
+    "expect": "MEL-C006",
+    "id": "ensures.neg.unknown_subject",
+    "ok": true,
+    "rechecker": "MEL-C006",
+    "unit_is_root": true
+   },
+   {
+    "compiler": "MEL-C007",
+    "expect": "MEL-C007",
+    "id": "ensures.neg.sketch_subject",
+    "ok": true,
+    "rechecker": "MEL-C007",
+    "unit_is_root": true
+   },
+   {
+    "compiler": "MEL-C027",
+    "expect": "MEL-C027",
+    "id": "ensures.neg.lt",
+    "ok": true,
+    "rechecker": "MEL-C027",
+    "unit_is_root": true
+   },
+   {
+    "compiler": "MEL-C027",
+    "expect": "MEL-C027",
+    "id": "ensures.neg.distance_le",
+    "ok": true,
+    "rechecker": "MEL-C027",
+    "unit_is_root": true
+   }
+  ],
+  "summary": {
+   "negative": 47,
+   "negative_parser_refusals": 6,
+   "negative_same_code": 41,
+   "passed": true,
+   "positive": 41,
+   "positive_agree": 41,
+   "units_agree": 119
+  }
+ },
+ "frozen": {
+  "edits.json": "3b421467ca20271044868af7cff67264fb78582e631496fa9f4974861619bcc4",
+  "fixtures.json": "9509b6a30fc3fddb390e14b7595b08697b5595e41055b4fb88e345e14826e059",
+  "manifest.json": "4f7c2186dd9ed87bbfbcb98e6363190cfb5a98743fe42e36833aa17c3d0b62e7",
+  "tampers.json": "7870730c1edfae923819f9759c4f546a70c786f8dbe8fc94bc7ed4219194c338"
+ },
+ "tampers": {
+  "rows": [
+   {
+    "applicable": true,
+    "case": "import.pos.union",
+    "caught": true,
+    "kind": "ir.import.content_sha256",
+    "units": [
+     "b868046b9343"
+    ],
+    "what": "the importer IR names another content hash"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.union",
+    "caught": true,
+    "kind": "ir.import.interface_sha256",
+    "units": [
+     "b868046b9343"
+    ],
+    "what": "the importer IR names another interface hash"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.union",
+    "caught": true,
+    "kind": "ir.import.part",
+    "units": [
+     "b868046b9343"
+    ],
+    "what": "the importer IR names another part"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.union",
+    "caught": true,
+    "kind": "ir.registry",
+    "units": [
+     "b868046b9343"
+    ],
+    "what": "registry v0_8 for a unit that imports"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.union",
+    "caught": true,
+    "kind": "cert.unit.interface_sha256",
+    "units": [
+     "a461849a0dd5"
+    ],
+    "what": "a part certificate's interface hash"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.union",
+    "caught": true,
+    "kind": "cert.unit.kind",
+    "units": [
+     "a461849a0dd5"
+    ],
+    "what": "a part certified as a design"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.union",
+    "caught": true,
+    "kind": "cert.imports.drop",
+    "units": [
+     "b868046b9343"
+    ],
+    "what": "an importer certificate drops a citation"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.union",
+    "caught": true,
+    "kind": "cert.imports.content_sha256",
+    "units": [
+     "b868046b9343"
+    ],
+    "what": "an importer cites another content hash"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.union",
+    "caught": true,
+    "kind": "cert.imports.interface_sha256",
+    "units": [
+     "b868046b9343"
+    ],
+    "what": "an importer cites another interface hash"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.union",
+    "caught": true,
+    "kind": "cert.level.raised",
+    "units": [
+     "b868046b9343"
+    ],
+    "what": "an importer's level above its import's"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.union",
+    "caught": true,
+    "kind": "cert.obligation.linear",
+    "units": [
+     "b868046b9343"
+    ],
+    "what": "an import's linear obligation removed"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.union",
+    "caught": true,
+    "kind": "cert.predicate.dropped",
+    "units": [
+     "a461849a0dd5"
+    ],
+    "what": "a part's ensures predicate removed"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.chain",
+    "caught": true,
+    "kind": "ir.import.content_sha256",
+    "units": [
+     "d6269b7c5af0"
+    ],
+    "what": "the importer IR names another content hash"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.chain",
+    "caught": true,
+    "kind": "ir.import.interface_sha256",
+    "units": [
+     "d6269b7c5af0"
+    ],
+    "what": "the importer IR names another interface hash"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.chain",
+    "caught": true,
+    "kind": "ir.import.part",
+    "units": [
+     "d6269b7c5af0"
+    ],
+    "what": "the importer IR names another part"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.chain",
+    "caught": true,
+    "kind": "ir.registry",
+    "units": [
+     "d6269b7c5af0"
+    ],
+    "what": "registry v0_8 for a unit that imports"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.chain",
+    "caught": true,
+    "kind": "cert.unit.interface_sha256",
+    "units": [
+     "a461849a0dd5"
+    ],
+    "what": "a part certificate's interface hash"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.chain",
+    "caught": true,
+    "kind": "cert.unit.kind",
+    "units": [
+     "a461849a0dd5"
+    ],
+    "what": "a part certified as a design"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.chain",
+    "caught": true,
+    "kind": "cert.imports.drop",
+    "units": [
+     "d6269b7c5af0"
+    ],
+    "what": "an importer certificate drops a citation"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.chain",
+    "caught": true,
+    "kind": "cert.imports.content_sha256",
+    "units": [
+     "d6269b7c5af0"
+    ],
+    "what": "an importer cites another content hash"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.chain",
+    "caught": true,
+    "kind": "cert.imports.interface_sha256",
+    "units": [
+     "d6269b7c5af0"
+    ],
+    "what": "an importer cites another interface hash"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.chain",
+    "caught": true,
+    "kind": "cert.level.raised",
+    "units": [
+     "d6269b7c5af0"
+    ],
+    "what": "an importer's level above its import's"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.chain",
+    "caught": true,
+    "kind": "cert.obligation.linear",
+    "units": [
+     "d6269b7c5af0"
+    ],
+    "what": "an import's linear obligation removed"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.chain",
+    "caught": true,
+    "kind": "cert.predicate.dropped",
+    "units": [
+     "a461849a0dd5"
+    ],
+    "what": "a part's ensures predicate removed"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.two_imports",
+    "caught": true,
+    "kind": "ir.import.content_sha256",
+    "units": [
+     "5949b2c5a9f2"
+    ],
+    "what": "the importer IR names another content hash"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.two_imports",
+    "caught": true,
+    "kind": "ir.import.interface_sha256",
+    "units": [
+     "5949b2c5a9f2"
+    ],
+    "what": "the importer IR names another interface hash"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.two_imports",
+    "caught": true,
+    "kind": "ir.import.part",
+    "units": [
+     "5949b2c5a9f2"
+    ],
+    "what": "the importer IR names another part"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.two_imports",
+    "caught": true,
+    "kind": "ir.registry",
+    "units": [
+     "5949b2c5a9f2"
+    ],
+    "what": "registry v0_8 for a unit that imports"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.two_imports",
+    "caught": true,
+    "kind": "cert.unit.interface_sha256",
+    "units": [
+     "b8101a5ede15"
+    ],
+    "what": "a part certificate's interface hash"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.two_imports",
+    "caught": true,
+    "kind": "cert.unit.kind",
+    "units": [
+     "b8101a5ede15"
+    ],
+    "what": "a part certified as a design"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.two_imports",
+    "caught": true,
+    "kind": "cert.imports.drop",
+    "units": [
+     "5949b2c5a9f2"
+    ],
+    "what": "an importer certificate drops a citation"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.two_imports",
+    "caught": true,
+    "kind": "cert.imports.content_sha256",
+    "units": [
+     "5949b2c5a9f2"
+    ],
+    "what": "an importer cites another content hash"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.two_imports",
+    "caught": true,
+    "kind": "cert.imports.interface_sha256",
+    "units": [
+     "5949b2c5a9f2"
+    ],
+    "what": "an importer cites another interface hash"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.two_imports",
+    "caught": true,
+    "kind": "cert.level.raised",
+    "units": [
+     "5949b2c5a9f2"
+    ],
+    "what": "an importer's level above its import's"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.two_imports",
+    "caught": true,
+    "kind": "cert.obligation.linear",
+    "units": [
+     "5949b2c5a9f2"
+    ],
+    "what": "an import's linear obligation removed"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.two_imports",
+    "caught": true,
+    "kind": "cert.predicate.dropped",
+    "units": [
+     "b8101a5ede15"
+    ],
+    "what": "a part's ensures predicate removed"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.shared",
+    "caught": true,
+    "kind": "ir.import.content_sha256",
+    "units": [
+     "d6269b7c5af0"
+    ],
+    "what": "the importer IR names another content hash"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.shared",
+    "caught": true,
+    "kind": "ir.import.interface_sha256",
+    "units": [
+     "d6269b7c5af0"
+    ],
+    "what": "the importer IR names another interface hash"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.shared",
+    "caught": true,
+    "kind": "ir.import.part",
+    "units": [
+     "d6269b7c5af0"
+    ],
+    "what": "the importer IR names another part"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.shared",
+    "caught": true,
+    "kind": "ir.registry",
+    "units": [
+     "d6269b7c5af0"
+    ],
+    "what": "registry v0_8 for a unit that imports"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.shared",
+    "caught": true,
+    "kind": "cert.unit.interface_sha256",
+    "units": [
+     "a461849a0dd5"
+    ],
+    "what": "a part certificate's interface hash"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.shared",
+    "caught": true,
+    "kind": "cert.unit.kind",
+    "units": [
+     "a461849a0dd5"
+    ],
+    "what": "a part certified as a design"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.shared",
+    "caught": true,
+    "kind": "cert.imports.drop",
+    "units": [
+     "d6269b7c5af0"
+    ],
+    "what": "an importer certificate drops a citation"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.shared",
+    "caught": true,
+    "kind": "cert.imports.content_sha256",
+    "units": [
+     "d6269b7c5af0"
+    ],
+    "what": "an importer cites another content hash"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.shared",
+    "caught": true,
+    "kind": "cert.imports.interface_sha256",
+    "units": [
+     "d6269b7c5af0"
+    ],
+    "what": "an importer cites another interface hash"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.shared",
+    "caught": true,
+    "kind": "cert.level.raised",
+    "units": [
+     "d6269b7c5af0"
+    ],
+    "what": "an importer's level above its import's"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.shared",
+    "caught": true,
+    "kind": "cert.obligation.linear",
+    "units": [
+     "d6269b7c5af0"
+    ],
+    "what": "an import's linear obligation removed"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.shared",
+    "caught": true,
+    "kind": "cert.predicate.dropped",
+    "units": [
+     "a461849a0dd5"
+    ],
+    "what": "a part's ensures predicate removed"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.part_importer",
+    "caught": true,
+    "kind": "ir.import.content_sha256",
+    "units": [
+     "d6269b7c5af0"
+    ],
+    "what": "the importer IR names another content hash"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.part_importer",
+    "caught": true,
+    "kind": "ir.import.interface_sha256",
+    "units": [
+     "d6269b7c5af0"
+    ],
+    "what": "the importer IR names another interface hash"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.part_importer",
+    "caught": true,
+    "kind": "ir.import.part",
+    "units": [
+     "d6269b7c5af0"
+    ],
+    "what": "the importer IR names another part"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.part_importer",
+    "caught": true,
+    "kind": "ir.registry",
+    "units": [
+     "d6269b7c5af0"
+    ],
+    "what": "registry v0_8 for a unit that imports"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.part_importer",
+    "caught": true,
+    "kind": "cert.unit.interface_sha256",
+    "units": [
+     "a461849a0dd5"
+    ],
+    "what": "a part certificate's interface hash"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.part_importer",
+    "caught": true,
+    "kind": "cert.unit.kind",
+    "units": [
+     "a461849a0dd5"
+    ],
+    "what": "a part certified as a design"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.part_importer",
+    "caught": true,
+    "kind": "cert.imports.drop",
+    "units": [
+     "d6269b7c5af0"
+    ],
+    "what": "an importer certificate drops a citation"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.part_importer",
+    "caught": true,
+    "kind": "cert.imports.content_sha256",
+    "units": [
+     "d6269b7c5af0"
+    ],
+    "what": "an importer cites another content hash"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.part_importer",
+    "caught": true,
+    "kind": "cert.imports.interface_sha256",
+    "units": [
+     "d6269b7c5af0"
+    ],
+    "what": "an importer cites another interface hash"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.part_importer",
+    "caught": true,
+    "kind": "cert.level.raised",
+    "units": [
+     "d6269b7c5af0"
+    ],
+    "what": "an importer's level above its import's"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.part_importer",
+    "caught": true,
+    "kind": "cert.obligation.linear",
+    "units": [
+     "d6269b7c5af0"
+    ],
+    "what": "an import's linear obligation removed"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.part_importer",
+    "caught": true,
+    "kind": "cert.predicate.dropped",
+    "units": [
+     "a461849a0dd5"
+    ],
+    "what": "a part's ensures predicate removed"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.fillet_export",
+    "caught": true,
+    "kind": "ir.import.content_sha256",
+    "units": [
+     "f53d40b8681e"
+    ],
+    "what": "the importer IR names another content hash"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.fillet_export",
+    "caught": true,
+    "kind": "ir.import.interface_sha256",
+    "units": [
+     "f53d40b8681e"
+    ],
+    "what": "the importer IR names another interface hash"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.fillet_export",
+    "caught": true,
+    "kind": "ir.import.part",
+    "units": [
+     "f53d40b8681e"
+    ],
+    "what": "the importer IR names another part"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.fillet_export",
+    "caught": true,
+    "kind": "ir.registry",
+    "units": [
+     "f53d40b8681e"
+    ],
+    "what": "registry v0_8 for a unit that imports"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.fillet_export",
+    "caught": true,
+    "kind": "cert.unit.interface_sha256",
+    "units": [
+     "a461849a0dd5"
+    ],
+    "what": "a part certificate's interface hash"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.fillet_export",
+    "caught": true,
+    "kind": "cert.unit.kind",
+    "units": [
+     "a461849a0dd5"
+    ],
+    "what": "a part certified as a design"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.fillet_export",
+    "caught": true,
+    "kind": "cert.imports.drop",
+    "units": [
+     "f53d40b8681e"
+    ],
+    "what": "an importer certificate drops a citation"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.fillet_export",
+    "caught": true,
+    "kind": "cert.imports.content_sha256",
+    "units": [
+     "f53d40b8681e"
+    ],
+    "what": "an importer cites another content hash"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.fillet_export",
+    "caught": true,
+    "kind": "cert.imports.interface_sha256",
+    "units": [
+     "f53d40b8681e"
+    ],
+    "what": "an importer cites another interface hash"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.fillet_export",
+    "caught": true,
+    "kind": "cert.level.raised",
+    "units": [
+     "f53d40b8681e"
+    ],
+    "what": "an importer's level above its import's"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.fillet_export",
+    "caught": true,
+    "kind": "cert.obligation.linear",
+    "units": [
+     "f53d40b8681e"
+    ],
+    "what": "an import's linear obligation removed"
+   },
+   {
+    "applicable": true,
+    "case": "import.pos.fillet_export",
+    "caught": true,
+    "kind": "cert.predicate.dropped",
+    "units": [
+     "a461849a0dd5"
+    ],
+    "what": "a part's ensures predicate removed"
+   }
+  ],
+  "summary": {
+   "applicable": 72,
+   "caught": 72,
+   "kinds_applied": 12,
+   "passed": true,
+   "tampers": 72
+  }
+ },
+ "tree": {
+  "agree": 10001,
+  "first_disagreements": [],
+  "manifest_root_ok": true,
+  "passed": true,
+  "units": 10001
+ }
+}

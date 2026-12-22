@@ -235,15 +235,52 @@ def test_certificates_cite_imports_by_hash():
     certs = unit_certificates(g, {**store, g.root: root})
     cited = certs[g.root]['imports'][0]
     assert cited['content_sha256'] == sha(mid) and cited['certificate_sha256'] == certificate_sha256(certs[sha(mid)])
-    assert cited['verified'] is False and cited['ensures_relied_on'] is False  # the rechecker does not cover parts
+    assert cited['verified'] is False and cited['ensures_relied_on'] is False  # unbuilt, and no rechecker verdict
     assert certs[sha(BOLT)]['unit']['kind'] == 'part'
 
 
-def test_rechecker_does_not_cover_parts_yet():
+def _maps(root, store):
+    from engineering.program.source_map import source_map
+    return {sha(s): source_map(s) for s in [*store.values(), root]}
+
+
+def test_rechecker_agrees_on_parts_and_imports():
+    import mirum_recheck
+    from engineering.program.part_units import unit_certificates
+    mid = M.importer(H, kind='part', name='mid', header='  export face = b.head_face;\n')
+    root = M.importer('sha256:' + sha(mid))
+    store = {**STORE, sha(mid): mid}
+    g = compile_units(root, store.get)
+    sources = {**store, g.root: root}
+    certs = unit_certificates(g, sources)
+    res = mirum_recheck.recheck_units(_maps(root, store), g.root, certificates=certs, sources=sources,
+                                      ir_bytes={h: u.compiled.ir_bytes for h, u in g.units.items()})
+    assert all(res[h]['agree'] for h in g.units), {h: res[h].get('differences') for h in g.units}
+    assert res[g.root]['unit']['imports'][0]['content_sha256'] == sha(mid)
+    assert res[sha(BOLT)]['unit']['interface_sha256'] == g.units[sha(BOLT)].compiled.interface_sha256
+
+
+def test_rechecker_catches_a_changed_interface_hash_and_refuses_like_the_compiler():
+    import mirum_recheck
+    g = compile_units(M.importer(H), STORE.get)
+    ir = json.loads(g.units[g.root].compiled.ir_bytes)
+    ir['construction']['steps'][0]['args']['interface_sha256']['text'] = 'f' * 64
+    irb = {h: u.compiled.ir_bytes for h, u in g.units.items()}
+    irb[g.root] = json.dumps(ir, sort_keys=True, separators=(',', ':')).encode()
+    res = mirum_recheck.recheck_units(_maps(M.importer(H), STORE), g.root, ir_bytes=irb)
+    assert not res[g.root]['agree'] and res[sha(BOLT)]['agree']
+    bad = M.importer(H, '  fillet f { target = out; edges = [b.shank]; radius = 1 mm; }\n')
+    res = mirum_recheck.recheck_units(_maps(bad, STORE), sha(bad), ir_bytes={sha(BOLT): compile_construction(BOLT).ir_bytes})
+    assert res[sha(bad)]['decision']['rechecker_code'] == 'MEL-C031'
+
+
+def test_rechecker_refuses_a_store_entry_that_does_not_hash_to_its_name():
     import mirum_recheck
     from engineering.program.source_map import source_map
-    r = mirum_recheck.recheck(source_map(BOLT), ir_bytes=compile_construction(BOLT).ir_bytes)
-    assert r['agree'] is False and 'not_covered' in r
+    root = M.importer(H)
+    maps = {sha(root): source_map(root), sha(BOLT): source_map(BOLT + b' ')}
+    res = mirum_recheck.recheck_units(maps, sha(root))
+    assert res[sha(root)]['decision']['rechecker_code'] == 'MEL-C028'
 
 
 def test_ir_validator_ties_part_import_to_registry_v0_9():
@@ -270,5 +307,7 @@ def test_worker_builds_each_import_once():
 
 def test_frozen_inputs_match_their_hashes():
     import mel_u2
+    import mel_u2r
     for name, want in mel_u2.FROZEN_SHA256.items():
         assert want is not None and sha((M.FROZEN / name).read_bytes()) == want, name
+    assert sha(mel_u2r.TAMPERS.read_bytes()) == mel_u2r.TAMPERS_SHA256
