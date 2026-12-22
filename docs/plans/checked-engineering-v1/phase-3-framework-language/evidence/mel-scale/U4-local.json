@@ -1,0 +1,220 @@
+{
+ "environment": {
+  "ci_job": null,
+  "cpus": 4,
+  "image": null,
+  "platform": "Linux-6.18.44-fc-v4990-x86_64-with-glibc2.39",
+  "python": "3.11.18",
+  "reproducible_step": true
+ },
+ "frozen": {
+  "edits.json": "472e68782aa16005120d0a39b6550c574b9d2dba6e1d0300a310b9ce82ce9d42"
+ },
+ "item1": {
+  "byte_identical": true,
+  "digests_one_process": {
+   "certificates": "7fc9a897178aa1c80bc66c0a51f6101a873a8bddf886dfc51ef3c626277ee37d",
+   "model_step": "9a73c7aa0c86983f6ae7797170e08f19c18e598982664ff8c46765b91ecc26fe",
+   "part_steps": "2a51a699d0c68d8f5f4b894354f62057c38c3669f294689f3ac80a7bc4d387f8"
+  },
+  "digests_parallel": {
+   "certificates": "7fc9a897178aa1c80bc66c0a51f6101a873a8bddf886dfc51ef3c626277ee37d",
+   "model_step": "9a73c7aa0c86983f6ae7797170e08f19c18e598982664ff8c46765b91ecc26fe",
+   "part_steps": "2a51a699d0c68d8f5f4b894354f62057c38c3669f294689f3ac80a7bc4d387f8"
+  },
+  "environment_key": {
+   "adapter_version": "occt-construct-0.2.0",
+   "c_library": "glibc 2.39",
+   "ocp_wheel_sha256": "c64c1fd909723d16e1099f5997dfc19853a337597d636eda893ac944416f8866",
+   "tolerance_policy": "selector_tol=1e-05;volume_eps=1e-10;shell_join=1e-6;loft=1e-6;unify_same_domain=edges,faces,concat_bsplines"
+  },
+  "geometry": {
+   "distinct_parts": 1000,
+   "part_builds": 1000,
+   "placements": 100000,
+   "speedup": 3.68
+  },
+  "one_process": {
+   "levels": [
+    "L1"
+   ],
+   "part_builds": 1000,
+   "part_certificates": 1000,
+   "root_seconds": {
+    "build": 0.027,
+    "checks": 0.039
+   },
+   "root_step": {
+    "instances": 100010,
+    "matches": true,
+    "max_placement_error_mm": 0.0,
+    "products": 1011
+   },
+   "seconds": 1768.0,
+   "step_seconds": {
+    "reread_model": 11.623,
+    "write": 50.296
+   },
+   "workers": 1
+  },
+  "parallel": {
+   "levels": [
+    "L1"
+   ],
+   "part_builds": 1000,
+   "part_certificates": 1000,
+   "root_seconds": {
+    "build": 0.027,
+    "checks": 0.039
+   },
+   "root_step": {
+    "instances": 100010,
+    "matches": true,
+    "max_placement_error_mm": 0.0,
+    "products": 1011
+   },
+   "seconds": 480.3,
+   "step_seconds": {
+    "reread_model": 12.113,
+    "write": 50.306
+   },
+   "workers": 4
+  },
+  "passed": true
+ },
+ "item2": {
+  "certificates_taken_from_store": 0,
+  "cold_store_checks": [
+   "missing"
+  ],
+  "note": "option B (Kevin has not chosen A): every part is built; the store is checked, never used",
+  "outputs_identical": true,
+  "passed": true,
+  "store_entries": 1000,
+  "warm_store_checks": {
+   "equal": 1000
+  }
+ },
+ "item3": {
+  "cases": 5,
+  "detected": 5,
+  "passed": true,
+  "rows": [
+   {
+    "case": "step_bytes",
+    "detected": true,
+    "expected_reason": "step_sha256",
+    "ok": true,
+    "other_kernel_found": 0,
+    "part": "b2427ff18e58a3f5b4fc236f4462ec4d74d651b4a25c1883b861ab3dd8d11d73",
+    "reasons": [
+     "step_sha256"
+    ],
+    "verdict": "rejected"
+   },
+   {
+    "case": "manifest_bytes",
+    "detected": true,
+    "expected_reason": "manifest_hash",
+    "ok": true,
+    "other_kernel_found": 0,
+    "part": "907d66eeae846361d52351df746f906c6aad310bad42d15e179dcff9926e8138",
+    "reasons": [
+     "manifest_hash"
+    ],
+    "verdict": "rejected"
+   },
+   {
+    "case": "other_ocp_wheel",
+    "detected": true,
+    "expected_reason": "ocp_wheel_sha256",
+    "ok": true,
+    "other_kernel_found": 0,
+    "part": "8b0b27426bd556eccd391b1bcf752d2b34b36b70e7c34bc147f6294a8a3b9e9a",
+    "reasons": [
+     "ocp_wheel_sha256"
+    ],
+    "verdict": "rejected"
+   },
+   {
+    "case": "other_c_library",
+    "detected": true,
+    "expected_reason": "c_library",
+    "ok": true,
+    "other_kernel_found": 0,
+    "part": "b20617e0116a591c0980879589ed8771c206961c66452385996a38506480bf06",
+    "reasons": [
+     "c_library"
+    ],
+    "verdict": "rejected"
+   },
+   {
+    "case": "forged_certificate",
+    "detected": true,
+    "expected_reason": "certificate",
+    "ok": true,
+    "other_kernel_found": 0,
+    "part": "13c3a693df562c316f1967e73a482dc5c5f516b5b66b95fea6671d383dcfd6c3",
+    "reasons": [
+     "certificate"
+    ],
+    "verdict": "certificate"
+   }
+  ],
+  "used": 0
+ },
+ "item4": {
+  "agree_after": true,
+  "agree_before": true,
+  "carried_after_edit": 1008,
+  "changed_units": 3,
+  "edited_build": {
+   "levels": [
+    "L1"
+   ],
+   "part_builds": 1000,
+   "part_certificates": 1000,
+   "root_seconds": {
+    "build": 0.029,
+    "checks": 0.043
+   },
+   "root_step": {
+    "instances": 100010,
+    "matches": true,
+    "max_placement_error_mm": 0.0,
+    "products": 1011
+   },
+   "seconds": 608.7,
+   "step_seconds": {
+    "reread_model": 14.104,
+    "write": 62.102
+   },
+   "workers": 4
+  },
+  "first_rechecked": 1011,
+  "interface_kept": true,
+  "passed": true,
+  "rechecked_after_edit": 3,
+  "rechecked_equals_changed": true,
+  "units": 1011,
+  "units_rewritten_by_the_edit": 3
+ },
+ "manifest": {
+  "files": {
+   "edits.json": "472e68782aa16005120d0a39b6550c574b9d2dba6e1d0300a310b9ce82ce9d42"
+  },
+  "generator_sha256": "bb5d4b87859f2cc8b4d0af800749b32459287fb527dd46e2050ccf37834da9f9",
+  "slice_root_sha256": "d33ca55e154ce94721cb1406502094eb52b4efd16600d0a6585c70f87dad2b91",
+  "slice_units": 1011,
+  "ten_million_root_sha256": {
+   "root_sha256": "37dc15f83e376edd18ebb15ca963412ed6581ca87607d7331dce8c2e074301f4",
+   "units": 101011
+  },
+  "u3_generator_sha256": "350d46e2b18db936944f39861036d276fae21213c650731766124676d7ba29ea"
+ },
+ "slice": {
+  "parts": 1000,
+  "placements": 100000,
+  "root_ok": true
+ }
+}
