@@ -16,7 +16,7 @@ from engineering.language.parser import (V0_2, V0_3, V0_4, V0_5, parse_v0_2, par
                                          sniff_version)
 from engineering.language.syntax import (BinOp, Field, LetDecl, ListV2, NameDecl, Neg, Paren, ProgramV2, Quantity,
                                          Ref, RequireDecl, Sqrt, StepDecl, String, UseDecl)
-from engineering.language.syntax import ImportDecl
+from engineering.language.syntax import CheckDecl, ExportDecl, ImportDecl, PlaceDecl
 
 __all__ = ['SOURCE_MAP_VERSION', 'source_map', 'program_source_map']
 
@@ -73,9 +73,23 @@ def _item(item) -> dict:
                 'span': _span(item.span), 'component_span': _span(item.component_span),
                 'name_span': _span(item.name_span)}
     if isinstance(item, ImportDecl):  # MEL 0.4 (U2)
-        return {'item': 'import', 'name': item.name, 'target': item.target, 'target_kind': item.target_kind,
-                'span': _span(item.span), 'name_span': _span(item.name_span),
-                'target_span': _span(item.target_span)}
+        out = {'item': 'import', 'name': item.name, 'target': item.target, 'target_kind': item.target_kind,
+               'span': _span(item.span), 'name_span': _span(item.name_span),
+               'target_span': _span(item.target_span)}
+        if item.unit != 'part':  # MEL 0.5 (U3): use assembly
+            out['unit'] = item.unit
+        return out
+    if isinstance(item, PlaceDecl):  # MEL 0.5 (U3)
+        return {'item': item.kind, 'name': item.name, 'child': item.child, 'fields': [_field(f) for f in item.fields],
+                'span': _span(item.span), 'name_span': _span(item.name_span), 'child_span': _span(item.child_span)}
+    if isinstance(item, ExportDecl):  # MEL 0.5 (U3): an assembly's export
+        return {'item': 'export', 'name': item.name, 'value': _value(item.value), 'span': _span(item.span),
+                'name_span': _span(item.name_span)}
+    if isinstance(item, CheckDecl):  # MEL 0.5 (U3)
+        out = {'item': 'check', 'check': item.check, 'span': _span(item.span), 'check_span': _span(item.check_span)}
+        if item.check == 'clearance':
+            out.update(subjects=[_value(r) for r in item.subjects], op=item.op, limit=_value(item.limit))
+        return out
     raise TypeError(f'not a MEL 0.2 item: {type(item).__name__}')  # pragma: no cover - parser invariant
 
 
@@ -113,6 +127,8 @@ def program_source_map(program: ProgramV2, source: bytes, *, source_id: str | No
            'design_span': _span(program.design_span), 'block_span': _span(program.block_span)}
     if program.components:  # MEL 0.4
         out['components'] = [_component(c) for c in program.components]
+    if program.unit_kind == 'assembly':  # MEL 0.5 (U3)
+        out['unit_kind'] = 'assembly'
     if program.unit_kind == 'part':  # MEL 0.4 (U2)
         out['unit_kind'] = 'part'
         out['header'] = [_clause(h) if h.kind != 'export' else

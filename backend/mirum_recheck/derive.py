@@ -1451,7 +1451,8 @@ def summary(unit: dict, level=None) -> dict:
     """What an importer may know of a part: its interface by export name, its height and its rechecked level."""
     face = unit['interface'] or {'exports': []}
     return {'kind': unit['kind'], 'name': unit['name'], 'interface_sha256': unit['interface_sha256'],
-            'exports': {e['name']: e for e in face['exports']}, 'height': unit['height'], 'level': level}
+            'exports': {e['name']: e for e in face['exports']}, 'height': unit['height'], 'level': level,
+            'leaves': unit.get('leaves', 1)}
 
 
 MAX_IMPORT_DEPTH = 64
