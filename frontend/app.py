@@ -354,6 +354,7 @@ def stream_pipeline(prompt: str, progress_ph, selection: GenerationSelection, pl
     terminal_done = False
     assurance = None
     staged_manifest = staged_scripts = None
+    from_files = False
     params = {}
     aero_report = None
     struct_report = None  # Phase 6: structural & flight-envelope report
@@ -429,6 +430,7 @@ def stream_pipeline(prompt: str, progress_ph, selection: GenerationSelection, pl
                         # T2-08: store manifest for refinement
                         if ev.get("manifest"):
                             staged_manifest = ev["manifest"]
+                            from_files = isinstance(ev.get("references"), dict)
                         if ev.get("scripts"):
                             staged_scripts = ev["scripts"]
                     elif status == "error":
@@ -477,6 +479,7 @@ def stream_pipeline(prompt: str, progress_ph, selection: GenerationSelection, pl
 
     if staged_manifest is not None:
         st.session_state.last_manifest = staged_manifest
+        st.session_state.last_from_files = from_files
     if staged_scripts is not None:
         st.session_state.last_scripts = staged_scripts
     st.session_state.script_code = script_code
@@ -1258,9 +1261,10 @@ with inputs_col:
         if pending is not None and st.session_state.pending_clarifications:
             st.info("Add details or skip to continue.")
             st.caption(pending.label())
+            from reference_files_ui import _md
             answers = []
             for index, question in enumerate(st.session_state.pending_clarifications):
-                answer = st.text_input(question, key=f"clarify_{index}_{hash(question)}", placeholder="Optional")
+                answer = st.text_input(_md(question), key=f"clarify_{index}_{hash(question)}", placeholder="Optional")
                 if answer.strip():
                     answers.append(f"{question}: {answer}")
 
@@ -1339,6 +1343,7 @@ with inputs_col:
                                     "original_scripts": st.session_state.get("last_scripts", {}),
                                     "refinement_prompt": refinement_text.strip(),
                                     "session_id": "",
+                                    **({"from_files": True} if st.session_state.get("last_from_files") else {}),
                                 },
                                 timeout=180,
                             )

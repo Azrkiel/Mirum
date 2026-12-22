@@ -15,6 +15,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .dimension_text import new_numbers
 from .formats import FORMATS, ReferenceError
 from .reading import ENVELOPE_KINDS, Dimension, Reading
 from .store import Reference, ReferenceStore, store
@@ -38,6 +39,11 @@ class ReferenceUse(BaseModel):
     model_config = ConfigDict(extra='forbid', frozen=True)
     reference_id: str = Field(min_length=20, max_length=64, pattern=r'^[A-Za-z0-9_-]+$')
     role: Literal['reproduce', 'modify', 'context']
+
+
+def quoted(text: str) -> str:
+    """File text between double quotes that it cannot close itself."""
+    return '"' + text.replace('"', "'") + '"'
 
 
 def text_kind(name: str) -> str | None:
@@ -171,7 +177,9 @@ class ReferenceContext:
             elif not f.reference.is_3d and f.role != 'context' and not any(d.basis == 'read' for d in r.dimensions):
                 questions.append(f'File {f.index} shows no readable sizes. What is the overall length?')
             if f.role == 'reproduce':
-                questions.extend(f'File {f.index} does not give this: {m}' for m in r.missing[:2])
+                # The answer is sent back beside its question as the user's words, so no number from a file may be in it.
+                questions.extend(f'File {f.index} does not give this: {m}' for m in
+                                 [m for m in r.missing if not new_numbers(m)][:2])
         return Merge(key, frozenset(required), tuple(conflicts), tuple(dict.fromkeys(questions)))
 
     def apply(self, requirements, confirmed_ids=(), *, purpose: str = RECREATE_PROMPT):
@@ -210,14 +218,14 @@ class ReferenceContext:
                                  f'starts at ({at}), direction ({axis}).')
                 continue
             if r.shape:
-                lines.append(f'Form as described from the pages: "{r.shape}"')
+                lines.append(f'Form as described from the pages: {quoted(r.shape)}')
             for d in r.dimensions:
                 size = f'{d.value_mm:.6g} mm' if d.value_mm is not None else \
                     f'{d.value:g} degrees' if d.unit == 'deg' else f'{d.value:g} (unit unknown)'
-                lines.append(f'{d.basis.upper()} "{d.label}" ({d.kind.replace("_", " ")}): '
+                lines.append(f'{d.basis.upper()} {quoted(d.label)} ({d.kind.replace("_", " ")}): '
                              + (f'{d.count} x ' if d.count else '') + size)
             if r.missing:
-                lines.append('Not given in the file: ' + '; '.join(f'"{x}"' for x in r.missing))
+                lines.append('Not given in the file: ' + '; '.join(quoted(x) for x in r.missing))
         return '\n'.join(lines)
 
     def picture_note(self) -> str:

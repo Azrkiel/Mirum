@@ -7,7 +7,7 @@ from urllib.parse import quote
 import requests
 import streamlit as st
 
-TYPES = ['png', 'jpg', 'jpeg', 'webp', 'tif', 'tiff', 'bmp', 'pdf', 'dxf', 'step', 'stp', 'iges', 'igs', 'stl', 'obj',
+TYPES = ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'pdf', 'dxf', 'step', 'stp', 'iges', 'igs', 'stl', 'obj',
          '3mf']
 MAX_FILES = 2
 ROLES = {'Recreate this part': 'reproduce', 'Start from it and change it': 'modify', 'Design around it': 'context'}
@@ -52,7 +52,7 @@ def render_uploader(backend_url: str, headers) -> tuple[tuple[dict, ...], bool]:
     files = st.file_uploader(
         'Drawings, pictures or 3D files (optional)', type=TYPES, accept_multiple_files=True, key='reference_files',
         help='Up to 2 files. 3D files are measured. Sizes printed on a drawing are read by the model, and you check '
-             'them before they count. DWG, SLDPRT and HEIC files need an export first.')
+             'them before they count. DWG, SLDPRT, HEIC and TIFF files need an export first.')
     if len(files or []) > MAX_FILES:
         st.error(f'Attach up to {MAX_FILES} files.')
         return (), False

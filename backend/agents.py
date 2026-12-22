@@ -1006,6 +1006,7 @@ async def run_critic_loop(
     *,
     selection: GenerationSelection | None = None,
     references=None,
+    reusable: bool = True,
 ) -> tuple[str, str, dict | None]:
     """Subagent 3: The QA Inspector (Critic Loop).
 
@@ -1026,6 +1027,8 @@ async def run_critic_loop(
             whose name mentions this part_id are checked against this part.
         references: ReferenceContext of attached files. The Machinist sees their
             pages, and the finished part never becomes an example for others.
+        reusable: False when the part descends from an uploaded file that is no
+            longer attached (a refinement): not an example for others either.
 
     Returns:
         (validated_code, step_file_path, geometry_cert) — the clean CadQuery
@@ -1280,13 +1283,13 @@ async def run_critic_loop(
                         success=True,
                         description=part_def.description,
                         check_report=report.to_telemetry(),
-                        **({"reusable": False} if references is not None else {}),
+                        **({} if reusable and references is None else {"reusable": False}),
                     )
                     # Only fully-verified code enters the few-shot index -
                     # geometrically-rejected scripts must never be re-served
                     # as "successful examples". Neither is a part copied from
                     # someone's uploaded file.
-                    if references is None:
+                    if reusable and references is None:
                         add_to_index(
                             description=part_def.description,
                             code=code,

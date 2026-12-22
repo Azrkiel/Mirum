@@ -15,7 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from reference_inputs.formats import MM_PER_UNIT, UNITLESS, ReferenceError  # noqa: E402
+from reference_inputs.formats import MAX_PAGE_BYTES, MM_PER_UNIT, UNITLESS, ReferenceError  # noqa: E402
 
 MAX_SIDE = 3072
 MAX_PIXELS = 60_000_000
@@ -23,6 +23,7 @@ MAX_PAGES = 6
 MAX_FILE_NUMBERS = 4000
 MAX_CYLINDERS = 200
 SHEET_DPI = 200
+MAX_SCRATCH_FILE = 80 * 1024**2  # one written file; the largest configurable upload is 64 MB
 
 
 def save_picture(image, out: Path, index: int, *, photo: bool) -> dict:
@@ -45,27 +46,21 @@ def read_image(data: bytes, fmt: str, out: Path) -> dict:
     from PIL import Image, ImageOps
     Image.MAX_IMAGE_PIXELS = MAX_PIXELS
     try:
-        with Image.open(io.BytesIO(data), formats=[{'jpeg': 'JPEG', 'tiff': 'TIFF'}.get(fmt, fmt.upper())]) as image:
+        with Image.open(io.BytesIO(data), formats=[fmt.upper()]) as image:
             if image.width * image.height > MAX_PIXELS:
                 raise ReferenceError('The picture has too many pixels. Save a smaller one, up to 60 megapixels.')
             if min(image.size) < 32:
                 raise ReferenceError('The picture is too small to read.')
-            frames = getattr(image, 'n_frames', 1)
-            pages = []
-            for index in range(min(frames, MAX_PAGES) if fmt == 'tiff' else 1):
-                image.seek(index)
-                if image.width * image.height > MAX_PIXELS:
-                    raise ReferenceError('The picture has too many pixels. Save a smaller one, up to 60 megapixels.')
-                page = ImageOps.exif_transpose(image)
-                if page.mode in ('RGBA', 'LA', 'PA') or 'transparency' in page.info:  # line art on nothing is on white
-                    page = page.convert('RGBA')
-                    page = Image.alpha_composite(Image.new('RGBA', page.size, 'white'), page)
-                pages.append(save_picture(page, out, index + 1, photo=fmt in ('jpeg', 'webp')))
+            page = ImageOps.exif_transpose(image)
+            if page.mode in ('RGBA', 'LA', 'PA') or 'transparency' in page.info:  # line art on nothing is on white
+                page = page.convert('RGBA')
+                page = Image.alpha_composite(Image.new('RGBA', page.size, 'white'), page)
+            saved = save_picture(page, out, 1, photo=fmt in ('jpeg', 'webp'))
     except ReferenceError:
         raise
     except Exception:
         raise ReferenceError('The picture is damaged or cannot be decoded.') from None
-    return dict(pages=pages, page_count=frames if fmt == 'tiff' else 1)
+    return dict(pages=[saved], page_count=1)
 
 
 def read_pdf(data: bytes, out: Path) -> dict:
@@ -80,7 +75,7 @@ def read_pdf(data: bytes, out: Path) -> dict:
                              else 'The PDF is damaged or cannot be opened.') from None
     if count == 0:
         raise ReferenceError('The PDF has no pages.')
-    pages, printed, units = [], [], set()
+    pages, printed, units, written = [], [], set(), 0
     try:
         for index in range(min(count, MAX_PAGES)):
             page = document[index]
@@ -89,7 +84,12 @@ def read_pdf(data: bytes, out: Path) -> dict:
                 raise ReferenceError('The PDF has a page size that cannot be drawn.')
             scale = min(SHEET_DPI / 72, MAX_SIDE / max(width, height))
             picture = page.render(scale=scale, may_draw_forms=False).to_pil()
-            pages.append(save_picture(picture, out, index + 1, photo=False))
+            saved = save_picture(picture, out, index + 1, photo=False)
+            written += (out / saved['file']).stat().st_size
+            if pages and written > MAX_PAGE_BYTES:  # more than can be sent: stop before the scratch disk fills
+                (out / saved['file']).unlink()
+                break
+            pages.append(saved)
             text = page.get_textpage().get_text_bounded()[:200_000]
             for line in text.splitlines():
                 printed.extend(numbers(line[:2000]))
@@ -139,7 +139,10 @@ def read_dxf(data: bytes, out: Path) -> dict:
             if len(printed) > 20 * MAX_FILE_NUMBERS:
                 break
         from ezdxf.addons.drawing import matplotlib as draw
-        draw.qsave(space, out / 'sheet.png', bg='#FFFFFF', fg='#000000', dpi=SHEET_DPI, size_inches=(15, 10.5))
+        from ezdxf.addons.drawing.config import Configuration, ImagePolicy
+        # A DXF names its pictures by path, and by default they would be opened from this machine's disk.
+        draw.qsave(space, out / 'sheet.png', bg='#FFFFFF', fg='#000000', dpi=SHEET_DPI, size_inches=(15, 10.5),
+                   config=Configuration(image_policy=ImagePolicy.IGNORE))
         from PIL import Image
         with Image.open(out / 'sheet.png') as sheet:
             pages = [save_picture(sheet, out, 1, photo=False)]
@@ -319,7 +322,18 @@ def read(data: bytes, fmt: str, units: str | None, out: Path) -> dict:
     return report
 
 
+def limit_files() -> None:
+    """No core dumps, and no single file that could fill the scratch disk. POSIX only, like ProcessRunner."""
+    try:
+        import resource
+    except ImportError:
+        return
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    resource.setrlimit(resource.RLIMIT_FSIZE, (MAX_SCRATCH_FILE, MAX_SCRATCH_FILE))
+
+
 def main() -> int:
+    limit_files()
     source, fmt, units, folder = sys.argv[1:]
     out = Path(folder)
     try:

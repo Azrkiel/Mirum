@@ -79,7 +79,6 @@ def models(monkeypatch, tmp_path):
     monkeypatch.setattr(main.artifacts, '_RUNS_DIR', tmp_path / 'runs')
     monkeypatch.setattr(store_module, 'store', store_module.ReferenceStore())
     monkeypatch.setattr('reference_inputs.context.store', store_module.store)
-    monkeypatch.setattr(store_module, '_slots', None)
     monkeypatch.setattr(main.limiter, 'enabled', False)
     monkeypatch.delenv('MIRUM_ACCESS_TOKEN', raising=False)
     return fixture
@@ -200,6 +199,80 @@ def test_parts_made_from_files_never_become_examples_for_others(client, models, 
     assert not added and [k['reusable'] for k in logged if k['success']] == [False]
     assert ask(client, '/generate', 'A flat plate 100 mm long')[-1]['status'] == 'done'
     assert len(added) == 1 and 'reusable' not in logged[-1]
+
+
+def test_refining_a_part_made_from_a_file_keeps_it_private(client, models, tmp_path, monkeypatch):
+    """Security review M2: a refinement rebuilds the part without the file, but it is still copied from it."""
+    from schemas import ManifestDiff
+    import telemetry
+    added, logged = [], []
+    monkeypatch.setattr(agents, 'add_to_index', lambda **k: added.append(k))
+    monkeypatch.setattr(agents, 'log_attempt', lambda **k: logged.append(k))
+    monkeypatch.setattr(telemetry, 'log_attempt', lambda **k: logged.append(k))
+
+    async def refiner(**_kwargs):
+        return ManifestDiff(modified_parts=['plate'])
+
+    monkeypatch.setattr(main, 'run_refiner', refiner)
+    manifest = dict(assembly_name='plate', mating_rules=[], parts=[
+        dict(part_id='plate', description='Flat plate', anchor_tags=['>Z'])])
+    body = dict(original_manifest=manifest, original_scripts={'plate': PLATE.format(length=100)}, refinement_prompt='longer')
+    client.post('/refine', json={**body, 'from_files': True})
+    assert not added and logged and all(k['reusable'] is False for k in logged if k['success']), logged
+    logged.clear()
+    client.post('/refine', json=body)
+    assert len(added) == 1 and not any(k.get('reusable') is False for k in logged)
+
+
+def test_one_visitor_reads_one_file_at_a_time(client, monkeypatch):
+    """Security review M1: two slow files from one visitor must not close uploads for everyone."""
+    from reference_inputs import api
+    from threading import Event, Thread
+    started, release = Event(), Event()
+    real = api.ingest
+
+    async def slow(*args, **kwargs):
+        started.set()
+        while not release.is_set():
+            await asyncio.sleep(0.01)
+        return await real(*args, **kwargs)
+
+    monkeypatch.setattr(api, 'ingest', slow)
+    monkeypatch.setattr(api, 'client_key', lambda request: request.headers.get('x-test-visitor', 'a'))
+    codes = []
+    send = lambda who: codes.append(client.post(  # noqa: E731
+        '/references', content=files.picture(), headers={'x-test-visitor': who}).status_code)
+    first = Thread(target=send, args=('a',))
+    first.start()
+    assert started.wait(30)
+    send('a')
+    assert codes == [503]
+    release.set()
+    send('b')
+    first.join(60)
+    send('a')
+    assert codes == [503, 200, 200, 200]
+
+
+def test_clarifying_questions_carry_no_number_the_user_did_not_give(client, models):
+    real = models.factory
+
+    def factory(**kwargs):
+        model = real(**kwargs)
+        generate = model.generate_content_async
+
+        async def ask_with_numbers(content, **k):
+            reply = await generate(content, **k)
+            if models.sent[-1].stage == 'clarify':
+                reply.text = json.dumps({'ambiguities': ['Is it 500 mm long?', 'Is the 8 mm hole through?', 'Which material?']})
+            return reply
+        model.generate_content_async = ask_with_numbers
+        return model
+
+    import unittest.mock
+    with unittest.mock.patch.object(agents.genai, 'GenerativeModel', factory):
+        questions = ask(client, '/clarify', 'A plate with an 8 mm hole', (upload(client, files.picture()), 'context'))['ambiguities']
+    assert questions == ['Is the 8 mm hole through?', 'Which material?']
 
 
 def test_retrieval_skips_parts_made_from_files(tmp_path, monkeypatch):

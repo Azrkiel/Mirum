@@ -12,11 +12,13 @@ without text. The files are read once, and what they say is used in planning, co
 | STL, OBJ | Own parser, no model | The same, but these formats store no unit: the user picks it, or the sizes stay estimates |
 | PDF drawing | Pages drawn with PDFium, text layer read, then one model reading | Sizes with the text they were printed as, form, what is missing |
 | DXF drawing | Drawn with ezdxf, dimension text read, then one model reading | The same, and the unit from the DXF header (unless its dimensions are scaled) |
-| PNG, JPEG, WebP, TIFF, BMP | Decoded and encoded again, then one model reading | The same, without a text layer to confirm sizes |
+| PNG, JPEG, WebP, BMP | Decoded and encoded again, then one model reading | The same, without a text layer to confirm sizes |
 
 Why these: they are what CAD tools, scanners, phones and slicers export, and each can be read with a library the
 backend already ships (PDFium is the one addition). DWG and native CAD files (SLDPRT and others) are closed formats, so the
 refusal names the export to use. HEIC, SVG, PLY and GLB are refused the same way.
+TIFF is refused too: the pinned Pillow 10.4 has published faults in its TIFF decoder that are fixed only in 13.0, which needs
+Python 3.11 and a newer Streamlit. Save a scan as PDF or PNG instead.
 
 The type is decided from the bytes. The file name and content type pick no parser.
 
@@ -65,20 +67,31 @@ Files never raise the assurance of a result.
 
 ## Safety
 
-- 20 MB per upload, checked while reading. Two files are read at a time and further uploads are refused, not queued.
+- 20 MB per upload, checked while reading. Two files are read at a time and further uploads are refused, not queued. One
+  visitor can have one upload in progress and 16 files kept, so nobody can take every slot or push out other people's files.
+- The API itself only looks at the first bytes to decide the type, with checks whose time grows in step with the size.
 - Parsing happens in its own process: 45 seconds, 2 GB, no keys in its environment, temporary folder removed afterwards. This is
   a resource limit, not an OS sandbox, the same as for the STEP acceptance worker.
-- Limits inside it: 60 megapixels, 6 pages, 1 million triangles, 200 MB of unpacked 3MF. XML entities are refused, OBJ
+- Limits inside it: 60 megapixels, 6 pages, 7 MB of pictures, 1 million triangles, 200 MB of unpacked 3MF, 10,000 3MF
+  placements, 80 MB per written file. Pictures that a DXF names by path are never opened. XML entities are refused, OBJ
   material files are never opened, PDFium builds carry no JavaScript.
 - Pictures are rebuilt from pixels, so metadata and the original bytes go no further. The upload itself is not kept. What
   was read stays in memory for up to one hour.
+- In release mode the API hides its own environment from other processes of its user, so a parser bug in a worker cannot read
+  the provider keys through its parent. Files that the API's user can read are still in reach of such a bug.
+- Questions made from a file carry no number that the user did not give, because the answer returns beside the question as the
+  user's own words.
 - Text in a file is content. It reaches the planner only as bounded, quoted lines labelled as data, and the instructions say not to
   follow it. A model can still be influenced by words in a picture; what limits the damage is that sizes are checked by
   code and generated scripts run in the existing sandbox.
-- Parts made from an upload are never used as examples for other requests.
+- Parts made from an upload are never used as examples for other requests, also after a refinement (`from_files` in `/refine`,
+  which the page sends; other clients have to send it themselves).
 
 Settings (environment): `MIRUM_REFERENCE_MAX_BYTES`, `MIRUM_REFERENCE_TTL_S`, `MIRUM_REFERENCE_MAX_ENTRIES`,
-`MIRUM_REFERENCE_MAX_STORE_BYTES`.
+`MIRUM_REFERENCE_MAX_STORE_BYTES`, `MIRUM_REFERENCE_MAX_PER_CLIENT`.
+
+Known limits: requests with files send their pictures with the reading, the plan and every code attempt, so they cost more than
+text. They have the same per-minute limits, but like the rest of the free-form path no daily cap.
 
 ## Not proven yet
 

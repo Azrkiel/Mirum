@@ -12,6 +12,7 @@ from .formats import ReferenceError
 
 MAX_TRIANGLES = 1_000_000
 MAX_3MF_XML_BYTES = 200 * 1024 * 1024
+MAX_3MF_PLACEMENTS = 10_000
 _3MF_UNITS = {'micron': 0.001, 'millimeter': 1.0, 'centimeter': 10.0, 'inch': 25.4, 'foot': 304.8, 'meter': 1000.0}
 
 
@@ -100,10 +101,13 @@ def parse_3mf(data: bytes) -> tuple[np.ndarray, float]:
         scale = _3MF_UNITS[root.get('unit', 'millimeter')]
         objects = {o.get('id'): o for o in root.iter(f'{ns}object')}
         out: list[np.ndarray] = []
-        total = 0
+        total = placements = 0
 
         def add(object_id: str | None, matrix: np.ndarray, depth: int) -> None:
-            nonlocal total
+            nonlocal total, placements
+            placements += 1  # a small tree of components can unfold into billions, with no triangle in any of them
+            if placements > MAX_3MF_PLACEMENTS:
+                raise ReferenceError('The 3MF file places too many components. Export it as a single mesh or as STEP.')
             if depth > 16 or object_id not in objects:
                 raise ReferenceError('The 3MF file has a broken component structure.')
             node = objects[object_id]
@@ -114,7 +118,7 @@ def parse_3mf(data: bytes) -> tuple[np.ndarray, float]:
                 if len(index) and (index.min() < 0 or index.max() >= len(points)):
                     raise ReferenceError('The 3MF file names a corner that it does not define.')
                 total += len(index)
-                if total > MAX_TRIANGLES or len(out) > 10_000:
+                if total > MAX_TRIANGLES:
                     raise ReferenceError(f'The mesh has more than {MAX_TRIANGLES:,} triangles. Export a coarser one.')
                 if len(index):
                     moved = np.c_[points, np.ones(len(points))] @ matrix

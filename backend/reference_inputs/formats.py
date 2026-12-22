@@ -12,13 +12,15 @@ import zipfile
 FORMATS = {
     # format: (family, label)
     'png': ('image', 'PNG picture'), 'jpeg': ('image', 'JPEG picture'), 'webp': ('image', 'WebP picture'),
-    'tiff': ('image', 'TIFF picture'), 'bmp': ('image', 'BMP picture'),
+    'bmp': ('image', 'BMP picture'),
     'pdf': ('drawing', 'PDF drawing'), 'dxf': ('drawing', 'DXF drawing'),
     'step': ('solid', 'STEP model'), 'iges': ('solid', 'IGES model'),
     'stl': ('mesh', 'STL mesh'), 'obj': ('mesh', 'OBJ mesh'), '3mf': ('mesh', '3MF mesh'),
 }
 # Formats that carry no unit of length at all: the user has to say it.
 UNITLESS = frozenset({'stl', 'obj'})
+MAX_ZIP_ENTRIES = 2000
+MAX_PAGE_BYTES = 7 * 1024**2  # all pages of one file; two files stay under Gemini's 20 MB inline limit
 MM_PER_UNIT = {'mm': 1.0, 'cm': 10.0, 'm': 1000.0, 'in': 25.4, 'ft': 304.8}
 
 
@@ -34,6 +36,16 @@ def _is_binary_stl(data: bytes) -> bool:
     return len(data) >= 84 and len(data) == 84 + 50 * int.from_bytes(data[80:84], 'little') and len(data) > 84
 
 
+def _is_text_dxf(text: bytes) -> bool:
+    """Comments (999, then a line), then 0 and SECTION. A line scan, because this runs in the API on raw bytes:
+    a pattern with nested repeats over newlines can take forever on a few dozen of them."""
+    lines = [line.strip() for line in text.splitlines()]
+    at = 0
+    while at + 1 < len(lines) and lines[at] == b'999':
+        at += 2
+    return lines[at:at + 2] == [b'0', b'SECTION']
+
+
 def _known_but_unsupported(data: bytes) -> str | None:
     if re.match(rb'AC10\d\d', data[:6]):
         return 'DWG files use a closed format. Export the drawing as DXF or PDF and upload that.'
@@ -43,6 +55,8 @@ def _known_but_unsupported(data: bytes) -> str | None:
         return 'GLB is a viewing format. Upload the STEP, STL or 3MF version of the part.'
     if data[:8] == b'\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1':
         return 'Native CAD files such as SLDPRT are closed formats. Export the part as STEP and upload that.'
+    if data[:4] in (b'II*\0', b'MM\0*', b'II+\0', b'MM\0+'):  # known decoder faults, fixed only in a Pillow we cannot use yet
+        return 'TIFF is not supported. Save the picture as PNG, or the scan as PDF, and upload that.'
     if data[:3] == b'GIF':
         return 'GIF is not supported. Save the picture as PNG and upload that.'
     head = data[:512].lstrip().lower()
@@ -63,13 +77,13 @@ def detect(data: bytes) -> str:
         return 'jpeg'
     if data[:4] == b'RIFF' and data[8:12] == b'WEBP':
         return 'webp'
-    if data[:4] in (b'II*\0', b'MM\0*'):
-        return 'tiff'
     if data[:2] == b'BM' and len(data) > 54 and int.from_bytes(data[2:6], 'little') == len(data):
         return 'bmp'
     if data[:5] == b'%PDF-':
         return 'pdf'
     if data[:4] == b'PK\x03\x04':
+        if data.count(b'PK\x01\x02') > MAX_ZIP_ENTRIES:  # counted before the slow listing
+            raise ReferenceError('The 3MF file holds too many parts. Export it as a single model or as STEP.')
         try:
             names = zipfile.ZipFile(io.BytesIO(data)).namelist()
         except (zipfile.BadZipFile, ValueError, OSError, NotImplementedError):
@@ -84,7 +98,7 @@ def detect(data: bytes) -> str:
         return 'step'
     if data[:22] == b'AutoCAD Binary DXF\r\n\x1a\0':
         return 'dxf'
-    if re.match(rb'(?:999\s*[\r\n]+[^\r\n]*[\r\n]+\s*)*0\s*[\r\n]+\s*SECTION\b', text):
+    if _is_text_dxf(text):
         return 'dxf'
     first = data[:82].split(b'\n', 1)[0].rstrip(b'\r')
     if len(first) >= 73 and first[72:73] == b'S' and first[73:80].strip().isdigit():
@@ -94,9 +108,9 @@ def detect(data: bytes) -> str:
     if text[:5].lower() == b'solid' and re.search(rb'\bfacet\s+normal\b', data[:65536], re.I):
         return 'stl'
     if b'\0' not in data[:4096] and re.search(rb'(?m)^v\s+-?[\d.]', data[:1 << 20]) \
-            and re.search(rb'(?m)^f\s+\d', data):
+            and re.search(rb'(?m)^f\s+\d', data[:1 << 20] + b'\n' + data[-(1 << 20):]):
         return 'obj'
-    raise ReferenceError('This file type is not supported. Upload a PNG, JPEG, WebP, TIFF or BMP picture, '
+    raise ReferenceError('This file type is not supported. Upload a PNG, JPEG, WebP or BMP picture, '
                          'a PDF or DXF drawing, or a STEP, IGES, STL, OBJ or 3MF model.')
 
 

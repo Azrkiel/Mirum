@@ -61,6 +61,7 @@ from generation_provider import ChatGPTGenerationError, ChatGPTSelection, Genera
 from reference_inputs.context import (
     MAX_REFERENCES, RECREATE_PROMPT, ReferenceContext, ReferenceUse, build_context, compare_result,
 )
+from reference_inputs.dimension_text import new_numbers
 from reference_inputs.formats import ReferenceError
 from postprocessing import parameterize_script, has_tolerance_callouts, extract_pmi_from_prompt, attach_pmi_to_step  # T3-08
 
@@ -173,8 +174,10 @@ def _verification_warning(cert: dict | None) -> str:
 
 @asynccontextmanager
 async def _lifespan(application: FastAPI):
-    from startup_checks import enforce
+    from startup_checks import enforce, hide_environment
     enforce()
+    if os.environ.get("MIRUM_DEPLOYMENT") == "release":
+        hide_environment()
     from process_runner import ProcessRunner
     from engineering.api_v1 import create_runtime
     # Registry generators share the old endpoints' runners (and their single slot). The getter is
@@ -741,6 +744,8 @@ async def _apply_diff_and_export(
     requirements=None,
     *,
     selection: GenerationSelection | None = None,
+    references: ReferenceContext | None = None,
+    reusable: bool = True,
 ):
     """Apply a ManifestDiff: rebuild changed/added parts, re-export reused STEPs.
 
@@ -749,7 +754,8 @@ async def _apply_diff_and_export(
     (updated_manifest, new_scripts, step_files, parts_to_regenerate,
     parts_to_skip). When ``cert_sink`` is given, each rebuilt part's
     geometry certificate is recorded in it. Raises on diff-application or rebuild failure — callers
-    choose the error policy (/refine returns the detail to the client; the
+    choose the error policy; ``references`` and ``reusable`` go to
+    run_critic_loop as they are (/refine returns the detail to the client; the
     closure loop degrades to "no refinement").
     """
     import asyncio
@@ -769,6 +775,10 @@ async def _apply_diff_and_export(
     step_files: dict[str, str] = {}
     part_map = {p.part_id: p for p in updated_manifest.parts}
     selection_kwargs = {"selection": selection} if selection is not None else {}
+    if references is not None:
+        selection_kwargs["references"] = references
+    if not reusable:
+        selection_kwargs["reusable"] = False
 
     async def _rebuild(part_id: str):
         part = part_map[part_id]
@@ -1424,7 +1434,7 @@ async def _pipeline(
                 (new_manifest, new_scripts, new_steps,
                  _regen, _skip) = await _apply_diff_and_export(
                     diff, cur_manifest, cur_scripts, cur_steps,
-                    cert_sink=new_certs, requirements=requirements, **selection_kwargs)
+                    cert_sink=new_certs, requirements=requirements, **selection_kwargs, **reference_kwargs)
                 if not new_steps:
                     return None
                 report, _ = await _run_aero_stage(new_steps, requirements)
@@ -1740,6 +1750,9 @@ async def clarify_prompt(body: FreeformRequest, request: Request):
     # Questions the file itself raises come first; they need no model beyond the one that read the drawing.
     questions = references.report()["questions"][:4]
     asked = await run_clarifier(body.brief(), references=references, **_selection_kwargs(selection))
+    # The page sends each question back beside its answer, as the user's own words. A number that only the file
+    # holds must not come back that way and outrank what was measured.
+    asked = [q for q in asked if not new_numbers(q, body.prompt)]
     return {"ambiguities": list(dict.fromkeys(questions + asked))[:5]}
 
 
@@ -2074,6 +2087,10 @@ class RefineRequest(BaseModel):
         max_length=2000,
         description="What to change about the existing assembly.",
     )
+    from_files: bool = Field(
+        default=False,
+        description="True when the design came from uploaded files, so its parts are never kept as examples.",
+    )
     session_id: str = Field(
         default="",
         description="Optional session identifier for telemetry grouping.",
@@ -2162,7 +2179,8 @@ async def refine_assembly(body: RefineRequest, request: Request):
     try:
         (updated_manifest, new_scripts, step_files,
          parts_to_regenerate, parts_to_skip) = await _apply_diff_and_export(
-            diff, original_manifest, body.original_scripts)
+            diff, original_manifest, body.original_scripts,
+            **({"reusable": False} if body.from_files else {}))
     except Exception as e:
         logger.exception("ManifestDiff apply/rebuild failed")
         return {"status": "error", "detail": _safe_error(e)}
@@ -2208,6 +2226,7 @@ async def refine_assembly(body: RefineRequest, request: Request):
                     code=new_scripts[pid],
                     error=None,
                     success=True,
+                    reusable=not body.from_files,
                 )
     except Exception:
         pass

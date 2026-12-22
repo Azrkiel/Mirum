@@ -8,6 +8,8 @@ from urllib.parse import unquote
 from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 
+from client_key import client_key
+
 from .formats import ReferenceError, display_name
 from .store import MAX_UPLOAD_BYTES, ingest
 
@@ -30,6 +32,8 @@ async def bounded_body(request: Request, limit: int = MAX_UPLOAD_BYTES) -> bytes
 
 
 def attach_reference_routes(app, limiter) -> None:
+    uploading: set[str] = set()  # clients with an upload in progress; touched only on the event loop
+
     @app.exception_handler(ReferenceError)
     async def refused(_request: Request, exc: ReferenceError):
         return JSONResponse(status_code=exc.status, content={'detail': str(exc)}, headers=_NO_STORE)
@@ -43,9 +47,16 @@ def attach_reference_routes(app, limiter) -> None:
         only shown back to the user. The type is decided from the bytes.
         """
         name = display_name(unquote(request.headers.get('X-Mirum-Filename', ''))[:400])
+        client = client_key(request)
+        if client in uploading:  # so one visitor cannot hold every reading slot, or many buffered bodies
+            raise ReferenceError('Your last file is still being read. Try again in a few seconds.', status=503)
+        uploading.add(client)
         try:
-            data = await asyncio.wait_for(bounded_body(request), timeout=UPLOAD_TIMEOUT_S)
-        except asyncio.TimeoutError:
-            raise HTTPException(408, 'The upload took too long.', headers=_NO_STORE) from None
-        reference = await ingest(data, name, units)
+            try:
+                data = await asyncio.wait_for(bounded_body(request), timeout=UPLOAD_TIMEOUT_S)
+            except asyncio.TimeoutError:
+                raise HTTPException(408, 'The upload took too long.', headers=_NO_STORE) from None
+            reference = await ingest(data, name, units, client=client)
+        finally:
+            uploading.discard(client)
         return JSONResponse(reference.summary(), headers=_NO_STORE)
