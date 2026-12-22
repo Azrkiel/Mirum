@@ -263,7 +263,8 @@ def _apply_one(source: bytes, op: dict, i: int) -> bytes:
         raise PatchError('MEL-E003', f'no item named {old!r}', i)
     if to in src.named:
         raise PatchError('MEL-E003', f'{to!r} is already a name in this unit', i)
-    spans = [item.name_span] + [r.span for it in src.items for r in _refs(it, []) if r.parts[0] == old]
+    # references in the body and in a part's header (its exports and measured ensures name the part's own steps)
+    spans = [item.name_span] + [r.span for it in src.items + _header(src) for r in _refs(it, []) if r.parts[0] == old]
     out, last = [], 0
     for s in sorted(spans, key=lambda s: s.start.offset):
         a = s.start.offset
@@ -386,9 +387,17 @@ def reach(source: bytes, op: dict) -> dict:
     return {'op': kind, 'fields': sorted(_readers(src, name))}
 
 
+def _header(src: _Source) -> list:
+    """A part's header clauses (exports and measured ensures), which may refer to its steps."""
+    return list(getattr(src.tree, 'header', None) or ())
+
+
 def _readers(src: _Source, name: str) -> set[str]:
     from .syntax import LetDecl
     names, frontier, out = {name}, [name], set()
+    for k, h in enumerate(_header(src)):
+        if any(r.parts[0] == name for r in _refs(h, [])):
+            out.add(f'header.{getattr(h, "name", None) or getattr(h, "kind", None) or k}')
     while frontier:
         n = frontier.pop()
         for it in src.items:
