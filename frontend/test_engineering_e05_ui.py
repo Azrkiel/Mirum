@@ -291,7 +291,7 @@ def test_unavailable_ai_caption(monkeypatch):
     meta = _meta('co2_dragster', True)
     meta['ai_available'] = False
     app = _page(monkeypatch, Backend(meta), 'co2_dragster')
-    assert any('AI is unavailable. The typed form works without provider credentials.' in c.value for c in app.caption)
+    assert any('AI is unavailable. The typed form works without it.' in c.value for c in app.caption)
 
 
 def test_ai_503_unavailable_keeps_typed_form_and_adopts_nothing(monkeypatch):

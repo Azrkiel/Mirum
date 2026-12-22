@@ -78,9 +78,10 @@ class Reference:
                 from generation_provider import ChatGPTGenerationError
                 try:
                     self.readings[key] = await read_pages(self.pages, selection=selection)
-                except ChatGPTGenerationError:
-                    raise
                 except Exception as exc:  # an unread file must stop the request, never be ignored quietly
+                    # A sign-in or usage problem is the person's to fix, so its own message goes to them.
+                    if isinstance(exc, ChatGPTGenerationError) and exc.code != 'invalid_output':
+                        raise
                     # The type only: a validation error quotes the reply, and the reply quotes the user's file.
                     logger.error('reference reading failed: %s', type(exc).__name__)
                     raise ReferenceError(f'File {index} could not be read by the model. Try again.', status=502) from exc

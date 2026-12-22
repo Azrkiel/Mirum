@@ -18,8 +18,9 @@ from dragsters.styles import load_preset
 @pytest.fixture
 def client(monkeypatch):
     monkeypatch.setattr(main.limiter, 'enabled', False)
-    import generation_provider
-    monkeypatch.setattr(generation_provider, 'generation_model', lambda *a, **k: pytest.fail('unmocked model call'))
+    async def forbidden(*args, **kwargs):
+        pytest.fail('unmocked model call')
+    monkeypatch.setattr('generation_provider._ChatGPTModel.generate_content_async', forbidden)
     monkeypatch.setattr(main.config, 'ENGINEERING_AI_DRAFTS', True)
     with TestClient(main.app) as client:
         yield client
@@ -117,5 +118,5 @@ def test_the_interpreter_uses_the_account_and_model_of_the_request(client, monke
     assert response.status_code == 200 and response.json()['status'] == 'resolved', response.text
     assert seen == [SELECTION, ('CO2 wedge', True)]
     # The next request is someone else's: nothing of the first sign-in is left.
-    assert client.post('/dragsters/interpret', json={'prompt': 'CO2 wedge'}).status_code == 503
+    assert client.post('/dragsters/interpret', json={'prompt': 'CO2 wedge'}).status_code == 409
     assert len(seen) == 2

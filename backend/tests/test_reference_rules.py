@@ -338,3 +338,19 @@ def test_a_reading_is_kept_for_the_person_whose_plan_paid_for_it(monkeypatch):
     asyncio.run(read_all())
     assert asked == [first, second, other_model]
     assert not any(selection.session in repr(file.readings) for selection in asked)
+
+
+@pytest.mark.parametrize('code,kept', [('usage_limit', True), ('sign_in_required', True), ('invalid_output', False)])
+def test_a_reading_that_fails_says_whether_the_file_or_the_account_is_the_problem(monkeypatch, code, kept):
+    from generation_provider import ChatGPTGenerationError, ChatGPTSelection
+    from reference_inputs import store as store_module
+    from reference_inputs.formats import ReferenceError as FileError
+
+    async def read_pages(pages, *, selection):
+        raise ChatGPTGenerationError(code)
+
+    monkeypatch.setattr(store_module, 'read_pages', read_pages)
+    file = Reference(id='r', format='png', name='p.png', pages=[], page_count=1, units=None, chosen_units=None)
+    with pytest.raises(ChatGPTGenerationError if kept else FileError):
+        asyncio.run(file.reading(1, ChatGPTSelection(model='m', session='a' * 43)))
+    assert file.readings == {}
