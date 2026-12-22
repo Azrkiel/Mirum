@@ -494,7 +494,7 @@ class _ParserV3(_ParserV2):
 # ---------------------------------------------------------------- MEL 0.4 (LANGUAGE-0.4.md)
 
 from .lexer import tokenize_v0_4  # noqa: E402
-from .syntax import ComponentDecl, Param, UseDecl  # noqa: E402
+from .syntax import Clause, Compare, ComponentDecl, Measured, Param, Ref, UseDecl  # noqa: E402
 
 V0_4 = '0.4'
 CONSTRUCTION_VERSIONS = (V0_2, V0_3, V0_4)
@@ -550,15 +550,35 @@ class _ParserV4(_ParserV3):
                 pname = self._name()
                 self._punct(':', "':'")
                 ptype = self._name()
-                params.append(Param(pname.text, ptype.text, Span(pname.span.start, ptype.span.end), pname.span,
-                                    ptype.span))
+                where, end = (), ptype.span.end
+                if self.tok.kind == 'keyword' and self.tok.text == 'where':
+                    self._advance()
+                    where = self._compares()
+                    end = where[-1].span.end
+                params.append(Param(pname.text, ptype.text, Span(pname.span.start, end), pname.span,
+                                    ptype.span, where))
                 if self._is(','):
                     self._advance()
                     continue
                 break
-        self._punct(')', "')'")
+        close_paren = self._punct(')', "')'")
+        clauses = []
+        trailing = self._take_trailing(close_paren.span.end.line)
+        while True:
+            clead = self._leading()
+            if not (self.tok.kind == 'keyword' and self.tok.text in ('requires', 'ensures')):
+                break
+            clauses.append(self._clause(clead))
         brace = self._punct('{', "'{'")
-        notes = Notes(lead, self._take_trailing(brace.span.end.line))
+        if trailing is None:
+            trailing = self._take_trailing(brace.span.end.line)
+            after_brace = ()
+        else:  # a comment after the clauses' brace moves to its own line above the first item
+            extra = self._take_trailing(brace.span.end.line)
+            after_brace = (extra,) if extra is not None else ()
+        if clead or after_brace:
+            self.pending_lead = clead + after_brace
+        notes = Notes(lead, trailing)
         items = []
         while True:
             ilead = self._leading()
@@ -570,7 +590,59 @@ class _ParserV4(_ParserV3):
                 raise make('MEL-P011', self.tok.span, 'Unexpected end of input; expected } to close the component')
             items.append(self._item(ilead))
         return ComponentDecl(name.text, tuple(params), tuple(items), Span(tok.span.start, close.span.end),
-                             name.span, notes, close_notes)
+                             name.span, notes, close_notes, tuple(clauses))
+
+    # R3: contract clauses
+    COMPARISONS = ('<', '<=', '>', '>=', '==', '!=')
+
+    def _compares(self) -> tuple:
+        parts = [self._compare()]
+        while self.tok.kind == 'keyword' and self.tok.text == 'and':
+            self._advance()
+            parts.append(self._compare())
+        return tuple(parts)
+
+    def _compare(self) -> Compare:
+        left = self._value(1)
+        if not (self.tok.kind == 'punct' and self.tok.text in self.COMPARISONS):
+            raise self._unexpected('a comparison (< <= > >= == !=)')
+        op = self._advance()
+        right = self._value(1)
+        return Compare(op.text, left, right, Span(left.span.start, right.span.end), op.span)
+
+    def _clause(self, lead):
+        tok = self._advance()
+        if tok.text == 'requires':
+            parts = self._compares()
+            end = self._punct(';', "';'")
+            return Clause('requires', parts, Span(tok.span.start, end.span.end),
+                          Notes(lead, self._take_trailing(end.span.end.line)))
+        mode = self._name()
+        if mode.text == 'value':
+            parts = self._compares()
+            end = self._punct(';', "';'")
+            return Clause('ensures_value', parts, Span(tok.span.start, end.span.end),
+                          Notes(lead, self._take_trailing(end.span.end.line)))
+        if mode.text != 'measured':
+            raise make('MEL-P004', mode.span, f'Expected value or measured after ensures, found {_describe(mode)}')
+        measure = self._name()
+        self._punct('(', "'('")
+        subjects = []
+        while True:
+            subj = self._name()
+            subjects.append(Ref((subj.text,), subj.span))
+            if self._is(','):
+                self._advance()
+                continue
+            break
+        self._punct(')', "')'")
+        if not (self.tok.kind == 'punct' and self.tok.text in self.COMPARISONS):
+            raise self._unexpected('a comparison (< <= > >= == !=)')
+        op = self._advance()
+        limit = self._value(1)
+        end = self._punct(';', "';'")
+        return Measured(measure.text, tuple(subjects), op.text, limit, Span(tok.span.start, end.span.end),
+                        measure.span, op.span, Notes(lead, self._take_trailing(end.span.end.line)))
 
     def _item(self, lead: tuple[str, ...]):
         tok = self.tok

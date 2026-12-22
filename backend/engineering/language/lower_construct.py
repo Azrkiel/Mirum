@@ -114,6 +114,8 @@ class CompiledConstruction:
     operator_obligations: tuple = ()
     linear_obligations: tuple = ()  # MEL 0.3 (R2): one per solid, in source order
     expanded_items: tuple = ()  # MEL 0.4: steps and require in expansion order, as source-map items
+    contract_obligations: tuple = ()  # MEL 0.4 (R3): one per contract comparison, in expansion order
+    interfaces: tuple = ()  # MEL 0.4 (R3): (component, interface SHA-256) for every declared component
 
 
 # ---------------------------------------------------------------- helpers
@@ -227,6 +229,8 @@ class _Compiler:
         self.expanded: list[StepDecl] = []  # MEL 0.4: every step in expansion order
         self.expanded_items: list[dict] = []  # MEL 0.4: the same, with require, as source-map items
         self._scope = ''  # MEL 0.4: the expanded name of the instance being lowered ('' at the design)
+        self.contract_obligations: list[dict] = []  # MEL 0.4 (R3)
+        self.interfaces: dict[str, str] = {}  # MEL 0.4 (R3): component -> interface hash
         self._visible = 0  # MEL 0.4: components with an index below this may be used here
         self._depth = 0  # MEL 0.4: nesting of component calls
         self.op_obligations: dict[str, dict] = {}  # MEL 0.3: id -> discharged operator obligation
@@ -501,7 +505,9 @@ class _Compiler:
         if self.v3:
             extra = {'language_version': record['language_version'], 'compiler_version': record['compiler_version'],
                      'operator_obligations': tuple(sorted(self.op_obligations.values(), key=_op_order)),
-                     'linear_obligations': linear, 'expanded_items': tuple(self.expanded_items)}
+                     'linear_obligations': linear, 'expanded_items': tuple(self.expanded_items),
+                     'contract_obligations': tuple(self.contract_obligations),
+                     'interfaces': tuple(sorted(self.interfaces.items()))}
         return CompiledConstruction(ir=ir, ir_bytes=data, ir_sha256=hashlib.sha256(data).hexdigest(),
                                     source_sha256=record['provenance']['source_sha256'],
                                     fixed_requirements_sha256=fixed, work_units=self.work, **extra)
@@ -592,6 +598,7 @@ class _Compiler:
                                'requirements belong to the design')
                 if not isinstance(it, RequireDecl):
                     self._plain_name(it.name, it.name_span)
+            self._check_contract(comp)
             self.components[comp.name] = (idx, comp)
         for it in self.program.items:
             if isinstance(it, (LetDecl, NameDecl, StepDecl, UseDecl)):
@@ -654,6 +661,15 @@ class _Compiler:
         env: dict[str, str] = {}
         for prm in comp.params:
             env[prm.name] = self._bind(prm, args[prm.name], f'{inst}__{prm.name}')
+            if prm.where:  # R3: a refinement is decided at the call, before the body expands
+                self._decide(comp, inst, prm.where, env, f'where.{prm.name}', _span(args[prm.name].value),
+                             f'{prm.name} where {_where_text(prm)}')
+        n = 0
+        for clause in comp.clauses:
+            if clause.kind == 'requires':
+                n += 1
+                self._decide(comp, inst, clause.parts, env, f'requires.{n}', item.name_span,
+                             _clause_text(clause)[:-1])
         saved = (self._scope, self._visible, self._depth)
         self._scope, self._visible, self._depth = inst, idx, self._depth + 1
         try:
@@ -669,6 +685,129 @@ class _Compiler:
                     env[it.name] = f'{inst}__{it.name}'
         finally:
             self._scope, self._visible, self._depth = saved
+        self._ensures(comp, inst, env)
+
+    # ------------------------------------------------------------ MEL 0.4 (R3): contracts
+    def _check_contract(self, comp) -> None:
+        """Static rules of one component's contract, and its interface hash: who each clause may read, the
+        registered measures, and the comparisons a measured clause may use."""
+        values = [p.name for p in comp.params if p.type != 'solid']
+        for i, prm in enumerate(comp.params):
+            if prm.where:
+                if prm.type == 'solid':
+                    raise _err('MEL-C027', prm.where[0].span, f'{prm.name} is a solid: a where clause refines a '
+                               'value parameter')
+                allowed = {p.name for p in comp.params[:i + 1] if p.type != 'solid'}
+                for c in prm.where:
+                    _clause_reads(c.left, allowed)
+                    _clause_reads(c.right, allowed)
+        lets = {it.name for it in comp.items if isinstance(it, LetDecl)}
+        solids = {it.name for it in comp.items if isinstance(it, (StepDecl, NameDecl))}
+        for clause in comp.clauses:
+            if clause.kind == 'ensures_measured':
+                spec = MEASURES.get(clause.measure)
+                if spec is None:
+                    raise _err('MEL-C027', clause.measure_span, f'unknown measure {snippet(clause.measure)!r}; use '
+                               + ', '.join(MEASURES))
+                arity, ops = spec[0], spec[1]
+                if len(clause.subjects) != arity:
+                    raise _err('MEL-C027', clause.measure_span, f'{clause.measure} measures {arity} step'
+                               + ('s' if arity > 1 else ''))
+                if clause.op not in ops:
+                    raise _err('MEL-C027', clause.op_span, f'ensures measured {clause.measure} takes '
+                               + ' or '.join(ops))
+                for r in clause.subjects:
+                    if r.parts[0] not in solids:
+                        raise _err('MEL-C006', r.span, f'{snippet(r.text)!r} is not a step of {comp.name!r}')
+                _clause_reads(clause.limit, set(values))
+            else:
+                allowed = set(values) | (lets if clause.kind == 'ensures_value' else set())
+                for c in clause.parts:
+                    _clause_reads(c.left, allowed)
+                    _clause_reads(c.right, allowed)
+        self.interfaces[comp.name] = interface_sha256(comp)
+
+    def _decide(self, comp, inst: str, parts, env: dict, label: str, at: Span, text: str) -> None:
+        """Decide each comparison exactly (the sign of right - left); a false one is MEL-C025 at ``at``."""
+        from .expressions import _add, _neg, _sign, dims_text
+        saved = self._scope
+        self._scope = inst
+        try:
+            for k, c in enumerate(parts, 1):
+                self._cost(1, c.span)
+                left = self._evaluate(_map_refs(c.left, _env_ref(env), rebuild=True))
+                right = self._evaluate(_map_refs(c.right, _env_ref(env), rebuild=True))
+                if tuple(left.dims) != tuple(right.dims):
+                    raise _err('MEL-C010', c.span, f'{c.op} compares {dims_text(left.dims)} with '
+                               f'{dims_text(right.dims)}')
+                sign = _sign(_add(right.exact, _neg(left.exact)))
+                if sign is None:
+                    raise _err('MEL-C026', c.span, f'cannot decide {text}')
+                if sign not in CMP_HOLDS[c.op]:
+                    raise _err('MEL-C025', at, f'{comp.name} {inst}: {text} fails with '
+                               + self._evaluated_args(comp, env, parts))
+                self.contract_obligations.append({'id': f'contract.{inst}.{label}.{k}', 'span': c.span,
+                                                  'value': sign, 'unit': dims_text(left.dims),
+                                                  'rule': f'cmp:{c.op}'})
+        finally:
+            self._scope = saved
+
+    def _evaluated_args(self, comp, env: dict, parts) -> str:
+        """``r = 30 mm, h = 4 mm``: every parameter and let the clause reads, as evaluated for this call."""
+        from .expressions import expression_text, fold
+        read: list[str] = []
+        for c in parts:
+            for node in (c.left, c.right):
+                _clause_reads(node, None, read)
+        out = []
+        for name in dict.fromkeys(read):
+            sym = self.symbols.get(env.get(name, ''))
+            if sym is not None and isinstance(sym.value, _LetVal):
+                out.append(f'{name} = {expression_text(fold(sym.value.val, sym.value.span))}')
+            elif sym is not None and isinstance(sym.value, Quantity):
+                out.append(f'{name} = {expression_text(sym.value)}')
+        return ', '.join(out)
+
+    def _ensures(self, comp, inst: str, env: dict) -> None:
+        n = m = 0
+        for clause in comp.clauses:
+            if clause.kind == 'ensures_value':
+                n += 1
+                self._decide(comp, inst, clause.parts, env, f'ensures.{n}', clause.span, _clause_text(clause)[:-1])
+            elif clause.kind == 'ensures_measured':
+                m += 1
+                self._measured(comp, inst, clause, env, m)
+
+    def _measured(self, comp, inst: str, clause, env: dict, n: int) -> None:
+        """A measured ensures: a CheckPlan predicate on the instance's own steps, measured like a require."""
+        from .expressions import dims_text
+        subjects = []
+        for r in clause.subjects:
+            step, selector, span = self._resolve_target(Ref((env[r.parts[0]],), r.span))
+            if selector is not None or self.symbols[step].produces != 'solid':
+                raise _err('MEL-C007', r.span, f'{snippet(r.text)!r} must be a whole solid of {comp.name!r}')
+            subjects.append(step)
+        saved = self._scope
+        self._scope = inst
+        try:
+            self._cost(1, clause.span)
+            val = self._evaluate(_map_refs(clause.limit, _env_ref(env), rebuild=True))
+        finally:
+            self._scope = saved
+        dimension = 'volume' if clause.measure == 'volume' else 'length'
+        want = (3, 0, 0, 0, 0) if dimension == 'volume' else (1, 0, 0, 0, 0)
+        if tuple(val.dims) != want:
+            raise _err('MEL-C010', _span(clause.limit), f'{clause.measure} is compared with a '
+                       f'{"volume" if dimension == "volume" else "length"}, not {dims_text(val.dims)}')
+        f = 0.0 if val.f == 0 else val.f
+        comparison = 'le' if clause.op == '<=' else 'ge'
+        kind = {'volume': f'volume_{comparison}', 'distance': 'clearance_ge'}.get(clause.measure,
+                                                                                    f'{clause.measure}_le')
+        self.predicates.append({'id': f'ensures.{inst}.{n}', 'reads': [], 'span': self._span_dict(clause.span),
+                                'kind': kind, 'subjects': subjects,
+                                'limit': {'kind': 'quantity', 'dimension': dimension, 'value': f,
+                                          'unit': 'mm3' if dimension == 'volume' else 'mm'},
+                                'comparison': comparison, 'evaluation': 'measured'})
 
     def _bind(self, prm, arg: Field, name: str) -> str:
         """Bind one argument (in the caller's scope) to its parameter; returns the name the body reads."""
@@ -1458,6 +1597,62 @@ def _map_refs(v, fn, rebuild: bool):
     if isinstance(v, Paren):
         return Paren(_map_refs(v.inner, fn, rebuild), v.span)
     return v
+
+
+# MEL 0.4 (R3): registered measures for ensures measured: (subjects, comparisons allowed)
+MEASURES = {'volume': (1, ('<=', '>=')), 'extent_x': (1, ('<=',)), 'extent_y': (1, ('<=',)),
+            'extent_z': (1, ('<=',)), 'distance': (2, ('>=',))}
+CMP_HOLDS = {'<': (1,), '<=': (0, 1), '>': (-1,), '>=': (-1, 0), '==': (0,), '!=': (-1, 1)}
+
+
+def _clause_text(clause) -> str:
+    from .formatter import clause_text
+    return clause_text(clause)
+
+
+def _where_text(prm) -> str:
+    from .formatter import where_text
+    return where_text(prm)
+
+
+def interface_sha256(comp) -> str:
+    """SHA-256 of a component's interface: its name, its parameters (name, type, refinement) and its clauses in
+    order, each as the formatter writes it. A body edit never changes it."""
+    import json
+    payload = {'component': comp.name,
+               'params': [{'name': p.name, 'type': p.type, 'where': _where_text(p) if p.where else None}
+                          for p in comp.params],
+               'clauses': [_clause_text(c) for c in comp.clauses]}
+    data = json.dumps(payload, sort_keys=True, separators=(',', ':'), ensure_ascii=True).encode('ascii')
+    return hashlib.sha256(data).hexdigest()
+
+
+def _clause_reads(node, allowed, found: list | None = None) -> None:
+    """Every name a clause expression reads must be in ``allowed`` (MEL-C006); with ``found``, collect them."""
+    from .syntax import BinOp, Neg, Paren, Sqrt
+    if isinstance(node, Ref):
+        if found is not None:
+            found.append(node.parts[0])
+            return
+        if len(node.parts) != 1 or node.parts[0] not in allowed:
+            raise _err('MEL-C006', node.span, f'a contract clause cannot read {snippet(node.text)!r} here')
+    elif isinstance(node, BinOp):
+        _clause_reads(node.left, allowed, found)
+        _clause_reads(node.right, allowed, found)
+    elif isinstance(node, Neg):
+        _clause_reads(node.operand, allowed, found)
+    elif isinstance(node, Sqrt):
+        _clause_reads(node.arg, allowed, found)
+    elif isinstance(node, Paren):
+        _clause_reads(node.inner, allowed, found)
+    elif not isinstance(node, Quantity) and found is None:
+        raise _err('MEL-C009', _span(node), 'a contract clause compares quantities only')
+
+
+def _env_ref(env: dict):
+    def ref(r: Ref) -> Ref:
+        return Ref((env.get(r.parts[0], '?' + r.parts[0]),) + tuple(r.parts[1:]), r.span)
+    return ref
 
 
 def _op_order(ob: dict):
