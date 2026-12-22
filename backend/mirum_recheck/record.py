@@ -12,7 +12,10 @@ import math
 RULE_TEXT = {'gt0': '> 0', 'in(0,360]': 'in (0, 360]', 'int[2,256]': 'a whole number from 2 to 256',
              'range': '0 <= low < high',
              'nonzero': 'not zero', 'nonnegative': 'not negative', 'finite': 'finite in binary64',  # MEL 0.3
-             'linear': 'moved exactly once or the output'}
+             'linear': 'moved exactly once or the output',
+             # MEL 0.4 (R3): a contract comparison, decided exactly; the value is the sign of right - left
+             'cmp:<': 'right - left > 0', 'cmp:<=': 'right - left >= 0', 'cmp:>': 'right - left < 0',
+             'cmp:>=': 'right - left <= 0', 'cmp:==': 'right - left = 0', 'cmp:!=': 'right - left != 0'}
 
 
 def _plain(v):
@@ -38,7 +41,8 @@ def sha256(data: bytes) -> str:
 
 def requirements_hash(predicates: list[dict], reads: list[dict]) -> str:
     payload = {'schema': 'mirum_check_plan_v0_2',
-               'predicates': [{k: v for k, v in p.items() if k != 'span'} for p in predicates], 'reads': reads}
+               'predicates': [{k: v for k, v in p.items() if k != 'span'} for p in predicates
+                              if p['id'].startswith('require.')], 'reads': reads}  # R3: ensures are not requirements
     return sha256(canonical(payload))
 
 
@@ -120,12 +124,13 @@ def verdicts(predicates: list[dict], measurement: dict | None) -> list[dict]:
             ext = [b[3] - b[0], b[4] - b[1], b[5] - b[2]]
             lim = [q['value'] for q in p['limit']['items']]
             row.update(value=ext, state='passed' if all(e <= q for e, q in zip(ext, lim)) else 'failed')
-        else:  # clearance_ge: the distance is a measurement (trusted measure worker)
+        else:  # clearance_ge, and R3's volume and extent kinds: a measurement (trusted measure worker)
             d = worker.get(p['id'], {}).get('value')
             if not isinstance(d, (int, float)):
                 row['state'] = 'not_evaluated'
             else:
-                row.update(value=d, state='passed' if d >= p['limit']['value'] else 'failed')
+                ok = d <= p['limit']['value'] if p['comparison'] == 'le' else d >= p['limit']['value']
+                row.update(value=d, state='passed' if ok else 'failed')
         out.append(row)
     return out
 

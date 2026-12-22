@@ -425,6 +425,7 @@ def tokenize_v0_3(source: bytes | str) -> tuple[list[Token], list[Comment]]:
 class _ScannerV0_3(_ScannerV0_2):
     PUNCT = PUNCTUATION_V0_3
     WORDS = KEYWORDS_V0_3
+    PAIRS: frozenset = frozenset()  # two-character punctuation (MEL 0.4 comparisons); none in 0.3
 
     def run(self) -> list[Token]:
         text, n, i = self.text, self.n, 0
@@ -443,6 +444,9 @@ class _ScannerV0_3(_ScannerV0_2):
                 i = end
             elif ch == '.' and i + 1 < n and text[i + 1] in _DIGITS:
                 raise _ScanError('MEL-L009', i, i + 1, 'Malformed number: no bare decimal point')
+            elif text[i:i + 2] in self.PAIRS:
+                self._add('punct', text[i:i + 2], i, i + 1)
+                i += 2
             elif ch in self.PUNCT:
                 self._add('punct', ch, i, i)
                 i += 1
@@ -473,12 +477,14 @@ class _ScannerV0_3(_ScannerV0_2):
 
 # ---------------------------------------------------------------- MEL 0.4 (LANGUAGE-0.4.md)
 
-KEYWORDS_V0_4 = KEYWORDS_V0_3 | {'component', 'use'}
-PUNCTUATION_V0_4 = PUNCTUATION_V0_3 | frozenset(':')
+KEYWORDS_V0_4 = KEYWORDS_V0_3 | {'component', 'use', 'where', 'requires', 'ensures', 'and'}  # R3: contracts
+PUNCTUATION_V0_4 = PUNCTUATION_V0_3 | frozenset(':<>')
+PAIRS_V0_4 = frozenset({'<=', '>=', '==', '!='})  # R3: comparisons in contract clauses
 
 
 def tokenize_v0_4(source: bytes | str) -> tuple[list[Token], list[Comment]]:
-    """MEL 0.4 tokens plus comment trivia: 0.3 plus the keywords component and use and the punctuation ':'."""
+    """MEL 0.4 tokens plus comment trivia: 0.3 plus the keywords component, use, where, requires, ensures and and,
+    and the punctuation : < > <= >= == !=."""
     holder: list = []
 
     def factory(src):
@@ -492,3 +498,4 @@ def tokenize_v0_4(source: bytes | str) -> tuple[list[Token], list[Comment]]:
 class _ScannerV0_4(_ScannerV0_3):
     PUNCT = PUNCTUATION_V0_4
     WORDS = KEYWORDS_V0_4
+    PAIRS = PAIRS_V0_4

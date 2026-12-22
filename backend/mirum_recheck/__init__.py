@@ -24,14 +24,14 @@ def derive_program(source_map: dict) -> dict:
     """The rechecker's own IR record (with its fixed-requirements hash), obligations and work units, or a refusal
     ``{'refused': {...}}``."""
     try:
-        ir, obligations, work = derive(source_map)
+        ir, obligations, work, interfaces = derive(source_map)
     except Refusal as r:
         return {'refused': {'code': r.code, 'span': r.span, 'message': r.message}}
     plan = ir['check_plan']
     plan['fixed_requirements_sha256'] = requirements_hash(plan['predicates'], plan['reads'])
     for ob in obligations:
         ob['expression'] = expression(ob)
-    return {'ir': ir, 'obligations': obligations, 'work_units': work}
+    return {'ir': ir, 'obligations': obligations, 'work_units': work, 'interfaces': interfaces}
 
 
 OBLIGATION_FIELDS = ('id', 'span', 'value', 'unit', 'rule', 'holds', 'discharged', 'expression', 'key')
@@ -129,6 +129,9 @@ def recheck(source_map: dict, *, ir_bytes: bytes | None = None, compiler_code: s
         cert_states = [{k: p.get(k) for k in fields} for p in certificate.get('predicates', [])]
         problems += differences([{k: s.get(k) for k in fields} for s in states], cert_states,
                                 'certificate.predicates')
+        if prog.get('interfaces', {}) != mine['interfaces']:  # MEL 0.4 (R3)
+            problems.append({'path': 'certificate.program.interfaces', 'rechecker': mine['interfaces'],
+                             'compiler': prog.get('interfaces')})
         if prog.get('steps') != hashes:
             problems.append({'path': 'certificate.program.steps', 'rechecker': hashes, 'compiler': prog.get('steps')})
         not_evaluated = sorted(s['id'] for s in states if s['state'] == 'not_evaluated')

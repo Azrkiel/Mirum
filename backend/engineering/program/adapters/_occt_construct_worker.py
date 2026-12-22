@@ -665,6 +665,9 @@ def reread(path: Path) -> dict:
     return out
 
 
+SUBJECT_MEASURES = ('volume_le', 'volume_ge', 'extent_x_le', 'extent_y_le', 'extent_z_le')
+
+
 def predicates(ir: dict, shapes: dict, measured: dict, verdicts: 'VerdictCache | None' = None,
                geometry: dict | None = None) -> list[dict]:
     out = []
@@ -701,6 +704,16 @@ def predicates(ir: dict, shapes: dict, measured: dict, verdicts: 'VerdictCache |
             limits = [q['value'] for q in p['limit']['items']]
             result.update(value=extents, limit=limits,
                           state='passed' if all(e <= l for e, l in zip(extents, limits)) else 'failed')
+        elif p['kind'] in SUBJECT_MEASURES:  # MEL 0.4 (R3): a component's measured ensures, on its own step
+            m = measure(shapes[p['subjects'][0]])
+            if p['kind'].startswith('volume'):
+                v = m['volume']
+            else:
+                axis = 'xyz'.index(p['kind'][7])
+                v = m['bbox'][axis + 3] - m['bbox'][axis]
+            limit = p['limit']['value']
+            ok = v <= limit if p['comparison'] == 'le' else v >= limit
+            result.update(value=v, limit=limit, state='passed' if ok else 'failed')
         else:  # clearance_ge
             a, b = (shapes[s] for s in p['subjects'])
             d = _dist(a, b)
