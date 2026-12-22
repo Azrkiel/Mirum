@@ -25,4 +25,7 @@ repair needs a person.
 
 ## CI
 
-Recorded after the run.
+Merged as PR #229 (`b1cc8a7`, head `60cfb62`) with every CI job green. Job `mel-j3r` (run 51189397171, Python 3.11)
+passes all items with the same counts as locally ([J3R-gate-ci.json](J3R-gate-ci.json)): the pinned slice, the
+suggested-fix rehearsal at 6 applied and 4 compiling of 90, the recorded verdicts, 11 of 11 harness tests, 617 of
+617 frozen files.
