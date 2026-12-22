@@ -198,6 +198,8 @@ def test_a_planted_link_is_replaced_not_followed(tmp_path):
 
 def test_the_worker_stops_when_its_parent_is_gone(tmp_path):
     """The parent is killed without a chance to clean up, as a closed terminal window does."""
+    import os
+    import signal
     import subprocess
     import sys
     from pathlib import Path
@@ -214,8 +216,10 @@ for n in range(600):
     open({str(alive)!r}, "w").write(str(n))
     time.sleep(0.05)
 ''')
+    pid = tmp_path / 'pid.txt'
     parent = subprocess.Popen([sys.executable, '-c', f'''
-import sys
+import os, sys
+open({str(pid)!r}, "w").write(str(os.getpid()))
 sys.path.insert(0, {str(root)!r})
 from pathlib import Path
 from mirum_terminal import build
@@ -226,11 +230,10 @@ build.run({{}}, name="x", timeout_s=60, root=Path({str(tmp_path / "out")!r}))
     while not alive.exists() and time.monotonic() < deadline:
         time.sleep(0.05)
     assert alive.exists()
-    build._kill(parent) if parent.poll() is None and sys.platform != 'win32' else parent.kill()
+    # Not parent.pid: a Windows virtual environment starts Python through a launcher.
+    os.kill(int(pid.read_text()), signal.SIGTERM if os.name == 'nt' else signal.SIGKILL)
     parent.wait()
-    if sys.platform == 'win32':  # there the kill above ends only the launcher; its child is the parent under test
-        return
-    time.sleep(1)
+    time.sleep(2)
     before = alive.read_text()
     time.sleep(0.5)
     assert alive.read_text() == before
