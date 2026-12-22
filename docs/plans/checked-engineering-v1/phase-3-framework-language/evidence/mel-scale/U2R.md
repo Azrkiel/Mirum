@@ -48,3 +48,12 @@ GitHub Actions run 50963133947 on the PR's merge commit `5f97ad2` (head `4449e13
   41 negatives at the compiler's code plus 6 parser refusals, 10,001/10,001 tree units, 72/72 tampers caught.
 - `mel-u2-measured` (gate image `sha256:d5370469015d3175daec427e31a978ee50f6b5e0d525ab17de84bd744cfe4986`, Python
   3.10.22, 4 CPUs, no network): item 5, 30/30 fixtures, 44/44 units agree, 15/15 imports verified.
+
+### CI on this record's own PR (#218)
+
+The first run of "MEL U2 part imports (Linux)" on PR #218 (run 50968134186) reported an M3 verdict digest of
+`84565417…` in its unchanged() check, against `522aaad3…` everywhere else (main's own run, PR #217, local). The
+change in that PR was docs only. The M3 corpus holds rows whose verdict is the 2 s compile deadline, and unchanged()
+ran last, in the same process as the tree gate's frozen million-object model, on a slower runner. Call: the
+harness now computes the 0.1 to 0.3 digests first, before the tree gate is built; nothing scored changed, and
+the expected digests are unchanged.
