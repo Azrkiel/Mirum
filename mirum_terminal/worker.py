@@ -24,7 +24,8 @@ VIEW_TRIANGLES = 450_000
 MOST_TRIANGLES = 3_000_000  # past this a browser struggles, so the part comes without a 3D view
 MEMORY_LIMIT = 6 * 1024**3  # the chamber peaks near 2 GB; a runaway design stops here, not the computer
 FILE_LIMIT = 2 * 1024**3
-CUT = {'rocket-chamber': 1, 'motor-housing': 1, 'valve-manifold': 1}  # shapes whose inside is the point: open cut
+# Shapes whose inside is the point open cut across Y, this far along: the manifold through its pressure gallery.
+CUT = {'rocket-chamber': (1, .5), 'motor-housing': (1, .5), 'valve-manifold': (1, .275)}
 
 
 class BuildFailed(Exception):

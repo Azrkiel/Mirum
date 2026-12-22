@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <title>Mirum</title>
 <style>
-:root { --bg: #0b0f14; --panel: #111820; --line: #243040; --text: #dbe5ee; --dim: #8b9bab; --ok: #7ddc9a; --bad: #ff8a7a; --accent: #f2b56b; }
+:root { color-scheme: dark; --bg: #0b0f14; --panel: #111820; --line: #243040; --text: #dbe5ee; --dim: #8b9bab; --ok: #7ddc9a; --bad: #ff8a7a; --accent: #f2b56b; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 body { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; background: var(--bg); color: var(--text); font: 14px/1.5 ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace; }
@@ -228,7 +228,8 @@ async function start() {
   $("axis").addEventListener("input", () => { $("depth").disabled = $("axis").value === ""; draw(); });
   $("depth").addEventListener("input", draw);
   $("reset").addEventListener("click", () => { eye = { ...home }; draw(); });
-  $("axis").value = data.cut === null ? "" : String(data.cut);
+  $("axis").value = data.cut === null ? "" : String(data.cut[0]);
+  if (data.cut !== null) $("depth").value = data.cut[1] * 1000;
   $("depth").disabled = data.cut === null;
   new ResizeObserver(draw).observe(canvas);
   draw();
