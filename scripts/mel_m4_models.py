@@ -414,6 +414,38 @@ def build_protected(rng):
     return rows
 
 
+def build_protected_supplement(rng):
+    """Added after the first scored run, frozen before its own: requirement-read lets done right. The first
+    lifting in build_protected replaced the density text in the new let's own line for every other program, so
+    those heads' requirements read no let (gate exclusions record them). Here the require block alone is edited."""
+    rows = []
+    for pid, head in programs():
+        m = re.search(rb'\n(\s*)require \{', head)
+        if not m:
+            continue
+        close = head.index(b'}', m.end())
+        block = head[m.end():close]
+        d = re.search(rb'density = ([^;]+);', block)
+        if not d:
+            continue
+        value = d.group(1).decode()
+        two = len(rows) % 2 == 1
+        lets = (f'let m4_base = {value};\nlet m4_density = m4_base;\n' if two
+                else f'let m4_density = {value};\n')
+        new_block = block[:d.start()] + b'density = m4_density;' + block[d.end():]
+        new = head[:m.start() + 1] + lets.encode() + head[m.start() + 1:m.end()] + new_block + head[close:]
+        try:
+            new = format_source(new).encode('utf-8')
+        except Exception:  # noqa: BLE001
+            continue
+        name = 'm4_base' if two else 'm4_density'
+        ops = [[{'op': 'set', 'path': name, 'value': '1 mm'}, {'op': 'remove', 'name': name},
+                {'op': 'rename', 'from': name, 'to': name + '_m4'}][len(rows) % 3]]
+        rows.append({'id': f'requirement_read2-{len(rows):03d}', 'class': 'requirement_read', 'program': pid + '+lifted',
+                     'head': new.decode(), 'patch': P(new, ops), 'expect': {'code': 'MEL-E004'}})
+    return sorted(rng.sample(rows, min(20, len(rows))), key=lambda r: r['id'])
+
+
 def build_proposals(rng, corpus):
     """At least 50 whole-file proposals and 50 patches, recorded as (head, request, response)."""
     sys.path[:0] = [str(ROOT / 'backend')]
@@ -455,7 +487,18 @@ def write() -> None:
         print(name, len(rows), sha(path.read_bytes()))
 
 
+def write_supplement() -> None:
+    rows = build_protected_supplement(random.Random(SEED + 1))
+    path = OUT / 'protected-supplement.json'
+    path.write_text(json.dumps({'seed': SEED + 1, 'count': len(rows), 'rows': rows}, indent=1, sort_keys=True) + '\n',
+                    encoding='utf-8')
+    print('protected-supplement', len(rows), sha(path.read_bytes()))
+
+
 if __name__ == '__main__':
-    if sys.argv[1:] != ['write']:
-        sys.exit('usage: mel_m4_models.py write')
-    write()
+    if sys.argv[1:] == ['write']:
+        write()
+    elif sys.argv[1:] == ['write-supplement']:
+        write_supplement()
+    else:
+        sys.exit('usage: mel_m4_models.py write | write-supplement')

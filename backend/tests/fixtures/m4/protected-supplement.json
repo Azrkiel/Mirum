@@ -1,0 +1,400 @@
+{
+ "count": 20,
+ "rows": [
+  {
+   "class": "requirement_read",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_41 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  let m4_base = 2700 kg_per_m3;\n  let m4_density = m4_base;\n  require {\n    mass_max = (5.859 in * 2 kg) / 1 mm;\n    density = m4_density;\n  }\n}\n",
+   "id": "requirement_read2-001",
+   "patch": {
+    "base_source_sha256": "6fd4ff4005fd0f32fa1b437a8fec026d4095e3ec1d7fdb2ad8e7e2fbb3a92c90",
+    "ops": [
+     {
+      "name": "m4_base",
+      "op": "remove"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-041+lifted"
+  },
+  {
+   "class": "requirement_read",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_43 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  let m4_density = 2700 kg_per_m3;\n  require {\n    mass_max = (((104.91 mm - 18.601 mm) - 10.206 mm) * 2 kg) / 1 mm;\n    density = m4_density;\n  }\n}\n",
+   "id": "requirement_read2-002",
+   "patch": {
+    "base_source_sha256": "840364811398223d3887a6e926d6c55373375015787cd8fe4d3a75126cc8be6a",
+    "ops": [
+     {
+      "from": "m4_density",
+      "op": "rename",
+      "to": "m4_density_m4"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-043+lifted"
+  },
+  {
+   "class": "requirement_read",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_48 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  let m4_density = 2700 kg_per_m3;\n  require {\n    mass_max = ((((35.1 mm * (3 / 2.25)) * (163 mm * 0.75)) / ((5 in * 1.930 in) / 0.138 m)) * 2 kg) / 1 mm;\n    density = m4_density;\n  }\n}\n",
+   "id": "requirement_read2-004",
+   "patch": {
+    "base_source_sha256": "5369eac232a947d47498838cd0465596d9bccfc23ab47eb117ba732d432ad5d8",
+    "ops": [
+     {
+      "name": "m4_density",
+      "op": "remove"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-048+lifted"
+  },
+  {
+   "class": "requirement_read",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_54 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  let m4_density = 2700 kg_per_m3;\n  require {\n    mass_max = (21.50 mm * 2 kg) / 1 mm;\n    density = m4_density;\n  }\n}\n",
+   "id": "requirement_read2-006",
+   "patch": {
+    "base_source_sha256": "8e57f7ff7a5ca21db39b023ee27ca5e734292d2ccaeaa05b93d503d4042d1a74",
+    "ops": [
+     {
+      "op": "set",
+      "path": "m4_density",
+      "value": "1 mm"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-054+lifted"
+  },
+  {
+   "class": "requirement_read",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_62 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  let m4_base = 2700 kg_per_m3;\n  let m4_density = m4_base;\n  require {\n    mass_max = (((6.24 cm * 7) * 2) * 2 kg) / 1 mm;\n    density = m4_density;\n  }\n}\n",
+   "id": "requirement_read2-007",
+   "patch": {
+    "base_source_sha256": "22d30baf81dc75d650285d5d001d32fcc0b9d951335364833c5b830f675df3f5",
+    "ops": [
+     {
+      "name": "m4_base",
+      "op": "remove"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-062+lifted"
+  },
+  {
+   "class": "requirement_read",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_72 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  let m4_base = 2700 kg_per_m3;\n  let m4_density = m4_base;\n  require {\n    mass_max = ((((1 m * 43.765 mm) / 104.1 mm) / 2) * 2 kg) / 1 mm;\n    density = m4_density;\n  }\n}\n",
+   "id": "requirement_read2-009",
+   "patch": {
+    "base_source_sha256": "837ab3ef9a1bffcdef0a3c4267d1ab9a4d292713cbfba33363904689b1af1ded",
+    "ops": [
+     {
+      "op": "set",
+      "path": "m4_base",
+      "value": "1 mm"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-072+lifted"
+  },
+  {
+   "class": "requirement_read",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_74 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  let m4_density = 2700 kg_per_m3;\n  require {\n    mass_max = ((24.9 mm * (0.75 / 2)) * 2 kg) / 1 mm;\n    density = m4_density;\n  }\n}\n",
+   "id": "requirement_read2-010",
+   "patch": {
+    "base_source_sha256": "4d5ca4325a2b6f3bfe267db0f85b0fad7457458ec9a33d0fe7888b6ff5b03f61",
+    "ops": [
+     {
+      "name": "m4_density",
+      "op": "remove"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-074+lifted"
+  },
+  {
+   "class": "requirement_read",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_86 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  let m4_base = 2700 kg_per_m3;\n  let m4_density = m4_base;\n  require {\n    mass_max = ((15 cm * 1.5) * 2 kg) / 1 mm;\n    density = m4_density;\n  }\n}\n",
+   "id": "requirement_read2-015",
+   "patch": {
+    "base_source_sha256": "5b95f334868e19f347e698da85a247c7cfea64050edd6cc811dface9fde1a255",
+    "ops": [
+     {
+      "op": "set",
+      "path": "m4_base",
+      "value": "1 mm"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-086+lifted"
+  },
+  {
+   "class": "requirement_read",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_89 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  let m4_density = 2700 kg_per_m3;\n  require {\n    mass_max = (123.10 mm * 2 kg) / 1 mm;\n    density = m4_density;\n  }\n}\n",
+   "id": "requirement_read2-016",
+   "patch": {
+    "base_source_sha256": "30db790571d4aa8d653d517254a471e602dcd19ff4b10b06e541e4314071c418",
+    "ops": [
+     {
+      "name": "m4_density",
+      "op": "remove"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-089+lifted"
+  },
+  {
+   "class": "requirement_read",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_95 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  let m4_base = 2700 kg_per_m3;\n  let m4_density = m4_base;\n  require {\n    mass_max = (152 mm * 2 kg) / 1 mm;\n    density = m4_density;\n  }\n}\n",
+   "id": "requirement_read2-017",
+   "patch": {
+    "base_source_sha256": "88b11e12d775aea4928a55ae5cb908af7cb4eb4fbf082d90855d9867fc82a59a",
+    "ops": [
+     {
+      "from": "m4_base",
+      "op": "rename",
+      "to": "m4_base_m4"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-095+lifted"
+  },
+  {
+   "class": "requirement_read",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_104 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  let m4_density = 2700 kg_per_m3;\n  require {\n    mass_max = ((0.908 in * (0.1 / 2.25)) * 2 kg) / 1 mm;\n    density = m4_density;\n  }\n}\n",
+   "id": "requirement_read2-020",
+   "patch": {
+    "base_source_sha256": "b9a5fc134abdd5f50a1f20240018cc57ce39b417a33139f4e54435f9059b6ea5",
+    "ops": [
+     {
+      "from": "m4_density",
+      "op": "rename",
+      "to": "m4_density_m4"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-104+lifted"
+  },
+  {
+   "class": "requirement_read",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_105 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  let m4_base = 2700 kg_per_m3;\n  let m4_density = m4_base;\n  require {\n    mass_max = ((sqrt(((71.14 mm - 27.276 mm) * (71.14 mm - 27.276 mm)) + ((0.082 m - 21.481 mm) * (0.082 m - 21.481 mm))) * 0.1) * 2 kg) / 1 mm;\n    density = m4_density;\n  }\n}\n",
+   "id": "requirement_read2-021",
+   "patch": {
+    "base_source_sha256": "a7b300122dea528a141ad1ae77c379c46fda724554acdc6ab162e6c0e25d8509",
+    "ops": [
+     {
+      "op": "set",
+      "path": "m4_base",
+      "value": "1 mm"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-105+lifted"
+  },
+  {
+   "class": "requirement_read",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_135 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  let m4_density = 2700 kg_per_m3;\n  require {\n    mass_max = (1 m * 2 kg) / 1 mm;\n    density = m4_density;\n  }\n}\n",
+   "id": "requirement_read2-030",
+   "patch": {
+    "base_source_sha256": "e667f9536d236f6986297e91a1d80fe9961713bfbdb2be37307bf65099bff016",
+    "ops": [
+     {
+      "op": "set",
+      "path": "m4_density",
+      "value": "1 mm"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-135+lifted"
+  },
+  {
+   "class": "requirement_read",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_153 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  let m4_density = 2700 kg_per_m3;\n  require {\n    mass_max = ((114.97 mm * 7) * 2 kg) / 1 mm;\n    density = m4_density;\n  }\n}\n",
+   "id": "requirement_read2-032",
+   "patch": {
+    "base_source_sha256": "3bee00fabed9770563cc23948724f9d78b0d4a82dd88262f8289f0a7df50e428",
+    "ops": [
+     {
+      "from": "m4_density",
+      "op": "rename",
+      "to": "m4_density_m4"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-153+lifted"
+  },
+  {
+   "class": "requirement_read",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_159 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  let m4_base = 2700 kg_per_m3;\n  let m4_density = m4_base;\n  require {\n    mass_max = ((((1 m * 2) / 0.5) + 165.460 mm) * 2 kg) / 1 mm;\n    density = m4_density;\n  }\n}\n",
+   "id": "requirement_read2-033",
+   "patch": {
+    "base_source_sha256": "fe439be48e4e26e3ceba024eaa3addf5de64e77615b12b4bdfb8e7becd00ad20",
+    "ops": [
+     {
+      "op": "set",
+      "path": "m4_base",
+      "value": "1 mm"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-159+lifted"
+  },
+  {
+   "class": "requirement_read",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_169 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  let m4_base = 2700 kg_per_m3;\n  let m4_density = m4_base;\n  require {\n    mass_max = (sqrt(((24.331 mm * 7) * (24.331 mm * 7)) + (((97.723 mm * 42.673 mm) / 103.76 mm) * ((97.723 mm * 42.673 mm) / 103.76 mm))) * 2 kg) / 1 mm;\n    density = m4_density;\n  }\n}\n",
+   "id": "requirement_read2-035",
+   "patch": {
+    "base_source_sha256": "1de75c6b6837285769f11cc1f7770a11dac414e8c871291cadeaf994ed0f8ad3",
+    "ops": [
+     {
+      "from": "m4_base",
+      "op": "rename",
+      "to": "m4_base_m4"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-169+lifted"
+  },
+  {
+   "class": "requirement_read",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_182 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  let m4_density = 2700 kg_per_m3;\n  require {\n    mass_max = (1.4 cm * 2 kg) / 1 mm;\n    density = m4_density;\n  }\n}\n",
+   "id": "requirement_read2-038",
+   "patch": {
+    "base_source_sha256": "63a3c579cc88737873e756730ec6a5b93229246f7acba7910ac21fe4c39c36f6",
+    "ops": [
+     {
+      "from": "m4_density",
+      "op": "rename",
+      "to": "m4_density_m4"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-182+lifted"
+  },
+  {
+   "class": "requirement_read",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_189 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  let m4_base = 2700 kg_per_m3;\n  let m4_density = m4_base;\n  require {\n    mass_max = ((82.522 mm * 7) * 2 kg) / 1 mm;\n    density = m4_density;\n  }\n}\n",
+   "id": "requirement_read2-041",
+   "patch": {
+    "base_source_sha256": "c2aa0a42af19de54e8bf0b88c0fed35f004b9f0690b84a6e3ceeaca661de7da5",
+    "ops": [
+     {
+      "from": "m4_base",
+      "op": "rename",
+      "to": "m4_base_m4"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-189+lifted"
+  },
+  {
+   "class": "requirement_read",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_191 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  let m4_density = 2700 kg_per_m3;\n  require {\n    mass_max = (145 mm * 2 kg) / 1 mm;\n    density = m4_density;\n  }\n}\n",
+   "id": "requirement_read2-042",
+   "patch": {
+    "base_source_sha256": "5a82f1a759a6477d624c544b26de46d0ee444d160accc3537be9699bc310004a",
+    "ops": [
+     {
+      "op": "set",
+      "path": "m4_density",
+      "value": "1 mm"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-191+lifted"
+  },
+  {
+   "class": "requirement_read",
+   "expect": {
+    "code": "MEL-E004"
+   },
+   "head": "language mirum \"0.3\";\ndesign r1_195 {\n  sketch s {\n    plane = \"XY\";\n    offset = 0 mm;\n    profile = [[\"circle\", 0 mm, 0 mm, 5 mm]];\n  }\n  extrude body {\n    profile = s;\n    distance = 10 mm;\n  }\n  let m4_base = 2700 kg_per_m3;\n  let m4_density = m4_base;\n  require {\n    mass_max = ((1 m * 0.5) * 2 kg) / 1 mm;\n    density = m4_density;\n  }\n}\n",
+   "id": "requirement_read2-043",
+   "patch": {
+    "base_source_sha256": "b4eec77479231dbf9bca0addd15a2ccc154bea92c4d5e510e75d4c6f2cc7f2f9",
+    "ops": [
+     {
+      "name": "m4_base",
+      "op": "remove"
+     }
+    ],
+    "schema": "mel_patch_v0_1"
+   },
+   "program": "r1/r1-195+lifted"
+  }
+ ],
+ "seed": 20261223
+}
