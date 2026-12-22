@@ -1,0 +1,52 @@
+# The terminal app only (docs/terminal.md). The Docker images install from the requirements files, not from here.
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mirum"
+description = "Design parts from your terminal: pick or describe one, set its sizes, get the CAD file."
+readme = "docs/terminal.md"
+license = "MIT"
+requires-python = ">=3.10,<3.14"
+dynamic = ["version"]
+# The versions the repo's own locks use, so a part builds here as it does in the Docker image.
+dependencies = [
+  "aerosandbox==4.2.10",
+  "cadquery==2.6.1",
+  "cadquery-ocp==7.8.1.1.post1",
+  "cryptography==50.0.2",
+  "httpx==0.28.1",
+  "matplotlib==3.10.9",
+  "neuralfoil==0.3.3",
+  "numpy==2.2.6",
+  "pydantic==2.9.2",
+  "PyJWT==2.13.0",
+  "scipy==1.15.3",
+  "trimesh==4.4.3",
+  "vtk==9.3.1",
+]
+
+[project.urls]
+Source = "https://github.com/Azrkiel/Mirum"
+
+[project.scripts]
+mirum = "mirum_terminal.cli:main"
+
+[tool.hatch.version]
+path = "mirum_terminal/__init__.py"
+
+[tool.hatch.build]
+exclude = ["__pycache__", "*.pyc", "/mirum_terminal/tests"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["mirum_terminal"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"backend/cem" = "mirum_terminal/_backend/cem"
+"backend/dragsters" = "mirum_terminal/_backend/dragsters"
+"backend/engineering" = "mirum_terminal/_backend/engineering"
+"backend/gliders" = "mirum_terminal/_backend/gliders"
+"backend/vendor" = "mirum_terminal/_backend/vendor"
+"chatgpt_connection/__init__.py" = "mirum_terminal/_backend/chatgpt_connection/__init__.py"
+"chatgpt_connection/provider.py" = "mirum_terminal/_backend/chatgpt_connection/provider.py"
