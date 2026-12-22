@@ -1,0 +1,42 @@
+{
+ "ci_job": null,
+ "item1": {
+  "pass": true,
+  "tests": [
+   "test_sigv4_matches_the_aws_published_examples"
+  ]
+ },
+ "item2": {
+  "pass": true,
+  "tests": [
+   "test_publish_then_fetch_round_trips_in_packs[dir]",
+   "test_publish_then_fetch_round_trips_in_packs[s3]",
+   "test_part_sources_fetched_by_hash_compile_to_the_same_root"
+  ]
+ },
+ "item3": {
+  "pass": true,
+  "tests": [
+   "test_a_tampered_pack_or_index_is_refused_and_nothing_reaches_the_local_store",
+   "test_entries_from_another_kernel_binary_are_never_seen",
+   "test_a_wrong_secret_is_refused_by_the_stand_in"
+  ]
+ },
+ "item4": {
+  "pass": true,
+  "tests": [
+   "test_the_budget_refuses_before_sending_and_never_passes_its_limits",
+   "test_the_s3_client_sends_nothing_once_the_budget_is_spent"
+  ]
+ },
+ "item7": {
+  "changed": [],
+  "frozen_files": 617,
+  "pass": true,
+  "r5": "the mel-r5 CI job (gate image) runs R5 gate on this branch",
+  "replay_and_verdict_tests": "50 passed in 0.80s"
+ },
+ "pass": true,
+ "pytest": "11 passed in 3.06s",
+ "python": "3.11.18"
+}
