@@ -38,20 +38,101 @@ def _moved(shape, t):
     return shape.Moved(TopLoc_Location(_trsf(t)))
 
 
-def build_parts(graph, parts: dict) -> tuple[dict, int]:
-    """content hash -> built shape, for every distinct part; each is built once. Returns (shapes, builds)."""
+def build_parts(graph, parts: dict, built: dict | None = None) -> tuple[dict, int]:
+    """content hash -> built shape, for every distinct part; each is built once per request (``built`` is shared
+    by every assembly unit of the request). Returns (shapes, builds so far)."""
     from engineering.program.adapters import _occt_construct_worker as W
-    W.O = W._occ()
     units = {h: {'ir': json.loads(u.compiled.ir_bytes), 'exports': [dict(e) for e in u.compiled.exports]}
              for h, u in graph.units.items() if u.compiled.unit_kind != 'assembly'}
-    shapes, built = {}, {}
-    builds = 0
-    for h in parts:
-        ir = units[h]['ir']
-        out, _ = W.build(ir, units=units, built=built)
-        shapes[h] = out[ir['output']]
-        builds += 1
+    built = {} if built is None else built
+    shapes = {}
+    for h in parts:  # W._import builds a part (and the parts it imports) once per content hash
+        shapes[h] = W._import('part', {'content_sha256': {'text': h}}, units, built)[0]
+    builds = len(built)
     return shapes, builds
+
+
+def part_shape(step_path: Path):
+    """The one solid of a part's delivered STEP file."""
+    from OCP.IFSelect import IFSelect_RetDone
+    from OCP.STEPControl import STEPControl_Reader
+    reader = STEPControl_Reader()
+    if reader.ReadFile(str(step_path)) != IFSelect_RetDone:
+        raise RuntimeError(f'could not read {step_path.name}')
+    reader.TransferRoots()
+    return reader.OneShape()
+
+
+def certify(graph, sources: dict, out_dir: Path, *, step: bool = True, brep_limit: int = 10_000) -> dict:
+    """Build, measure and certify every unit of an assembly request: each distinct part once in the construct
+    worker (its certificate once), then every assembly unit, imports first, from the parts' delivered STEP files.
+    Returns {'certificates': content hash -> certificate, 'measurements', 'part_builds', 'part_certificates'}."""
+    from engineering.program.adapters.occt import OcctConstructAdapter
+    from engineering.program.certificate import certificate as part_certificate
+    from engineering.program.source_map import source_map
+    from . import assembly_certificate as AC
+    adapter = OcctConstructAdapter()
+    units = {h: {'ir': json.loads(u.compiled.ir_bytes), 'exports': [dict(e) for e in u.compiled.exports]}
+             for h, u in graph.units.items() if u.compiled.unit_kind != 'assembly'}
+    certs, measurements, shapes = {}, {}, {}
+    counts = {'part_builds': 0, 'part_certificates': 0}
+    order = _imports_first(graph)
+    for h in order:
+        u = graph.units[h]
+        if u.compiled.unit_kind == 'assembly':
+            continue
+        d = out_dir / ('part-' + h[:16])
+        d.mkdir(parents=True, exist_ok=True)
+        result = adapter.build_sync(u.compiled.ir, d, units)
+        counts['part_builds'] += 1
+        m = ({'ok': True, 'measured': dict(result.measured), 'reread': dict(result.reread),
+              'predicates': [dict(p) for p in result.predicates], 'step_sha256': result.step_sha256}
+             if result.ok else {'ok': False})
+        measurements[h] = m
+        cert = part_certificate(u.compiled, source_map(sources[h]), measurement=m)
+        cert['unit'] = {'kind': u.compiled.unit_kind, 'content_sha256': h,
+                        'interface_sha256': u.compiled.interface_sha256}
+        certs[h] = cert
+        counts['part_certificates'] += 1
+        if result.ok:
+            shapes[h] = part_shape(result.step_path)
+    for h in order:
+        u = graph.units[h]
+        if u.compiled.unit_kind != 'assembly':
+            continue
+        if any(not measurements.get(p, {}).get('ok', True) for p in _part_closure(graph, h)):
+            m = {'ok': False, 'error': 'a part did not build'}
+        else:
+            m = run(graph, unit=h, shapes=shapes, brep_limit=brep_limit,
+                    step_path=(out_dir / 'model.step') if step and h == graph.root else None)
+            m['parts_built'] = counts['part_builds']  # by the construct workers, each distinct part once
+        measurements[h] = m
+        certs[h] = AC.certificate(u.compiled, measurement=m, children=certs)
+    return {'certificates': certs, 'measurements': measurements, **counts}
+
+
+def _imports_first(graph) -> list:
+    out, seen = [], set()
+
+    def visit(h):
+        if h in seen:
+            return
+        seen.add(h)
+        for c in graph.units[h].children:
+            visit(c)
+        out.append(h)
+    visit(graph.root)
+    return out
+
+
+def _part_closure(graph, h) -> set:
+    out, stack = set(), list(graph.units[h].children)
+    while stack:
+        c = stack.pop()
+        if c not in out:
+            out.add(c)
+            stack.extend(graph.units[c].children)
+    return {c for c in out if graph.units[c].compiled.unit_kind != 'assembly'}
 
 
 def box(shape) -> tuple:
@@ -96,7 +177,7 @@ def measure_checks(root, record: dict, shapes: dict) -> list[dict]:
             a, b = c['example']
             rel = T.compose(T.inverse(a.t), b.t)
             dist = distance(shapes[a.obj.content_sha256], shapes[b.obj.content_sha256], rel)
-            row = {'pairs': c['count'], 'distance': dist, 'example': [S.path_text(a.path), S.path_text(b.path)],
+            row = {'key': key, 'pairs': c['count'], 'distance': dist, 'example': [S.path_text(a.path), S.path_text(b.path)],
                    'pose': _pose_text(key)}
             if check['kind'] == 'no_interference':
                 row['overlap'] = overlap(shapes[a.obj.content_sha256], shapes[b.obj.content_sha256], rel) \
@@ -123,34 +204,62 @@ def _pose_text(key) -> str:
     return f'{ha[:12]} {hb[:12]} R={list(r)} t={[str(x) for x in v]}'
 
 
-def run(graph, *, step_path: Path | None = None, sample: int | None = None) -> dict:
-    """The build, checks and STEP of an assembly graph."""
-    from . import assembly_step
+def run(graph, *, unit: str | None = None, step_path: Path | None = None, brep_limit: int = 10_000,
+        built: dict | None = None, shapes: dict | None = None) -> dict:
+    """The build, checks and STEP of one assembly unit of a graph (the root by default)."""
     t0 = time.perf_counter()
-    root, _ = T.load(graph)
+    h = graph.root if unit is None else unit
+    _, nodes = T.load(graph)
+    root = nodes[h]
     parts = T.parts_of(root)
-    shapes, builds = build_parts(graph, parts)
-    for h, p in parts.items():
-        p.box = box(shapes[h])
+    if shapes is None:  # built here, each part once; certify() passes the parts its workers built instead
+        built = {} if built is None else built
+        shapes, builds = build_parts(graph, parts, built)
+    else:
+        builds = 0
+    for ph, p in parts.items():
+        p.box = box(shapes[ph])
     t1 = time.perf_counter()
-    record = graph.units[graph.root].compiled.record
+    record = graph.units[h].compiled.record
     checks = measure_checks(root, record, shapes)
     t2 = time.perf_counter()
     result = {'ok': True, 'distinct_parts': len(parts), 'parts_built': builds, 'leaves': record['leaves'],
+              'boxes': {ph: list(p.box) for ph, p in sorted(parts.items())},
               'checks': checks, 'seconds': {'build': round(t1 - t0, 3), 'checks': round(t2 - t1, 3)}}
     if step_path is not None:
-        written = assembly_step.write(root, shapes, step_path)
-        t3 = time.perf_counter()
-        back = assembly_step.reread(step_path)
-        t4 = time.perf_counter()
-        expected = sorted(_flat(t) for _, _, t in T.leaves(root))
-        got = sorted(back.get('locations', []))
-        worst = max((abs(a - b) for x, y in zip(expected, got) for a, b in zip(x, y)), default=None) \
-            if len(expected) == len(got) else None
-        result['step'] = {**written, 'reread_ok': back['ok'], 'reread_products': back.get('products'),
-                          'reread_solids': back.get('solids'), 'max_placement_error_mm': worst,
-                          'seconds': {'write': round(t3 - t2, 3), 'reread': round(t4 - t3, 3)}}
+        result['step'] = step_check(root, shapes, step_path, brep_limit=brep_limit)
     return result
+
+
+def step_check(root, shapes: dict, step_path: Path, *, brep_limit: int = 10_000) -> dict:
+    """Write the STEP, re-read it in OCCT and compare every placed part with the tree, within 1e-6 mm."""
+    from . import assembly_step
+    t0 = time.perf_counter()
+    written = assembly_step.write(root, shapes, step_path)
+    t1 = time.perf_counter()
+    back = assembly_step.reread_model(step_path)
+    t2 = time.perf_counter()
+    expected = sorted((('part ' + p.content_sha256[:12]), _flat(t)) for _, p, t in T.leaves(root))
+    got = sorted(back.get('leaves', []), key=lambda x: (x[0], tuple(round(v, 4) for v in x[1])))
+    expected.sort(key=lambda x: (x[0], tuple(round(v, 4) for v in x[1])))
+    worst = None
+    if back['ok'] and len(expected) == len(got) and all(a[0] == b[0] for a, b in zip(expected, got)):
+        worst = max((abs(u - v) for a, b in zip(expected, got) for u, v in zip(a[1], b[1])), default=0.0)
+    out = {**written, 'reread_ok': back['ok'], 'reread_products': back.get('products'),
+           'reread_instances': back.get('instances'), 'reread_leaves': len(got), 'expected_leaves': len(expected),
+           'max_placement_error_mm': worst,
+           'matches': worst is not None and worst <= 1e-6,
+           'bytes_per_instance': round(written['bytes'] / max(1, written['instances']), 1),
+           'seconds': {'write': round(t1 - t0, 3), 'reread_model': round(t2 - t1, 3)}}
+    if len(expected) <= brep_limit:  # OCCT's B-rep transfer as well: the placed solids and their locations
+        brep = assembly_step.reread(step_path)
+        locs = sorted(brep.get('locations', []))
+        flat = sorted(x[1] for x in expected)
+        out['brep'] = {'ok': brep['ok'], 'solids': brep.get('solids'),
+                       'max_placement_error_mm': max((abs(u - v) for a, b in zip(flat, locs) for u, v in zip(a, b)),
+                                                     default=0.0) if len(locs) == len(flat) else None,
+                       'seconds': round(time.perf_counter() - t2, 3)}
+    return out
 
 
 def _flat(t) -> tuple:

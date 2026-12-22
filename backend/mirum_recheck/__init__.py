@@ -215,6 +215,7 @@ def recheck_assembly(source_map: dict, *, ir_bytes: bytes | None = None, compile
     lowest = min(levels, key=lambda x: order[x]) if levels else None
     result['unit_full'] = unit
     result['unit'] = {k: unit[k] for k in ('kind', 'interface_sha256', 'imports', 'height')}
+    result['record'] = record
     result.update(record_sha256=sha256(own), obligations=obligations, work_units=work, agree=not problems,
                   differences=problems, level={'reported': lowest, 'children_lowest': lowest, 'gates': False})
     return result
@@ -253,6 +254,18 @@ def recheck_units(units: dict, root: str, *, ir_bytes: dict | None = None, certi
         out[h] = r
         return r
     one(root)
+    # MEL 0.5 (U3): each assembly certificate's checks against this rechecker's own sweep and verdicts
+    records = {h: r['record'] for h, r in out.items() if r.get('kind') == 'assembly' and 'record' in r}
+    for h in records:
+        cert = (certificates or {}).get(h)
+        if cert is None or not cert.get('checks') and not records[h]['checks']:
+            continue
+        from .sweep import recheck_checks
+        c = recheck_checks(records, h, cert)
+        out[h]['checks'] = c
+        if not c['agree']:
+            out[h]['agree'] = False
+            out[h]['differences'] = out[h]['differences'] + c['differences']
     return out
 
 
