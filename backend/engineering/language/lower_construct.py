@@ -19,7 +19,7 @@ from fractions import Fraction
 from .diagnostics import MelError, Position, Span, make, snippet
 from .sketch_solver import Equation, Segment, arc_center, cross, segments_intersect, solve
 from .syntax import (Field, LetDecl, ListV2, NameDecl, ProgramV2, Quantity, Ref, RequireDecl, StepDecl,
-                     String)
+                     String, UseDecl)
 
 __all__ = ['CompiledConstruction', 'compile_construction_program', 'UNITS_V0_2', 'convert_quantity',
            'STEP_FIELDS', 'WORK_UNITS', 'MAX_STEPS', 'MAX_PATTERN_INSTANCES', 'MAX_ALIAS_DEPTH',
@@ -29,6 +29,12 @@ LANGUAGE_VERSION = '0.2'
 COMPILER_VERSION = 'mirum_mel_compiler_v0_2'
 LANGUAGE_VERSION_V0_3 = '0.3'  # MEL R1: 0.2 plus arithmetic (LANGUAGE-0.3.md)
 COMPILER_VERSION_V0_3 = 'mirum_mel_compiler_v0_3'
+LANGUAGE_VERSION_V0_4 = '0.4'  # MEL M3: 0.3 plus components (LANGUAGE-0.4.md)
+COMPILER_VERSION_V0_4 = 'mirum_mel_compiler_v0_4'
+MAX_CALL_DEPTH = 8  # MEL 0.4: nested component calls (MEL-R007)
+PARAM_TYPES = {'length': (1, 0, 0, 0, 0), 'angle': (0, 0, 0, 0, 1), 'mass': (0, 1, 0, 0, 0),
+               'density': (-3, 1, 0, 0, 0), 'temperature': (0, 0, 0, 1, 0), 'number': (0, 0, 0, 0, 0),
+               'count': (0, 0, 0, 0, 0), 'solid': None}
 REGISTRY_VERSION = 'mirum_operation_registry_v0_8'
 OPERATION_VERSION = '0.2.0'
 MAX_STEPS = 2000
@@ -88,6 +94,7 @@ REQUIRE_FIELDS = ('mass_max', 'density', 'envelope', 'clearance', 'min_wall', 's
 # Work units (LANGUAGE-0.2.md section 8).
 WORK_UNITS = {'let': 1, 'name': 1, 'require_field': 10, 'boolean': 1000}
 WORK_UNITS['copy'] = 100  # MEL 0.3 (R2): the copy step
+WORK_UNITS['use'] = 10  # MEL 0.4: each component call, plus its body's own costs
 # MEL 0.3 (R2): fields that move (consume) a solid; every other read of a solid borrows it.
 CONSUMING_FIELDS = {'boolean': ('target', 'tool'), 'fillet': ('target',), 'chamfer': ('target',),
                     'shell': ('target',), 'pattern': ('target',)}
@@ -106,6 +113,7 @@ class CompiledConstruction:
     # MEL 0.3: every discharged operator obligation (nonzero, nonnegative, finite), by source position
     operator_obligations: tuple = ()
     linear_obligations: tuple = ()  # MEL 0.3 (R2): one per solid, in source order
+    expanded_items: tuple = ()  # MEL 0.4: steps and require in expansion order, as source-map items
 
 
 # ---------------------------------------------------------------- helpers
@@ -147,6 +155,7 @@ class _Symbol:
     target: tuple | None = None  # name: (step, selector or None)
     depth: int = 0
     alias_of: str | None = None  # MEL 0.3 copy step: the IR step it duplicates (copies are not IR steps)
+    exports: dict | None = None  # MEL 0.4 instance: body name -> expanded name, for steps and names
     body: str | None = None  # MEL 0.3 name of a whole solid: the body it names, for linearity
 
 
@@ -212,7 +221,14 @@ class _Compiler:
         self.predicates: list[dict] = []
         self.let_reads: dict[str, dict] = {}
         self._reads: set[str] | None = None  # let names read while lowering a require field
-        self.v3 = program.version == LANGUAGE_VERSION_V0_3
+        self.v4 = program.version == LANGUAGE_VERSION_V0_4
+        self.v3 = program.version == LANGUAGE_VERSION_V0_3 or self.v4  # 0.4 keeps 0.3's rules
+        self.components: dict = {}  # MEL 0.4: name -> (index, ComponentDecl)
+        self.expanded: list[StepDecl] = []  # MEL 0.4: every step in expansion order
+        self.expanded_items: list[dict] = []  # MEL 0.4: the same, with require, as source-map items
+        self._scope = ''  # MEL 0.4: the expanded name of the instance being lowered ('' at the design)
+        self._visible = 0  # MEL 0.4: components with an index below this may be used here
+        self._depth = 0  # MEL 0.4: nesting of component calls
         self.op_obligations: dict[str, dict] = {}  # MEL 0.3: id -> discharged operator obligation
         self._folded: dict[int, object] = {}  # MEL 0.3: expression node -> its folded literal (evaluated once)
         self.moved: dict[str, str] = {}  # MEL 0.3 (R2): body -> the step that moved it
@@ -244,6 +260,9 @@ class _Compiler:
     def _lookup(self, ref: Ref) -> _Symbol:
         sym = self.symbols.get(ref.parts[0])
         if sym is None:
+            if ref.parts[0].startswith('?'):  # MEL 0.4: a body name that is not a parameter or a body item
+                raise _err('MEL-C006', ref.span, f'{snippet(ref.parts[0][1:])!r} is not a parameter or an item '
+                           'defined above this use in the component')
             raise _err('MEL-C006', ref.span, f'{snippet(ref.parts[0])!r} is not defined above this use')
         return sym
 
@@ -324,16 +343,20 @@ class _Compiler:
 
     def _evaluate(self, node):
         from .expressions import evaluate
-        return evaluate(node, resolve=self._val_of, convert=convert_quantity_exact,
-                        on_obligation=lambda ob: self.op_obligations.setdefault(ob['id'], ob),
+        def record(ob):
+            if self._scope:  # MEL 0.4: one body expression is decided once per instance
+                ob = dict(ob, id=f"{ob['id']}.{self._scope}")
+            self.op_obligations.setdefault(ob['id'], ob)
+        return evaluate(node, resolve=self._val_of, convert=convert_quantity_exact, on_obligation=record,
                         cost=self._cost)
 
     def _fold(self, node):
         from .expressions import fold
         key = id(node)
-        if key not in self._folded:
-            self._folded[key] = fold(self._evaluate(node), node.span)
-        return self._folded[key]
+        held = self._folded.get(key)
+        if held is None or held[0] is not node:  # MEL 0.4 builds nodes per instance; the cache keeps them alive
+            held = self._folded[key] = (node, fold(self._evaluate(node), node.span))
+        return held[1]
 
     def _deref(self, value, span_field: str):
         """Substitute let constants and require reads; leave step references as Ref."""
@@ -422,9 +445,16 @@ class _Compiler:
 
         program = self.program
         steps = [i for i in program.items if isinstance(i, StepDecl)]
+        if self.v4:
+            self._declare_components()
+            self._visible = len(program.components)
+            for item in program.items:
+                self._check(item.span)
+                self._item(item)
+            steps = self.expanded
         if not steps:
             raise _err('MEL-C020', program.design_span, 'a construction design needs at least one step')
-        for item in program.items:
+        for item in (() if self.v4 else program.items):
             self._check(item.span)
             if isinstance(item, Field):
                 raise _err('MEL-C001', item.span, 'a construction design cannot contain capability fields')
@@ -449,8 +479,9 @@ class _Compiler:
         from engineering.program.hashing import source_sha256
         record = {
             'schema_version': 'mirum_program_ir_v0_2',
-            'language_version': LANGUAGE_VERSION_V0_3 if self.v3 else LANGUAGE_VERSION,
-            'compiler_version': COMPILER_VERSION_V0_3 if self.v3 else COMPILER_VERSION,
+            'language_version': program.version,
+            'compiler_version': {LANGUAGE_VERSION: COMPILER_VERSION, LANGUAGE_VERSION_V0_3: COMPILER_VERSION_V0_3,
+                                 LANGUAGE_VERSION_V0_4: COMPILER_VERSION_V0_4}[program.version],
             'registry_version': REGISTRY_VERSION,
             'design': program.design,
             'construction': {'schema_version': 'mirum_construction_graph_v0_2', 'steps': self.steps},
@@ -468,9 +499,9 @@ class _Compiler:
         data = canonical_ir_bytes(ir)
         extra = {}
         if self.v3:
-            extra = {'language_version': LANGUAGE_VERSION_V0_3, 'compiler_version': COMPILER_VERSION_V0_3,
+            extra = {'language_version': record['language_version'], 'compiler_version': record['compiler_version'],
                      'operator_obligations': tuple(sorted(self.op_obligations.values(), key=_op_order)),
-                     'linear_obligations': linear}
+                     'linear_obligations': linear, 'expanded_items': tuple(self.expanded_items)}
         return CompiledConstruction(ir=ir, ir_bytes=data, ir_sha256=hashlib.sha256(data).hexdigest(),
                                     source_sha256=record['provenance']['source_sha256'],
                                     fixed_requirements_sha256=fixed, work_units=self.work, **extra)
@@ -536,6 +567,193 @@ class _Compiler:
             raise _err('MEL-C011', value.span, f'unknown unit {snippet(value.unit)!r}')
         elif isinstance(value, String):
             self._text(value, 'let')
+
+    # ------------------------------------------------------------ MEL 0.4 components (LANGUAGE-0.4.md)
+    def _declare_components(self) -> None:
+        """Check every component declaration and every written name, in source order, before any item is
+        lowered: unique component names, known parameter types, no require or capability field in a body, and
+        no '__' in a name (expanded names use it)."""
+        for idx, comp in enumerate(self.program.components):
+            self._plain_name(comp.name, comp.name_span)
+            if comp.name in self.components:
+                raise _err('MEL-C005', comp.name_span, f'component {comp.name!r} is already defined')
+            seen = set()
+            for prm in comp.params:
+                self._plain_name(prm.name, prm.name_span)
+                if prm.name in seen:
+                    raise _err('MEL-C005', prm.name_span, f'parameter {prm.name!r} is declared twice')
+                seen.add(prm.name)
+                if prm.type not in PARAM_TYPES:
+                    raise _err('MEL-C027', prm.type_span, f'unknown parameter type {snippet(prm.type)!r}; use '
+                               + ', '.join(PARAM_TYPES))
+            for it in comp.items:
+                if isinstance(it, (RequireDecl, Field)):
+                    raise _err('MEL-C027', it.span, 'a component body holds let, name, steps and use only; '
+                               'requirements belong to the design')
+                if not isinstance(it, RequireDecl):
+                    self._plain_name(it.name, it.name_span)
+            self.components[comp.name] = (idx, comp)
+        for it in self.program.items:
+            if isinstance(it, (LetDecl, NameDecl, StepDecl, UseDecl)):
+                self._plain_name(it.name, it.name_span)
+
+    def _plain_name(self, name: str, span: Span) -> None:
+        if '__' in name:
+            raise _err('MEL-C027', span, f'{name!r} contains "__", which MEL 0.4 keeps for expanded names')
+
+    def _item(self, item) -> None:
+        """MEL 0.4: lower one item of the design or of an instance body (already renamed)."""
+        if isinstance(item, Field):
+            raise _err('MEL-C001', item.span, 'a construction design cannot contain capability fields')
+        item = self._canonical(item)
+        if isinstance(item, LetDecl):
+            self._let(item)
+        elif isinstance(item, NameDecl):
+            self._name(item)
+        elif isinstance(item, RequireDecl):
+            self._require(item)
+            self.expanded_items.append({'item': 'require', 'fields': [{'name': f.name, 'span': _span_map(f.span)}
+                                                                      for f in item.fields]})
+        elif isinstance(item, UseDecl):
+            self._use(item)
+        else:
+            self._step(item)
+            self.expanded_items.append({'item': 'step', 'name': item.name, 'kind': item.kind,
+                                        'fields': [{'name': f.name, 'span': _span_map(f.span)} for f in item.fields]})
+
+    def _use(self, item: UseDecl) -> None:
+        self._cost(WORK_UNITS['use'], item.span)
+        if self._depth + 1 > MAX_CALL_DEPTH:
+            raise _err('MEL-R007', item.span, f'component calls nested more than {MAX_CALL_DEPTH} deep')
+        found = self.components.get(item.component)
+        if found is None or found[0] >= self._visible:
+            raise _err('MEL-C006', item.component_span, f'component {snippet(item.component)!r} is not declared '
+                       'above this use')
+        idx, comp = found
+        inst = f'{self._scope}__{item.name}' if self._scope else item.name
+        if inst in self.symbols or inst in ('require', 'design'):
+            raise _err('MEL-C005', item.name_span, f'{snippet(item.name)!r} is already defined')
+        if len(inst) > 64:
+            raise _err('MEL-R008', item.name_span, f'the expanded name {inst!r} is longer than 64 characters')
+        spec = {p.name: p for p in comp.params}
+        args: dict[str, Field] = {}
+        for f in item.args:
+            if f.name in args:
+                raise _err('MEL-C005', f.name_span, f'argument {f.name!r} is given more than once', f.name)
+            args[f.name] = f
+        for f in item.args:
+            if f.name not in spec:
+                raise _err('MEL-C003', f.name_span, f'component {comp.name!r} has no parameter '
+                           f'{snippet(f.name)!r}', f.name)
+        for prm in comp.params:
+            if prm.name not in args:
+                raise _err('MEL-C004', item.name_span, f'use of {comp.name!r} is missing {prm.name!r} '
+                           '(no defaults)', prm.name)
+        symbol = _Symbol('instance', item.name_span, exports={})
+        self.symbols[inst] = symbol
+        env: dict[str, str] = {}
+        for prm in comp.params:
+            env[prm.name] = self._bind(prm, args[prm.name], f'{inst}__{prm.name}')
+        saved = (self._scope, self._visible, self._depth)
+        self._scope, self._visible, self._depth = inst, idx, self._depth + 1
+        try:
+            for it in comp.items:
+                self._check(it.span)
+                renamed = self._rename(it, env, inst)
+                self._item(renamed)
+                if not isinstance(it, UseDecl):
+                    env[it.name] = renamed.name
+                    if isinstance(it, (StepDecl, NameDecl)):
+                        symbol.exports[it.name] = renamed.name
+                else:
+                    env[it.name] = f'{inst}__{it.name}'
+        finally:
+            self._scope, self._visible, self._depth = saved
+
+    def _bind(self, prm, arg: Field, name: str) -> str:
+        """Bind one argument (in the caller's scope) to its parameter; returns the name the body reads."""
+        if prm.type == 'solid':
+            value = arg.value
+            if not isinstance(value, Ref):
+                raise _err('MEL-C009', _span(value), f'{prm.name} must reference a solid', prm.name)
+            step, selector, span = self._resolve_target(value)
+            if selector is not None or self.symbols[step].produces != 'solid':
+                raise _err('MEL-C007', span, f'{prm.name} must reference a whole solid', prm.name)
+            return value.parts[0]  # lent by name: the body's consuming field moves the caller's body
+        if len(name) > 64:
+            raise _err('MEL-R008', arg.name_span, f'the expanded name {name!r} is longer than 64 characters')
+        from .expressions import literal_val
+        self._let(LetDecl(name, arg.value, arg.span, arg.name_span))
+        sym = self.symbols[name]
+        if isinstance(sym.value, _LetVal):
+            val = sym.value.val
+        elif isinstance(sym.value, Quantity):
+            val = literal_val(sym.value, convert_quantity_exact)
+        else:
+            raise _err('MEL-C009', _span(arg.value), f'{prm.name} must be a single quantity', prm.name)
+        if tuple(val.dims) != PARAM_TYPES[prm.type]:
+            from .expressions import dims_text
+            raise _err('MEL-C010', _span(arg.value), f'{prm.name} is a {prm.type}, not {dims_text(val.dims)}',
+                       prm.name)
+        if prm.type == 'count':
+            exact = val.exact
+            if exact is None or not isinstance(exact, Fraction) or exact.denominator != 1 or exact < 0:
+                raise _err('MEL-C012', _span(arg.value), f'{prm.name} is a count: a whole number of at least 0',
+                           prm.name)
+        return name
+
+    def _rename(self, item, env: dict, inst: str):
+        """A body item with its declared name expanded and every read mapped to the caller's names."""
+        def ref(r: Ref) -> Ref:
+            head = env.get(r.parts[0], '?' + r.parts[0])
+            return Ref((head,) + tuple(r.parts[1:]), r.span)
+
+        def value(v):
+            return _map_refs(v, ref, rebuild=True)
+        if isinstance(item, UseDecl):
+            return UseDecl(item.component, item.name, tuple(_field_with(f, value(f.value)) for f in item.args),
+                           item.span, item.component_span, item.name_span)
+        name = f'{inst}__{item.name}'
+        if len(name) > 64:
+            raise _err('MEL-R008', item.name_span, f'the expanded name {name!r} is longer than 64 characters')
+        if isinstance(item, LetDecl):
+            return LetDecl(name, value(item.value), item.span, item.name_span)
+        if isinstance(item, NameDecl):
+            return NameDecl(name, ref(item.target), item.span, item.name_span)
+        return StepDecl(item.kind, name, tuple(_field_with(f, value(f.value)) for f in item.fields), item.span,
+                        item.kind_span, item.name_span)
+
+    def _canonical(self, item):
+        """Rewrite every read of an instance's step or name (inst.x, inst.x.selector) to its expanded name, in
+        tree order before the item is lowered: a bare instance is MEL-C007, an unknown export MEL-C008."""
+        def ref(r: Ref) -> Ref:
+            sym = self.symbols.get(r.parts[0])
+            if sym is None or sym.kind != 'instance':
+                return r
+            if len(r.parts) < 2:
+                raise _err('MEL-C007', r.span, f'{snippet(r.parts[0])!r} is a component instance; read one of its '
+                           'steps or names, such as inst.body')
+            if r.parts[1] not in sym.exports:
+                raise _err('MEL-C008', r.span, f'instance {snippet(r.parts[0])!r} has no step or name '
+                           f'{snippet(r.parts[1])!r}')
+            return Ref((sym.exports[r.parts[1]],) + tuple(r.parts[2:]), r.span)
+
+        def value(v):
+            return _map_refs(v, ref, rebuild=False)
+        if isinstance(item, LetDecl):
+            return LetDecl(item.name, value(item.value), item.span, item.name_span, item.notes)
+        if isinstance(item, NameDecl):
+            return NameDecl(item.name, ref(item.target), item.span, item.name_span, item.notes)
+        if isinstance(item, StepDecl):
+            return StepDecl(item.kind, item.name, tuple(_field_with(f, value(f.value)) for f in item.fields),
+                            item.span, item.kind_span, item.name_span, item.notes, item.close_notes)
+        if isinstance(item, RequireDecl):
+            return RequireDecl(tuple(_field_with(f, value(f.value)) for f in item.fields), item.span, item.notes,
+                               item.close_notes)
+        if isinstance(item, UseDecl):
+            return UseDecl(item.component, item.name, tuple(_field_with(f, value(f.value)) for f in item.args),
+                           item.span, item.component_span, item.name_span, item.notes, item.close_notes)
+        return item
 
     def _linearity(self, steps: list[StepDecl]) -> tuple:
         """MEL 0.3 (R2): every solid a step builds is moved exactly once or is the design's output; a body that
@@ -607,6 +825,8 @@ class _Compiler:
         self._current = item.name
         if item.kind == 'copy':
             self._declare(item.name, item.name_span, self._step_copy(item, fields))
+            if self.v4:
+                self.expanded.append(item)
             return
         handlers = {'sketch': self._step_sketch, 'extrude': self._step_extrude, 'revolve': self._step_revolve,
                     'boolean': self._step_boolean, 'fillet': self._step_fillet, 'chamfer': self._step_chamfer,
@@ -615,6 +835,8 @@ class _Compiler:
         args, inputs, symbol = handlers[item.kind](item, fields)
         symbol.step_kind = item.kind
         self._declare(item.name, item.name_span, symbol)
+        if self.v4:
+            self.expanded.append(item)
         self.steps.append({'id': item.name, 'operation': f'construct.{item.kind}',
                            'operation_version': OPERATION_VERSION, 'args': args,
                            'inputs': list(dict.fromkeys(inputs)), 'produces': symbol.produces,
@@ -1207,9 +1429,40 @@ class _Compiler:
 
 # ---------------------------------------------------------------- small pure helpers
 
+def _span_map(span: Span) -> dict:
+    return {'line': span.start.line, 'column': span.start.column, 'end_line': span.end.line,
+            'end_column': span.end.column}
+
+
+def _field_with(f: Field, value) -> Field:
+    return Field(f.name, value, f.span, f.name_span, f.notes)
+
+
+def _map_refs(v, fn, rebuild: bool):
+    """A value with ``fn`` applied to every Ref. With ``rebuild``, every expression and list node is a new
+    object, so an expression expanded twice is evaluated (and its obligations recorded) once per instance."""
+    from .syntax import BinOp, Neg, Paren, Sqrt
+    if isinstance(v, Ref):
+        return fn(v)
+    if isinstance(v, ListV2):
+        items = tuple(_map_refs(x, fn, rebuild) for x in v.items)
+        if not rebuild and all(a is b for a, b in zip(items, v.items)):
+            return v
+        return ListV2(items, v.span, v.item_notes, v.closing)
+    if isinstance(v, BinOp):
+        return BinOp(v.op, _map_refs(v.left, fn, rebuild), _map_refs(v.right, fn, rebuild), v.span, v.op_span)
+    if isinstance(v, Neg):
+        return Neg(_map_refs(v.operand, fn, rebuild), v.span)
+    if isinstance(v, Sqrt):
+        return Sqrt(_map_refs(v.arg, fn, rebuild), v.span, v.op_span)
+    if isinstance(v, Paren):
+        return Paren(_map_refs(v.inner, fn, rebuild), v.span)
+    return v
+
+
 def _op_order(ob: dict):
-    _, line, column, rule = ob['id'].split('.')
-    return int(line), int(column), rule
+    _, line, column, rule, *scope = ob['id'].split('.')
+    return int(line), int(column), rule, scope
 
 
 def _f(x: Fraction) -> float:

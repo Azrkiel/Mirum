@@ -34,6 +34,12 @@ KIND_FIELDS = {
     'copy': ('source',),  # MEL 0.3 only
 }
 STEP_KINDS = ('sketch', 'extrude', 'revolve', 'boolean', 'fillet', 'chamfer', 'shell', 'pattern', 'sweep', 'loft')
+# MEL 0.4 components (LANGUAGE-0.4.md): parameter types and their dimension vectors (length, mass, time,
+# temperature, angle); a solid parameter names a body instead.
+PARAM_DIMS = {'length': (1, 0, 0, 0, 0), 'angle': (0, 0, 0, 0, 1), 'mass': (0, 1, 0, 0, 0),
+              'density': (-3, 1, 0, 0, 0), 'temperature': (0, 0, 0, 1, 0), 'number': (0, 0, 0, 0, 0),
+              'count': (0, 0, 0, 0, 0), 'solid': None}
+MAX_CALLS = 8
 # MEL 0.3 linear solids (LANGUAGE-0.3.md): the fields that take a solid away; any other read leaves it in place.
 MOVES = {('boolean', 'target'), ('boolean', 'tool'), ('fillet', 'target'), ('chamfer', 'target'),
          ('shell', 'target'), ('pattern', 'target')}
@@ -98,6 +104,7 @@ class Entity:
         self.computed = kw.get('computed')  # MEL 0.3: (dims, lo, hi, f) of a let written as an expression
         self.copy_of = kw.get('copy_of')  # MEL 0.3: a copy step stands for this step in the IR
         self.names_body = kw.get('names_body')  # MEL 0.3: an alias of a whole solid names this body
+        self.exports = kw.get('exports')  # MEL 0.4 instance: body name -> expanded name
 
 
 def selectors(kind: str, sketch: Sketch | None, full_turn: bool = True) -> dict:
@@ -142,7 +149,11 @@ class Derivation:
         self.reading: set | None = None
         self.obligations: list[dict] = []
         # MEL 0.3 (LANGUAGE-0.3.md): arithmetic, its operator obligations and each expression's folded literal
-        self.v3 = smap.get('version') == '0.3'
+        self.v4 = smap.get('version') == '0.4'
+        self.v3 = smap.get('version') in ('0.3', '0.4')
+        self.comps: dict = {}
+        self.expanded: list[dict] = []
+        self.scope, self.visible, self.depth = '', 0, 0
         self.arith = Arith(self.read_value, self.charge)
         self.folded: dict[int, dict] = {}
         self.taken: dict[str, str] = {}  # MEL 0.3: body -> the step that took it
@@ -198,10 +209,11 @@ class Derivation:
             raise _no(p.code, p.span, p.message) from None
 
     def fold(self, v: dict) -> dict:
-        if id(v) not in self.folded:
+        held = self.folded.get(id(v))
+        if held is None or held[0] is not v:  # the cache keeps each node alive, so an id is never reused
             d, _, _, f = self.compute(v)
-            self.folded[id(v)] = as_literal(d, f, v['span'])
-        return self.folded[id(v)]
+            held = self.folded[id(v)] = (v, as_literal(d, f, v['span']))
+        return held[1]
 
     def substitute(self, v: dict) -> dict:
         """Replace let constants and require reads; step references stay references."""
@@ -319,9 +331,15 @@ class Derivation:
         if items and all(i['item'] == 'field' for i in items):
             raise _no('MEL-C001', items[0]['span'], 'capability design')
         step_items = [i for i in items if i['item'] == 'step']
+        if self.v4:
+            self.check_components()
+            self.visible = len(sm.get('components', []))
+            for item in items:
+                self.item(item)
+            step_items = self.expanded
         if not step_items:
             raise _no('MEL-C020', sm['design_span'], 'no steps')
-        for item in items:
+        for item in (() if self.v4 else items):
             handler = {'field': self.capability_field, 'let': self.let, 'name': self.alias,
                        'require': self.require, 'step': self.step}[item['item']]
             handler(item)
@@ -331,7 +349,8 @@ class Derivation:
         uses = self.linear(step_items) if self.v3 else []
         out_ent = self.env[last['name']]
         for op in sorted(self.arith.found.values(), key=lambda o: (int(o['id'].split('.')[1]),
-                                                                    int(o['id'].split('.')[2]), o['id'].split('.')[3])):
+                                                                    int(o['id'].split('.')[2]), o['id'].split('.')[3],
+                                                                    o['id'].split('.')[4:])):
             self.oblige(op['id'], op['span'], op['value'], op['unit'], op['rule'])
         for item, by in uses:
             self.oblige('design.linear.' + item['name'], item['name_span'], by, 'step', 'linear')
@@ -341,8 +360,8 @@ class Derivation:
         self.oblige('design.work_units', sm['block_span'], self.work, 'units', f'le:{MAX_WORK}')
         reads = [{'name': k, 'value': self.let_reads[k]} for k in sorted(self.let_reads)]
         return {
-            'schema_version': 'mirum_program_ir_v0_2', 'language_version': '0.3' if self.v3 else '0.2',
-            'compiler_version': 'mirum_mel_compiler_v0_3' if self.v3 else 'mirum_mel_compiler_v0_2',
+            'schema_version': 'mirum_program_ir_v0_2', 'language_version': sm['version'],
+            'compiler_version': 'mirum_mel_compiler_v' + sm['version'].replace('.', '_'),
             'registry_version': 'mirum_operation_registry_v0_8',
             'design': sm['design'],
             'construction': {'schema_version': 'mirum_construction_graph_v0_2', 'steps': self.steps},
@@ -354,6 +373,134 @@ class Derivation:
                            **({'source_id': self.source_id} if self.source_id is not None else {})},
             'span': self.span(sm['block_span']),
         }
+
+    # ------------------------------------------------------------ MEL 0.4 components
+    def check_components(self) -> None:
+        for idx, comp in enumerate(self.smap.get('components', [])):
+            self.plain(comp['name'], comp['name_span'])
+            if comp['name'] in self.comps:
+                raise _no('MEL-C005', comp['name_span'], 'component declared twice')
+            names = set()
+            for prm in comp['params']:
+                self.plain(prm['name'], prm['name_span'])
+                if prm['name'] in names:
+                    raise _no('MEL-C005', prm['name_span'], 'parameter declared twice')
+                names.add(prm['name'])
+                if prm['type'] not in PARAM_DIMS:
+                    raise _no('MEL-C027', prm['type_span'], 'unknown parameter type')
+            for it in comp['items']:
+                if it['item'] in ('require', 'field'):
+                    raise _no('MEL-C027', it['span'], 'require or a capability field in a component')
+                self.plain(it['name'], it['name_span'])
+            self.comps[comp['name']] = (idx, comp)
+        for it in self.smap['items']:
+            if it['item'] in ('let', 'name', 'step', 'use'):
+                self.plain(it['name'], it['name_span'])
+
+    def plain(self, name: str, sp: dict) -> None:
+        if '__' in name:
+            raise _no('MEL-C027', sp, 'names with __ are kept for expansion')
+
+    def item(self, it: dict) -> None:
+        if it['item'] == 'field':
+            raise _no('MEL-C001', it['span'], 'a capability field in a construction design')
+        it = self.canonical(it)
+        {'let': self.let, 'name': self.alias, 'require': self.require, 'step': self.step,
+         'use': self.use}[it['item']](it)
+
+    def canonical(self, it: dict) -> dict:
+        def ref(r):
+            ent = self.env.get(r['parts'][0])
+            if ent is None or ent.what != 'instance':
+                return r
+            if len(r['parts']) < 2:
+                raise _no('MEL-C007', r['span'], 'an instance is not a value')
+            if r['parts'][1] not in ent.exports:
+                raise _no('MEL-C008', r['span'], 'no such step or name in the instance')
+            return {**r, 'parts': [ent.exports[r['parts'][1]]] + list(r['parts'][2:])}
+        return _remap(it, ref, fresh=False)
+
+    def use(self, it: dict) -> None:
+        self.charge(10, it['span'])
+        if self.depth + 1 > MAX_CALLS:
+            raise _no('MEL-R007', it['span'], 'calls nested too deep')
+        found = self.comps.get(it['component'])
+        if found is None or found[0] >= self.visible:
+            raise _no('MEL-C006', it['component_span'], 'component not declared above')
+        idx, comp = found
+        inst = f"{self.scope}__{it['name']}" if self.scope else it['name']
+        if inst in self.env or inst in ('require', 'design'):
+            raise _no('MEL-C005', it['name_span'], 'already defined')
+        if len(inst) > 64:
+            raise _no('MEL-R008', it['name_span'], 'expanded name too long')
+        params = {p['name'] for p in comp['params']}
+        given: dict = {}
+        for a in it['args']:
+            if a['name'] in given:
+                raise _no('MEL-C005', a['name_span'], 'argument given twice')
+            given[a['name']] = a
+        for a in it['args']:
+            if a['name'] not in params:
+                raise _no('MEL-C003', a['name_span'], 'unknown parameter')
+        for p in comp['params']:
+            if p['name'] not in given:
+                raise _no('MEL-C004', it['name_span'], 'missing argument')
+        ent = Entity('instance', exports={})
+        self.env[inst] = ent
+        local = {}
+        for p in comp['params']:
+            local[p['name']] = self.bind(p, given[p['name']], f"{inst}__{p['name']}")
+        saved = (self.scope, self.visible, self.depth)
+        self.scope, self.visible, self.depth = inst, idx, self.depth + 1
+        self.arith.scope = inst
+        try:
+            for body in comp['items']:
+                renamed = self.rename(body, local, inst)
+                self.item(renamed)
+                if body['item'] == 'use':
+                    local[body['name']] = f"{inst}__{body['name']}"
+                else:
+                    local[body['name']] = renamed['name']
+                    if body['item'] in ('step', 'name'):
+                        ent.exports[body['name']] = renamed['name']
+        finally:
+            self.scope, self.visible, self.depth = saved
+            self.arith.scope = saved[0]
+
+    def bind(self, p: dict, arg: dict, name: str) -> str:
+        v = arg['value']
+        if p['type'] == 'solid':
+            if v['kind'] != 'ref':
+                raise _no('MEL-C009', v['span'], 'must reference a solid')
+            step, sel, sp = self.target(v)
+            if sel is not None or self.env[step].makes != 'solid':
+                raise _no('MEL-C007', sp, 'not a whole solid')
+            return v['parts'][0]
+        if len(name) > 64:
+            raise _no('MEL-R008', arg['name_span'], 'expanded name too long')
+        self.let({'item': 'let', 'name': name, 'value': v, 'span': arg['span'], 'name_span': arg['name_span']})
+        ent = self.env[name]
+        if ent.computed is not None:
+            d, lo, hi = ent.computed[0], ent.computed[1], ent.computed[2]
+        elif ent.literal['kind'] == 'quantity':
+            d, lo, hi, _ = self.compute(ent.literal)
+        else:
+            raise _no('MEL-C009', v['span'], 'not a single quantity')
+        if tuple(d) != PARAM_DIMS[p['type']]:
+            raise _no('MEL-C010', v['span'], 'wrong dimension for the parameter')
+        if p['type'] == 'count' and not (lo == hi and lo == int(lo) and lo >= 0):
+            raise _no('MEL-C012', v['span'], 'a count is a whole number of at least 0')
+        return name
+
+    def rename(self, it: dict, local: dict, inst: str) -> dict:
+        def ref(r):
+            return {**r, 'parts': [local.get(r['parts'][0], '?' + r['parts'][0])] + list(r['parts'][1:])}
+        out = _remap(it, ref, fresh=True)
+        if it['item'] != 'use':
+            out['name'] = f"{inst}__{it['name']}"
+            if len(out['name']) > 64:
+                raise _no('MEL-R008', it['name_span'], 'expanded name too long')
+        return out
 
     def capability_field(self, item):
         raise _no('MEL-C001', item['span'], 'a capability field in a construction design')
@@ -462,6 +609,8 @@ class Derivation:
             if fname not in fields:
                 raise _no('MEL-C004', item['name_span'], 'missing field')
         self.at = name
+        if self.v4:
+            self.expanded.append(item)
         if kind == 'copy':
             self.declare(name, item['name_span'], self.copy_step(item, fields))
             return
@@ -1036,3 +1185,32 @@ def derive(smap: dict) -> tuple[dict, list[dict], int]:
     d = Derivation(smap)
     ir = d.run()
     return ir, d.obligations, d.work
+
+
+def _remap(it: dict, fn, fresh: bool) -> dict:
+    """An item with ``fn`` applied to every reference, in tree order; with ``fresh`` every node is a new dict."""
+    def value(v):
+        k = v['kind']
+        if k == 'ref':
+            return fn(v)
+        if k == 'list':
+            return {**v, 'items': [value(x) for x in v['items']]}
+        if k == 'binary':
+            return {**v, 'left': value(v['left']), 'right': value(v['right'])}
+        if k == 'neg':
+            return {**v, 'operand': value(v['operand'])}
+        if k == 'sqrt':
+            return {**v, 'arg': value(v['arg'])}
+        if k == 'paren':
+            return {**v, 'inner': value(v['inner'])}
+        return dict(v) if fresh else v
+    out = dict(it)
+    if it['item'] == 'let':
+        out['value'] = value(it['value'])
+    elif it['item'] == 'name':
+        out['target'] = fn(it['target'])
+    elif it['item'] in ('step', 'require'):
+        out['fields'] = [{**f, 'value': value(f['value'])} for f in it['fields']]
+    elif it['item'] == 'use':
+        out['args'] = [{**f, 'value': value(f['value'])} for f in it['args']]
+    return out
