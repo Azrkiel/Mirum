@@ -249,6 +249,7 @@ class _ParserV2(_Parser):
                        'supported: "0.1", "0.2"')
         semi = self._punct(';')
         header_notes = Notes(header_lead, self._take_trailing(semi.span.end.line))
+        components = self._components()
         design_lead = self._leading()
         design = self._keyword('design')
         name = self._name()
@@ -269,7 +270,10 @@ class _ParserV2(_Parser):
         end_comments = self._take_before(1 << 62)
         return ProgramV2(version.text, name.text, tuple(items), Span(first.span.start, close.span.end),
                          name.span, Span(design.span.start, close.span.end), header_notes, design_notes,
-                         close_notes, end_comments)
+                         close_notes, end_comments, components)
+
+    def _components(self) -> tuple:
+        return ()  # MEL 0.4 declares components here
 
     def _item(self, lead: tuple[str, ...]):
         tok = self.tok
@@ -485,3 +489,98 @@ class _ParserV3(_ParserV2):
         if token.kind == 'number' or token.kind == 'string':
             return _Parser._value(self, depth if depth <= MAX_DEPTH else MAX_DEPTH)
         return _ParserV2._value(self, depth)
+
+
+# ---------------------------------------------------------------- MEL 0.4 (LANGUAGE-0.4.md)
+
+from .lexer import tokenize_v0_4  # noqa: E402
+from .syntax import ComponentDecl, Param, UseDecl  # noqa: E402
+
+V0_4 = '0.4'
+CONSTRUCTION_VERSIONS = (V0_2, V0_3, V0_4)
+
+
+def parse_v0_4(source: bytes | str) -> ProgramV2:
+    tokens, comments = tokenize_v0_4(source)
+    return _ParserV4(tokens, comments).program()
+
+
+def parse_construction(source: bytes | str) -> ProgramV2:  # noqa: F811 - 0.4 joins the 0.2 and 0.3 frontends
+    """Parse a 0.2, 0.3 or 0.4 source with its own frontend (the header picks it)."""
+    version = sniff_version(source)
+    if version == V0_4:
+        return parse_v0_4(source)
+    return parse_v0_3(source) if version == V0_3 else parse_v0_2(source)
+
+
+class _ParserV4(_ParserV3):
+    """0.3 plus components, declared between the header and the design:
+
+        component = "component" name "(" [param {"," param}] ")" "{" {item} "}"
+        param     = name ":" type
+        use       = "use" name name "{" {name "=" value ";"} "}"      (an item of a design or a body)
+    """
+
+    VERSION = V0_4
+    pending_lead: tuple[str, ...] | None = None  # comments read before the design header, kept for it
+
+    def _components(self) -> tuple:
+        out = []
+        while True:
+            lead = self._leading()
+            if not (self.tok.kind == 'keyword' and self.tok.text == 'component'):
+                self.pending_lead = lead
+                return tuple(out)
+            out.append(self._component(lead))
+
+    def _leading(self) -> tuple[str, ...]:
+        pending = self.pending_lead
+        if pending is not None:
+            self.pending_lead = None
+            return pending + super()._leading()
+        return super()._leading()
+
+    def _component(self, lead) -> ComponentDecl:
+        tok = self._advance()
+        name = self._name()
+        self._punct('(', "'('")
+        params = []
+        if not self._is(')'):
+            while True:
+                pname = self._name()
+                self._punct(':', "':'")
+                ptype = self._name()
+                params.append(Param(pname.text, ptype.text, Span(pname.span.start, ptype.span.end), pname.span,
+                                    ptype.span))
+                if self._is(','):
+                    self._advance()
+                    continue
+                break
+        self._punct(')', "')'")
+        brace = self._punct('{', "'{'")
+        notes = Notes(lead, self._take_trailing(brace.span.end.line))
+        items = []
+        while True:
+            ilead = self._leading()
+            if self._is('}'):
+                close = self._advance()
+                close_notes = self._close_notes(ilead, close)
+                break
+            if self.tok.kind == 'eof':
+                raise make('MEL-P011', self.tok.span, 'Unexpected end of input; expected } to close the component')
+            items.append(self._item(ilead))
+        return ComponentDecl(name.text, tuple(params), tuple(items), Span(tok.span.start, close.span.end),
+                             name.span, notes, close_notes)
+
+    def _item(self, lead: tuple[str, ...]):
+        tok = self.tok
+        if tok.kind == 'keyword' and tok.text == 'use':
+            self._advance()
+            comp = self._name()
+            name = self._name()
+            brace = self._punct('{', "'{'")
+            notes = Notes(lead, self._take_trailing(brace.span.end.line))
+            args, close, close_notes = self._block()
+            return UseDecl(comp.text, name.text, args, Span(tok.span.start, close.span.end), comp.span, name.span,
+                           notes, close_notes)
+        return super()._item(lead)
