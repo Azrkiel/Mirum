@@ -1,0 +1,213 @@
+{
+ "R5": {
+  "agreement": {
+   "accepted": 279,
+   "agree": 409,
+   "built": 279,
+   "ir_identical": 279,
+   "level_never_above_rechecker": true,
+   "not_evaluated_listed": true,
+   "parse_refused": 0,
+   "passed": true,
+   "programs": 409,
+   "refusal_same_code": 130,
+   "refusal_same_span": 130,
+   "refused": 130,
+   "verdicts": 37
+  },
+  "checklist": {
+   "1_independence": true,
+   "2_agreement": true,
+   "3_mutation": true,
+   "4_level": true,
+   "5_not_evaluated_listed": true
+  },
+  "frozen": {
+   "corpus_files_sha256": "9fe315a63cbd59da3dde28d26ccbd52a7cb90b69ac0421ed68a9b920a22f525f",
+   "manifest_sha256": "326baf66f831dee69e0804c55213030fb620f940f697dedf9260215787ddae60",
+   "mutants_sha256": "e965e4209fb43781cd231cf25afea6a97f7d22ca827b07cac59d6ccc053a47f3",
+   "steps_expected_sha256": "2836213ffc14c695e16a7689b594d7db2226fb4245afb53b747555d3a891e99c"
+  },
+  "level": {
+   "cases": 24,
+   "passed": true
+  },
+  "mutation": {
+   "broken": [],
+   "caught": 69,
+   "exercised": 69,
+   "missed": 0,
+   "mutants": 87,
+   "not_exercised": [
+    "temperature_equal",
+    "work_cap",
+    "alias_cap",
+    "requirement_reads_step",
+    "revolve_full",
+    "circle_side_edges",
+    "frame_xz_normal",
+    "loft_offsets",
+    "fold_back_sign",
+    "closed_two_lines",
+    "open_returns",
+    "alias_target",
+    "alias_depth",
+    "design_name_case",
+    "solver_pivot_max",
+    "touching_ignored",
+    "on_segment_strict",
+    "arc_center_y"
+   ],
+   "passed": true
+  },
+  "passed": true
+ },
+ "S1": {
+  "frontend": {
+   "corpus_median_ms": 0.8166405,
+   "corpus_p95_ms": 1.463727,
+   "corpus_samples": 3080,
+   "largest_bytes": 63935,
+   "largest_median_ms": 134.996081,
+   "largest_median_stage_ms": {
+    "lex": 59.24358,
+    "lower": 47.3425255,
+    "parse": 15.640133
+   },
+   "largest_p95_ms": 159.518972,
+   "passed": true,
+   "targets_ms": {
+    "corpus_p95": 5.0,
+    "largest_p95": 200.0
+   }
+  },
+  "memory": {
+   "baseline_kb": 333396,
+   "builds": 100,
+   "failures": [],
+   "final_kb": 340220,
+   "growth": 0.020468151987426363,
+   "passed": true,
+   "peak_kb": 340220,
+   "restart": {
+    "identical_to_cold": true,
+    "killed_pid": 627,
+    "new_pid": 828,
+    "rebuild_ok": true,
+    "restarts": 1
+   },
+   "target_growth": 0.1
+  },
+  "stages": {
+   "cold_ok": 154,
+   "cold_total_s": 154.478061643,
+   "identical": 154,
+   "passed": true,
+   "programs": 154,
+   "target_saving": 0.3,
+   "warm_ok": 154,
+   "warm_saving": 0.9770218723018211,
+   "warm_total_s": 3.549616627
+  }
+ },
+ "S2": {
+  "corpus": {
+   "identical": 154,
+   "programs": 154,
+   "second_reused_all": 154
+  },
+  "edits": {
+   "count": 105,
+   "identical_to_cold": 105,
+   "rebuilt_as_expected": 105,
+   "renames": 12,
+   "renames_rebuilt_nothing": 12
+  },
+  "frozen_edits_sha256": "f169e5618691d1c0c92bc401a0dd8bbef0fc70a2df91c30fd7e7002ba449fa50",
+  "poison": {
+   "detected_and_rebuilt": 25,
+   "seeded": 25
+  },
+  "timing": {
+   "full_warm_ms": [
+    178.260983,
+    180.095097,
+    178.403848,
+    179.595575,
+    178.531534,
+    179.035089,
+    181.177853,
+    178.534608,
+    183.604631,
+    178.144752
+   ],
+   "incremental_ms": [
+    72.744724,
+    73.18492,
+    73.691855,
+    72.950961,
+    73.58164,
+    72.788078,
+    73.558927,
+    72.322714,
+    75.994026,
+    73.165611
+   ],
+   "median_full_warm_ms": 178.7848485,
+   "median_incremental_ms": 73.1752655,
+   "median_one_shot_cold_ms": 1016.867882,
+   "one_shot_cold_ms": [
+    1062.984413,
+    1013.1901,
+    1016.867882
+   ],
+   "passed": false,
+   "share_of_full_warm": 0.40929232042837227,
+   "share_of_one_shot_cold": 0.07196142861359446,
+   "target_share": 0.25
+  }
+ },
+ "S3": {
+  "corpus": {
+   "agree": 154,
+   "cached_equals_cold": 154,
+   "full_recheck_same": 154,
+   "named": 154,
+   "passed": true,
+   "programs": 154,
+   "unchanged_rechecks_caps_only": 154
+  },
+  "delivered_untouched_passed": true,
+  "edit_set": "v2",
+  "edits": {
+   "agree": 180,
+   "builds_refused": [],
+   "cached_equals_cold": 180,
+   "clearance_as_expected": 180,
+   "clearance_carried": 35,
+   "clearance_measured": 40,
+   "edits": 180,
+   "full_recheck_same": 180,
+   "item1_passed": true,
+   "item2_passed": true,
+   "item3_passed": true,
+   "item4_passed": true,
+   "mutations": 23,
+   "mutations_fresh": 23,
+   "named": 180,
+   "obligations_carried_total": 1411,
+   "obligations_rechecked_total": 767,
+   "s2_edits": 105,
+   "s3_edits": 75,
+   "touched_exactly": 180
+  },
+  "fresh_passed": true,
+  "frozen_edits_sha256": "c623dc3b593aaa7faa1535ba49fd501b2764eaa3689c3c3da4dd0fff808db0bb"
+ },
+ "ci_run": 50925393305,
+ "image": "sha256:112a4157e7d7fd0f443139910baad47f8da0d2e3e633d076f88125ff3f3976e0",
+ "note": "Summaries only. The whole JSON of each gate is in the job log as one gzip+base64 line (MEL-SPEED-S1/S2/S3 and MEL-R5 -JSON-GZ-B64).",
+ "pr_head": "836baa665c871b0cf2d8c0132d2e445e4aa9276d",
+ "tested_merge_commit": "26e1cf807613063cc48bf9283a59ba714cd12a0a",
+ "what": "MEL speed settings on by default (PR #208): the S1, S2, S3 and R5 gates rerun on the PR head in the gate image"
+}
