@@ -1,0 +1,8 @@
+{
+ "generator_sha256": "3586a49ba7775b800e512c19655df56c2377a4383d989bd968e4e2dd6af469ea",
+ "parts": 10000,
+ "root": "model",
+ "root_sha256": "7d10103c90edc3b633f04c3c169a40df27039209fbbe34ddf10eb27b17ac0d70",
+ "seed": 20261226,
+ "units": 10001
+}
