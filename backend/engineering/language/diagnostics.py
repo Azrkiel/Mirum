@@ -181,6 +181,8 @@ CONSTRUCTION = {
     'MEL-C031': 'Not exported by the imported part',  # reading a non-export, or naming an imported step
     'MEL-C032': 'Not a part',  # a part with require, or not one solid; importing a design
     'MEL-C033': 'Selector of the wrong kind',  # MEL 0.5 (R4): typed faces and edges
+    'MEL-C034': 'Placement is not exact or does not hold',  # MEL 0.5 (U3)
+    'MEL-C035': 'Not allowed in an assembly, or an assembly where it cannot go',  # MEL 0.5 (U3)
 }
 RESOURCE = {
     'MEL-R001': 'More than 2,000 steps',
@@ -193,6 +195,8 @@ RESOURCE = {
     'MEL-R008': 'Expanded name longer than 64 characters',  # MEL 0.4 (M3)
     'MEL-R009': 'Import graph deeper than 64',  # MEL 0.4 (U2)
     'MEL-R010': 'More than 10,000,000 units in a model',  # MEL 0.4 (U2)
+    'MEL-R011': 'Too many placements',  # MEL 0.5 (U3): an array over 1,000,000 or a model over 100,000,000 leaves
+    'MEL-R012': 'Worker over its memory cap',  # MEL 0.5 (U3)
 }
 EXECUTION = {
     'MEL-X001': 'Step not supported by the backend',
@@ -242,6 +246,8 @@ HINTS.update({
     'MEL-C032': 'A part takes no require block and ends with one solid; only parts can be imported.',
     'MEL-C033': 'Select a face or edge of the kind the field takes: planar faces for remove, corner edges for '
                 'fillet and chamfer.',
+    'MEL-C034': 'Use quarter turns with attach, seat and exports, give attach or move, and seat faces that touch.',
+    'MEL-C035': 'An assembly imports, places, exports and checks; parts and designs cannot import assemblies.',
     'MEL-R001': 'Use at most 2,000 steps.',
     'MEL-R002': 'Use at most 256 pattern instances in total.',
     'MEL-R003': 'Point the alias at its target directly; chains are limited to depth 8.',
@@ -252,6 +258,9 @@ HINTS.update({
     'MEL-R008': 'Use shorter instance or item names; an expanded name is limited to 64 characters.',
     'MEL-R009': 'Flatten the import graph to at most 64 levels.',
     'MEL-R010': 'Split the model; it may hold at most 10,000,000 units.',
+    'MEL-R011': 'Split the array or the model: an array holds at most 1,000,000 elements and a model 100,000,000 '
+                'leaf placements.',
+    'MEL-R012': 'Split the part: a worker builds within 4 GiB.',
     'MEL-X001': 'Choose a backend that supports this step; there is no fallback.',
     'MEL-X002': 'Change the step values; the kernel could not build them.',
     'MEL-X003': 'Select a face or edge that still exists at this point of the design.',
