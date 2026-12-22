@@ -65,9 +65,10 @@ def split_source(text: bytes) -> tuple[bytes, list[str]]:
 
 
 class UnitModel:
-    def __init__(self, store=None, max_depth: int | None = None):
+    def __init__(self, store=None, max_depth: int | None = None, max_values: int | None = None,
+                 memo_refs=('memo',)):
         from engineering.language.units import MAX_IMPORT_DEPTH
-        self.engine = Engine(store, push=True)
+        self.engine = Engine(store, push=True, max_values=max_values, memo_refs=memo_refs)
         self.max_depth = max_depth or MAX_IMPORT_DEPTH
         e = self.engine
 

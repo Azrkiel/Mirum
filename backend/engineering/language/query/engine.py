@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections import OrderedDict
 from dataclasses import dataclass, field
 
 __all__ = ['Engine', 'Counters']
@@ -77,9 +78,15 @@ class Engine:
     what it read, so a change costs work only above it, not a walk of the whole memo table. Off by default (U1's
     engine checks every dependency on demand); results are the same either way."""
 
-    def __init__(self, store=None, push: bool = False):
+    def __init__(self, store=None, push: bool = False, max_values: int | None = None, memo_refs=('memo',)):
+        """U4 (local half): with a store, ``max_values`` keeps at most that many query outputs in memory (least
+        recently used dropped; a dropped output is read back from the store, hash-checked, when next needed), so a
+        model larger than memory keeps its memo on disk. ``memo_refs``: the store refs whose memo tables are
+        loaded and merged (separate processes may each save their own part of one model's table)."""
         self.store = store
         self.push = push
+        self.max_values = max_values if store is not None else None
+        self._loaded: OrderedDict = OrderedDict()
         self.rdeps: dict = {}  # push: node -> queries that read it ('input', key) for an input
         self.dirty: set = set()
         self.revision = 0
@@ -90,7 +97,8 @@ class Engine:
         self._active: set = set()
         self.trace: list | None = None  # MEL 0.4 (U2): when a list, every (query, key) that runs is appended
         if store is not None:
-            self._load()
+            for ref in memo_refs:
+                self._load(ref)
 
     # ------------------------------------------------------------ setup
     def query(self, name: str):
@@ -142,6 +150,9 @@ class Engine:
                 memo.verified = self.revision
                 self.counters.queries_reused += 1
                 self.dirty.discard(node)
+                if self.push:  # a memo loaded from the store has no reverse edges yet: add them as it is verified
+                    for name_, key_, _ in memo.deps:
+                        self.rdeps.setdefault((name_, key_), set()).add(node)
                 return value, memo.out
         return self._run(node, memo)
 
@@ -178,6 +189,7 @@ class Engine:
         if self.store is not None:
             self.store.put(data)
         self.memo[node] = _Memo(out, ctx.deps, self.revision, value, True)
+        self._touch(node)
         if self.push:
             self.dirty.discard(node)
             for name_, key_, _ in ctx.deps:
@@ -192,20 +204,32 @@ class Engine:
             self.counters.store_misses += 1
             return _MISSING
         memo.value, memo.loaded = json.loads(data), True
+        self._touch(node)
         return memo.value
 
+    def _touch(self, node) -> None:
+        if self.max_values is None:
+            return
+        self._loaded[node] = None
+        self._loaded.move_to_end(node)
+        while len(self._loaded) > self.max_values:
+            old, _ = self._loaded.popitem(last=False)
+            m = self.memo.get(old)
+            if m is not None:
+                m.value, m.loaded = None, False
+
     # ------------------------------------------------------------ persistence
-    def save(self) -> str | None:
-        """Write the memo table to the store; returns its hash (also the store's ``memo`` ref)."""
+    def save(self, ref: str = 'memo') -> str | None:
+        """Write the memo table to the store; returns its hash (also the store's ``ref``, ``memo`` by default)."""
         if self.store is None:
             return None
         table = [[name, key, m.out, [list(d) for d in m.deps]] for (name, key), m in sorted(self.memo.items())]
         digest = self.store.put(_canonical({'schema': 'mirum_query_memo_v0_1', 'memo': table}))
-        self.store.set_ref('memo', digest)
+        self.store.set_ref(ref, digest)
         return digest
 
-    def _load(self) -> None:
-        digest = self.store.ref('memo')
+    def _load(self, ref: str = 'memo') -> None:
+        digest = self.store.ref(ref)
         table = self.store.get_json(digest) if digest else None
         if not table or table.get('schema') != 'mirum_query_memo_v0_1':
             return
