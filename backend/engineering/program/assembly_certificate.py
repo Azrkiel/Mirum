@@ -59,6 +59,13 @@ def _level(obligations, checks, measurement) -> dict:
     return {'reported': 'L2', 'blocked_by': None, 'gates': False}
 
 
+def _timeless(value):
+    """U4: a certificate holds no wall-clock times, so the same model gives the same certificate on every run."""
+    if isinstance(value, dict):
+        return {k: _timeless(v) for k, v in value.items() if k != 'seconds'}
+    return value
+
+
 def certificate(compiled, *, measurement: dict | None, children: dict, rechecked: dict | None = None) -> dict:
     """``compiled``: the ``CompiledAssembly``; ``measurement``: ``assembly_build.run``'s result for it, with
     ``boxes``; ``children``: content hash -> certificate of every unit it imports."""
@@ -75,7 +82,7 @@ def certificate(compiled, *, measurement: dict | None, children: dict, rechecked
         'boxes': {h: list(b) for h, b in sorted((measurement or {}).get('boxes', {}).items())},
         'checks': checks,
         'build': {k: (measurement or {}).get(k) for k in ('distinct_parts', 'parts_built')},
-        'step': (measurement or {}).get('step'),
+        'step': _timeless((measurement or {}).get('step')),
     }
     cert['level'] = _level(obligations, checks, measurement)
     cited = []
