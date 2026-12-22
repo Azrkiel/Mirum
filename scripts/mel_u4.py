@@ -41,6 +41,7 @@ FROZEN = U.FROZEN
 FROZEN_MANIFEST_SHA256 = 'c07559502c859072bbb268671d4feb70bb3aa4c306a4ec747d70284d086762c9'  # manifest.json
 MEMORY_CAP = 4 * 1024 ** 3
 EDIT_BUDGET_MS = 200  # proposed, as in U2
+MEMO_VALUES = 250_000  # query outputs kept in memory at most; the rest are read back from the store when needed
 
 
 def sha(b: bytes) -> str:
@@ -268,7 +269,7 @@ def _memo_batch(args) -> list:
         name = 'u' + h[:16]
         m.set_unit(name, src, [])
         r = m.model(name)
-        if not r['ok']:
+        if not r['ok'] or not m.engine.get('interface', name)['ok']:  # the interface too, which importers read
             raise RuntimeError(f'part {i} did not compile: {r}')
         out.append((i, name, h))
     m.engine.save(ref)
@@ -303,14 +304,14 @@ def ten_million_gate(edits: dict, m: dict, parts: int | None = None, workers: in
         texts[n] = src
     root_name = n
     links, importers = {}, {x: [] for x in texts}
-    for x, t in texts.items():
-        links[x] = [names[c] for c in split_source(t)[1]]
+    for x, t in texts.items():  # a source with no 'sha256:' has no import line (each part of this model)
+        links[x] = [names[c] for c in split_source(t)[1]] if b'sha256:' in t else []
         for c in links[x]:
             importers[c].append(x)
     steps = parts * 100
     bound = 4 * math.log2(steps)
     t1 = time.perf_counter()
-    qm = UnitModel(store=ContentStore(store_dir, compress=True), max_values=20_000,
+    qm = UnitModel(store=ContentStore(store_dir, compress=True), max_values=MEMO_VALUES,
                    memo_refs=tuple(b[1] for b in batches))
     for x, t in texts.items():
         qm.set_unit(x, t, links[x])
@@ -362,10 +363,11 @@ def ten_million_gate(edits: dict, m: dict, parts: int | None = None, workers: in
     final_root = qm.model(root_name)['root']
     # U1: a restarted process with a warm store reruns no query for the unchanged model
     qm.engine.save('memo-main')
+    gc.unfreeze()  # frozen objects are never collected: without this the first engine would stay in memory
     del qm
     gc.collect()
     t3 = time.perf_counter()
-    q2 = UnitModel(store=ContentStore(store_dir, compress=True), max_values=20_000, memo_refs=('memo-main',))
+    q2 = UnitModel(store=ContentStore(store_dir, compress=True), max_values=MEMO_VALUES, memo_refs=('memo-main',))
     for x, t in texts.items():
         q2.set_unit(x, t, links[x])
     again = q2.model(root_name)

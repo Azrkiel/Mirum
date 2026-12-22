@@ -92,7 +92,12 @@ def test_composed_recheck_touches_edited_part_and_ancestors(tmp_path, monkeypatc
     assert all(r.get('agree') for r in res.values())
     assert sorted(first['rechecked']) == sorted(graph.units) and 'carried' not in first
     again: dict = {}
-    _recheck(graph, sources, out, memo, again)
+    import copy
+    timed = copy.deepcopy(out)
+    for m in timed['measurements'].values():  # another run of the same build: only its wall-clock times differ
+        if 'seconds' in m:
+            m['seconds'] = {k: v + 1.0 for k, v in m['seconds'].items()}
+    _recheck(graph, sources, timed, memo, again)
     assert sorted(again['carried']) == sorted(graph.units) and 'rechecked' not in again
     root2, store2, part = _edit(root, store)
     graph2, sources2, out2 = _certify(root2, store2, tmp_path / 'b')
