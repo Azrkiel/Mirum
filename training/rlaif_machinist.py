@@ -430,7 +430,7 @@ def load_prompt_dataset(
                 try:
                     record = json.loads(line.strip())
                     prompt = record.get("prompt", record.get("part_description", ""))
-                    if not prompt:
+                    if not prompt or record.get("reusable") is False:  # made from an uploaded file
                         continue
                     if record.get("success", True) is False:
                         failed_prompts.append(prompt)

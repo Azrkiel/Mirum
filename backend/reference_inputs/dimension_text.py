@@ -13,7 +13,7 @@ _FRACTION = re.compile(r'(?<![\d.,/])(?:(\d{1,4})(?:\s+|\s*-\s*))?(\d{1,3})\s*/\
 _NUMBER = re.compile(r'(?<![\d.,])(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:[.,]\d+)?|[.,]\d+)(?![\d])')
 # A count ("4X" before a symbol) and a tolerance ("±0.1", "+0.2/-0.1") are printed numbers but not the size.
 _COUNT = re.compile(r'(?<![\d.,])\d{1,3}\s*[xX\u00d7]\s*(?=[\u00d8\u00f8\u2300\u03c6RrM])')
-_TOLERANCE = re.compile(r'\u00b1\s*[\d.,]+|\+\s*[\d.,]+(?:\s*/?\s*[-\u2212]\s*[\d.,]+)?')
+_TOLERANCE = re.compile(r'\u00b1\s*[\d.,]+|\+\s*[\d.,]+(?:\s*(?:/\s*)?[-\u2212]\s*[\d.,]+)?')
 # "in" is also a preposition ("DIMENSIONS IN MM", "6 IN PLATE"): it is a unit only right after a number.
 _INCH = re.compile(r'\d\s*(?:"|\u2033|\'\')|\d\s*in\b\.?(?!\s*[a-z])|\binch(?:es)?\b', re.I)
 _MM = re.compile(r'(?:(?<=\d)|\b)mm\b|\bmillimet(?:er|re)s?\b', re.I)

@@ -272,6 +272,8 @@ def mine_telemetry_pairs(
                     continue
                 if not rec.get("success"):
                     continue
+                if rec.get("reusable") is False:  # made from an uploaded file
+                    continue
                 if rec.get("attempt", 99) > min_attempts_filter:
                     continue
                 code = rec.get("code", "")

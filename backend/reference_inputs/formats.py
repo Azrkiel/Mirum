@@ -108,7 +108,7 @@ def detect(data: bytes) -> str:
     if text[:5].lower() == b'solid' and re.search(rb'\bfacet\s+normal\b', data[:65536], re.I):
         return 'stl'
     if b'\0' not in data[:4096] and re.search(rb'(?m)^v\s+-?[\d.]', data[:1 << 20]) \
-            and re.search(rb'(?m)^f\s+\d', data[:1 << 20] + b'\n' + data[-(1 << 20):]):
+            and re.search(rb'(?m)^f\s+-?\d', data[:1 << 20] + b'\n' + data[-(1 << 20):]):
         return 'obj'
     raise ReferenceError('This file type is not supported. Upload a PNG, JPEG, WebP or BMP picture, '
                          'a PDF or DXF drawing, or a STEP, IGES, STL, OBJ or 3MF model.')

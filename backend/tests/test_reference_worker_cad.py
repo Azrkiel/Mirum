@@ -125,6 +125,9 @@ def test_a_dxf_cannot_open_pictures_on_this_machine(tmp_path, monkeypatch, neste
         home.add_image(document.add_image_def(filename=name, size_in_pixel=(64, 64)), insert=(10, 10), size_in_units=(40, 40))
     if nested:
         space.add_blockref('B', (0, 0))
+    style = tmp_path / 'secret-style.txt'
+    style.write_text('not a plot style')
+    space.dxf_layout.dxf.current_style_sheet = str(style)
     text = io.StringIO()
     document.write(text)
     opened, real = [], Image.open

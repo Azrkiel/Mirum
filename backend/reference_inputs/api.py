@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 from typing import Literal
 from urllib.parse import unquote
 
@@ -31,6 +32,15 @@ async def bounded_body(request: Request, limit: int = MAX_UPLOAD_BYTES) -> bytes
     return bytes(contents)
 
 
+def visitor(key: str) -> str:
+    """Who counts as one visitor: an IPv6 household or host owns a whole /64, so its addresses count together."""
+    try:
+        address = ipaddress.ip_address(key)
+    except ValueError:
+        return key
+    return key if address.version == 4 else str(ipaddress.ip_network((address, 64), strict=False))
+
+
 def attach_reference_routes(app, limiter) -> None:
     uploading: set[str] = set()  # clients with an upload in progress; touched only on the event loop
 
@@ -47,7 +57,7 @@ def attach_reference_routes(app, limiter) -> None:
         only shown back to the user. The type is decided from the bytes.
         """
         name = display_name(unquote(request.headers.get('X-Mirum-Filename', ''))[:400])
-        client = client_key(request)
+        client = visitor(client_key(request))
         if client in uploading:  # so one visitor cannot hold every reading slot, or many buffered bodies
             raise ReferenceError('Your last file is still being read. Try again in a few seconds.', status=503)
         uploading.add(client)

@@ -48,6 +48,10 @@ class GenerationPlans:
                 return
             del self._entries[holding[0]]
 
+    def purge(self) -> None:
+        with self._lock:
+            self._prune(time.monotonic())
+
     def store(self, binding: PlanBinding, plan: GenerationPlan, *, ttl: float) -> str:
         plan_id = secrets.token_urlsafe(32)
         with self._lock:
