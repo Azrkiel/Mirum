@@ -2,8 +2,8 @@
 
 Status: components implemented (M3 of the MEL roadmap; [plan](../../2026-12-21-mel-0.4-components.md),
 [evidence](evidence/mel-0.4/M3.md)); component contracts implemented (R3, section 12;
-[plan](../../2026-12-21-mel-r3-contracts.md), [evidence](evidence/mel-0.4/R3.md)). Part imports (U2) are proposed in
-section 13, which waits for Kevin's approval before any of its code merges. Extension: .mir.
+[plan](../../2026-12-21-mel-r3-contracts.md), [evidence](evidence/mel-0.4/R3.md)). Part imports (U2) are specified in
+section 13, approved by Kevin on 2026-12-22; its code follows. Extension: .mir.
 MEL 0.4 is [MEL 0.3](LANGUAGE-0.3.md) plus components. Everything in LANGUAGE-0.3.md applies to `"0.4"` files except
 where this document says otherwise. `"0.1"`, `"0.2"` and `"0.3"` files keep their frontends byte for byte.
 
@@ -178,10 +178,11 @@ component boss(base: solid, r: length where 0 mm < r and r <= 20 mm, h: length)
 }
 ```
 
-## 13. Part units and imports (U2): proposed, waiting for Kevin's approval
+## 13. Part units and imports (U2)
 
-No code for this section merges until Kevin approves it (scale plan U2.1). Numbers marked **proposed** are the scale
-plan's own proposals. Sections 1 to 12 are unchanged by it, and so are MEL 0.1 to 0.3.
+Approved by Kevin on 2026-12-22 (scale plan U2.1: the spec before any code). Numbers marked **proposed** are the
+scale plan's own proposals, approved with the section. Sections 1 to 12 are unchanged by it, and so are MEL 0.1 to
+0.3.
 
 ### 13.1 Parts
 
