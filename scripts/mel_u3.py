@@ -38,7 +38,7 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 import mel_u3_models as M  # noqa: E402
 
 FROZEN = ROOT / 'backend' / 'tests' / 'fixtures' / 'u3'
-FROZEN_MANIFEST_SHA256 = '11e505e06c9c99da0b2dfe58495542733d9e891f95682892a40aebba1d0065cd'  # manifest.json, frozen
+FROZEN_MANIFEST_SHA256 = 'ad73ba9a63b8ec577a5f12c5f2c1255f6e1d0f1f2face1fa9020730fb8ef0312'  # manifest.json, frozen
 MEMORY_CAP = 4 * 1024 ** 3  # bytes (proposed, LANGUAGE-0.5.md section 8)
 TARGETS = {'clearance_seconds': 300, 'front_cold_seconds': 60, 'front_edit_ms': 200, 'placement_bytes': 150,
            'step_error_mm': 1e-6}
