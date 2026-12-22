@@ -12,9 +12,10 @@ from dataclasses import dataclass
 from functools import cache
 
 from . import mel, shapes
-from .shapes import Shape, SizeError, plain
+from .shapes import Shape, SizeError, plain, slug
 
 MAX_REPAIRS = 2
+MAX_QUESTIONS = 3
 MAX_PROMPT = 4000
 
 MEL_GUIDE = '''MEL 0.3 in brief. A design is a list of named steps; every step ends in "}" and every field in ";".
@@ -104,7 +105,7 @@ def _object(text: str) -> dict:
     fenced = re.fullmatch(r'```(?:json)?\s*(.*?)\s*```', text, re.S)
     try:
         reply = json.loads(fenced.group(1) if fenced else text)
-    except ValueError:
+    except (ValueError, RecursionError):
         raise SizeError('the reply was not one JSON object') from None
     if not isinstance(reply, dict):
         raise SizeError('the reply was not one JSON object')
@@ -144,11 +145,8 @@ def _read(text: str) -> Drafted:
         if not isinstance(source, str) or not source.strip():
             raise SizeError('"mel" must be the design source')
         title = plain(reply.get('title', ''), 60) or 'Your part'
-        name = re.sub(r'[^a-z0-9]+', '-', title.lower()).strip('-')[:40] or 'part'
-        if re.fullmatch(r'con|prn|aux|nul|com\d|lpt\d', name):  # names Windows keeps for itself
-            name = f'part-{name}'
-        data = source.encode('utf-8')
-        return Drafted(mel.shape(data, id=name, title=title), {}, assumed, data)
+        data = source.encode('utf-8', 'replace')
+        return Drafted(mel.shape(data, id=slug(title), title=title), {}, assumed, data)
     raise SizeError('"kind" must be shape, design, question or cannot')
 
 

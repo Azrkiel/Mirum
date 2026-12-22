@@ -88,3 +88,49 @@ def test_python_is_not_a_design():
     for source in (b'import os\nos.system("x")', b'language mirum "0.3";\ndesign x { import os; }', b'', b'\xff\xfe'):
         with pytest.raises(SizeError):
             mel.shape(source, id='x', title='x')
+
+
+CIRCLE = '''sketch s { plane = "XY"; offset = 0 mm; profile = [["circle", 0 mm, 0 mm, 5 mm]]; }
+extrude b { profile = s; distance = %s; }'''
+
+
+def part(lets, distance='4 mm'):
+    return f'language mirum "0.3";\ndesign t {{\n{lets}\n{CIRCLE % distance}\n}}\n'.encode()
+
+
+@pytest.mark.parametrize('first, rest', [
+    ('let a0 = 0.99999999999;', 'let a{n} = a{m} * a{m};'), ('let a0 = 1.0000001;', 'let a{n} = a{m} / a{m} * a{m};'),
+    ('let a0 = 2.1;', 'let a{n} = sqrt(a{m}) * a{m};')])
+def test_arithmetic_that_would_run_for_minutes_is_refused_at_once(first, rest):
+    import time
+    lets = first + '\n' + '\n'.join(rest.format(n=n, m=n - 1) for n in range(1, 15))
+    started = time.monotonic()
+    with pytest.raises(SizeError, match='too long'):
+        mel.shape(part(lets, '4 mm * a14'), id='x', title='x')
+    assert time.monotonic() - started < 2
+
+
+@given(st.lists(st.sampled_from(['+', '*', '/', '-']), min_size=1, max_size=20), st.integers(1, 99))
+@settings(max_examples=examples(60))
+def test_ordinary_arithmetic_is_never_refused_for_its_length(operators, number):
+    lets = f'let k = 1.{number:02};\nlet v = k' + ''.join(f' {op} {n + 2}.5' for n, op in enumerate(operators)) + ';'
+    mel.compile_design(part(lets))
+
+
+def test_a_whole_number_written_with_an_exponent_is_a_size():
+    try:
+        found = {s.key: s.default for s in mel.shape(part('let n = 1e1;'), id='x', title='x').sizes}
+    except mel.DesignError:
+        return  # the language may refuse the form; it may not crash
+    assert found == {'n': 10}
+
+
+def test_newer_language_versions_are_refused_plainly():
+    with pytest.raises(SizeError, match='0.2 and 0.3'):
+        mel.shape(part('').replace(b'"0.3"', b'"0.4"'), id='x', title='x')
+
+
+def test_only_the_first_64_kb_of_a_file_are_read(tmp_path):
+    (tmp_path / 'big.mir').write_bytes(part('') + b'// ' + b'x' * 5_000_000)
+    with pytest.raises(SizeError, match='64 KB'):
+        mel.from_file(tmp_path / 'big.mir')

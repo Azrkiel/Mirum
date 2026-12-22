@@ -80,8 +80,8 @@ def show_sizes(screen: Screen, shape: Shape, values: dict) -> None:
         screen.line(screen.bold(text) if current[s.key] != s.default else text)
 
 
-def make(screen: Screen, shape: Shape, values: dict, *, root: Path | None, view: bool, notes=()) -> Path:
-    """Builds, reports and opens the 3D view. Raises ``SizeError`` or ``BuildError``."""
+def make(screen: Screen, shape: Shape, values: dict, *, root: Path | None, view: bool, notes=()) -> bool:
+    """Builds, reports and opens the 3D view. True when every check passed. Raises ``SizeError`` or ``BuildError``."""
     spec = shape.spec(values)
     screen.line(f'\nMaking {shape.title}. This takes {shape.minutes}. Press Ctrl+C to stop.')
     current = {**shape.defaults(), **values}
@@ -107,9 +107,9 @@ def make(screen: Screen, shape: Shape, values: dict, *, root: Path | None, view:
     screen.line(f'\n{screen.bold("Saved in")} {folder}')
     for name, what in result['files']:
         screen.line(f'  {name}  {screen.dim(what)}')
-    if view:
+    if view and any(name == 'view.html' for name, _ in result['files']):
         open_view(screen, folder)
-    return folder
+    return not failed
 
 
 def open_view(screen: Screen, folder: Path) -> None:
@@ -153,7 +153,8 @@ def pick_model(screen: Screen, store: Store, account: Account, wanted: str | Non
 
 
 def describe(screen: Screen, store: Store, text: str, *, model: str | None, sure: bool, root: Path | None,
-             view: bool) -> Path | None:
+             view: bool) -> bool:
+    """True when a part was made and every check passed."""
     from . import describe as words
     with http_client() as http:
         account = Account(store, http)
@@ -162,16 +163,18 @@ def describe(screen: Screen, store: Store, text: str, *, model: str | None, sure
         def ask(prompt, instructions):
             return account.ask(chosen, prompt, instructions)
         screen.progress('ChatGPT is working out the part')
+        questions = 0
         while True:
             try:
                 drafted = words.draft(ask, text, say=screen.progress)
                 break
             except words.Question as question:
-                if sure:
+                questions += 1
+                if sure or questions > words.MAX_QUESTIONS:
                     raise SizeError(f'ChatGPT asks: {question} Add the answer to your description.') from None
                 answer = screen.ask(f'\nChatGPT asks: {question}\n> ')
                 if answer.lower() in ('', 'q'):
-                    return None
+                    return False
                 text = f'{text}\n{question} {answer}'
             except words.CannotDescribe as reason:
                 raise SizeError(f'ChatGPT could not model this: {reason}') from None
@@ -183,7 +186,7 @@ def describe(screen: Screen, store: Store, text: str, *, model: str | None, sure
             if not sure:
                 edited = edit_sizes(screen, shape, values)
                 if edited is None:
-                    return None
+                    return False
                 values = edited
             notes = [f'ChatGPT wrote this design from: "{" ".join(text.split())[:300]}"',
                      *(f'Assumed: {a}' for a in drafted.assumed),
@@ -340,15 +343,18 @@ def run(args, screen: Screen, store: Store) -> int:
                         + (f' ({" / ".join(map(str, s.choices))})' if s.choices else ''))
     elif command == 'make':
         shape = shapes.get(args.shape)
-        make(screen, shape, _pairs(shape, args.set), root=args.out, view=not args.no_view)
+        good = make(screen, shape, _pairs(shape, args.set), root=args.out, view=not args.no_view)
+        return EXIT_OK if good else EXIT_FAILED
     elif command == 'build':
         shape = mel.from_file(args.file)
-        make(screen, shape, _pairs(shape, args.set), root=args.out, view=not args.no_view)
+        good = make(screen, shape, _pairs(shape, args.set), root=args.out, view=not args.no_view)
+        return EXIT_OK if good else EXIT_FAILED
     elif command == 'describe':
         if not args.yes and not sys.stdin.isatty():
             raise SizeError('Add --yes to build without showing the sizes first')
-        describe(screen, store, ' '.join(args.text), model=args.model, sure=args.yes, root=args.out,
-                 view=not args.no_view)
+        good = describe(screen, store, ' '.join(args.text), model=args.model, sure=args.yes, root=args.out,
+                        view=not args.no_view)
+        return EXIT_OK if good else EXIT_FAILED
     elif command == 'view':
         open_view(screen, args.folder.resolve())
     elif command == 'login':

@@ -40,7 +40,8 @@ Installed, it takes about 1 GB, most of it the CAD kernel. On Windows, a missing
 ## What works without signing in
 
 `mirum list` shows the ready-made shapes. Every one is built by fixed code from the sizes you set, and measured
-before you get it. A part that fails its checks is refused.
+before you get it. A rocket chamber, glider, bay or dragster that fails a check is not saved. A STEP part from a
+design is saved with the failed check marked, and the command reports failure.
 
 | Shape | What you get | Checked against your sizes |
 |---|---|---|
@@ -73,15 +74,17 @@ include that; OpenAI decides which do. Mirum never sees your password.
 ChatGPT answers with sizes for a ready-made shape, or with a design in MEL, Mirum's design language. MEL is data:
 the compiler checks it and the CAD kernel builds it. **Mirum does not run code that a model wrote here**, which is
 why this needs no sandbox. If the compiler or the kernel refuses a design, Mirum sends the reason back at most twice,
-so a description uses one to three requests. You see the sizes and what was assumed before anything is built.
+so each time you describe a part or answer a question uses one to three requests. You see the sizes and what was assumed before anything is built.
 
 Mirum checks that the result is one valid solid. It cannot check that it is what you meant, so look at it first.
 
-- Your sign-in is kept in one file that only your user can read: `%LOCALAPPDATA%\Mirum` on Windows,
+- Your sign-in is kept in one file in a folder that only your user can open: `%LOCALAPPDATA%\Mirum` on Windows,
   `~/.config/mirum` elsewhere. `mirum logout` revokes it.
 - Your description goes to OpenAI. Nothing goes to Mirum, which has no server here.
 - See or limit what Mirum uses at <https://chatgpt.com/settings/usage>.
 - `mirum models` lists the models your plan offers, and `mirum models --use NAME` picks one.
+
+A build stops at its time limit and, on Windows and Linux, at 6 GB of memory. macOS does not enforce the memory limit.
 
 ## What still needs the Docker version
 

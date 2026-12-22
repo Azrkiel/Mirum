@@ -119,6 +119,7 @@ def test_another_account_needs_its_own_registration(store):
     signin.sign_in(store, second.client, other_account=True, wait_s=20,
                    open_browser=second.browser(client_id='oaiapp_2'))
     assert (store.load().subject, store.load().client_id) == ('user-2', 'oaiapp_2')
+    assert second.revoked == ['refresh-0'] and not first.revoked  # the first account's sign-in, no longer kept
 
 
 @pytest.mark.parametrize('change, code', [
@@ -196,6 +197,26 @@ def test_signing_out_revokes_and_forgets_the_tokens(store):
     assert 'access-0' not in text and 'refresh-0' not in text and 'oaiapp_1' in text
     with pytest.raises(signin.SignInError, match='mirum login'):
         signin.Account(store, openai.client).ask('m-1', 'p', 'i')
+
+
+def test_signing_out_forgets_a_token_that_cannot_be_renewed(store):
+    from dataclasses import replace
+    openai = OpenAI()
+    account = signin.sign_in(store, openai.client, open_browser=openai.browser(), wait_s=20)
+    store.save(replace(account, refresh_token=None))
+    assert signin.sign_out(store, openai.client) and 'access-0' not in store.path.read_text()
+
+
+def test_a_setting_never_undoes_a_refresh_in_another_terminal(store):
+    store.setting('model', 'm-1')
+    with store.lock():
+        late = threading.Thread(target=store.setting, args=('model', 'm-2'))
+        late.start()
+        time.sleep(0.3)
+        assert store.setting('model') == 'm-1'
+        store._write({**store._read(), 'account': 'new'})
+    late.join()
+    assert store._read()['account'] == 'new' and store.setting('model') == 'm-2'
 
 
 def test_a_damaged_file_means_signed_out(store):
