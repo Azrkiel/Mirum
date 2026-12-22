@@ -404,9 +404,12 @@ def main(argv=None) -> int:
         ok = result['measured']['summary']['passed']
     else:
         manifest = _frozen('manifest.json')
+        # The 0.1 to 0.3 verdict digests first, in a fresh process state: the M3 corpus has rows whose verdict
+        # is a compile deadline, so they must not share the process with the tree gate's frozen model.
+        same = unchanged()
         fx = fixtures_gate(_frozen('fixtures.json')['cases'])
         tree = tree_gate(_frozen('edits.json'), manifest)
-        result = {'fixtures': fx, 'tree': tree, 'unchanged': unchanged(), 'environment': environment(),
+        result = {'fixtures': fx, 'tree': tree, 'unchanged': same, 'environment': environment(),
                   'frozen': FROZEN_SHA256}
         ok = fx['summary']['passed'] and tree['passed'] and result['unchanged']['passed']
     text = json.dumps(result, indent=1, sort_keys=True) + '\n'
