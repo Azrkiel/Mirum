@@ -1,9 +1,9 @@
 """Runs a build in its own process and publishes a finished folder, or nothing."""
 from __future__ import annotations
 
+import contextlib
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -12,8 +12,13 @@ import threading
 from datetime import datetime
 from pathlib import Path
 
+from .shapes import plain
+
 WORKER = Path(__file__).with_name('worker.py')
-_SECRET = re.compile(r'KEY|TOKEN|SECRET|PASSW|AUTH|CREDENTIAL|COOKIE', re.I)
+# All the worker is told about this computer. Everything else, secrets included, stays out.
+_PASS_ON = {'PATH', 'HOME', 'LANG', 'LC_ALL', 'LC_CTYPE', 'TMPDIR', 'TMP', 'TEMP', 'SYSTEMROOT', 'SYSTEMDRIVE', 'WINDIR',
+            'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'PROGRAMDATA', 'COMSPEC', 'PATHEXT', 'NUMBER_OF_PROCESSORS',
+            'PROCESSOR_ARCHITECTURE'}
 
 
 class BuildError(Exception):
@@ -25,7 +30,7 @@ def default_root() -> Path:
 
 
 def _environment() -> dict:
-    env = {k: v for k, v in os.environ.items() if not _SECRET.search(k) and not k.upper().startswith('PYTHON')}
+    env = {k: v for k, v in os.environ.items() if k.upper() in _PASS_ON}
     env.update(OPENBLAS_NUM_THREADS='2', OMP_NUM_THREADS='2', PYTHONDONTWRITEBYTECODE='1', PYTHONUTF8='1')
     return env
 
@@ -75,8 +80,10 @@ def run(job: dict, *, name: str, timeout_s: int, root: Path | None = None, say=l
         timer.start()
         outcome: dict = {}
         try:
-            process.stdin.write(json.dumps({**job, 'out': str(out)}).encode())
-            process.stdin.close()
+            # One line, and the pipe stays open: the worker stops itself when it closes, which is also what happens
+            # if this process is killed.
+            process.stdin.write(json.dumps({**job, 'out': str(out)}).encode() + b'\n')
+            process.stdin.flush()
             for line in process.stdout:
                 record = json.loads(line)
                 if 'progress' in record:
@@ -91,13 +98,15 @@ def run(job: dict, *, name: str, timeout_s: int, root: Path | None = None, say=l
             _kill(process)
             process.wait()
             process.stdout.close()
+            with contextlib.suppress(OSError):
+                process.stdin.close()
         if late.is_set():
             raise BuildError(f'The build took longer than {timeout_s // 60} minutes and was stopped')
         if 'result' not in outcome:
-            reason = outcome.get('failed') or 'The builder stopped before it finished'
+            reason = plain(outcome.get('failed') or 'The builder stopped before it finished, perhaps out of memory', 600)
             if outcome.get('unexpected') or not outcome:
                 kept = root / 'last-error.txt'
-                shutil.copyfile(log, kept)
+                os.replace(log, kept)  # replaces a link with that name instead of writing through it
                 reason += f'. Details are in {kept}'
             raise BuildError(reason)
         target = _folder(root, name)

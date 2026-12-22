@@ -21,6 +21,12 @@ def plain(value, limit: int) -> str:
     return ''.join(c for c in text if c.isprintable())[:limit]
 
 
+def slug(text: str) -> str:
+    """A file name part from outside text: a-z, 0-9 and dashes, never a name Windows keeps for itself."""
+    name = re.sub(r'[^a-z0-9]+', '-', text.lower()).strip('-')[:40].strip('-') or 'part'
+    return f'part-{name}' if re.fullmatch(r'con|prn|aux|nul|com\d|lpt\d', name) else name
+
+
 class SizeError(ValueError):
     """Sizes that do not make a valid part, in words for the person who typed them."""
 

@@ -18,7 +18,7 @@ def built(monkeypatch, tmp_path):
     def run(job, *, name, timeout_s, root=None, say=print):
         jobs.append(job)
         say('working')
-        return tmp_path / name, {'files': [['part.step', 'the part']], 'notes': [], 'facts': [['Size', '1 mm']],
+        return tmp_path / name, {'files': [['part.step', 'the part'], ['view.html', 'the 3D view']], 'notes': [], 'facts': [['Size', '1 mm']],
                                  'checks': [{'name': 'One solid', 'passed': True}]}
     monkeypatch.setattr(build, 'run', run)
     opened = []
@@ -160,7 +160,7 @@ def test_text_from_a_model_cannot_become_markup(tmp_path):
 # ------------------------------------------------------------------ the build process
 
 def test_the_worker_gets_no_secrets(monkeypatch):
-    for name in ('OPENAI_API_KEY', 'GITHUB_TOKEN', 'my_password', 'AWS_SECRET', 'PYTHONPATH'):
+    for name in ('OPENAI_API_KEY', 'GH_PAT', 'DATABASE_URL', 'HTTPS_PROXY', 'my_password', 'PYTHONPATH'):
         monkeypatch.setenv(name, 'x')
     env = build._environment()
     assert 'PATH' in {k.upper() for k in env} and not [k for k, v in env.items() if v == 'x']
@@ -180,3 +180,74 @@ def test_a_slow_worker_is_stopped(tmp_path, monkeypatch):
     with pytest.raises(build.BuildError, match='longer than'):
         build.run({'title': 'x'}, name='x', timeout_s=2, root=tmp_path / 'out')
     assert not list((tmp_path / 'out').iterdir()) and time.monotonic() - started < 30
+
+
+def test_a_planted_link_is_replaced_not_followed(tmp_path):
+    mine = tmp_path / 'mine.txt'
+    mine.write_text('keep')
+    root = tmp_path / 'out'
+    root.mkdir()
+    try:
+        (root / 'last-error.txt').symlink_to(mine)
+    except OSError:
+        pytest.skip('this Windows account may not make links')
+    with pytest.raises(build.BuildError):
+        build.run({'title': 'x', 'shape': 'nope', 'values': {}}, name='x', timeout_s=60, root=root)
+    assert mine.read_text() == 'keep' and not (root / 'last-error.txt').is_symlink()
+
+
+def test_the_worker_stops_when_its_parent_is_gone(tmp_path):
+    """The parent is killed without a chance to clean up, as a closed terminal window does."""
+    import subprocess
+    import sys
+    from pathlib import Path
+    alive = tmp_path / 'alive.txt'
+    worker = tmp_path / 'worker.py'
+    root = Path(cli.__file__).resolve().parents[1]
+    worker.write_text(f'''
+import sys, time
+sys.path.insert(0, {str(root)!r})
+from mirum_terminal import worker
+sys.stdin.buffer.readline()
+worker._stop_with_parent()
+for n in range(600):
+    open({str(alive)!r}, "w").write(str(n))
+    time.sleep(0.05)
+''')
+    parent = subprocess.Popen([sys.executable, '-c', f'''
+import sys
+sys.path.insert(0, {str(root)!r})
+from pathlib import Path
+from mirum_terminal import build
+build.WORKER = Path({str(worker)!r})
+build.run({{}}, name="x", timeout_s=60, root=Path({str(tmp_path / "out")!r}))
+'''])
+    deadline = time.monotonic() + 30
+    while not alive.exists() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert alive.exists()
+    build._kill(parent) if parent.poll() is None and sys.platform != 'win32' else parent.kill()
+    parent.wait()
+    if sys.platform == 'win32':  # there the kill above ends only the launcher; its child is the parent under test
+        return
+    time.sleep(1)
+    before = alive.read_text()
+    time.sleep(0.5)
+    assert alive.read_text() == before
+
+
+def test_a_file_name_cannot_write_to_the_terminal(built, tmp_path, capsys):
+    source = (mel.DESIGNS / 'valve-manifold.mir').read_bytes()
+    for name in ('CON block.mir', *(['ok\x1b]0;PWN\x07.mir'] if __import__('os').name != 'nt' else [])):
+        (tmp_path / name).write_bytes(source)
+        assert cli.main(['build', str(tmp_path / name)]) == 0
+    out = capsys.readouterr().out
+    assert '\x1b' not in out and '\x07' not in out
+    assert all(set(job['name']) <= set('abcdefghijklmnopqrstuvwxyz0123456789-') for job in built.jobs)
+
+
+def test_a_failed_check_is_a_failed_command(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(build, 'run', lambda *a, **k: (tmp_path, {
+        'files': [], 'notes': [], 'facts': [], 'checks': [{'name': 'Overall size limit', 'passed': False}]}))
+    assert cli.main(['make', 'valve-manifold']) == 1
+    assert 'did not pass' in capsys.readouterr().out

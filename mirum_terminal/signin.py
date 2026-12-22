@@ -47,6 +47,7 @@ MESSAGES = {
     'usage_limit': f'You reached a ChatGPT limit, for your plan or for Mirum. Manage usage: {USAGE_URL}',
     'usage_unavailable': 'ChatGPT could not check your plan usage. Try again later.',
     'response_refused': 'ChatGPT declined the request. Reword it and try again.',
+    'busy': 'Another terminal is using your sign-in. Try again in a moment.',
     'stream_timeout': 'ChatGPT took too long to answer. Try again, or describe a simpler part.',
 }
 
@@ -80,6 +81,19 @@ def config_folder() -> Path:
     return Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'mirum'
 
 
+def _try_lock(fd: int) -> bool:
+    try:
+        if os.name == 'nt':
+            import msvcrt
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return True
+    except OSError:
+        return False
+
+
 class Store:
     """One signed-in account and this computer's opaque host ID, in one owner-only file."""
 
@@ -94,10 +108,13 @@ class Store:
         except (OSError, ValueError):
             return {}
 
+    def _make_folder(self) -> None:
+        if not self.folder.is_dir():
+            self.folder.parent.mkdir(parents=True, exist_ok=True)
+            self.folder.mkdir(mode=0o700, exist_ok=True)
+
     def _write(self, data: dict) -> None:
-        self.folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-        if os.name != 'nt':
-            self.folder.chmod(0o700)
+        self._make_folder()
         fd, temporary = tempfile.mkstemp(dir=self.folder)  # created 0600
         try:
             with os.fdopen(fd, 'w', encoding='utf-8') as handle:
@@ -110,36 +127,27 @@ class Store:
 
     @contextlib.contextmanager
     def lock(self):
-        """One refresh at a time across terminals: OpenAI replaces the refresh token on every use."""
-        self.folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-        path = self.folder / 'chatgpt.lock'
-        deadline = time.monotonic() + 60
-        while True:
-            try:
-                os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
-                break
-            except FileExistsError:
-                with contextlib.suppress(OSError):
-                    if time.time() - path.stat().st_mtime > 120:  # left behind by a terminal that was closed
-                        path.unlink()
-                        continue
-            except PermissionError:  # Windows: another terminal is just removing it
-                pass
-            if time.monotonic() > deadline:
-                raise SignInError('busy')
-            time.sleep(0.1)
+        """One writer at a time across terminals: OpenAI replaces the refresh token on every use. The operating
+        system drops the lock if a terminal is closed, so none is ever left behind."""
+        self._make_folder()
+        fd = os.open(self.folder / 'chatgpt.lock', os.O_CREAT | os.O_RDWR, 0o600)
         try:
+            deadline = time.monotonic() + 60
+            while not _try_lock(fd):
+                if time.monotonic() > deadline:
+                    raise SignInError('busy')
+                time.sleep(0.05)
             yield
         finally:
-            with contextlib.suppress(OSError):
-                path.unlink()
+            os.close(fd)
 
     def host_id(self) -> str:
-        data = self._read()
-        if not isinstance(data.get('host_id'), str):
-            data['host_id'] = uuid.uuid4().urn
-            self._write(data)
-        return data['host_id']
+        with self.lock():
+            data = self._read()
+            if not isinstance(data.get('host_id'), str):
+                data['host_id'] = uuid.uuid4().urn
+                self._write(data)
+            return data['host_id']
 
     def load(self):
         record = self._read().get('account')
@@ -151,13 +159,14 @@ class Store:
             return None
 
     def save(self, credentials) -> None:
+        """Call with ``lock`` held."""
         self._write({**self._read(), 'account': asdict(credentials)})
 
     def setting(self, name: str, value=None):
-        data = self._read()
         if value is None:
-            return data.get(name)
-        self._write({**data, name: value})
+            return self._read().get(name)
+        with self.lock():
+            self._write({**self._read(), name: value})
         return value
 
 
@@ -223,7 +232,8 @@ def sign_in(store: Store, http, *, other_account: bool = False, open_browser=web
     """The new credentials, saved. Raises ``SignInError``. OpenAI ties a registration to one account, so a
     different account (``other_account``) starts a new registration."""
     provider = _provider()
-    before = None if other_account else store.load()
+    held = store.load()
+    before = None if other_account else held
     state, nonce, verifier = secrets.token_urlsafe(32), secrets.token_urlsafe(32), secrets.token_urlsafe(48)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip('=')
     client_id = before.client_id if before else provider.REGISTRATION_CLIENT
@@ -261,6 +271,9 @@ def sign_in(store: Store, http, *, other_account: bool = False, open_browser=web
         raise SignInError('sign_in_failed')
     with store.lock():
         store.save(credentials)
+    if held and held.refresh_token and held.client_id != credentials.client_id:
+        with contextlib.suppress(provider.ConnectionError):
+            provider.OpenAIProvider(http).revoke(held)  # the other account's sign-in is no longer kept here
     return credentials
 
 
@@ -315,7 +328,7 @@ def sign_out(store: Store, http) -> bool:
     """True when OpenAI confirmed it. The tokens on this computer are gone either way."""
     with store.lock():
         held = store.load()
-        if held is None or not held.refresh_token:
+        if held is None:
             return True
         try:
             return _provider().OpenAIProvider(http).revoke(held)

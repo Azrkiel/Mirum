@@ -10,10 +10,11 @@ from decimal import Decimal
 from pathlib import Path
 
 from . import use_backend
-from .shapes import Shape, Size, SizeError, plain, words
+from .shapes import Shape, Size, SizeError, plain, slug, words
 
 DESIGNS = Path(__file__).with_name('designs')
 MAX_SOURCE = 64 * 1024
+MAX_BITS = 8192  # of an exact number; ordinary designs stay under a few hundred
 
 
 class DesignError(SizeError):
@@ -25,18 +26,54 @@ class DesignError(SizeError):
 
 
 def _lets(source: bytes):
-    from engineering.language.parser import V0_2, V0_3, V0_4, V0_5, parse_construction, sniff_version
+    from engineering.language.parser import parse_construction
     from engineering.language.syntax import LetDecl, Quantity
-    if sniff_version(source) not in (V0_2, V0_3, V0_4, V0_5):
-        return []
     return [i for i in parse_construction(source).items if isinstance(i, LetDecl) and isinstance(i.value, Quantity)]
+
+
+def _check_growth(items) -> None:
+    """Refuses numbers that would take minutes to work out. The compiler's arithmetic is exact, so squaring a value
+    a few times over can make a number with millions of digits before its own deadline is looked at. This bounds the
+    size of every value from the text alone."""
+    from engineering.language.syntax import BinOp, LetDecl, ListV2, Neg, Paren, Quantity, Ref, RequireDecl, Sqrt
+    known: dict = {}
+
+    def bits(node) -> int:
+        if isinstance(node, Quantity):
+            exponent = abs(Decimal(node.number).as_tuple().exponent)
+            size = 4 * (len(node.number) + min(exponent, MAX_BITS)) + 64  # 64 for the unit's own factor
+        elif isinstance(node, Ref):
+            size = known.get(node.parts if node.parts[0] == 'require' else node.parts[:1], 0)
+        elif isinstance(node, BinOp):
+            size = bits(node.left) + bits(node.right) + 1
+        elif isinstance(node, Sqrt):
+            size = 3 * bits(node.arg) + 1024
+        elif isinstance(node, (Neg, Paren)):
+            size = bits(node.operand if isinstance(node, Neg) else node.inner)
+        elif isinstance(node, ListV2):
+            size = max(map(bits, node.items), default=0)
+        else:
+            size = 0
+        if size > MAX_BITS:
+            raise SizeError(f'The arithmetic on line {node.span.start.line} makes a number that is too long to work '
+                            'out exactly. Use fewer multiplications, or write the number.')
+        return size
+    for item in items:
+        if isinstance(item, LetDecl):
+            known[(item.name,)] = bits(item.value)
+            continue
+        for f in getattr(item, 'fields', ()):
+            size = bits(f.value)
+            if isinstance(item, RequireDecl):
+                known[('require', f.name)] = size
 
 
 def sizes(source: bytes) -> tuple:
     out = []
     for let in _lets(source):
         number, unit = let.value.number, let.value.unit or ''
-        value = int(number) if not unit and '.' not in number else float(number)
+        exact = Decimal(number)
+        value = int(exact) if not unit and '.' not in number and exact == exact.to_integral_value() else float(exact)
         out.append(Size(let.name, words(let.name)[0], unit, value))
     return tuple(out)
 
@@ -58,11 +95,17 @@ def compile_design(source: bytes):
     """The compiled design (ProgramIR v0.2), or ``DesignError``. Pure: no CAD kernel."""
     use_backend()
     from engineering.language.diagnostics import MelError
+    from engineering.language.parser import V0_2, V0_3, parse_construction, sniff_version
     from engineering.language.semantic import compile_construction
     from engineering.program.adapters.occt import construct_supports
     if len(source) > MAX_SOURCE:
         raise SizeError('The design file is larger than 64 KB')
     try:
+        # 0.4 and later add components and imports, which this app does not handle.
+        if sniff_version(source) in (V0_2, V0_3):
+            _check_growth(parse_construction(source).items)
+        elif source.lstrip().startswith(b'language mirum'):
+            raise SizeError('Mirum in the terminal builds MEL 0.2 and 0.3 designs')
         compiled = compile_construction(source)
     except MelError as exc:
         d = exc.diagnostic
@@ -92,7 +135,9 @@ def shape(source: bytes, *, id: str, title: str, about: str = '') -> Shape:
 
 def from_file(path: Path) -> Shape:
     try:
-        source = path.read_bytes()
+        with open(path, 'rb') as handle:
+            source = handle.read(MAX_SOURCE + 1)
     except OSError as exc:
-        raise SizeError(f'Cannot read {path}: {exc.strerror}') from None
-    return shape(source, id=path.stem, title=path.stem.replace('-', ' ').replace('_', ' ').capitalize())
+        raise SizeError(f'Cannot read {plain(path, 200)}: {exc.strerror}') from None
+    title = plain(path.stem.replace('-', ' ').replace('_', ' '), 60).capitalize() or 'Part'
+    return shape(source, id=slug(path.stem), title=title)

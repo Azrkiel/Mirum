@@ -66,7 +66,7 @@ jobs:
           done
           cat parts/last-error.txt 2>/dev/null || true
           test -z "$failed" || { echo "Failed:$failed"; exit 1; }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: parts-${{ matrix.os }}
@@ -85,7 +85,9 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - run: python3 -m pip install --break-system-packages uv==0.11.32 || python -m pip install uv==0.11.32
       - run: |
           uv venv --python 3.12
@@ -115,11 +117,12 @@ jobs:
       - name: TEMPORARY small pictures in the log
         run: |
           du -k parts/*/* | sort -rn | head -30
+          python3 -m venv pics && pics/bin/pip -q install pillow==12.2.0 || pics/bin/pip -q install pillow
           for shot in shots/*.png; do
-            convert "$shot" -resize 760x -quality 62 small.jpg || python3 -c "print('no convert')"
+            pics/bin/python -c "import sys; from PIL import Image; i=Image.open(sys.argv[1]).convert('RGB'); i.thumbnail((760,760)); i.save('small.jpg',quality=62)" "$shot"
             echo "PICTURE $(basename "$shot")"; base64 -w 4000 small.jpg; echo "ENDPICTURE"
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: view-pictures

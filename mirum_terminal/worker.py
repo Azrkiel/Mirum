@@ -6,10 +6,12 @@ the lines go to a private copy.
 """
 from __future__ import annotations
 
+import contextlib
 import csv
 import json
 import os
 import sys
+import threading
 from pathlib import Path
 
 if __package__ in (None, ''):  # run as a script: -I keeps this folder and the current one off sys.path
@@ -18,11 +20,56 @@ if __package__ in (None, ''):  # run as a script: -I keeps this folder and the c
 from mirum_terminal import use_backend  # noqa: E402
 
 VIEW_TRIANGLES = 450_000
+MOST_TRIANGLES = 3_000_000  # past this a browser struggles, so the part comes without a 3D view
+MEMORY_LIMIT = 6 * 1024**3  # the chamber peaks near 2 GB; a runaway design stops here, not the computer
+FILE_LIMIT = 2 * 1024**3
 CUT = {'rocket-chamber': 1, 'motor-housing': 1, 'valve-manifold': 1}  # shapes whose inside is the point: open cut
 
 
 class BuildFailed(Exception):
     """The part was not made, in words for the person who asked for it."""
+
+
+def _limit_memory() -> None:
+    """Caps this process. Linux and Windows enforce it; macOS accepts it at best."""
+    if os.name != 'nt':
+        import resource
+        for what, limit in ((resource.RLIMIT_AS, MEMORY_LIMIT), (resource.RLIMIT_FSIZE, FILE_LIMIT)):
+            with contextlib.suppress(OSError, ValueError):
+                resource.setrlimit(what, (limit, limit))
+        return
+    import ctypes
+    from ctypes import wintypes
+
+    class Basic(ctypes.Structure):
+        _fields_ = [('times', ctypes.c_int64 * 2), ('flags', wintypes.DWORD), ('low', ctypes.c_size_t),
+                    ('high', ctypes.c_size_t), ('processes', wintypes.DWORD), ('affinity', ctypes.c_size_t),
+                    ('priority', wintypes.DWORD), ('scheduling', wintypes.DWORD)]
+
+    class Extended(ctypes.Structure):
+        _fields_ = [('basic', Basic), ('io', ctypes.c_uint64 * 6), ('process_memory', ctypes.c_size_t),
+                    ('job_memory', ctypes.c_size_t), ('peak_process', ctypes.c_size_t), ('peak_job', ctypes.c_size_t)]
+    kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+    kernel.CreateJobObjectW.restype = kernel.GetCurrentProcess.restype = wintypes.HANDLE
+    kernel.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+    kernel.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+    kernel.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    limits = Extended()
+    limits.basic.flags = 0x100  # JOB_OBJECT_LIMIT_PROCESS_MEMORY
+    limits.process_memory = MEMORY_LIMIT
+    job = kernel.CreateJobObjectW(None, None)  # kept open for the life of the process
+    if not (job and kernel.SetInformationJobObject(job, 9, ctypes.byref(limits), ctypes.sizeof(limits))
+            and kernel.AssignProcessToJobObject(job, kernel.GetCurrentProcess())):
+        print('no memory limit:', ctypes.get_last_error(), file=sys.stderr)
+
+
+def _stop_with_parent() -> None:
+    """The parent keeps our stdin open. When it closes, the parent is gone or done with us."""
+    def wait():
+        while os.read(0, 4096):  # not sys.stdin, whose lock would be held as Python shuts down
+            pass
+        os._exit(1)
+    threading.Thread(target=wait, daemon=True).start()
 
 
 def _write_json(path: Path, record) -> None:
@@ -281,8 +328,10 @@ def run(job: dict, say) -> dict:
     meshes = result.pop('meshes')
     with open(out / 'sizes.csv', 'w', encoding='utf-8', newline='') as handle:
         csv.writer(handle).writerows([['size', 'value'], *sizes])
-    preview.write_view(out / 'view.html', title, meshes, sizes=sizes,
-                       cut=CUT.get(job.get('shape')), **result)
+    if sum(len(faces) for _, _, faces in meshes) > MOST_TRIANGLES:
+        result['notes'].append('This part has too much surface detail for the 3D view. The CAD file is complete.')
+        return result
+    preview.write_view(out / 'view.html', title, meshes, sizes=sizes, cut=CUT.get(job.get('shape')), **result)
     result['files'].append(['view.html', 'the 3D view'])
     return result
 
@@ -290,7 +339,9 @@ def run(job: dict, say) -> dict:
 def main() -> int:
     lines = os.fdopen(os.dup(1), 'w', encoding='utf-8', buffering=1)
     os.dup2(2, 1)
-    job = json.loads(sys.stdin.buffer.read())
+    _limit_memory()
+    job = json.loads(sys.stdin.buffer.readline())
+    _stop_with_parent()
 
     def say(text: str) -> None:
         lines.write(json.dumps({'progress': text}) + '\n')
@@ -298,6 +349,9 @@ def main() -> int:
         result = run(job, say)
     except BuildFailed as exc:
         lines.write(json.dumps({'failed': str(exc)}) + '\n')
+        return 0
+    except MemoryError:
+        lines.write(json.dumps({'failed': 'The part needs more memory than Mirum allows. Make it simpler.'}) + '\n')
         return 0
     except Exception as exc:  # noqa: BLE001 - one line for the person, the traceback to the log
         import traceback
@@ -310,4 +364,6 @@ def main() -> int:
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    code = main()
+    sys.stderr.flush()
+    os._exit(code)  # everything is written; leaves without waiting for the thread above
