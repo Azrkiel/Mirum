@@ -152,16 +152,21 @@ def test_kernel_call_counter():
     assert seen() == 2 and kernel_calls() == before + 2
 
 
-def test_new_settings_default_off(monkeypatch):
+def test_warm_worker_on_by_default_reproducible_step_off(monkeypatch):
+    """Since the speed settings were turned on: the warm worker is on when its setting is unset (on POSIX) and
+    off for any value but ``1``; MIRUM_STEP_REPRODUCIBLE stays off unless it is exactly ``1``."""
+    import os
     from engineering.program.adapters.occt import reproducible_step_enabled, warm_worker_enabled
     monkeypatch.delenv('MIRUM_OCCT_WARM_WORKER', raising=False)
     monkeypatch.delenv('MIRUM_STEP_REPRODUCIBLE', raising=False)
-    assert not warm_worker_enabled() and not reproducible_step_enabled()
-    assert ConstructSession().warm_worker is False
+    assert warm_worker_enabled() is (os.name == 'posix') and not reproducible_step_enabled()
+    assert ConstructSession().warm_worker is (os.name == 'posix')
     for value in ('0', 'true', 'yes', ' 1', ''):
         assert not warm_worker_enabled({'MIRUM_OCCT_WARM_WORKER': value})
         assert not reproducible_step_enabled({'MIRUM_STEP_REPRODUCIBLE': value})
     assert warm_worker_enabled({'MIRUM_OCCT_WARM_WORKER': '1'})
+    monkeypatch.setenv('MIRUM_OCCT_WARM_WORKER', '0')
+    assert ConstructSession().warm_worker is False
     monkeypatch.setenv('MIRUM_OCCT_WARM_WORKER', '1')
     assert ConstructSession().warm_worker is True
 

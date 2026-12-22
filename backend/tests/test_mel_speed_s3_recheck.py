@@ -189,8 +189,12 @@ def test_no_level_from_cached_delivered_evidence(case):
         assert not r['agree']
 
 
-def test_verdict_cache_off_by_default(monkeypatch):
+def test_verdict_cache_on_by_default(monkeypatch):
+    import os
     monkeypatch.delenv(VERDICT_CACHE_SETTING, raising=False)
+    assert verdict_cache_enabled() is (os.name == 'posix')
+    assert ConstructSession(build=False).verdict_cache is (os.name == 'posix')
+    monkeypatch.setenv(VERDICT_CACHE_SETTING, '0')
     assert not verdict_cache_enabled()
     assert ConstructSession(build=False).verdict_cache is False
     monkeypatch.setenv(VERDICT_CACHE_SETTING, '1')

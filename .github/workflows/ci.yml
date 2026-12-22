@@ -441,11 +441,12 @@ jobs:
   mel-speed-s2:
     # MEL speed S2 evidence: the frozen 105-edit set, the 20-step timing, the seeded damaged cache entries and
     # the corpus, with the step cache in one warm worker, in the native gate image. Runs only for mel-speed/s2
-    # pull requests and for pushes to worktree-mel-speed* branches (the S2 PR is stacked, so it gets no CI of
-    # its own); not part of any merge gate.
+    # pull requests, for mel-speed/defaults pull requests (the PR that turns the speed settings on by default)
+    # and for pushes to worktree-mel-speed* branches (the S2 PR is stacked, so it gets no CI of its own); not
+    # part of any merge gate.
     name: MEL speed S2 evidence (gate image)
     needs: [changes, native-image]
-    if: needs.changes.outputs.code == 'true' && (startsWith(github.head_ref, 'mel-speed/s2') || startsWith(github.ref_name, 'worktree-mel-speed'))
+    if: needs.changes.outputs.code == 'true' && (startsWith(github.head_ref, 'mel-speed/s2') || startsWith(github.head_ref, 'mel-speed/defaults') || startsWith(github.ref_name, 'worktree-mel-speed'))
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -623,10 +624,10 @@ jobs:
     # mutations), the corpus, the fresh-delivery cases and the seeded damaged verdict, with the step and verdict
     # caches in one warm worker, in the native gate image; then R5's gate again (S3 item 6). Scores the second
     # frozen edit set (edits-v2.json, Kevin's exception of 2026-12-21; the first set's run is kept in S3.json). Runs only for
-    # mel-speed/s3 pull requests; not part of any merge gate.
+    # mel-speed/s3 and mel-speed/defaults pull requests; not part of any merge gate.
     name: MEL speed S3 evidence (gate image)
     needs: [changes, native-image]
-    if: needs.changes.outputs.code == 'true' && startsWith(github.head_ref, 'mel-speed/s3')
+    if: needs.changes.outputs.code == 'true' && (startsWith(github.head_ref, 'mel-speed/s3') || startsWith(github.head_ref, 'mel-speed/defaults'))
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
