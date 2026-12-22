@@ -1,0 +1,70 @@
+{
+ "ci_job": null,
+ "item1": {
+  "cases": 90,
+  "codes": {
+   "MEL-C003": 4,
+   "MEL-C004": 4,
+   "MEL-C005": 6,
+   "MEL-C006": 6,
+   "MEL-C007": 6,
+   "MEL-C008": 4,
+   "MEL-C009": 6,
+   "MEL-C010": 6,
+   "MEL-C012": 6,
+   "MEL-C022": 6,
+   "MEL-C023": 6,
+   "MEL-C024": 6,
+   "MEL-C026": 6,
+   "MEL-C027": 6,
+   "MEL-R001": 2,
+   "MEL-R002": 2,
+   "MEL-R007": 4,
+   "MEL-R008": 4
+  },
+  "pass": true,
+  "sha256": "0be971f1eca0f3244a183575856a703146e44ae3b907fbf85e0622052d4eff47",
+  "skipped_needs_a_person": {
+   "MEL-C025": 36
+  }
+ },
+ "item2": {
+  "pass": true,
+  "recorded_verdicts": {
+   "m3/m3-147": [
+    true
+   ],
+   "r1/r1-291": [
+    false,
+    true
+   ]
+  },
+  "suggested_fix_rehearsal": {
+   "cases_scored": 90,
+   "first_attempt": {
+    "applied": 6,
+    "compiles": 4,
+    "kept_steps": 0
+   },
+   "provider_errors": 0,
+   "within_attempts": {
+    "applied": 6,
+    "compiles": 4,
+    "kept_steps": 0
+   }
+  }
+ },
+ "item6": {
+  "changed": [],
+  "frozen_files": 617,
+  "pass": true,
+  "r5": "the mel-r5 CI job (gate image) runs R5 gate on this branch",
+  "replay_and_verdict_tests": "50 passed in 0.83s"
+ },
+ "items3to5": {
+  "pass": true,
+  "pytest": "11 passed in 0.70s"
+ },
+ "pass": true,
+ "python": "3.11.18"
+}
