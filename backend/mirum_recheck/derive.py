@@ -105,6 +105,7 @@ class Entity:
         self.copy_of = kw.get('copy_of')  # MEL 0.3: a copy step stands for this step in the IR
         self.names_body = kw.get('names_body')  # MEL 0.3: an alias of a whole solid names this body
         self.exports = kw.get('exports')  # MEL 0.4 instance: body name -> expanded name
+        self.part = kw.get('part')  # MEL 0.4 (U2): an imported part's rechecked summary
 
 
 def selectors(kind: str, sketch: Sketch | None, full_turn: bool = True) -> dict:
@@ -134,8 +135,13 @@ def selectors(kind: str, sketch: Sketch | None, full_turn: bool = True) -> dict:
 class Derivation:
     """One pass in source order, as section 5 requires (names are defined above their uses)."""
 
-    def __init__(self, smap: dict):
+    def __init__(self, smap: dict, imports: dict | None = None):
         self.smap = smap
+        # MEL 0.4 (U2): content hash -> the rechecker's own summary of each part this unit may import
+        self.imports = imports
+        self.imported: list = []  # (import item, summary, content hash) in source order
+        self.is_part = smap.get('unit_kind') == 'part'
+        self.unit: dict = {}
         self.source_id = smap.get('source_id')
         self.env: dict[str, Entity] = {}
         self.steps: list[dict] = []
@@ -256,6 +262,8 @@ class Derivation:
         ent = self.env.get(parts[0])
         if ent is None:
             raise _no('MEL-C006', sp, 'undefined name')
+        if len(parts) > 2 and ent.part is not None:
+            raise _no('MEL-C031', sp, 'a step inside an imported part')
         if len(parts) > 2:
             raise _no('MEL-C008', sp, 'more than one selector')
         if ent.what == 'alias':
@@ -279,7 +287,10 @@ class Derivation:
         return v['parts'][0]
 
     def selector_of(self, step: str, sel: str, sp: dict):
-        if sel not in self.env[step].selectors:
+        ent = self.env[step]
+        if ent.part is not None and sel not in ent.selectors:
+            raise _no('MEL-C031', sp, 'not a selector the imported part exports')
+        if sel not in ent.selectors:
             raise _no('MEL-C008', sp, 'unknown selector')
         return step, sel, sp
 
@@ -347,8 +358,16 @@ class Derivation:
             handler(item)
         last = step_items[-1]
         if self.env[last['name']].makes != 'solid':
-            raise _no('MEL-C020', last['span'], 'the last step is not one solid')
+            raise _no('MEL-C032' if self.is_part else 'MEL-C020', last['span'], 'the last step is not one solid')
         uses = self.linear(step_items) if self.v3 else []
+        import_uses = []
+        for it, _, _ in self.imported:
+            if it['name'] not in self.taken:
+                raise _no('MEL-C023', it['name_span'], 'an imported part is never used')
+            import_uses.append((it, self.taken[it['name']]))
+        uses = import_uses + uses
+        if self.is_part:
+            self.part_header()
         out_ent = self.env[last['name']]
         for op in sorted(self.arith.found.values(), key=lambda o: (int(o['id'].split('.')[1]),
                                                                     int(o['id'].split('.')[2]), o['id'].split('.')[3],
@@ -366,7 +385,7 @@ class Derivation:
         return {
             'schema_version': 'mirum_program_ir_v0_2', 'language_version': sm['version'],
             'compiler_version': 'mirum_mel_compiler_v' + sm['version'].replace('.', '_'),
-            'registry_version': 'mirum_operation_registry_v0_8',
+            'registry_version': 'mirum_operation_registry_v0_9' if self.imported else 'mirum_operation_registry_v0_8',
             'design': sm['design'],
             'construction': {'schema_version': 'mirum_construction_graph_v0_2', 'steps': self.steps},
             'names': self.aliases,
@@ -410,8 +429,10 @@ class Derivation:
         if it['item'] == 'field':
             raise _no('MEL-C001', it['span'], 'a capability field in a construction design')
         it = self.canonical(it)
+        if it['item'] == 'require' and self.is_part:
+            raise _no('MEL-C032', it['span'], 'a part has no require block')
         {'let': self.let, 'name': self.alias, 'require': self.require, 'step': self.step,
-         'use': self.use}[it['item']](it)
+         'use': self.use, 'import': self.import_}[it['item']](it)
 
     def canonical(self, it: dict) -> dict:
         def ref(r):
@@ -543,30 +564,108 @@ class Derivation:
                 self.decide(inst, c['parts'], local, f'ensures.{n}', c['span'])
             elif c['kind'] == 'ensures_measured':
                 m += 1
-                subjects = []
-                for r in c['subjects']:
-                    step, sel, sp = self.target({**r, 'parts': [local[r['parts'][0]]]})
-                    if sel is not None or self.env[step].makes != 'solid':
-                        raise _no('MEL-C007', r['span'], 'not a whole solid')
-                    subjects.append(step)
-                saved = self.arith.scope
-                self.arith.scope = inst
-                try:
-                    self.charge(1, c['span'])
-                    d, _, _, f = self.arith.value(_map_value(c['limit'], local))
-                finally:
-                    self.arith.scope = saved
-                volume = c['measure'] == 'volume'
-                if tuple(d) != ((3, 0, 0, 0, 0) if volume else (1, 0, 0, 0, 0)):
-                    raise _no('MEL-C010', c['limit']['span'], 'wrong dimension for the measure')
-                cmp = 'le' if c['op'] == '<=' else 'ge'
-                kind = f'volume_{cmp}' if volume else 'clearance_ge' if c['measure'] == 'distance' \
-                    else f"{c['measure']}_le"
-                self.predicates.append({'id': f'ensures.{inst}.{m}', 'reads': [], 'span': self.span(c['span']),
-                                        'inputs': {}, 'kind': kind, 'subjects': subjects,
-                                        'limit': {'kind': 'quantity', 'dimension': 'volume' if volume else 'length',
-                                                  'value': 0.0 if f == 0 else f, 'unit': 'mm3' if volume else 'mm'},
-                                        'comparison': cmp, 'evaluation': 'measured'})
+                self.measured(c, inst, local, m)
+
+    def measured(self, c: dict, inst: str, local: dict, m: int) -> None:
+        subjects = []
+        for r in c['subjects']:
+            step, sel, sp = self.target({**r, 'parts': [local[r['parts'][0]]]})
+            if sel is not None or self.env[step].makes != 'solid':
+                raise _no('MEL-C007', r['span'], 'not a whole solid')
+            subjects.append(step)
+        saved = self.arith.scope
+        self.arith.scope = inst
+        try:
+            self.charge(1, c['span'])
+            d, _, _, f = self.arith.value(_map_value(c['limit'], local))
+        finally:
+            self.arith.scope = saved
+        volume = c['measure'] == 'volume'
+        if tuple(d) != ((3, 0, 0, 0, 0) if volume else (1, 0, 0, 0, 0)):
+            raise _no('MEL-C010', c['limit']['span'], 'wrong dimension for the measure')
+        cmp = 'le' if c['op'] == '<=' else 'ge'
+        kind = f'volume_{cmp}' if volume else 'clearance_ge' if c['measure'] == 'distance' \
+            else f"{c['measure']}_le"
+        self.predicates.append({'id': f'ensures.{inst}.{m}', 'reads': [], 'span': self.span(c['span']),
+                                'inputs': {}, 'kind': kind, 'subjects': subjects,
+                                'limit': {'kind': 'quantity', 'dimension': 'volume' if volume else 'length',
+                                          'value': 0.0 if f == 0 else f, 'unit': 'mm3' if volume else 'mm'},
+                                'comparison': cmp, 'evaluation': 'measured'})
+
+
+    # ------------------------------------------------------------ MEL 0.4 (U2): parts and imports
+    def import_(self, it: dict) -> None:
+        self.charge(10, it['span'])
+        if it['target_kind'] != 'hash' or not re.fullmatch('sha256:[0-9a-f]{64}', it['target']):
+            raise _no('MEL-C029', it['target_span'], 'an import names a path, URL, bare name or malformed hash')
+        self.plain(it['name'], it['name_span'])
+        if it['name'] in self.env or it['name'] in ('require', 'design'):
+            raise _no('MEL-C005', it['name_span'], 'already defined')
+        digest = it['target'][7:]
+        part = (self.imports or {}).get(digest)
+        if part is None:
+            raise _no('MEL-C028', it['target_span'], 'no rechecked unit for this hash')
+        if part['kind'] != 'part':
+            raise _no('MEL-C032', it['target_span'], 'a design is not a part')
+        if part['height'] + 1 > MAX_IMPORT_DEPTH:
+            raise _no('MEL-R009', it['target_span'], 'import graph deeper than 64')
+        chosen = {n: e['type'] for n, e in part['exports'].items() if e['kind'] == 'selector'}
+        self.declare(it['name'], it['name_span'], Entity('step', kind='part.import', makes='solid',
+                                                         selectors=chosen, part=part))
+        self.steps.append({'id': it['name'], 'operation': 'part.import', 'operation_version': '0.2.0',
+                           'args': {'part': text_ir(part['name']), 'content_sha256': text_ir(digest),
+                                    'interface_sha256': text_ir(part['interface_sha256'])},
+                           'inputs': [], 'produces': 'solid', 'span': self.span(it['span'])})
+        self.imported.append((it, part, digest))
+
+    def part_header(self) -> None:
+        listed, internal, clauses, seen, m = [], [], [], set(), 0
+        for h in self.smap.get('header', []):
+            if h['kind'] != 'export':
+                m += 1
+                rule = MEASURES.get(h['measure'])
+                if rule is None:
+                    raise _no('MEL-C027', h['measure_span'], 'unknown measure')
+                if len(h['subjects']) != rule[0]:
+                    raise _no('MEL-C027', h['measure_span'], 'wrong number of steps')
+                if h['op'] not in rule[1]:
+                    raise _no('MEL-C027', h['op_span'], 'comparison not allowed for this measure')
+                _reads_only(h['limit'], set())
+                self.measured(h, self.smap['design'], {r['parts'][0]: r['parts'][0] for r in h['subjects']}, m)
+                clauses.append(_measured_text(h))
+                continue
+            self.plain(h['name'], h['name_span'])
+            if h['name'] in seen:
+                raise _no('MEL-C005', h['name_span'], 'export declared twice')
+            seen.add(h['name'])
+            self.charge(1, h['span'])
+            v = h['value']
+            if v['kind'] == 'ref':
+                step, sel, _ = self.target(v)
+                if sel is None:
+                    raise _no('MEL-C009', v['span'], 'an export is a selector or a point')
+                ent = self.env[step]
+                kind = ent.selectors[sel]
+                count = 1
+                if kind in ('edges', 'faces'):
+                    count = ent.sketch.count if ent.sketch is not None else \
+                        ent.part['exports'][sel]['count'] if ent.part is not None else 1
+                listed.append({'name': h['name'], 'kind': 'selector', 'step_kind': ent.kind, 'selector': sel,
+                               'type': kind, 'count': count})
+                internal.append({'name': h['name'], 'step': step, 'selector': sel})
+                continue
+            if v['kind'] != 'list' or len(v['items']) != 3:
+                raise _no('MEL-C009', v['span'], 'an export is a selector or a point')
+            point = []
+            for node in v['items']:
+                d, lo, hi, _ = self.compute(node)
+                if tuple(d) != (1, 0, 0, 0, 0):
+                    raise _no('MEL-C010', node['span'], 'a point is three lengths')
+                point.append(_decimal(lo, hi, node['span']))
+            listed.append({'name': h['name'], 'kind': 'point', 'point': point})
+            internal.append({'name': h['name'], 'point': point})
+        interface = {'part': self.smap['design'], 'exports': listed, 'clauses': clauses}
+        self.unit = {'interface': interface, 'interface_sha256': _json_sha(interface), 'exports': internal}
 
     def bind(self, p: dict, arg: dict, name: str) -> str:
         v = arg['value']
@@ -634,6 +733,14 @@ class Derivation:
         src = self.env.get(ref['parts'][0])
         if ref['parts'][0] == 'require' or src is None:
             raise _no('MEL-C006', ref['span'], 'undefined name')
+        if src.part is not None and len(ref['parts']) == 2:  # U2: a point export is a list of three lengths
+            export = src.part['exports'].get(ref['parts'][1])
+            if export is None:
+                raise _no('MEL-C031', ref['span'], 'not exported by the imported part')
+            if export['kind'] != 'point':
+                raise _no('MEL-C009', ref['span'], 'a selector export is not a value')
+            return Entity('let', literal={'kind': 'list', 'span': ref['span'], 'items': [
+                {'kind': 'quantity', 'number': x, 'unit': 'mm', 'span': ref['span']} for x in export['point']]})
         if src.what != 'let':
             raise _no('MEL-C009', ref['span'], 'a let cannot name a step')
         if len(ref['parts']) != 1:
@@ -758,7 +865,7 @@ class Derivation:
         self.charge(100, item['span'])
         src = self.env[step]
         return Entity('step', kind=src.kind, makes=src.makes, sketch=src.sketch, selectors=dict(src.selectors),
-                      copy_of=step)
+                      copy_of=step, part=src.part)
 
     def linear(self, step_items) -> list:
         found = []
@@ -798,7 +905,8 @@ class Derivation:
             step, sel = label.split('.')
             ent = self.env[step]
             if ent.selectors[sel] in ('edges', 'faces'):
-                total += ent.sketch.count if ent.sketch is not None else 1
+                total += ent.sketch.count if ent.sketch is not None else \
+                    ent.part['exports'][sel]['count'] if ent.part is not None else 1
             else:
                 total += 1
         return total
@@ -1281,12 +1389,67 @@ def in_world(sk: Sketch, p):
     return tuple(sk.offset * k + p[0] * x + p[1] * y for x, y, k in zip(u_ax, v_ax, normal))
 
 
-def derive(smap: dict) -> tuple[dict, list[dict], int, dict]:
+def derive(smap: dict, imports: dict | None = None) -> tuple[dict, list[dict], int, dict]:
     """(IR record as a plain dict without the fixed-requirements hash, obligations, work units, interface hashes
     of the declared components)."""
-    d = Derivation(smap)
+    ir, obligations, work, interfaces, _ = derive_unit(smap, imports)
+    return ir, obligations, work, interfaces
+
+
+def derive_unit(smap: dict, imports: dict | None = None):
+    """``derive`` plus the unit (MEL 0.4, U2): kind, name, interface, its hash, the export map, the imports by
+    hash and the height. ``imports``: content hash -> the summary this function gave for that part."""
+    d = Derivation(smap, imports)
     ir = d.run()
-    return ir, d.obligations, d.work, d.interfaces
+    unit = {'kind': 'part' if d.is_part else 'design', 'name': smap['design'],
+            'interface': d.unit.get('interface'), 'interface_sha256': d.unit.get('interface_sha256'),
+            'exports': d.unit.get('exports', []),
+            'imports': [{'name': it['name'], 'content_sha256': h, 'interface_sha256': part['interface_sha256']}
+                        for it, part, h in d.imported],
+            'height': max([0] + [part['height'] + 1 for _, part, _ in d.imported])}
+    return ir, d.obligations, d.work, d.interfaces, unit
+
+
+def summary(unit: dict, level=None) -> dict:
+    """What an importer may know of a part: its interface by export name, its height and its rechecked level."""
+    face = unit['interface'] or {'exports': []}
+    return {'kind': unit['kind'], 'name': unit['name'], 'interface_sha256': unit['interface_sha256'],
+            'exports': {e['name']: e for e in face['exports']}, 'height': unit['height'], 'level': level}
+
+
+MAX_IMPORT_DEPTH = 64
+
+
+def _measured_text(c: dict) -> str:
+    subjects = ', '.join('.'.join(r['parts']) for r in c['subjects'])
+    return f"ensures measured {c['measure']}({subjects}) {c['op']} {text_of(c['limit'])};"
+
+
+def _json_sha(value) -> str:
+    import hashlib
+    import json
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':'),
+                                     ensure_ascii=True).encode('ascii')).hexdigest()
+
+
+def _decimal(lo: Fraction, hi: Fraction, span: dict) -> str:
+    """An exact length in mm as a decimal number text; refused unless it is exact and terminates."""
+    if lo != hi:
+        raise _no('MEL-C012', span, 'a point coordinate must be exact')
+    q = Fraction(lo)
+    twos = fives = 0
+    den = q.denominator
+    while den % 2 == 0:
+        den, twos = den // 2, twos + 1
+    while den % 5 == 0:
+        den, fives = den // 5, fives + 1
+    if den != 1:
+        raise _no('MEL-C012', span, 'a point coordinate must be a terminating decimal')
+    places = max(twos, fives)
+    scaled = abs(q.numerator) * 10 ** places // q.denominator
+    whole, frac = divmod(scaled, 10 ** places) if places else (scaled, 0)
+    text = str(whole) + ('.' + str(frac).rjust(places, '0').rstrip('0') if places and frac else '')
+    return ('-' if q < 0 else '') + text
 
 
 MEASURES = {'volume': (1, ('<=', '>=')), 'extent_x': (1, ('<=',)), 'extent_y': (1, ('<=',)),
