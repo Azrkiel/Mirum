@@ -65,6 +65,18 @@ def part_shape(step_path: Path):
     return reader.OneShape()
 
 
+def local_environment() -> dict:
+    """U4.2: this process's build environment (S2's BuildEnvironment: adapter version, OCP wheel hash, tolerance
+    policy, C library), the key of every build-store entry it makes or reads. The construct workers it starts run
+    the same interpreter and wheel."""
+    from engineering.program.adapters import _occt_construct_worker as W
+    from engineering.program.adapters.occt import CONSTRUCT_ADAPTER_VERSION
+    from engineering.program.step_hash import BuildEnvironment
+    env = W.environment()
+    return BuildEnvironment(adapter_version=CONSTRUCT_ADAPTER_VERSION, ocp_wheel_sha256=env['ocp_wheel_sha256'],
+                            tolerance_policy=env['tolerance_policy'], c_library=env['c_library']).as_dict()
+
+
 def certify(graph, sources: dict, out_dir: Path, *, step: bool = True, brep_limit: int = 10_000,
             workers: int = 1, store=None, environment: dict | None = None) -> dict:
     """Build, measure and certify every unit of an assembly request: each distinct part once in the construct
