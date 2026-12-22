@@ -4,7 +4,7 @@ For checked engineering programs, Mirum compiles MEL, reviews candidate revision
 
 Text-to-CAD pipeline that converts natural-language part descriptions into
 validated, exportable 3D geometry (GLB + STEP) via a hierarchical
-multi-agent system built on Gemini and CadQuery/OpenCASCADE.
+multi-agent system built on the signed-in person's ChatGPT model and CadQuery/OpenCASCADE.
 
 ---
 
@@ -13,17 +13,17 @@ multi-agent system built on Gemini and CadQuery/OpenCASCADE.
 ```
 User prompt
     │
-    ├─► REA (Requirements Extraction Agent)   Gemini Flash Lite
+    ├─► REA (Requirements Extraction Agent)   ChatGPT model
     │   └─ DesignRequirements: dims, material, domain, flight_env
     │
-    ├─► Planner                               Gemini Flash
+    ├─► Planner                               ChatGPT model
     │   └─ AssemblyManifest: parts list + mating rules (MateType×10)
     │
     │   ┌── per part, concurrent ──────────────────────────────────┐
-    ├─► │ Domain Classifier                   Gemini Flash Lite    │
+    ├─► │ Domain Classifier                   ChatGPT model        │
     │   │ └─ A / B / C / D / E                                    │
     │   │                                                          │
-    │   │ Machinist + Critic Loop             Gemini Flash         │
+    │   │ Machinist + Critic Loop             ChatGPT model        │
     │   │ ├─ CadQuery code → AST scan → sandbox subprocess        │
     │   │ ├─ On fail: traceback → retry (max 3)                   │
     │   │ ├─ Domain C: G2 continuity + Gaussian curvature         │
@@ -123,25 +123,23 @@ Each subagent provides:
 - `async _run(ctx: SubagentContext) → SubagentMessage` — domain logic
 - Public `run()` wrapper — catches all exceptions, never raises, captures timing
 - `TelemetryMixin._emit_span()` — writes `SubagentSpan` JSONL to `/tmp/mirum/telemetry/subagent_spans.jsonl`
-- `ModelRegistry` integration — per-agent `ModelConfig` (model_id, temperature, max_tokens, lite_fallback)
 
-Runtime model configuration: `POST /admin/model-config` (bearer-gated).
+Every agent uses the ChatGPT model selected on the page.
 
-| Subagent | Model tier | Role |
+| Subagent | Model | Role |
 |---|---|---|
-| `PlannerSubagent` | HEAVY | Wraps `run_planner` |
-| `MachinistSubagent` | HEAVY | Wraps `run_machinist` |
-| `CriticSubagent` | HEAVY | Wraps `run_critic_loop` |
+| `PlannerSubagent` | ChatGPT | Wraps `run_planner` |
+| `MachinistSubagent` | ChatGPT | Wraps `run_machinist` |
+| `CriticSubagent` | ChatGPT | Wraps `run_critic_loop` |
 | `AssemblerSubagent` | `""` deterministic | Wraps `run_assembler` |
-| `REASubagent` | LITE | Wraps `run_rea` |
-| `ClarifierSubagent` | LITE | Wraps `run_clarifier` |
+| `REASubagent` | ChatGPT | Wraps `run_rea` |
+| `ClarifierSubagent` | ChatGPT | Wraps `run_clarifier` |
 | `AeroSubagent` | `""` | Wraps `_run_aero_stage` (Domain D only) |
 | `OrchestratorSubagent` | — | Top-level coordinator |
 
-Model strings (from `config.py`):
-- `GEMINI_MODEL_PRO   = "gemini-3.1-pro-preview"`  (Planner, REA)
-- `GEMINI_MODEL_HEAVY = "gemini-3.5-flash"`        (Machinist, Critic, Refiner, eval)
-- `GEMINI_MODEL_LITE  = "gemini-3.5-flash"`        (classifier, PMI, clarifier — same key as Heavy; the previous `gemini-3.1-flash-lite-preview` was retired by Google in May 2026)
+Model calls go through one factory, `generation_model()` in `backend/generation_provider.py`, to the
+private connection service (`chatgpt_connection/`) with the session and model of the person who made the
+request. Mirum holds no model key. Without a sign-in the call is refused.
 
 ---
 
@@ -213,23 +211,21 @@ post-compile checks:
 2. STL → `trimesh` → `pyrender` scene, normal-encoded vertex colours
 3. Rendered image → post-process: green channel (normal-Y) → zebra stripes
    `stripe_idx = int(normal_y * n_stripes) % 2`
-4. PNG bytes → Gemini Vision API → parsed JSON verdict
+4. PNG bytes → the signed-in ChatGPT model → parsed JSON verdict (skipped without a sign-in)
 
 **Graceful degradation** (6 levels): pyrender+OSMesa → numpy synthetic stripes
 → stdlib minimal PNG. `MIRUM_NO_PYRENDER=1` forces synthetic path in CI/dev.
 
 ---
 
-## 7. Gemini Prompt Rules
+## 7. Prompt Rules
 
-Six invariants applied on every Gemini call:
+Four invariants applied on every model call:
 
 1. **Context isolation** — each subagent receives only the context it needs; no cross-agent contamination.
 2. **System-first** — system prompt establishes domain constraints before any user content.
-3. **JSON schema mode** — `response_mime_type: "application/json"` + `response_schema` wherever structured output is needed.
+3. **Schema in the instructions, checked locally** — structured replies carry their JSON schema in the instructions and are validated by Pydantic after the reply completes.
 4. **Traceback-injected retries** — retry prompt includes full traceback + active strategy rules from `get_active_rules()`.
-5. **Model tier separation** — HEAVY for code generation; LITE for classification and REA.
-6. **Conservative temperature** — defaults ≤ 0.5 for code-generation agents; overridable via `ModelRegistry`.
 
 ---
 
@@ -259,11 +255,11 @@ Five rules enforced in all CadQuery generation strategies:
 
 ## 10. RLAIF Scoring
 
-`backend/evaluation.py` implements async LVM scoring (fire-and-forget via
-`asyncio.create_task`, non-blocking):
+`backend/evaluation.py` implements LVM scoring. Runs no longer score themselves in the background, because
+that would spend the person's plan on a call they did not ask for:
 
 - `RLAIF_EXEC_WEIGHT = 0.7` — execution success
-- `RLAIF_PREF_WEIGHT = 0.3` — Gemini-graded design quality
+- `RLAIF_PREF_WEIGHT = 0.3` — model-graded design quality
 
 Scores logged for offline RLAIF fine-tuning of the Machinist.
 

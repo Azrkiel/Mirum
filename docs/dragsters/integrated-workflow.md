@@ -203,9 +203,9 @@ An existing material name must be supplied in the parameter form before changing
 its density; the extractor does not invent names. A new stock block needs all
 three dimensions. Explicitly switching styles starts from the new style preset.
 Responses include changed values and per-field provenance. Provider failures or
-a missing Heavy key return HTTP 503 with a fixed safe message; the parameter
-form remains usable. Extraction uses a request-local Heavy-key client and the
-configured LITE model; it does not reconfigure the generic pipeline's client.
+a missing ChatGPT sign-in return a fixed safe message; the parameter form
+remains usable. Extraction uses the account and model of the request
+(`X-Mirum-ChatGPT-Session` and `X-Mirum-ChatGPT-Model`).
 
 Spend guard: besides the 10/minute per-IP limit, the route has a process-wide
 cap on provider calls per rolling 24 hours, set by `MIRUM_DRAGSTER_INTERPRET_DAILY_CAP`
@@ -222,7 +222,7 @@ must render them as plain text, never as HTML or Markdown.
 
 The opt-in sample lives in `backend/dragsters/eval/`, separate from the generic
 eval corpus. It contains 15 prompts. Run `python -m dragsters.eval.run_live`
-only after user approval; it spends Gemini quota and writes a markdown comparison
+only after user approval; it spends your ChatGPT plan and writes a markdown comparison
 under `output/qa-reports/`. Live sample: not run, awaiting user approval.
 
 ## Limits

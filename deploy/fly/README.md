@@ -52,10 +52,24 @@ fly deploy -c deploy/fly/frontend.fly.toml \
   --image ghcr.io/azrkiel/mirum-frontend@sha256:<frontend-digest>
 ```
 
-First time only: create the apps (`fly apps create mirum-api`, `fly apps create mirum`),
-allocate the private address (`fly ips allocate-v6 --private -a mirum-api`) and stage the
-secrets (`fly secrets set -a mirum-api --stage GEMINI_API_KEY_HEAVY=... ADMIN_API_KEY=...`).
-Do not set `MIRUM_ACCESS_TOKEN` (open access) and never set `MIRUM_ENGINEERING_AI_DRAFTS`.
+First time only: create the apps (`fly apps create mirum-api`, `fly apps create mirum`)
+and allocate the private address (`fly ips allocate-v6 --private -a mirum-api`). There are no secrets
+to set: the site makes no model calls. Do not set `MIRUM_ACCESS_TOKEN` (open access) and leave
+`MIRUM_ENGINEERING_AI_DRAFTS = "0"`.
+
+An app deployed before 2026-12-22 still holds the old model keys. Remove them after deploying a build
+without Gemini: `fly secrets unset -a mirum-api GEMINI_API_KEY_HEAVY GEMINI_API_KEY_PRO ADMIN_API_KEY`
+(`fly secrets list -a mirum-api` shows which exist). Rolling back to an older image then leaves its AI
+features without a key, which is intended.
+
+## No AI on the hosted site
+
+Mirum's only model access is a person's own ChatGPT account. OpenAI allows that sign-in only when the
+requests come from the person's own computer or a server that only they control; apps that are paid or
+remotely hosted must be approved first ([OpenAI's rules](https://developers.openai.com/siwc/token-sharing-open-source),
+checked 2026-12-22). So the hosted site runs the typed checked designs, the glider search and the
+other deterministic pages, and shows a message in place of the free-form and AI-draft features.
+Everything works in a local Mirum (`docker compose up --build`, see the main README).
 
 ## Rollback
 
@@ -73,7 +87,6 @@ fly apps create mirum-api-staging
 fly apps create mirum-staging
 fly volumes create mirum_engineering --size 1 --region iad -a mirum-api-staging
 fly ips allocate-v6 --private -a mirum-api-staging
-fly secrets set -a mirum-api-staging --stage GEMINI_API_KEY_HEAVY=...
 fly deploy -a mirum-api-staging -c deploy/fly/backend.fly.toml --image <backend@digest> --no-public-ips
 fly deploy -a mirum-staging -c deploy/fly/frontend.fly.toml --image <frontend@digest> \
   --env BACKEND_URL=http://mirum-api-staging.flycast
@@ -101,8 +114,8 @@ fails closed on any error:
 ## Open access (trade-off)
 
 The public deployment is open: no `MIRUM_ACCESS_TOKEN` on `mirum-api` and
-`MIRUM_ACCESS_GATE=0` on the UI, so anyone can use the site and spend the Gemini quota,
-bounded only by the per-IP rate limits.
+`MIRUM_ACCESS_GATE=0` on the UI, so anyone can use the site. It makes no model
+calls, so what a visitor can use up is compute, bounded by the per-IP rate limits and the job limits.
 
 The release token guard (`access_token_missing`) is relaxed only by the explicit opt-in
 `MIRUM_OPEN_ACCESS=1` in `backend.fly.toml`, and only while the token is empty or unset. With

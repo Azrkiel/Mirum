@@ -20,7 +20,7 @@ The following components are in scope for security reports:
 | **CadQuery sandbox** | `backend/compiler.py` | Primary attack surface — sandbox escape, AST-allowlist bypass, resource exhaustion |
 | Deterministic geometry | `backend/cad_utils.py` | Re-exported imports that could bypass the allowlist |
 | Pydantic schemas | `backend/schemas.py` | Validation gaps |
-| Gemini key handling | `backend/main.py`, env, Dockerfile | Key leakage to logs/telemetry/subprocess env |
+| ChatGPT sign-in handling | `chatgpt_connection/`, `backend/generation_provider.py`, env | Credential, session or access-token leakage to logs/telemetry/subprocess env, or one person's sign-in used by another |
 | Telemetry / debug | `backend/telemetry.py`, `backend/debug.py` | Sensitive-data exposure, disk-fill DoS |
 | Container | `backend/Dockerfile`, `docker-compose.yml` | Privilege escalation, exposed ports, secrets baked into layers |
 | Data pipeline | `data_pipeline/` | Code that processes external datasets |
@@ -29,7 +29,7 @@ The following components are in scope for security reports:
 
 - Streamlit frontend rendering (Streamlit handles its own DOM; we have no custom JS)
 - Findings that require an attacker with shell access to the container
-- Issues in Gemini, CadQuery, OpenCASCADE, or other upstream dependencies — please report those upstream, then optionally CC us
+- Issues in ChatGPT, CadQuery, OpenCASCADE, or other upstream dependencies — please report those upstream, then optionally CC us
 - Generated `.glb` / `.step` files (output, not attack surface)
 - Theoretical timing-side-channels in the LLM responses
 - Missing security headers on `localhost`-only deployments
@@ -42,7 +42,7 @@ Mirum's design intentionally executes Python source produced by an LLM. The miti
 - **Subprocess isolation** with stdin script delivery (no temp file)
 - **Resource limits**: 1.5 GB virtual memory cap (POSIX `RLIMIT_AS`), 30-second wall-clock timeout
 - **Process-group kill** on timeout to prevent orphan OCCT processes
-- **Minimal subprocess env** — Gemini API keys are explicitly *not* propagated
+- **Minimal subprocess env** — secrets are explicitly *not* propagated
 - **Tmpfs cwd** (`/tmp/mirum/work`) — sandboxed scripts cannot write into source or named volumes
 - **Rate limits** on every endpoint via `slowapi`
 - **Path-traversal gate** on endpoints that take server-side paths (resolve + startswith check)

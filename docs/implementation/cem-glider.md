@@ -54,7 +54,7 @@ BACKEND_URL=http://127.0.0.1:8000 streamlit run frontend/app.py
 
 Select **Physics-based glider CEM** in the workflow selector. Numeric typed
 missions and physics never call a model provider. The optional words-to-mission
-route uses the existing Gemini configuration; ambiguity returns
+route uses the ChatGPT account signed in on the page; ambiguity returns
 `needs_clarification`, and a successful translation returns
 `review_requirements` before any search starts. Provider responses are not
 accepted as physics evidence.

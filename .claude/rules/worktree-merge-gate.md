@@ -51,7 +51,7 @@ newly-failing ids** vs. the most recent baseline run on `main`. Diff
 the two markdown files with `diff` (or eyeball the table). Newly-passing
 ids and added prompts are fine; newly-failing ids block the merge.
 
-If you cannot run the live harness (no Gemini key, no conda env),
+If you cannot run the live harness (no ChatGPT sign-in, no conda env),
 `--dry-run` at minimum verifies that `--regression-for <letter>` picks
 up the right slice — but a dry-run alone does not satisfy gate (b).
 
@@ -62,7 +62,7 @@ Required when the worktree's diff touches any of:
 - `backend/compiler.py` (the CadQuery sandbox)
 - `backend/main.py` endpoints (any `@app.post` / `@app.get`)
 - `backend/schemas.py` (Pydantic models exposed via the API)
-- Anything that reads or writes `GEMINI_API_KEY_HEAVY`
+- Anything that reads or writes `MIRUM_ACCESS_TOKEN` or a ChatGPT session
 - `backend/cad_utils.py` (sandbox-allowlisted module)
 
 Dispatch:

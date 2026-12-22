@@ -53,7 +53,7 @@ Suggest compaction at the end of a phase, when the next phase needs little of th
 Beyond compaction, these reduce per-turn token cost:
 
 - Use `Grep` / `Glob` instead of blanket `Read` (see `.claude/rules/token-optimization.md`).
-- For Mirum's orchestrator (single `GEMINI_API_KEY_HEAVY`), prefer `gemini-3.1-flash-lite-preview` for any new classifier/extractor/structured-output work and reserve `gemini-3-flash-preview` for Machinist, Planner, REA, Refiner, and eval. Model-tier separation, not key-tier — both call sites use the same env var. This is a runtime cost lever, not a Claude-Code one, but worth noting when adding new agent calls in `backend/agents.py`.
+- Every new agent call in `backend/agents.py` spends the signed-in person's ChatGPT plan, so prefer a deterministic rule where one works. This is a runtime cost lever, not a Claude-Code one.
 
 ## Hooks (intentionally not installed)
 

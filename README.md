@@ -13,7 +13,7 @@ before relying on the output.
 The [RC1 release guide](RELEASE.md) covers the local Docker images. RC1 has no
 hosted deployment. Typed checked design works without a provider key for
 rectangular cantilevers, CO₂ dragsters, glider CEM and regenerative chamber
-geometry. AI drafts are off by default. Results carry no engineering certification.
+geometry. AI features need your own ChatGPT account, on your own computer. AI drafts are off by default. Results carry no engineering certification.
 
 The release binds to loopback and uses a shared access token. It supports one
 backend process and one active checked job, with six jobs per client per hour,
@@ -26,7 +26,7 @@ The [checked-program integration plan](docs/plans/checked-engineering-v1/phase-3
 
 - Reads a prompt and pulls out dimensions, material, and part type.
 - Splits the request into parts and the rules for how they fit together.
-- Asks an LLM (Gemini) to write a CadQuery script for each part.
+- Asks an LLM, through your own ChatGPT account, to write a CadQuery script for each part.
 - Runs each script against the OpenCASCADE geometry kernel. If the script
   crashes, the error goes back to the LLM for another attempt, up to 3 retries.
 - Runs basic validity checks on the resulting solid.
@@ -60,8 +60,8 @@ back as server-sent events:
    anything outside `cadquery`, `cq`, `math`, `cad_utils`, `cad_aero`, or
    uses banned builtins such as `eval`, `exec`, `open`, `getattr`.
 6. **Sandboxed run.** The script runs in a subprocess with a 30 second
-   timeout and a 1.5 GB memory cap. The script is passed on stdin and the
-   API keys are not passed to the subprocess.
+   timeout and a 1.5 GB memory cap. The script is passed on stdin and no
+   secrets are passed to the subprocess.
 7. **Critic loop.** On failure, the traceback is sent back to the Machinist.
    Domain C parts also get surface continuity and curvature checks.
 8. **Geometry certificate.** Six checks on the compiled solid: volume > 0,
@@ -117,16 +117,16 @@ canonical parameters. This reuses the existing PicoGK builder and verifier throu
 otherwise the form explains the missing runtime and disables generation. See
 [main-app setup](docs/implementation/regen-browser.md#main-mirum-workflow).
 
-You need Docker, Docker Compose, and a Gemini API key.
+You need Docker, Docker Compose, and a ChatGPT account with a plan that allows
+"Sign in with ChatGPT". Mirum has no model key and no other model provider: every AI
+request uses the account you sign in with, and its plan limits.
 
-Create a `.env` file in the repository root:
+Create a `.env` file in the repository root with a random token that Mirum's own
+services share:
 
+```bash
+echo "MIRUM_ACCESS_TOKEN=$(openssl rand -hex 32)" > .env
 ```
-GEMINI_API_KEY_HEAVY=your_key
-```
-
-`GEMINI_API_KEY_PRO` is optional. Set it only if your Pro-model quota is on
-a different key. `ADMIN_API_KEY` is needed only for the `/admin` endpoints.
 
 Then:
 
@@ -137,14 +137,26 @@ docker compose up --build
 - API: http://localhost:8000
 - Web UI: http://localhost:8501
 
+Open the web UI, choose **Sign in with ChatGPT**, allow plan usage and select a model.
+Everything listens on 127.0.0.1 only. OpenAI allows this sign-in on a computer you
+control, not on a hosted site it hasn't approved, so a hosted Mirum offers only the
+pages that need no model.
+
 Example request:
 
 ```bash
+# MIRUM_CHATGPT_SESSION and MIRUM_CHATGPT_MODEL: see backend/eval_harness/README.md
 curl -X POST http://localhost:8000/generate \
   -H "Content-Type: application/json" \
+  -H "X-Mirum-Access-Token: $MIRUM_ACCESS_TOKEN" \
+  -H "X-Mirum-ChatGPT-Session: $MIRUM_CHATGPT_SESSION" \
+  -H "X-Mirum-ChatGPT-Model: $MIRUM_CHATGPT_MODEL" \
   -d '{"prompt": "NACA 2412 wing rib, 200mm chord, 3 bolt holes, 1.5mm 6061 aluminium"}' \
   --no-buffer
 ```
+
+Without a signed-in session a free-form request is refused with 409. Prompts that a
+deterministic page can answer need no sign-in.
 
 The response is an event stream. The final `complete` event contains the
 GLB (base64), the CadQuery script, and the geometry certificate. It also carries
@@ -189,15 +201,14 @@ what has not been proven with live models: [reference files](docs/implementation
 | `/export/parasolid` | POST | Parasolid export (see limitations) |
 | `/analysis/plots`, `/analysis/pdf` | POST | XFOIL results as plots or a PDF |
 | `/stats` | GET | Failure rates by domain and operation |
-| `/admin/model-config` | GET, POST | Read or change which model each agent uses |
 
 ### Checked cantilever design (`/engineering/v1`)
 
 The typed path (form in the "Checked beam" page, or `POST /engineering/v1/drafts` with form input) is available: a human reviews the exact revision, then a deterministic solver with no model produces an evidence-gated package.
 
-AI draft mode, where a model proposes the brief, is **off by default**. It passed a bounded live qualification for the checked beam (B13: 10 of 10 complete corpus cases accurate, plus one live review-UI run) and is still not an engineering certification. To turn it on, set `MIRUM_ENGINEERING_AI_DRAFTS=1` (or `true`) on the backend, plus `GEMINI_API_KEY_HEAVY`. With it off, an AI-mode request returns 503 "AI draft preparation is not enabled", `GET /engineering/v1/capabilities` reports `ai_enabled: false`, and the UI shows form mode only. AI proposals still need the same human review; failed model replies are kept in an internal audit ledger only (7-day retention).
+AI draft mode, where a model proposes the brief, is **off by default**. Its live qualification for the checked beam (B13: 10 of 10 complete corpus cases accurate, plus one live review-UI run) was of Gemini, which was removed on 2026-12-22; no ChatGPT model has been qualified. To turn it on, set `MIRUM_ENGINEERING_AI_DRAFTS=1` (or `true`) on the backend; drafts then use the ChatGPT account and model selected on the page. With it off, an AI-mode request returns 503 "AI draft preparation is not enabled", `GET /engineering/v1/capabilities` reports `ai_enabled: false`, and the UI shows form mode only. AI proposals still need the same human review; failed model replies are kept in an internal audit ledger only (7-day retention).
 
-Abuse limits (all environment variables, read once at start; defaults in brackets): `MIRUM_ENGINEERING_AI_DAILY_CALLS` [200 provider calls per rolling 24 h across the process, 0 disables calls], `MIRUM_ENGINEERING_AI_CONCURRENCY` [2], `MIRUM_ENGINEERING_JOBS_PER_CLIENT_HOUR` [6], `MIRUM_ENGINEERING_REFUSAL_MEMORY_SECONDS` [120], `MIRUM_ENGINEERING_DRAFT_TTL_SECONDS` [14400, unfinalized drafts], `MIRUM_ENGINEERING_MAX_DRAFTS` [500], `MIRUM_ENGINEERING_MAX_DRAFT_BYTES` [16 MiB], `MIRUM_ENGINEERING_MAX_DRAFTS_PER_CLIENT` [20], `MIRUM_ENGINEERING_MAX_AUDITS` [1000], `MIRUM_ENGINEERING_MAX_AUDIT_BYTES` [32 MiB], `MIRUM_ENGINEERING_MAX_BRIEFS` [2000], `MIRUM_ENGINEERING_MAX_BRIEFS_PER_CLIENT` [100], `MIRUM_ENGINEERING_MAX_BODY_BYTES` [65536]. `MIRUM_ENGINEERING_TLS_OS_TRUST=1` is a local diagnostic only (trust the OS certificate store for the provider connection, for TLS-intercepting antivirus); it is off by default because any locally added root could then read the API key.
+Abuse limits (all environment variables, read once at start; defaults in brackets): `MIRUM_ENGINEERING_AI_DAILY_CALLS` [200 provider calls per rolling 24 h across the process, 0 disables calls], `MIRUM_ENGINEERING_AI_CONCURRENCY` [2], `MIRUM_ENGINEERING_JOBS_PER_CLIENT_HOUR` [6], `MIRUM_ENGINEERING_REFUSAL_MEMORY_SECONDS` [120], `MIRUM_ENGINEERING_DRAFT_TTL_SECONDS` [14400, unfinalized drafts], `MIRUM_ENGINEERING_MAX_DRAFTS` [500], `MIRUM_ENGINEERING_MAX_DRAFT_BYTES` [16 MiB], `MIRUM_ENGINEERING_MAX_DRAFTS_PER_CLIENT` [20], `MIRUM_ENGINEERING_MAX_AUDITS` [1000], `MIRUM_ENGINEERING_MAX_AUDIT_BYTES` [32 MiB], `MIRUM_ENGINEERING_MAX_BRIEFS` [2000], `MIRUM_ENGINEERING_MAX_BRIEFS_PER_CLIENT` [100], `MIRUM_ENGINEERING_MAX_BODY_BYTES` [65536].
 
 ## What doesn't work yet
 
@@ -229,7 +240,7 @@ must not be presented as verified.
 - **Model training has not been run.** The scripts in `training/`,
   `inference/`, and `data_pipeline/` (fine-tuning, RLAIF, the mate-prediction
   GNN, dataset converters) are scaffolds. They are waiting on a GPU and on
-  dataset access. The live pipeline uses stock Gemini models.
+  dataset access. The live pipeline uses the model you select from your ChatGPT account.
 - **The memory cap does not apply on Windows.** It relies on `RLIMIT_AS`,
   which is Linux-only. Run it in Docker.
 - **The sandbox is a filter, not a guarantee.** It is an allowlist over
@@ -266,8 +277,7 @@ docker build -f Dockerfile.verify -t mirum-integration-verify .
 docker run --rm --network none --read-only --init \
   --cap-drop ALL --security-opt no-new-privileges \
   --memory 4g --cpus 2 --tmpfs /tmp:rw,exec,size=1g,mode=1777 \
-  -e GEMINI_API_KEY_HEAVY=offline-fixture-never-sent \
-  -e GEMINI_API_KEY= -e GOOGLE_API_KEY= mirum-integration-verify
+  mirum-integration-verify
 ```
 
 In Windows Git Bash, prefix the `docker run` command with
@@ -278,14 +288,12 @@ DLL execution is not required. Paid-provider tests are excluded by default.
 
 | Layer | Technology |
 |-------|-----------|
-| LLM | Gemini via `google-generativeai`: `gemini-3.1-pro-preview` for the Planner and requirements extraction, `gemini-3.5-flash` for everything else |
+| LLM | The model you select from your own ChatGPT account, through the local connection service in `chatgpt_connection/` |
 | Geometry | CadQuery 2.x on OpenCASCADE |
 | Aerodynamics | XFOIL |
 | Backend | FastAPI, Uvicorn, server-sent events |
 | Frontend | Streamlit with a Babylon.js viewer |
 | Environment | Conda (conda-forge), because OpenCASCADE needs a native build |
-
-Model names are set in `backend/config.py`.
 
 ## Repository layout
 
@@ -306,7 +314,7 @@ backend/
   rendering.py         Zebra-stripe renders used by the Domain C checks
   exporters.py         Export formats
   verification/        Geometry certificate and material mass
-  subagents/           Agent wrappers, telemetry, model registry
+  subagents/           Agent wrappers, telemetry
   propulsion/          Domain F code
   eval_harness/        Evaluation prompts and runner
   tests/
