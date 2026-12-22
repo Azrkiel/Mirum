@@ -850,6 +850,9 @@ D5_EXPECTED = {
     ('POST', '/revisions/{rid}/review'), ('POST', '/revisions/{rid}/run'), ('POST', '/revisions/{rid}/cancel'),
     ('POST', '/revisions/{rid}/restore'), ('POST', '/revisions/{rid}/rebuild'),
     ('POST', '/revisions/{rid}/compare'), ('GET', '/revisions/{rid}/artifacts/{fmt}'),
+    # MEL roadmap M4: structured patches
+    ('POST', '/programs/{pid}/patch'), ('POST', '/programs/{pid}/patch/preview'),
+    ('POST', '/programs/{pid}/patch/derive'),
 }
 MEL_CASES = json.loads((F08 / 'mel_cases.json').read_text(encoding='utf-8'))['cases']
 
@@ -865,7 +868,7 @@ def _case_source(case) -> bytes:
 
 def test_registry_routes_equal_the_d5_list():
     registry = {(r.method, r.path) for op in api.OPERATIONS for r in op.routes}
-    assert registry == D5_EXPECTED and len(D5_EXPECTED) == 19  # 18 + MEL speed S1 check
+    assert registry == D5_EXPECTED and len(D5_EXPECTED) == 22  # 18 + MEL speed S1 check + 3 MEL M4 patch routes
 
 
 class Http:

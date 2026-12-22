@@ -1,0 +1,42 @@
+{
+  "additionalProperties": false,
+  "description": "What one op changes: the fields it edits, and for a let or a renamed item every field that reads it.",
+  "properties": {
+    "api_version": {
+      "const": "mirum_program_api_v0_1",
+      "default": "mirum_program_api_v0_1",
+      "enum": [
+        "mirum_program_api_v0_1"
+      ],
+      "title": "Api Version",
+      "type": "string"
+    },
+    "fields": {
+      "default": [],
+      "items": {
+        "maxLength": 200,
+        "minLength": 1,
+        "pattern": "^[a-z0-9_.\\[\\]]{1,200}$",
+        "type": "string"
+      },
+      "maxItems": 1024,
+      "title": "Fields",
+      "type": "array"
+    },
+    "op": {
+      "enum": [
+        "set",
+        "insert",
+        "remove",
+        "rename"
+      ],
+      "title": "Op",
+      "type": "string"
+    }
+  },
+  "required": [
+    "op"
+  ],
+  "title": "PatchReach",
+  "type": "object"
+}

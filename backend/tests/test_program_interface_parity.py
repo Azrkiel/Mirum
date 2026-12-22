@@ -607,8 +607,8 @@ def _subcommands():
 def test_cli_subcommand_set_equals_registry():
     names = set(_subcommands())
     assert names == {op.name.replace('_', '-') for op in api.OPERATIONS if 'cli' in op.transports}
-    assert 'propose' not in names
-    assert {op.name for op in api.OPERATIONS if 'cli' not in op.transports} == {'propose'}
+    assert 'propose' not in names and 'propose-patch' not in names
+    assert {op.name for op in api.OPERATIONS if 'cli' not in op.transports} == {'propose', 'propose_patch'}
     assert 'token' not in ' '.join(names)
 
 
@@ -643,7 +643,7 @@ def test_client_methods_take_the_request_model_fields():
         fields = {n for n in spec.input_model.model_fields if n != 'api_version'}
         if spec.body == 'mel':
             fields.add('source')
-        if spec.name == 'propose':
+        if spec.name in ('propose', 'propose_patch'):
             fields.add('require_requirements_sha256')
         assert params == fields, spec.name
 
@@ -780,15 +780,15 @@ def tool_list():
 
 def test_tool_set_is_exactly_d12():
     expected = ['validate', 'format', 'plan', 'check', 'propose', 'status', 'inspect', 'history', 'diff', 'run',
-                'cancel']
+                'cancel', 'propose_patch', 'patch_preview', 'patch_derive']  # + MEL roadmap M4
     assert sorted(t['name'] for t in tool_list()) == sorted(expected)
     assert set(M.tool_names()) == set(api.MCP_TOOL_NAMES) == set(expected)
     names = {t['name'] for t in tool_list()}
-    assert not names & {'create', 'program_create', 'stage', 'review', 'restore', 'rebuild', 'export'}
+    assert not names & {'create', 'program_create', 'stage', 'review', 'restore', 'rebuild', 'export', 'patch'}
 
 
 @pytest.mark.parametrize('name', ['create', 'program_create', 'stage', 'review', 'restore', 'rebuild', 'export',
-                                  'nope', '', 5, None])
+                                  'patch', 'nope', '', 5, None])
 def test_non_exposed_tools_are_refused_without_a_request(name):
     resp = rpc(mcp_server(), 'tools/call', {'name': name, 'arguments': {}})
     assert resp['error']['code'] == -32602 and 'result' not in resp
@@ -1032,7 +1032,7 @@ def test_stdio_loop_roundtrip():
              b'{"jsonrpc":"2.0","id":3,"method":"ping"}')
     out, err = run_loop(lines)
     assert [o.get('id') for o in out] == [1, 2, None, 3]
-    assert len(out[1]['result']['tools']) == 11 and out[2]['error']['code'] == -32700
+    assert len(out[1]['result']['tools']) == 14 and out[2]['error']['code'] == -32700
     assert err == 'mirum-mcp: started\nmirum-mcp: stopped\n'
 
 
