@@ -19,7 +19,7 @@ CI = ROOT / '.github' / 'workflows' / 'ci.yml'
 NOT_QUICK = {'changes', 'quick-checks', 'native-image', 'native-shard', 'native-integration-sum', 'mel-speed-s1',
              'mel-speed-s2', 'mel-r5', 'mel-speed-s3', 'mel-r3-measured',
              'mel-u1', 'mel-u2-measured', 'mel-r4-measured', 'mel-u3-measured',
-             'mel-u3-bolt-field', 'mel-u3-ten-million'}
+             'mel-u3-bolt-field', 'mel-u3-ten-million', 'mel-u4-ten-million', 'mel-u4-local'}
 
 
 def _jobs(text):

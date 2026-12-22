@@ -114,10 +114,23 @@ def write(root, shapes: dict, path: Path) -> dict:
     template = path.with_suffix('.template.step')
     writer = STEPCAFControl_Writer()
     writer.Transfer(doc, STEPControl_AsIs)
+    from engineering.program.adapters.occt import reproducible_step_enabled
+    reproducible = reproducible_step_enabled()
+    if reproducible:  # S2's setting (off by default): a fixed header time stamp (U4 byte identity)
+        from OCP.APIHeaderSection import APIHeaderSection_MakeHeader
+        from OCP.TCollection import TCollection_HAsciiString
+        from engineering.program.adapters._occt_construct_worker import FIXED_TIME_STAMP
+        APIHeaderSection_MakeHeader(writer.ChangeWriter().Model()).SetTimeStamp(
+            TCollection_HAsciiString(FIXED_TIME_STAMP))
     if writer.Write(str(template)) != IFSelect_RetDone:
         raise RuntimeError('STEP export failed')
     head, ents, order, tail = _parse(template)
     template.unlink()
+    if reproducible:  # OCCT numbers usage occurrences from a counter that lives as long as the process
+        for k in order:
+            if ents[k].startswith('NEXT_ASSEMBLY_USAGE_OCCURRENCE('):
+                ents[k] = re.sub(r"^NEXT_ASSEMBLY_USAGE_OCCURRENCE\('[^']*'", f"NEXT_ASSEMBLY_USAGE_OCCURRENCE('{k}'",
+                                 re.sub(r'\n\s*', '', ents[k]))  # its line break moved with the old number
     # find each marker's instance: IDT('', '', origin, placement) whose placement point is a marker
     blocks: dict = {}
     for k in order:

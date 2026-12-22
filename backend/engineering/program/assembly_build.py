@@ -65,10 +65,28 @@ def part_shape(step_path: Path):
     return reader.OneShape()
 
 
-def certify(graph, sources: dict, out_dir: Path, *, step: bool = True, brep_limit: int = 10_000) -> dict:
+def local_environment() -> dict:
+    """U4.2: this process's build environment (S2's BuildEnvironment: adapter version, OCP wheel hash, tolerance
+    policy, C library), the key of every build-store entry it makes or reads. The construct workers it starts run
+    the same interpreter and wheel."""
+    from engineering.program.adapters import _occt_construct_worker as W
+    from engineering.program.adapters.occt import CONSTRUCT_ADAPTER_VERSION
+    from engineering.program.step_hash import BuildEnvironment
+    env = W.environment()
+    return BuildEnvironment(adapter_version=CONSTRUCT_ADAPTER_VERSION, ocp_wheel_sha256=env['ocp_wheel_sha256'],
+                            tolerance_policy=env['tolerance_policy'], c_library=env['c_library']).as_dict()
+
+
+def certify(graph, sources: dict, out_dir: Path, *, step: bool = True, brep_limit: int = 10_000,
+            workers: int = 1, store=None, environment: dict | None = None) -> dict:
     """Build, measure and certify every unit of an assembly request: each distinct part once in the construct
     worker (its certificate once), then every assembly unit, imports first, from the parts' delivered STEP files.
+    U4.1: ``workers`` > 1 builds parts in that many construct workers at once (each part is independent: a worker
+    builds a part's own imports); results are merged by content hash, so the order of completion changes nothing.
+    U4.2: with ``store`` (a BuildStore) and ``environment``, each fresh part build is compared with the stored entry
+    (a difference is a forged or stale entry, reported) and then stored; nothing stored reaches a certificate.
     Returns {'certificates': content hash -> certificate, 'measurements', 'part_builds', 'part_certificates'}."""
+    from concurrent.futures import ThreadPoolExecutor
     from engineering.program.adapters.occt import OcctConstructAdapter
     from engineering.program.certificate import certificate as part_certificate
     from engineering.program.source_map import source_map
@@ -78,14 +96,23 @@ def certify(graph, sources: dict, out_dir: Path, *, step: bool = True, brep_limi
              for h, u in graph.units.items() if u.compiled.unit_kind != 'assembly'}
     certs, measurements, shapes = {}, {}, {}
     counts = {'part_builds': 0, 'part_certificates': 0}
+    store_checks: dict = {}
     order = _imports_first(graph)
-    for h in order:
-        u = graph.units[h]
-        if u.compiled.unit_kind == 'assembly':
-            continue
+    part_order = [h for h in order if graph.units[h].compiled.unit_kind != 'assembly']
+
+    def build_one(h):
         d = out_dir / ('part-' + h[:16])
         d.mkdir(parents=True, exist_ok=True)
-        result = adapter.build_sync(u.compiled.ir, d, units)
+        return adapter.build_sync(graph.units[h].compiled.ir, d, units)
+
+    if workers > 1 and len(part_order) > 1:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            results = dict(zip(part_order, pool.map(build_one, part_order)))
+    else:
+        results = {h: build_one(h) for h in part_order}
+    for h in part_order:
+        u = graph.units[h]
+        result = results[h]
         counts['part_builds'] += 1
         m = ({'ok': True, 'measured': dict(result.measured), 'reread': dict(result.reread),
               'predicates': [dict(p) for p in result.predicates], 'step_sha256': result.step_sha256}
@@ -98,6 +125,11 @@ def certify(graph, sources: dict, out_dir: Path, *, step: bool = True, brep_limi
         counts['part_certificates'] += 1
         if result.ok:
             shapes[h] = part_shape(result.step_path)
+            if store is not None and environment is not None:
+                data = result.step_path.read_bytes()
+                store_checks[h] = store.check(h, environment, step=data, report=m, certificate=cert)
+                if store_checks[h] != 'equal':
+                    store.put(h, environment, step=data, report=m, certificate=cert)
     for h in order:
         u = graph.units[h]
         if u.compiled.unit_kind != 'assembly':
@@ -110,7 +142,10 @@ def certify(graph, sources: dict, out_dir: Path, *, step: bool = True, brep_limi
             m['parts_built'] = counts['part_builds']  # by the construct workers, each distinct part once
         measurements[h] = m
         certs[h] = AC.certificate(u.compiled, measurement=m, children=certs)
-    return {'certificates': certs, 'measurements': measurements, **counts}
+    out = {'certificates': certs, 'measurements': measurements, **counts}
+    if store is not None:
+        out['store'] = store_checks
+    return out
 
 
 def _imports_first(graph) -> list:
