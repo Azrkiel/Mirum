@@ -271,6 +271,11 @@ def tree_gate(edits_payload: dict, manifest: dict, *, parts: int | None = None, 
             store.put(t)
         write_lock(Path(tmp) / 'mirum.lock', {n: 'sha256:' + sha(t) for n, t in texts.items()})
         lock = read_lock((Path(tmp) / 'mirum.lock').read_bytes())
+        # The second one-shot model and the edits' memo were built after the freeze above, and a full collection
+        # over them paused the process 2.51 s, inside one unit's 2 s compile deadline (MEL-R006 on main, CI run
+        # 51095680616). Freeze them too before the offline compile; the compiler is unchanged.
+        gc.collect()
+        gc.freeze()
         g3 = compile_model(store, lock, root)
         same = all(g3.units[h].record == graph2.units[h].record and
                    g3.units[h].compiled.ir_bytes == graph2.units[h].compiled.ir_bytes for h in graph2.units)
