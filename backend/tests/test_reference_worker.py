@@ -18,6 +18,13 @@ from reference_inputs import mesh, worker
 from reference_inputs.formats import ReferenceError, detect, display_name
 
 BOX = files.box(100, 60, 12)
+
+
+def label(value):
+    """Stable test names: file bytes in a name would change with every build (zip files carry the time)."""
+    return 'file' if isinstance(value, bytes) else None
+
+
 STEP_HEAD = b'ISO-10303-21;\nHEADER;\n'
 DXF_HEAD = b'  0\r\nSECTION\r\n  2\r\nHEADER\r\n'
 
@@ -29,7 +36,7 @@ DXF_HEAD = b'  0\r\nSECTION\r\n  2\r\nHEADER\r\n'
     (b' ' * 72 + b'S      1\n', 'iges'), (files.stl(BOX), 'stl'), (files.stl_text(BOX), 'stl'), (files.obj(BOX), 'obj'),
     (files.threemf(BOX), '3mf'),
     (b'solid but binary'.ljust(80) + files.stl(BOX)[80:], 'stl'),  # a binary STL may start with "solid"
-])
+], ids=label)
 def test_the_type_comes_from_the_bytes(data, expected):
     assert detect(data) == expected
 
@@ -39,7 +46,7 @@ def test_the_type_comes_from_the_bytes(data, expected):
     (b'glTF' + b'\0' * 40, 'STEP'), (b'\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1' + b'\0' * 40, 'STEP'),
     (b'<svg xmlns="x"></svg>', 'PDF or DXF'), (b'GIF89a' + b'\0' * 20, 'PNG'), (b'ply\nformat ascii 1.0\n', 'STL'),
     (b'MZ' + b'\0' * 200, 'not supported'), (b'#!/bin/sh\nrm -rf /\n', 'not supported'),
-])
+], ids=label)
 def test_unsupported_files_are_refused_with_a_way_forward(data, hint):
     with pytest.raises(ReferenceError, match=hint):
         detect(data)
@@ -61,7 +68,7 @@ def test_display_name_keeps_no_path():
 
 
 @pytest.mark.parametrize('parse,data', [(mesh.parse_stl, files.stl(BOX)), (mesh.parse_stl, files.stl_text(BOX)),
-                                        (mesh.parse_obj, files.obj(BOX))])
+                                        (mesh.parse_obj, files.obj(BOX))], ids=label)
 def test_mesh_formats_give_the_same_exact_box(parse, data):
     m = mesh.measure(parse(data))
     assert m['extents_mm'] == [100, 60, 12]
@@ -90,7 +97,7 @@ def test_3mf_carries_its_own_unit_and_follows_transforms(unit, scale):
     files.threemf(BOX, xml='<model><resources><object id="1"><components><component objectid="1"/></components></object>'
                            '</resources><build><item objectid="1"/></build></model>'),
     files.threemf(BOX, xml='<model unit="parsec"/>'), files.threemf(BOX, xml='not xml'),
-])
+], ids=label)
 def test_hostile_or_broken_3mf_is_refused(data):
     with pytest.raises(ReferenceError):
         mesh.parse_3mf(data)
@@ -106,7 +113,7 @@ def test_3mf_expansion_is_capped(monkeypatch):
     (mesh.parse_obj, b'v 0 0 0\nv 1 0 0\nf 1 2 9\n'), (mesh.parse_obj, b'v 0 0 x\nf 1 1 1\n'),
     (mesh.parse_obj, b'v 0 0 0\nv 1 0 0\n'), (mesh.parse_stl, b'solid x\nfacet normal 0 0 1\nvertex 1 2 3\n'),
     (mesh.parse_stl, files.stl_text(BOX).replace(b'vertex 0 0 0', b'vertex nan 0 0')),
-])
+], ids=label)
 def test_damaged_meshes_are_refused(parse, data):
     with pytest.raises(ReferenceError):
         parse(data)
