@@ -278,6 +278,17 @@ def bolt_field(n: int = 1000, pitch: str = '10') -> tuple[bytes, dict]:
     return root, {sha(BOLT): BOLT}
 
 
+def over_cap() -> tuple[bytes, dict]:
+    """The seeded over-cap request: two 1,000 x 1,000 bolt fields side by side (2,000,000 bolts). Within the
+    front end's caps (each array at most 1,000,000 elements), but its delivery (the STEP re-read of 2,000,000
+    instances) needs more than the 4 GiB a worker may use."""
+    root = asm('over_cap', [('part', 'bolt', BOLT)],
+               '  array a = bolt { grid = [[10 mm, 0 mm, 0 mm, 1000], [0 mm, 10 mm, 0 mm, 1000]]; }\n'
+               '  array b = bolt { move = [0 mm, 10000 mm, 0 mm]; grid = [[10 mm, 0 mm, 0 mm, 1000], '
+               '[0 mm, 10 mm, 0 mm, 1000]]; }\n')
+    return root, {sha(BOLT): BOLT}
+
+
 def mixed(seed: int = SEED, parts: int = 10_000, groups: int = 100, per: int = 100) -> tuple[bytes, dict, dict]:
     """10,000 distinct parts (blocks of seeded sizes) in 100 sub-assemblies of 100 parts each; every part is
     placed as a 10 x 10 grid, so 100 x 100 x 100 = 1,000,000 placements. Returns (root, store, info)."""
@@ -405,6 +416,8 @@ def freeze() -> int:
         manifest['files'][name] = sha(data)
     root, store = bolt_field()
     manifest['bolt_field'] = {'root_sha256': sha(root), 'parts': len(store)}
+    root, _ = over_cap()
+    manifest['over_cap'] = {'root_sha256': sha(root)}
     root, store, info = mixed()
     manifest['mixed'] = {'root_sha256': sha(root), 'units': len(store) + 1, **info}
     h = None
