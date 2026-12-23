@@ -1,0 +1,256 @@
+"""The command and the menu, with the builder and ChatGPT replaced."""
+import io
+import json
+import re
+import time
+
+import numpy as np
+import pytest
+
+from mirum_terminal import build, cli, mel, preview, shapes
+from mirum_terminal.signin import SignInError, Store
+
+
+@pytest.fixture
+def built(monkeypatch, tmp_path):
+    jobs = []
+
+    def run(job, *, name, timeout_s, root=None, say=print):
+        jobs.append(job)
+        say('working')
+        return tmp_path / name, {'files': [['part.step', 'the part'], ['view.html', 'the 3D view']], 'notes': [], 'facts': [['Size', '1 mm']],
+                                 'checks': [{'name': 'One solid', 'passed': True}]}
+    monkeypatch.setattr(build, 'run', run)
+    opened = []
+    monkeypatch.setattr(cli, 'open_view', lambda screen, folder: opened.append(folder))
+    jobs_opened = type('Built', (), {'jobs': jobs, 'opened': opened})
+    return jobs_opened
+
+
+def menu(monkeypatch, store, *typed):
+    lines = iter(typed)
+    monkeypatch.setattr('builtins.input', lambda prompt='': next(lines))
+    out = io.StringIO()
+    assert cli.menu(cli.Screen(out), store) == 0
+    return out.getvalue()
+
+
+def test_make_sends_the_sizes_and_opens_the_view(built, capsys):
+    assert cli.main(['make', 'rocket-chamber', '--set', 'channel_count=40', '--set', 'wall_thickness_mm=8 mm']) == 0
+    assert built.jobs[0]['values'] == {'channel_count': 40, 'wall_thickness_mm': 8.0} and len(built.opened) == 1
+    assert 'One solid' in capsys.readouterr().out
+    assert cli.main(['make', 'motor-housing', '--set', 'fin_count=20', '--no-view']) == 0
+    assert 'let fin_count = 20;' in built.jobs[1]['source'] and len(built.opened) == 1
+
+
+@pytest.mark.parametrize('argv, says', [
+    (['make', 'teapot'], 'no shape called'), (['make', 'glider', '--set', 'x=1'], 'no size called'),
+    (['make', 'glider', '--set', 'x'], 'name=value'), (['make', 'rocket-chamber', '--set', 'channel_count=2.5'], 'whole'),
+    (['build', 'missing.mir'], 'Cannot read'), (['view', '.'], 'no 3D view'),
+    (['describe', 'a', 'part', '--yes'], 'mirum login')])
+def test_mistakes_get_one_plain_line(argv, says, capsys, monkeypatch, tmp_path):
+    monkeypatch.setenv('MIRUM_HOME', str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    assert cli.main(argv) == 1
+    err = capsys.readouterr().err
+    assert says in err and 'Traceback' not in err and err.count('\n') == 1
+
+
+def test_menu_changes_a_size_then_builds(built, monkeypatch, tmp_path):
+    text = menu(monkeypatch, Store(tmp_path), '3', '6 5000', '', '6 24', '99', '2', '7 mm', '', 'q')
+    source = built.jobs[0]['source']
+    assert len(built.jobs) == 1 and 'let fin_count = 24;' in source and 'let wall = 7.0 mm;' in source
+    assert '2 to 256' in text and 'Type a number from 1' in text and 'not signed in' in text
+
+
+def test_menu_lists_every_shape_and_survives_anything_typed(built, monkeypatch, tmp_path):
+    text = menu(monkeypatch, Store(tmp_path), '', 'zzz', '0', '999', '1', 'b', 'q')
+    assert all(s.title in text for s in shapes.catalog()) and not built.jobs
+
+
+def test_menu_reports_a_failure_and_stays_open(monkeypatch, tmp_path):
+    def run(*args, **kwargs):
+        raise build.BuildError('The disk is full')
+    monkeypatch.setattr(build, 'run', run)
+    assert menu(monkeypatch, Store(tmp_path), '1', '', 'q').count('The disk is full') == 1
+
+
+def _chatgpt(monkeypatch, *replies):
+    class Account:
+        asked = []
+
+        def __init__(self, store, http):
+            pass
+
+        def models(self):
+            return {'m-1': 'Model One', 'm-2': 'Model Two'}
+
+        def ask(self, model, prompt, instructions):
+            self.asked.append((model, prompt))
+            return replies[len(self.asked) - 1]
+    monkeypatch.setattr(cli, 'Account', Account)
+    monkeypatch.setattr(cli, 'http_client', lambda: io.BytesIO())
+    return Account
+
+
+def test_describe_shows_what_it_assumed_and_marks_the_result(built, monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv('MIRUM_HOME', str(tmp_path))
+    source = (mel.DESIGNS / 'valve-manifold.mir').read_text(encoding='utf-8')
+    account = _chatgpt(monkeypatch, json.dumps({'kind': 'design', 'title': 'Block', 'mel': source,
+                                                'assumed': ['Six stations.']}))
+    assert cli.main(['describe', 'a', 'valve', 'block', '--yes', '--model', 'm-2']) == 0
+    out = capsys.readouterr().out
+    assert account.asked[0][0] == 'm-2' and 'Assumed: Six stations.' in out and 'your ChatGPT plan with Model Two' in out
+    notes = ' '.join(built.jobs[0]['notes'])
+    assert 'a valve block' in notes and 'not whether it is what you meant' in notes
+
+
+def test_describe_repairs_after_a_kernel_failure(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv('MIRUM_HOME', str(tmp_path))
+    source = (mel.DESIGNS / 'valve-manifold.mir').read_text(encoding='utf-8')
+    reply = json.dumps({'kind': 'design', 'title': 'Block', 'mel': source})
+    account = _chatgpt(monkeypatch, *[reply] * 9)
+
+    def run(*args, **kwargs):
+        raise build.BuildError('step fillet failed')
+    monkeypatch.setattr(build, 'run', run)
+    assert cli.main(['describe', 'a block', '--yes']) == 1
+    assert len(account.asked) == 3 and 'step fillet failed' in account.asked[1][1]
+    assert 'step fillet failed' in capsys.readouterr().err
+
+
+def test_an_unknown_model_is_refused(monkeypatch, tmp_path):
+    _chatgpt(monkeypatch)
+    with pytest.raises(SignInError, match='not available'):
+        cli.pick_model(cli.Screen(io.StringIO()), Store(tmp_path), cli.Account(None, None), 'm-9')
+
+
+def test_colour_only_on_a_terminal():
+    assert '\x1b' not in cli.Screen(io.StringIO()).bold('x')
+
+
+# ------------------------------------------------------------------ the 3D view file
+
+def _view(tmp_path, title='Part', note='n'):
+    points = np.array([[0, 0, 0], [10, 0, 0], [0, 20, 0], [0, 0, 30]], dtype=np.float32)
+    faces = np.array([[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]], dtype=np.uint32)
+    preview.write_view(tmp_path / 'view.html', title, [('Body', points, faces)], notes=[note], cut=(1, .5))
+    return points, faces, (tmp_path / 'view.html').read_text(encoding='utf-8')
+
+
+def test_view_holds_the_mesh_and_needs_no_network(tmp_path):
+    import base64
+    import zlib
+    points, faces, page = _view(tmp_path)
+    data = json.loads(re.search(r'^const data = (.*);$', page, re.M).group(1))
+    part = data['parts'][0]
+    grid = np.frombuffer(zlib.decompress(base64.b64decode(part['points'])), dtype='<u2').reshape(-1, 3)
+    assert np.allclose(np.array(data['low']) + grid / 65535 * np.array(data['span']), points, atol=1e-3)
+    assert np.array_equal(np.frombuffer(zlib.decompress(base64.b64decode(part['faces'])), '<u4').reshape(-1, 3), faces)
+    assert not re.search(r'(?:src|href)\s*=|https?://|innerHTML|insertAdjacent|\beval\b', page)
+    assert "default-src 'none'" in page
+
+
+def test_text_from_a_model_cannot_become_markup(tmp_path):
+    nasty = '</script><script>alert(1)</script><!--\u2028'
+    _, _, page = _view(tmp_path, title=nasty, note=nasty)
+    assert page.count('<script>') == 1 and page.count('</script>') == 1 and 'alert(1)' in page and '\u2028' not in page
+
+
+# ------------------------------------------------------------------ the build process
+
+def test_the_worker_gets_no_secrets(monkeypatch):
+    for name in ('OPENAI_API_KEY', 'GH_PAT', 'DATABASE_URL', 'HTTPS_PROXY', 'my_password', 'PYTHONPATH'):
+        monkeypatch.setenv(name, 'x')
+    env = build._environment()
+    assert 'PATH' in {k.upper() for k in env} and not [k for k, v in env.items() if v == 'x']
+
+
+def test_a_worker_that_fails_leaves_no_folder(tmp_path):
+    with pytest.raises(build.BuildError):
+        build.run({'title': 'x', 'shape': 'nope', 'values': {}}, name='x', timeout_s=60, root=tmp_path)
+    assert [p.name for p in tmp_path.iterdir()] == ['last-error.txt']
+
+
+def test_a_slow_worker_is_stopped(tmp_path, monkeypatch):
+    slow = tmp_path / 'slow.py'
+    slow.write_text('import time\ntime.sleep(60)\n')
+    started = time.monotonic()
+    monkeypatch.setattr(build, 'WORKER', slow)
+    with pytest.raises(build.BuildError, match='longer than'):
+        build.run({'title': 'x'}, name='x', timeout_s=2, root=tmp_path / 'out')
+    assert not list((tmp_path / 'out').iterdir()) and time.monotonic() - started < 30
+
+
+def test_a_planted_link_is_replaced_not_followed(tmp_path):
+    mine = tmp_path / 'mine.txt'
+    mine.write_text('keep')
+    root = tmp_path / 'out'
+    root.mkdir()
+    try:
+        (root / 'last-error.txt').symlink_to(mine)
+    except OSError:
+        pytest.skip('this Windows account may not make links')
+    with pytest.raises(build.BuildError):
+        build.run({'title': 'x', 'shape': 'nope', 'values': {}}, name='x', timeout_s=60, root=root)
+    assert mine.read_text() == 'keep' and not (root / 'last-error.txt').is_symlink()
+
+
+def test_the_worker_stops_when_its_parent_is_gone(tmp_path):
+    """The parent is killed without a chance to clean up, as a closed terminal window does."""
+    import os
+    import signal
+    import subprocess
+    import sys
+    from pathlib import Path
+    alive = tmp_path / 'alive.txt'
+    worker = tmp_path / 'worker.py'
+    root = Path(cli.__file__).resolve().parents[1]
+    worker.write_text(f'''
+import sys, time
+sys.path.insert(0, {str(root)!r})
+from mirum_terminal import worker
+sys.stdin.buffer.readline()
+worker._stop_with_parent()
+for n in range(600):
+    open({str(alive)!r}, "w").write(str(n))
+    time.sleep(0.05)
+''')
+    pid = tmp_path / 'pid.txt'
+    parent = subprocess.Popen([sys.executable, '-c', f'''
+import os, sys
+open({str(pid)!r}, "w").write(str(os.getpid()))
+sys.path.insert(0, {str(root)!r})
+from pathlib import Path
+from mirum_terminal import build
+build.WORKER = Path({str(worker)!r})
+build.run({{}}, name="x", timeout_s=60, root=Path({str(tmp_path / "out")!r}))
+'''])
+    deadline = time.monotonic() + 30
+    while not alive.exists() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert alive.exists()
+    # Not parent.pid: a Windows virtual environment starts Python through a launcher.
+    os.kill(int(pid.read_text()), signal.SIGTERM if os.name == 'nt' else signal.SIGKILL)
+    parent.wait()
+    time.sleep(2)
+    before = alive.read_text()
+    time.sleep(0.5)
+    assert alive.read_text() == before
+
+
+def test_a_file_name_cannot_write_to_the_terminal(built, tmp_path, capsys):
+    source = (mel.DESIGNS / 'valve-manifold.mir').read_bytes()
+    for name in ('CON block.mir', *(['ok\x1b]0;PWN\x07.mir'] if __import__('os').name != 'nt' else [])):
+        (tmp_path / name).write_bytes(source)
+        assert cli.main(['build', str(tmp_path / name)]) == 0
+    out = capsys.readouterr().out
+    assert '\x1b' not in out and '\x07' not in out
+    assert all(set(job['name']) <= set('abcdefghijklmnopqrstuvwxyz0123456789-') for job in built.jobs)
+
+
+def test_a_failed_check_is_a_failed_command(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(build, 'run', lambda *a, **k: (tmp_path, {
+        'files': [], 'notes': [], 'facts': [], 'checks': [{'name': 'Overall size limit', 'passed': False}]}))
+    assert cli.main(['make', 'valve-manifold']) == 1
+    assert 'did not pass' in capsys.readouterr().out

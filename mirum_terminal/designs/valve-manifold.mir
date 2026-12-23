@@ -1,0 +1,175 @@
+language mirum "0.3";
+// Hydraulic valve manifold: two long galleries crossed by a row of valve ports, side outlets and mounting holes.
+design valve_manifold {
+  let stations = 6;
+  let station_pitch = 38 mm;
+  let block_width = 80 mm;
+  let block_height = 60 mm;
+  let gallery_diameter = 16 mm;
+  let gallery_spacing = 36 mm;
+  let port_diameter = 10 mm;
+  let port_seat_diameter = 20 mm;
+  let port_seat_depth = 12 mm;
+  let outlet_diameter = 12 mm;
+  let mount_hole_diameter = 9 mm;
+  let block_length = stations * station_pitch + 24 mm;
+  let first = 12 mm + station_pitch / 2;
+  let mid = block_width / 2;
+  let gallery_height = block_height / 3;
+  sketch block_outline {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 0 mm, 0 mm],
+      ["line", "u", block_length, "horizontal"],
+      ["line", "vertical", "v", block_width],
+      ["line", "u", 0 mm, "horizontal"],
+      ["close"]
+    ];
+  }
+  extrude raw_block {
+    profile = block_outline;
+    distance = block_height;
+  }
+  fillet block {
+    target = raw_block;
+    edges = raw_block.side_edges;
+    radius = 6 mm;
+  }
+  // Pressure and return galleries, end to end.
+  sketch pressure_outline {
+    plane = "YZ";
+    offset = 0 mm;
+    profile = [["circle", mid - gallery_spacing / 2, gallery_height, gallery_diameter / 2]];
+  }
+  extrude pressure {
+    profile = pressure_outline;
+    distance = block_length;
+  }
+  boolean with_pressure {
+    operation = "subtract";
+    target = block;
+    tool = pressure;
+  }
+  sketch return_outline {
+    plane = "YZ";
+    offset = 0 mm;
+    profile = [["circle", mid + gallery_spacing / 2, gallery_height, gallery_diameter / 2]];
+  }
+  extrude return_gallery {
+    profile = return_outline;
+    distance = block_length;
+  }
+  boolean with_galleries {
+    operation = "subtract";
+    target = with_pressure;
+    tool = return_gallery;
+  }
+  // Each station: a stepped port down to each gallery.
+  sketch port_a_outline {
+    plane = "XY";
+    offset = gallery_height;
+    profile = [["circle", first, mid - gallery_spacing / 2, port_diameter / 2]];
+  }
+  extrude port_a {
+    profile = port_a_outline;
+    distance = block_height - gallery_height;
+  }
+  pattern ports_a {
+    target = port_a;
+    arrangement = "linear";
+    count = stations;
+    direction = "X";
+    spacing = station_pitch;
+  }
+  boolean drilled_a {
+    operation = "subtract";
+    target = with_galleries;
+    tool = ports_a;
+  }
+  sketch port_b_outline {
+    plane = "XY";
+    offset = gallery_height;
+    profile = [["circle", first, mid + gallery_spacing / 2, port_diameter / 2]];
+  }
+  extrude port_b {
+    profile = port_b_outline;
+    distance = block_height - gallery_height;
+  }
+  pattern ports_b {
+    target = port_b;
+    arrangement = "linear";
+    count = stations;
+    direction = "X";
+    spacing = station_pitch;
+  }
+  boolean drilled_b {
+    operation = "subtract";
+    target = drilled_a;
+    tool = ports_b;
+  }
+  sketch seat_outline {
+    plane = "XY";
+    offset = block_height - port_seat_depth;
+    profile = [["circle", first, mid - gallery_spacing / 2, port_seat_diameter / 2]];
+  }
+  extrude seat {
+    profile = seat_outline;
+    distance = port_seat_depth;
+  }
+  pattern seats {
+    target = seat;
+    arrangement = "linear";
+    count = stations;
+    direction = "X";
+    spacing = station_pitch;
+  }
+  boolean seated {
+    operation = "subtract";
+    target = drilled_b;
+    tool = seats;
+  }
+  // Side outlets into the return gallery.
+  sketch outlet_outline {
+    plane = "XZ";
+    offset = 0 mm - block_width;
+    profile = [["circle", first, gallery_height, outlet_diameter / 2]];
+  }
+  extrude outlet {
+    profile = outlet_outline;
+    distance = mid - gallery_spacing / 2;
+  }
+  pattern outlets {
+    target = outlet;
+    arrangement = "linear";
+    count = stations;
+    direction = "X";
+    spacing = station_pitch;
+  }
+  boolean plumbed {
+    operation = "subtract";
+    target = seated;
+    tool = outlets;
+  }
+  sketch mount_outline {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [["circle", 12 mm, mid, mount_hole_diameter / 2]];
+  }
+  extrude mount_hole {
+    profile = mount_outline;
+    distance = block_height;
+  }
+  pattern mount_holes {
+    target = mount_hole;
+    arrangement = "linear";
+    count = 2;
+    direction = "X";
+    spacing = block_length - 24 mm;
+  }
+  boolean manifold {
+    operation = "subtract";
+    target = plumbed;
+    tool = mount_holes;
+  }
+}

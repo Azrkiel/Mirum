@@ -1,0 +1,146 @@
+language mirum "0.3";
+// Finned motor housing: turned body with a bearing seat, cooling fins, bolt flange, seal groove and cable entry.
+design motor_housing {
+  let bore_diameter = 90 mm;
+  let wall = 6 mm;
+  let body_length = 120 mm;
+  let bearing_diameter = 35 mm;
+  let end_plate = 10 mm;
+  let fin_count = 30;
+  let fin_height = 14 mm;
+  let fin_thickness = 2.5 mm;
+  let flange_diameter = 170 mm;
+  let flange_thickness = 9 mm;
+  let bolt_count = 8;
+  let bolt_hole_diameter = 7 mm;
+  let bolt_circle_diameter = 154 mm;
+  let cable_hole_diameter = 16 mm;
+  let bore_r = bore_diameter / 2;
+  let outer_r = bore_r + wall;
+  // Turned body, drawn as radius (across) against height (up).
+  sketch body_outline {
+    plane = "XZ";
+    offset = 0 mm;
+    profile = [
+      ["start", bearing_diameter / 2, 0 mm],
+      ["line", "u", flange_diameter / 2, "horizontal"],
+      ["line", "vertical", "v", flange_thickness],
+      ["line", "u", outer_r, "horizontal"],
+      ["line", "vertical", "v", body_length],
+      ["line", "u", bore_r, "horizontal"],
+      ["line", "vertical", "v", end_plate],
+      ["line", "u", bearing_diameter / 2, "horizontal"],
+      ["close"]
+    ];
+  }
+  revolve body {
+    profile = body_outline;
+    axis = "Z";
+    angle = 360 deg;
+  }
+  sketch fin_outline {
+    plane = "XY";
+    offset = flange_thickness / 2;
+    profile = [
+      ["start", outer_r - wall / 2, 0 mm - fin_thickness / 2],
+      ["line", "u", outer_r + fin_height, "horizontal"],
+      ["line", "vertical", "dv", fin_thickness],
+      ["line", "u", outer_r - wall / 2, "horizontal"],
+      ["close"]
+    ];
+  }
+  extrude fin {
+    profile = fin_outline;
+    distance = body_length - flange_thickness - 8 mm;
+  }
+  pattern fins {
+    target = fin;
+    arrangement = "polar";
+    count = fin_count;
+    axis = "Z";
+    step = (360 deg - 0.000001 deg) / fin_count;
+  }
+  boolean finned {
+    operation = "union";
+    target = body;
+    tool = fins;
+  }
+  // Flat pad for the cable gland, on the +X side.
+  sketch pad_outline {
+    plane = "YZ";
+    offset = bore_r + wall / 2;
+    profile = [
+      ["start", 0 mm - cable_hole_diameter, body_length / 2 - cable_hole_diameter],
+      ["line", "du", 2 * cable_hole_diameter, "horizontal"],
+      ["line", "vertical", "dv", 2 * cable_hole_diameter],
+      ["line", "du", 0 mm - 2 * cable_hole_diameter, "horizontal"],
+      ["close"]
+    ];
+  }
+  extrude pad {
+    profile = pad_outline;
+    distance = wall / 2 + fin_height + 3 mm;
+  }
+  boolean padded {
+    operation = "union";
+    target = finned;
+    tool = pad;
+  }
+  sketch cable_outline {
+    plane = "YZ";
+    offset = bore_r - wall;
+    profile = [["circle", 0 mm, body_length / 2, cable_hole_diameter / 2]];
+  }
+  extrude cable_hole {
+    profile = cable_outline;
+    distance = 2 * wall + fin_height + 5 mm;
+  }
+  boolean wired {
+    operation = "subtract";
+    target = padded;
+    tool = cable_hole;
+  }
+  sketch bolt_outline {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [["circle", bolt_circle_diameter / 2, 0 mm, bolt_hole_diameter / 2]];
+  }
+  extrude bolt_hole {
+    profile = bolt_outline;
+    distance = flange_thickness;
+  }
+  pattern bolt_holes {
+    target = bolt_hole;
+    arrangement = "polar";
+    count = bolt_count;
+    axis = "Z";
+    step = (360 deg - 0.000001 deg) / bolt_count;
+  }
+  boolean drilled {
+    operation = "subtract";
+    target = wired;
+    tool = bolt_holes;
+  }
+  // Seal groove in the open end.
+  sketch groove_outline {
+    plane = "XZ";
+    offset = 0 mm;
+    profile = [
+      ["start", bore_r + wall / 3, body_length - 2 mm],
+      ["line", "du", wall / 3, "horizontal"],
+      ["line", "vertical", "v", body_length],
+      ["line", "u", bore_r + wall / 3, "horizontal"],
+      ["close"]
+    ];
+  }
+  revolve groove {
+    profile = groove_outline;
+    axis = "Z";
+    angle = 360 deg;
+  }
+  boolean housing {
+    operation = "subtract";
+    target = drilled;
+    tool = groove;
+  }
+}

@@ -1,0 +1,122 @@
+name: Terminal app
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - "mirum_terminal/**"
+      - "pyproject.toml"
+      - "docs/terminal.md"
+      - "chatgpt_connection/provider.py"
+      - "backend/cem/**"
+      - "backend/dragsters/**"
+      - "backend/engineering/**"
+      - "backend/gliders/**"
+      - "backend/vendor/**"
+      - ".github/workflows/terminal.yml"
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terminal-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # What a new user does: no checkout, no Docker, no git. Installs from the same kind of address the guide gives.
+  install:
+    name: Install and build every shape (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      REPO: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+      UV_TOOL_DIR: ${{ github.workspace }}/tools
+      UV_TOOL_BIN_DIR: ${{ github.workspace }}/bin
+      UV_CACHE_DIR: ${{ github.workspace }}/cache
+      UV_LINK_MODE: copy
+      PYTHONUTF8: "1"
+    steps:
+      - name: Install uv
+        run: python3 -m pip install --break-system-packages uv==0.11.32 || python -m pip install uv==0.11.32
+      - name: Install Mirum with one command
+        run: |
+          start=$SECONDS
+          uv tool install --python 3.12 "https://github.com/$REPO/archive/$SHA.zip"
+          echo "Installed in $((SECONDS - start)) s"
+          du -sm tools cache
+      - name: Build every shape at its default sizes
+        run: |
+          export PATH="$PWD/bin:$PATH"
+          mirum --version && mirum list && mirum status
+          failed=""
+          for shape in $(mirum list | cut -d' ' -f1); do
+            start=$SECONDS
+            mirum make "$shape" --out parts --no-view || failed="$failed $shape"
+            echo "== $shape took $((SECONDS - start)) s"
+          done
+          cat parts/last-error.txt 2>/dev/null || true
+          test -z "$failed" || { echo "Failed:$failed"; exit 1; }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: parts-${{ matrix.os }}
+          path: parts
+          retention-days: 7
+
+  tests:
+    name: Tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install --break-system-packages uv==0.11.32 || python -m pip install uv==0.11.32
+      - run: |
+          uv venv --python 3.12
+          uv pip install -e . pytest==8.3.3 hypothesis==6.168.5
+      - run: uv run --no-sync python -m pytest mirum_terminal/tests -v --tb=short --durations=12 -o faulthandler_timeout=240 -p no:cacheprovider
+
+  view:
+    name: 3D view in a browser
+    needs: install
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: parts-ubuntu-latest
+          path: parts
+      - name: Open each view in Chrome and take its picture
+        run: |
+          mkdir shots
+          for page in parts/*/view.html; do
+            name=$(basename "$(dirname "$page")")
+            flags="--headless=new --no-sandbox --use-angle=swiftshader --enable-unsafe-swiftshader --window-size=1280,800 --virtual-time-budget=20000"
+            google-chrome $flags --screenshot="shots/$name.png" "file://$PWD/$page" 2>/dev/null
+            google-chrome $flags --dump-dom "file://$PWD/$page" 2>/dev/null > dom.html
+            grep -q 'data-ready="yes"' dom.html || { echo "$name did not start"; exit 1; }
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: view-pictures
+          path: shots
+          retention-days: 7
