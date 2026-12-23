@@ -248,7 +248,9 @@ def test_decompression_bombs_and_damaged_pictures_are_refused(tmp_path, monkeypa
         read(files.picture('PNG')[:200], 'png', tmp_path)
     with pytest.raises(ReferenceError, match='small'):
         read(files.picture('PNG', size=(120, 20)), 'png', tmp_path)
+    from PIL import Image
     monkeypatch.setattr(worker, 'MAX_PIXELS', 1000)
+    monkeypatch.setattr(Image, 'MAX_IMAGE_PIXELS', Image.MAX_IMAGE_PIXELS)  # the reader sets it; put it back for later tests
     with pytest.raises(ReferenceError):
         read(files.picture('PNG'), 'png', tmp_path)
 
