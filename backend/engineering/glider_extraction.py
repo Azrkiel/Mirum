@@ -1,6 +1,6 @@
 """Sparse, engineering-specific glider requirement extraction (E05 fix loop, D5).
 
-Asks the beam's provider (``GeminiProposalProvider``, the engineering key) for reviewable DATA ONLY:
+Asks the beam's provider (``ChatGPTProposalProvider``, the signed-in person's own plan) for reviewable DATA ONLY:
 only values the request states explicitly, flat and optional. Mapping to ``GliderMissionRequirements``
 paths, grounding and defaults live in ``glider_proposer``. Pure apart from the injected provider; it
 never returns or logs provider text or exception text.
@@ -164,7 +164,7 @@ def field_kinds(objective):
 
 
 def provider_schema() -> dict:
-    """Project the strict local model to the Gemini schema subset (nullable Optional unions only)."""
+    """Project the strict local model to the small request schema subset (nullable Optional unions only)."""
     schema = GliderSparseResponse.model_json_schema()
     definitions = schema.get('$defs', {})
 

@@ -7,8 +7,7 @@ Form-based UI with prompt input, CadQuery code viewer, and 3D model viewer.
 import base64
 import json
 import os
-import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import requests
@@ -16,7 +15,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 from streamlit_ace import st_ace
 
-from chatgpt_ui import ConnectedAccount, SESSION_HEADER, render_chatgpt_connection
+from chatgpt_ui import ConnectedAccount, SESSION_HEADER, account_headers, render_chatgpt_connection
 from client_ip import client_ip_headers
 from workspace import apply_workspace, empty_state, page_header, render_navigation, section_header
 
@@ -39,34 +38,26 @@ def _auth_headers() -> dict:
 
 @dataclass(frozen=True)
 class GenerationSelection:
-    provider: str
-    account: ConnectedAccount | None = None
+    account: ConnectedAccount
+    references: tuple = ()  # attached files: {"reference_id", "role"}
+    answers: tuple = ()  # with files only: {"question", "answer"}, kept apart because a question can hold a file's words
 
     def payload(self, prompt: str) -> dict:
-        body = {"prompt": prompt, "provider": self.provider}
-        if self.account is not None:
-            body["model"] = self.account.model
+        body = {"prompt": prompt, "provider": "chatgpt", "model": self.account.model}
+        if self.references:
+            body["references"] = list(self.references)
+            if self.answers:
+                body["answers"] = list(self.answers)
         return body
 
     def headers(self) -> dict:
-        headers = _auth_headers()
-        if self.account is not None:
-            headers[SESSION_HEADER] = self.account.handle
-        else:
-            if "_generation_session" not in st.session_state:
-                st.session_state._generation_session = secrets.token_urlsafe(32)
-            headers["X-Mirum-Generation-Session"] = st.session_state._generation_session
-        return headers
+        return {**_auth_headers(), SESSION_HEADER: self.account.handle}
 
     def connection_is_current(self, account: ConnectedAccount | None) -> bool:
-        if self.account is None:
-            return True
         return account is not None and account.binding == self.account.binding
 
     def label(self) -> str:
-        if self.account is not None:
-            return f"ChatGPT · {self.account.model_name}"
-        return "Gemini"
+        return f"ChatGPT · {self.account.model_name}"
 
 
 def _generation_client() -> requests.Session:
@@ -76,6 +67,7 @@ def _generation_client() -> requests.Session:
 
 
 STEP_LABELS = {
+    "references": "Reading attached files",
     "planner": "Planning blueprint",
     "assembler": "Compiling assembly",
     "export": "Exporting .glb",
@@ -110,6 +102,7 @@ for key, default in [
     ("bom", None),             # bill of materials for assemblies
     ("assurance", None),       # U7b: checked_design | unverified_geometry
     ("struct_report", None),         # Phase 6: StructuralReport dict from /generate complete event
+    ("reference_comparison", None),  # delivered model measured against the user's own 3D file
 ]:
     if key not in st.session_state:
         st.session_state[key] = default
@@ -335,7 +328,8 @@ def fetch_route(prompt: str) -> dict | str | None:
         return "unavailable"
 
 
-def stream_pipeline(prompt: str, progress_ph, selection: GenerationSelection, plan_id: str) -> None:
+def stream_pipeline(prompt: str, progress_ph, selection: GenerationSelection, plan_id: str,
+                    confirmed_dimensions: list[str] | None = None) -> None:
     """Stream SSE events from /generate, updating session state."""
     steps, idx = [], {}
     script_code, glb_bytes = "", None
@@ -348,9 +342,11 @@ def stream_pipeline(prompt: str, progress_ph, selection: GenerationSelection, pl
     terminal_done = False
     assurance = None
     staged_manifest = staged_scripts = None
+    from_files = False
     params = {}
     aero_report = None
     struct_report = None  # Phase 6: structural & flight-envelope report
+    reference_comparison = None
     geometry_cert = None  # G-05: geometry certificate
     # Phase 3: opt-in aerodynamic analysis (checkbox state lives in session)
     run_aero = bool(st.session_state.get("run_aero", False))
@@ -361,7 +357,8 @@ def stream_pipeline(prompt: str, progress_ph, selection: GenerationSelection, pl
             f"{BACKEND_URL}/generate",
             headers=selection.headers(),
             json={**selection.payload(prompt), "plan_id": plan_id,
-                  "run_aero": run_aero, "run_struct": run_struct},
+                  "run_aero": run_aero, "run_struct": run_struct,
+                  **({"confirmed_dimensions": confirmed_dimensions} if confirmed_dimensions else {})},
             allow_redirects=False,
             stream=True,
             timeout=300,
@@ -410,6 +407,7 @@ def stream_pipeline(prompt: str, progress_ph, selection: GenerationSelection, pl
                         downloads = ev.get("downloads", {}) or {}
                         bom = ev.get("bom")
                         assurance = ev.get("assurance")
+                        reference_comparison = ev.get("reference_comparison")
                         if isinstance(geometry_cert, dict) and geometry_cert.get("scope") == "structural_solid_set_v1":
                             import hashlib
                             if (geometry_cert.get("passed") is not True
@@ -420,6 +418,7 @@ def stream_pipeline(prompt: str, progress_ph, selection: GenerationSelection, pl
                         # T2-08: store manifest for refinement
                         if ev.get("manifest"):
                             staged_manifest = ev["manifest"]
+                            from_files = isinstance(ev.get("references"), dict)
                         if ev.get("scripts"):
                             staged_scripts = ev["scripts"]
                     elif status == "error":
@@ -468,6 +467,7 @@ def stream_pipeline(prompt: str, progress_ph, selection: GenerationSelection, pl
 
     if staged_manifest is not None:
         st.session_state.last_manifest = staged_manifest
+        st.session_state.last_from_files = from_files
     if staged_scripts is not None:
         st.session_state.last_scripts = staged_scripts
     st.session_state.script_code = script_code
@@ -483,6 +483,7 @@ def stream_pipeline(prompt: str, progress_ph, selection: GenerationSelection, pl
     st.session_state.downloads = downloads
     st.session_state.bom = bom
     st.session_state.assurance = assurance
+    st.session_state.reference_comparison = reference_comparison
     if script_code:
         st.session_state.script_version += 1
 
@@ -593,6 +594,9 @@ def _fetch_generation_preview(
         return None
     if response.status_code != 200 or data.get("status") == "error":
         detail = data.get("detail")
+        if response.status_code == 409 and selection.references and not data.get("provider_error"):
+            from reference_files_ui import forget_uploads
+            forget_uploads()
         st.error(detail if isinstance(detail, str) else "Could not load the generation preview.")
         return None
     if isinstance(data.get("route"), dict):
@@ -640,7 +644,8 @@ def _preview_generation(prompt: str, selection: GenerationSelection, progress_ph
     plan = fetch_plan(prompt, selection)
     if plan is None:
         return
-    if plan["is_single_part"]:
+    from reference_files_ui import needs_review
+    if plan["is_single_part"] and not needs_review(plan):
         stream_pipeline(prompt, progress_ph, selection, plan["plan_id"])
     else:
         st.session_state.pending_selection = selection
@@ -652,7 +657,7 @@ def _preview_generation(prompt: str, selection: GenerationSelection, progress_ph
 
 def render_plan_review(plan: dict) -> bool:
     """Show the assembly plan for user review. Returns True if user approves."""
-    st.subheader(f"Assembly plan — {plan['assembly_name']}")
+    st.subheader(f"{'Part' if plan['is_single_part'] else 'Assembly'} plan — {plan['assembly_name']}")
     st.caption(f"{plan['part_count']} part(s) · {'Single part' if plan['is_single_part'] else 'Assembly'}")
 
     if not plan["is_single_part"]:
@@ -669,9 +674,14 @@ def render_plan_review(plan: dict) -> bool:
             tgt = f"{r['target_part_id']}@{r['target_anchor']}"
             st.markdown(f"- `{src}` ↔ `{tgt}` · **{mate}**")
 
+    if isinstance(plan.get("references"), dict):
+        from reference_files_ui import render_review
+        st.session_state.confirmed_dimensions = render_review(plan["references"])
+
     col_ok, col_cancel = st.columns([1, 1])
     with col_ok:
-        if st.button("Generate assembly", type="primary", use_container_width=True, key="plan_approve"):
+        _approve = "Generate part" if plan["is_single_part"] else "Generate assembly"
+        if st.button(_approve, type="primary", use_container_width=True, key="plan_approve"):
             return True
     with col_cancel:
         if st.button("Cancel", use_container_width=True, key="plan_cancel"):
@@ -1112,10 +1122,26 @@ if ACCESS_GATE and not st.session_state.get("access_token"):
         st.error("Invalid access token, or the backend is still starting. Try again in a moment.")
     st.stop()
 
-# ── Optional ChatGPT connection ─────────────────────────────
+# ── ChatGPT connection ──────────────────────────────────────
+# The only way to use AI in Mirum: each person signs in with their own ChatGPT account and uses their own plan.
 chatgpt_url = os.environ.get("MIRUM_CHATGPT_URL")
 chatgpt_account = render_chatgpt_connection(chatgpt_url, _auth_headers) if chatgpt_url else None
 hosted = ACCESS_GATE or bool(os.environ.get("FLY_APP_NAME"))
+
+
+def _ai_headers() -> dict:
+    """Headers for pages whose AI drafts use the signed-in account and its selected model."""
+    return {**_auth_headers(), **account_headers(chatgpt_account)}
+
+
+def _sign_in_notice() -> str:
+    if chatgpt_url:
+        return "Sign in or reconnect in the ChatGPT connection panel."
+    if hosted:
+        return ("AI generation uses your own ChatGPT account, which works only when Mirum runs on your own computer. "
+                "The checked designs in the menu work here without it.")
+    return "Start Mirum with its ChatGPT connection to sign in. The README shows how."
+
 
 # ── Workspace ───────────────────────────────────────────────
 # U7b: a `route` event queues the target tab; apply it before the radio renders.
@@ -1135,7 +1161,7 @@ if workflow == 'CAD Evaluations':
     st.stop()
 if workflow == 'Checked design':
     from engineering_ui import render_checked
-    render_checked(BACKEND_URL, _auth_headers, render_glb_viewer)
+    render_checked(BACKEND_URL, _ai_headers, render_glb_viewer)
     st.stop()
 if workflow == 'CO2 dragster':
     from dragster_ui import render_dragster
@@ -1143,7 +1169,7 @@ if workflow == 'CO2 dragster':
     st.stop()
 if workflow == 'Physics-based glider CEM':
     from cem_ui import render_cem
-    render_cem(BACKEND_URL, _auth_headers)
+    render_cem(BACKEND_URL, _ai_headers)
     st.stop()
 if workflow == 'Passive glider distance search':
     from glider_ui import render_glider
@@ -1166,13 +1192,13 @@ with inputs_col:
             on_change=_save_generation_prompt,
         )
 
+        from reference_files_ui import render_uploader
+        references, references_ready = render_uploader(BACKEND_URL, _auth_headers)
+
         # 2) Options + Generate button
-        provider = "gemini"
-        if chatgpt_url or not hosted:
-            provider = st.radio(
-                "Generation provider", ("ChatGPT", "Gemini"), key="generation_provider", horizontal=True,
-            ).lower()
-        if provider == "chatgpt" and chatgpt_account is not None and chatgpt_account.model is not None:
+        if not chatgpt_url:
+            st.caption(_sign_in_notice())
+        if chatgpt_account is not None and chatgpt_account.model is not None:
             st.caption(f"Model · {chatgpt_account.model_name}")
 
         st.checkbox(
@@ -1191,30 +1217,29 @@ with inputs_col:
             help="Simplified wing-box and flight-envelope estimates, not engineering certification.",
         )
         generate = st.button(
-            "Generate model", key="generate_model", type="primary", use_container_width=True, disabled=not prompt.strip()
+            "Generate model", key="generate_model", type="primary", use_container_width=True,
+            disabled=not references_ready or not (prompt.strip() or references),
         )
 
         # 3) Progress area (populated during streaming)
         progress_ph = st.empty()
 
-        if generate and prompt.strip():
+        if generate and references_ready and (prompt.strip() or references):
             _clear_generation_preview()
             p = prompt.strip()
-            routed = fetch_route(p)
+            # The checked workflows take typed sizes only, so a request with files stays on the free-form path.
+            routed = None if references else fetch_route(p)
             if routed == "unavailable":
                 st.error("Routing is temporarily unavailable. Please try again in a moment.")
             elif routed is not None:
                 if not apply_route(routed, p):
                     st.error("This request matched a checked capability this page cannot open. Please reload.")
-            elif provider == "chatgpt" and chatgpt_account is None:
-                if chatgpt_url:
-                    st.warning("Sign in or reconnect in the ChatGPT connection panel, or choose Gemini.")
-                else:
-                    st.warning("Enable the local ChatGPT connection to sign in, or choose Gemini.")
-            elif provider == "chatgpt" and chatgpt_account.model is None:
+            elif chatgpt_account is None:
+                st.warning(_sign_in_notice())
+            elif chatgpt_account.model is None:
                 st.warning("Select a model in the ChatGPT connection panel.")
             else:
-                selection = GenerationSelection(provider, chatgpt_account if provider == "chatgpt" else None)
+                selection = GenerationSelection(chatgpt_account, references)
                 questions = fetch_clarifications(p, selection)
                 if questions:
                     st.session_state.pending_selection = selection
@@ -1233,11 +1258,12 @@ with inputs_col:
         if pending is not None and st.session_state.pending_clarifications:
             st.info("Add details or skip to continue.")
             st.caption(pending.label())
+            from reference_files_ui import _md
             answers = []
             for index, question in enumerate(st.session_state.pending_clarifications):
-                answer = st.text_input(question, key=f"clarify_{index}_{hash(question)}", placeholder="Optional")
+                answer = st.text_input(_md(question), key=f"clarify_{index}_{hash(question)}", placeholder="Optional")
                 if answer.strip():
-                    answers.append(f"{question}: {answer}")
+                    answers.append({"question": question, "answer": answer.strip()[:1000]})
 
             col_skip, col_cont = st.columns([1, 2])
             with col_skip:
@@ -1247,7 +1273,10 @@ with inputs_col:
             if skip or use_answers:
                 p = st.session_state.pending_prompt
                 if use_answers and answers:
-                    p += "\n\nAdditional context:\n" + "\n".join(answers)
+                    if pending.references:
+                        pending = replace(pending, answers=tuple(answers))
+                    else:
+                        p += "\n\nAdditional context:\n" + "\n".join(f"{a['question']}: {a['answer']}" for a in answers)
                 _clear_generation_preview()
                 _preview_generation(p, pending, progress_ph)
 
@@ -1256,8 +1285,10 @@ with inputs_col:
             st.caption(pending.label())
             if render_plan_review(plan):
                 p = st.session_state.pending_prompt
+                _confirmed = st.session_state.get("confirmed_dimensions") if plan.get("references") else None
                 _clear_generation_preview()
-                stream_pipeline(p, progress_ph, pending, plan["plan_id"])
+                stream_pipeline(p, progress_ph, pending, plan["plan_id"], **(
+                    {"confirmed_dimensions": _confirmed} if _confirmed else {}))
 
     if st.session_state.parameters or (st.session_state.glb_bytes and st.session_state.get("last_manifest")):
         with st.container(border=True):
@@ -1300,18 +1331,24 @@ with inputs_col:
                     height=80,
                     key="refinement_input",
                 )
-                if st.button("Apply Refinement", key="apply_refinement") and refinement_text.strip():
+                refine = st.button("Apply Refinement", key="apply_refinement") and refinement_text.strip()
+                if refine and (chatgpt_account is None or chatgpt_account.model is None):
+                    st.warning(_sign_in_notice() if chatgpt_account is None
+                               else "Select a model in the ChatGPT connection panel.")
+                elif refine:
                     with st.spinner("Refining design…"):
                         try:
                             import requests as _req
                             resp = _req.post(
                                 f"{BACKEND_URL}/refine",
-                                headers=_auth_headers(),
+                                headers=GenerationSelection(chatgpt_account).headers(),
                                 json={
+                                    "model": chatgpt_account.model,
                                     "original_manifest": st.session_state.last_manifest,
                                     "original_scripts": st.session_state.get("last_scripts", {}),
                                     "refinement_prompt": refinement_text.strip(),
                                     "session_id": "",
+                                    **({"from_files": True} if st.session_state.get("last_from_files") else {}),
                                 },
                                 timeout=180,
                             )
@@ -1370,6 +1407,9 @@ with result_col:
                 _label = assurance_label(st.session_state.get("assurance"))
                 if _label:
                     st.markdown(f"**{_label}**")
+                from reference_files_ui import comparison_lines
+                for _line in comparison_lines(st.session_state.get("reference_comparison")):
+                    st.caption(_line)
                 if not st.session_state.get("geometry_certificate"):
                     st.caption("Unverified preview — no current structural acceptance evidence is attached.")
             else:

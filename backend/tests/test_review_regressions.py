@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 # Reuse setup/helpers, not test functions (which pytest would collect twice).
+from backend.tests.signed_in import SIGNED_IN
 from backend.tests.test_native_api_hardening_ports import agents, events, main, offline_models
 
 
@@ -30,7 +31,7 @@ def assert_valid_glb(encoded):
 
 def test_generate_assembly_passes_required_certificate(offline_models, monkeypatch):
     agents.run_machinist.return_value = ASSEMBLY_SOURCE
-    with TestClient(main.app) as client:
+    with TestClient(main.app, headers=SIGNED_IN) as client:
         result = events(client.post('/generate', json={'prompt': 'fixture wing assembly'}))[-1]
     assert result['status'] == 'done', result
     assert result['geometry_certificate']['passed'] is True
@@ -63,7 +64,7 @@ def test_generate_assembly_exports_native_step_for_aero(offline_models, monkeypa
 
     analysis = Mock(side_effect=analyze_exported_step)
     monkeypatch.setattr(airfoil, 'analyze_wing_step', analysis)
-    with TestClient(main.app) as client:
+    with TestClient(main.app, headers=SIGNED_IN) as client:
         stream = events(client.post('/generate', json={
             'prompt': 'fixture wing assembly', 'run_aero': True,
         }))
@@ -84,7 +85,7 @@ def test_changed_refinement_returns_actual_runnable_script_without_old_certifica
     monkeypatch.setattr(main, 'run_refiner', AsyncMock(return_value=ManifestDiff(
         modified_parts=['box'], updated_descriptions={'box': '20 x 20 x 3 mm box'},
     )))
-    with TestClient(main.app) as client:
+    with TestClient(main.app, headers=SIGNED_IN) as client:
         original = events(client.post('/generate', json={'prompt': 'fixture box'}))[-1]
         assert original['geometry_certificate']['passed'] is True
         agents.run_machinist.return_value = revised_source

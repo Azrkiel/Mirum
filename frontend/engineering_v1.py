@@ -265,6 +265,7 @@ def verified_download(job, format, value):
 
 MAX_AI_PROMPT = 2000
 _AI_UNAVAILABLE = 'AI preparation unavailable; typed form remains available.'
+_AI_SIGN_IN = 'Sign in with ChatGPT and select a model to use AI drafts; the typed form remains available.'
 _AI_NOT_AVAILABLE = 'AI draft preparation is not available; the typed form remains available.'
 
 
@@ -325,6 +326,7 @@ def ai_status(prepared):
 
 def ai_failure_message(error):
     body = getattr(error, 'body', None)
+    if isinstance(body, dict) and body.get('code') == 'sign_in_required': return _AI_SIGN_IN
     if isinstance(body, dict) and body.get('state') == 'unavailable': return _AI_UNAVAILABLE
     return _AI_NOT_AVAILABLE
 

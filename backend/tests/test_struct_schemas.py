@@ -19,15 +19,9 @@ Run directly:
 
 from __future__ import annotations
 
-import os
 import sys
 import unittest
 from pathlib import Path
-
-# main.py asserts GEMINI_API_KEY_HEAVY at import time.  Provide a dummy so
-# the GenerateRequest import succeeds in CI / bare-stdlib runs.  No LLM call
-# is made by the schema or run_struct paths under test.
-os.environ.setdefault("GEMINI_API_KEY_HEAVY", "test-dummy-key-not-used")
 
 _BACKEND = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(_BACKEND))

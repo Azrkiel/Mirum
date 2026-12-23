@@ -198,10 +198,15 @@ def test_bake_builds_from_the_local_checkout_not_a_git_context():
 
 # ---- N1c-3b: the native gate image carries the pinned mirum-native binary (release images stay unchanged) ----
 def _native_pin():
+    # By path: the picogk workflow runs this file with pytest alone, and importing the package needs pydantic.
+    import importlib.util
     import sys
-    sys.path.insert(0, str(ROOT / 'backend'))
-    from engineering.program.adapters import native_pin
-    return native_pin
+    spec = importlib.util.spec_from_file_location(
+        'native_pin_file', ROOT / 'backend' / 'engineering' / 'program' / 'adapters' / 'native_pin.py')
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # dataclasses looks the module up
+    spec.loader.exec_module(module)
+    return module
 
 
 def _verify_lines():

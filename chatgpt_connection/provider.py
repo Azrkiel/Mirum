@@ -288,14 +288,21 @@ class OpenAIProvider:
             validate=validate_description,
         )
 
-    def complete(self, access_token: str, model: str, *, prompt: str, instructions: str) -> str:
+    def complete(
+        self, access_token: str, model: str, *, prompt: str, instructions: str, images: tuple[str, ...] = (),
+    ) -> str:
+        # Without pictures the content stays a plain string, so text requests are unchanged.
+        content = prompt if not images else [
+            {"type": "input_text", "text": prompt},
+            *({"type": "input_image", "image_url": url, "detail": "high"} for url in images),
+        ]
         return self._complete(
-            access_token, model, prompt, instructions,
+            access_token, model, content, instructions,
             max_text=MAX_GENERATION_TEXT, invalid_output="invalid_output",
         )
 
     def _complete(
-        self, access_token: str, model: str, prompt: str, instructions: str,
+        self, access_token: str, model: str, prompt: str | list, instructions: str,
         *, max_text: int, invalid_output: str, validate: Callable[[str], dict] | None = None,
     ):
         deadline = time.monotonic() + 105

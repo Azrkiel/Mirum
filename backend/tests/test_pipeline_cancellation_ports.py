@@ -1,12 +1,10 @@
 """Pipeline ownership regressions: finishing the SSE owner drains siblings."""
 import asyncio
-import os
 import sys
 from contextlib import suppress
 from pathlib import Path
 from unittest.mock import AsyncMock
 
-os.environ.setdefault('GEMINI_API_KEY_HEAVY','offline-fixture-never-sent')
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import main
 from agents import ScriptError

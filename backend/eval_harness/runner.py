@@ -5,7 +5,8 @@ records pass/fail + elapsed time per prompt. Skips the Planner: each prompt
 is fed directly as a ``PartDefinition``, which isolates Machinist quality
 from upstream planner variance.
 
-Usage (from inside the backend conda env, with GEMINI_API_KEY_HEAVY set):
+Usage (from inside the backend environment, on your own ChatGPT plan: set
+MIRUM_CHATGPT_SESSION and MIRUM_CHATGPT_MODEL as README.md shows):
 
     python -m eval_harness.runner                       # full eval, latest results
     python -m eval_harness.runner --concurrency 4
@@ -34,9 +35,9 @@ _BACKEND = _HERE.parent
 # Make the backend modules importable when invoked as `python -m eval_harness.runner`.
 sys.path.insert(0, str(_BACKEND))
 
-# Heavy imports (google.generativeai, agents, evaluation, schemas) are loaded
+# Heavy imports (agents, evaluation, schemas) are loaded
 # lazily inside _run_one / main() so --dry-run and the unit tests can resolve
-# `_filter_prompts` without paying for the Gemini SDK or the orchestrator.
+# `_filter_prompts` without loading the orchestrator.
 
 # Threshold for the --strict-lvm gate. 3 of 5 = "mostly correct".
 _STRICT_LVM_THRESHOLD = 3.0
@@ -51,22 +52,20 @@ _RUNS_DIR = pathlib.Path(
 )
 
 # Filter and reporting helpers live in dep-free siblings so the test suite
-# (and any future tooling) can call them without pulling in google-generativeai.
+# (and any future tooling) can call them without the pipeline.
 from eval_harness._prompts_loader import filter_prompts as _filter_prompts  # noqa: E402
 from eval_harness._md_report import render_markdown_report as _render_md  # noqa: E402
 
 
 def _suppress_side_effects() -> None:
-    """Disable retrieval-index updates and LVM scoring during eval.
+    """Disable retrieval-index updates during eval.
 
     Eval prompts shouldn't pollute the few-shot retrieval index — that would
     make retrieval-augmented retrieval circular and make production users see
-    eval text in their prompts. Likewise, the fire-and-forget LVM scorer adds
-    a per-success Gemini call we don't need.
+    eval text in their prompts.
     """
     import agents as _agents_mod
     _agents_mod.add_to_index = lambda **kwargs: None  # type: ignore[assignment]
-    _agents_mod._score_and_log = lambda *a, **kw: asyncio.sleep(0)  # type: ignore[assignment]
 
 
 # ---------------------------------------------------------------------------
@@ -290,9 +289,7 @@ async def _run_one(
         )
         record["error"] = last_line[:280]
 
-    # LVM scoring on every pass (cost is one extra Gemini call per success).
-    # Independent of the production fire-and-forget call, which the runner
-    # no-ops in _suppress_side_effects.
+    # LVM scoring on every pass (one extra model call per success).
     if record["status"] == "pass" and code is not None:
         score = await compute_lvm_score(prompt["description"], code, prompt["id"])
         record["lvm_score"] = score.get("lvm_score")
@@ -469,7 +466,7 @@ def _build_parser() -> argparse.ArgumentParser:
         help=(
             "Print the ids that match the filters, then exit without running "
             "the pipeline. Lets a worktree gate verify it picked up the "
-            "right prompts before paying for Gemini calls."
+            "right prompts before using your ChatGPT plan."
         ),
     )
     parser.add_argument("--baseline", default=None,
@@ -509,7 +506,7 @@ def _build_parser() -> argparse.ArgumentParser:
 def main() -> None:
     args = _build_parser().parse_args()
 
-    # Dry-run path is dep-free (no Gemini, no heavy imports needed at runtime).
+    # Dry-run path is dep-free (no model call, no heavy imports needed at runtime).
     # Resolve filters and exit before touching the pipeline.
     if args.dry_run:
         prompts = _load_prompts(args.filter, args.regression_for)
@@ -521,15 +518,16 @@ def main() -> None:
         print(f"\n{len(prompts)} prompt(s) matched.")
         return
 
-    heavy_key = os.environ.get("GEMINI_API_KEY_HEAVY")
-    if not heavy_key:
+    from generation_provider import selection_from_env, use_selection
+    selection = selection_from_env()
+    if selection is None:
         raise SystemExit(
-            "Set GEMINI_API_KEY_HEAVY before running the eval. The orchestrator "
-            "drives both heavy (gemini-3-flash-preview) and lite (gemini-3.1-flash-"
-            "lite-preview) models off this single key."
+            "Set MIRUM_CHATGPT_SESSION and MIRUM_CHATGPT_MODEL before running the eval. "
+            "It runs on your own ChatGPT plan; backend/eval_harness/README.md shows how to sign in."
         )
-    import google.generativeai as genai
-    genai.configure(api_key=heavy_key)
+
+    from startup_checks import hide_environment
+    hide_environment()  # the sandboxed scripts run as the same user and must not read the session above
 
     _suppress_side_effects()
 
@@ -538,13 +536,14 @@ def main() -> None:
           f"max_retries={args.max_retries}", flush=True)
 
     t0 = time.monotonic()
-    results = asyncio.run(
-        _run_all(
-            prompts, args.max_retries, args.concurrency,
-            strict_lvm=args.strict_lvm,
-            with_aero=args.with_aero,
+    with use_selection(selection):  # every task below copies this context
+        results = asyncio.run(
+            _run_all(
+                prompts, args.max_retries, args.concurrency,
+                strict_lvm=args.strict_lvm,
+                with_aero=args.with_aero,
+            )
         )
-    )
     total_elapsed = round(time.monotonic() - t0, 1)
 
     _RUNS_DIR.mkdir(parents=True, exist_ok=True)

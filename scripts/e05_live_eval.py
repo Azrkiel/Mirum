@@ -1,6 +1,7 @@
 """E05 live qualification for the generator AI proposers (co2_dragster, regen_chamber, glider_cem).
 
-Owner-gated: runs only inside the reviewer-gated b13-live job. Never prints credentials, prompts or
+Spends the ChatGPT plan of whoever runs it, on their own computer: set MIRUM_CHATGPT_SESSION and
+MIRUM_CHATGPT_MODEL as backend/eval_harness/README.md shows. Never prints credentials, prompts or
 replies; evidence JSON holds run identity, corpus hashes, call counts and per-case ids and states only.
 Non-proposed cases record a fixed `reason` id (or exception:<ClassName>), never model text.
 Round 2 only (owner authorization given at dispatch): exactly one second run, with per-capability hard caps
@@ -14,7 +15,6 @@ import json
 import os
 from pathlib import Path
 import re
-import shlex
 import subprocess
 import sys
 import time
@@ -298,36 +298,12 @@ def run(output, capabilities, *, sha, image_id, run_id, authorization, pace_seco
     return evidence
 
 
-def load_credential(path):
-    """Read one literal Gemini key into the process environment. Never echoes it."""
-    values = {}
-    for line in Path(path).read_text(encoding='utf-8-sig').splitlines():
-        name, separator, raw = line.strip().removeprefix('export ').partition('=')
-        name = name.strip()
-        if not separator or name not in ('GEMINI_API_KEY_HEAVY', 'GEMINI_API_KEY'):
-            continue
-        parts = shlex.split(raw, comments=True, posix=True)
-        if len(parts) != 1 or re.fullmatch(r'[A-Za-z0-9_.-]+', parts[0]) is None:
-            raise ValueError('Credential must be one literal key')
-        values[name] = parts[0]
-    key = values.get('GEMINI_API_KEY_HEAVY') or values.get('GEMINI_API_KEY')
-    if not key:
-        raise ValueError('No usable key in credential file')
-    os.environ['GEMINI_API_KEY_HEAVY'] = key
-    # glider's legacy client follows GEMINI_API_KEY_PRO; the approved key must be the only one.
-    if os.environ.get('GEMINI_API_KEY_PRO'):
-        raise ValueError('GEMINI_API_KEY_PRO must be blank in the live container')
-    return 'GEMINI_API_KEY_HEAVY'
-
-
 def main(argv=None):
-    # Set inside the job's container only; the workflow text never names the flag (b13-step12 invariant).
     os.environ['MIRUM_ENGINEERING_AI_DRAFTS'] = '1'
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output')
     parser.add_argument('capability', choices=CAPABILITIES + ('all',))
     parser.add_argument('sha')
-    parser.add_argument('credentials', nargs='?')
     parser.add_argument('--run-id', required=True)
     parser.add_argument('--authorization', required=True)
     parser.add_argument('--image-id', required=True)
@@ -336,11 +312,11 @@ def main(argv=None):
     args = parser.parse_args(argv)
     capabilities = CAPABILITIES if args.capability == 'all' else (args.capability,)
     try:
-        if args.credentials:
-            load_credential(args.credentials)
-        evidence = run(args.output, capabilities, sha=args.sha, image_id=args.image_id, run_id=args.run_id,
-                       authorization=args.authorization, pace_seconds=args.pace_seconds,
-                       round_number=args.round)
+        from generation_provider import selection_from_env, use_selection
+        with use_selection(selection_from_env()):
+            evidence = run(args.output, capabilities, sha=args.sha, image_id=args.image_id, run_id=args.run_id,
+                           authorization=args.authorization, pace_seconds=args.pace_seconds,
+                           round_number=args.round)
     except Exception as exc:  # the public log gets the class name only, never a traceback or message
         print(f'e05 harness failed: {type(exc).__name__}', file=sys.stderr)
         return 2

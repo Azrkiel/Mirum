@@ -174,7 +174,7 @@ def test_every_generator_declares_an_ai_proposer():
 def test_declared_proposer_is_installed_and_built_with_the_given_budget(cap, monkeypatch):
     # Wave E P3 installed these modules; building one must not construct a real provider here.
     from engineering import proposer as beam
-    monkeypatch.setattr(beam.GeminiProposalProvider, '__init__', lambda self: None)
+    monkeypatch.setattr(beam.ChatGPTProposalProvider, '__init__', lambda self: None)
     budget = Budget()
     built = pc.ai_proposer(cap, enabled=True, budget=budget)
     assert isinstance(built, pc.CapabilityAiProposer)

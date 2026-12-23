@@ -1,12 +1,10 @@
 """Defect E: _run_struct_stage / StructSubagent map invalid input to 'skipped'."""
 import asyncio
 import math
-import os
 import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-os.environ.setdefault("GEMINI_API_KEY_HEAVY", "test-dummy-key-not-used")
 _BACKEND = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(_BACKEND))
 sys.path.insert(0, str(_BACKEND.parent))

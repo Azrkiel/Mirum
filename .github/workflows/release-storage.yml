@@ -445,8 +445,6 @@ jobs:
           docker run --rm --network none --read-only --init --cap-drop ALL --security-opt no-new-privileges \
             --memory 4g --cpus 2 --tmpfs /tmp:rw,exec,size=1g,mode=1777 --user 10001:10001 \
             -e MIRUM_DEPLOYMENT=development -e MIRUM_ENGINEERING_REQUIRE_VOLUME=0 \
-            -e GEMINI_API_KEY_HEAVY=offline-fixture-never-sent \
-            -e GEMINI_API_KEY= -e GOOGLE_API_KEY= \
             -v "$PWD/backend/tests:/app/backend/tests:ro" -w /app --entrypoint python \
             mirum-backend:release -m pytest -q --tb=short -p no:cacheprovider --import-mode=importlib \
             -o asyncio_default_fixture_loop_scope=function -m "not live" $args > "$out" 2>&1

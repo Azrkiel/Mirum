@@ -459,9 +459,8 @@ async def extract_pmi_via_llm(
     prompt: str,
     part_id: str,
     script: str,
-    api_key: Optional[str] = None,
 ) -> Optional[object]:
-    """Extract PMI annotations from a prompt using Gemini structured output.
+    """Extract PMI annotations from a prompt with the signed-in ChatGPT model.
 
     More accurate than regex-based extraction for complex GD&T callouts
     like "position ⌀0.05 A B" or "flatness 0.02 on the mating surface".
@@ -470,20 +469,13 @@ async def extract_pmi_via_llm(
         prompt: Original design prompt.
         part_id: Part identifier.
         script: Generated CadQuery script (for face selector inference).
-        api_key: Gemini API key.
 
     Returns:
         PartPMI or None.
     """
     try:
-        import google.generativeai as genai  # type: ignore
+        from generation_provider import generation_model  # type: ignore
         from schemas import PMIAnnotation, PartPMI  # type: ignore
-
-        # PMI extraction is a structured-metadata task → lite-model on the
-        # heavy key. The global config is already bound to HEAVY at startup,
-        # so no per-call rebind needed unless an explicit api_key is passed.
-        if api_key:
-            genai.configure(api_key=api_key)
 
         pmi_schema = {
             "type": "object",
@@ -515,9 +507,8 @@ async def extract_pmi_via_llm(
             "required": ["has_pmi", "annotations"],
         }
 
-        from config import GEMINI_MODEL_LITE  # noqa: PLC0415
-        model = genai.GenerativeModel(
-            model_name=GEMINI_MODEL_LITE,
+        model = generation_model(
+            None,
             system_instruction=(
                 "You are a manufacturing engineer extracting PMI (Product and Manufacturing "
                 "Information) from design prompts. Extract all explicit tolerance callouts, "
@@ -532,10 +523,7 @@ async def extract_pmi_via_llm(
         response = await model.generate_content_async(
             f"Extract PMI from this design prompt:\n{prompt}\n\n"
             f"Generated CadQuery script (for face context):\n{script[:500]}",
-            generation_config={
-                "response_mime_type": "application/json",
-                "response_schema": pmi_schema,
-            },
+            generation_config={"response_schema": pmi_schema},
         )
 
         import json as _json

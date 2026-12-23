@@ -5,7 +5,6 @@ STEP/GLB export, certificate checks, SSE and HTTP handlers are real.
 """
 import base64
 import json
-import os
 import sys
 from pathlib import Path
 from unittest.mock import AsyncMock
@@ -13,10 +12,10 @@ from unittest.mock import AsyncMock
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-os.environ.setdefault('GEMINI_API_KEY_HEAVY', 'offline-fixture-never-sent')
 
 import agents
 import main
+from backend.tests.signed_in import SIGNED_IN
 from fastapi.testclient import TestClient
 from schemas import AssemblyManifest, DesignRequirements, PartDefinition
 
@@ -31,10 +30,9 @@ def offline_models(monkeypatch):
     monkeypatch.setattr(main, 'run_planner', AsyncMock(return_value=manifest))
     monkeypatch.setattr(agents, 'classify_part', AsyncMock(return_value={'domain':'A','reasoning':'fixture','key_params':''}))
     monkeypatch.setattr(agents, 'run_machinist', AsyncMock(return_value=BOX_SOURCE))
-    monkeypatch.setattr(agents, '_score_and_log', AsyncMock())
     monkeypatch.setattr(main.limiter, 'enabled', False)
-    # Any accidental SDK generation must fail rather than reach a provider.
-    monkeypatch.setattr(agents.genai, 'GenerativeModel', lambda *a, **k: pytest.fail('Unexpected live model call'))
+    # Any model call that is not one of the fixtures above must fail rather than reach the connection service.
+    monkeypatch.setattr(agents, 'generation_model', lambda *a, **k: pytest.fail('Unexpected live model call'))
     return manifest
 
 
@@ -44,7 +42,7 @@ def events(response):
 
 
 def test_generate_exports_real_geometry_and_refinement_context(offline_models):
-    with TestClient(main.app) as client:
+    with TestClient(main.app, headers=SIGNED_IN) as client:
         result = events(client.post('/generate', json={'prompt':'fixture box'}))[-1]
     assert result['status'] == 'done', result
     assert base64.b64decode(result['glb'])[:4] == b'glTF'
@@ -68,7 +66,7 @@ def test_failed_geometry_certificate_never_delivers_success(offline_models, monk
     # Native acceptance now runs in its own bounded process; inject failure at
     # that actual boundary, rather than monkeypatching the obsolete parent helper.
     monkeypatch.setattr(ProcessRunner, 'run', fail_native)
-    with TestClient(main.app) as client:
+    with TestClient(main.app, headers=SIGNED_IN) as client:
         result = events(client.post('/generate', json={'prompt':'fixture box'}))[-1]
     assert observed, 'The required native acceptance boundary was not reached'
     assert result['status'] == 'error', result
@@ -79,7 +77,7 @@ def test_run_script_exports_real_glb_and_rejects_banned_code(offline_models):
     script = BOX_SOURCE + "cq.exporters.export(result, 'output.glb')\n"
     # GLB requires an Assembly in CadQuery's exporter; use its public save API.
     script = BOX_SOURCE + "assembly = cq.Assembly(result)\nassembly.save('output.glb')\n"
-    with TestClient(main.app) as client:
+    with TestClient(main.app, headers=SIGNED_IN) as client:
         valid = client.post('/run', json={'script':script}).json()
         invalid = client.post('/run', json={'script':'fn = exec\nfn(\"print(1)\")'}).json()
     assert valid['status'] == 'ok', valid
@@ -90,7 +88,7 @@ def test_run_script_exports_real_glb_and_rejects_banned_code(offline_models):
 def test_refine_reuses_exported_source_without_another_machinist(offline_models, monkeypatch):
     from schemas import ManifestDiff
     monkeypatch.setattr(main, 'run_refiner', AsyncMock(return_value=ManifestDiff()))
-    with TestClient(main.app) as client:
+    with TestClient(main.app, headers=SIGNED_IN) as client:
         result = client.post('/refine', json={
             'original_manifest':offline_models.model_dump(mode='json'),
             'original_scripts':{'box':BOX_SOURCE},

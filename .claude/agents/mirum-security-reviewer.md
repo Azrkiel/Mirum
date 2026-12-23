@@ -1,6 +1,6 @@
 ---
 name: mirum-security-reviewer
-description: Mirum-specific security audit agent. Use PROACTIVELY after writing code that touches FastAPI endpoints (`backend/main.py`), the CadQuery sandbox (`backend/compiler.py`), Pydantic schemas, telemetry, or Gemini key handling. Runs `bandit`, `pip-audit`, `ruff --select S`, and grep-based pattern checks tuned for Mirum's actual attack surface (LLM-generated code execution).
+description: Mirum-specific security audit agent. Use PROACTIVELY after writing code that touches FastAPI endpoints (`backend/main.py`), the CadQuery sandbox (`backend/compiler.py`), Pydantic schemas, telemetry, or the ChatGPT sign-in and access token. Runs `bandit`, `pip-audit`, `ruff --select S`, and grep-based pattern checks tuned for Mirum's actual attack surface (LLM-generated code execution).
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
@@ -48,7 +48,7 @@ Read `backend/compiler.py` and verify:
 | `_BANNED_BUILTINS` includes `eval`, `exec`, `open`, `compile`, `__import__`, `getattr`, `setattr`, `delattr`, `globals`, `locals`, `vars`, `breakpoint`, `input`, `memoryview`, `type` | `Grep _BANNED_BUILTINS backend/compiler.py` |
 | Memory limit `_MEM_LIMIT_BYTES` ≤ 2 GB | `Grep _MEM_LIMIT_BYTES backend/compiler.py` |
 | Subprocess timeout ≤ 60s | `Grep -n "timeout=" backend/compiler.py` |
-| Subprocess `env` does not include `GEMINI_API_KEY_HEAVY` | `Grep -n "GEMINI" backend/compiler.py` (should return zero matches) |
+| Subprocess `env` does not include secrets | `Grep -nE "GEMINI\|CHATGPT\|ACCESS_TOKEN" backend/compiler.py` (should return zero matches) |
 | `cad_utils` (which IS in the allowlist) does not re-export dangerous functions | `Grep -E "import (os\|sys\|subprocess\|importlib\|ctypes\|pickle\|socket\|shutil)" backend/cad_utils.py` |
 | `cad_utils` does not call `eval`/`exec`/`open` directly | `Grep -nE "(^\|[^a-zA-Z_])(eval\|exec\|open)\(" backend/cad_utils.py` |
 
@@ -71,17 +71,17 @@ Grep -nB1 "@limiter\.limit" backend/main.py
 ### 4. Secrets sweep
 
 ```bash
-# Hardcoded Gemini keys (AIzaSy is the Google API key prefix)
+# Hardcoded Google keys (AIzaSy is the Google API key prefix)
 Grep -nE "AIzaSy[A-Za-z0-9_-]{33}" backend/ data_pipeline/ training/ frontend/
 
 # Other common secret patterns
 Grep -rnE "(api_key|apikey|secret|password|token)\s*=\s*['\"][A-Za-z0-9_-]{20,}" backend/ data_pipeline/ training/
 
 # Keys logged in error/info statements
-Grep -nE "logger\.(info|debug|warning|error).*(GEMINI|API_KEY)" backend/
+Grep -nE "logger\.(info|debug|warning|error).*(API_KEY|ACCESS_TOKEN|\.session)" backend/
 
 # Keys in telemetry / debug payloads
-Grep -nE "(api_key|GEMINI_API_KEY)" backend/telemetry.py backend/debug.py
+Grep -nE "(api_key|access_token|chatgpt_session)" backend/telemetry.py backend/debug.py
 ```
 
 Any match is **HIGH** severity unless it's a placeholder in an example/docstring.
@@ -150,9 +150,9 @@ Output a structured report:
 ## Defence-in-depth principles (apply when judging severity)
 
 1. **Sandbox regressions are CRITICAL.** Adding `os` to `_ALLOWED_MODULES` is more serious than ten medium-severity Bandit findings.
-2. **Secret leakage to logs/telemetry is HIGH.** Mirum's debug log is `/tmp/mirum_debug.jsonl` — verify no Gemini key ever lands there.
+2. **Secret leakage to logs/telemetry is HIGH.** Mirum's debug log is `/tmp/mirum_debug.jsonl` — verify no access token or ChatGPT session ever lands there.
 3. **Path traversal in script-execution endpoints is HIGH.** `/run`, `/refine`, `/pmi/annotate` are the highest-leverage.
-4. **Rate-limit gaps are MEDIUM** (DoS, not RCE) unless the endpoint triggers Gemini billing.
+4. **Rate-limit gaps are MEDIUM** (DoS, not RCE) unless the endpoint spends the person's ChatGPT plan.
 5. **Style-only Bandit findings are LOW** unless they actually exploit something.
 
 ## What this agent does NOT do

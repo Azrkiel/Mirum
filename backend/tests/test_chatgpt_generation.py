@@ -11,7 +11,6 @@ import threading
 import time
 from collections import Counter
 from pathlib import Path
-from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
@@ -185,17 +184,10 @@ def freeform(monkeypatch, tmp_path):
     monkeypatch.setattr(agents, "_MACHINIST_SEMAPHORE", asyncio.Semaphore(3))
     monkeypatch.setattr(agents.config, "CRITIC_MAX_RETRIES", 2)
 
-    monkeypatch.delenv("GEMINI_API_KEY_HEAVY", raising=False)
-    monkeypatch.delenv("GEMINI_API_KEY_PRO", raising=False)
-
     def forbidden(*args, **kwargs):
-        pytest.fail("ChatGPT generation reached Gemini or scheduled background scoring")
+        pytest.fail("Generation scored itself, a call on the person's plan that they did not ask for")
 
-    monkeypatch.setattr(agents.genai, "GenerativeModel", forbidden)
-    monkeypatch.setattr(classifier.genai, "GenerativeModel", forbidden)
-    monkeypatch.setattr(evaluation.genai, "GenerativeModel", forbidden)
     monkeypatch.setattr(evaluation, "compute_lvm_score", forbidden)
-    monkeypatch.setattr(agents, "_score_and_log", forbidden)
     return work
 
 
@@ -443,32 +435,3 @@ async def test_deterministic_routes_and_classifier_shortcut_make_no_provider_cal
     assert [event["step"] for event in routed] == ["route"]
     assert (await classifier.classify_part("De Laval nozzle", selection=selection))["domain"] == "F"
     assert fixture.calls == []
-
-
-@pytest.mark.asyncio
-async def test_explicit_gemini_retains_generation_and_background_scoring(freeform, monkeypatch):
-    model_steps = []
-    scoring = []
-
-    class GeminiModel:
-        def __init__(self, *, model_name, system_instruction):
-            self.model_name = model_name
-
-        async def generate_content_async(self, prompt, *, generation_config):
-            stage = step_for(prompt)
-            model_steps.append((stage, self.model_name))
-            value = reply_for(stage, prompt)
-            return SimpleNamespace(text=value if isinstance(value, str) else json.dumps(value))
-
-    async def score(prompt, code, part_id):
-        scoring.append(part_id)
-
-    monkeypatch.setattr(agents.genai, "GenerativeModel", GeminiModel)
-    monkeypatch.setattr(classifier.genai, "GenerativeModel", GeminiModel)
-    monkeypatch.setattr(agents, "_score_and_log", score)
-    monkeypatch.delenv("MIRUM_CHATGPT_URL", raising=False)
-    result = (await generate(SINGLE, "gemini"))[-1]
-    await asyncio.sleep(0)  # drain the scoring task
-    assert_artifacts(result)
-    assert [stage for stage, _ in model_steps] == ["requirements", "planning", "classification", "machinist"]
-    assert scoring == ["plate"]

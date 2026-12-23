@@ -1,5 +1,7 @@
 """F09 L3: the AI proposal route harness in rehearsal mode (provider-free), plus its refusal rules.
 
+The live mode left with Gemini on 2026-12-22.
+
 The refusal tests are pure and run on every host. The rehearsal run needs the real kernel, so it is a
 native shard test: skipped when cadquery, fastapi or httpx is absent, and off posix (same guard as
 test_program_interface_native.py). It runs scripts/f09_live_proposal.py in a subprocess with the typed
@@ -18,8 +20,6 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / 'scripts' / 'f09_live_proposal.py'
 F09 = Path(__file__).parent / 'fixtures' / 'program' / 'f09'
 FIXTURE_CALLS = 3
-SHA = 'a' * 40
-IMAGE = 'sha256:' + 'b' * 64
 
 
 def load_harness():
@@ -39,35 +39,10 @@ def argv(tmp_path, *extra):
 
 # ------------------------------------------------------------------------------------ pure refusals
 
-def test_rehearsal_refuses_a_credential_file_without_any_call(tmp_path):
-    credential = tmp_path / 'provider.env'
-    credential.write_text('GEMINI_API_KEY_HEAVY=not-a-real-key\n', encoding='utf-8')
-    code = load_harness().main(['--mode', 'rehearsal', '--credential-file', str(credential), *argv(tmp_path)])
-    assert code == 2
-    evidence = evidence_of(tmp_path / 'evidence')
-    assert evidence['verdict'] == 'blocked' and 'credential' in evidence['blocker']
-    assert evidence['provider_calls'] == 0 and evidence['steps'] == []
-    assert not (tmp_path / 'state').exists()
-    assert 'not-a-real-key' not in json.dumps(evidence)
-
-
-@pytest.mark.parametrize('credential', [None, 'missing.env'])
-def test_live_refuses_a_missing_credential_file_without_any_call(tmp_path, credential):
-    extra = ['--credential-file', str(tmp_path / credential)] if credential else []
-    code = load_harness().main(['--mode', 'live', '--run-id', 'run-1', '--authorization', 'auth-1',
-                                '--source-sha', SHA, '--image-id', IMAGE, *extra, *argv(tmp_path)])
-    assert code == 2
-    evidence = evidence_of(tmp_path / 'evidence')
-    assert evidence['verdict'] == 'blocked' and 'credential file' in evidence['blocker']
-    assert evidence['provider_calls'] == 0 and evidence['steps'] == []
-    assert not (tmp_path / 'state').exists()
-
-
-def test_live_requires_a_distinct_authorized_identity(tmp_path):
-    credential = tmp_path / 'provider.env'
-    credential.write_text('GEMINI_API_KEY_HEAVY=not-a-real-key\n', encoding='utf-8')
-    code = load_harness().main(['--mode', 'live', '--credential-file', str(credential), *argv(tmp_path)])
-    assert code == 2 and 'authorized run identity' in evidence_of(tmp_path / 'evidence')['blocker']
+def test_there_is_no_live_mode(tmp_path):
+    with pytest.raises(SystemExit) as stopped:
+        load_harness().main(['--mode', 'live', *argv(tmp_path)])
+    assert stopped.value.code == 2 and not (tmp_path / 'evidence').exists()
 
 
 @pytest.mark.parametrize('cap', ['0', '7'])

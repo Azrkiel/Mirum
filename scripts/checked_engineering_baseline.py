@@ -24,8 +24,7 @@ def main():
     destination = Path(sys.argv[1])
     destination.mkdir(parents=True, exist_ok=True)
     assert platform.system() == 'Linux', 'Use the Linux/OCP verification runtime'
-    assert not any(os.environ.get(k) for k in (
-        'GEMINI_API_KEY_HEAVY', 'GEMINI_API_KEY_PRO', 'GOOGLE_API_KEY'))
+    assert not any(os.environ.get(k) for k in ('MIRUM_CHATGPT_URL', 'MIRUM_CHATGPT_SESSION'))
     source_sha = sys.argv[2]
     from backend.tests.test_engineering_spec import spec_data
     import cadquery as cq

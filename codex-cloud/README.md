@@ -32,7 +32,7 @@ source /opt/regen/env.sh && cd backend && OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS
 After setup, run `bash codex-cloud/web.sh` and open `http://127.0.0.1:8080`
 on the server machine. The page provides parameter inputs, generation status,
 an interactive 3D preview, and accepted STL/report/parameter downloads. PicoGK
-runs on the server; no Gemini key or external browser assets are needed.
+runs on the server; no model key or external browser assets are needed.
 
 On machines without root or sudo, setup uses existing GL/X11 libraries and falls
 back to `/workspace/regen-runtime`; both launchers find it automatically. Use

@@ -85,12 +85,6 @@ class MachinistSubagent(SubagentBase):
     def agent_type(self) -> AgentType:
         return "machinist"
 
-    @property
-    def model(self) -> str:
-        # T4-10 hook: replace with ModelRegistry.instance().get("machinist").model_id
-        from config import GEMINI_MODEL_HEAVY  # noqa: PLC0415
-        return GEMINI_MODEL_HEAVY
-
     async def _run(self, ctx: SubagentContext) -> SubagentMessage:
         """Run the Critic Loop for the part described in ctx.extra.
 

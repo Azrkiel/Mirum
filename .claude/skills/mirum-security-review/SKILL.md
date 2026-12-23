@@ -1,6 +1,6 @@
 ---
 name: mirum-security-review
-description: Use when adding or modifying FastAPI endpoints in `backend/main.py`, changing `backend/compiler.py` (CadQuery sandbox), touching Pydantic schemas in `backend/schemas.py`, handling Gemini API keys, modifying telemetry/debug logging, accepting user-supplied scripts (`/run`, `/refine`, `/pmi/annotate`), or changing rate limits. Mirum-specific OWASP-style checklist; not a generic web security skill.
+description: Use when adding or modifying FastAPI endpoints in `backend/main.py`, changing `backend/compiler.py` (CadQuery sandbox), touching Pydantic schemas in `backend/schemas.py`, handling the ChatGPT sign-in or access token, modifying telemetry/debug logging, accepting user-supplied scripts (`/run`, `/refine`, `/pmi/annotate`), or changing rate limits. Mirum-specific OWASP-style checklist; not a generic web security skill.
 ---
 
 # Mirum Security Review
@@ -23,7 +23,7 @@ Mirum executes **LLM-generated Python code** in a subprocess. That is the domina
 | Memory cap | `RLIMIT_AS = 1.5 GB` via `_preexec_sandbox` (POSIX only) | Removing the preexec_fn or relaxing the limit without a reason |
 | Wall-clock timeout | 30s `proc.communicate(timeout=30)` | Increasing without rate-limit / queue analysis |
 | Process group kill | `os.killpg(os.getpgid(proc.pid), signal.SIGKILL)` on timeout | Removing — leaves orphan OCCT processes |
-| Minimal env | Only `PATH`, `PYTHONPATH`, `HOME`, `LANG` (+ Windows minimums) | Adding env vars that contain secrets (`GEMINI_API_KEY_*` MUST NOT leak into subprocess env) |
+| Minimal env | Only `PATH`, `PYTHONPATH`, `HOME`, `LANG` (+ Windows minimums) | Adding env vars that contain secrets (`MIRUM_ACCESS_TOKEN` and `MIRUM_CHATGPT_*` MUST NOT leak into subprocess env) |
 | Stdin delivery | `python -` reads script from stdin, no temp file | Switching back to `NamedTemporaryFile` (re-introduces AV / TOCTOU race) |
 | Tmpfs cwd | `cwd=/tmp/mirum/work` | Changing to a path that contains source code or secrets |
 
@@ -37,26 +37,29 @@ Mirum executes **LLM-generated Python code** in a subprocess. That is the domina
 
 ## Per-category checklist
 
-### 1. Secrets — Gemini API keys
+### 1. Secrets — ChatGPT sign-in and access token
+
+Mirum holds no model key. Model calls use the account the person signed in with (`backend/generation_provider.py`).
 
 **FAIL**
 ```python
-genai.configure(api_key="AIzaSy...")  # hardcoded
-logger.info("Using key %s", api_key)  # logged
+selection = ChatGPTSelection(model="...", session=os.environ["SHARED_SESSION"])  # visitors would share one account
+logger.info("Session %s", selection.session)                                     # logged
 ```
 
-**PASS** (matches existing pattern in `backend/main.py:61-68`)
+**PASS**
 ```python
-_GEMINI_KEY_HEAVY = os.environ.get("GEMINI_API_KEY_HEAVY")
-if not _GEMINI_KEY_HEAVY:
-    raise RuntimeError("GEMINI_API_KEY_HEAVY must be set...")
-genai.configure(api_key=_GEMINI_KEY_HEAVY)
+with use_selection(selection_from_headers(request.headers)):  # this request's own sign-in, or none
+    ...
 ```
 
-- [ ] No `GEMINI_API_KEY_HEAVY` literal in source, tests, fixtures, or `eval_harness/prompts.json` (also grep `GEMINI_API_KEY_LITE` to catch leftover references — only legitimate uses are in `data_pipeline/`)
+- [ ] No Gemini library, address or key (`backend/tests/test_no_gemini.py`)
+- [ ] The API takes the ChatGPT session from the request only; `selection_from_env()` is for terminal tools and is never called from a route
+- [ ] A ChatGPT session or `MIRUM_ACCESS_TOKEN` never appears in a URL, a response, an error, a log, telemetry or a `repr`
+- [ ] Nothing cached for one session (plans, references) can be used with another
 - [ ] `.env` and `.env.local` in `.gitignore` (verify with `git check-ignore .env`)
 - [ ] No keys logged via `logger.info`/`logger.debug` or written to `telemetry_logs/` / `/tmp/mirum_debug.jsonl`
-- [ ] Subprocess env in `compiler.py` does NOT include `GEMINI_API_KEY_HEAVY` (confirmed in current code: env is built from `PATH`/`PYTHONPATH`/`HOME`/`LANG` only)
+- [ ] Subprocess env in `compiler.py` does NOT include any secret (confirmed in current code: env is built from `PATH`/`PYTHONPATH`/`HOME`/`LANG` only)
 - [ ] No keys in Dockerfile or `docker-compose.yml` — only env-var references
 
 ### 2. Input validation (Pydantic)
@@ -112,7 +115,7 @@ Current limits:
 | `/export/parasolid` | 5/min |
 
 - [ ] Every new endpoint has a `@limiter.limit(...)` decorator
-- [ ] Endpoints that trigger Gemini calls or subprocess execution use ≤ 10/min
+- [ ] Endpoints that trigger model calls or subprocess execution use ≤ 10/min
 - [ ] Endpoints that only do regex/JSON work can use 30/min
 - [ ] `/stats` and other read-only endpoints — consider adding a limit (currently unlimited)
 
@@ -130,7 +133,7 @@ Current pattern uses `_safe_error()` at [backend/main.py:71-91](backend/main.py:
 
 - [ ] No secret/PII in any `_event(...)` payload
 - [ ] Per-step `detail` field is sanitized via `_safe_error` if derived from an exception
-- [ ] No raw Gemini response text containing system-prompt fragments leaks to the client (Machinist's intermediate scripts are intentionally exposed via the `script` field — that's fine, but confirm no system prompt is interleaved)
+- [ ] No raw model response text containing system-prompt fragments leaks to the client (Machinist's intermediate scripts are intentionally exposed via the `script` field — that's fine, but confirm no system prompt is interleaved)
 
 ### 8. Telemetry / debug logs
 

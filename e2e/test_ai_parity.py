@@ -1,4 +1,4 @@
-"""AI configuration parity: the release image must match the image B13 qualified on.
+"""AI configuration parity: the release image must match the image CI tests, and the recorded reference.
 
 Needs Docker and two built images, so it runs in CI (release-images.yml):
   MIRUM_RELEASE_IMAGE  release image tag/ID (backend/Dockerfile, target release)
@@ -55,18 +55,15 @@ def test_a_release_fingerprint_equals_verify_fingerprint():
     assert release == verify
 
 
-def test_b_release_fingerprint_matches_qualified_reference():
+def test_b_release_fingerprint_matches_the_recorded_reference():
     fp = _fingerprint(_image("MIRUM_RELEASE_IMAGE"))
     assert fp["python_version"].startswith(REFERENCE["python_prefix"])
-    assert fp["google_genai_closure"]["google-genai"] == REFERENCE["google_genai_version"]
+    assert "httpx" in fp["http_client_closure"]
     assert fp["provider_settings"] == REFERENCE["provider_settings"]
     assert fp["prompt_versions"]["engineering_extraction"] == REFERENCE["prompt_versions"]["engineering_extraction"]
     assert fp["prompt_versions"]["engineering_schema"] == REFERENCE["prompt_versions"]["engineering_schema"]
-    assert fp["tls_os_trust"] is REFERENCE["tls_os_trust"]
-    # Anchor to the qualified source, not just to this PR's head. The four pinned files were
-    # unchanged since f11cf90 until K13 re-anchored proposer and dragster_proposer on 2026-11-21
-    # (see `_reanchor` in e2e/fixtures/ai_parity_reference.json); the hashes must be identical.
-    assert fp["source_sha256"] == REFERENCE["qualified"]["source_sha256"]
+    # The four files that decide what a model is asked are pinned by hand, so a change to them is deliberate.
+    assert fp["source_sha256"] == REFERENCE["current"]["source_sha256"]
 
 
 def test_c_release_pip_freeze_is_subset_of_verify():

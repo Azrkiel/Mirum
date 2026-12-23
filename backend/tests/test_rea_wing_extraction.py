@@ -1,9 +1,10 @@
 """Phase 4 — REA extracts the structural / flight-envelope specs (Domain D).
 
-Live test: drives `run_rea` against Gemini and asserts a wing-assembly brief
+Live test: drives `run_rea` with your own ChatGPT sign-in and asserts a wing-assembly brief
 yields a DesignRequirements whose aircraft_spec / wing_spec / wing_box_spec
 SECTION-SIZING fields are populated (so the opt-in run_struct / run_aero stages
-stop silently skipping on real prompts). Skips cleanly without a key.
+stop silently skipping on real prompts). Skips cleanly without a
+sign-in (MIRUM_CHATGPT_SESSION and MIRUM_CHATGPT_MODEL, see backend/eval_harness/README.md).
 
 Run: python backend/tests/test_rea_wing_extraction.py
 """
@@ -11,7 +12,6 @@ Run: python backend/tests/test_rea_wing_extraction.py
 from __future__ import annotations
 
 import asyncio
-import os
 import sys
 import unittest
 from pathlib import Path
@@ -22,16 +22,12 @@ pytestmark = pytest.mark.live
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))          # backend
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))   # repo root
 
-_HAS_KEY = bool(os.environ.get("GEMINI_API_KEY_HEAVY"))
+from generation_provider import selection_from_env  # noqa: E402
 
 
-@unittest.skipUnless(_HAS_KEY, "needs GEMINI_API_KEY_HEAVY (live REA call)")
+@unittest.skipUnless(selection_from_env(), "needs your own ChatGPT sign-in (live REA call)")
 class TestREAWingExtraction(unittest.TestCase):
     def test_extracts_aircraft_wing_and_box_specs(self):
-        # Mirror main.py:78 / runner.py:327 — configure genai (PRO falls back to HEAVY).
-        import google.generativeai as genai
-        genai.configure(api_key=os.environ.get("GEMINI_API_KEY_PRO")
-                        or os.environ["GEMINI_API_KEY_HEAVY"])
         from agents import run_rea
 
         prompt = (
@@ -39,7 +35,7 @@ class TestREAWingExtraction(unittest.TestCase):
             "cruising at 60 m/s at 3000 m altitude. Reference wing area 16 m^2, "
             "span 10.7 m. Wing box: 1.8 m root chord, 12% thickness-to-chord, 2 spars."
         )
-        req = asyncio.run(run_rea(prompt))
+        req = asyncio.run(run_rea(prompt, selection=selection_from_env()))
         self.assertIsNotNone(req, "run_rea returned None")
 
         ac = req.aircraft_spec

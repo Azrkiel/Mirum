@@ -62,9 +62,8 @@ On a Linux x86-64 host, install the runtime with `bash codex-cloud/setup.sh`.
 Start the main backend in its normal Python/CadQuery environment with
 `REGEN_BUILDER=/opt/regen/app/builder` and `REGEN_GCC_LIB=/opt/regen/lib` in its
 environment (adjust both paths for a custom install prefix). Keep the main
-server's existing environment configuration; this workflow makes no Gemini
-calls, but the full server still checks its existing Gemini configuration at
-startup. Start the regular Streamlit frontend against that backend. No separate
+server's existing environment configuration; this workflow makes no model
+calls and needs no sign-in. Start the regular Streamlit frontend against that backend. No separate
 regen web server is needed. Use one Uvicorn worker so in-memory job IDs stay
 with their owning runner.
 

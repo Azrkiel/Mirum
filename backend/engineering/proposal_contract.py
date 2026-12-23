@@ -2,9 +2,8 @@
 
 One envelope and one conformance check for AI proposals of registered *generator*
 capabilities (co2_dragster, regen_chamber, glider_cem). The beam keeps its own
-B13-qualified path: ``proposer.py``, ``dragster_proposer.py``, ``config.py`` and
-``subagents/model_registry.py`` are byte-pinned by ``e2e/test_image_pins.py`` and are
-never edited for E05. New proposers live in new modules and only *import* from them.
+B13-qualified path: ``proposer.py``, ``dragster_proposer.py`` and ``config.py`` are byte-pinned by
+``e2e/test_image_pins.py`` and are never edited for E05. New proposers live in new modules and only *import* from them.
 
 Contract (every E05 AI proposer obeys all of it; ``conform`` enforces 1-4 at runtime):
 

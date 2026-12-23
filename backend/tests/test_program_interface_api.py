@@ -905,7 +905,6 @@ def _http_app(tmp_path, monkeypatch, flag='1', recover_fails=False):
     if os.name != 'posix':
         pytest.skip('the app uses the posix SQLiteStore')
     import importlib
-    os.environ.setdefault('GEMINI_API_KEY_HEAVY', 'offline-fixture-never-sent')
     main = importlib.import_module('main')
     from fastapi.testclient import TestClient
     monkeypatch.setenv('MIRUM_ENGINEERING_DATA_DIR', str(tmp_path / 'engineering'))

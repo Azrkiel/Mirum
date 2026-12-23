@@ -53,8 +53,7 @@ jobs:
             --cap-drop ALL --security-opt no-new-privileges \
             --memory 4g --cpus 2 --tmpfs /tmp:rw,exec,size=1g,mode=1777 \
             -e MIRUM_NATIVE_GATE_IMAGE=1 -e MIRUM_NATIVE_REQUIRE_BINARY=1 -e MIRUM_NATIVE_KERNEL=1 \
-            -e MIRUM_NATIVE_BIN=/opt/mirum-native/bin/mirum-native -e GEMINI_API_KEY_HEAVY=offline-fixture-never-sent \
-            -e GEMINI_API_KEY= -e GOOGLE_API_KEY= \
+            -e MIRUM_NATIVE_BIN=/opt/mirum-native/bin/mirum-native \
             -e HYPOTHESIS_PROFILE=nightly \
             mirum-integration-verify \
             python -m pytest -q -p no:cacheprovider --tb=short --hypothesis-show-statistics "$FILE"

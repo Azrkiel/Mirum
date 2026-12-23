@@ -20,10 +20,6 @@ import os
 import sys
 from pathlib import Path
 
-# agents.py asserts GEMINI_API_KEY_HEAVY at import time.  Provide a dummy so
-# transitive imports succeed in CI / bare-stdlib runs.  No LLM call is made.
-os.environ.setdefault("GEMINI_API_KEY_HEAVY", "test-dummy-key-not-used")
-
 # Path setup: backend/ on sys.path; repo root on sys.path so `analysis.*` resolves.
 _BACKEND = Path(__file__).resolve().parent.parent
 _ROOT = _BACKEND.parent

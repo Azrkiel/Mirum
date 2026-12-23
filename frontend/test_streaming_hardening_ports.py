@@ -39,7 +39,7 @@ def run_stream(events):
     requests = SimpleNamespace(post=Mock(return_value=response), ConnectionError=ConnectionError, Timeout=TimeoutError, RequestException=RuntimeError)
     # expander/code: failure details render in a collapsible block.
     st = SimpleNamespace(session_state=state, error=Mock(), expander=MagicMock(), code=Mock(), rerun=Mock())
-    selection = SimpleNamespace(headers=lambda: {}, payload=lambda prompt: {'prompt': prompt, 'provider': 'gemini'})
+    selection = SimpleNamespace(headers=lambda: {}, payload=lambda prompt: {'prompt': prompt, 'provider': 'chatgpt'})
     ns = dict(st=st, requests=requests, BACKEND_URL='http://fixture', _auth_headers=lambda: {}, json=json, base64=base64,
               _progress_md=lambda steps: str(steps), _step_label=lambda step: step,
               _generation_client=lambda: nullcontext(requests), GenerationSelection=type(selection))
@@ -51,7 +51,7 @@ def run_stream(events):
 def test_structural_opt_in_reaches_backend():
     _, requests, _ = run_stream([{'step':'complete','status':'done','glb':base64.b64encode(b'new').decode()}])
     assert requests.post.call_args.kwargs['json'] == {
-        'prompt': 'box', 'provider': 'gemini', 'plan_id': 'fixture-plan', 'run_aero': True, 'run_struct': True,
+        'prompt': 'box', 'provider': 'chatgpt', 'plan_id': 'fixture-plan', 'run_aero': True, 'run_struct': True,
     }
 
 
@@ -302,7 +302,7 @@ def test_chatgpt_preview_approval_freezes_model_and_session(browser_generation, 
     app, fixture, calls = browser_generation
     if clarify_action:
         fixture.questions = [QUESTION]
-    assert app.radio(key='generation_provider').value == 'ChatGPT'
+    assert not any(radio.key == 'generation_provider' for radio in app.radio)  # there is no provider to choose
     connect_alternate(app)
     app.button(key='generate_model').click().run()
     enriched = PROMPT
@@ -313,7 +313,6 @@ def test_chatgpt_preview_approval_freezes_model_and_session(browser_generation, 
         if clarify_action == 'clarify_cont':
             enriched += f'\n\nAdditional context:\n{QUESTION}: Aluminum'
     assert any('Assembly plan' in header.value for header in app.subheader)
-    app.radio(key='generation_provider').set_value('Gemini').run()
     app.button(key='plan_approve').click().run()
     assert [path for path, _, _ in calls] == ['/route', '/clarify', '/plan', '/generate']
     clarification, plan, generation = calls[1:]
@@ -326,24 +325,23 @@ def test_chatgpt_preview_approval_freezes_model_and_session(browser_generation, 
     assert app.session_state['glb_bytes'] == b'glTF' and not app.exception
 
 
-def test_disconnected_default_offers_account_controls_and_explicit_gemini(browser_generation):
-    app, fixture, calls = browser_generation
+def test_nothing_is_generated_without_a_chatgpt_sign_in(browser_generation):
+    app, _, calls = browser_generation
     assert app.button(key='chatgpt_sign_in').label == 'Sign in with ChatGPT'
     assert app.button(key='chatgpt_reconnect').label == 'Reconnect'
     app.button(key='generate_model').click().run()
     assert [path for path, _, _ in calls] == ['/route']
     assert any('Sign in or reconnect' in item.value for item in app.warning)
+    assert not app.exception
 
-    calls.clear()
-    fixture.single_part = True
-    app.radio(key='generation_provider').set_value('Gemini').run()
+
+def test_nothing_is_generated_until_a_model_is_selected(browser_generation):
+    app, _, calls = browser_generation
+    app.button(key='chatgpt_sign_in').click().run()
     app.button(key='generate_model').click().run()
-    assert [path for path, _, _ in calls] == ['/route', '/clarify', '/plan', '/generate']
-    assert all(body['provider'] == 'gemini' and 'model' not in body for _, body, _ in calls[1:])
-    assert all('X-Mirum-ChatGPT-Session' not in headers for _, _, headers in calls)
-    assert len({headers['X-Mirum-Generation-Session'] for _, _, headers in calls[1:]}) == 1
-    assert calls[-1][1]['plan_id'] == 'fixture-preview'
-    assert app.session_state['glb_bytes'] == b'glTF' and not app.exception
+    assert [path for path, _, _ in calls] == ['/route']
+    assert any('Select a model' in item.value for item in app.warning)
+    assert not app.exception
 
 
 def test_chatgpt_clarification_error_stops_before_plan(browser_generation):
@@ -368,13 +366,19 @@ def test_reconnecting_clears_pending_chatgpt_approval(browser_generation):
     assert [path for path, _, _ in calls] == ['/route', '/clarify', '/plan']
 
 
-def test_hosted_browser_without_chatgpt_preserves_gemini_generation(browser_generation, monkeypatch):
-    app, fixture, calls = browser_generation
-    fixture.single_part = True
+@pytest.mark.parametrize(('hosted', 'notice'), [
+    (True, 'works only when Mirum runs on your own computer'),
+    (False, 'Start Mirum with its ChatGPT connection'),
+])
+def test_page_without_the_chatgpt_connection_says_so_and_generates_nothing(browser_generation, monkeypatch,
+                                                                          hosted, notice):
+    app, _, calls = browser_generation
     monkeypatch.delenv('MIRUM_CHATGPT_URL')
-    monkeypatch.setenv('FLY_APP_NAME', 'mirum-hosted-fixture')
+    if hosted:
+        monkeypatch.setenv('FLY_APP_NAME', 'mirum-hosted-fixture')
     app.run()
-    assert not any(radio.key == 'generation_provider' for radio in app.radio)
+    assert any(notice in caption.value for caption in app.caption)
     app.button(key='generate_model').click().run()
-    assert [path for path, _, _ in calls] == ['/route', '/clarify', '/plan', '/generate']
-    assert all(body['provider'] == 'gemini' for _, body, _ in calls[1:])
+    assert [path for path, _, _ in calls] == ['/route']
+    assert any(notice in item.value for item in app.warning)
+    assert not app.exception

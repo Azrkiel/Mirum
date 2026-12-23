@@ -19,9 +19,15 @@ def render_cem(backend, headers):
         if st.button('Translate to requirements') and text.strip():
             try:
                 r = requests.post(f'{backend}/cem/glider/requirements', json={'prompt': text}, headers=headers(), timeout=40)
-                r.raise_for_status()
-                value = r.json()
-                if value['status'] == 'needs_clarification':
+                if r.status_code == 409:  # sign in, usage limit and the like: a fixed sentence from Mirum
+                    st.warning(str(r.json().get('detail') or 'Sign in with ChatGPT to translate text.'))
+                    value = None
+                else:
+                    r.raise_for_status()
+                    value = r.json()
+                if value is None:
+                    pass
+                elif value['status'] == 'needs_clarification':
                     for question in value['questions']:
                         st.warning(question)
                 else:

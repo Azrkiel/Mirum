@@ -6,7 +6,6 @@
 3. schemas.py documents the deprecated absolute MatingRule.translation honestly.
 """
 import asyncio
-import os
 import re
 import sys
 from pathlib import Path
@@ -15,7 +14,6 @@ from unittest.mock import AsyncMock
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-os.environ.setdefault('GEMINI_API_KEY_HEAVY', 'offline-fixture-never-sent')
 
 cq = pytest.importorskip('cadquery')
 import agents
@@ -115,7 +113,6 @@ def test_critic_loop_sends_metre_builder_scripts_back_without_executing(monkeypa
     monkeypatch.setattr(agents, 'run_machinist', machinist)
     monkeypatch.setattr(agents, 'execute_cad_script', recording_execute)
     monkeypatch.setattr(agents, 'classify_part', AsyncMock(return_value={'domain': 'D'}))
-    monkeypatch.setattr(agents, '_score_and_log', AsyncMock(), raising=False)
     part = schemas.PartDefinition(part_id='spar', description='front spar', anchor_tags=['>Z'])
     code, _, _ = asyncio.run(agents.run_critic_loop(part, save_step=False))
     assert code == converted

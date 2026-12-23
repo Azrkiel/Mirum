@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import sys
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
@@ -9,6 +10,7 @@ from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import main
+from backend.tests.signed_in import SELECTION, SIGNED_IN
 from dragsters import extraction
 from dragsters.styles import load_preset
 
@@ -16,7 +18,9 @@ from dragsters.styles import load_preset
 @pytest.fixture
 def client(monkeypatch):
     monkeypatch.setattr(main.limiter, 'enabled', False)
-    monkeypatch.setattr(main.genai, 'GenerativeModel', lambda *a, **k: (_ for _ in ()).throw(AssertionError('unmocked provider')))
+    async def forbidden(*args, **kwargs):
+        pytest.fail('unmocked model call')
+    monkeypatch.setattr('generation_provider._ChatGPTModel.generate_content_async', forbidden)
     monkeypatch.setattr(main.config, 'ENGINEERING_AI_DRAFTS', True)
     with TestClient(main.app) as client:
         yield client
@@ -41,7 +45,7 @@ def test_strict_http_validation(client, payload):
     assert client.post('/dragsters/interpret', json=payload).status_code == 422
 
 
-@pytest.mark.parametrize('error', [extraction.ExtractionUnavailable('internal'), extraction.ExtractionUnavailable('unit-test-placeholder /tmp/private')])
+@pytest.mark.parametrize('error', [extraction.ExtractionUnavailable('internal'), extraction.ExtractionUnavailable('secret-session /tmp/private')])
 def test_unavailable_safe_503(client, monkeypatch, error):
     monkeypatch.setattr(extraction, 'interpret', AsyncMock(side_effect=error))
     response = client.post('/dragsters/interpret', json={'prompt':'wedge'})
@@ -51,16 +55,12 @@ def test_unavailable_safe_503(client, monkeypatch, error):
 
 def test_flag_off_makes_no_provider_call_and_returns_unavailable(client, monkeypatch):
     monkeypatch.setattr(main.config, 'ENGINEERING_AI_DRAFTS', False)
-    monkeypatch.setenv('GEMINI_API_KEY_HEAVY', 'unit-test-placeholder')
     interpreter = AsyncMock(side_effect=AssertionError('provider called with AI drafts off'))
     monkeypatch.setattr(extraction, 'interpret', interpreter)
-    constructed = []
-    monkeypatch.setattr(main.genai, 'GenerativeModel', lambda *a, **k: constructed.append(1))
-    response = client.post('/dragsters/interpret', json={'prompt': 'CO2 wedge'})
+    response = client.post('/dragsters/interpret', json={'prompt': 'CO2 wedge'}, headers=SIGNED_IN)
     assert response.status_code == 503
     assert response.json() == {'message': 'Text interpretation is unavailable right now; the parameter form still works.'}
     interpreter.assert_not_awaited()
-    assert constructed == []
 
 
 def test_invalid_base_spec_is_clean_422(client, monkeypatch):
@@ -71,16 +71,15 @@ def test_invalid_base_spec_is_clean_422(client, monkeypatch):
 
 
 def test_cap_reached_is_the_same_safe_503_without_provider(client, monkeypatch):
-    monkeypatch.setenv('GEMINI_API_KEY_HEAVY', 'unit-test-placeholder')
     monkeypatch.setattr(extraction, '_daily_cap', lambda: 0)
-    response = client.post('/dragsters/interpret', json={'prompt': 'CO2 wedge'})
+    response = client.post('/dragsters/interpret', json={'prompt': 'CO2 wedge'}, headers=SIGNED_IN)
     assert response.status_code == 503
     assert response.json() == {'message': 'Text interpretation is unavailable right now; the parameter form still works.'}
 
 
-def test_missing_key_503(client, monkeypatch):
-    monkeypatch.delenv('GEMINI_API_KEY_HEAVY', raising=False)
-    assert client.post('/dragsters/interpret', json={'prompt':'wedge'}).status_code == 503
+def test_without_a_sign_in_it_asks_for_one(client):
+    response = client.post('/dragsters/interpret', json={'prompt':'wedge'})
+    assert response.status_code == 409 and response.json()['provider_error'] == 'sign_in_required'
 
 
 def test_early_pipeline_route_without_provider(client, monkeypatch):
@@ -93,38 +92,31 @@ def test_early_pipeline_route_without_provider(client, monkeypatch):
     rea.assert_not_awaited()
     rea = AsyncMock(side_effect=RuntimeError('stop after routing check'))
     monkeypatch.setattr(main, 'run_rea', rea)
-    response = client.post('/generate', json={'prompt':'design a pinewood derby car'})
+    response = client.post('/generate', json={'prompt':'design a pinewood derby car'}, headers=SIGNED_IN)
     events = [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith('data: ')]
     assert not any(event['step'] == 'route' for event in events)
     rea.assert_awaited_once()
 
 
-@pytest.mark.asyncio
-async def test_real_sdk_schema_and_explicit_key_client_without_network(monkeypatch):
-    from unittest.mock import MagicMock
-    import google.ai.generativelanguage_v1beta as language
-    from config import GEMINI_MODEL_LITE
-    monkeypatch.setenv('GEMINI_API_KEY_HEAVY','unit-test-placeholder')
-    response = language.GenerateContentResponse(candidates=[language.Candidate(content=language.Content(
-        parts=[language.Part(text='{"changes":[],"unsupported":[],"questions":[]}')]))])
-    native = MagicMock()
-    native.generate_content = AsyncMock(return_value=response)
-    native.transport.close = AsyncMock()
-    factory = MagicMock(return_value=native)
-    monkeypatch.setattr(language,'GenerativeServiceAsyncClient',factory)
-    result = await extraction.interpret('CO2 wedge',None)
-    assert result['status'] == 'resolved'
-    request = native.generate_content.call_args.args[0]
-    assert request.model == 'models/' + GEMINI_MODEL_LITE
-    assert request.generation_config.max_output_tokens == 2048
-    factory.assert_called_once_with(client_options={'api_key':'unit-test-placeholder'})
-    native.transport.close.assert_awaited_once()
+def test_the_interpreter_uses_the_account_and_model_of_the_request(client, monkeypatch):
+    import generation_provider
+    seen = []
 
+    class Model:
+        async def generate_content_async(self, prompt, *, generation_config=None):
+            seen.append((prompt, generation_config['response_schema'] is extraction.RESPONSE_SCHEMA))
+            return SimpleNamespace(text='{"changes":[],"unsupported":[],"questions":[]}')
 
-def test_pinned_sdk_still_exposes_the_per_model_client_slot():
-    """extraction assigns model._async_client; fail loudly if the pinned SDK drops it."""
-    import inspect
-    import google.generativeai as genai
-    model = genai.GenerativeModel('models/placeholder')
-    assert hasattr(model, '_async_client')
-    assert '_async_client' in inspect.getsource(genai.GenerativeModel.generate_content_async)
+    def factory(selection, *, system_instruction):
+        seen.append(selection)
+        return Model()
+
+    monkeypatch.setattr(generation_provider, 'generation_model', factory)
+    monkeypatch.setattr(extraction, '_daily_cap', lambda: 5)
+    extraction._provider_calls.clear()
+    response = client.post('/dragsters/interpret', json={'prompt': 'CO2 wedge'}, headers=SIGNED_IN)
+    assert response.status_code == 200 and response.json()['status'] == 'resolved', response.text
+    assert seen == [SELECTION, ('CO2 wedge', True)]
+    # The next request is someone else's: nothing of the first sign-in is left.
+    assert client.post('/dragsters/interpret', json={'prompt': 'CO2 wedge'}).status_code == 409
+    assert len(seen) == 2

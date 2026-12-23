@@ -599,8 +599,9 @@ def test_flag_off_builds_no_proposer_provider_or_key_read(monkeypatch):
         def get(self, key, *args): reads.append(key); return super().get(key, *args)
         def __getitem__(self, key): reads.append(key); return super().__getitem__(key)
         def __contains__(self, key): reads.append(key); return super().__contains__(key)
-    monkeypatch.setattr(module.os, 'environ', Watching({'GEMINI_API_KEY_HEAVY': 'must-not-be-read'}))
-    monkeypatch.setattr(module.GeminiProposalProvider, '__init__', lambda self: built.append(1))
+    import os
+    monkeypatch.setattr(os, 'environ', Watching({'MIRUM_CHATGPT_URL': 'must-not-be-read'}))
+    monkeypatch.setattr(module.ChatGPTProposalProvider, '__init__', lambda self: built.append(1))
     service = BriefService(MemoryBriefRepository())
     assert module.make_proposer(service, ledger=module.MemoryProposalLedger(), enabled=False,
                                 provider_factory=lambda: built.append(2)) is None
@@ -611,7 +612,7 @@ def test_flag_on_returns_a_per_capability_dispatcher_keeping_the_beam_proposer_a
     from engineering import proposer as module
     from engineering.briefs import BriefService, MemoryBriefRepository
     from engineering.capabilities import UnsupportedCapability
-    monkeypatch.setattr(module.GeminiProposalProvider, '__init__', lambda self: None)
+    monkeypatch.setattr(module.ChatGPTProposalProvider, '__init__', lambda self: None)
     dispatcher = module.make_proposer(BriefService(MemoryBriefRepository()),
                                       ledger=module.MemoryProposalLedger(), enabled=True)
     assert isinstance(dispatcher.ai, module.BriefProposer)

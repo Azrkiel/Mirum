@@ -1,12 +1,9 @@
-"""One ledger call equals one HTTP request (B13 step 12 security review, M2).
+"""One ledger call equals one request to the ChatGPT connection service.
 
-The proposer's AiCallBudget and the audit ledger count one call per GeminiProposalProvider.generate(). That
-count is only the real provider spend if the SDK sends exactly one HTTP request per generate(), i.e. its own
-retry loop (HttpRetryOptions) is off. This points the REAL proposer, with the REAL google-genai client, at a
-local stub HTTP server through the SDK's documented GOOGLE_GEMINI_BASE_URL variable and counts inbound
-requests. Nothing here reaches the network beyond 127.0.0.1 and no real key is used.
-
-Skipped when google-genai is not importable (host venvs); runs in the native shards where it is installed.
+The proposer's AiCallBudget and the audit ledger count one call per ChatGPTProposalProvider.generate(). That
+count is only what the person's plan is charged if generate() sends exactly one request and nothing retries it
+on the way. This points the real provider at a local stub of the connection service and counts what arrives,
+and checks what each request carries. Nothing here leaves 127.0.0.1.
 """
 import asyncio
 import json
@@ -15,32 +12,34 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
-pytest.importorskip('google.genai')
+from backend.tests.signed_in import MODEL, SELECTION, SESSION
+from generation_provider import ChatGPTGenerationError, use_selection
+
+pytest.importorskip('httpx')
+TOKEN = 'offline-fixture-gate'
 
 
 class _Stub:
-    def __init__(self, status):
-        self.status, self.requests = status, []
+    def __init__(self, status, body):
+        self.requests = []
         stub = self
 
         class Handler(BaseHTTPRequestHandler):
             def do_POST(self):
-                length = int(self.headers.get('Content-Length') or 0)
-                self.rfile.read(length)
-                stub.requests.append(self.path)
-                body = json.dumps({'error': {'code': stub.status, 'message': 'stub refusal',
-                                             'status': 'UNAVAILABLE' if stub.status == 503 else 'RESOURCE_EXHAUSTED'}}).encode()
-                self.send_response(stub.status)
+                sent = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                stub.requests.append((self.path, dict(self.headers), sent))
+                raw = json.dumps(body).encode()
+                self.send_response(status)
                 self.send_header('Content-Type', 'application/json')
-                self.send_header('Content-Length', str(len(body)))
+                self.send_header('Content-Length', str(len(raw)))
                 self.end_headers()
-                self.wfile.write(body)
+                self.wfile.write(raw)
 
             def log_message(self, *args):
                 pass
 
         self.server = HTTPServer(('127.0.0.1', 0), Handler)
-        self.url = 'http://127.0.0.1:%d/' % self.server.server_address[1]
+        self.url = 'http://127.0.0.1:%d' % self.server.server_address[1]
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
 
     def __enter__(self):
@@ -53,55 +52,34 @@ class _Stub:
         self.thread.join(timeout=5)
 
 
-@pytest.fixture
-def stub_env(monkeypatch):
-    monkeypatch.setenv('GEMINI_API_KEY_HEAVY', 'offline-placeholder')
-    for name in ('HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy', 'ALL_PROXY', 'all_proxy'):
-        monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv('NO_PROXY', '127.0.0.1,localhost')
-    monkeypatch.delenv('GOOGLE_API_KEY', raising=False)
-    monkeypatch.delenv('GEMINI_API_KEY', raising=False)
+def generate(monkeypatch, stub):
+    from engineering import proposer
+    monkeypatch.setenv('MIRUM_CHATGPT_URL', stub.url)
+    monkeypatch.setenv('MIRUM_ACCESS_TOKEN', TOKEN)
+    # A proxy setting must not take the sign-in handle anywhere else.
+    monkeypatch.setenv('HTTP_PROXY', 'http://127.0.0.1:9')
+    provider = proposer.ChatGPTProposalProvider()
+    with use_selection(SELECTION):
+        return asyncio.run(provider.generate('fixture prompt', proposer.provider_schema(), provider.settings()))
 
 
-@pytest.mark.parametrize('status', [503, 429])
-def test_one_generate_call_is_exactly_one_http_request(status, monkeypatch, stub_env):
-    from engineering import proposer as module
-    with _Stub(status) as stub:
-        monkeypatch.setenv('GOOGLE_GEMINI_BASE_URL', stub.url)
-        provider = module.GeminiProposalProvider()
-        with pytest.raises(Exception) as caught:
-            asyncio.run(provider.generate('fixture prompt', module.provider_schema(), provider.settings()))
-        assert getattr(caught.value, 'code', status) == status
-        assert len(stub.requests) == 1, stub.requests
+def test_one_generate_call_is_exactly_one_request_with_only_the_person_s_choice(monkeypatch):
+    with _Stub(200, {'text': '{"state": "x"}'}) as stub:
+        assert generate(monkeypatch, stub).text == '{"state": "x"}'
+    ((path, headers, sent),) = stub.requests
+    assert path == '/complete'
+    assert headers['X-Mirum-ChatGPT-Session'] == SESSION and headers['X-Mirum-Access-Token'] == TOKEN
+    assert set(sent) == {'model', 'prompt', 'instructions'}
+    assert sent['model'] == MODEL and sent['prompt'] == 'fixture prompt'
+    assert SESSION not in json.dumps(sent) and TOKEN not in json.dumps(sent)
 
 
-def test_two_generate_calls_are_two_http_requests(monkeypatch, stub_env):
-    from engineering import proposer as module
-    with _Stub(503) as stub:
-        monkeypatch.setenv('GOOGLE_GEMINI_BASE_URL', stub.url)
-        provider = module.GeminiProposalProvider()
-        for _ in range(2):
-            with pytest.raises(Exception):
-                asyncio.run(provider.generate('fixture prompt', module.provider_schema(), provider.settings()))
-        assert len(stub.requests) == 2
-
-
-def test_the_stub_would_see_sdk_retries_if_they_were_on(monkeypatch, stub_env):
-    """Control: with attempts=2 the same client and stub record two requests, so the count above is meaningful."""
-    from google import genai
-    from google.genai import types
-    with _Stub(503) as stub:
-        monkeypatch.setenv('GOOGLE_GEMINI_BASE_URL', stub.url)
-        options = types.HttpOptions(timeout=5000, retry_options=types.HttpRetryOptions(
-            attempts=2, initial_delay=0.01, max_delay=0.02))
-        client = genai.Client(api_key='offline-placeholder', vertexai=False, http_options=options)
-
-        async def call():
-            try:
-                await client.aio.models.generate_content(model='fixture-model', contents='x')
-            finally:
-                await client.aio.aclose()
-
-        with pytest.raises(Exception):
-            asyncio.run(call())
-        assert len(stub.requests) == 2
+@pytest.mark.parametrize('status,body,code', [
+    (429, {'error': 'usage_limit'}, 'usage_limit'), (401, {'error': 'sign_in_required'}, 'sign_in_required'),
+    (503, {'error': 'upstream says something private'}, 'provider_error'), (200, {'text': ''}, 'invalid_output')])
+def test_a_failed_call_is_not_repeated_and_shows_a_fixed_sentence(monkeypatch, status, body, code):
+    with _Stub(status, body) as stub:
+        with pytest.raises(ChatGPTGenerationError) as caught:
+            generate(monkeypatch, stub)
+    assert caught.value.code == code and 'private' not in str(caught.value)
+    assert len(stub.requests) == 1

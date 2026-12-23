@@ -370,18 +370,19 @@ def test_release_stage_excludes_tests_and_dev_scripts():
 
 def test_reference_anchors_source_and_image():
     ref = json.loads((ROOT / "e2e" / "fixtures" / "ai_parity_reference.json").read_text(encoding="utf-8"))
-    q = ref["qualified"]
+    # The Gemini qualification stays as history; it says nothing about the current source.
+    q = ref["historical_gemini"]
     assert re.fullmatch(r"sha256:[0-9a-f]{64}", q["image_id"])
     assert q["run_id"] == 44358308796 and re.fullmatch(r"[0-9a-f]{40}", q["commit"])
-    assert set(q["source_sha256"]) == {"engineering.proposer", "engineering.dragster_proposer",
-                                       "config", "subagents.model_registry"}
     files = {"engineering.proposer": "backend/engineering/proposer.py",
              "engineering.dragster_proposer": "backend/engineering/dragster_proposer.py",
-             "config": "backend/config.py", "subagents.model_registry": "backend/subagents/model_registry.py"}
+             "config": "backend/config.py", "generation_provider": "backend/generation_provider.py"}
+    current = ref["current"]["source_sha256"]
+    assert set(current) == set(files)
     import hashlib
     for mod, rel in files.items():
-        assert hashlib.sha256((ROOT / rel).read_bytes()).hexdigest() == q["source_sha256"][mod], \
-            f"{rel} changed since the qualified commit; update the reference deliberately"
+        assert hashlib.sha256((ROOT / rel).read_bytes()).hexdigest() == current[mod], \
+            f"{rel} changed; update the reference deliberately"
 
 
 # ---- regen builder in the release image (RC1 R2b part 2) ---------------------------

@@ -14,6 +14,8 @@ from fastapi.routing import APIRoute
 from fastapi.responses import JSONResponse,StreamingResponse
 from pydantic import Field,BeforeValidator,field_validator
 
+from generation_provider import selection_from_headers,use_selection
+
 from .admission import AdmissionBusy,ClientFairness
 from .briefs import BriefService,RevisionConflict
 from .bundles import BundlePublisher,FORMATS,ALL_FORMATS
@@ -202,6 +204,13 @@ def attach_v1_routes(app,limiter):
         try: return str(limiter._key_func(request))
         except Exception: return request.client.host if request.client else 'unknown'
 
+    def sign_in_missing(value,request):
+        """The report for an AI request without a signed-in account and model, or None."""
+        if not getattr(value.proposer.provider,'needs_sign_in',False) or selection_from_headers(request.headers): return None
+        return JSONResponse(status_code=503,content=dict(state='unavailable',code='sign_in_required',
+            reasons=['Sign in with ChatGPT and select a model to use AI drafts; typed form remains available'],
+            prepared=None),headers={'Cache-Control':'no-store'})
+
     def prepared_view(prepared):
         content=prepared.draft.content
         return dict(prepared.export(),brief_sha256=content.brief_sha256 if content else None,
@@ -269,6 +278,7 @@ def attach_v1_routes(app,limiter):
                     # No AI proposer for this family (e.g. rectangular_plate): refuse before any budget or
                     # quota check, so the answer is always "unsupported", never "unavailable" or "busy".
                     raise proposal_contract.UnsupportedCapability('AI drafts are not offered for this capability')
+                if (refused:=sign_in_missing(value,request)) is not None: return refused
                 budget=value.proposer.budget
                 if not budget.has_capacity(): return unavailable()
                 await asyncio.to_thread(value.quota.admit_draft,client,ai=True,size=size)
@@ -293,7 +303,8 @@ def attach_v1_routes(app,limiter):
                     _LOG.warning('engineering.ai_route proposer_unavailable capability=%s',body.capability)
                     return unavailable()
                 try:
-                    proposal=proposal_contract.conform(body.capability,await proposer.propose(body.prompt))
+                    with use_selection(selection_from_headers(request.headers)):
+                        proposal=proposal_contract.conform(body.capability,await proposer.propose(body.prompt))
                 except proposal_contract.NonConformingProposal:
                     return unavailable()
                 if proposal.state=='unavailable': return unavailable(proposal.reasons)
@@ -338,6 +349,7 @@ def attach_v1_routes(app,limiter):
             if body.prompt is not None: raise ValueError('Form input does not take a prompt')
             return prepared_view(await asyncio.to_thread(create,body.input,size))
         if body.input or body.prompt is None: raise ValueError('AI entry requires a prompt and empty initial input')
+        if (refused:=sign_in_missing(value,request)) is not None: return refused
         if not value.proposer.budget.has_capacity():
             # Over the provider-call budget: the existing AI-unavailable report, before any record or call.
             return JSONResponse(status_code=503,content=dict(state='unavailable',
@@ -350,7 +362,8 @@ def attach_v1_routes(app,limiter):
             return JSONResponse(status_code=503,content=dict(state='unavailable',
                 reasons=[AI_CLIENT_CAP_REASON],prepared=None),headers={'Cache-Control':'no-store'})
         prepared=await asyncio.to_thread(create,{},len(body.prompt.encode()),True)
-        result=await value.proposer.propose(prepared.draft.draft_id,expected_revision=1,prompt=body.prompt)
+        with use_selection(selection_from_headers(request.headers)):
+            result=await value.proposer.propose(prepared.draft.draft_id,expected_revision=1,prompt=body.prompt)
         await asyncio.to_thread(value.quota.touch,prepared.draft.draft_id,len(result.prepared.model_dump_json()))
         if result.state in ('unavailable','cancelled'):
             return JSONResponse(status_code=503,content=dict(state=result.state,reasons=result.reasons,prepared=prepared_view(result.prepared)),headers={'Cache-Control':'no-store'})

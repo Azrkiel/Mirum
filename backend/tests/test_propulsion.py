@@ -19,19 +19,11 @@ Runnable via `python backend/tests/test_propulsion.py` or pytest.
 from __future__ import annotations
 
 import sys
-import types
 from pathlib import Path
 
 _BACKEND = Path(__file__).resolve().parents[1]
 if str(_BACKEND) not in sys.path:
     sys.path.insert(0, str(_BACKEND))
-
-# Stub google.generativeai so importing classifier/schemas does not require the SDK.
-_google = sys.modules.setdefault("google", types.ModuleType("google"))
-_genai = sys.modules.setdefault("google.generativeai", types.ModuleType("google.generativeai"))
-if not hasattr(_genai, "GenerativeModel"):
-    _genai.GenerativeModel = lambda *args, **kwargs: None  # type: ignore[attr-defined]
-setattr(_google, "generativeai", _genai)
 
 try:
     import cadquery as _cq  # noqa: F401

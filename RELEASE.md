@@ -235,29 +235,23 @@ jq -e --slurpfile run "$work/result.json" '
 
 AI drafts are off by default. The optional beam proposer prepares a draft
 for manual review. Finalization and execution require the same review as
-typed input. [B13 run 5 and step 12](docs/plans/checked-engineering-v1/QUALIFICATION.md)
-passed their bounded live checks. Final candidate qualification still depends
-on the release evidence gates.
+typed input. The live qualification of 2026-11
+([B13 run 5 and step 12](docs/plans/checked-engineering-v1/QUALIFICATION.md)) was
+of Gemini, which has been removed. No ChatGPT model has been qualified for drafts.
 
-Use a dedicated key for one trusted local deployment. Set an approved
-rolling 24-hour call cap and one in-flight call. The example cap is three
-calls. App defaults with AI enabled are 200 calls and two in flight. A proposal
-uses one provider call and may use one schema repair. Each counts against the
-cap, which survives restart on the same volume. Each call has a 45-second
-deadline and a 4,096-output-token cap. Prompts including instructions are
-capped at 8,000 characters and structured replies at 16 KiB. Stop on a
-provider failure and use the typed form. Keep this setup and real keys out of
-the release CI walkthrough.
-
-The backend shares `GEMINI_API_KEY_HEAVY` with other provider routes. The
-override disables dragster interpretation. Use only **Checked design** and
-its `/engineering/v1/` API with this key. Routes such as `/generate` and
-`/cem/glider/requirements` can spend outside the checked proposal budget.
+AI features use your own ChatGPT account through the connection service in
+`compose.chatgpt.yml`, on your own computer only. There is no model key to
+set. The example cap is three calls per rolling 24 hours, one in flight. App
+defaults with AI enabled are 200 calls and two in flight. A proposal uses one
+call and may use one schema repair. Each counts against the cap, which
+survives restart on the same volume. Each call has a 45-second deadline.
+Prompts including instructions are capped at 8,000 characters and structured
+replies at 16 KiB. Free-form generation uses the same account outside the
+checked proposal cap.
 
 ```bash release-manual=enable-ai
 (
   set -euo pipefail
-  set +x
   umask 077
   work=${RELEASE_WORK:-/tmp/mirum-release}
   mkdir -p -- "$work"
@@ -268,28 +262,21 @@ services:
       MIRUM_ENGINEERING_AI_DRAFTS: "1"
       MIRUM_ENGINEERING_AI_DAILY_CALLS: "3"
       MIRUM_ENGINEERING_AI_CONCURRENCY: "1"
-      MIRUM_DRAGSTER_INTERPRET_DAILY_CAP: "0"
-      GEMINI_API_KEY_HEAVY: ${GEMINI_API_KEY_HEAVY:?required}
 YAML
-  # The key never touches the command line or shell history, but once exported it is in the
-  # backend container's environment: anyone with access to the Docker socket can read it
-  # (docker inspect, /proc/<pid>/environ). Disable AI drafts and revoke the key when done.
-  read -rs -p 'Gemini key: ' GEMINI_API_KEY_HEAVY
-  printf '\n'
-  export GEMINI_API_KEY_HEAVY
   docker compose -f compose.release.yml stop -t 60 backend
-  docker compose -f compose.release.yml -f "$work/ai.compose.yml" up -d --wait backend
+  docker compose -f compose.release.yml -f compose.chatgpt.yml -f "$work/ai.compose.yml" up -d --build --wait
 )
 ```
 
-In a new browser session, select **Checked design**, **AI-assisted draft**,
-then **Propose draft**. Review the resulting fields before acknowledging
-them. Recreate the backend from the base Compose file when the scoped
+In a new browser session, sign in with ChatGPT and select a model on the
+free-form page. Then select **Checked design**, **AI-assisted draft** and
+**Propose draft**. Review the resulting fields before acknowledging
+them. Recreate the stack from the base Compose file when the scoped
 session ends.
 
 ```bash release-manual=disable-ai
-docker compose -f compose.release.yml stop -t 60 backend
-docker compose -f compose.release.yml up -d --wait --force-recreate backend
+docker compose -f compose.release.yml -f compose.chatgpt.yml stop -t 60 backend
+docker compose -f compose.release.yml up -d --wait --force-recreate --remove-orphans
 ```
 
 ## Exact versions
@@ -300,15 +287,13 @@ docker compose -f compose.release.yml up -d --wait --force-recreate backend
 | CadQuery | 2.6.1 |
 | OCP (`cadquery-ocp`) | 7.8.1.1.post1 |
 | NumPy | 2.2.6 |
-| google-genai | 2.8.0 |
 | Streamlit | 1.39.0 |
 | PicoGK | 26.2, native runtime hash in [picogk-runtime.sha256](picogk-builder/picogk-runtime.sha256) |
 
 See the hashed [backend lock](requirements-release.lock), [frontend lock](frontend/requirements.lock)
 and [viewer lock](frontend/viewer_assets/package-lock.json). The viewer assets
-are served locally. The qualified AI settings use `gemini-4-hydrogen`,
-temperature 0.4, low thinking and `engineering_extraction_v1` /
-`engineering_proposal_v1`.
+are served locally. AI drafts use `engineering_extraction_v1` /
+`engineering_proposal_v1` and the model you select from your ChatGPT account.
 
 ## Limits
 

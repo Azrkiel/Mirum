@@ -6,9 +6,8 @@ built by the deterministic revolve-first helpers in ``cad_utils``
 (``make_nozzle_profile`` / ``make_combustion_chamber`` / ``make_nacelle_cowl``).
 
 This module is the single source of truth for the propulsion spec shape. It is
-imported by ``schemas.DesignRequirements`` (the live REA output), mirrored as a
-Gemini ``response_schema`` in ``rea_schema.PROPULSION_SPEC_SCHEMA``, physics-checked
-by ``validation.validate_all``, and sampled by the Phase 2 data pipeline.
+imported by ``schemas.DesignRequirements`` (the live REA output), physics-checked by
+``validation.validate_all``, and sampled by the Phase 2 data pipeline.
 
 All fields are optional: the REA populates only what the prompt states.
 """

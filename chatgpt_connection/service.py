@@ -427,14 +427,17 @@ class ChatGPTConnection:
         finally:
             session.inference_lock.release()
 
-    def complete(self, handle: str | None, model: str, *, prompt: str, instructions: str) -> str:
+    def complete(
+        self, handle: str | None, model: str, *, prompt: str, instructions: str, images: tuple[str, ...] = (),
+    ) -> str:
         with self.lock:
             session, key = self._bound(handle)
         # Serialize authorization/refresh, then allow independent part streams
         # to run concurrently. Describe keeps its separate single-click guard.
         return self._infer(
             session, key, model,
-            partial(self.provider.complete, prompt=prompt, instructions=instructions),
+            partial(self.provider.complete, prompt=prompt, instructions=instructions,
+                    **({"images": images} if images else {})),
         )
 
     def _infer(
