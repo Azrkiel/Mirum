@@ -1,7 +1,10 @@
 """STEP, IGES and DXF files read with the real libraries, through the real bounded worker process."""
 import asyncio
 import io
+import json
 import math
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -14,7 +17,7 @@ BACKEND = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND))
 sys.path.insert(0, str(BACKEND / 'tests'))
 
-from hypothesis_profiles import examples
+from tests.hypothesis_profiles import examples
 from reference_inputs import worker
 from reference_inputs.formats import ReferenceError, detect
 from reference_inputs.store import ReferenceStore, ingest, run_worker
@@ -112,7 +115,7 @@ async def test_a_dxf_dimension_counts_as_printed_not_as_drawn():
 
 
 @pytest.mark.parametrize('nested', [False, True])
-def test_a_dxf_cannot_open_pictures_on_this_machine(tmp_path, monkeypatch, nested):
+def test_a_dxf_cannot_open_pictures_on_this_machine(tmp_path, nested):
     """Security review M4: an IMAGE entity names a file by path, and the drawing library would open it."""
     from PIL import Image
     secret = tmp_path / 'secret.png'
@@ -130,13 +133,33 @@ def test_a_dxf_cannot_open_pictures_on_this_machine(tmp_path, monkeypatch, neste
     space.dxf_layout.dxf.current_style_sheet = str(style)
     text = io.StringIO()
     document.write(text)
-    opened, real = [], Image.open
-    monkeypatch.setattr(Image, 'open', lambda f, *a, **k: opened.append(str(f)) or real(f, *a, **k))
     out = tmp_path / 'out'
     out.mkdir()
-    report = worker.read(text.getvalue().encode(), 'dxf', None, out)
+    source = tmp_path / 'in.dxf'
+    source.write_bytes(text.getvalue().encode())
+    # In a process of its own, as the app runs it. What earlier tests left in this one must not decide the result.
+    code = """
+import json, sys, traceback
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from PIL import Image
+from reference_inputs import worker
+opened, real = [], Image.open
+Image.open = lambda f, *a, **k: opened.append(str(f)) or real(f, *a, **k)
+try:
+    report = worker.read(Path(sys.argv[2]).read_bytes(), 'dxf', None, Path(sys.argv[3]))
+except Exception as exc:
+    traceback.print_exception(exc.__context__ or exc)
+    sys.exit(1)
+print(json.dumps([opened, report['pages'][0]['file']]))
+"""
+    done = subprocess.run([sys.executable, '-c', code, str(BACKEND), str(source), str(out)], capture_output=True, text=True,
+                          timeout=120, env=dict(os.environ, HOME=str(tmp_path), MPLCONFIGDIR=str(tmp_path), MPLBACKEND='Agg',
+                                                XDG_CACHE_HOME=str(tmp_path)))
+    assert done.returncode == 0, done.stderr[-3000:]
+    opened, drawn = json.loads(done.stdout.splitlines()[-1])
     assert not any('secret' in f or 'missing' in f for f in opened), opened
-    with real(out / report['pages'][0]['file']) as page:
+    with Image.open(out / drawn) as page:
         colours = {c for _, c in page.getcolors(1 << 24)}
     assert (255, 0, 0) not in colours and len(colours) > 1, 'the outline is drawn, the picture is not'
 
