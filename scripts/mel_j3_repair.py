@@ -10,6 +10,12 @@ Modes:
   negatives, stratified by diagnostic code, and print its SHA-256. Run once, before any scored run; never edited.
 - ``rehearse``: run the whole loop offline with a sender that answers from the diagnostic's own suggested fix (or
   with recorded answers), so every part except the model is exercised. Costs nothing.
+- ``--control`` (with ``rehearse`` or ``live``): the comparison run. Same instructions, source, patch format, two
+  attempts and scoring, but the prompt says only that the compiler refuses the program: no code, place, message or
+  repair facts, and a retry learns only that its patch still does not give a program that compiles. Use its own
+  ``--out``; a directory that holds the other kind of run is refused.
+- ``compare --full-run DIR --control-run DIR``: pair the two runs' rows by case and print each level for both, the
+  cases only one of them repaired, an exact sign test on those, the codes, and what the comparison cannot settle.
 - ``live``: send each case to ``codex exec`` (the Codex CLI, signed in with the user's ChatGPT plan) and score the
   answers. Refused in CI and without an explicit ``--cap``. Every call is reserved in a ledger on disk before it is
   sent; call ``cap + 1`` is refused, and a resumed run keeps counting. A usage-limit answer from Codex pauses the
@@ -138,11 +144,23 @@ a step.
 """
 
 
-def prompt(row: dict, attempt: dict | None = None) -> str:
+CONTROL_REFUSAL = '\nThe compiler refuses this program. It does not say why.\n'
+CONTROL_RETRY = '\nIt still does not give a program that compiles. Give a new patch for the original source above.\n'
+
+
+def prompt(row: dict, attempt: dict | None = None, control: bool = False) -> str:
+    """The message sent for one attempt. ``control``: the comparison run, which keeps the same instructions, source,
+    patch format and retry but leaves out every diagnostic (code, place, message), the repair facts, and what made
+    the first patch fail."""
+    parts = [PROMPT_HEAD, '\nSource:\n```mel\n' + row['source'] + '\n```\n']
+    if control:
+        parts.append(CONTROL_REFUSAL)
+        if attempt:
+            parts.append('\nYour previous patch was: ' + json.dumps(attempt['patch_ops']) + CONTROL_RETRY)
+        return ''.join(parts)
     d = row['diagnostic']
-    parts = [PROMPT_HEAD, '\nSource:\n```mel\n' + row['source'] + '\n```\n',
-             f"\nThe compiler refuses it with {d['code']} at line {d['line']}, column {d['column']}: {d['message']}\n",
-             '\nRepair facts (machine-readable): ' + json.dumps(row['facts'], sort_keys=True) + '\n']
+    parts += [f"\nThe compiler refuses it with {d['code']} at line {d['line']}, column {d['column']}: {d['message']}\n",
+              '\nRepair facts (machine-readable): ' + json.dumps(row['facts'], sort_keys=True) + '\n']
     if attempt:
         parts.append('\nYour previous patch was: ' + json.dumps(attempt['patch_ops']) + '\nIt failed: '
                      + json.dumps(attempt['failure'], sort_keys=True) + '\nGive a new patch for the original '
@@ -299,7 +317,8 @@ class CodexSender:
 
 # ---------------------------------------------------------------- the run
 
-def run(rows: list, sender, out_dir: Path, ledger: Ledger | None, attempts: int = ATTEMPTS) -> dict:
+def run(rows: list, sender, out_dir: Path, ledger: Ledger | None, attempts: int = ATTEMPTS,
+        control: bool = False) -> dict:
     """Score every case not already in ``out_dir/rows.jsonl``; returns the summary. Stops (status ``paused``) on a
     usage limit and (status ``cap``) at the call cap; a rerun with the same out dir resumes."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -320,7 +339,7 @@ def run(rows: list, sender, out_dir: Path, ledger: Ledger | None, attempts: int 
             for k in range(attempts):
                 if ledger is not None:
                     ledger.reserve(row['id'], k + 1)
-                answer = sender(row, prompt(row, prev))
+                answer = sender(row, prompt(row, prev, control))
                 if isinstance(answer, dict) and '_error' in answer:
                     tries.append({'attempt': k + 1, 'error': answer['_error'], 'applied': False, 'compiles': False,
                                   'kept_steps': False})
@@ -345,13 +364,14 @@ def run(rows: list, sender, out_dir: Path, ledger: Ledger | None, attempts: int 
         except CapReached:
             status = 'cap'
             break
-        rec = {'id': row['id'], 'code': row['diagnostic']['code'], 'attempts': tries, 'model': sender.model}
+        rec = {'id': row['id'], 'code': row['diagnostic']['code'], 'attempts': tries, 'model': sender.model,
+               'mode': 'control' if control else 'full'}
         with rows_path.open('a', encoding='utf-8') as fh:
             fh.write(json.dumps(rec, sort_keys=True) + '\n')
         done[row['id']] = rec
     summary = summarize(rows, done)
     summary.update(status=status, calls_used=ledger.used if ledger else 0, cap=ledger.cap if ledger else None,
-                   model=sender.model)
+                   model=sender.model, mode='control' if control else 'full')
     (out_dir / 'summary.json').write_text(json.dumps(summary, indent=1, sort_keys=True) + '\n', encoding='utf-8')
     return summary
 
@@ -381,6 +401,100 @@ def summarize(rows: list, done: dict) -> dict:
             'provider_errors': errors, 'by_code': dict(sorted(by_code.items()))}
 
 
+def _rows(out_dir: Path) -> dict:
+    path = Path(out_dir) / 'rows.jsonl'
+    if not path.exists():
+        raise SystemExit(f'{path} not found')
+    out = {}
+    for line in path.read_text(encoding='utf-8').splitlines():
+        if line.strip():
+            r = json.loads(line)
+            out[r['id']] = r
+    return out
+
+
+def _meta(out_dir: Path) -> dict:
+    try:
+        return json.loads((Path(out_dir) / 'run.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+
+
+def _hit(rec: dict | None, level: str, first: bool) -> bool:
+    if not rec:
+        return False
+    tries = rec['attempts'][:1] if first else rec['attempts']
+    return any(t.get(level) for t in tries)
+
+
+def _binom_two_sided(k: int, n: int) -> float:
+    """Exact two-sided sign test (McNemar's exact test on the discordant pairs)."""
+    if n == 0:
+        return 1.0
+    from math import comb
+    tail = sum(comb(n, i) for i in range(0, min(k, n - k) + 1)) / 2 ** n
+    return min(1.0, 2 * tail)
+
+
+COMPARE_CAVEATS = (
+    'One run of each: a rerun of either can differ, so a gap of a few cases is noise.',
+    'Both runs use codex-default (user config ignored, so Codex picks its own default model); the model can change '
+    'between CLI versions and over time. Compare the codex_version lines; if they differ, the runs are not a clean '
+    'pair.',
+    'A repair that compiles is not shown to be the right design: the patched sources are never built or checked '
+    'against intent.',
+    'This compares what Mirum tells the model, for these 90 programs and this model only.')
+
+
+def compare(a_dir: Path, b_dir: Path) -> dict:
+    """Pair the full run (``a_dir``) and the control run (``b_dir``) by case."""
+    a, b = _rows(a_dir), _rows(b_dir)
+    data, digest = load_slice()
+    ids = [r['id'] for r in data['rows']]
+    code = {r['id']: r['diagnostic']['code'] for r in data['rows']}
+    both = [i for i in ids if i in a and i in b]
+    res = {'slice_sha256': digest, 'paired_cases': len(both), 'missing_in_full': [i for i in ids if i not in a],
+           'missing_in_control': [i for i in ids if i not in b],
+           'codex_version': {'full': _meta(a_dir).get('codex_version'),
+                             'control': _meta(b_dir).get('codex_version')},
+           'modes': {'full': sorted({a[i].get('mode', 'full') for i in both}),
+                     'control': sorted({b[i].get('mode', 'full') for i in both})},
+           'levels': {}, 'by_code': {}, 'caveats': list(COMPARE_CAVEATS)}
+    for level in ('applied', 'compiles', 'kept_steps'):
+        for first in (True, False):
+            key = f'{level}_{"first" if first else "within_attempts"}'
+            fa = [i for i in both if _hit(a[i], level, first)]
+            fb = [i for i in both if _hit(b[i], level, first)]
+            only_a = [i for i in both if i in fa and i not in fb]
+            only_b = [i for i in both if i in fb and i not in fa]
+            res['levels'][key] = {'full': len(fa), 'control': len(fb), 'both': len(set(fa) & set(fb)),
+                                  'only_full': len(only_a), 'only_control': len(only_b),
+                                  'sign_test_p': round(_binom_two_sided(len(only_b), len(only_a) + len(only_b)), 4)}
+    for i in both:
+        c = res['by_code'].setdefault(code[i], {'cases': 0, 'full': 0, 'control': 0})
+        c['cases'] += 1
+        c['full'] += _hit(a[i], 'compiles', False)
+        c['control'] += _hit(b[i], 'compiles', False)
+    res['by_code'] = dict(sorted(res['by_code'].items()))
+    return res
+
+
+def print_compare(res: dict, out=None) -> None:
+    w = (out or sys.stdout).write
+    w(f"Paired cases: {res['paired_cases']} of 90 (slice {res['slice_sha256'][:12]})\n")
+    w(f"Codex version: full {res['codex_version']['full']!r}, control {res['codex_version']['control']!r}\n")
+    if res['modes'] != {'full': ['full'], 'control': ['control']}:
+        w(f"WARNING: unexpected run modes {res['modes']}\n")
+    w('\nLevel                          full  control  only-full  only-control  sign-test p\n')
+    for key, v in res['levels'].items():
+        w(f"{key:<30} {v['full']:>4}  {v['control']:>7}  {v['only_full']:>9}  {v['only_control']:>12}  "
+          f"{v['sign_test_p']:>11}\n")
+    w('\nCompiles within two attempts, by code:\ncode       cases  full  control\n')
+    for c, v in res['by_code'].items():
+        w(f"{c:<10} {v['cases']:>5}  {v['full']:>4}  {v['control']:>7}\n")
+    w('\nWhat this cannot settle:\n' + ''.join(f'- {c}\n' for c in res['caveats']))
+
+
 def refuse_live(env=os.environ) -> str | None:
     if env.get('CI') or env.get('GITHUB_ACTIONS'):
         return 'live runs are refused in CI: this repository is public and the run uses a personal ChatGPT sign-in'
@@ -391,7 +505,12 @@ def refuse_live(env=os.environ) -> str | None:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
-    ap.add_argument('mode', choices=('freeze', 'rehearse', 'live'))
+    ap.add_argument('mode', choices=('freeze', 'rehearse', 'live', 'compare'))
+    ap.add_argument('--control', action='store_true',
+                    help='rehearse and live: the comparison run, with no diagnostic or repair facts in the prompt')
+    ap.add_argument('--full-run', help='compare: the out directory of the run with diagnostics')
+    ap.add_argument('--control-run', help='compare: the out directory of the control run')
+    ap.add_argument('--json', action='store_true', help='compare: print JSON instead of a table')
     ap.add_argument('--out', help='output directory (rows.jsonl, ledger.jsonl, summary.json)')
     ap.add_argument('--cap', type=int, help='live: the most Codex calls this run may make, across resumes')
     ap.add_argument('--attempts', type=int, default=ATTEMPTS)
@@ -409,12 +528,27 @@ def main(argv=None) -> int:
         SLICE.write_bytes(raw)
         print(json.dumps({'rows': len(data['rows']), 'sha256': sha(raw)}))
         return 0
+    if args.mode == 'compare':
+        if not args.full_run or not args.control_run:
+            print('compare needs --full-run DIR and --control-run DIR', file=sys.stderr)
+            return 2
+        res = compare(Path(args.full_run), Path(args.control_run))
+        if args.json:
+            print(json.dumps(res, indent=1, sort_keys=True))
+        else:
+            print_compare(res)
+        return 0
     data, digest = load_slice()
     rows = data['rows'][:args.limit] if args.limit else data['rows']
     out = Path(args.out or tempfile.mkdtemp(prefix=f'j3r-{args.mode}-'))
+    mode = 'control' if args.control else 'full'
+    previous = _meta(out).get('mode', 'full') if (out / 'run.json').exists() else None
+    if previous is not None and previous != mode:
+        print(f'{out} holds a {previous} run; use another --out for the {mode} run', file=sys.stderr)
+        return 2
     if args.mode == 'rehearse':
         sender = RecordedSender(Path(args.recorded)) if args.recorded else SuggestedFixSender()
-        summary = run(rows, sender, out, None, args.attempts)
+        summary = run(rows, sender, out, None, args.attempts, args.control)
     else:
         why = refuse_live()
         if why:
@@ -427,13 +561,18 @@ def main(argv=None) -> int:
             print(f'{args.codex} not found: install the Codex CLI and sign in with your ChatGPT plan first',
                   file=sys.stderr)
             return 2
+        version = subprocess.run([args.codex, '--version'], capture_output=True, text=True,
+                                 check=False).stdout.strip()
+        old = _meta(out)
+        versions = list(old.get('codex_versions') or ([old['codex_version']] if old.get('codex_version') else []))
+        if version not in versions:
+            versions.append(version)
         meta = {'slice_sha256': digest, 'attempts': args.attempts, 'cap': args.cap, 'model': args.model,
-                'codex_version': subprocess.run([args.codex, '--version'], capture_output=True, text=True,
-                                                check=False).stdout.strip()}
+                'codex_version': versions[0] if versions else version, 'codex_versions': versions, 'mode': mode}
         out.mkdir(parents=True, exist_ok=True)
         (out / 'run.json').write_text(json.dumps(meta, indent=1, sort_keys=True) + '\n', encoding='utf-8')
         summary = run(rows, CodexSender(args.codex, args.model), out, Ledger(out / 'ledger.jsonl', args.cap),
-                      args.attempts)
+                      args.attempts, args.control)
     summary['slice_sha256'] = digest
     summary['out'] = str(out)
     print(json.dumps(summary, sort_keys=True))

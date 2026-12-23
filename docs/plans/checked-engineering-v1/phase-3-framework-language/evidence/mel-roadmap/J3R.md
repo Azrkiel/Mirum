@@ -28,6 +28,20 @@ This is a Codex model's rate with M4's repair facts and patch format, not the ap
 which diagnostics carry enough for a repair and which do not; it does not certify any repaired design (the patched
 sources were never built).
 
+## Comparison run (built 2026-12-23, waiting on the owner's run)
+
+The live result has nothing to compare against: Codex might repair many of these programs from the bare source. At
+Kevin's request (2026-12-23) the harness has a control mode (`live --control`) over the same frozen slice. It keeps
+the instructions, the source, the patch format, two attempts and the scoring, and leaves out everything the
+compiler says: no code, place, message or repair facts, and a retry learns only that its patch still does not give a
+program that compiles. The instructions themselves name no case. `compare --full-run DIR --control-run DIR` pairs
+the two runs by case and prints each level for both, the cases only one run repaired, an exact sign test on those,
+and the codes.
+
+What the comparison cannot settle: one run of each; `codex-default` can change model between CLI versions and over
+time (each run records its `codex --version`, and the comparison prints both); a repair that compiles is not shown to
+be the right design.
+
 ## The slice
 
 Frozen before any scored run: SHA-256 `0be971f1eca0f3244a183575856a703146e44ae3b907fbf85e0622052d4eff47`, seed
