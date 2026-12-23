@@ -212,3 +212,100 @@ def test_live_is_refused_in_ci_and_without_confirmation_or_cap(monkeypatch, caps
     monkeypatch.setenv('CI', 'true')
     assert J.main(['live', '--cap', '5']) == 2
     assert 'refused in CI' in capsys.readouterr().err
+
+
+# ---------------------------------------------------------------- the control run and the comparison
+
+def test_the_control_prompt_carries_no_diagnostic_and_the_full_prompt_is_unchanged(rows):
+    r = rows['r1/r1-291']
+    full = J.prompt(r)
+    assert 'MEL-C012' in full and 'Repair facts' in full and 'greater than zero' in full
+    ctrl = J.prompt(r, control=True)
+    assert r['source'] in ctrl and J.PROMPT_HEAD in ctrl and 'The compiler refuses this program' in ctrl
+    for leak in ('MEL-', 'Repair facts', 'greater than zero', 'line 10', 'column', 'body.distance', 'allowed'):
+        assert leak not in ctrl.replace(r['source'], ''), leak
+    prev = {'patch_ops': [{'op': 'set', 'path': 'body.distance', 'value': '0 mm'}],
+            'failure': {'code': 'MEL-C012', 'message': 'distance must be greater than zero', 'line': 10}}
+    retry = J.prompt(r, prev, control=True).replace(r['source'], '')
+    assert 'body.distance' in retry and 'still does not give a program that compiles' in retry
+    for leak in ('MEL-C012', 'greater than zero', 'It failed'):
+        assert leak not in retry
+    for row in rows.values():  # no case's control prompt names a code or quotes its message
+        text = J.prompt(row, control=True).replace(row['source'], '')
+        assert row['diagnostic']['code'] not in text and row['diagnostic']['message'] not in text
+
+
+def test_control_runs_score_the_same_way_and_are_labelled(rows, tmp_path):
+    answers = {'r1/r1-291': [{'ops': [_blank(op='set', path='body.distance', value='0 mm')]},
+                             {'ops': [_blank(op='set', path='body.distance', value='19.2 cm * (0.1 / 7)')]}]}
+    f = tmp_path / 'a.json'
+    f.write_text(json.dumps(answers))
+    out = J.run([rows['r1/r1-291']], J.RecordedSender(f), tmp_path / 'c', None, control=True)
+    rec = json.loads((tmp_path / 'c' / 'rows.jsonl').read_text())
+    assert rec['mode'] == 'control' and [t['compiles'] for t in rec['attempts']] == [False, True]
+    assert out['mode'] == 'control' and out['within_attempts']['compiles'] == 1
+
+
+def test_a_run_directory_holds_one_kind_of_run(rows, tmp_path, capsys):
+    first = tmp_path / 'j3r-run'
+    first.mkdir()
+    (first / 'run.json').write_text(json.dumps({'codex_version': 'codex-cli 1.0'}))  # the first run's format
+    assert J.main(['rehearse', '--control', '--out', str(first), '--limit', '2']) == 2
+    assert 'holds a full run' in capsys.readouterr().err
+    ctrl = tmp_path / 'j3r-control'
+    ctrl.mkdir()
+    (ctrl / 'run.json').write_text(json.dumps({'mode': 'control'}))
+    assert J.main(['rehearse', '--out', str(ctrl), '--limit', '2']) == 2
+    assert J.main(['rehearse', '--control', '--out', str(ctrl), '--limit', '2']) == 0
+
+
+def test_control_pauses_and_resumes_through_codex(rows, fake_codex, tmp_path):
+    exe, log, mode = fake_codex
+    picked = [rows['r1/r1-291'], rows['m3/m3-147']]
+    mode.write_text('limit')
+    led = tmp_path / 'ledger.jsonl'
+    out = J.run(picked, J.CodexSender(str(exe)), tmp_path / 'c', J.Ledger(led, 10), control=True)
+    assert out['status'] == 'paused' and out['cases_scored'] == 0
+    mode.write_text('ok')
+    out = J.run(picked, J.CodexSender(str(exe)), tmp_path / 'c', J.Ledger(led, 10), control=True)
+    assert out['status'] == 'complete' and out['cases_scored'] == 2 and out['mode'] == 'control'
+    for call in _calls(log):
+        assert 'MEL-' not in call['prompt'].split('```')[0] + call['prompt'].split('```')[-1]
+
+
+def test_compare_pairs_cases_and_counts_the_discordant_ones(rows, tmp_path, capsys):
+    def write(d, results, mode, version):
+        d.mkdir()
+        meta = {'codex_version': version} if mode == 'full' else {'codex_version': version, 'mode': mode}
+        (d / 'run.json').write_text(json.dumps(meta))
+        lines = []
+        for rid, outcome in results.items():
+            tries = [{'attempt': k + 1, 'applied': o, 'compiles': o, 'kept_steps': o} for k, o in enumerate(outcome)]
+            rec = {'id': rid, 'code': rows[rid]['diagnostic']['code'], 'attempts': tries}
+            if mode == 'control':
+                rec['mode'] = 'control'
+            lines.append(json.dumps(rec))
+        (d / 'rows.jsonl').write_text('\n'.join(lines) + '\n')
+
+    ids = sorted(rows)
+    full = {i: [True] for i in ids[:70]} | {i: [False, False] for i in ids[70:]}
+    ctrl = {i: [False, True] for i in ids[:30]} | {i: [False, False] for i in ids[30:88]} | \
+        {i: [True] for i in ids[88:]}
+    write(tmp_path / 'full', full, 'full', 'codex-cli 1.0')
+    write(tmp_path / 'ctrl', ctrl, 'control', 'codex-cli 1.1')
+    res = J.compare(tmp_path / 'full', tmp_path / 'ctrl')
+    lv = res['levels']['compiles_within_attempts']
+    assert res['paired_cases'] == 90 and lv['full'] == 70 and lv['control'] == 32
+    assert lv['only_full'] == 40 and lv['only_control'] == 2 and lv['sign_test_p'] < 0.001
+    assert res['levels']['compiles_first']['control'] == 2
+    assert res['codex_version'] == {'full': 'codex-cli 1.0', 'control': 'codex-cli 1.1'}
+    assert sum(v['cases'] for v in res['by_code'].values()) == 90
+    assert J.main(['compare', '--full-run', str(tmp_path / 'full'), '--control-run', str(tmp_path / 'ctrl')]) == 0
+    text = capsys.readouterr().out
+    assert 'What this cannot settle' in text and 'codex-cli 1.1' in text and 'WARNING' not in text
+
+
+def test_the_sign_test():
+    assert J._binom_two_sided(0, 0) == 1.0
+    assert J._binom_two_sided(5, 10) == 1.0
+    assert abs(J._binom_two_sided(0, 10) - 2 / 1024) < 1e-12
