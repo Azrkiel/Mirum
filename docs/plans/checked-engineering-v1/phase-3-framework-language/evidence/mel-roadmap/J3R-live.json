@@ -1,0 +1,10 @@
+{
+ "source": "summary line of the live run, pasted by Kevin from his own machine on 2026-12-23; per-case rows stay on that machine",
+ "by_code": {"MEL-C003": {"cases": 4, "compiles_any": 4, "compiles_first": 4}, "MEL-C004": {"cases": 4, "compiles_any": 4, "compiles_first": 0}, "MEL-C005": {"cases": 6, "compiles_any": 3, "compiles_first": 2}, "MEL-C006": {"cases": 6, "compiles_any": 1, "compiles_first": 0}, "MEL-C007": {"cases": 6, "compiles_any": 6, "compiles_first": 6}, "MEL-C008": {"cases": 4, "compiles_any": 4, "compiles_first": 4}, "MEL-C009": {"cases": 6, "compiles_any": 6, "compiles_first": 6}, "MEL-C010": {"cases": 6, "compiles_any": 6, "compiles_first": 6}, "MEL-C012": {"cases": 6, "compiles_any": 6, "compiles_first": 6}, "MEL-C022": {"cases": 6, "compiles_any": 6, "compiles_first": 3}, "MEL-C023": {"cases": 6, "compiles_any": 6, "compiles_first": 6}, "MEL-C024": {"cases": 6, "compiles_any": 6, "compiles_first": 6}, "MEL-C026": {"cases": 6, "compiles_any": 6, "compiles_first": 6}, "MEL-C027": {"cases": 6, "compiles_any": 0, "compiles_first": 0}, "MEL-R001": {"cases": 2, "compiles_any": 2, "compiles_first": 0}, "MEL-R002": {"cases": 2, "compiles_any": 0, "compiles_first": 0}, "MEL-R007": {"cases": 4, "compiles_any": 4, "compiles_first": 4}, "MEL-R008": {"cases": 4, "compiles_any": 1, "compiles_first": 0}},
+ "calls_used": 122, "cap": 180, "cases_in_slice": 90, "cases_scored": 90,
+ "first_attempt": {"applied": 71, "compiles": 59, "kept_steps": 55},
+ "model": "codex-default", "provider_errors": 0,
+ "slice_sha256": "0be971f1eca0f3244a183575856a703146e44ae3b907fbf85e0622052d4eff47",
+ "status": "complete",
+ "within_attempts": {"applied": 77, "compiles": 71, "kept_steps": 65}
+}
