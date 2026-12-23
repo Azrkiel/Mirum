@@ -7,6 +7,8 @@
 3. to 5. The harness tests pass: Codex is started read-only in an empty directory without the user's config, rules
    or API keys; the ledger never grants more than its cap across resumes; a usage limit pauses and a resume carries
    on; provider errors are not retried; live runs are refused in CI and without a cap and a confirmation.
+   The control prompt carries no code, place, message or repair facts, a run directory holds one kind of run,
+   and the comparison pairs cases.
 6. Nothing frozen moves: M4's frozen-output check (617 files) still passes.
 """
 from __future__ import annotations
