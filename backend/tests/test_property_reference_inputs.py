@@ -10,7 +10,7 @@ sys.path.insert(0, str(BACKEND))
 sys.path.insert(0, str(BACKEND / 'tests'))
 
 import reference_files as files
-from hypothesis_profiles import examples
+from tests.hypothesis_profiles import examples
 from reference_inputs import mesh
 from reference_inputs.context import ReadFile, ReferenceContext, close, text_kind
 from reference_inputs.dimension_text import numbers, states
