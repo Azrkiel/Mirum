@@ -107,8 +107,8 @@ jobs:
 
       # E05 P4 (AI entry mode, no provider reachable). The module is not in pytest.ini's python_files, so the
       # steps above never collect it. Case 1 runs on the default stack (AI flag off); the stack is then replaced
-      # by one with the flag on, a placeholder key and a backend on an internal network (no egress, no published
-      # port). No secret is involved: the key is a literal placeholder in the override.
+      # by one with the flag on, nobody signed in and a backend on an internal network (no egress, no published
+      # port). No secret is involved.
       - name: E05 flag-off case (default stack)
         run: '"$E2E_PY" -m pytest -c e2e/pytest.ini --tb=short e2e/test_e05_ai_offline.py -k flag_off'
         env:

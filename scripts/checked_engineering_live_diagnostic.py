@@ -2,6 +2,7 @@
 
 At most one initial call plus one schema repair. Never prints credentials, prompts or
 replies; raw replies stay in the local ledger. A reserved state root is never reused.
+Spends the ChatGPT plan of whoever runs it (see backend/eval_harness/README.md for the sign-in).
 """
 import asyncio
 import hashlib
@@ -14,13 +15,12 @@ from engineering.briefs import BriefService
 from engineering.contracts import BriefContent
 from engineering.proposer import BriefProposer
 from engineering.store import SQLiteStore, SQLiteBriefRepository, SQLiteProposalLedger
-from scripts.checked_engineering_live_eval import (CORPUS_SHA256, ObservedProvider, load_credential,
-                                                   safe_audit)
+from scripts.checked_engineering_live_eval import CORPUS_SHA256, ObservedProvider, safe_audit
 
 CORPUS = Path('backend/tests/fixtures/engineering/ai-corpus-v1.json')
 
 
-async def main(output, state_root, credentials=None, *, case_id, authorization):
+async def main(output, state_root, *, case_id, authorization):
     if not (isinstance(authorization, str) and authorization.strip()):
         raise ValueError('An explicit authorization identity is required')
     output = Path(output)
@@ -29,11 +29,10 @@ async def main(output, state_root, credentials=None, *, case_id, authorization):
     assert hashlib.sha256(raw).hexdigest() == CORPUS_SHA256, 'Fixed corpus changed'
     cases = {case['id']: case for case in json.loads(raw)['cases']}
     case = cases[case_id]
-    credential_variable = load_credential(credentials) if credentials else None
     provider = ObservedProvider()
-    report = dict(authorization=authorization, case_id=case_id, credential_variable=credential_variable)
+    report = dict(authorization=authorization, case_id=case_id)
     if not provider.available:
-        report['blocker'] = 'GEMINI_API_KEY_HEAVY unavailable; no live calls made'
+        report['blocker'] = 'No ChatGPT sign-in given; no live calls made'
         (output/'diagnostic.json').write_text(json.dumps(report, indent=2) + '\n')
         print(json.dumps(report))
         return 2
@@ -84,7 +83,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output')
     parser.add_argument('state_root')
-    parser.add_argument('credentials', nargs='?')
     parser.add_argument('--case-id', default='C01')
     parser.add_argument('--authorization', required=True)
     sys.exit(asyncio.run(main(**vars(parser.parse_args()))))

@@ -16,14 +16,8 @@ Run directly:
 
 from __future__ import annotations
 
-import os
 import sys
 from pathlib import Path
-
-# main.py asserts GEMINI_API_KEY_HEAVY at import time.  Provide a dummy so
-# the import succeeds in CI / bare-stdlib runs.  No LLM call is made by the
-# verdict stage path under test.
-os.environ.setdefault("GEMINI_API_KEY_HEAVY", "test-dummy-key-not-used")
 
 # Path setup: backend/ on sys.path; repo root on sys.path so `analysis.*` resolves.
 _BACKEND = Path(__file__).resolve().parent.parent

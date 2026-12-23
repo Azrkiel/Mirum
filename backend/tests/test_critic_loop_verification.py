@@ -1,6 +1,6 @@
 """Integration tests for the verification-aware critic loop.
 
-Monkeypatches every external boundary (Gemini, sandbox subprocess, STEP
+Monkeypatches every external boundary (the model, sandbox subprocess, STEP
 export, OCC certificate) and drives run_critic_loop through scripted
 attempt sequences, asserting:
 
@@ -13,7 +13,7 @@ attempt sequences, asserting:
   - telemetry logs exactly one record per attempt with the check report,
   - the return contract stays (code, step_path, geometry_cert dict).
 
-No Gemini key, CadQuery, or OCC required.
+No model, CadQuery, or OCC required.
 """
 
 import asyncio
@@ -88,16 +88,12 @@ class Harness:
         def fake_add_to_index(description, code, domain):
             self.indexed.append(code)
 
-        async def fake_score(*_a, **_k):
-            return None
-
         monkeypatch.setattr(agents, "classify_part", fake_classify)
         monkeypatch.setattr(agents, "run_machinist", fake_machinist)
         monkeypatch.setattr(agents, "execute_cad_script", fake_execute)
         monkeypatch.setattr(agents, "_save_part_step", fake_save_step)
         monkeypatch.setattr(agents, "log_attempt", fake_log_attempt)
         monkeypatch.setattr(agents, "add_to_index", fake_add_to_index)
-        monkeypatch.setattr(agents, "_score_and_log", fake_score)
         monkeypatch.setattr(agents, "_remove_quiet", lambda p: None)
         import verification.geometry as vg
         monkeypatch.setattr(vg, "certify_geometry", fake_certify)
@@ -114,11 +110,7 @@ BAD_CERT = dict(GOOD_CERT, passed=False, failures=["Volume is 0.0000 mm³ (expec
 
 
 def _run(coro):
-    async def _wrapped():
-        result = await coro
-        await asyncio.sleep(0)  # let fire-and-forget scoring tasks finish
-        return result
-    return asyncio.run(_wrapped())
+    return asyncio.run(coro)
 
 
 def test_dimension_failure_consumes_retry_then_passes(monkeypatch):

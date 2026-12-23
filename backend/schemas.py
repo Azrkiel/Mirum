@@ -2,7 +2,7 @@
 Constraint-Based Assembly Schemas for Text-to-CAD Pipeline.
 
 These Pydantic models define the strict inter-agent communication contract.
-They are used as `response_schema` in Gemini API calls to enforce structured,
+They are used as `response_schema` in model calls to enforce structured,
 hallucination-resistant output from every subagent.
 
 PREFERRED: spatial relationships are TOPOLOGICAL and RELATIVE. Parts are
@@ -643,7 +643,7 @@ class AssemblyManifest(BaseModel):
 
     @model_validator(mode="after")
     def _validate_manifest(self) -> "AssemblyManifest":  # noqa: C901
-        # --- Size limits (not expressible in Gemini's schema) ---
+        # --- Size limits (checked here, not by the model) ---
         if len(self.parts) > 50:
             raise ValueError(
                 f"Too many parts ({len(self.parts)}). Maximum is 50."

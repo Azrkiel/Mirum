@@ -4,9 +4,9 @@ T2-11: Fine-Tuned Machinist v2 — Qwen2.5-7B SFT Training Script.
 Fine-tunes a Qwen2.5-7B model on the curated text-to-CadQuery dataset
 produced by T2-05 (stratified prompts) and T2-06 (DeepCAD pairs).
 
-Target: <1% invalid part rate on the held-out eval set. Replace Gemini
-Machinist calls for Domain A, B, and C with the fine-tuned model.
-Keep Gemini for Domain D (aerospace complexity exceeds 7B model capability).
+Target: <1% invalid part rate on the held-out eval set. Meant to
+replace remote Machinist calls for Domain A, B, and C with the fine-tuned model.
+Domain D stays remote (aerospace complexity exceeds 7B model capability).
 
 Usage:
     python data_pipeline/finetune_machinist.py \
@@ -319,8 +319,8 @@ def train(
 class FinetunedMachinist:
     """Production inference wrapper for the fine-tuned Machinist model.
 
-    Replaces Gemini API calls for Domain A, B, C with local inference.
-    Falls back to Gemini for Domain D (aerospace complexity).
+    Local inference for Domain A, B, C. Returns None for Domain D (aerospace
+    complexity); the caller then uses the signed-in ChatGPT model.
 
     Usage:
         machinist = FinetunedMachinist(model_path="models/machinist-v2/final")
@@ -373,11 +373,11 @@ class FinetunedMachinist:
     ) -> str | None:
         """Generate CadQuery code for a part description.
 
-        Returns None for unsupported domains (caller should use Gemini).
-        Returns None if model loading fails (caller should use Gemini).
+        Returns None for unsupported domains.
+        Returns None if model loading fails.
         """
         if domain not in self._supported_domains:
-            return None  # Caller uses Gemini for Domain D
+            return None
 
         if not self.is_available():
             return None  # Model not trained yet
@@ -418,7 +418,7 @@ class FinetunedMachinist:
 
         except Exception as exc:
             logger.error("Fine-tuned inference failed: %s", exc)
-            return None  # Caller falls back to Gemini
+            return None
 
 
 # ---------------------------------------------------------------------------

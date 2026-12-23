@@ -89,7 +89,7 @@ def test_nonfinite_plate_pressure_is_refused_at_the_http_boundary(client):
 @pytest.mark.parametrize('enabled', [False, True], ids=['disabled', 'no-proposer'])
 def test_plate_ai_request_spends_nothing(request, monkeypatch, enabled):
     provider = FakeProvider()
-    monkeypatch.setattr(proposer, 'GeminiProposalProvider', lambda: provider)
+    monkeypatch.setattr(proposer, 'ChatGPTProposalProvider', lambda: provider)
     monkeypatch.setattr(config, 'ENGINEERING_AI_DRAFTS', enabled)
     http = request.getfixturevalue('ai_client' if enabled else 'client')
     value = runtime()
@@ -115,7 +115,7 @@ def test_plate_ai_request_spends_nothing(request, monkeypatch, enabled):
 
 def test_plate_ai_refusal_precedes_budget_and_quota(request, monkeypatch):
     provider = FakeProvider()
-    monkeypatch.setattr(proposer, 'GeminiProposalProvider', lambda: provider)
+    monkeypatch.setattr(proposer, 'ChatGPTProposalProvider', lambda: provider)
     monkeypatch.setattr(config, 'ENGINEERING_AI_DRAFTS', True)
     http = request.getfixturevalue('ai_client')
     value = runtime()

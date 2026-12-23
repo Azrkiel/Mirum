@@ -9,7 +9,7 @@ Two approaches are available:
 
   Approach A (Fast, no GPU): VLM-based Zebra Analysis
     - Render a Zebra Analysis (striped reflection) image using a headless renderer.
-    - Upload to Gemini Vision and ask it to detect stripe discontinuities.
+    - Send it to the signed-in ChatGPT model and ask it to detect stripe discontinuities.
     - Requires OCCT rendering or Blender subprocess.
 
   Approach B (Analytical, no rendering): OCCT curvature sampling
@@ -33,7 +33,6 @@ Usage from critic.py:
 import logging
 from dataclasses import dataclass, field
 
-from config import GEMINI_MODEL_HEAVY
 
 logger = logging.getLogger("mirum.continuity")
 
@@ -249,17 +248,16 @@ def _check_occt_analytical(step_path: str) -> G2CheckResult:
 
 async def check_g2_vlm_zebra(
     step_path: str,
-    gemini_model: str = GEMINI_MODEL_HEAVY,
 ) -> G2CheckResult:
     """VLM-based Zebra Analysis G2 check (T3-09).
 
     Pipeline:
       1. ``render_zebra(step_path)`` → zebra-stripe PNG (pyrender or synthetic)
-      2. Encode PNG as base64 → Gemini Vision
+      2. Send the PNG to the signed-in ChatGPT model
       3. Parse JSON response ``{"g2_pass": bool, "violation_description": str}``
       4. Return ``G2CheckResult``
 
-    Falls back to ``passed=True`` if rendering or the Vision API call fails
+    Falls back to ``passed=True`` if nobody is signed in, or rendering or the call fails
     — G2 checks are advisory and must not block part delivery.
     """
     import asyncio as _asyncio   # noqa: PLC0415
@@ -287,7 +285,7 @@ async def check_g2_vlm_zebra(
         return G2CheckResult(passed=True, method="vlm_zebra_render_failed",
                              feedback_message=f"Render failed: {exc}")
 
-    # --- Step 2: Encode PNG and call Gemini Vision ---
+    # --- Step 2: Read the PNG and ask the model ---
     try:
         with open(tmp_png_path, "rb") as f:
             png_bytes = f.read()
@@ -314,13 +312,12 @@ async def check_g2_vlm_zebra(
     )
 
     try:
-        import google.generativeai as genai  # noqa: PLC0415
+        from generation_provider import generation_model  # noqa: PLC0415
 
-        model = genai.GenerativeModel(model_name=gemini_model)
+        model = generation_model(None, system_instruction="You inspect renders of manufactured surfaces. Return JSON.")
         image_part = {"mime_type": "image/png", "data": png_bytes}
         response = await model.generate_content_async(
             [vision_prompt, image_part],
-            generation_config={"response_mime_type": "application/json"},
         )
         data = _json.loads(response.text)
         g2_pass: bool = bool(data.get("g2_pass", True))

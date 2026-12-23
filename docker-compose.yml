@@ -1,3 +1,5 @@
+# Local Mirum on your own computer, with the ChatGPT sign-in. .env needs MIRUM_ACCESS_TOKEN (see .env.example).
+# Every port is on 127.0.0.1: the page signs in to the backend by itself, so nobody else may reach it.
 services:
   backend:
     build:
@@ -5,7 +7,7 @@ services:
       dockerfile: backend/Dockerfile
       target: deps
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     volumes:
       - ./backend:/app:ro
       - ./analysis:/opt/analysis:ro   # Phase 3: standalone XFOIL analysis package. Mounted outside /app to avoid nested-bind-mount on read-only rootfs. PYTHONPATH adds /opt in the Dockerfile.
@@ -14,11 +16,16 @@ services:
       - engineering_data:/tmp/mirum/engineering
     environment:
       MIRUM_DEPLOYMENT: development
+      MIRUM_ACCESS_TOKEN: ${MIRUM_ACCESS_TOKEN:?set it in .env, see .env.example}
+      MIRUM_CHATGPT_URL: http://chatgpt:8765
+      NO_PROXY: chatgpt,localhost,127.0.0.1
+      no_proxy: chatgpt,localhost,127.0.0.1
       MIRUM_ENGINEERING_DATA_DIR: /tmp/mirum/engineering
       WEB_CONCURRENCY: "1"
       MIRUM_API_REPLICAS: "1"
       MIRUM_ENGINEERING_REQUIRE_VOLUME: "1"
-      # Checked-beam AI draft mode is OFF by default and not live-qualified.
+      # AI drafts for checked designs are OFF by default and not qualified with ChatGPT models.
+      # They use the ChatGPT account signed in on the page.
       # Set to "1" or "true" to enable POST /engineering/v1/drafts with mode "ai".
       # MIRUM_ENGINEERING_AI_DRAFTS: "1"
       # Abuse limits for the public checked-beam API (defaults shown; all optional):
@@ -35,15 +42,18 @@ services:
       # MIRUM_ENGINEERING_MAX_BRIEFS: "2000"
       # MIRUM_ENGINEERING_MAX_BRIEFS_PER_CLIENT: "100"
       # MIRUM_ENGINEERING_MAX_BODY_BYTES: "65536"
-      # Local diagnostic only (TLS-intercepting antivirus); lets any locally added root
-      # read the API key, so leave unset in production:
-      # MIRUM_ENGINEERING_TLS_OS_TRUST: "1"
     read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
     tmpfs:
       - /tmp:size=256M
       - /tmp/mirum:size=256M,uid=10001,gid=10001,mode=0700
     env_file:
       - .env
+    networks:
+      - default
+      - chatgpt_private
     # Leave MIRUM_TRUSTED_CLIENT_HEADER off here: port 8000 is published, so
     # any caller could forge X-Mirum-Client-IP. Enable only behind a private
     # network where just the frontend reaches the backend:
@@ -56,9 +66,10 @@ services:
       context: .
       dockerfile: frontend/Dockerfile
     ports:
-      - "8501:8501"
+      - "127.0.0.1:8501:8501"
     volumes:
       - ./frontend/app.py:/app/app.py:ro
+      - ./frontend/chatgpt_ui.py:/app/chatgpt_ui.py:ro
       - ./frontend/glider_ui.py:/app/glider_ui.py:ro
       - ./frontend/regen_ui.py:/app/regen_ui.py:ro
       - ./frontend/regen:/app/regen:ro
@@ -69,11 +80,65 @@ services:
     environment:
       # Dev only: hot reload for the mounted sources (the image defaults to none).
       STREAMLIT_SERVER_FILE_WATCHER_TYPE: auto
+      MIRUM_ACCESS_GATE: "0"
+      MIRUM_LOCAL_ACCESS_TOKEN: ${MIRUM_ACCESS_TOKEN:?set it in .env, see .env.example}
+      MIRUM_CHATGPT_URL: http://chatgpt:8765
+      NO_PROXY: backend,chatgpt,localhost,127.0.0.1
+      no_proxy: backend,chatgpt,localhost,127.0.0.1
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - default
+      - chatgpt_private
     depends_on:
-      - backend
+      backend:
+        condition: service_started
+      chatgpt:
+        condition: service_healthy
     restart: unless-stopped
 
+  # Holds the ChatGPT sign-in. Same service as compose.chatgpt.yml; only it can reach the credentials.
+  chatgpt:
+    build:
+      context: .
+      dockerfile: chatgpt_connection/Dockerfile
+    environment:
+      MIRUM_ACCESS_TOKEN: ${MIRUM_ACCESS_TOKEN:?set it in .env, see .env.example}
+      MIRUM_CHATGPT_CALLBACK_PORT: ${MIRUM_CHATGPT_CALLBACK_PORT:-1455}
+    networks:
+      - chatgpt_private
+      - chatgpt_egress
+    ports:
+      - "127.0.0.1:${MIRUM_CHATGPT_CALLBACK_PORT:-1455}:1455"
+    volumes:
+      - mirum_chatgpt:/var/lib/mirum-chatgpt
+    read_only: true
+    init: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import os, urllib.request as u;
+          u.urlopen(u.Request('http://127.0.0.1:8765/health',
+          headers={'X-Mirum-Access-Token': os.environ['MIRUM_ACCESS_TOKEN']}), timeout=4)
+      interval: 5s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+
+networks:
+  chatgpt_private:
+    internal: true
+  chatgpt_egress:
+
 volumes:
+  mirum_chatgpt:
   backend_tmp_parts:
   backend_telemetry:
   engineering_data:

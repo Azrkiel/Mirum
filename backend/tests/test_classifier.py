@@ -1,7 +1,7 @@
 """T-01 unit tests — NLP domain classifier (classifier.py).
 
 All 5 domains tested (A–E) plus priority-override rules.
-Gemini is stubbed via sys.modules injection so no API key is needed.
+The model is a double: no sign-in and no service is needed.
 
 Run from repo root:
     python backend/tests/test_classifier.py
@@ -14,75 +14,29 @@ from __future__ import annotations
 import asyncio
 import json
 import sys
-import types
 import unittest
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
-# ---------------------------------------------------------------------------
-# sys.modules stub — inject a fake google.generativeai before any import
-# ---------------------------------------------------------------------------
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import classifier  # noqa: E402
+from classifier import classify_part  # noqa: E402
+from generation_provider import ChatGPTGenerationError  # noqa: E402
 
-def _make_model_mock(domain: str, reasoning: str = "test", key_params: str = ""):
-    """Return a (model_instance, model_class) mock pair for a fixed JSON response."""
-    response_text = json.dumps({
-        "domain": domain,
-        "reasoning": reasoning,
-        "key_params": key_params,
-    })
-    mock_response = MagicMock()
-    mock_response.text = response_text
-
-    mock_model = MagicMock()
-    mock_model.generate_content_async = AsyncMock(return_value=mock_response)
-
-    mock_model_cls = MagicMock(return_value=mock_model)
-    return mock_model, mock_model_cls
-
-
-def _install_initial_stub() -> types.ModuleType:
-    """Build a local SDK double; never replace another test's global module."""
-    stub = types.ModuleType("google.generativeai")
-    _, cls = _make_model_mock("A")
-    stub.GenerativeModel = cls
-    stub.configure = MagicMock()
-    return stub
-
-
-# Install once at module level
-_GENAI_STUB = _install_initial_stub()
+_REPLY = {}
 
 
 def _set_response(domain: str, reasoning: str = "test", key_params: str = ""):
-    """Mutate the already-installed stub in-place so classifier.py sees the new mock.
+    """The next classify_part() gets this reply. Returns the model double that will give it."""
+    model = MagicMock()
+    model.generate_content_async = AsyncMock(return_value=MagicMock(text=json.dumps(
+        {"domain": domain, "reasoning": reasoning, "key_params": key_params})))
+    _REPLY["model"] = model
+    return model
 
-    Returns the new (mock_model, mock_model_cls) pair.
-    """
-    mock_model, mock_model_cls = _make_model_mock(domain, reasoning, key_params)
-    # Mutate the existing module object — this is what classifier.py's `genai` refs
-    _GENAI_STUB.GenerativeModel = mock_model_cls  # type: ignore[attr-defined]
-    # Also update sys.modules entry to be safe
-    _GENAI_STUB.GenerativeModel = mock_model_cls  # type: ignore[attr-defined]
-    return mock_model, mock_model_cls
-
-
-# For backwards compatibility in test helpers
-def _install_stub(domain: str, reasoning: str = "test", key_params: str = ""):
-    mock_model, mock_model_cls = _set_response(domain, reasoning, key_params)
-    return _GENAI_STUB, mock_model
-
-# Now we can import the classifier
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from classifier import classify_part  # noqa: E402
-
-
-# ---------------------------------------------------------------------------
-# Helper to run an async call synchronously in a test
-# ---------------------------------------------------------------------------
 
 def _run(coro):
-    import classifier
-    with patch.object(classifier, "genai", _GENAI_STUB):
+    with patch.object(classifier, "generation_model", lambda selection, *, system_instruction: _REPLY["model"]):
         return asyncio.run(coro)
 
 
@@ -94,7 +48,7 @@ class TestDomainA(unittest.TestCase):
     """Domain A — primitives / structural parts."""
 
     def _classify(self, desc: str, key_params: str = "width=50") -> dict:
-        _install_stub("A", "structural part", key_params)
+        _set_response("A", "structural part", key_params)
         return _run(classify_part(desc))
 
     def test_a_basic_box(self):
@@ -119,7 +73,7 @@ class TestDomainB(unittest.TestCase):
     """Domain B — mechanical / parametric parts."""
 
     def _classify(self, desc: str) -> dict:
-        _install_stub("B", "mechanical part", "num_teeth=20, module=2")
+        _set_response("B", "mechanical part", "num_teeth=20, module=2")
         return _run(classify_part(desc))
 
     def test_b_spur_gear(self):
@@ -143,7 +97,7 @@ class TestDomainC(unittest.TestCase):
     """Domain C — organic / ergonomic parts."""
 
     def _classify(self, desc: str) -> dict:
-        _install_stub("C", "organic shape", "length=120, max_width=40")
+        _set_response("C", "organic shape", "length=120, max_width=40")
         return _run(classify_part(desc))
 
     def test_c_handle(self):
@@ -167,7 +121,7 @@ class TestDomainD(unittest.TestCase):
     """Domain D — aerospace / aerodynamics parts."""
 
     def _classify(self, desc: str) -> dict:
-        _install_stub("D", "aerospace part", "naca_code=2412, chord=200")
+        _set_response("D", "aerospace part", "naca_code=2412, chord=200")
         return _run(classify_part(desc))
 
     def test_d_naca_airfoil(self):
@@ -191,7 +145,7 @@ class TestDomainE(unittest.TestCase):
     """Domain E — sheet metal / thin-wall parts."""
 
     def _classify(self, desc: str) -> dict:
-        _install_stub("E", "sheet metal part", "thickness=1.5, bend_radius=2")
+        _set_response("E", "sheet metal part", "thickness=1.5, bend_radius=2")
         return _run(classify_part(desc))
 
     def test_e_enclosure_panel(self):
@@ -215,7 +169,7 @@ class TestPriorityRules(unittest.TestCase):
     """Priority rules: D > all; E > A for sheet metal keywords."""
 
     def _classify_as(self, domain: str, desc: str) -> dict:
-        _install_stub(domain, "priority test", "")
+        _set_response(domain, "priority test", "")
         return _run(classify_part(desc))
 
     def test_priority_d_over_a_wing_rib(self):
@@ -243,7 +197,7 @@ class TestReturnShape(unittest.TestCase):
     """Verify the return dict always has the required keys."""
 
     def test_has_required_keys(self):
-        _install_stub("A")
+        _set_response("A")
         result = _run(classify_part("Simple cube"))
         self.assertIn("domain", result)
         self.assertIn("reasoning", result)
@@ -251,12 +205,12 @@ class TestReturnShape(unittest.TestCase):
 
     def test_domain_is_valid_letter(self):
         for letter in ("A", "B", "C", "D", "E"):
-            _install_stub(letter)
+            _set_response(letter)
             result = _run(classify_part("Generic part"))
             self.assertIn(result["domain"], ("A", "B", "C", "D", "E"))
 
-    def test_gemini_called_with_description(self):
-        stub, mock_model = _install_stub("B")
+    def test_the_model_gets_the_description(self):
+        mock_model = _set_response("B")
         _run(classify_part("20-tooth gear"))
         mock_model.generate_content_async.assert_called_once()
         call_args = mock_model.generate_content_async.call_args
@@ -264,19 +218,13 @@ class TestReturnShape(unittest.TestCase):
         prompt_arg = call_args[0][0] if call_args[0] else call_args[1].get("contents", "")
         self.assertIn("20-tooth gear", str(prompt_arg))
 
-    def test_malformed_gemini_response_still_returns_dict(self):
-        """Even if Gemini returns partial JSON, classify_part should not crash."""
-        bad_response = MagicMock()
-        bad_response.text = '{"domain": "A"}'  # missing reasoning, key_params
-        mock_model = MagicMock()
-        mock_model.generate_content_async = AsyncMock(return_value=bad_response)
-        mock_model_cls = MagicMock(return_value=mock_model)
-        # Mutate in-place — replacement would be ignored by classifier.py's cached ref
-        _GENAI_STUB.GenerativeModel = mock_model_cls  # type: ignore[attr-defined]
-        _GENAI_STUB.GenerativeModel = mock_model_cls  # type: ignore[attr-defined]
-        result = _run(classify_part("Some part"))
-        self.assertIsInstance(result, dict)
-        self.assertIn("domain", result)
+    def test_incomplete_response_is_refused_with_a_fixed_sentence(self):
+        """A reply without the required fields is never filled in; the caller gets the connection's error."""
+        model = _set_response("A")
+        model.generate_content_async.return_value.text = '{"domain": "A"}'  # missing reasoning, key_params
+        with self.assertRaises(ChatGPTGenerationError) as caught:
+            _run(classify_part("Some part"))
+        self.assertEqual(caught.exception.code, "invalid_output")
 
 
 if __name__ == "__main__":

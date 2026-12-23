@@ -1,5 +1,9 @@
 # Runbook: enabling AI draft preparation in production
 
+**Out of date since 2026-12-22.** Gemini was removed and the hosted site makes no model calls, so the flag is `"0"`
+in `deploy/fly/backend.fly.toml` and there is no provider key to set. See "No AI on the hosted site" in
+`deploy/fly/README.md`. The rest of this page is kept as the record of the 2026-11 rollout.
+
 Status: 2026-11-22: owner said yes to the staging live check and to the prod enable. Section 5 steps 2-3 are
 the `deploy/fly/backend.fly.toml` `[env]` change (pinned by `e2e/test_fly_release.py`); the deploy happens only
 after the section 4 staging check passes on the same backend digest. Until that deploy, prod runs with the flag

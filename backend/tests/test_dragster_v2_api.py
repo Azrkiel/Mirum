@@ -21,7 +21,8 @@ def client(monkeypatch, tmp_path):
     monkeypatch.setattr(main.limiter, 'enabled', False)
     def forbidden(*args, **kwargs):
         pytest.fail('Provider invocation on deterministic workflow')
-    monkeypatch.setattr(main.genai, 'GenerativeModel', forbidden)
+    monkeypatch.setattr('agents.generation_model', forbidden)
+    monkeypatch.setattr('classifier.generation_model', forbidden)
     with TestClient(main.app) as client:
         yield client
 

@@ -39,6 +39,8 @@ import time
 from pathlib import Path
 from typing import TypedDict
 
+from analysis.child_env import child_env
+
 logger = logging.getLogger("mirum.analysis.airfoil")
 
 
@@ -588,6 +590,7 @@ def run_xfoil_polar(
                 text=True,
                 timeout=timeout_s,
                 cwd=wdir,
+                env=child_env(),
             )
         except FileNotFoundError as exc:
             raise XfoilNotFoundError(

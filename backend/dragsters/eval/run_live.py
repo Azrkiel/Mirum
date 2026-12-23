@@ -1,11 +1,12 @@
-"""Opt-in 15-call sample. Run only with user approval; importing makes no calls."""
+"""Opt-in 15-call sample on your own ChatGPT plan. Run only with user approval; importing makes no calls."""
 import argparse
 import asyncio
 from datetime import date
 import json
 import math
-import os
 from pathlib import Path
+
+from generation_provider import selection_from_env, use_selection
 
 from ..extraction import ExtractionUnavailable, interpret
 
@@ -27,14 +28,16 @@ def mismatches(case, result):
 
 
 async def run(output):
-    if not os.environ.get('GEMINI_API_KEY_HEAVY'):
-        raise RuntimeError('GEMINI_API_KEY_HEAVY is required for the approved live sample')
+    selection = selection_from_env()
+    if selection is None:
+        raise RuntimeError('MIRUM_CHATGPT_SESSION and MIRUM_CHATGPT_MODEL are required for the approved live sample')
     cases = json.loads(Path(__file__).with_name('prompts.json').read_text(encoding='utf-8'))
     rows = []
     counts = dict(resolved=0, needs_clarification=0, unsupported=0, mismatch=0, unavailable=0)
     for case in cases:
         try:
-            result = await interpret(case['prompt'], None)
+            with use_selection(selection):
+                result = await interpret(case['prompt'], None)
         except ExtractionUnavailable:
             result = {'status':'unavailable'}
         errors = mismatches(case, result)
@@ -49,7 +52,7 @@ async def run(output):
 
 
 def main():
-    parser = argparse.ArgumentParser(description='User-approved live Gemini sample (15 calls)')
+    parser = argparse.ArgumentParser(description='User-approved live ChatGPT sample (15 calls)')
     parser.add_argument('--output', type=Path, default=Path('output/qa-reports') / f'{date.today()}-dragster-text.md')
     args = parser.parse_args()
     asyncio.run(run(args.output))

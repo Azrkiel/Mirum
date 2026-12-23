@@ -55,7 +55,7 @@ def _ai_entry(client, entry, state, metadata):
     """AI-assisted entry: propose a draft from a request. Returns True when the typed form should be shown."""
     cid = entry['id']
     mode = st.radio('Entry method', ['Typed form', 'AI-assisted draft'], horizontal=True, key='v1gen_entry_' + cid)
-    if not ai_available(metadata): st.caption('AI is unavailable. The typed form works without provider credentials.')
+    if not ai_available(metadata): st.caption('AI is unavailable. The typed form works without it.')
     if mode != 'AI-assisted draft': return True
     text = st.text_area('Engineering request', max_chars=2000, key='v1gen_ai_prompt_' + cid)
     st.caption('AI only proposes data. It cannot finalize a brief or execute geometry.')

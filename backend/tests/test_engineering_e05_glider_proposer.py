@@ -345,8 +345,8 @@ def test_provider_schema_is_nullable_unions_only():
 
 
 def test_default_provider_is_the_engineering_provider():
-    from engineering.proposer import GeminiProposalProvider
-    assert isinstance(AiProposer(AiCallBudget(daily_calls=1, concurrency=1)).provider, GeminiProposalProvider)
+    from engineering.proposer import ChatGPTProposalProvider
+    assert isinstance(AiProposer(AiCallBudget(daily_calls=1, concurrency=1)).provider, ChatGPTProposalProvider)
 
 
 class EnvSpy(dict):

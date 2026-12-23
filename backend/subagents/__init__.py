@@ -19,7 +19,6 @@ Individual subagent modules are imported directly:
     from subagents.clarifier import ClarifierSubagent        # T4-07
     from subagents.aero import AeroSubagent                  # T4-08
     from subagents.telemetry_mixin import TelemetryMixin     # T4-09
-    from subagents.model_registry import ModelRegistry       # T4-10
 
 Status (2026-05-14)
 -------------------
@@ -32,7 +31,6 @@ Status (2026-05-14)
   ✅ T4-07  REASubagent + ClarifierSubagent                   [2026-05-14]
   ✅ T4-08  AeroSubagent (Domain D, parallel with assembler)  [2026-05-14]
   ✅ T4-09  TelemetryMixin + write_subagent_span              [2026-05-14]
-  ✅ T4-10  ModelRegistry + /admin/model-config endpoint      [2026-05-14]
 """
 
 from subagents.messages import (  # noqa: F401

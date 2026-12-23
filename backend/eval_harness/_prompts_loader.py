@@ -1,7 +1,7 @@
 """Pure-stdlib loader and filter for prompts.json.
 
 Split out from runner.py so the filter contract can be unit-tested without
-importing google-generativeai or any other heavy runtime dep. Both
+importing the orchestrator or any other heavy runtime dep. Both
 `runner.py` and `backend/tests/test_runner_filters.py` consume this module.
 
 Filter semantics:

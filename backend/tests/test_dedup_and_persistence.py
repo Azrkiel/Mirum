@@ -6,12 +6,10 @@ is infrastructure and is not part of this port.
     python -m pytest backend/tests/test_dedup_and_persistence.py
 """
 
-import os
 import pathlib
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-os.environ.setdefault("GEMINI_API_KEY_HEAVY", "test-key")
 
 from agents import group_parts_by_description  # noqa: E402
 from schemas import PartDefinition  # noqa: E402

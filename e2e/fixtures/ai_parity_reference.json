@@ -1,22 +1,27 @@
 {
-  "_source": "Hand-written from B13 qualification run 44358308796 (key k6). Update deliberately, never from a build.",
-  "_reanchor": "2026-11-21 K13: engineering.proposer and engineering.dragster_proposer source_sha256 re-anchored after the owner-approved threading-only change (ledger/budget writes moved off the event loop; prompts, schema and settings unchanged). image_id, run_id and commit remain the historical B13 qualification.",
+  "_source": "'current' is written by hand with each deliberate change, never from a build. 'historical_gemini' is B13 qualification run 44358308796 (key k6), kept as the record of what was qualified; Gemini was removed on 2026-12-22 and no ChatGPT model has been qualified.",
   "python_prefix": "3.10.22",
-  "google_genai_version": "2.8.0",
   "provider_settings": {
-    "provider": "gemini",
-    "sdk_version": "google-genai/2.8.0",
-    "model": "gemini-4-hydrogen",
-    "temperature": 0.4,
-    "max_tokens": 4096,
-    "thinking_level": "low"
+    "provider": "chatgpt",
+    "sdk_version": "mirum-chatgpt-connection/1",
+    "model": "selected-on-the-page",
+    "temperature": null,
+    "max_tokens": null,
+    "thinking_level": null
   },
   "prompt_versions": {
     "engineering_extraction": "engineering_extraction_v1",
     "engineering_schema": "engineering_proposal_v1"
   },
-  "tls_os_trust": false,
-  "qualified": {
+  "current": {
+    "source_sha256": {
+      "engineering.proposer": "f39690893a77cb3df09a06306760a73a5909972563c3ee2dc38504a2ca0bb60d",
+      "engineering.dragster_proposer": "6dd8167c71b98a53791478fedafec0a9ff5e1d8e2d6f40510d90376c14e60364",
+      "config": "4ca58aaa082d7572e35be0d3711707c21baa359ff95f48facbe4bf8288863dc1",
+      "generation_provider": "c655147eae3d2d5db10f01055c54a5f9f79dab38b66a90da3477e70d02e870ed"
+    }
+  },
+  "historical_gemini": {
     "run_id": 44358308796,
     "commit": "f11cf90ff299ec8feb2775bf7096cfd2d4bd63cc",
     "image_id": "sha256:3527bfa6cb569d6f655054e080904a99f37427c9682c1706d53227d4e2a44f86",
@@ -25,6 +30,17 @@
       "engineering.dragster_proposer": "6dd8167c71b98a53791478fedafec0a9ff5e1d8e2d6f40510d90376c14e60364",
       "config": "f777d21de4749c2e4ddc8569c96b4da955de2acaa734bc89704e644b64d5d0b1",
       "subagents.model_registry": "e72505d7a1650f6dd8925700f8bd9e0ba9789ca71166169a8054d27b5c98c22e"
-    }
+    },
+    "provider_settings": {
+      "provider": "gemini",
+      "sdk_version": "google-genai/2.8.0",
+      "model": "gemini-4-hydrogen",
+      "temperature": 0.4,
+      "max_tokens": 4096,
+      "thinking_level": "low"
+    },
+    "google_genai_version": "2.8.0",
+    "tls_os_trust": false,
+    "_reanchor": "2026-11-21 K13: engineering.proposer and engineering.dragster_proposer source_sha256 re-anchored after the owner-approved threading-only change (ledger/budget writes moved off the event loop; prompts, schema and settings unchanged). image_id, run_id and commit remain the historical B13 qualification."
   }
 }

@@ -8,7 +8,6 @@ revolve-first helpers in ``cad_utils`` (``make_nozzle_profile`` /
 shared *spec* surface used across the pipeline:
 
 * ``specs.PropulsionSpec``              — canonical Pydantic spec (imported by ``schemas``)
-* ``rea_schema.PROPULSION_SPEC_SCHEMA`` — Gemini ``response_schema`` for the REA branch
 * ``rea_schema.mentions_propulsion``    — deterministic Domain-F routing for the classifier
 * ``validation.validate_all``           — physics checks run live in the REA path
 

@@ -145,15 +145,12 @@ def test_config_defaults_and_overrides(monkeypatch):
     import importlib
     import config
     assert config.ENGINEERING_AI_DAILY_CALLS == 200 and config.ENGINEERING_AI_CONCURRENCY == 2
-    assert config.ENGINEERING_TLS_OS_TRUST is False
     assert config.ENGINEERING_DRAFT_TTL_SECONDS == 4 * 3600
     monkeypatch.setenv('MIRUM_ENGINEERING_AI_DAILY_CALLS', '0')
-    monkeypatch.setenv('MIRUM_ENGINEERING_TLS_OS_TRUST', 'true')
     monkeypatch.setenv('MIRUM_ENGINEERING_AI_CONCURRENCY', 'garbage')
     try:
         reloaded = importlib.reload(config)
         assert reloaded.ENGINEERING_AI_DAILY_CALLS == 0
-        assert reloaded.ENGINEERING_TLS_OS_TRUST is True
         assert reloaded.ENGINEERING_AI_CONCURRENCY == 2
     finally:
         monkeypatch.undo()

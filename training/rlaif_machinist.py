@@ -5,7 +5,8 @@ Applies Reinforcement Learning from AI Feedback (RLAIF) to the SFT-fine-tuned
 Machinist model (T2-11). Uses a hybrid reward signal:
   - Execution reward (binary): does the CadQuery script compile and produce
     a valid solid? Source: existing telemetry.py records.
-  - AI preference reward: Gemini rates geometric quality vs. prompt description.
+  - AI preference reward: switched off (2026-12-22). It used Gemini, which Mirum no
+    longer calls; the preference term is 0 until another judge is chosen.
   - Hybrid: 0.7 * execution_reward + 0.3 * preference_reward
 
 Also implements macro-action credit assignment (from MA-RLHF research):
@@ -54,9 +55,6 @@ PREFERENCE_REWARD_MIN = -1.0
 
 HYBRID_EXECUTION_WEIGHT = 0.7
 HYBRID_PREFERENCE_WEIGHT = 0.3
-
-# Gemini model for preference scoring
-PREFERENCE_MODEL = "gemini-3.1-flash-preview"
 
 
 def compute_execution_reward(script: str, timeout: int = 30) -> float:
@@ -126,61 +124,6 @@ def compute_execution_reward(script: str, timeout: int = 30) -> float:
                 os.unlink(p)
             except OSError:
                 pass
-
-
-async def compute_preference_reward(
-    script: str,
-    prompt: str,
-    rendered_image_path: Optional[str] = None,
-    api_key: Optional[str] = None,
-) -> float:
-    """Compute AI preference reward using Gemini.
-
-    Asks Gemini: "On a scale of 1–5, how well does this 3D model match
-    the description?" Normalizes to [-1, 1].
-
-    Args:
-        script: The CadQuery script (used if image not available).
-        prompt: Original design prompt.
-        rendered_image_path: Optional path to rendered GLB screenshot.
-            If None, evaluates based on code quality inspection.
-        api_key: Gemini API key.
-
-    Returns:
-        Preference reward in [-1, 1].
-    """
-    import google.generativeai as genai  # type: ignore
-
-    if api_key:
-        genai.configure(api_key=api_key)
-
-    model = genai.GenerativeModel(
-        model_name=PREFERENCE_MODEL,
-        system_instruction=(
-            "You are a mechanical engineering quality reviewer. "
-            "Rate how well a CadQuery script implements a given design brief. "
-            "Respond with ONLY a JSON object: {\"score\": <integer 1-5>, \"reason\": \"<brief>\"}. "
-            "Score 1: completely wrong geometry, Score 3: mostly correct with minor issues, "
-            "Score 5: perfectly matches the brief with clean geometry."
-        ),
-    )
-
-    prompt_text = (
-        f"Design brief: {prompt}\n\n"
-        f"CadQuery script:\n```python\n{script[:2000]}\n```\n\n"
-        "Rate how well this script implements the design brief (1-5)."
-    )
-
-    try:
-        response = await model.generate_content_async(prompt_text)
-        data = json.loads(response.text)
-        score = float(data.get("score", 3))
-        # Normalize [1, 5] → [-1, 1]
-        normalized = (score - 3.0) / 2.0
-        return float(normalized)
-    except Exception as exc:  # noqa: BLE001
-        logger.debug("Preference reward API error: %s", exc)
-        return 0.0  # neutral on error
 
 
 def compute_hybrid_reward(
@@ -373,7 +316,6 @@ class RLAIFConfig:
     # Reward weights
     execution_weight: float = HYBRID_EXECUTION_WEIGHT
     preference_weight: float = HYBRID_PREFERENCE_WEIGHT
-    use_preference_reward: bool = True
 
     # Generation config
     max_new_tokens: int = 2048
@@ -383,10 +325,6 @@ class RLAIFConfig:
     # Macro-action settings
     use_macro_action_credit: bool = True
     macro_discount: float = 0.99
-
-    # Gemini API
-    gemini_api_key: Optional[str] = None
-    preference_eval_fraction: float = 0.3  # Fraction of batches to evaluate with Gemini
 
     # Hardware
     device: str = "auto"           # "auto", "cpu", "cuda", "cuda:0", etc.
@@ -430,7 +368,7 @@ def load_prompt_dataset(
                 try:
                     record = json.loads(line.strip())
                     prompt = record.get("prompt", record.get("part_description", ""))
-                    if not prompt:
+                    if not prompt or record.get("reusable") is False:  # made from an uploaded file
                         continue
                     if record.get("success", True) is False:
                         failed_prompts.append(prompt)
@@ -577,7 +515,6 @@ class RLAIFMachinist:
         if self._trainer is None:
             self._initialize()
 
-        import asyncio
         import random
 
         os.makedirs(self.config.output_dir, exist_ok=True)
@@ -638,23 +575,7 @@ class RLAIFMachinist:
                 for prompt, script in zip(batch_prompts, generated_texts):
                     exec_r = compute_execution_reward(script)
 
-                    pref_r = 0.0
-                    use_pref = (
-                        self.config.use_preference_reward
-                        and step % int(1.0 / max(self.config.preference_eval_fraction, 0.01)) == 0
-                    )
-                    if use_pref:
-                        try:
-                            pref_r = asyncio.get_event_loop().run_until_complete(
-                                compute_preference_reward(
-                                    script, prompt,
-                                    api_key=self.config.gemini_api_key,
-                                )
-                            )
-                        except Exception as exc:  # noqa: BLE001
-                            logger.debug("Preference reward error: %s", exc)
-
-                    hybrid_r = compute_hybrid_reward(exec_r, pref_r)
+                    hybrid_r = compute_hybrid_reward(exec_r, 0.0)
 
                     if self.config.use_macro_action_credit:
                         macro_actions = segment_into_macro_actions(script)
@@ -830,12 +751,6 @@ def main():
     train_p.add_argument("--telemetry", default=None, help="Telemetry JSONL for prompts")
     train_p.add_argument("--steps", type=int, default=10_000)
     train_p.add_argument("--batch-size", type=int, default=64)
-    train_p.add_argument("--no-preference-reward", action="store_true")
-    train_p.add_argument(
-        "--gemini-api-key",
-        default=os.environ.get("GEMINI_API_KEY_HEAVY"),
-        help="Heavy-tier Gemini key for preference scoring (default: GEMINI_API_KEY_HEAVY env var)",
-    )
     train_p.add_argument("--no-4bit", action="store_true")
 
     eval_p = subparsers.add_parser("eval", help="Evaluate RLAIF vs SFT")
@@ -856,8 +771,6 @@ def main():
             output_dir=args.output,
             n_steps=args.steps,
             batch_size=args.batch_size,
-            use_preference_reward=not args.no_preference_reward,
-            gemini_api_key=args.gemini_api_key,
             load_in_4bit=not args.no_4bit,
         )
 

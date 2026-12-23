@@ -1,23 +1,24 @@
 """Bounded AI data extraction into the same offline review service.
 
 No executable source, native work, finalization or job execution occurs here.
-Provider imports/credentials are lazy and never reach logs or subprocesses.
+The model call goes through the signed-in person's own ChatGPT account (generation_provider); Mirum holds
+no model key.
 """
 from __future__ import annotations
 
 import asyncio
 from datetime import datetime, timezone
-from importlib.metadata import version
 import hashlib
 import json
 import math
-import os
 from threading import RLock
 import time
 from typing import Annotated, Literal, Protocol
 from uuid import uuid4
 
 from pydantic import Field, StringConstraints, ValidationError
+
+from generation_provider import ChatGPTGenerationError, connection_configured, generation_model, require_selection
 
 from .briefs import BriefService, InputIssue, PreparedDraft, RevisionConflict
 from .capabilities import CAPABILITY
@@ -98,7 +99,7 @@ SERVER_CONSTANT_FIELDS = ('schema_version', 'capability', 'required_checks')
 
 
 def provider_schema() -> dict:
-    """Project our strict local model to the Gemini schema subset.
+    """Project our strict local model to a small schema subset for the request.
 
     Only nullable Optional unions occur here. Local validation keeps every
     constraint omitted by that subset (bounds, unknown fields, strict types).
@@ -131,11 +132,13 @@ def provider_schema() -> dict:
 
 
 class ProviderSettings(ContractModel):
-    provider: Literal['gemini', 'fixture']
+    # 'gemini' is only ever read back: audit records written before 2026-12-22 name it.
+    provider: Literal['chatgpt', 'gemini', 'fixture']
     sdk_version: Text
     model: Text
-    temperature: float = Field(ge=0, le=2)
-    max_tokens: int = Field(gt=0, le=4096)
+    # ChatGPT plan requests take neither setting, so both are absent there.
+    temperature: float | None = Field(default=None, ge=0, le=2)
+    max_tokens: int | None = Field(default=None, gt=0, le=4096)
     thinking_level: Text | None = None
 
 
@@ -152,85 +155,50 @@ class ProposalProvider(Protocol):
     async def generate(self, prompt: str, schema: dict, settings: ProviderSettings) -> ProviderReply: ...
 
 
-def _sdk_schema(node):
-    """Rename the projected schema's proto-style ``type_`` keys to ``google-genai`` ``type``."""
-    if isinstance(node, dict):
-        return {('type' if key == 'type_' else key): _sdk_schema(value) for key, value in node.items()}
+def plain_schema(node):
+    """The projected schema in ordinary JSON Schema words, as it is written into the request."""
     if isinstance(node, list):
-        return [_sdk_schema(value) for value in node]
-    return node
+        return [plain_schema(value) for value in node]
+    if not isinstance(node, dict):
+        return node
+    result = {}
+    for key, value in node.items():
+        if key == 'type_':
+            kind = value.lower()
+            result['type'] = [kind, 'null'] if node.get('nullable') is True else kind
+        elif key == 'enum' and node.get('nullable') is True:
+            result[key] = [*value, None]
+        elif key == 'properties':  # field names are data here: one may be called like a schema word
+            result[key] = {name: plain_schema(child) for name, child in value.items()}
+        elif key != 'nullable':
+            result[key] = plain_schema(value)
+    return result
 
 
-class GeminiProposalProvider:
+INSTRUCTIONS = 'You turn an engineering request into reviewable JSON data. Return only the JSON object.'
+
+
+class ChatGPTProposalProvider:
+    """One proposal call on the plan of the person whose request is being served."""
+    needs_sign_in = True
+
     @property
     def available(self):
-        return bool(os.environ.get('GEMINI_API_KEY_HEAVY', '').strip())
+        """The connection service is set up. Who is signed in is decided per request."""
+        return connection_configured()
 
     def settings(self):
-        from config import (GEMINI_MODEL_ENGINEERING_PREPARATION, GEMINI_ENGINEERING_MAX_OUTPUT_TOKENS,
-                            GEMINI_ENGINEERING_THINKING_LEVEL)
-        from subagents.model_registry import ModelRegistry
-        cfg = ModelRegistry.instance().get('clarifier')
-        return ProviderSettings(provider='gemini', sdk_version='google-genai/'+version('google-genai'),
-            model=GEMINI_MODEL_ENGINEERING_PREPARATION, temperature=cfg.temperature,
-            max_tokens=GEMINI_ENGINEERING_MAX_OUTPUT_TOKENS, thinking_level=GEMINI_ENGINEERING_THINKING_LEVEL)
+        return ProviderSettings(provider='chatgpt', sdk_version='mirum-chatgpt-connection/1',
+                                model=require_selection().model)
 
     async def generate(self, prompt, schema, settings):
-        import ssl
-        from google import genai
-        from google.genai import types
-        key = os.environ.get('GEMINI_API_KEY_HEAVY', '').strip()
-        if not key:
-            raise RuntimeError('AI preparation credentials unavailable')
-        import config
-        http_client = None
-        if config.ENGINEERING_TLS_OS_TRUST:
-            # Explicit local diagnostic opt-in (MIRUM_ENGINEERING_TLS_OS_TRUST): trust the
-            # OS store, e.g. behind TLS-intercepting antivirus. Any locally added root
-            # could then read the API key, so this is never the default.
-            context = ssl.create_default_context()
-            if not context.get_ca_certs(binary_form=True):
-                raise RuntimeError('AI preparation trusted roots unavailable')
-            import httpx
-            http_client = httpx.AsyncClient(verify=context)
-        try:
-            # The SDK deadline is in milliseconds and a single attempt: no SDK retries.
-            options = types.HttpOptions(timeout=int(CALL_SECONDS * 1000),
-                retry_options=types.HttpRetryOptions(attempts=1), httpx_async_client=http_client)
-            client = genai.Client(api_key=key, vertexai=False, http_options=options)
-            try:
-                generation = types.GenerateContentConfig(candidate_count=1, temperature=settings.temperature,
-                    max_output_tokens=settings.max_tokens, response_mime_type='application/json',
-                    response_schema=types.Schema(**_sdk_schema(schema)),
-                    thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel(settings.thinking_level.upper())))
-                leaked = False
-                try:
-                    reply = await asyncio.wait_for(client.aio.models.generate_content(
-                        model=settings.model.removeprefix('models/'), contents=prompt, config=generation), CALL_SECONDS)
-                except (asyncio.CancelledError, asyncio.TimeoutError):
-                    raise
-                except Exception as error:
-                    leaked = key in str(error) or key in repr(error)
-                    if not leaked:
-                        raise
-                if leaked:
-                    # Raised outside the except block so no key-bearing exception stays
-                    # reachable through __context__ or __cause__.
-                    raise RuntimeError('AI preparation provider call failed')
-                if reply.candidates is None or len(reply.candidates) != 1 or reply.candidates[0].finish_reason != types.FinishReason.STOP:
-                    raise RuntimeError('AI preparation did not return a complete candidate')
-                parts = reply.candidates[0].content.parts if reply.candidates[0].content else None
-                if not parts or any(not part.text or part.thought for part in parts):
-                    raise RuntimeError('AI preparation returned no JSON data')
-                text = ''.join(part.text for part in parts)
-                usage = reply.usage_metadata
-                return ProviderReply(text=text, prompt_tokens=(usage.prompt_token_count or 0) if usage else 0,
-                                     output_tokens=(usage.candidates_token_count or 0) if usage else 0)
-            finally:
-                await client.aio.aclose()
-        finally:
-            if http_client is not None:
-                await http_client.aclose()
+        selection = require_selection()
+        if selection.model != settings.model:
+            raise RuntimeError('AI preparation model changed during the request')
+        model = generation_model(selection, system_instruction=INSTRUCTIONS)
+        reply = await asyncio.wait_for(model.generate_content_async(
+            prompt, generation_config={'response_schema': plain_schema(schema)}), CALL_SECONDS)
+        return ProviderReply(text=reply.text)
 
 
 RAW_REPLY_AUDIT_CHARACTERS = 16384
@@ -399,7 +367,7 @@ class BriefProposer:
         if isinstance(call_seconds, bool) or not isinstance(call_seconds, (int, float)) or not math.isfinite(call_seconds) or not 0 < call_seconds <= 45:
             raise ValueError('AI call deadline must be positive and at most 45 seconds')
         self.service, self.ledger = service, ledger
-        self.provider = provider or GeminiProposalProvider()
+        self.provider = provider or ChatGPTProposalProvider()
         self.call_seconds = call_seconds
         self.budget = budget or AiCallBudget.from_config()
 
@@ -498,6 +466,9 @@ class BriefProposer:
         except RevisionConflict:
             status = 'conflict'
             raise
+        except ChatGPTGenerationError as failure:
+            # Fixed sentences only (sign in again, usage limit reached), never provider text.
+            return ProposalResult(state='unavailable', prepared=current, reasons=(str(failure),))
         except Exception:
             return ProposalResult(state='unavailable', prepared=current, reasons=('AI preparation service unavailable; use the form',))
         finally:

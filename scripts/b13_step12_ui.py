@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
-"""B13 step 12: ONE live proposal through the real review UI of the release stack.
+"""B13 step 12: one design through the real review UI of the release stack.
 
-Run by .github/workflows/b13-step12.yml only. The pure parts (case selection, displayed-vs-expected
+Run by .github/workflows/b13-step12-rehearsal.yml only. The pure parts (case selection, displayed-vs-expected
 comparison, call-budget checks, redaction) are unit-tested in backend/tests/test_b13_step12_driver.py
 and need only the standard library. Playwright is imported lazily, inside run_browser().
 
-Modes: live (default), --preflight-only (selectors, no spend), --rehearsal (AI off, typed draft).
+Only --rehearsal (AI off, typed draft) runs. The live and preflight modes drove the 2026-11 Gemini
+proposal and left with Gemini on 2026-12-22; their code stays because the rehearsal shares its checks.
 
-Budget (owner, 2026-11-19: "Yes, max 3 calls"): at most ONE proposal request, which is the initial
+Budget of those runs (owner, 2026-11-19: "Yes, max 3 calls"): at most ONE proposal request, which is the initial
 provider call plus the proposer's single schema repair (<= 2 calls), never retried, and no provider call
 afterwards. The count is read from the backend's own proposal ledger (the `audits` table, whose `calls`
 field the proposer writes before each provider call) through `docker compose exec`, before the
-proposal, after it, and after run/poll/download. The backend additionally enforces a hard
-MIRUM_ENGINEERING_AI_DAILY_CALLS=3 (e2e/compose/b13-step12.override.yml).
+proposal, after it, and after run/poll/download. The rehearsal must
+stay at 0 calls.
 
 Never prints or stores the access token, the provider key, prompts' raw replies or the ledger. Only
 counts, statuses and hashes leave this process.
@@ -776,12 +777,14 @@ def main(argv=None):
     args = ap.parse_args(argv)
     if args.rehearsal and args.preflight_only:
         ap.error('--rehearsal and --preflight-only are exclusive')
+    if not args.rehearsal:
+        ap.error('only --rehearsal runs; the live Gemini proposal was removed on 2026-12-22')
 
     token = os.environ.get('MIRUM_ACCESS_TOKEN', '')
     if len(token) < 32:
         print('MIRUM_ACCESS_TOKEN missing', file=sys.stderr)
         return EXIT_FAIL
-    secrets = [token, os.environ.get('GEMINI_API_KEY_HEAVY', '')]
+    secrets = [token]
     Path(args.evidence_dir).mkdir(parents=True, exist_ok=True)
     Path(args.download_dir).mkdir(parents=True, exist_ok=True)
     case = load_case(args.corpus, args.case_id)

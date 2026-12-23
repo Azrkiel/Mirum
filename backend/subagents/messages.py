@@ -64,7 +64,7 @@ class SubagentMessage:
         Convention: empty dict {} on skip/noop, not None.
     metadata : dict[str, Any]
         Observability fields written by the producing subagent:
-          model       — Gemini model_id used (or "none" for non-LLM agents)
+          model       — model used (or "none" for non-LLM agents)
           tokens_in   — prompt token count (0 if unavailable)
           tokens_out  — completion token count (0 if unavailable)
           latency_ms  — wall-clock time for this subagent's run()

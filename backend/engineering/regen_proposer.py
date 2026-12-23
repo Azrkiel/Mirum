@@ -2,8 +2,7 @@
 
 Asks a provider for reviewable DATA ONLY, maps the reply onto a copy of a packaged preset and
 returns a ``proposal_contract`` envelope. It never runs native work, never finalizes a brief and
-never logs or returns raw provider text. The provider SDK is imported lazily by the provider
-itself; importing this module reads no key and imports no SDK.
+never logs or returns raw provider text. Importing this module reads no key.
 """
 from __future__ import annotations
 
@@ -23,7 +22,7 @@ from .capabilities import GENERATOR_SPEC_PREFIX, REGEN
 from .contracts import ContractModel, FieldOrigin, Provenance, Text
 from .grounding import NumberField
 from .limits import run_in_thread_owned
-from .proposer import GeminiProposalProvider
+from .proposer import ChatGPTProposalProvider
 
 CALL_SECONDS = 45
 PROMPT_VERSION = 'regen_extraction_v1'
@@ -76,7 +75,7 @@ FIELD_KINDS.update(channel_count=NumberField('dimensionless', '1'),
 
 
 def provider_schema() -> dict:
-    """Project the strict local model to the Gemini schema subset (nullable Optional unions only)."""
+    """Project the strict local model to the small request schema subset (nullable Optional unions only)."""
     schema = RegenResponse.model_json_schema()
     definitions = schema.get('$defs', {})
 
@@ -145,7 +144,7 @@ def _check_prompt(prompt):
 class AiProposer:
     def __init__(self, budget, provider=None):
         self.budget = budget
-        self.provider = provider or GeminiProposalProvider()
+        self.provider = provider or ChatGPTProposalProvider()
 
     def _payload(self) -> dict:
         return dict(capability=proposal_contract.reference(REGEN))

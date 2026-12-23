@@ -3,7 +3,7 @@
 
 Run inside an image with backend/ on sys.path (PYTHONPATH=/app/backend or /workspace/backend).
 Makes no network or model call.  Used by e2e/test_ai_parity.py to prove the release image
-matches the Dockerfile.verify image that B13 qualified on.
+matches the Dockerfile.verify image that CI tests.
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ import sys
 from importlib import metadata
 from pathlib import Path
 
-ROOT_DIST = "google-genai"
+ROOT_DIST = "httpx"  # the client that carries model calls to the ChatGPT connection service
 
 
 def _norm(name: str) -> str:
@@ -56,12 +56,14 @@ def fingerprint() -> dict:
     import certifi
     import config
     from engineering import dragster_proposer, proposer
-    from engineering.proposer import GeminiProposalProvider
+    from engineering.proposer import ChatGPTProposalProvider
+    from generation_provider import ChatGPTSelection, use_selection
 
-    settings = GeminiProposalProvider().settings()
+    # The model is each person's own choice, so it is fixed to a placeholder here.
+    with use_selection(ChatGPTSelection(model="selected-on-the-page", session="-" * 43)):
+        settings = ChatGPTProposalProvider().settings()
     config_env = {k: getattr(config, k) for k in sorted(dir(config))
-                  if (k.startswith("ENGINEERING_") or k.startswith("GEMINI_MODEL")
-                      or k.startswith("GEMINI_ENGINEERING"))
+                  if k.startswith("ENGINEERING_")
                   and isinstance(getattr(config, k), (str, int, float, bool, type(None)))}
     return {
         "python_version": sys.version,
@@ -71,12 +73,11 @@ def fingerprint() -> dict:
             "engineering_schema": proposer.SCHEMA_VERSION,
             "dragster_interpret": dragster_proposer.PROMPT_VERSION,
         },
-        "google_genai_closure": dependency_closure(ROOT_DIST),
+        "http_client_closure": dependency_closure(ROOT_DIST),
         "certifi_bundle_sha256": _sha256(Path(certifi.where())),
         "source_sha256": {m: _module_sha(m) for m in (
             "engineering.proposer", "engineering.dragster_proposer",
-            "config", "subagents.model_registry")},
-        "tls_os_trust": config.ENGINEERING_TLS_OS_TRUST,
+            "config", "generation_provider")},
         "ai_config": config_env,
     }
 

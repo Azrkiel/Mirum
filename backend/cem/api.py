@@ -11,7 +11,7 @@ import time
 import uuid
 
 from fastapi import HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import Field
 
 from process_runner import ProcessRunner
@@ -153,8 +153,14 @@ def attach_cem_routes(app, limiter):
     @limiter.limit('10/minute')
     async def glider_requirements(body: TextRequest, request: Request):
         from cem.extraction import extract
+        from generation_provider import ChatGPTGenerationError, selection_from_headers, use_selection
         try:
-            return await extract(body.prompt)
+            with use_selection(selection_from_headers(request.headers)):
+                return await extract(body.prompt)
+        except ChatGPTGenerationError as error:
+            # A fixed sentence: sign in, usage limit, and so on. Answered here because cem.app has no handler for it.
+            return JSONResponse(status_code=409, content=dict(detail=str(error), provider_error=error.code),
+                                headers={'Cache-Control': 'no-store'})
         except Exception:
             logger.exception('CEM requirements translation failed')
             raise HTTPException(503, 'Requirements translation unavailable; use the typed mission form') from None

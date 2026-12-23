@@ -204,7 +204,6 @@ def item5() -> dict:
     except ImportError:
         return {'pass': False, 'why': 'fastapi and httpx are needed to run the real app'}
     env = dict(os.environ, PYTHONPATH=f'{ROOT / "backend"}{os.pathsep}{ROOT}')
-    env.setdefault('GEMINI_API_KEY_HEAVY', 'offline-fixture-never-sent')
     proc = subprocess.run([sys.executable, '-m', 'pytest', '-q', '-p', 'no:cacheprovider',
                            'tests/test_mel_m5_transports.py'], cwd=ROOT / 'backend', env=env,
                           capture_output=True, text=True, timeout=900)

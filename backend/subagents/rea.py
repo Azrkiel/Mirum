@@ -3,9 +3,8 @@ T4-07a: REASubagent — wraps agents.run_rea().
 ==============================================
 
 Requirements Engineering Agent (REA) extracts structured design requirements
-(DesignRequirements) from a natural-language prompt using the Gemini Lite model.
+(DesignRequirements) from a natural-language prompt using the selected ChatGPT model.
 
-Uses GEMINI_MODEL_LITE by default (fast, cheap) — configurable via ModelRegistry.
 """
 
 from __future__ import annotations
@@ -31,7 +30,7 @@ class REASubagent(SubagentBase):
         "domain":       str,           # inferred_domain ("A"–"E") or ""
     }
 
-    On failure (Gemini unavailable, parse error) the payload has
+    On failure (model unavailable, parse error) the payload has
     ``requirements=None`` and ``domain=""`` — the Planner handles
     this gracefully by planning without requirements.
     """

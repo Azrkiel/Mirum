@@ -5,12 +5,12 @@ Tests cover:
   1. ``rendering.render_zebra()`` — synthetic fallback always produces a PNG
   2. ``rendering.is_rendering_available()`` — returns bool without crashing
   3. ``rendering._write_minimal_png()`` — stdlib-only fallback PNG is valid
-  4. ``continuity_check.check_g2_vlm_zebra()`` — mocked Gemini Vision; pass and fail paths
-  5. ``geometry_analysis.check_curvature_via_vlm()`` — mocked Gemini Vision; severity mapping
+  4. ``continuity_check.check_g2_vlm_zebra()`` — a mocked model; pass and fail paths
+  5. ``geometry_analysis.check_curvature_via_vlm()`` — a mocked model; severity mapping
   6. Integration: both stubs no longer return the old stub sentinels
      ("vlm_zebra_stub", "vlm_stub") — they reach the rendering or API path
 
-All tests run without a display, a Gemini API key, or pyrender installed.
+All tests run without a display, a ChatGPT sign-in, or pyrender installed.
 The MIRUM_NO_PYRENDER=1 env var forces the synthetic fallback in all tests.
 """
 
@@ -37,39 +37,11 @@ if str(_BACKEND) not in sys.path:
     sys.path.insert(0, str(_BACKEND))
 
 # ---------------------------------------------------------------------------
-# Inject a stub google.generativeai into sys.modules so tests run without
-# the real google-generativeai package installed (it's only in Docker).
-# The real production code does a lazy ``import google.generativeai as genai``
-# inside function bodies, so the stub is resolved at call time.
-# ---------------------------------------------------------------------------
-
-def _make_genai_stub():
-    """Return a MagicMock configured to look like google.generativeai."""
-    stub = MagicMock()
-    stub.GenerativeModel = MagicMock  # replaced per-test as needed
-    return stub
-
-
-if "google.generativeai" not in sys.modules:
-    import types as _types
-
-    _google_pkg = sys.modules.get("google")
-    if _google_pkg is None:
-        _google_pkg = _types.ModuleType("google")
-        _google_pkg.__path__ = []  # namespace package
-        sys.modules["google"] = _google_pkg
-
-    _genai_stub = _make_genai_stub()
-    sys.modules["google.generativeai"] = _genai_stub
-    _google_pkg.generativeai = _genai_stub  # type: ignore[attr-defined]
-
-
-# ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
 
 def _make_mock_vision_response(data: dict) -> MagicMock:
-    """Return a mock that looks like a Gemini GenerateContentResponse."""
+    """Return a mock that looks like a completed model reply."""
     resp = MagicMock()
     resp.text = json.dumps(data)
     return resp
@@ -164,16 +136,21 @@ class TestRenderingModule(unittest.TestCase):
 
 class TestCheckG2VlmZebra(unittest.IsolatedAsyncioTestCase):
 
+    def _use(self, model) -> None:
+        """Every model call in this test gets ``model``."""
+        patcher = patch("generation_provider.generation_model", return_value=model)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     async def _call_with_mock_vision(self, vision_response: dict) -> "G2CheckResult":  # type: ignore[name-defined]  # noqa: F821
-        """Run check_g2_vlm_zebra() with a mocked Gemini Vision response."""
+        """Run check_g2_vlm_zebra() with a a mocked model response."""
         from continuity_check import check_g2_vlm_zebra
 
         mock_resp = _make_mock_vision_response(vision_response)
         mock_model = AsyncMock()
         mock_model.generate_content_async.return_value = mock_resp
 
-        # Patch GenerativeModel on the stub module already in sys.modules
-        sys.modules["google.generativeai"].GenerativeModel = MagicMock(return_value=mock_model)
+        self._use(mock_model)
 
         with patch("rendering.render_zebra") as mock_render:
             # Make render_zebra write a real minimal PNG
@@ -226,12 +203,12 @@ class TestCheckG2VlmZebra(unittest.IsolatedAsyncioTestCase):
         self.assertIn("render_failed", result.method)
 
     async def test_vision_api_failure_returns_pass_not_raises(self):
-        """If Gemini Vision raises, check_g2_vlm_zebra must return passed=True, never raise."""
+        """If the model call raises, check_g2_vlm_zebra must return passed=True, never raise."""
         from continuity_check import check_g2_vlm_zebra
 
         mock_model = AsyncMock()
         mock_model.generate_content_async.side_effect = RuntimeError("API quota exceeded")
-        sys.modules["google.generativeai"].GenerativeModel = MagicMock(return_value=mock_model)
+        self._use(mock_model)
 
         with patch("rendering.render_zebra") as mock_render:
             def _fake_render(step_path, out_path, **kw):
@@ -253,20 +230,25 @@ class TestCheckG2VlmZebra(unittest.IsolatedAsyncioTestCase):
 
 class TestCheckCurvatureViaVlm(unittest.IsolatedAsyncioTestCase):
 
+    def _use(self, model) -> None:
+        """Every model call in this test gets ``model``."""
+        patcher = patch("generation_provider.generation_model", return_value=model)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     async def _call_with_mock(
         self,
         vision_response: dict,
         image_path: str,
     ) -> "GaussianCurvatureResult":  # type: ignore[name-defined]  # noqa: F821
-        """Run check_curvature_via_vlm() with a mocked Gemini Vision response."""
+        """Run check_curvature_via_vlm() with a a mocked model response."""
         from geometry_analysis import check_curvature_via_vlm
 
         mock_resp = _make_mock_vision_response(vision_response)
         mock_model = AsyncMock()
         mock_model.generate_content_async.return_value = mock_resp
 
-        # Patch on the stub module already in sys.modules
-        sys.modules["google.generativeai"].GenerativeModel = MagicMock(return_value=mock_model)
+        self._use(mock_model)
         result = await check_curvature_via_vlm(image_path, "ergonomic grip handle")
         return result
 
@@ -336,12 +318,12 @@ class TestCheckCurvatureViaVlm(unittest.IsolatedAsyncioTestCase):
         self.assertIn("missing", result.method)
 
     async def test_vision_api_failure_returns_pass_not_raises(self):
-        """If Gemini Vision raises, return passed=True (non-blocking)."""
+        """If the model call raises, return passed=True (non-blocking)."""
         from geometry_analysis import check_curvature_via_vlm
 
         mock_model = AsyncMock()
         mock_model.generate_content_async.side_effect = RuntimeError("network error")
-        sys.modules["google.generativeai"].GenerativeModel = MagicMock(return_value=mock_model)
+        self._use(mock_model)
 
         with tempfile.TemporaryDirectory() as tmp:
             img_path = _minimal_png_path(tmp)

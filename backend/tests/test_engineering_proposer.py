@@ -6,7 +6,6 @@ from pathlib import Path
 import subprocess
 import sys
 import time
-import traceback
 
 import pytest
 
@@ -174,280 +173,210 @@ def test_finalized_revision_cannot_start_proposal_and_execution_has_no_provider(
     assert result.state == 'cancelled' and provider.calls == []
 
 
-class FakeGenai:
-    """Offline stand-in for ``google.genai.Client``. Records every constructor call and request."""
+SESSION = 'a' * 43
+MODEL = 'fixture-model'
+
+
+class FakeChatGPT:
+    """Offline stand-in for the ChatGPT connection. Records whose account, which model and what was asked."""
     def __init__(self, monkeypatch, behaviour=None):
-        from google import genai
-        self.clients, self.requests, self.events = [], [], []
-        self.behaviour = behaviour or (lambda: self.reply())
+        from engineering import proposer as module
+        self.requests, self.events = [], []
+        self.behaviour = behaviour or self.reply
         fake = self
-        class Models:
-            async def generate_content(self, *, model, contents, config):
-                fake.requests.append(dict(model=model, contents=contents, config=config))
+        monkeypatch.setenv('MIRUM_CHATGPT_URL', 'http://chatgpt.invalid:8765')
+        monkeypatch.setenv('MIRUM_ACCESS_TOKEN', 'local')
+
+        class Model:
+            def __init__(self, selection, system_instruction):
+                self.selection, self.system_instruction = selection, system_instruction
+            async def generate_content_async(self, prompt, *, generation_config=None):
+                fake.requests.append(dict(selection=self.selection, instructions=self.system_instruction,
+                                          prompt=prompt, config=generation_config))
                 fake.events.append('called')
-                return await fake.behaviour()
-        class Aio:
-            models = Models()
-            async def aclose(self):
-                fake.events.append('closed')
-        class Client:
-            def __init__(self, **kwargs):
-                fake.clients.append(kwargs)
-                self.aio = Aio()
-        monkeypatch.setattr(genai, 'Client', Client)
+                try: return await fake.behaviour()
+                finally: fake.events.append('finished')
+        monkeypatch.setattr(module, 'generation_model',
+                            lambda selection, *, system_instruction: Model(selection, system_instruction))
 
-    async def reply(self, text=None, finish='STOP', parts=None):
-        from google.genai import types
-        if parts is None:
-            parts = [types.Part(text=response() if text is None else text)]
-        return types.GenerateContentResponse(
-            candidates=[types.Candidate(finish_reason=types.FinishReason[finish], content=types.Content(role='model', parts=parts))],
-            usage_metadata=types.GenerateContentResponseUsageMetadata(prompt_token_count=10, candidates_token_count=20))
+    async def reply(self, text=None):
+        from types import SimpleNamespace
+        return SimpleNamespace(text=response() if text is None else text)
 
 
-def test_sdk_schema_builds_offline_and_request_pins_every_limit(monkeypatch):
-    from google.genai import types
-    from engineering.proposer import GeminiProposalProvider, provider_schema
-    fake = FakeGenai(monkeypatch)
-    monkeypatch.setenv('GEMINI_API_KEY_HEAVY', 'offline-placeholder')
-    provider = GeminiProposalProvider()
-    result = asyncio.run(provider.generate('fixture', provider_schema(), provider.settings()))
-    assert result.prompt_tokens == 10 and result.output_tokens == 20
-    assert fake.events == ['called', 'closed']
-    (kwargs,) = fake.clients
-    assert kwargs['api_key'] == 'offline-placeholder' and kwargs['vertexai'] is False
-    options = kwargs['http_options']
-    assert options.timeout == 45000                       # milliseconds, never longer than the 45 s deadline
-    assert options.retry_options.attempts == 1            # SDK retries disabled: exactly one attempt
-    assert options.httpx_async_client is None and options.async_client_args is None
+def signed_in(call, model=MODEL, session=SESSION):
+    """Run ``call`` as the request of a person signed in with ChatGPT."""
+    from generation_provider import ChatGPTSelection, use_selection
+    with use_selection(ChatGPTSelection(model=model, session=session)):
+        return call()
+
+
+def generate(provider):
+    from engineering.proposer import provider_schema
+    return asyncio.run(provider.generate('fixture', provider_schema(), provider.settings()))
+
+
+def test_request_carries_the_account_model_and_schema_and_nothing_else(monkeypatch):
+    from engineering.proposer import ChatGPTProposalProvider, INSTRUCTIONS, plain_schema, provider_schema
+    fake = FakeChatGPT(monkeypatch)
+    assert signed_in(lambda: generate(ChatGPTProposalProvider())).text == response()
     (request,) = fake.requests
-    assert request['model'] == 'gemini-4-hydrogen'
-    assert request['contents'] == 'fixture'
-    config = request['config']
-    assert config.temperature == 0.4 and config.max_output_tokens == 4096 and config.candidate_count == 1
-    assert config.response_mime_type == 'application/json'
-    assert config.thinking_config.thinking_level == types.ThinkingLevel.LOW
-    assert not config.thinking_config.include_thoughts
-    assert config.response_schema.type == types.Type.OBJECT
-    assert config.response_schema.properties['state'].type == types.Type.STRING
-    assert config.response_schema.properties['fields'].properties['mode'].nullable is True
+    assert (request['selection'].model, request['selection'].session) == (MODEL, SESSION)
+    assert request['prompt'] == 'fixture' and request['instructions'] == INSTRUCTIONS
+    assert request['config'] == {'response_schema': plain_schema(provider_schema())}
 
 
-def test_provider_schema_converts_to_the_current_sdk_type():
-    from google.genai import types
-    from engineering.proposer import provider_schema, _sdk_schema
-    assert types.Schema(**_sdk_schema(provider_schema()))
-    assert 'type_' not in json.dumps(_sdk_schema(provider_schema()))
+def test_schema_is_written_in_ordinary_json_schema_words():
+    from engineering.proposer import plain_schema, provider_schema
+    schema = plain_schema(provider_schema())
+    assert schema['type'] == 'object' and schema['properties']['state']['type'] == 'string'
+    mode = schema['properties']['fields']['properties']['mode']
+    assert mode == {'type': ['string', 'null'], 'enum': ['fixed_design', 'bounded_thickness', None]}
+    assert 'type_' not in json.dumps(schema) and 'nullable' not in json.dumps(schema)
 
 
-def test_thinking_level_is_an_explicit_recorded_setting():
-    import config
-    from engineering.proposer import GeminiProposalProvider
-    assert config.GEMINI_ENGINEERING_THINKING_LEVEL == 'low'
-    assert GeminiProposalProvider().settings().thinking_level == 'low'
-    assert GeminiProposalProvider().settings().sdk_version.startswith('google-genai/')
+def test_settings_record_the_person_s_model_and_no_unused_setting():
+    from engineering.proposer import ChatGPTProposalProvider
+    recorded = signed_in(lambda: ChatGPTProposalProvider().settings(), model='another-model')
+    assert recorded.model_dump() == dict(provider='chatgpt', sdk_version='mirum-chatgpt-connection/1', model='another-model',
+                                         temperature=None, max_tokens=None, thinking_level=None)
 
 
-def test_hung_call_is_cancelled_at_the_deadline_and_the_client_closed(monkeypatch):
+def test_audits_of_the_removed_provider_can_still_be_read():
+    from engineering.proposer import ProviderSettings
+    old = dict(provider='gemini', sdk_version='google-genai/2.8.0', model='gemini-4-hydrogen', temperature=0.4,
+               max_tokens=4096, thinking_level='low')
+    assert ProviderSettings.model_validate_json(json.dumps(old)).model_dump() == old
+
+
+def test_without_a_sign_in_there_is_no_call_and_the_reason_is_shown(monkeypatch):
+    from engineering.proposer import ChatGPTProposalProvider
+    fake = FakeChatGPT(monkeypatch)
+    _, draft, proposer, ledger = setup(ChatGPTProposalProvider())
+    result = propose(proposer, draft)
+    assert result.state == 'unavailable' and fake.requests == []
+    with pytest.raises(KeyError): ledger.read(draft.draft_id, 1)
+
+
+def test_available_means_the_connection_service_is_configured(monkeypatch):
+    from engineering.proposer import ChatGPTProposalProvider
+    monkeypatch.delenv('MIRUM_CHATGPT_URL', raising=False)
+    monkeypatch.setenv('MIRUM_ACCESS_TOKEN', 'local')
+    assert ChatGPTProposalProvider().available is False
+    monkeypatch.setenv('MIRUM_CHATGPT_URL', 'http://chatgpt:8765')
+    assert ChatGPTProposalProvider().available is True
+
+
+def test_a_model_changed_during_the_request_is_refused(monkeypatch):
+    from engineering.proposer import ChatGPTProposalProvider, provider_schema
+    fake = FakeChatGPT(monkeypatch)
+    provider = ChatGPTProposalProvider()
+    first = signed_in(provider.settings)
+    with pytest.raises(RuntimeError, match='model changed'):
+        signed_in(lambda: asyncio.run(provider.generate('fixture', provider_schema(), first)), model='other')
+    assert fake.requests == []
+
+
+def test_two_people_at_once_each_use_their_own_account(monkeypatch):
+    from engineering.proposer import ChatGPTProposalProvider, provider_schema
+    from generation_provider import ChatGPTSelection, use_selection
+    async def slow():
+        await asyncio.sleep(0.01)
+        return await fake.reply()
+    fake = FakeChatGPT(monkeypatch, behaviour=slow)
+    provider = ChatGPTProposalProvider()  # one provider object serves every request
+    async def request(name):
+        with use_selection(ChatGPTSelection(model='model-' + name, session=name * 43)):
+            chosen = provider.settings()
+            await asyncio.sleep(0)
+            await provider.generate(name, provider_schema(), chosen)
+    async def run(): await asyncio.gather(*(request(name) for name in 'abcd'))
+    asyncio.run(run())
+    assert sorted((r['prompt'], r['selection'].model, r['selection'].session) for r in fake.requests) == [
+        (name, 'model-' + name, name * 43) for name in 'abcd']
+
+
+def test_hung_call_is_cancelled_at_the_deadline(monkeypatch):
     from engineering import proposer as module
-    async def hang():
-        await asyncio.sleep(3600)
-    fake = FakeGenai(monkeypatch, behaviour=hang)
-    monkeypatch.setenv('GEMINI_API_KEY_HEAVY', 'offline-placeholder')
+    async def hang(): await asyncio.sleep(3600)
+    fake = FakeChatGPT(monkeypatch, behaviour=hang)
     monkeypatch.setattr(module, 'CALL_SECONDS', 0.05)
-    provider = module.GeminiProposalProvider()
     started = time.monotonic()
     with pytest.raises(asyncio.TimeoutError):
-        asyncio.run(provider.generate('fixture', module.provider_schema(), provider.settings()))
+        signed_in(lambda: generate(module.ChatGPTProposalProvider()))
     assert time.monotonic() - started < 5
-    assert fake.events == ['called', 'closed']
+    assert fake.events == ['called', 'finished']
 
 
-def test_deadline_constant_is_45_seconds_and_sdk_timeout_matches():
+def test_deadline_constant_is_45_seconds():
     from engineering import proposer as module
     assert module.CALL_SECONDS == 45
 
 
-def test_outer_cancellation_closes_the_client(monkeypatch):
+def test_outer_cancellation_reaches_the_call(monkeypatch):
     from engineering import proposer as module
-    async def hang():
-        await asyncio.sleep(3600)
-    fake = FakeGenai(monkeypatch, behaviour=hang)
-    monkeypatch.setenv('GEMINI_API_KEY_HEAVY', 'offline-placeholder')
-    provider = module.GeminiProposalProvider()
+    async def hang(): await asyncio.sleep(3600)
+    fake = FakeChatGPT(monkeypatch, behaviour=hang)
+    provider = module.ChatGPTProposalProvider()
     async def run():
         task = asyncio.ensure_future(provider.generate('fixture', module.provider_schema(), provider.settings()))
         await asyncio.sleep(0.05)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
-    asyncio.run(run())
-    assert fake.events == ['called', 'closed']
+    signed_in(lambda: asyncio.run(run()))
+    assert fake.events == ['called', 'finished']
 
 
 def test_invalid_reply_triggers_exactly_one_repair_and_records_the_failure(monkeypatch):
+    from engineering.proposer import ChatGPTProposalProvider, REPAIR_PROMPT
     replies = ['{"state": "bogus"}', response()]
-    fake = FakeGenai(monkeypatch)
-    async def behaviour():
-        return await fake.reply(text=replies.pop(0))
+    fake = FakeChatGPT(monkeypatch)
+    async def behaviour(): return await fake.reply(text=replies.pop(0))
     fake.behaviour = behaviour
-    monkeypatch.setenv('GEMINI_API_KEY_HEAVY', 'offline-placeholder')
-    from engineering.proposer import GeminiProposalProvider, REPAIR_PROMPT
-    _, draft, proposer, ledger = setup(GeminiProposalProvider())
-    result = propose(proposer, draft)
-    assert result.state == 'proposed'
-    assert len(fake.requests) == 2 and fake.events == ['called', 'closed', 'called', 'closed']
-    assert REPAIR_PROMPT not in fake.requests[0]['contents'] and fake.requests[1]['contents'].endswith(REPAIR_PROMPT)
+    _, draft, proposer, ledger = setup(ChatGPTProposalProvider())
+    assert signed_in(lambda: propose(proposer, draft)).state == 'proposed'
+    assert len(fake.requests) == 2
+    assert REPAIR_PROMPT not in fake.requests[0]['prompt'] and fake.requests[1]['prompt'].endswith(REPAIR_PROMPT)
     audit = ledger.read(draft.draft_id, 1)
     assert audit.calls == 2 and len(audit.validation_failures) == 1 and audit.validation_failures[0].attempt == 1
-    assert audit.settings.thinking_level == 'low'
+    assert audit.settings.model == MODEL
 
 
 def test_a_second_invalid_reply_makes_no_third_call(monkeypatch):
-    fake = FakeGenai(monkeypatch)
-    async def behaviour():
-        return await fake.reply(text='not json')
+    from engineering.proposer import ChatGPTProposalProvider
+    fake = FakeChatGPT(monkeypatch)
+    async def behaviour(): return await fake.reply(text='not json')
     fake.behaviour = behaviour
-    monkeypatch.setenv('GEMINI_API_KEY_HEAVY', 'offline-placeholder')
-    from engineering.proposer import GeminiProposalProvider
-    _, draft, proposer, ledger = setup(GeminiProposalProvider())
-    assert propose(proposer, draft).state == 'unavailable'
+    _, draft, proposer, ledger = setup(ChatGPTProposalProvider())
+    assert signed_in(lambda: propose(proposer, draft)).state == 'unavailable'
     assert len(fake.requests) == 2 and len(ledger.read(draft.draft_id, 1).validation_failures) == 2
 
 
-def test_no_key_in_exceptions_or_logs(monkeypatch, caplog):
-    key = 'AIzaSy-offline-secret-key-0123456789'
-    async def leak():
-        raise RuntimeError('request failed with x-goog-api-key: ' + key)
-    FakeGenai(monkeypatch, behaviour=leak)
-    monkeypatch.setenv('GEMINI_API_KEY_HEAVY', key)
-    from engineering.proposer import GeminiProposalProvider, provider_schema
-    provider = GeminiProposalProvider()
+def test_the_session_is_in_no_result_audit_or_log(monkeypatch, caplog):
+    from engineering.proposer import ChatGPTProposalProvider
+    from generation_provider import ChatGPTSelection
+    session = 'secret-session-' + 'x' * 28
+    async def leak(): raise RuntimeError('request failed with session ' + session)
+    FakeChatGPT(monkeypatch, behaviour=leak)
+    _, draft, proposer, ledger = setup(ChatGPTProposalProvider())
     with caplog.at_level('DEBUG'):
-        with pytest.raises(Exception) as caught:
-            asyncio.run(provider.generate('fixture', provider_schema(), provider.settings()))
-        _, draft, proposer, ledger = setup(GeminiProposalProvider())
-        result = propose(proposer, draft)
-    rendered = repr(caught.value) + str(caught.value) + "".join(traceback.format_exception(caught.value)) + caplog.text
-    rendered += result.model_dump_json() + ledger.read(draft.draft_id, 1).model_dump_json()
-    assert key not in rendered and 'x-goog-api-key' not in rendered
-    chain, seen = [caught.value], set()
-    while chain:
-        error = chain.pop()
-        if id(error) in seen or error is None: continue
-        seen.add(id(error))
-        assert key not in str(error) + repr(error) + repr(error.args)
-        chain += [error.__cause__, error.__context__]
-    assert caught.value.__cause__ is None and caught.value.__context__ is None
-
-
-def test_missing_key_builds_no_client(monkeypatch):
-    from engineering.proposer import GeminiProposalProvider, provider_schema
-    fake = FakeGenai(monkeypatch)
-    monkeypatch.delenv('GEMINI_API_KEY_HEAVY', raising=False)
-    monkeypatch.setenv('GEMINI_API_KEY', 'must-not-be-used')
-    monkeypatch.setenv('GOOGLE_API_KEY', 'must-not-be-used')
-    provider = GeminiProposalProvider()
-    assert not provider.available
-    with pytest.raises(RuntimeError, match='credentials unavailable'):
-        asyncio.run(provider.generate('fixture', provider_schema(), provider.settings()))
-    assert fake.clients == []
-
-
-def test_only_the_heavy_key_is_used(monkeypatch):
-    from engineering.proposer import GeminiProposalProvider, provider_schema
-    fake = FakeGenai(monkeypatch)
-    monkeypatch.setenv('GEMINI_API_KEY_HEAVY', 'heavy-key')
-    monkeypatch.setenv('GEMINI_API_KEY', 'other-key')
-    monkeypatch.setenv('GOOGLE_API_KEY', 'other-key')
-    provider = GeminiProposalProvider()
-    asyncio.run(provider.generate('fixture', provider_schema(), provider.settings()))
-    assert fake.clients[0]['api_key'] == 'heavy-key'
-
-
-def test_checked_preparation_selects_36_flash_without_changing_legacy_models():
-    import config
-    from subagents.model_registry import ModelRegistry
-    from engineering.proposer import GeminiProposalProvider
-    registry = ModelRegistry.instance()
-    legacy = {name: registry.get(name).model_id for name in ('clarifier', 'classifier', 'machinist')}
-    settings = GeminiProposalProvider().settings()
-    assert settings.model == 'gemini-4-hydrogen'
-    assert settings.temperature == 0.4 and settings.max_tokens == 4096
-    assert registry.get('clarifier').max_tokens == 1024
-    assert config.GEMINI_MODEL_LITE == config.GEMINI_MODEL_HEAVY == 'gemini-3.5-flash'
-    assert {name: registry.get(name).model_id for name in legacy} == legacy
-
-
-@pytest.mark.parametrize('finish', ['MAX_TOKENS', 'SAFETY', 'OTHER'])
-def test_gemini_truncated_candidate_stops_without_schema_repair(monkeypatch, finish):
-    from engineering.proposer import GeminiProposalProvider
-    fake = FakeGenai(monkeypatch)
-    async def behaviour():
-        return await fake.reply(text='private incomplete provider reply', finish=finish)
-    fake.behaviour = behaviour
-    monkeypatch.setenv('GEMINI_API_KEY_HEAVY', 'offline-placeholder')
-    _, draft, proposer, ledger = setup(GeminiProposalProvider())
-    result = propose(proposer, draft)
+        result = signed_in(lambda: propose(proposer, draft), session=session)
     assert result.state == 'unavailable'
-    assert fake.events == ['called', 'closed'] and ledger.read(draft.draft_id, 1).calls == 1
-    assert 'private incomplete' not in str(result) + ledger.read(draft.draft_id, 1).model_dump_json()
+    rendered = result.model_dump_json() + ledger.read(draft.draft_id, 1).model_dump_json() + caplog.text
+    assert session not in rendered + repr(ChatGPTSelection(model=MODEL, session=session))
 
 
-def test_gemini_candidate_without_text_fails_visibly(monkeypatch):
-    from engineering.proposer import GeminiProposalProvider, provider_schema
-    from google.genai import types
-    fake = FakeGenai(monkeypatch)
-    async def behaviour():
-        return await fake.reply(parts=[types.Part(text='ok'), types.Part()])
-    fake.behaviour = behaviour
-    monkeypatch.setenv('GEMINI_API_KEY_HEAVY', 'offline-placeholder')
-    provider = GeminiProposalProvider()
-    with pytest.raises(RuntimeError, match='no JSON data'):
-        asyncio.run(provider.generate('fixture', provider_schema(), provider.settings()))
-    assert fake.events == ['called', 'closed']
-
-
-def test_gemini_zero_candidates_fail_visibly(monkeypatch):
-    from engineering.proposer import GeminiProposalProvider, provider_schema
-    from google.genai import types
-    fake = FakeGenai(monkeypatch)
-    async def behaviour():
-        return types.GenerateContentResponse(candidates=[])
-    fake.behaviour = behaviour
-    monkeypatch.setenv('GEMINI_API_KEY_HEAVY', 'offline-placeholder')
-    provider = GeminiProposalProvider()
-    with pytest.raises(RuntimeError, match='complete candidate'):
-        asyncio.run(provider.generate('fixture', provider_schema(), provider.settings()))
-
-
-def test_gemini_os_trust_opt_in_uses_installed_os_trust_without_global_override(monkeypatch):
-    import os
-    import ssl
-    import httpx
-    from engineering.proposer import GeminiProposalProvider, provider_schema
-    import config
-    monkeypatch.setattr(config, 'ENGINEERING_TLS_OS_TRUST', True)  # explicit local-diagnostic opt-in
-    contexts = []
-    real = ssl.create_default_context
-    def tracking(*args, **kwargs):
-        contexts.append(real(*args, **kwargs))
-        return contexts[-1]
-    seen = {}
-    async def behaviour():
-        seen['open_during_call'] = not fake.clients[0]['http_options'].httpx_async_client.is_closed
-        raise RuntimeError('offline provider failure')
-    fake = FakeGenai(monkeypatch, behaviour=behaviour)
-    monkeypatch.delenv('SSL_CERT_FILE', raising=False)
-    monkeypatch.setenv('GEMINI_API_KEY_HEAVY', 'offline-placeholder')
-    monkeypatch.setattr(ssl, 'create_default_context', tracking)
-    provider = GeminiProposalProvider()
-    with pytest.raises(RuntimeError, match='offline provider failure'):
-        asyncio.run(provider.generate('fixture', provider_schema(), provider.settings()))
-    client = fake.clients[0]['http_options'].httpx_async_client
-    assert isinstance(client, httpx.AsyncClient) and client.is_closed and seen['open_during_call']
-    assert contexts and contexts[0].get_ca_certs(binary_form=True)
-    assert 'SSL_CERT_FILE' not in os.environ and fake.events == ['called', 'closed']
+@pytest.mark.parametrize('code', ['usage_limit', 'session_expired', 'stream_incomplete', 'response_refused'])
+def test_a_connection_failure_shows_its_fixed_sentence_without_a_repair(monkeypatch, code):
+    from engineering.proposer import ChatGPTProposalProvider
+    from generation_provider import ChatGPTGenerationError
+    async def fail(): raise ChatGPTGenerationError(code)
+    fake = FakeChatGPT(monkeypatch, behaviour=fail)
+    _, draft, proposer, ledger = setup(ChatGPTProposalProvider())
+    result = signed_in(lambda: propose(proposer, draft))
+    assert result.state == 'unavailable' and result.reasons == (str(ChatGPTGenerationError(code)),)
+    assert len(fake.requests) == 1 and ledger.read(draft.draft_id, 1).calls == 1
 
 
 def test_versioned_corpus_has_ten_complete_ten_ambiguous_ten_unsupported():
@@ -633,7 +562,7 @@ def test_valid_reply_records_no_validation_failure():
     assert ledger.read(draft.draft_id, draft.revision).validation_failures == ()
 
 
-def test_flag_off_builds_no_provider_and_reads_no_key(monkeypatch):
+def test_flag_off_builds_no_provider_and_reads_no_setting(monkeypatch):
     from engineering import proposer as module
     from engineering.briefs import BriefService, MemoryBriefRepository
     reads = []
@@ -641,9 +570,10 @@ def test_flag_off_builds_no_provider_and_reads_no_key(monkeypatch):
         def get(self, key, *args): reads.append(key); return super().get(key, *args)
         def __getitem__(self, key): reads.append(key); return super().__getitem__(key)
         def __contains__(self, key): reads.append(key); return super().__contains__(key)
-    monkeypatch.setattr(module.os, 'environ', Watching({'GEMINI_API_KEY_HEAVY': 'must-not-be-read'}))
+    import os
+    monkeypatch.setattr(os, 'environ', Watching({'MIRUM_CHATGPT_URL': 'must-not-be-read'}))
     built = []
-    monkeypatch.setattr(module.GeminiProposalProvider, '__init__', lambda self: built.append(1))
+    monkeypatch.setattr(module.ChatGPTProposalProvider, '__init__', lambda self: built.append(1))
     service = BriefService(MemoryBriefRepository())
     assert module.make_proposer(service, ledger=module.MemoryProposalLedger(), enabled=False,
                                 provider_factory=lambda: built.append(2)) is None
@@ -653,41 +583,38 @@ def test_flag_off_builds_no_provider_and_reads_no_key(monkeypatch):
 
 
 @pytest.mark.parametrize('make,expected', [
-    (lambda e: e.ServerError(503, {'error': {'code': 503, 'message': 'The model is overloaded', 'status': 'UNAVAILABLE'}}),
-     dict(exception='ServerError', code='503')),
-    (lambda e: e.ClientError(400, {'error': {'code': 400, 'message': 'API key not valid. Please pass a valid API key.', 'status': 'INVALID_ARGUMENT'}}),
-     dict(exception='ClientError', code='400', credential_rejected=True)),
-    (lambda e: e.ClientError(404, {'error': {'code': 404, 'message': 'models/x is not found for API version', 'status': 'NOT_FOUND'}}),
-     dict(exception='ClientError', code='404', model_unavailable=True)),
-    (lambda e: e.ClientError(400, {'error': {'code': 400, 'message': 'response_schema is invalid', 'status': 'INVALID_ARGUMENT'}}),
-     dict(exception='ClientError', code='400', schema_rejected=True)),
+    (lambda e: e('usage_limit'), dict(exception='ChatGPTGenerationError', code='usage_limit')),
+    (lambda e: e('session_expired'), dict(exception='ChatGPTGenerationError', code='session_expired', credential_rejected=True)),
+    (lambda e: e('access_denied'), dict(exception='ChatGPTGenerationError', code='access_denied', credential_rejected=True)),
+    (lambda e: e('model_unavailable'), dict(exception='ChatGPTGenerationError', code='model_unavailable', model_unavailable=True)),
     (lambda e: RuntimeError('[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed'),
      dict(exception='RuntimeError', code=None, tls_certificate_failure=True)),
-    (lambda e: RuntimeError('AI preparation did not return a complete candidate'),
-     dict(exception='RuntimeError', code=None, incomplete_response=True)),
 ])
-def test_observed_provider_classifies_google_genai_errors_safely(monkeypatch, make, expected):
-    from google.genai import errors
+def test_observed_provider_classifies_failures_safely(monkeypatch, make, expected):
+    from generation_provider import ChatGPTGenerationError
     from scripts.checked_engineering_live_eval import ObservedProvider
-    async def failing():
-        raise make(errors)
-    FakeGenai(monkeypatch, behaviour=failing)
-    monkeypatch.setenv('GEMINI_API_KEY_HEAVY', 'offline-placeholder')
-    from engineering.proposer import provider_schema
+    async def failing(): raise make(ChatGPTGenerationError)
+    FakeChatGPT(monkeypatch, behaviour=failing)
+    monkeypatch.setenv('MIRUM_CHATGPT_SESSION', SESSION)
+    monkeypatch.setenv('MIRUM_CHATGPT_MODEL', MODEL)
     provider = ObservedProvider()
-    with pytest.raises(Exception):
-        asyncio.run(provider.generate('fixture', provider_schema(), provider.settings()))
+    with pytest.raises(Exception): generate(provider)
     (entry,) = provider.failures
     flags = dict(tls_certificate_failure=False, credential_rejected=False, model_unavailable=False,
                  schema_rejected=False, incomplete_response=False, provider_error_masked=False)
-    flags.update(expected)
-    assert entry == flags
-    assert 'overloaded' not in json.dumps(entry) and 'offline-placeholder' not in json.dumps(entry)
+    assert entry == {**flags, **expected}
+    assert SESSION not in json.dumps(entry)
 
 
-def test_live_eval_identity_lists_google_genai_not_the_old_sdk():
-    source = (Path(__file__).parents[2]/'scripts'/'checked_engineering_live_eval.py').read_text()
-    assert "'google-genai'" in source and "'google-ai-generativelanguage'" not in source and "'grpcio'" not in source
+def test_the_evaluation_makes_no_call_without_the_runner_s_own_sign_in(monkeypatch):
+    from scripts.checked_engineering_live_eval import ObservedProvider
+    monkeypatch.setenv('MIRUM_CHATGPT_URL', 'http://chatgpt:8765')
+    monkeypatch.setenv('MIRUM_ACCESS_TOKEN', 'local')
+    monkeypatch.delenv('MIRUM_CHATGPT_SESSION', raising=False)
+    monkeypatch.setenv('MIRUM_CHATGPT_MODEL', MODEL)
+    assert ObservedProvider().available is False
+    monkeypatch.setenv('MIRUM_CHATGPT_SESSION', SESSION)
+    assert ObservedProvider().available is True and ObservedProvider().settings().model == MODEL
 
 
 SERVER_CONSTANTS = ('schema_version', 'capability', 'required_checks')

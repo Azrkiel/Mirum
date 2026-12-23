@@ -10,6 +10,7 @@ USAGE_URL = "https://chatgpt.com/settings/usage"
 SESSION_KEY = "chatgpt_connection"
 MODEL_KEY = "chatgpt_test_model"
 SESSION_HEADER = "X-Mirum-ChatGPT-Session"
+MODEL_HEADER = "X-Mirum-ChatGPT-Model"
 
 MESSAGES = {
     "revocation_unconfirmed": "Disconnected locally. ChatGPT did not confirm revocation. You can remove Mirum in ChatGPT Settings.",
@@ -40,6 +41,13 @@ class ConnectedAccount:
     binding: str = field(repr=False)
     model: str | None
     model_name: str | None
+
+
+def account_headers(account: ConnectedAccount | None) -> dict:
+    """The signed-in session and its selected model, or nothing until both exist."""
+    if account is None or account.model is None:
+        return {}
+    return {SESSION_HEADER: account.handle, MODEL_HEADER: account.model}
 
 
 def render_chatgpt_connection(url, auth_headers) -> ConnectedAccount | None:

@@ -2,7 +2,7 @@
 Hierarchical Subagent Orchestrator for Text-to-CAD Pipeline.
 
 This module implements the "Chief Engineer" router — a custom Python
-orchestrator that makes isolated calls to Gemini 2.5 Flash.
+orchestrator that makes isolated calls to the signed-in person's ChatGPT model.
 Each function represents a distinct subagent with its own system prompt
 and context boundary, preventing spatial hallucinations through strict
 context isolation.
@@ -17,17 +17,12 @@ involvement. Telemetry is captured for every Machinist attempt.
 
 import ast
 import asyncio
-import copy
-import json
 import logging
 import os
 import pathlib
 import re
 import time
 import uuid
-from typing import Any
-
-import google.generativeai as genai
 
 logger = logging.getLogger("mirum.agents")
 
@@ -36,16 +31,12 @@ from compiler import _WORK_DIR, execute_cad_script
 from failure_analysis import build_retry_context, classify_failure, user_facing_failure
 from generation_provider import (
     ChatGPTGenerationError,
-    ChatGPTSelection,
     GenerationSelection,
     generation_model,
     validate_chatgpt_json,
+    with_pictures,
 )
 from pydantic import BaseModel, StrictStr
-from propulsion.rea_schema import (
-    mentions_propulsion,
-    propulsion_rea_schema_extension,
-)
 from propulsion.validation import validate_all as validate_propulsion_spec
 from retrieval import (
     add_to_index,
@@ -58,15 +49,7 @@ from schemas import AssemblyManifest, DesignRequirements, MateType, PartDefiniti
 from strategies import get_strategy
 from telemetry import log_attempt
 import config
-from config import GEMINI_MODEL_HEAVY, GEMINI_MODEL_LITE, GEMINI_MODEL_PRO
 from verification.report import CheckReport, CheckResult, check_dimensions
-
-# Heavy tier: Machinist first attempt (gemini-3.5-flash)
-MODEL = GEMINI_MODEL_HEAVY
-# Pro tier: Planner, REA, Refiner, Machinist on retry (gemini-3.1-pro-preview)
-MODEL_PRO = GEMINI_MODEL_PRO
-# Lite tier: Clarifier (gemini-3.1-flash-lite-preview — cheap Q&A)
-MODEL_LITE = GEMINI_MODEL_LITE
 
 # Directory for pre-compiled .step files consumed by the deterministic
 # assembler. Defaults to /tmp/mirum/parts because the previous location
@@ -106,18 +89,7 @@ class ScriptError(RuntimeError):
         # code, no prompt text). str(exc) stays operator-grade.
         self.user_message = user_message
 
-# Strong references for fire-and-forget tasks: the event loop only keeps weak
-# refs, so an un-referenced background task can be garbage-collected mid-flight.
-_BACKGROUND_TASKS: set = set()
-
-
-def _spawn_background(coro) -> None:
-    task = asyncio.create_task(coro)
-    _BACKGROUND_TASKS.add(task)
-    task.add_done_callback(_BACKGROUND_TASKS.discard)
-
-
-# Max concurrent Machinist calls (respects Gemini rate limits)
+# Max concurrent Machinist calls
 _MACHINIST_SEMAPHORE = asyncio.Semaphore(3)
 
 # cad_aero builders that take and return METRES; Mirum CAD/STEP is millimetres.
@@ -181,300 +153,12 @@ def unconverted_metre_builders(code: str) -> str | None:
 # encode the intended freedoms: Plane leaves spin free and Axis leaves all
 # translations free, and clearance was never applied.
 
-# Fields that Gemini's structured output schema does NOT support.
-# exclusiveMinimum/exclusiveMaximum: Pydantic v2 emits them for gt=/lt=
-# bounds (vs minimum/maximum for ge=/le=) — protos.Schema rejects both.
-_UNSUPPORTED_SCHEMA_KEYS = {
-    "title", "default", "minItems", "maxItems", "minimum", "maximum",
-    "exclusiveMinimum", "exclusiveMaximum",
-    "minLength", "maxLength", "$defs",
-}
-
-
-def _flatten_any_of(schema: dict[str, Any]) -> dict[str, Any]:
-    """Flatten Pydantic-style ``anyOf: [X, {"type": "null"}]`` into ``X`` + nullable.
-
-    Gemini's ``response_schema`` rejects ``anyOf`` outright. Pydantic v2 emits it
-    for every ``Optional[...]`` field. We pick the first non-null variant, merge
-    any sibling keys (description, etc.) onto it, and mark it ``nullable``.
-    """
-    variants = schema["anyOf"]
-    non_null = [v for v in variants if not (isinstance(v, dict) and v.get("type") == "null")]
-    has_null = len(non_null) < len(variants)
-    picked = non_null[0] if non_null else {}
-    merged = {k: v for k, v in schema.items() if k != "anyOf"}
-    for k, v in picked.items():
-        merged.setdefault(k, v)
-    if has_null:
-        merged["nullable"] = True
-    return merged
-
-
-def _sanitize_schema(schema: dict[str, Any]) -> dict[str, Any]:
-    """Recursively strip JSON Schema fields unsupported by the Gemini API."""
-    # Flatten until stable — a picked variant may itself carry anyOf.
-    # Bounded by the number of fields, so this cannot loop indefinitely.
-    guard = 0
-    while "anyOf" in schema and guard < 16:
-        schema = _flatten_any_of(schema)
-        guard += 1
-    if "anyOf" in schema:
-        # Defensive: drop anyOf rather than recurse forever if something pathological slips through.
-        schema = {k: v for k, v in schema.items() if k != "anyOf"}
-    cleaned = {}
-    for key, value in schema.items():
-        if key in _UNSUPPORTED_SCHEMA_KEYS:
-            continue
-        if isinstance(value, dict):
-            cleaned[key] = _sanitize_schema(value)
-        elif isinstance(value, list):
-            cleaned[key] = [
-                _sanitize_schema(item) if isinstance(item, dict) else item
-                for item in value
-            ]
-        else:
-            cleaned[key] = value
-    return cleaned
-
-
-_REF_PREFIX = "#/$defs/"
-
-
-def _inline_refs(node: Any, defs: dict[str, Any], seen: frozenset = frozenset()) -> Any:
-    """Recursively resolve ``$ref`` pointers against a ``$defs`` map.
-
-    Replaces the prior string-replace approach, which failed when a def's body
-    itself contained a ref to another def that had already been processed —
-    the nested ref re-entered the main schema after its own pass was over.
-    """
-    if isinstance(node, dict):
-        ref = node.get("$ref")
-        if isinstance(ref, str) and ref.startswith(_REF_PREFIX):
-            name = ref[len(_REF_PREFIX):]
-            if name in seen or name not in defs:
-                # Cycle or dangling ref — drop the $ref so the output stays clean.
-                return {k: _inline_refs(v, defs, seen) for k, v in node.items() if k != "$ref"}
-            resolved = _inline_refs(defs[name], defs, seen | {name})
-            siblings = {k: _inline_refs(v, defs, seen) for k, v in node.items() if k != "$ref"}
-            if isinstance(resolved, dict):
-                merged = dict(resolved)
-                merged.update(siblings)  # siblings override resolved keys (JSON Schema 2020-12)
-                return merged
-            return resolved
-        return {k: _inline_refs(v, defs, seen) for k, v in node.items()}
-    if isinstance(node, list):
-        return [_inline_refs(item, defs, seen) for item in node]
-    return node
-
-
-def _get_gemini_schema() -> dict[str, Any]:
-    """Generate a Gemini-compatible JSON schema from AssemblyManifest."""
-    t0 = time.monotonic()
-    raw = AssemblyManifest.model_json_schema()
-    defs = raw.pop("$defs", {})
-    resolved = _inline_refs(raw, defs)
-    sanitized = _sanitize_schema(resolved)
-    leftover_ref = _find_key(sanitized, "$ref")
-    if leftover_ref is not None:
-        logger.error("Gemini schema still contains $ref at path: %s", leftover_ref)
-    leftover_any = _find_key(sanitized, "anyOf")
-    if leftover_any is not None:
-        logger.error("Gemini schema still contains anyOf at path: %s", leftover_any)
-    logger.info(
-        "_get_gemini_schema: built in %.3fs (%d defs inlined, %d top-level keys)",
-        time.monotonic() - t0,
-        len(defs),
-        len(sanitized),
-    )
-    return sanitized
-
-
-def _find_key(obj: Any, needle: str, path: str = "$") -> str | None:
-    """Return the dotted path of the first occurrence of ``needle`` in ``obj``, or None."""
-    if isinstance(obj, dict):
-        if needle in obj:
-            return path
-        for k, v in obj.items():
-            hit = _find_key(v, needle, f"{path}.{k}")
-            if hit is not None:
-                return hit
-    elif isinstance(obj, list):
-        for i, v in enumerate(obj):
-            hit = _find_key(v, needle, f"{path}[{i}]")
-            if hit is not None:
-                return hit
-    return None
-
-
 def _strip_markdown_fences(text: str) -> str:
     """Remove markdown code fences from LLM output."""
     text = text.strip()
     text = re.sub(r"^```(?:python|py)?\s*\n?", "", text)
     text = re.sub(r"\n?```\s*$", "", text)
     return text.strip()
-
-
-# Base REA response schema (Gemini-safe: no $ref / anyOf / defaults). The Domain F
-# `propulsion_spec` field is NOT part of the base — it is merged in only for
-# propulsion prompts by `_rea_schema_for`, keeping the schema lean otherwise.
-_REA_BASE_SCHEMA: dict[str, Any] = {
-    "type": "object",
-    "properties": {
-        "primary_function": {"type": "string"},
-        "key_dimensions": {
-            "type": "object",
-            "description": "dimension_name -> value_in_mm",
-        },
-        "material_class": {"type": "string"},
-        "environment": {"type": "string"},
-        "connecting_interfaces": {
-            "type": "array",
-            "items": {"type": "string"},
-        },
-        "production_volume": {"type": "string"},
-        "inferred_domain": {"type": "string"},
-        "confidence": {"type": "number"},
-        # Phase 3 (XFOIL): only populate for Domain D when explicitly stated
-        "flight_env": {
-            "type": "object",
-            "description": (
-                "Domain D only. Populate ONLY if the prompt names "
-                "explicit aerodynamic conditions. Omit otherwise."
-            ),
-            "properties": {
-                "alpha_start": {"type": "number"},
-                "alpha_end":   {"type": "number"},
-                "alpha_step":  {"type": "number"},
-                "reynolds":    {"type": "number"},
-                "mach":        {"type": "number"},
-                "n_crit":      {"type": "number"},
-            },
-        },
-        "airfoil_spec": {
-            "type": "object",
-            "description": (
-                "Domain D only. Populate from the prompt when a NACA "
-                "airfoil and/or wing dimensions are named."
-            ),
-            "properties": {
-                "naca_code":      {"type": "string"},
-                "chord_mm":       {"type": "number"},
-                "span_mm":        {"type": "number"},
-                "sweep_le_deg":   {"type": "number"},
-                "dihedral_deg":   {"type": "number"},
-                "root_pitch_deg": {"type": "number"},
-                "tip_pitch_deg":  {"type": "number"},
-            },
-        },
-        # Phase 4: structural / flight-envelope spec extraction (Domain D).
-        # Feeds the opt-in run_struct + run_aero stages. Geometry-layout fields
-        # (spar fractions / rib count) are intentionally OMITTED — the cad_aero
-        # builders use a fixed canonical layout, so the REA need not guess them.
-        "aircraft_spec": {
-            "type": "object",
-            "description": (
-                "Domain D only. Populate when the prompt names a take-off weight "
-                "AND a cruise condition (altitude and/or speed). Drives the "
-                "load-factor envelope + structural margins. NEVER guess values "
-                "the user did not give."
-            ),
-            "properties": {
-                "mtow_kg":         {"type": "number"},
-                "cruise_alt_m":    {"type": "number"},
-                "cruise_speed_ms": {"type": "number"},
-                "category":        {"type": "string"},
-                "cl_max":          {"type": "number"},
-            },
-        },
-        "wing_spec": {
-            "type": "object",
-            "description": (
-                "Domain D only. Reference wing planform for the structural "
-                "envelope; populate when wing area and/or span are named."
-            ),
-            "properties": {
-                "area_m2":      {"type": "number"},
-                "span_m":       {"type": "number"},
-                "mean_chord_m": {"type": "number"},
-            },
-        },
-        "wing_box_spec": {
-            "type": "object",
-            "description": (
-                "Domain D only. Wing-box SECTION SIZING for bending/shear "
-                "margins; populate when the prompt describes a structural wing "
-                "(spar caps, shear web, thickness-to-chord)."
-            ),
-            "properties": {
-                "chord_root_m":         {"type": "number"},
-                "thickness_to_chord":   {"type": "number"},
-                "cap_area_m2":          {"type": "number"},
-                "spar_web_thickness_m": {"type": "number"},
-                "n_spars":              {"type": "integer"},
-            },
-        },
-        "design_targets": {
-            "type": "object",
-            "description": (
-                "Quantitative pass/fail criteria ONLY when the prompt states them "
-                "numerically (e.g. 'Cl_max of at least 1.5', 'margin of safety "
-                "0.5 or better', 'L/D above 20'). NEVER invent thresholds."
-            ),
-            "properties": {
-                "cl_max_min":      {"type": "number"},
-                "l_d_min":         {"type": "number"},
-                "stall_alpha_min": {"type": "number"},
-                "ms_min":          {"type": "number"},
-                "v_ne_min_ms":     {"type": "number"},
-            },
-        },
-    },
-    "required": ["primary_function", "connecting_interfaces", "confidence"],
-}
-
-
-def _rea_schema_for(prompt: str) -> dict[str, Any]:
-    """Build the REA response schema for ``prompt``.
-
-    The Domain F ``propulsion_spec`` field (owned by the propulsion package, so the
-    REA, classifier vocab, and validators share one source of truth) is merged in
-    only when the prompt mentions propulsion — keeping the schema minimal for the
-    other domains. Returns a fresh copy so callers may mutate it freely.
-    """
-    schema = copy.deepcopy(_REA_BASE_SCHEMA)
-    if mentions_propulsion(prompt):
-        schema["properties"].update(propulsion_rea_schema_extension())
-    return schema
-
-
-def _agent_model(agent_type: str, default_model: str, **extra) -> tuple[str, dict]:
-    """Resolve (model_id, generation_config) for an agent from the ModelRegistry.
-
-    Until this existed every Gemini call ran at the API's default sampling
-    settings (temperature ~1.0), which is a poor fit for code generation and
-    structured extraction — and it meant the /admin/model-config hot-swap
-    endpoint, plus the whole registry, changed nothing at runtime.
-
-    `default_model` is the fallback when the registry has no usable entry, so
-    a registry miss or a hot-swap that blanked the model id can never send an
-    empty model name to the API. `extra` (response_mime_type, response_schema)
-    is merged last and always wins.
-    """
-    cfg = None
-    try:
-        from subagents.model_registry import ModelRegistry  # noqa: PLC0415
-        cfg = ModelRegistry.instance().get(agent_type)
-    except Exception as exc:  # pragma: no cover — registry is pure-python
-        logger.debug("ModelRegistry unavailable for %r: %s", agent_type, exc)
-
-    model_id = getattr(cfg, "model_id", "") or default_model
-    gen: dict = {}
-    if cfg is not None and cfg.model_id:
-        gen["temperature"] = cfg.temperature
-        if cfg.max_tokens:
-            gen["max_output_tokens"] = cfg.max_tokens
-    gen.update(extra)
-    return model_id, gen
 
 
 async def run_rea(
@@ -489,13 +173,8 @@ async def run_rea(
     The REA and Clarifier are independent — both can run concurrently.
     REA feeds forward to the Planner; Clarifier feeds back to the user.
     """
-    chatgpt = isinstance(selection, ChatGPTSelection)
-    _REA_SCHEMA = DesignRequirements.model_json_schema() if chatgpt else _rea_schema_for(prompt)
-
-    _rea_model, _rea_gen = _agent_model("rea", MODEL_PRO)
     model = generation_model(
-        selection, genai.GenerativeModel,
-        model_name=_rea_model,
+        selection,
         system_instruction=(
             "You are a mechanical engineering requirements analyst. "
             "Extract structured design requirements from the user's CAD design brief. "
@@ -540,11 +219,7 @@ async def run_rea(
         logger.info("run_rea: extracting requirements (prompt=%d chars)", len(prompt))
         response = await model.generate_content_async(
             f"Extract design requirements from this brief:\n\n{prompt}",
-            generation_config={
-                **_rea_gen,
-                "response_mime_type": "application/json",
-                "response_schema": _REA_SCHEMA,
-            },
+            generation_config={"response_schema": DesignRequirements.model_json_schema()},
         )
         logger.info("run_rea: model returned in %.1fs", time.monotonic() - rea_t0)
         # Log token usage
@@ -558,10 +233,7 @@ async def run_rea(
             )
         except Exception:
             pass
-        requirements = (
-            validate_chatgpt_json(DesignRequirements, response.text) if chatgpt
-            else DesignRequirements(**json.loads(response.text))
-        )
+        requirements = validate_chatgpt_json(DesignRequirements, response.text)
         # Deterministic Domain F physics validation. Non-blocking: the REA feeds
         # the Planner regardless, but contradictory propulsion geometry (e.g. an
         # exit narrower than the throat, or a cowl inside its fan face) is surfaced
@@ -587,7 +259,7 @@ class _Clarification(BaseModel):
 
 
 async def run_clarifier(
-    prompt: str, *, selection: GenerationSelection | None = None,
+    prompt: str, *, selection: GenerationSelection | None = None, references=None,
 ) -> list[str]:
     """Pre-Planner clarification agent.
 
@@ -598,10 +270,8 @@ async def run_clarifier(
 
     This is a fast, cheap call — it should complete in <5 seconds.
     """
-    _clar_model, _clar_gen = _agent_model("clarifier", MODEL_LITE)
     model = generation_model(
-        selection, genai.GenerativeModel,
-        model_name=_clar_model,
+        selection,
         system_instruction=(
             "You are a mechanical engineering requirements analyst. "
             "Given a user's 3D CAD design prompt, identify ONLY the most critical "
@@ -619,10 +289,10 @@ async def run_clarifier(
 
     try:
         response = await model.generate_content_async(
-            f"Identify missing specifications in this design prompt:\n\n{prompt}",
+            f"Identify missing specifications in this design prompt:\n\n{prompt}"
+            + (f"\n\nThe user also attached files. Do not ask for anything they give.\n{references.brief()}"
+               if references is not None else ""),
             generation_config={
-                **_clar_gen,
-                "response_mime_type": "application/json",
                 "response_schema": {
                     "type": "object",
                     "properties": {
@@ -635,9 +305,7 @@ async def run_clarifier(
                 },
             },
         )
-        if isinstance(selection, ChatGPTSelection):
-            return validate_chatgpt_json(_Clarification, response.text).ambiguities[:4]
-        return json.loads(response.text).get("ambiguities", [])[:4]
+        return validate_chatgpt_json(_Clarification, response.text).ambiguities[:4]
     except ChatGPTGenerationError:
         raise
     except Exception:
@@ -649,16 +317,16 @@ async def run_planner(
     requirements: "DesignRequirements | None" = None,
     *,
     selection: GenerationSelection | None = None,
+    references=None,
 ) -> AssemblyManifest:
     """Subagent 1: The Draftsman.
 
     Converts a natural-language mechanical request into a structured
-    AssemblyManifest using Gemini's structured output mode.
+    AssemblyManifest that is validated locally. ``references`` is
+    the ReferenceContext of the user's attached files, or None.
     """
-    _plan_model, _plan_gen = _agent_model("planner", MODEL_PRO)
     model = generation_model(
-        selection, genai.GenerativeModel,
-        model_name=_plan_model,
+        selection,
         system_instruction=(
             "You are the Chief Draftsman for a mechanical CAD system. "
             "Convert the user's mechanical request into a strict AssemblyManifest JSON. "
@@ -764,21 +432,17 @@ async def run_planner(
         )
     else:
         planner_input = user_prompt
+    if references is not None:
+        planner_input += f"\n\n{references.brief()}"
 
-    chatgpt = isinstance(selection, ChatGPTSelection)
-    schema = AssemblyManifest.model_json_schema() if chatgpt else _get_gemini_schema()
     logger.info(
-        "run_planner: calling %s (prompt=%d chars, has_requirements=%s)",
-        "ChatGPT" if chatgpt else "Gemini", len(planner_input), requirements is not None,
+        "run_planner: calling ChatGPT (prompt=%d chars, has_requirements=%s)",
+        len(planner_input), requirements is not None,
     )
     llm_t0 = time.monotonic()
     response = await model.generate_content_async(
-        planner_input,
-        generation_config={
-            **_plan_gen,
-            "response_mime_type": "application/json",
-            "response_schema": schema,
-        },
+        with_pictures(planner_input, references.pages() if references is not None else None),
+        generation_config={"response_schema": AssemblyManifest.model_json_schema()},
     )
     logger.info(
         "run_planner: model returned in %.1fs (%d chars of JSON)",
@@ -799,10 +463,7 @@ async def run_planner(
         pass
 
     validate_t0 = time.monotonic()
-    manifest = (
-        validate_chatgpt_json(AssemblyManifest, response.text) if chatgpt
-        else AssemblyManifest.model_validate_json(response.text)
-    )
+    manifest = validate_chatgpt_json(AssemblyManifest, response.text)
     logger.info(
         "run_planner: manifest validated in %.3fs (parts=%d, mates=%d)",
         time.monotonic() - validate_t0,
@@ -819,17 +480,6 @@ def is_single_part(manifest: AssemblyManifest) -> bool:
     return False
 
 
-async def _score_and_log(prompt: str, code: str, part_id: str) -> None:
-    """Fire-and-forget LVM score computation."""
-    try:
-        from evaluation import compute_lvm_score, log_lvm_score
-        score = await compute_lvm_score(prompt, code, part_id)
-        if score.get("lvm_score") is not None:
-            log_lvm_score(score)
-    except Exception:
-        pass
-
-
 async def run_machinist(
     part_def: PartDefinition,
     domain: str = "A",
@@ -839,6 +489,7 @@ async def run_machinist(
     is_final_retry: bool = False,
     *,
     selection: GenerationSelection | None = None,
+    references=None,
 ) -> str:
     """Subagent 2: The Machinist.
 
@@ -851,28 +502,12 @@ async def run_machinist(
     working example of the exact pattern that just blew up, instead of more
     semantically-similar parts that share the same broken technique.
 
-    Model selection: Heavy (flash) for every attempt except the LAST retry
-    (``is_final_retry``), which escalates to the Pro-tier "critic" config -
-    Pro tokens are spent on the one attempt that carries the complete failure
-    history. Sampling comes from the ModelRegistry (machinist temp 0.2)
-    instead of the API default (~1.0), which is too loose for code generation.
+    Every attempt uses the model the person selected; ``is_final_retry`` only
+    labels the attempt that carries the complete failure history.
     """
     system_prompt = get_strategy(domain, part_def.description)
 
-    agent_type = "critic" if is_final_retry else "machinist"
-    active_model, gen_config = _agent_model(
-        agent_type, MODEL_PRO if is_final_retry else MODEL
-    )
-    if is_final_retry and not isinstance(selection, ChatGPTSelection):
-        logger.info(
-            "run_machinist: final retry for %r - escalating to %s",
-            part_def.part_id, active_model,
-        )
-    model = generation_model(
-        selection, genai.GenerativeModel,
-        model_name=active_model,
-        system_instruction=system_prompt,
-    )
+    model = generation_model(selection, system_instruction=system_prompt)
 
     # Few-shot retrieval augmentation (T1-05). Description similarity on the
     # first attempt; failure-aware retrieval on retry.
@@ -909,6 +544,9 @@ async def run_machinist(
         f"Description: {part_def.description}\n"
         f"Anchor Tags: {part_def.anchor_tags}\n"
     )
+    pictures = references.pages() if references is not None else None
+    if pictures:
+        prompt += references.picture_note()
 
     if error_context:
         prompt += (
@@ -918,9 +556,7 @@ async def run_machinist(
             f"Return the complete corrected script."
         )
 
-    response = await model.generate_content_async(
-        prompt, generation_config=gen_config or None
-    )
+    response = await model.generate_content_async(with_pictures(prompt, pictures))
 
     # Log token usage for cost analysis (T1-10)
     try:
@@ -994,6 +630,8 @@ async def run_critic_loop(
     dims_part_scoped: bool = False,
     *,
     selection: GenerationSelection | None = None,
+    references=None,
+    reusable: bool = True,
 ) -> tuple[str, str, dict | None]:
     """Subagent 3: The QA Inspector (Critic Loop).
 
@@ -1012,6 +650,10 @@ async def run_critic_loop(
             dimension-vs-spec check when key_dimensions is present.
         dims_part_scoped: True in multi-part assemblies - only dimensions
             whose name mentions this part_id are checked against this part.
+        references: ReferenceContext of attached files. The Machinist sees their
+            pages, and the finished part never becomes an example for others.
+        reusable: False when the part descends from an uploaded file that is no
+            longer attached (a refinement): not an example for others either.
 
     Returns:
         (validated_code, step_file_path, geometry_cert) — the clean CadQuery
@@ -1041,6 +683,7 @@ async def run_critic_loop(
         retry_failure_class: str | None = None
         retry_techniques: list[str] | None = None
         history: list[str] = []
+        reference_kwargs = {"references": references} if references is not None else {}
         key_dims = getattr(requirements, "key_dimensions", None) if requirements else None
 
         for attempt in range(1, max_retries + 1):
@@ -1050,11 +693,8 @@ async def run_critic_loop(
                 error_context=error_context,
                 retry_failure_class=retry_failure_class,
                 retry_techniques=retry_techniques,
-                # Escalate only on the last attempt AND only when there is
-                # failure history to reason about - a single-attempt budget
-                # must not silently become a Pro-priced request.
                 is_final_retry=(attempt == max_retries and attempt > 1),
-                **selection_kwargs,
+                **selection_kwargs, **reference_kwargs,
             )
             unit_error = unconverted_metre_builders(code)
             result = (
@@ -1265,19 +905,17 @@ async def run_critic_loop(
                         success=True,
                         description=part_def.description,
                         check_report=report.to_telemetry(),
+                        **({} if reusable and references is None else {"reusable": False}),
                     )
                     # Only fully-verified code enters the few-shot index -
                     # geometrically-rejected scripts must never be re-served
-                    # as "successful examples".
-                    add_to_index(
-                        description=part_def.description,
-                        code=code,
-                        domain=domain,
-                    )
-                    # LVM scoring (T1-07) - async, fire-and-forget, non-blocking
-                    if not isinstance(selection, ChatGPTSelection):
-                        _spawn_background(
-                            _score_and_log(part_def.description, code, part_def.part_id)
+                    # as "successful examples". Neither is a part copied from
+                    # someone's uploaded file.
+                    if reusable and references is None:
+                        add_to_index(
+                            description=part_def.description,
+                            code=code,
+                            domain=domain,
                         )
 
                 if geometry_cert is not None:
@@ -1789,10 +1427,8 @@ async def run_refiner(
         if r.source_part_id != r.target_part_id
     )
 
-    _ref_model, _ref_gen = _agent_model("refiner", MODEL_PRO)
     model = generation_model(
-        selection, genai.GenerativeModel,
-        model_name=_ref_model,
+        selection,
         system_instruction=(
             "You are the Chief Draftsman for a mechanical CAD system. "
             "You are given an existing assembly design and a refinement request. "
@@ -1814,63 +1450,6 @@ async def run_refiner(
         ),
     )
 
-    diff_schema = {
-        "type": "object",
-        "properties": {
-            "modified_parts": {
-                "type": "array",
-                "items": {"type": "string"},
-                "description": "part_ids to re-generate",
-            },
-            "added_parts": {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "part_id": {"type": "string"},
-                        "description": {"type": "string"},
-                        "anchor_tags": {"type": "array", "items": {"type": "string"}},
-                    },
-                    "required": ["part_id", "description", "anchor_tags"],
-                },
-            },
-            "removed_parts": {
-                "type": "array",
-                "items": {"type": "string"},
-            },
-            "modified_mates": {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "source_part_id": {"type": "string"},
-                        "source_anchor": {"type": "string"},
-                        "target_part_id": {"type": "string"},
-                        "target_anchor": {"type": "string"},
-                        "mate_type": {"type": "string"},
-                        "clearance": {"type": "number"},
-                        "dof_min": {"type": "number"},
-                        "dof_max": {"type": "number"},
-                        "dof_unit": {"type": "string"},
-                        "coupling_ratio": {"type": "number"},
-                    },
-                    "required": [
-                        "source_part_id", "source_anchor",
-                        "target_part_id", "target_anchor", "clearance",
-                    ],
-                },
-            },
-            "updated_descriptions": {
-                "type": "object",
-                "description": "part_id -> new description for modified parts",
-            },
-        },
-        "required": [
-            "modified_parts", "added_parts", "removed_parts",
-            "modified_mates", "updated_descriptions",
-        ],
-    }
-
     user_message = (
         f"EXISTING ASSEMBLY: {original_manifest.assembly_name}\n\n"
         f"CURRENT PARTS:\n{parts_summary}\n\n"
@@ -1882,14 +1461,7 @@ async def run_refiner(
     try:
         response = await model.generate_content_async(
             user_message,
-            generation_config={
-                **_ref_gen,
-                "response_mime_type": "application/json",
-                "response_schema": (
-                    ManifestDiff.model_json_schema() if isinstance(selection, ChatGPTSelection)
-                    else diff_schema
-                ),
-            },
+            generation_config={"response_schema": ManifestDiff.model_json_schema()},
         )
         # Log token usage
         try:
@@ -1903,9 +1475,7 @@ async def run_refiner(
         except Exception:
             pass
 
-        if isinstance(selection, ChatGPTSelection):
-            return validate_chatgpt_json(ManifestDiff, response.text)
-        return ManifestDiff(**json.loads(response.text))
+        return validate_chatgpt_json(ManifestDiff, response.text)
     except ChatGPTGenerationError:
         raise
     except Exception as exc:

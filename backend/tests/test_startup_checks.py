@@ -367,6 +367,23 @@ def test_lifespan_real_noop_when_deployment_unset(monkeypatch, tmp_path):
         pass
 
 
+@pytest.mark.parametrize('token', ['', 'local-token'])
+def test_a_process_with_an_access_token_hides_from_its_workers(monkeypatch, tmp_path, token):
+    pytest.importorskip('fastapi')
+    from fastapi.testclient import TestClient
+    import main
+
+    hidden = []
+    monkeypatch.setattr(startup_checks, 'hide_environment', lambda: hidden.append(1))
+    monkeypatch.setenv('MIRUM_DEPLOYMENT', 'development')
+    monkeypatch.setenv('MIRUM_ACCESS_TOKEN', token)
+    monkeypatch.setenv('MIRUM_ENGINEERING_DATA_DIR', str(tmp_path / 'eng'))
+    monkeypatch.setenv('MIRUM_WORK_DIR', str(tmp_path / 'work'))
+    with TestClient(main.app):
+        pass
+    assert hidden == ([1] if token else [])
+
+
 def test_lifespan_refuses_unknown_deployment(monkeypatch):
     pytest.importorskip('fastapi')
     from fastapi.testclient import TestClient

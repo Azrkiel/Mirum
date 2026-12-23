@@ -15,7 +15,7 @@ _TELEMETRY_DIR = pathlib.Path(
 )
 _LOG_FILE = _TELEMETRY_DIR / "critic_loop.jsonl"
 
-# Gemini 2.5 Flash pricing
+# List prices of the model used until 2026-12 (gemini-2.5-flash), for old telemetry records
 INPUT_PRICE_PER_M = 0.075   # USD per 1M input tokens
 OUTPUT_PRICE_PER_M = 0.30   # USD per 1M output tokens
 
@@ -65,7 +65,7 @@ def compute_cost_report() -> dict:
         "avg_cost_per_call": round(total_cost / max(total_calls, 1), 6),
         "pricing_note": (
             f"Input: ${INPUT_PRICE_PER_M}/1M tokens, "
-            f"Output: ${OUTPUT_PRICE_PER_M}/1M tokens (Gemini 2.5 Flash)"
+            f"Output: ${OUTPUT_PRICE_PER_M}/1M tokens (list price until 2026-12)"
         ),
     }
 

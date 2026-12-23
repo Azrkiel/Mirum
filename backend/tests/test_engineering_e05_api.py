@@ -22,6 +22,7 @@ from engineering.capabilities import get_generator
 from engineering.limits import AiCallBudget
 from engineering.proposer import ProviderReply, ProviderSettings
 from engineering.store import SQLiteProposalLedger
+from backend.tests.signed_in import SIGNED_IN
 
 try:  # registers the repo's offline_models fixture where fastapi exists (CI); a no-op on the host
     from backend.tests.test_native_api_hardening_ports import offline_models  # noqa: F401
@@ -145,12 +146,6 @@ def test_proposals_pass_through_the_brief_service(name):
 
 # --- CI only: HTTP --------------------------------------------------------------------------
 
-@pytest.fixture(autouse=True)
-def _engineering_key_only(monkeypatch):
-    """The approved key configuration (no separate Pro key), so glider AI is not refused (M3)."""
-    monkeypatch.delenv('GEMINI_API_KEY_PRO', raising=False)
-
-
 def _client(request, monkeypatch, tmp_path, flag):
     pytest.importorskip('fastapi.testclient')
     from fastapi.testclient import TestClient
@@ -175,7 +170,7 @@ def client(request, tmp_path, monkeypatch):
 def ai_client(request, tmp_path, monkeypatch):
     """Same app with MIRUM_ENGINEERING_AI_DRAFTS on (config constant, read at startup)."""
     TestClient, main = _client(request, monkeypatch, tmp_path, True)
-    with TestClient(main.app) as c:
+    with TestClient(main.app, headers=SIGNED_IN) as c:
         main.app.state.limiter.reset()
         yield c
 
@@ -399,7 +394,7 @@ def test_flag_off_generator_ai_records_no_spend_and_reads_no_key(client, monkeyp
     for capability, prompt in (('regen_chamber', REGEN_PROMPT), ('glider_cem', GLIDER_PROMPT),
                                ('co2_dragster', DRAGSTER_PROMPT)):
         assert post_ai(client, capability, prompt).status_code == 503
-    assert not [key for key in list(read) if 'GEMINI' in str(key)]
+    assert not [key for key in list(read) if 'CHATGPT' in str(key)]
     assert spend_rows(runtime()) == []
 
 

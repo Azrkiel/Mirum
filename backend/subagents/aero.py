@@ -7,8 +7,7 @@ Designed to run in parallel with AssemblerSubagent via asyncio.gather()
 in the Orchestrator, since the wing STEP file is available before full
 GLB assembly completes.
 
-No LLM call — the ``model`` property returns "" (no-LLM entry in
-ModelRegistry). Analysis is a deterministic subprocess (XFOIL) with
+No LLM call — the ``model`` property returns "". Analysis is a deterministic subprocess (XFOIL) with
 fixed inputs.
 
 Skip behaviour

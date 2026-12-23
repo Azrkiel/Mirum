@@ -9,8 +9,7 @@ Wraps the two Critic Loop functions from agents.py:
 Design notes
 ------------
 Neither subagent makes direct LLM calls — they delegate entirely to the
-existing agent functions which manage their own Gemini calls internally.
-The ``model`` property therefore returns "" (no-LLM entry in ModelRegistry).
+existing agent functions which manage their own model calls internally.
 
 CriticSubagent is called inside MachinistSubagent (T4-04), not directly
 by the Orchestrator.  AssemblyCriticSubagent is called by AssemblerSubagent
@@ -69,16 +68,6 @@ class CriticSubagent(SubagentBase):
     @property
     def agent_type(self) -> AgentType:
         return "critic"
-
-    @property
-    def model(self) -> str:
-        # CriticSubagent orchestrates run_critic_loop() which calls Gemini
-        # internally; expose the same registry entry so hot-swap works.
-        try:
-            from subagents.model_registry import ModelRegistry  # noqa: PLC0415
-            return ModelRegistry.instance().get("critic").model_id
-        except Exception:  # noqa: BLE001
-            return "none"
 
     async def _run(self, ctx: SubagentContext) -> SubagentMessage:
         from agents import run_critic_loop  # noqa: PLC0415

@@ -161,19 +161,12 @@ def test_fly_tomls_have_no_build_section_and_no_forbidden_settings():
     assert "GEMINI" not in toml_code(BACKEND_TOML) and "GEMINI" not in toml_code(FRONTEND_TOML)
 
 
-# Owner yes 2026-11-22 (runbook docs/runbooks/2026-11-21-ai-flag-enable.md section 5): AI drafts on in prod,
-# with exactly these caps. Dragster AI drafts go through the dragster interpreter, which keeps its own cap: hold it
-# at the same 20 (default 200). The whole backend [env] is pinned, so any new or looser setting fails here and
-# gets its own review.
-AI_ENV = {
-    "MIRUM_ENGINEERING_AI_DRAFTS": "1",
-    "MIRUM_ENGINEERING_AI_DAILY_CALLS": "20",
-    "MIRUM_ENGINEERING_AI_CONCURRENCY": "1",
-    "MIRUM_ENGINEERING_AI_REQUESTS_PER_CLIENT_DAY": "5",
-    "MIRUM_DRAGSTER_INTERPRET_DAILY_CAP": "20",
-}
+# No AI on the hosted site since 2026-12-22: OpenAI allows the ChatGPT sign-in only on a computer the person
+# controls, and Mirum has no other model access. The whole backend [env] is pinned, so any new or looser setting
+# fails here and gets its own review.
+AI_ENV = {"MIRUM_ENGINEERING_AI_DRAFTS": "0"}
 BACKEND_ENV = {"MIRUM_OPEN_ACCESS": "1", "MIRUM_TRUSTED_CLIENT_HEADER": "1", **AI_ENV}
-AI_WORDS = ("AI", "GEMINI", "INTERPRET", "PROVIDER", "MODEL", "KEY", "CRITIC", "MACHINIST", "ACCESS_TOKEN")
+AI_WORDS = ("AI", "GEMINI", "CHATGPT", "INTERPRET", "PROVIDER", "MODEL", "KEY", "CRITIC", "MACHINIST", "ACCESS_TOKEN")
 
 
 def _nested_env_tables(node, path=()):

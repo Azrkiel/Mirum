@@ -4,7 +4,7 @@ T4-03: PlannerSubagent — wraps agents.run_planner().
 
 Extracts the Planner into a proper SubagentBase subclass with:
   * Isolated context window (system + user prompt only, no history bleed)
-  * Model read from ModelRegistry (hot-swappable via POST /admin/model-config)
+  * Model: the ChatGPT model selected for the current request
   * SubagentMessage output carrying the full AssemblyManifest.model_dump()
   * Backward-compatible shim: run_planner() in agents.py can call this
 
