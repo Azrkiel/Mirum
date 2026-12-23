@@ -4,8 +4,29 @@ Plan: [2026-12-22-mel-j3-repair-and-u4-shared.md](../../../../2026-12-22-mel-j3-
 `scripts/mel_j3_repair.py` (freeze, rehearse, live), gate `scripts/mel_j3r_gate.py`, tests
 `backend/tests/test_mel_j3_repair.py`, slice `backend/tests/fixtures/j3r/slice.json`.
 
-No live call was made. The live run waits on the owner: it uses his ChatGPT plan through the Codex CLI on his own
-machine, and is refused in CI because this repository is public.
+The live run was made by the owner on his own machine (his ChatGPT plan through the Codex CLI; refused in CI because
+this repository is public). Its summary is below; the per-case rows stay on that machine.
+
+## Live result (2026-12-23)
+
+From the summary line Kevin pasted from his own machine ([J3R-live.json](J3R-live.json)): status complete, 90 of 90
+cases scored, slice SHA-256 equal to the frozen one, 122 of the 180 approved calls, 0 provider errors. Model:
+`codex-default` (Codex chose; the exact model is not recorded).
+
+| Level | First attempt | Within two attempts |
+| --- | --- | --- |
+| Patch applies | 71 of 90 (79%) | 77 of 90 (86%) |
+| Compiles | 59 of 90 (66%) | 71 of 90 (79%) |
+| Compiles and keeps every step | 55 of 90 (61%) | 65 of 90 (72%) |
+
+By code, within two attempts: 13 of the 18 codes compile in every case (C003, C004, C007 to C010, C012, C022 to
+C024, C026, R001, R007). The weak ones are MEL-C027 (0 of 6), MEL-R002 (0 of 2), MEL-C006 (1 of 6), MEL-R008 (1 of
+4) and MEL-C005 (3 of 6). The second attempt, which sees its own diagnostic, lifts compiling from 59 to 71; it
+carries MEL-C004 from 0 to 4 and MEL-R001 from 0 to 2.
+
+This is a Codex model's rate with M4's repair facts and patch format, not the app's configured provider. It says
+which diagnostics carry enough for a repair and which do not; it does not certify any repaired design (the patched
+sources were never built).
 
 ## The slice
 
