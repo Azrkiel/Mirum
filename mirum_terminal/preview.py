@@ -1,0 +1,37 @@
+"""The 3D view: one HTML file with the mesh inside it. It needs no server and no network, and can be kept or sent."""
+from __future__ import annotations
+
+import base64
+import json
+import zlib
+from pathlib import Path
+
+TEMPLATE = Path(__file__).with_name('view.html')
+MARK = '"MIRUM_VIEW_DATA"'
+
+
+def _pack(array) -> str:
+    return base64.b64encode(zlib.compress(array.tobytes(), 6)).decode('ascii')
+
+
+def view_data(title: str, meshes, *, sizes=(), checks=(), facts=(), notes=(), files=(), cut=None) -> dict:
+    import numpy as np
+    low = np.min([p.min(axis=0) for _, p, _ in meshes], axis=0).astype(np.float64)
+    high = np.max([p.max(axis=0) for _, p, _ in meshes], axis=0).astype(np.float64)
+    span = np.maximum(high - low, 1e-6)
+    parts = []
+    for name, points, faces in meshes:
+        grid = np.rint((points - low) / span * 65535).astype('<u2')
+        parts.append({'name': name, 'points': _pack(grid), 'faces': _pack(faces.astype('<u4'))})
+    return {'title': title, 'low': low.tolist(), 'span': span.tolist(), 'parts': parts, 'sizes': list(sizes),
+            'checks': list(checks), 'facts': list(facts), 'notes': list(notes), 'files': list(files), 'cut': cut}
+
+
+def write_view(path: Path, title: str, meshes, **about) -> None:
+    data = json.dumps(view_data(title, meshes, **about), allow_nan=False)
+    # Names and notes can come from a model or a file: nothing in the data may end the script element.
+    data = data.replace('<', '\\u003c').replace('\u2028', '\\u2028').replace('\u2029', '\\u2029')
+    page = TEMPLATE.read_text(encoding='utf-8')
+    if page.count(MARK) != 1:
+        raise RuntimeError('view.html has no single data mark')
+    path.write_text(page.replace(MARK, data), encoding='utf-8')
