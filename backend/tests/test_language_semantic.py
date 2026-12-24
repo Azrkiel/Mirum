@@ -1,4 +1,4 @@
-"""F05: the general MEL v0.1 semantic compiler (compile_source): MEL-S codes, deadline, K32, K34, P03 pins."""
+"""F05: the general Reverie v0.1 semantic compiler (compile_source): MEL-S codes, deadline, K32, K34, P03 pins."""
 from __future__ import annotations
 
 import time
@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from engineering.language import CompiledProgram, MelError, compile_source
-from engineering.language.diagnostics import HINTS, MEL_S_IR_CODES, SEMANTIC
+from engineering.language import CompiledProgram, ReverieError, compile_source
+from engineering.language.diagnostics import HINTS, REVERIE_S_IR_CODES, SEMANTIC
 from engineering.language.lower_beam import compile_beam
 from engineering.program.hashing import execution_lock_sha256
 
@@ -27,8 +27,8 @@ def replace(old: str, new: str) -> str:
     return text.replace(old, new, 1)
 
 
-def fail(source, **kw) -> MelError:
-    with pytest.raises(MelError) as excinfo:
+def fail(source, **kw) -> ReverieError:
+    with pytest.raises(ReverieError) as excinfo:
         compile_source(source, **kw)
     return excinfo.value
 
@@ -36,12 +36,12 @@ def fail(source, **kw) -> MelError:
 # ---------------------------------------------------------------- table
 
 def test_table_is_complete_and_ascii():
-    assert set(SEMANTIC) == set(MEL_S_IR_CODES) == {f'MEL-S{i:03d}' for i in range(1, 24)}
+    assert set(SEMANTIC) == set(REVERIE_S_IR_CODES) == {f'MEL-S{i:03d}' for i in range(1, 24)}
     for code in SEMANTIC:
         assert code in HINTS and HINTS[code].isascii() and SEMANTIC[code].isascii()
-    assert MEL_S_IR_CODES['MEL-S016'] is None and MEL_S_IR_CODES['MEL-S018'] is None
+    assert REVERIE_S_IR_CODES['MEL-S016'] is None and REVERIE_S_IR_CODES['MEL-S018'] is None
     with pytest.raises(TypeError):
-        MEL_S_IR_CODES['MEL-S001'] = 'x'
+        REVERIE_S_IR_CODES['MEL-S001'] = 'x'
 
 
 CASES = [
@@ -63,10 +63,10 @@ CASES = [
 
 
 @pytest.mark.parametrize('mel,edit,field,line', CASES)
-def test_mel_s_code(mel, edit, field, line):
+def test_reverie_s_code(mel, edit, field, line):
     d = fail(replace(*edit)).diagnostic
     assert (d.code, d.category, d.field, d.span.start.line) == (mel, 'semantic', field, line)
-    assert d.ir_code == MEL_S_IR_CODES[mel] and d.hint == HINTS[mel]
+    assert d.ir_code == REVERIE_S_IR_CODES[mel] and d.hint == HINTS[mel]
 
 
 def test_s007_non_finite_literal_is_lexical_and_unit_overflow_is_semantic():
@@ -94,8 +94,8 @@ def test_s016_bad_source_id_in_span_zero():
 
 @pytest.mark.parametrize('bad', ['', '../x.mir', 'a/../b', '/abs.mir', 'a//b', 'C:' + BS + 'x', 'a b', 'x' * 129,
                                  'a/./b'])
-def test_k34_bad_source_id_raises_mel_error(bad):
-    with pytest.raises(MelError) as excinfo:
+def test_k34_bad_source_id_raises_reverie_error(bad):
+    with pytest.raises(ReverieError) as excinfo:
         compile_source(beam_source(), source_id=bad)
     assert excinfo.value.diagnostic.code == 'MEL-S016'
 
@@ -167,7 +167,7 @@ def test_s019_defensive_bridge_error(monkeypatch):
 def test_bad_deadline_is_value_error(bad):
     with pytest.raises(ValueError) as excinfo:
         compile_source(beam_source(), deadline_s=bad)
-    assert not isinstance(excinfo.value, MelError)
+    assert not isinstance(excinfo.value, ReverieError)
 
 
 class Scripted:
@@ -243,7 +243,7 @@ def test_host_worst_case_is_fast():
         t = time.monotonic()
         try:
             compile_source(src)
-        except MelError as exc:
+        except ReverieError as exc:
             assert exc.diagnostic.code != 'MEL-S018'
         assert time.monotonic() - t < 2.0
 

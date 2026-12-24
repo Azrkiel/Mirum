@@ -1,9 +1,9 @@
-"""MEL 0.2 construction designs -> ProgramIR v0.2 (LANGUAGE-0.2.md).
+"""Reverie 0.2 construction designs -> ProgramIR v0.2 (LANGUAGE-0.2.md).
 
 One pass over the items in source order. Every name is defined above its use, so the statements form a
 DAG by construction. Nothing is evaluated but literal conversion, exact sketch solving and table lookups:
 no I/O, clock (other than the cooperative deadline, which only stops compilation), randomness or
-environment. Every failure is one ``MelError``; caps are checked before any IR is built, so an over-cap
+environment. Every failure is one ``ReverieError``; caps are checked before any IR is built, so an over-cap
 source never yields partial IR.
 """
 from __future__ import annotations
@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal, localcontext
 from fractions import Fraction
 
-from .diagnostics import MelError, Position, Span, make, snippet
+from .diagnostics import ReverieError, Position, Span, make, snippet
 from .kinds import describe, kind_json, kinds_from_json, selector_kinds
 from .sketch_solver import Equation, Segment, arc_center, cross, segments_intersect, solve
 from .syntax import (Field, ImportDecl, LetDecl, ListV2, NameDecl, ProgramV2, Quantity, Ref, RequireDecl,
@@ -28,13 +28,13 @@ __all__ = ['CompiledConstruction', 'compile_construction_program', 'UNITS_V0_2',
 
 LANGUAGE_VERSION = '0.2'
 COMPILER_VERSION = 'mirum_mel_compiler_v0_2'
-LANGUAGE_VERSION_V0_3 = '0.3'  # MEL R1: 0.2 plus arithmetic (LANGUAGE-0.3.md)
+LANGUAGE_VERSION_V0_3 = '0.3'  # Reverie R1: 0.2 plus arithmetic (LANGUAGE-0.3.md)
 COMPILER_VERSION_V0_3 = 'mirum_mel_compiler_v0_3'
-LANGUAGE_VERSION_V0_4 = '0.4'  # MEL M3: 0.3 plus components (LANGUAGE-0.4.md)
+LANGUAGE_VERSION_V0_4 = '0.4'  # Reverie M3: 0.3 plus components (LANGUAGE-0.4.md)
 COMPILER_VERSION_V0_4 = 'mirum_mel_compiler_v0_4'
-LANGUAGE_VERSION_V0_5 = '0.5'  # MEL R4: 0.4 plus typed faces and edges (LANGUAGE-0.5.md section 2)
+LANGUAGE_VERSION_V0_5 = '0.5'  # Reverie R4: 0.4 plus typed faces and edges (LANGUAGE-0.5.md section 2)
 COMPILER_VERSION_V0_5 = 'mirum_mel_compiler_v0_5'
-MAX_CALL_DEPTH = 8  # MEL 0.4: nested component calls (MEL-R007)
+MAX_CALL_DEPTH = 8  # Reverie 0.4: nested component calls (MEL-R007)
 PARAM_TYPES = {'length': (1, 0, 0, 0, 0), 'angle': (0, 0, 0, 0, 1), 'mass': (0, 1, 0, 0, 0),
                'density': (-3, 1, 0, 0, 0), 'temperature': (0, 0, 0, 1, 0), 'number': (0, 0, 0, 0, 0),
                'count': (0, 0, 0, 0, 0), 'solid': None}
@@ -87,7 +87,7 @@ STEP_FIELDS: dict[str, dict[str, str]] = {
                       'axis': 'axis', 'step': 'angle_pos'},
     'sweep': {'profile': 'sketch_closed', 'path': 'sketch_open'},
     'loft': {'profiles': 'sketch_list', 'mode': 'loft_mode'},
-    'copy': {'source': 'solid_or_set'},  # MEL 0.3 only (R2): an explicit duplicate of a solid
+    'copy': {'source': 'solid_or_set'},  # Reverie 0.3 only (R2): an explicit duplicate of a solid
 }
 CHOICES = {'plane': PLANES, 'axis': AXES, 'boolean_op': ('union', 'subtract', 'intersect'),
            'arrangement': ('linear', 'polar'), 'loft_mode': ('ruled', 'smooth')}
@@ -96,11 +96,11 @@ PRODUCES = {'sketch': None, 'extrude': 'solid', 'revolve': 'solid', 'boolean': '
 REQUIRE_FIELDS = ('mass_max', 'density', 'envelope', 'clearance', 'min_wall', 'safety_factor', 'temperature')
 # Work units (LANGUAGE-0.2.md section 8).
 WORK_UNITS = {'let': 1, 'name': 1, 'require_field': 10, 'boolean': 1000}
-WORK_UNITS['copy'] = 100  # MEL 0.3 (R2): the copy step
-WORK_UNITS['use'] = 10  # MEL 0.4: each component call, plus its body's own costs
-WORK_UNITS['import'] = 10  # MEL 0.4 (U2): each import; the part's own costs count in its own unit
+WORK_UNITS['copy'] = 100  # Reverie 0.3 (R2): the copy step
+WORK_UNITS['use'] = 10  # Reverie 0.4: each component call, plus its body's own costs
+WORK_UNITS['import'] = 10  # Reverie 0.4 (U2): each import; the part's own costs count in its own unit
 IMPORT_REGISTRY_VERSION = 'mirum_operation_registry_v0_9'  # U2: v0_8 plus part.import
-# MEL 0.3 (R2): fields that move (consume) a solid; every other read of a solid borrows it.
+# Reverie 0.3 (R2): fields that move (consume) a solid; every other read of a solid borrows it.
 CONSUMING_FIELDS = {'boolean': ('target', 'tool'), 'fillet': ('target',), 'chamfer': ('target',),
                     'shell': ('target',), 'pattern': ('target',)}
 
@@ -115,14 +115,14 @@ class CompiledConstruction:
     work_units: int
     language_version: str = LANGUAGE_VERSION
     compiler_version: str = COMPILER_VERSION
-    # MEL 0.3: every discharged operator obligation (nonzero, nonnegative, finite), by source position
+    # Reverie 0.3: every discharged operator obligation (nonzero, nonnegative, finite), by source position
     operator_obligations: tuple = ()
-    linear_obligations: tuple = ()  # MEL 0.3 (R2): one per solid, in source order
-    expanded_items: tuple = ()  # MEL 0.4: steps and require in expansion order, as source-map items
-    contract_obligations: tuple = ()  # MEL 0.4 (R3): one per contract comparison, in expansion order
-    kind_obligations: tuple = ()  # MEL 0.5 (R4): one per selector a kind-checked field names, in source order
-    interfaces: tuple = ()  # MEL 0.4 (R3): (component, interface SHA-256) for every declared component
-    # MEL 0.4 (U2): 'design' or 'part'; a part's interface (name, exports, clauses) and its SHA-256, the
+    linear_obligations: tuple = ()  # Reverie 0.3 (R2): one per solid, in source order
+    expanded_items: tuple = ()  # Reverie 0.4: steps and require in expansion order, as source-map items
+    contract_obligations: tuple = ()  # Reverie 0.4 (R3): one per contract comparison, in expansion order
+    kind_obligations: tuple = ()  # Reverie 0.5 (R4): one per selector a kind-checked field names, in source order
+    interfaces: tuple = ()  # Reverie 0.4 (R3): (component, interface SHA-256) for every declared component
+    # Reverie 0.4 (U2): 'design' or 'part'; a part's interface (name, exports, clauses) and its SHA-256, the
     # export -> {'step', 'selector'} or {'point'} map a build resolves, and each import by hash
     unit_kind: str = 'design'
     interface: dict | None = None
@@ -133,18 +133,18 @@ class CompiledConstruction:
 
 @dataclass(frozen=True)
 class ImportedPart:
-    """MEL 0.4 (U2): what an importer may know of a part: its interface, nothing of its steps."""
+    """Reverie 0.4 (U2): what an importer may know of a part: its interface, nothing of its steps."""
     name: str
     content_sha256: str
     interface_sha256: str
     exports: dict  # export -> {'kind': 'selector', 'step_kind', 'selector', 'type', 'count'} | {'kind': 'point', ...}
-    unit: str = 'part'  # MEL 0.5 (U3): or 'assembly'
-    leaves: int = 1  # MEL 0.5 (U3): leaf placements (1 for a part)
+    unit: str = 'part'  # Reverie 0.5 (U3): or 'assembly'
+    leaves: int = 1  # Reverie 0.5 (U3): leaf placements (1 for a part)
 
 
 # ---------------------------------------------------------------- helpers
 
-def _err(code: str, span: Span, message: str, field_name: str | None = None) -> MelError:
+def _err(code: str, span: Span, message: str, field_name: str | None = None) -> ReverieError:
     return make(code, span, message, field_name=field_name)
 
 
@@ -163,7 +163,7 @@ class _Sketch:
 
 
 class _LetVal:
-    """MEL 0.3: a let whose value is an expression, evaluated once at the let."""
+    """Reverie 0.3: a let whose value is an expression, evaluated once at the let."""
 
     def __init__(self, val, span: Span):
         self.val, self.span = val, span
@@ -180,11 +180,11 @@ class _Symbol:
     selectors: dict = field(default_factory=dict)  # selector -> 'face' | 'edge' | 'edges' | 'faces'
     target: tuple | None = None  # name: (step, selector or None)
     depth: int = 0
-    alias_of: str | None = None  # MEL 0.3 copy step: the IR step it duplicates (copies are not IR steps)
-    exports: dict | None = None  # MEL 0.4 instance: body name -> expanded name, for steps and names
-    part: ImportedPart | None = None  # MEL 0.4 (U2): the imported part a part.import step stands for
-    body: str | None = None  # MEL 0.3 name of a whole solid: the body it names, for linearity
-    kinds: dict | None = None  # MEL 0.5 (R4): selector -> kind record (kinds.selector_kinds)
+    alias_of: str | None = None  # Reverie 0.3 copy step: the IR step it duplicates (copies are not IR steps)
+    exports: dict | None = None  # Reverie 0.4 instance: body name -> expanded name, for steps and names
+    part: ImportedPart | None = None  # Reverie 0.4 (U2): the imported part a part.import step stands for
+    body: str | None = None  # Reverie 0.3 name of a whole solid: the body it names, for linearity
+    kinds: dict | None = None  # Reverie 0.5 (R4): selector -> kind record (kinds.selector_kinds)
 
 
 def selectors_for(step_kind: str, sketch: _Sketch | None, angle_full: bool = True) -> dict[str, str]:
@@ -249,25 +249,25 @@ class _Compiler:
         self.predicates: list[dict] = []
         self.let_reads: dict[str, dict] = {}
         self._reads: set[str] | None = None  # let names read while lowering a require field
-        self.v5 = program.version == LANGUAGE_VERSION_V0_5  # MEL 0.5 (R4): selector kinds are checked
+        self.v5 = program.version == LANGUAGE_VERSION_V0_5  # Reverie 0.5 (R4): selector kinds are checked
         self.v4 = program.version == LANGUAGE_VERSION_V0_4 or self.v5  # 0.5 keeps 0.4's rules
         self.v3 = program.version == LANGUAGE_VERSION_V0_3 or self.v4  # 0.4 keeps 0.3's rules
-        self.components: dict = {}  # MEL 0.4: name -> (index, ComponentDecl)
-        self.expanded: list[StepDecl] = []  # MEL 0.4: every step in expansion order
-        self.expanded_items: list[dict] = []  # MEL 0.4: the same, with require, as source-map items
-        self._scope = ''  # MEL 0.4: the expanded name of the instance being lowered ('' at the design)
-        self.contract_obligations: list[dict] = []  # MEL 0.4 (R3)
-        self.kind_obligations: list[dict] = []  # MEL 0.5 (R4)
-        self.interfaces: dict[str, str] = {}  # MEL 0.4 (R3): component -> interface hash
-        self._visible = 0  # MEL 0.4: components with an index below this may be used here
-        self._depth = 0  # MEL 0.4: nesting of component calls
-        self.op_obligations: dict[str, dict] = {}  # MEL 0.3: id -> discharged operator obligation
-        self._folded: dict[int, object] = {}  # MEL 0.3: expression node -> its folded literal (evaluated once)
-        self.moved: dict[str, str] = {}  # MEL 0.3 (R2): body -> the step that moved it
+        self.components: dict = {}  # Reverie 0.4: name -> (index, ComponentDecl)
+        self.expanded: list[StepDecl] = []  # Reverie 0.4: every step in expansion order
+        self.expanded_items: list[dict] = []  # Reverie 0.4: the same, with require, as source-map items
+        self._scope = ''  # Reverie 0.4: the expanded name of the instance being lowered ('' at the design)
+        self.contract_obligations: list[dict] = []  # Reverie 0.4 (R3)
+        self.kind_obligations: list[dict] = []  # Reverie 0.5 (R4)
+        self.interfaces: dict[str, str] = {}  # Reverie 0.4 (R3): component -> interface hash
+        self._visible = 0  # Reverie 0.4: components with an index below this may be used here
+        self._depth = 0  # Reverie 0.4: nesting of component calls
+        self.op_obligations: dict[str, dict] = {}  # Reverie 0.3: id -> discharged operator obligation
+        self._folded: dict[int, object] = {}  # Reverie 0.3: expression node -> its folded literal (evaluated once)
+        self.moved: dict[str, str] = {}  # Reverie 0.3 (R2): body -> the step that moved it
         self.linear_faults: list | None = None  # migration only: collect every C022/C023 instead of stopping
         self._current: str | None = None  # the step being lowered
-        self.import_fn = None  # MEL 0.4 (U2): ImportDecl -> ImportedPart, or raises the import's diagnostic
-        self.imported: list = []  # MEL 0.4 (U2): (ImportDecl, ImportedPart) in source order
+        self.import_fn = None  # Reverie 0.4 (U2): ImportDecl -> ImportedPart, or raises the import's diagnostic
+        self.imported: list = []  # Reverie 0.4 (U2): (ImportDecl, ImportedPart) in source order
 
     # ------------------------------------------------------------ resources
     def _cost(self, units: int, span: Span) -> None:
@@ -294,7 +294,7 @@ class _Compiler:
     def _lookup(self, ref: Ref) -> _Symbol:
         sym = self.symbols.get(ref.parts[0])
         if sym is None:
-            if ref.parts[0].startswith('?'):  # MEL 0.4: a body name that is not a parameter or a body item
+            if ref.parts[0].startswith('?'):  # Reverie 0.4: a body name that is not a parameter or a body item
                 raise _err('MEL-C006', ref.span, f'{snippet(ref.parts[0][1:])!r} is not a parameter or an item '
                            'defined above this use in the component')
             raise _err('MEL-C006', ref.span, f'{snippet(ref.parts[0])!r} is not defined above this use')
@@ -325,12 +325,12 @@ class _Compiler:
         return self._check_selector(step, ref.parts[1], ref.span)
 
     def _body(self, ref: Ref) -> str:
-        """MEL 0.3 (R2): the body a solid reference names, through name aliases but not through copies."""
+        """Reverie 0.3 (R2): the body a solid reference names, through name aliases but not through copies."""
         sym = self.symbols[ref.parts[0]]
         return sym.body if sym.kind == 'name' and sym.body is not None else ref.parts[0]
 
     def _move(self, ref: Ref, span: Span, field_name: str) -> None:
-        """MEL 0.3 (R2): a consuming field moves its body; a body moves at most once (MEL-C022)."""
+        """Reverie 0.3 (R2): a consuming field moves its body; a body moves at most once (MEL-C022)."""
         body = self._body(ref)
         if body in self.moved:
             self._linear_fault(_err('MEL-C022', span, f'solid {snippet(body)!r} was already moved into '
@@ -338,7 +338,7 @@ class _Compiler:
             return
         self.moved[body] = self._current
 
-    def _linear_fault(self, error: MelError, body: str) -> None:
+    def _linear_fault(self, error: ReverieError, body: str) -> None:
         if self.linear_faults is None:
             raise error
         self.linear_faults.append({'body': body, 'code': error.diagnostic.code,
@@ -359,7 +359,7 @@ class _Compiler:
                        f'{snippet(selector)!r}')
         return step, selector, span
 
-    # ------------------------------------------------------------ MEL 0.3 expressions
+    # ------------------------------------------------------------ Reverie 0.3 expressions
     def _val_of(self, ref: Ref):
         """The Val of a name read inside an expression: a let or a require value, never a step."""
         from .expressions import literal_val
@@ -388,7 +388,7 @@ class _Compiler:
     def _evaluate(self, node):
         from .expressions import evaluate
         def record(ob):
-            if self._scope:  # MEL 0.4: one body expression is decided once per instance
+            if self._scope:  # Reverie 0.4: one body expression is decided once per instance
                 ob = dict(ob, id=f"{ob['id']}.{self._scope}")
             self.op_obligations.setdefault(ob['id'], ob)
         return evaluate(node, resolve=self._val_of, convert=convert_quantity_exact, on_obligation=record,
@@ -398,7 +398,7 @@ class _Compiler:
         from .expressions import fold
         key = id(node)
         held = self._folded.get(key)
-        if held is None or held[0] is not node:  # MEL 0.4 builds nodes per instance; the cache keeps them alive
+        if held is None or held[0] is not node:  # Reverie 0.4 builds nodes per instance; the cache keeps them alive
             held = self._folded[key] = (node, fold(self._evaluate(node), node.span))
         return held[1]
 
@@ -636,7 +636,7 @@ class _Compiler:
         elif isinstance(value, String):
             self._text(value, 'let')
 
-    # ------------------------------------------------------------ MEL 0.4 components (LANGUAGE-0.4.md)
+    # ------------------------------------------------------------ Reverie 0.4 components (LANGUAGE-0.4.md)
     def _declare_components(self) -> None:
         """Check every component declaration and every written name, in source order, before any item is
         lowered: unique component names, known parameter types, no require or capability field in a body, and
@@ -668,10 +668,10 @@ class _Compiler:
 
     def _plain_name(self, name: str, span: Span) -> None:
         if '__' in name:
-            raise _err('MEL-C027', span, f'{name!r} contains "__", which MEL 0.4 keeps for expanded names')
+            raise _err('MEL-C027', span, f'{name!r} contains "__", which Reverie 0.4 keeps for expanded names')
 
     def _item(self, item) -> None:
-        """MEL 0.4: lower one item of the design or of an instance body (already renamed)."""
+        """Reverie 0.4: lower one item of the design or of an instance body (already renamed)."""
         if isinstance(item, Field):
             raise _err('MEL-C001', item.span, 'a construction design cannot contain capability fields')
         item = self._canonical(item)
@@ -754,10 +754,10 @@ class _Compiler:
             self._scope, self._visible, self._depth = saved
         self._ensures(comp, inst, env)
 
-    # ------------------------------------------------------------ MEL 0.4 (U2): parts and imports
+    # ------------------------------------------------------------ Reverie 0.4 (U2): parts and imports
     def _import(self, item: ImportDecl) -> None:
         self._cost(WORK_UNITS['import'], item.span)
-        if item.unit == 'assembly':  # MEL 0.5 (U3): only an assembly places assemblies
+        if item.unit == 'assembly':  # Reverie 0.5 (U3): only an assembly places assemblies
             raise _err('MEL-C035', item.span, f'a {self.program.unit_kind} cannot import an assembly; place it in an '
                        'assembly')
         if item.target_kind != 'hash' or not _HASH.fullmatch(item.target):
@@ -827,7 +827,7 @@ class _Compiler:
                         sym.part.exports[selector]['count'] if sym.part is not None else 1
                 entry = {'name': h.name, 'kind': 'selector', 'step_kind': sym.step_kind,
                          'selector': selector, 'type': kind, 'count': count}
-                if self.v5:  # MEL 0.5 (R4): the export's kind, and its plane when exact
+                if self.v5:  # Reverie 0.5 (R4): the export's kind, and its plane when exact
                     record = self._kind_of(step, selector, span)
                     if record.get('kind') == 'none':
                         raise _err('MEL-C033', span, f'{step}.{selector} is a {describe(record)}; it cannot be '
@@ -865,7 +865,7 @@ class _Compiler:
         env = {r.parts[0]: r.parts[0] for r in clause.subjects}
         self._measured(_Named(self.program.design), self.program.design, clause, env, n)
 
-    # ------------------------------------------------------------ MEL 0.4 (R3): contracts
+    # ------------------------------------------------------------ Reverie 0.4 (R3): contracts
     def _check_contract(self, comp) -> None:
         """Static rules of one component's contract, and its interface hash: who each clause may read, the
         registered measures, and the comparisons a measured clause may use."""
@@ -1073,7 +1073,7 @@ class _Compiler:
         return item
 
     def _linearity(self, steps: list[StepDecl]) -> tuple:
-        """MEL 0.3 (R2): every solid a step builds is moved exactly once or is the design's output; a body that
+        """Reverie 0.3 (R2): every solid a step builds is moved exactly once or is the design's output; a body that
         is neither is a dead body (MEL-C023 at its name). Returns one obligation per solid, in source order."""
         out = []
         for item in steps:
@@ -1190,7 +1190,7 @@ class _Compiler:
         return step
 
     def _step_copy(self, item, fields) -> _Symbol:
-        """MEL 0.3 (R2): ``copy b { source = a; }`` borrows ``a`` and makes a new body ``b`` with the same
+        """Reverie 0.3 (R2): ``copy b { source = a; }`` borrows ``a`` and makes a new body ``b`` with the same
         geometry and selectors. It is not an IR step: references to ``b`` lower to ``a``'s step, so the IR and
         the STEP output are those of the same design with ``a`` used twice."""
         ref = self._value(fields, 'source')
@@ -1227,7 +1227,7 @@ class _Compiler:
         return refs, inputs
 
     def _kind_of(self, step: str, selector: str, span: Span) -> dict:
-        """MEL 0.5 (R4): the kind record of a selector, from the step that made it or an import's interface."""
+        """Reverie 0.5 (R4): the kind record of a selector, from the step that made it or an import's interface."""
         sym = self.symbols[step]
         if sym.part is not None:
             geometry = sym.part.exports[selector].get('geometry')
@@ -1238,7 +1238,7 @@ class _Compiler:
         return sym.kinds[selector]
 
     def _kind_check(self, step: str, selector: str, span: Span, field_name: str, k: int) -> None:
-        """MEL 0.5 (R4): shell.remove takes planar faces; fillet and chamfer edges join faces at a corner
+        """Reverie 0.5 (R4): shell.remove takes planar faces; fillet and chamfer edges join faces at a corner
         (LANGUAGE-0.5.md section 2.2). Every check is an evaluated obligation of the certificate."""
         record = self._kind_of(step, selector, span)
         text = f'{step}.{selector}'
@@ -1752,7 +1752,7 @@ class _Compiler:
     def _req_quantity(self, value, dim: str, name: str) -> float:
         try:
             number, _ = self._quantity(value, dim, name)
-        except MelError as exc:
+        except ReverieError as exc:
             if exc.diagnostic.code in ('MEL-C009', 'MEL-C010', 'MEL-C011', 'MEL-C012'):
                 raise _err('MEL-C018', exc.diagnostic.span, exc.diagnostic.message, name) from None
             raise
@@ -1823,7 +1823,7 @@ def _map_refs(v, fn, rebuild: bool):
     return v
 
 
-# MEL 0.4 (R3): registered measures for ensures measured: (subjects, comparisons allowed)
+# Reverie 0.4 (R3): registered measures for ensures measured: (subjects, comparisons allowed)
 MEASURES = {'volume': (1, ('<=', '>=')), 'extent_x': (1, ('<=',)), 'extent_y': (1, ('<=',)),
             'extent_z': (1, ('<=',)), 'distance': (2, ('>=',))}
 CMP_HOLDS = {'<': (1,), '<=': (0, 1), '>': (-1,), '>=': (-1, 0), '==': (0,), '!=': (-1, 1)}
@@ -1975,7 +1975,7 @@ def _dot3(a, b):
 def compile_construction_program(program: ProgramV2, source: bytes, *, source_id: str | None = None,
                                  deadline_s: float = 2.0, clock=time.monotonic,
                                  linear_faults: list | None = None, imports=None) -> CompiledConstruction:
-    """``linear_faults`` (MEL 0.3 migration only): a list that collects every double use and dead body
+    """``linear_faults`` (Reverie 0.3 migration only): a list that collects every double use and dead body
     (MEL-C022, C023) instead of stopping at the first; the caller must refuse the program when it is not empty."""
     start = clock()
 
@@ -1986,7 +1986,7 @@ def compile_construction_program(program: ProgramV2, source: bytes, *, source_id
     if not _design_ok(program.design):
         raise _err('MEL-S010', program.design_span, 'design name must be lower case: a letter, then letters, '
                    'digits or _ (at most 64)', 'design')
-    if program.unit_kind == 'assembly':  # MEL 0.5 (U3): LANGUAGE-0.5.md sections 3 to 9
+    if program.unit_kind == 'assembly':  # Reverie 0.5 (U3): LANGUAGE-0.5.md sections 3 to 9
         from .assembly import compile_assembly
         return compile_assembly(program, source, source_id=source_id, deadline=deadline, imports=imports)
     compiler = _Compiler(program, source, source_id, deadline)

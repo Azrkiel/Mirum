@@ -17,7 +17,7 @@ from engineering.program.kernel import (
     ExecutionLockV0_2, NativeVersion, ProbeResult, ToleranceConvention, backend_lock, make_description,
 )
 from engineering.program.versions import (
-    EXECUTION_LOCK_VERSION, EXECUTION_LOCK_VERSION_V0_2, MEL_COMPILER_VERSION, MEL_LANGUAGE_VERSION,
+    EXECUTION_LOCK_VERSION, EXECUTION_LOCK_VERSION_V0_2, REVERIE_COMPILER_VERSION, REVERIE_LANGUAGE_VERSION,
     REGISTRY_VERSION,
 )
 
@@ -52,8 +52,8 @@ def test_v0_2_lock_fields(ir):
     assert isinstance(lock, ExecutionLockV0_2)
     assert lock.schema_version == EXECUTION_LOCK_VERSION_V0_2
     assert lock.registry_version == REGISTRY_VERSION
-    assert lock.language_version == MEL_LANGUAGE_VERSION
-    assert lock.compiler_version == MEL_COMPILER_VERSION
+    assert lock.language_version == REVERIE_LANGUAGE_VERSION
+    assert lock.compiler_version == REVERIE_COMPILER_VERSION
     assert lock.backend_lock == bl
     for f in ('program_ir_version', 'semantics_version', 'capability_id', 'capability_version',
               'numerical_policy_version', 'resource_policy_version', 'backend', 'exports'):

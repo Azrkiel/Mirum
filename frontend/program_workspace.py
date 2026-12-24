@@ -1,4 +1,4 @@
-"""Opt-in MEL editor over the existing checked-program and typed proposal routes."""
+"""Opt-in Reverie editor over the existing checked-program and typed proposal routes."""
 
 from hashlib import sha256
 import json
@@ -83,7 +83,7 @@ class WorkspaceClient:
     def request(self, method, path, *, source=None, source_id=None, body=None, parent=None, guard=None, artifact_bytes=0, expected_sha=None):
         headers = self.headers()
         if source is not None:
-            headers = {**headers, 'Content-Type': 'application/vnd.mirum.mel'}
+            headers = {**headers, 'Content-Type': 'application/vnd.mirum.reverie'}
         if source_id is not None:
             headers = {**headers, 'X-Mirum-Source-Id': source_id}
         if parent is not None:
@@ -130,12 +130,12 @@ def _artifact_value(client, rid, fmt, name, expected_sha, state):
     bytes (a 128 MiB artifact must not sit in every viewer's session); a rerun fetches it again."""
     # The client has verified the bytes against X-Content-SHA256 and that header against expected_sha.
     value = client.artifact(rid, fmt, expected_sha=expected_sha)
-    state['mel_artifact_cache'] = ((rid, name, expected_sha), expected_sha)
+    state['reverie_artifact_cache'] = ((rid, name, expected_sha), expected_sha)
     return value
 
 
 def _source_from_beam(content):
-    """Serialize an existing typed beam draft into input for the standard MEL compiler."""
+    """Serialize an existing typed beam draft into input for the standard Reverie compiler."""
     req = content['requirements']
     mat = req['material']
     fields = {
@@ -168,13 +168,13 @@ def _should_fetch(state, identity, clicked):
     click, and then on the reruns a download click triggers (Streamlit 1.39 has no on_click="ignore"), until
     another artifact is chosen. Only the identity is remembered, never bytes."""
     if not _needs_click(identity[1]):
-        state.pop('mel_prepared', None)
+        state.pop('reverie_prepared', None)
         return True
     if clicked:
-        state['mel_prepared'] = identity
-    elif state.get('mel_prepared') != identity:
-        state.pop('mel_prepared', None)
-    return state.get('mel_prepared') == identity
+        state['reverie_prepared'] = identity
+    elif state.get('reverie_prepared') != identity:
+        state.pop('reverie_prepared', None)
+    return state.get('reverie_prepared') == identity
 
 
 def _busy_message(error):
@@ -199,14 +199,14 @@ def _show_error(error):
 
 
 def _replace_source(source, *, guard=None):
-    st.session_state['mel_next_source'] = source
-    st.session_state['mel_proposal_guard'] = guard
-    st.session_state.pop('mel_plan', None)
+    st.session_state['reverie_next_source'] = source
+    st.session_state['reverie_proposal_guard'] = guard
+    st.session_state.pop('reverie_plan', None)
     st.rerun()
 
 
 def _proposal(client, typed, head):
-    with st.form('mel_ai_proposal'):
+    with st.form('reverie_ai_proposal'):
         prompt = st.text_area('Describe a beam revision', max_chars=2000)
         submitted = st.form_submit_button('Request AI draft')
     if not submitted:
@@ -219,11 +219,11 @@ def _proposal(client, typed, head):
                                                     'input': {}, 'prompt': prompt})
         draft = prepared['draft']['content']
         if prepared['issues'] or draft is None:
-            st.info('The proposal needs clarification before it can become MEL.')
+            st.info('The proposal needs clarification before it can become Reverie.')
             st.json(prepared['issues'])
             return
         source = _source_from_beam(draft)
-        client.request('POST', '/mel/plan', source=source.encode('utf-8'))
+        client.request('POST', '/reverie/plan', source=source.encode('utf-8'))
         _replace_source(source, guard=head['fixed_requirements_sha256'])
     except (WorkspaceError, APIError) as error:
         _show_error(error)
@@ -235,9 +235,9 @@ def _review(client, revision, current_source):
     if revision['state'] != 'staged':
         return
     if sha256(current_source).hexdigest() != revision['source_sha256']:
-        st.info('Load this revision’s MEL source into the editor before reviewing or running it.')
+        st.info('Load this revision’s Reverie source into the editor before reviewing or running it.')
         return
-    fields = st.session_state.get('mel_review_fields', {}).get(rid)
+    fields = st.session_state.get('reverie_review_fields', {}).get(rid)
     if fields is None:
         ir = json.loads(client.artifact(rid, 'program-ir'))
         if ir['capability']['id'] == 'equipment_bay':
@@ -254,16 +254,16 @@ def _review(client, revision, current_source):
                       'material.youngs_modulus_mpa', 'material.allowable_stress_mpa', 'material.reference',
                       'material.source_kind', 'assumptions', 'mode', 'candidate_heights_mm']
     st.subheader('Review staged requirements')
-    checked = st.checkbox('I reviewed the listed fields, assumptions and candidate choices.', key=f'mel_review_{rid}')
+    checked = st.checkbox('I reviewed the listed fields, assumptions and candidate choices.', key=f'reverie_review_{rid}')
     st.text('\n'.join(fields))
-    reviewer = st.text_input('Reviewer name', max_chars=120, key=f'mel_reviewer_{rid}')
+    reviewer = st.text_input('Reviewer name', max_chars=120, key=f'reverie_reviewer_{rid}')
     if st.button('Record review', disabled=not checked or not reviewer.strip()):
         client.request('POST', prefix + '/review', body={'brief_sha256': revision['brief_sha256'],
                        'acknowledged_fields': fields, 'reviewed_by': reviewer.strip()})
-        st.session_state['mel_reviewed'] = rid
+        st.session_state['reverie_reviewed'] = rid
         st.rerun()
     st.caption('Review creates the execution authorization for these exact requirements.')
-    reviewed = st.session_state.get('mel_reviewed') == rid
+    reviewed = st.session_state.get('reverie_reviewed') == rid
     if reviewed:
         st.success('Review recorded')
     if st.button('Run reviewed revision', disabled=not reviewed):
@@ -282,7 +282,7 @@ def _results(client, revision, preview):
         client.request('POST', f'/revisions/{rid}/cancel')
         st.rerun()
     with st.expander('Structured program'):
-        if revision['state'] != 'staged' or st.button('Show structured program', key=f'mel_structure_{rid}'):
+        if revision['state'] != 'staged' or st.button('Show structured program', key=f'reverie_structure_{rid}'):
             st.json(json.loads(client.artifact(rid, 'program-ir')), expanded=False)
     inspected = client.request('GET', f'/revisions/{rid}/evidence')
     if inspected['evidence']['status'] == 'present' or inspected['evidence'].get('run'):
@@ -298,22 +298,22 @@ def _results(client, revision, preview):
         files += ['package.zip']
         fmt_by_file['package.zip'] = 'zip'
         identities['package.zip'] = revision['bundle']['zip_sha256']
-        selected = st.selectbox('Revision artifact', files, key=f'mel_artifact_{rid}')
+        selected = st.selectbox('Revision artifact', files, key=f'reverie_artifact_{rid}')
         if selected:
             clicked = _needs_click(selected) and st.button(f'Prepare {selected} for download',
-                                                           key=f'mel_prepare_{rid}_{selected}')
+                                                           key=f'reverie_prepare_{rid}_{selected}')
             if not _should_fetch(st.session_state, (rid, selected, identities[selected]), clicked):
                 st.caption('Large files are fetched only when requested.')
                 return
             value = _artifact_value(client, rid, fmt_by_file[selected], selected, identities[selected],
                                     st.session_state)
-            st.download_button(f'Download {selected}', value, file_name=selected, key=f'mel_download_{rid}')
+            st.download_button(f'Download {selected}', value, file_name=selected, key=f'reverie_download_{rid}')
             if selected == 'preview.glb' and preview:
                 preview(value)
             elif selected.endswith('.json'):
                 st.json(json.loads(value), expanded=False)
     else:
-        st.session_state.pop('mel_artifact_cache', None)
+        st.session_state.pop('reverie_artifact_cache', None)
         if revision['state'] == 'rejected' and st.button('Read rejection report'):
             capability = json.loads(client.artifact(rid, 'program-ir'))['capability']['id']
             report_format = 'generator-report' if capability == 'equipment_bay' else 'report'
@@ -353,13 +353,13 @@ def _measured(client, revision):
 def render_program(backend, headers, typed, preview=None):
     client = WorkspaceClient(backend, headers)
     try:
-        client.request('GET', '/mel/meta')
+        client.request('GET', '/reverie/meta')
     except WorkspaceError as error:
         _show_error(error)
         return
-    st.subheader('MEL program')
-    if 'mel_next_source' in st.session_state:
-        st.session_state['mel_source'] = st.session_state.pop('mel_next_source')
+    st.subheader('Reverie program')
+    if 'reverie_next_source' in st.session_state:
+        st.session_state['reverie_source'] = st.session_state.pop('reverie_next_source')
     beam, bay, pico = st.columns(3)
     if beam.button('Load beam example'):
         _replace_source(_EXAMPLE)
@@ -367,51 +367,51 @@ def render_program(backend, headers, typed, preview=None):
         _replace_source(_BAY)
     if pico.button('Load PicoGK example'):
         _replace_source(_PICO_EXAMPLE)
-    source = st.text_area('MEL source', value=_EXAMPLE, height=370, max_chars=65536, key='mel_source').encode('utf-8')
+    source = st.text_area('Reverie source', value=_EXAMPLE, height=370, max_chars=65536, key='reverie_source').encode('utf-8')
     try:
         if st.button('Validate and preview plan'):
             try:
-                st.session_state['mel_plan'] = (sha256(source).hexdigest(),
-                                               client.request('POST', '/mel/plan', source=source))
+                st.session_state['reverie_plan'] = (sha256(source).hexdigest(),
+                                               client.request('POST', '/reverie/plan', source=source))
             except WorkspaceError as error:
-                st.session_state.pop('mel_plan', None)
+                st.session_state.pop('reverie_plan', None)
                 _show_error(error)
-        plan = st.session_state.get('mel_plan')
+        plan = st.session_state.get('reverie_plan')
         if plan and plan[0] == sha256(source).hexdigest():
             st.json(plan[1], expanded=False)
         if st.button('Create program'):
-            st.session_state['mel_program_id'] = client.request('POST', '/programs')['program_id']
-            st.session_state['mel_base_parent'] = None
-            st.session_state.pop('mel_selected_revision', None)
-            st.session_state['mel_revision_epoch'] = st.session_state.get('mel_revision_epoch', 0) + 1
+            st.session_state['reverie_program_id'] = client.request('POST', '/programs')['program_id']
+            st.session_state['reverie_base_parent'] = None
+            st.session_state.pop('reverie_selected_revision', None)
+            st.session_state['reverie_revision_epoch'] = st.session_state.get('reverie_revision_epoch', 0) + 1
             st.rerun()
         resume = st.text_input('Resume program ID', max_chars=32)
         if st.button('Open program', disabled=not _ID.fullmatch(resume)):
             opened = client.request('GET', f'/programs/{resume}')
-            st.session_state['mel_program_id'] = resume
-            st.session_state['mel_base_parent'] = opened['head_revision_id']
-            st.session_state.pop('mel_selected_revision', None)
-            st.session_state['mel_revision_epoch'] = st.session_state.get('mel_revision_epoch', 0) + 1
+            st.session_state['reverie_program_id'] = resume
+            st.session_state['reverie_base_parent'] = opened['head_revision_id']
+            st.session_state.pop('reverie_selected_revision', None)
+            st.session_state['reverie_revision_epoch'] = st.session_state.get('reverie_revision_epoch', 0) + 1
             st.rerun()
-        program = st.session_state.get('mel_program_id')
+        program = st.session_state.get('reverie_program_id')
         if not program:
             return
         program_path = f'/programs/{program}'
         st.text(f'Program ID {program}')
         st.button('Refresh revision status')
         history = client.request('GET', program_path + '/history')
-        parent = st.session_state.get('mel_base_parent')
+        parent = st.session_state.get('reverie_base_parent')
         stale = parent != history['head_revision_id']
         if stale:
             st.warning('The accepted head changed. Load its source or explicitly use the latest head before staging.')
             if st.button('Use latest accepted head'):
-                st.session_state['mel_base_parent'] = history['head_revision_id']
+                st.session_state['reverie_base_parent'] = history['head_revision_id']
                 st.rerun()
         head = next((rev for rev in history['revisions'] if rev['is_current']), None)
         if head and head['bundle'] and any(row['path'] == 'model.step' for row in head['bundle']['payloads']):
             with st.expander('AI-assisted beam proposal'):
                 _proposal(client, typed, head)
-        guard = st.session_state.get('mel_proposal_guard')
+        guard = st.session_state.get('reverie_proposal_guard')
         if st.button('Stage source', disabled=stale):
             source_id = 'typed-ai-proposal.mir' if guard else None
             try:
@@ -421,20 +421,20 @@ def render_program(backend, headers, typed, preview=None):
                 _show_error(error)
             else:
                 rid = staged['revision']['revision_id']
-                st.session_state.setdefault('mel_review_fields', {})[rid] = staged['review_fields']
-                st.session_state['mel_selected_revision'] = rid
-                st.session_state['mel_revision_epoch'] = st.session_state.get('mel_revision_epoch', 0) + 1
+                st.session_state.setdefault('reverie_review_fields', {})[rid] = staged['review_fields']
+                st.session_state['reverie_selected_revision'] = rid
+                st.session_state['reverie_revision_epoch'] = st.session_state.get('reverie_revision_epoch', 0) + 1
                 st.rerun()
         revisions = {row['revision_id']: row for row in history['revisions']}
         if not revisions:
             return
         options = sorted(revisions)
-        selected = st.session_state.get('mel_selected_revision', history['head_revision_id'])
+        selected = st.session_state.get('reverie_selected_revision', history['head_revision_id'])
 
-        widget_id = f"mel_revision_widget_{st.session_state.get('mel_revision_epoch', 0)}"
+        widget_id = f"reverie_revision_widget_{st.session_state.get('reverie_revision_epoch', 0)}"
 
         def select_revision():
-            st.session_state['mel_selected_revision'] = st.session_state[widget_id]
+            st.session_state['reverie_selected_revision'] = st.session_state[widget_id]
 
         st.selectbox('Revision', options, index=options.index(selected) if selected in options else 0,
                      format_func=lambda key: key[:12], key=widget_id, on_change=select_revision)
@@ -442,7 +442,7 @@ def render_program(backend, headers, typed, preview=None):
         revision = revisions[rid]
         if st.button('Load selected revision source'):
             if revision['is_current']:
-                st.session_state['mel_base_parent'] = rid
+                st.session_state['reverie_base_parent'] = rid
             _replace_source(client.artifact(rid, 'program-source').decode('utf-8'))
         _review(client, revision, source)
         _results(client, revision, preview)
@@ -464,9 +464,9 @@ def render_program(backend, headers, typed, preview=None):
             confirmed = st.checkbox('Restore this saved revision as the accepted head.')
             if st.button('Restore selected revision', disabled=not confirmed):
                 restored = client.request('POST', f'/revisions/{rid}/restore', parent=history['head_revision_id'])
-                st.session_state['mel_selected_revision'] = restored['revision']['revision_id']
-                st.session_state['mel_base_parent'] = restored['revision']['revision_id']
-                st.session_state['mel_revision_epoch'] = st.session_state.get('mel_revision_epoch', 0) + 1
+                st.session_state['reverie_selected_revision'] = restored['revision']['revision_id']
+                st.session_state['reverie_base_parent'] = restored['revision']['revision_id']
+                st.session_state['reverie_revision_epoch'] = st.session_state.get('reverie_revision_epoch', 0) + 1
                 st.rerun()
     except (WorkspaceError, APIError) as error:
         _show_error(error)

@@ -1,10 +1,10 @@
-# Mirum Engineering Language (MEL) 0.2 specification
+# Reverie 0.2 specification
 
-Status: specification (M0 of [the MEL 0.2 plan](../../2026-12-20-mel-0.2.md), phase J2 of the Mirum unification
+Status: specification (M0 of [the Reverie 0.2 plan](../../2026-12-20-mel-0.2.md), phase J2 of the Mirum unification
 plan). M1 implements it. Extension: .mir. Read with [LANGUAGE.md](LANGUAGE.md) (v0.1), which stays in force,
 unchanged, for every `"0.1"` file.
 
-MEL 0.2 turns MEL from a form for registered capabilities into a small design language: named shape steps that
+Reverie 0.2 turns Reverie from a form for registered capabilities into a small design language: named shape steps that
 build a solid on OCCT, and a `require` block that compiles to check predicates. It borrows KCL's modelling ideas
 (named steps, faces named by the step that made them, numbers that carry units) and keeps every file finite, pure
 and checkable.
@@ -33,7 +33,7 @@ These rules bind 0.2 and every later version. A later version may add features o
 7. **No silent reinterpretation.** Each language version is frozen once released. 0.1 files compile, format and
    hash byte-identically forever. A meaning change needs a new version and an explicit migration diff.
 
-MEL 0.2 has no arithmetic operators and no function calls; rules 3 (for `+`/`-`) and 4 (for operators and
+Reverie 0.2 has no arithmetic operators and no function calls; rules 3 (for `+`/`-`) and 4 (for operators and
 `sqrt`) bind the first version that adds them. 0.2 applies rule 5's call-depth cap to chains of `name` aliases.
 
 ## 2. Version selection

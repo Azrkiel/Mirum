@@ -1,7 +1,7 @@
 """Turns a description into something Mirum can check and build, with the person's own ChatGPT plan.
 
-The model answers with data: a ready-made shape and its sizes, or a design in MEL. Mirum never runs code a model
-wrote here. A MEL design goes through the compiler, and a refused one goes back with the compiler's own message, at
+The model answers with data: a ready-made shape and its sizes, or a design in Reverie. Mirum never runs code a model
+wrote here. A Reverie design goes through the compiler, and a refused one goes back with the compiler's own message, at
 most ``MAX_REPAIRS`` times.
 """
 from __future__ import annotations
@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass, replace
 from functools import cache
 
-from . import mel, shapes
+from . import reverie, shapes
 from .files import RULES as FILE_RULES
 from .shapes import Shape, SizeError, plain, slug
 
@@ -19,7 +19,7 @@ MAX_REPAIRS = 2
 MAX_QUESTIONS = 3
 MAX_PROMPT = 4000
 
-MEL_GUIDE = '''MEL 0.3 in brief. A design is a list of named steps; every step ends in "}" and every field in ";".
+REVERIE_GUIDE = '''Reverie 0.3 in brief. A design is a list of named steps; every step ends in "}" and every field in ";".
 All fields listed for a step are required. Lengths need a unit (mm, cm, m, in), angles need deg.
   let name = 12 mm;                          a size; may use + - * / sqrt( ) and earlier lets
   sketch s { plane = "XY"; offset = 0 mm; profile = [ ... ]; }      plane is "XY", "YZ" or "XZ"
@@ -60,14 +60,14 @@ Choose one:
 {"kind": "shape", "shape": "<id>", "values": {"<size>": <number>}, "assumed": ["..."]}
   when one of the ready-made shapes below is what the user wants. Give only the sizes the user stated, converted to
   the unit shown. Leave the rest out.
-{"kind": "design", "title": "<short name>", "mel": "<source>", "assumed": ["..."]}
-  for any other part you can model. Write MEL. Put every size a person may want to change in a let with a plain number
+{"kind": "design", "title": "<short name>", "reverie": "<source>", "assumed": ["..."]}
+  for any other part you can model. Write Reverie. Put every size a person may want to change in a let with a plain number
   at the top of the design, and derive the others from those. Keep to what was asked, with the detail a real part of
   that kind needs: fillets, holes, ribs. Model a thread as its plain cylinder and say so in "assumed".
 {"kind": "question", "question": "<one short question>"}
   only when the part cannot be drawn without the answer. Prefer a sensible assumption.
 {"kind": "cannot", "reason": "<one sentence>"}
-  when MEL cannot make it, such as free-form organic shapes, or when it is not a part.
+  when Reverie cannot make it, such as free-form organic shapes, or when it is not a part.
 "assumed" lists, in short plain sentences, each choice you made that the user did not state. Never claim strength,
 safety or fitness for use.'''
 
@@ -85,7 +85,7 @@ class Drafted:
     shape: Shape
     values: dict
     assumed: tuple
-    source: bytes | None = None  # a MEL design; None for a ready-made shape
+    source: bytes | None = None  # a Reverie design; None for a ready-made shape
     asked: int = 1  # requests used
     changed: tuple = ()  # sizes of an added file that ChatGPT says the description replaces; unchecked
 
@@ -98,9 +98,9 @@ def instructions(files: bool = False) -> str:
         listed.append('  ' + ', '.join(
             f'{s.key} ({"one of " + "/".join(map(str, s.choices)) if s.choices else s.unit or "number"}, '
             f'default {s.default})' for s in shape.sizes))
-    example = (mel.DESIGNS / 'motor-housing.mir').read_text(encoding='utf-8')
+    example = (reverie.DESIGNS / 'motor-housing.mir').read_text(encoding='utf-8')
     rules = RULES + (FILE_RULES if files else '')
-    return f'{rules}\n\nReady-made shapes:\n' + '\n'.join(listed) + f'\n\n{MEL_GUIDE}\n\nA complete design:\n{example}'
+    return f'{rules}\n\nReady-made shapes:\n' + '\n'.join(listed) + f'\n\n{REVERIE_GUIDE}\n\nA complete design:\n{example}'
 
 
 def _object(text: str) -> dict:
@@ -146,12 +146,12 @@ def _read(text: str) -> Drafted:
         shape.spec(values)
         return Drafted(shape, values, assumed, changed=changed)
     if kind == 'design':
-        source = reply.get('mel')
+        source = reply.get('reverie')
         if not isinstance(source, str) or not source.strip():
-            raise SizeError('"mel" must be the design source')
+            raise SizeError('"reverie" must be the design source')
         title = plain(reply.get('title', ''), 60) or 'Your part'
         data = source.encode('utf-8', 'replace')
-        return Drafted(mel.shape(data, id=slug(title), title=title), {}, assumed, data, changed=changed)
+        return Drafted(reverie.shape(data, id=slug(title), title=title), {}, assumed, data, changed=changed)
     raise SizeError('"kind" must be shape, design, question or cannot')
 
 
@@ -181,7 +181,7 @@ def repair(ask, text: str, drafted: Drafted, problem: str, *, files: str = '', s
     if drafted.source is None or drafted.asked > MAX_REPAIRS:
         raise SizeError(problem)
     request = _request(text, files)
-    reply = json.dumps({'kind': 'design', 'title': drafted.shape.title, 'mel': drafted.source.decode(),
+    reply = json.dumps({'kind': 'design', 'title': drafted.shape.title, 'reverie': drafted.source.decode(),
                         **({'changed': drafted.changed} if drafted.changed else {})})
     return _loop(ask, request, _again(request, reply, problem), drafted.asked, say, bool(files))
 

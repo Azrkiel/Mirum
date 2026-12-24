@@ -1,6 +1,6 @@
 {
   "additionalProperties": false,
-  "description": "MEL roadmap M5: a dimension dragged in the model view. ``value`` is MEL value text (a literal).",
+  "description": "Reverie roadmap M5: a dimension dragged in the model view. ``value`` is Reverie value text (a literal).",
   "properties": {
     "api_version": {
       "const": "mirum_program_api_v0_1",

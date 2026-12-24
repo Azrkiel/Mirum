@@ -42,7 +42,7 @@ def test_a_foreign_artifact_is_refused_end_to_end(monkeypatch, client):
     serve(monkeypatch, FakeResponse(DATA))
     with pytest.raises(pw.WorkspaceError):
         pw._artifact_value(client, 'a' * 32, 'step', 'model.step', '1' * 64, state)
-    assert 'mel_artifact_cache' not in state
+    assert 'reverie_artifact_cache' not in state
 
 
 @pytest.mark.parametrize('name,needs', [('preview.glb', True), ('model.step', True), ('package.zip', True),

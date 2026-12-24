@@ -1,11 +1,11 @@
-# Mirum Engineering Language (MEL) 0.5 specification
+# Reverie 0.5 specification
 
 Status: approved by Kevin on 2026-12-22 (PR #216; scale plan U3.1 and guarantees plan R4: the spec before any
 code). Typed faces and edges (section 2) are implemented ([evidence](evidence/mel-0.5/R4.md)); assemblies (sections 3
 to 9) follow. Numbers marked **proposed** are proposals approved with the section. Extension: .mir. Plan:
 [2026-12-22-mel-0.5-assemblies.md](../../2026-12-22-mel-0.5-assemblies.md).
 
-MEL 0.5 is [MEL 0.4](LANGUAGE-0.4.md) plus typed faces and edges (section 2, R4) and assembly units (sections 3 to
+Reverie 0.5 is [Reverie 0.4](LANGUAGE-0.4.md) plus typed faces and edges (section 2, R4) and assembly units (sections 3 to
 9, U3). Everything in LANGUAGE-0.4.md applies to `"0.5"` files except where this document says otherwise. `"0.1"`
 to `"0.4"` files keep their front ends, records and diagnostics byte for byte: the kind checks of section 2 apply only
 to `"0.5"` files, and 0.4 parts keep their 0.4 interface hashes.
@@ -207,7 +207,7 @@ once; placement data at most 150 bytes per instance; indexed clearance equals al
 the bolt field within 5 minutes on 16 cores; front end on the mixed assembly within 60 s cold and 200 ms for a
 one-step edit that keeps its unit's interface; the delivered STEP holds one bolt definition, re-reads with 1,000,000
 instances and matches within 1e-6 mm; no worker over the memory cap and a seeded over-cap part refused with MEL-R012;
-MEL 0.1 to 0.4 byte-identical.
+Reverie 0.1 to 0.4 byte-identical.
 
 ## 12. As built (U3)
 

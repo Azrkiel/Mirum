@@ -1,4 +1,4 @@
-"""MEL 0.4 (U2): the query compiler across part units (LANGUAGE-0.4.md section 13.6).
+"""Reverie 0.4 (U2): the query compiler across part units (LANGUAGE-0.4.md section 13.6).
 
 A model is a set of units by name (the lock file's names). Inputs: ``text:<name>`` (the source) and
 ``links:<name>`` (the names its imports are bound to, in source order). Sources name imports by content hash, so an
@@ -45,14 +45,14 @@ def _diag(exc) -> dict:
 def split_source(text: bytes) -> tuple[bytes, list[str]]:
     """(the source with each import's hex digits replaced by zeros, the hashes in order). A source that does not
     lex is returned unchanged; the front end reports its error."""
-    from engineering.language.diagnostics import MelError
+    from engineering.language.diagnostics import ReverieError
     from engineering.language.lexer import tokenize_v0_4, tokenize_v0_5
     from engineering.language.parser import sniff_version
     try:
         if sniff_version(text) not in ('0.4', '0.5'):
             return text, []
         tokens, _ = (tokenize_v0_5 if sniff_version(text) == '0.5' else tokenize_v0_4)(text)
-    except MelError:
+    except ReverieError:
         return text, []
     out = bytearray(text)
     hashes = []
@@ -118,7 +118,7 @@ class UnitModel:
 
     # ------------------------------------------------------------ queries
     def _frontend(self, ctx, name: str) -> dict:
-        from engineering.language.diagnostics import MelError
+        from engineering.language.diagnostics import ReverieError
         from engineering.language.semantic import compile_construction
         from engineering.language.syntax import ImportDecl
         from engineering.language.units import check_import
@@ -147,7 +147,7 @@ class UnitModel:
                 try:
                     if face['kind'] != item.unit or face['height'] + 1 > self.max_depth:
                         check_import(item, face['kind'], face['height'], ctx.read('content', child), self.max_depth)
-                except MelError as exc:
+                except ReverieError as exc:
                     table[id(item)] = exc
                     break
                 heights.append(face['height'] + 1)
@@ -158,7 +158,7 @@ class UnitModel:
 
             def fn(item):
                 found = table.get(id(item))
-                if isinstance(found, MelError):
+                if isinstance(found, ReverieError):
                     raise found
                 if found is None:
                     raise _ChildFailed()
@@ -169,7 +169,7 @@ class UnitModel:
             c = compile_construction(body, imports=imports)
         except _ChildFailed:
             return {'ok': False, 'error': {'unit': failed[0], 'from_import': True}}
-        except MelError as exc:
+        except ReverieError as exc:
             return {'ok': False, 'error': {'unit': name, 'diagnostic': _diag(exc)}}
         return {'ok': True, 'kind': c.unit_kind, 'name': c.ir.design, 'ir': c.ir_bytes.decode('ascii'),
                 'interface': c.interface, 'interface_sha256': c.interface_sha256, 'height': max(heights),
@@ -197,7 +197,7 @@ class UnitModel:
             return {'ok': False, 'error': {'unit': name, 'diagnostic': _diag(exc)}}
         ir = json.loads(f['ir'])
         imports = []
-        if f['kind'] == 'assembly':  # MEL 0.5 (U3): the assembly record names its children by content hash
+        if f['kind'] == 'assembly':  # Reverie 0.5 (U3): the assembly record names its children by content hash
             for child, h in zip(ir['children'], contents):
                 child['content_sha256'] = h
         else:

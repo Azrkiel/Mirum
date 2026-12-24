@@ -1,4 +1,4 @@
-"""MEL v0.1 canonical formatter (F04).
+"""Reverie v0.1 canonical formatter (F04).
 
 Style: header line, `design <name> {`, one assignment per line indented two spaces as `name = value;`,
 lists inline as `[a, b]`, a quantity as its number text exactly as written plus one space and the
@@ -21,7 +21,7 @@ def _value(value: Value) -> str:
         return json.dumps(value.value, ensure_ascii=True)
     if isinstance(value, ListValue):
         return '[' + ', '.join(_value(item) for item in value.items) + ']'
-    raise TypeError('unknown MEL value')
+    raise TypeError('unknown Reverie value')
 
 
 def format_program(program: Program) -> str:
@@ -33,22 +33,22 @@ def format_program(program: Program) -> str:
 
 
 def format_source(source: bytes | str) -> str:
-    """Parse then format (raises the first MelError of the source). "0.2" sources use the 0.2
+    """Parse then format (raises the first ReverieError of the source). "0.2" sources use the 0.2
     formatter, which keeps comments; every other source takes the frozen v0.1 path above."""
     from .parser import V0_2, V0_3, V0_4, V0_5, parse_v0_2, parse_v0_3, parse_v0_4, parse_v0_5, sniff_version
     version = sniff_version(source)
     if version == V0_2:
         return format_program_v0_2(parse_v0_2(source))
-    if version == V0_3:  # MEL 0.3: the 0.2 layout, expressions on one line with one space around operators
+    if version == V0_3:  # Reverie 0.3: the 0.2 layout, expressions on one line with one space around operators
         return format_program_v0_2(parse_v0_3(source))
-    if version == V0_4:  # MEL 0.4: components before the design, then the 0.3 layout
+    if version == V0_4:  # Reverie 0.4: components before the design, then the 0.3 layout
         return format_program_v0_2(parse_v0_4(source))
-    if version == V0_5:  # MEL 0.5 (R4): the 0.4 layout
+    if version == V0_5:  # Reverie 0.5 (R4): the 0.4 layout
         return format_program_v0_2(parse_v0_5(source))
     return format_program(parse(source))
 
 
-# ---------------------------------------------------------------- MEL 0.2 (LANGUAGE-0.2.md section 11)
+# ---------------------------------------------------------------- Reverie 0.2 (LANGUAGE-0.2.md section 11)
 
 def _comment_lines(texts, indent: str) -> list[str]:
     return [f'{indent}//{text}' for text in texts]
@@ -116,15 +116,15 @@ def _items_v2(lines: list[str], items, ind: str) -> None:
             _block_v2(lines, f'{ind}{item.kind} {item.name}', item.notes, item.fields, item.close_notes, ind)
         elif isinstance(item, ImportDecl):  # U2
             _statement(lines, item.notes, ind, f'{ind}use {item.unit} {item.name} = {import_target_text(item)};')
-        elif isinstance(item, PlaceDecl):  # MEL 0.5 (U3)
+        elif isinstance(item, PlaceDecl):  # Reverie 0.5 (U3)
             if item.fields:
                 _block_v2(lines, f'{ind}{item.kind} {item.name} = {item.child}', item.notes, item.fields,
                           item.close_notes, ind)
             else:
                 _statement(lines, item.notes, ind, f'{ind}{item.kind} {item.name} = {item.child};')
-        elif isinstance(item, ExportDecl):  # MEL 0.5 (U3): an assembly's export
+        elif isinstance(item, ExportDecl):  # Reverie 0.5 (U3): an assembly's export
             _statement(lines, item.notes, ind, ind + header_text(item))
-        elif isinstance(item, CheckDecl):  # MEL 0.5 (U3)
+        elif isinstance(item, CheckDecl):  # Reverie 0.5 (U3)
             _statement(lines, item.notes, ind, ind + check_text(item))
         elif isinstance(item, UseDecl):
             _block_v2(lines, f'{ind}use {item.component} {item.name}', item.notes, item.args, item.close_notes, ind)
@@ -137,7 +137,7 @@ def _items_v2(lines: list[str], items, ind: str) -> None:
         elif isinstance(item, Field):
             _statement(lines, item.notes, ind, f'{ind}{item.name} = {_value_v2(item.value, ind)};')
         else:  # pragma: no cover - the parser builds only these
-            raise TypeError('unknown MEL 0.2 item')
+            raise TypeError('unknown Reverie 0.2 item')
 
 
 def _compares(parts) -> str:
@@ -162,7 +162,7 @@ def header_text(h) -> str:
 
 
 def check_text(c) -> str:
-    """MEL 0.5 (U3): the canonical text of an assembly check (also what the interface hash covers)."""
+    """Reverie 0.5 (U3): the canonical text of an assembly check (also what the interface hash covers)."""
     if c.check == 'no_interference':
         return 'check no_interference;'
     subjects = ', '.join(r.text for r in c.subjects)
@@ -180,7 +180,7 @@ def where_text(param) -> str:
 def format_program_v0_2(program) -> str:
     lines: list[str] = []
     _statement(lines, program.header_notes, '', f'language mirum {json.dumps(program.version, ensure_ascii=True)};')
-    for comp in program.components:  # MEL 0.4: components before the design
+    for comp in program.components:  # Reverie 0.4: components before the design
         params = ', '.join(f'{p.name}: {p.type}' + (f' where {_compares(p.where)}' if p.where else '')
                            for p in comp.params)
         if comp.clauses:  # R3: contract clauses between the parameters and the body

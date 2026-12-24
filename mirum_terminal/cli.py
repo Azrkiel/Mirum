@@ -9,7 +9,7 @@ import webbrowser
 from collections import Counter
 from pathlib import Path
 
-from . import __version__, build, mel, shapes
+from . import __version__, build, reverie, shapes
 from .shapes import Shape, Size, SizeError
 from .signin import MESSAGES, NOTICE, USAGE_URL, Account, SignInError, Store, http_client, sign_in, sign_out
 
@@ -529,7 +529,7 @@ def parser() -> argparse.ArgumentParser:
     told.add_argument('--units', choices=['mm', 'cm', 'm', 'in', 'ft'], help='the unit, for a file that does not say it')
     told.add_argument('--model', help='a model from "mirum models"')
     told.add_argument('--yes', action='store_true', help='build at once, without showing the sizes first')
-    file = sub.add_parser('build', parents=[building, sized], help='build a MEL design file (.mir)')
+    file = sub.add_parser('build', parents=[building, sized], help='build a Reverie design file (.mir)')
     file.add_argument('file', type=Path)
     seen = sub.add_parser('view', help='open the 3D view of a finished part')
     seen.add_argument('folder', type=Path)
@@ -562,7 +562,7 @@ def run(args, screen: Screen, store: Store) -> int:
         good = make(screen, shape, _pairs(shape, args.set), root=args.out, view=not args.no_view)
         return EXIT_OK if good else EXIT_FAILED
     elif command == 'build':
-        shape = mel.from_file(args.file)
+        shape = reverie.from_file(args.file)
         good = make(screen, shape, _pairs(shape, args.set), root=args.out, view=not args.no_view)
         return EXIT_OK if good else EXIT_FAILED
     elif command == 'describe':
