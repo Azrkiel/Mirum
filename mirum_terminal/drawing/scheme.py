@@ -14,9 +14,10 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 
 from .features import NEAR, Part, Round, Span, others, same
-from .solid import Line, Mesh, Solid, cut, loops, project
+from .solid import Line, Mesh, Solid, cut, edges_of, is_sculpted, loops, project
 
 HIDDEN_COST, MISSING_COST, VIEW_COST = 30.0, 1000.0, 9.0
+UNSEEN_COST = 1.5  # an edge that no view shows: a side with six of them on it gets a view of its own
 
 
 def number(value: float) -> str:
@@ -65,6 +66,7 @@ class View:
     place: tuple = (0, 0)  # column and row next to the main view, up is positive
     detail: tuple = ()  # (name of the view it enlarges, x, y, radius) in the view's own millimetres
     larger: float = 1.0  # its scale over that of the other views
+    shown: dict = field(repr=False, default_factory=dict)  # axis -> Anchors, once worked out
 
     def __post_init__(self):
         self.h, self.v = int(np.argmax(np.abs(self.right))), int(np.argmax(np.abs(self.up)))
@@ -94,7 +96,23 @@ class Views:
 
     def __init__(self, solid: Solid):
         self.solid, self.mesh = solid, Mesh(solid.shape, float(np.linalg.norm(solid.high - solid.low)))
+        self.edges = solid.edges
         self.kept: dict = {}
+        self.corners = [j for j in solid.joints if not j.smooth] if self.mesh.plain is None else []
+        self.shown: dict = {}
+
+    def shows(self, view: View):
+        """Which edges of the part this view draws as lines that are seen: one truth value for each."""
+        key = view.axis, view.side, view.section
+        if key not in self.shown:
+            mesh = self.kept[key][2]
+            points = np.array([p for j in self.corners for p in _along(j)]).reshape(-1, 3)
+            seen = mesh.seen_from(view.right, view.up)(points) if len(points) else np.zeros(0, bool)
+            if view.section:
+                axis, at = view.section
+                seen &= (points[:, axis] - at) * view.side < NEAR
+            self.shown[key] = seen.reshape(-1, 3).sum(axis=1) >= 2
+        return self.shown[key]
 
     def get(self, name: str, right, up, section=None, place=(0, 0)) -> View:
         right, up = np.asarray(right, float), np.asarray(up, float)
@@ -104,18 +122,27 @@ class Views:
         first = np.eye(3)[others(axis)[0]]
         base = first, np.cross(toward, first)
         if key not in self.kept:
-            shape, mesh, faces = self.solid.shape, self.mesh, []
+            shape, mesh, edges, faces = self.solid.shape, self.mesh, self.edges, []
             if section:
                 shape, faces = cut(shape, section[0], section[1], int(toward[axis]))
-                mesh = Mesh(shape, float(np.linalg.norm(self.solid.high - self.solid.low)))
-            self.kept[key] = project(shape, mesh, *base), [loops(f, *base) for f in faces]
-        lines, hatch = self.kept[key]
+                mesh, edges = Mesh(shape, float(np.linalg.norm(self.solid.high - self.solid.low))), edges_of(shape)
+            self.kept[key] = project(shape, mesh, edges, *base), [loops(f, *base) for f in faces], mesh
+        lines, hatch, _ = self.kept[key]
         turn = np.array([[right @ base[0], right @ base[1]], [up @ base[0], up @ base[1]]])
         angle = math.atan2(turn[1, 0], turn[0, 0])
         turned = [replace(line, points=line.points @ turn.T,
                           centre=None if line.centre is None else turn @ line.centre,
                           sweep=tuple(a + angle for a in line.sweep)) for line in lines]
         return View(name, right, up, turned, section, [[p @ turn.T for p in face] for face in hatch], place)
+
+
+def _along(joint) -> list:
+    """Three points along an edge."""
+    from OCP.BRepAdaptor import BRepAdaptor_Curve
+    curve = BRepAdaptor_Curve(joint.edge)
+    a, b = curve.FirstParameter(), curve.LastParameter()
+    points = [curve.Value(a + (b - a) * k) for k in (0.2, 0.55, 0.85)]
+    return [(p.X(), p.Y(), p.Z()) for p in points]
 
 
 # ------------------------------------------------------------------ what a view shows
@@ -132,6 +159,12 @@ class Anchor:
 
 
 def anchors(part: Part, view: View, axis: int) -> list:
+    if axis not in view.shown:
+        view.shown[axis] = _anchors(part, view, axis)
+    return view.shown[axis]
+
+
+def _anchors(part: Part, view: View, axis: int) -> list:
     sign, k = (view.hs, 0) if axis == view.h else (view.vs, 1)
     straight, points = [], []
     for line in view.lines:
@@ -378,7 +411,7 @@ def _turned_cones(part: Part, view: View, axis: int, k: int) -> list:
             out.append(Dim('callout', view.name, 3.4 if tidy else 9.0, [value], lines=(f'{value.text}° INCL',), about=c,
                            targets=[(tuple((want[0] + want[1]) / 2), 0.0)]))
             for (z, r), (level, var), point in zip((c.low, c.high), c.marks, want):
-                if var in [s.var for s in part.main.steps + part.main.bosses]:
+                if var < 0 or var in [s.var for s in part.main.steps + part.main.bosses]:
                     continue
                 value = Number(number(2 * r), 2 * r, [{var: 1.0}], 2.0)
                 centre = part.main.centre[others(part.main.axis).index(axis)]
@@ -612,11 +645,16 @@ def _edge_rounds(part: Part, views: list) -> list:
 
 # ------------------------------------------------------------------ the cheapest complete set
 
-def ground(part: Part) -> Span:
-    """What is known before any dimension: the ties, and one zero for each axis."""
+def ground(part: Part, views: list) -> Span:
+    """What is known before any dimension: the ties, one zero for each axis, and what a view shows in one line."""
     span = Span()
     for tie in part.unknowns.ties:
         span.add(tie)
+    for view in views:
+        for axis in (view.h, view.v) if not view.detail else ():
+            for a in anchors(part, view, axis):
+                for other in a.unknowns[1:] if not a.hidden else ():
+                    span.add({a.unknowns[0]: 1.0, other: -1.0})
     for axis in range(3):
         if part.main and axis != part.main.axis:
             level = part.main.levels[others(part.main.axis).index(axis)]
@@ -651,27 +689,41 @@ MOST_ROWS = 8
 
 def settle(part: Part, views: list, offered: list) -> tuple:
     """``basis``, with the positions counted from one edge wherever separate sizes would be too many."""
-    chosen, missing = basis(part, offered)
+    chosen, missing = basis(part, views, offered)
     for view in views:
         for axis in (view.h, view.v):
             rows = [d for d in chosen if d.view == view.name and d.axis == axis and d.kind == 'linear']
             if len(rows) > MOST_ROWS and not view.detail and not (part.main and axis != part.main.axis):
                 offered = [d for d in offered if not (d.view == view.name and d.axis == axis and d.kind == 'linear')]
                 offered += from_one_edge(part, view, axis)
-                chosen, missing = basis(part, offered)
-    return chosen, missing
+                chosen, missing = basis(part, views, offered)
+    return chosen + _overall(part, views, chosen), missing
 
 
-def basis(part: Part, offered: list) -> tuple:
+def _overall(part: Part, views: list, chosen: list) -> list:
+    """The outside size of a part that these dimensions cannot define, in brackets: it helps to order stock."""
+    out = []
+    for axis in range(3) if part.loose else ():
+        low, high = float(part.solid.low[axis]), float(part.solid.high[axis])
+        if any(d.axis == axis and d.kind == 'linear' and same(d.ends, (low, high), 1e-3) for d in chosen):
+            continue
+        view = next((v for v in views if axis in (v.h, v.v) and not v.section), None)
+        if view is not None:
+            out.append(Dim('linear', view.name, 0.0, [Number(number(high - low), high - low, [])], axis, (low, high),
+                           prefix='(', suffix=')', about='overall'))
+    return out
+
+
+def basis(part: Part, views: list, offered: list) -> tuple:
     """(chosen dimensions, how many unknowns nothing offered here settles)."""
-    span, chosen = ground(part), []
+    span, chosen = ground(part, views), []
     for dim in sorted(offered, key=lambda d: d.cost):
         fresh = [any([span.add(row) for row in n.rows]) for n in dim.numbers]
         if any(fresh):
             chosen.append(dim)
     for dim in sorted(chosen, key=lambda d: -d.cost):  # a note that says several things can overtake an earlier size
         if dim.kind != 'callout':
-            rest = ground(part)
+            rest = ground(part, views)
             for other in chosen:
                 if other is not dim:
                     for n in other.numbers:
@@ -702,6 +754,8 @@ def beside(main: View, get, part: Part) -> dict:
 
 def _worth_cutting(part: Part, axis: int) -> list:
     """Positions along ``axis`` where a cut opens something up: through the middle of holes and slots."""
+    if is_sculpted([f.kind for f in part.solid.faces]):
+        return []  # a sculpted body: a cut takes minutes and shows no size
     if part.main and axis != part.main.axis:
         return [part.main.centre[others(part.main.axis).index(axis)]]
     if part.main:  # across a shaft, where something is milled into its side
@@ -759,11 +813,12 @@ def _prefer(part: Part, views: list, offered: list) -> None:
                         d.cost -= 0.25
 
 
-def score(part: Part, views: list) -> tuple:
+def score(part: Part, views: list, blind: int = 0) -> tuple:
+    """``blind`` is how many edges of the part no view shows as seen."""
     offered = [d for v in views for d in candidates(part, v)] + _edge_rounds(part, views)
     _prefer(part, views, offered)
     chosen, missing = settle(part, views, offered)
-    price = 0.5 * MISSING_COST * unseen(part, views)
+    price = 0.5 * MISSING_COST * unseen(part, views) + UNSEEN_COST * blind
     for k, view in enumerate(views):
         price += (0 if k == 0 else VIEW_COST) + 2.5 * bool(view.section) + 6 * (view.place[0] == 2)
         price += 0.12 * min(12, sum(line.hidden for line in view.lines)) * (not view.section)
@@ -815,13 +870,16 @@ def choose(part: Part, views: Views) -> tuple:
         natural = 0.3 * (view.right.max() > 0) + 0.3 * (view.up.max() > 0) + 0.2 * (view.axis != 0)
         return 2 * kinds + 3 * (view.axis in ends) + 0.2 * min(shown, 10) + 0.06 * min(edges, 40) + 1.5 * (width * height) / max(
             size[0] * size[1], size[1] * size[2], size[0] * size[2]) + natural
+
+    def blind(held: list) -> int:
+        return int((~np.any([views.shows(v) for v in held], axis=0)).sum())
     mains = [views.get('main', right, up, cut_at) for right, up, cut_at in options]
     if not part.main:
         mains = sorted(mains, key=rank, reverse=True)[:2]
     best = None
     for main in mains:
         held = [main]
-        now, chosen, missing = score(part, held)
+        now, chosen, missing = score(part, held, blind(held))
         now -= 0.8 * rank(main) if not part.main else 0.2 * (main.right.max() > 0) + 0.1 * (main.up.max() > 0)
         pool = beside(main, views.get, part)
         flat_part = min(size) < 0.25 * max(size) or bool(part.main)
@@ -832,7 +890,7 @@ def choose(part: Part, views: Views) -> tuple:
                 taken = {v.place for v in held}
                 if view.place in taken:
                     continue
-                trials.append((score(part, [*held, view]), name, view))
+                trials.append((score(part, [*held, view], blind([*held, view])), name, view))
             if not trials:
                 break
             (cost, dims, left), name, view = min(trials, key=lambda t: t[0][0])
@@ -844,6 +902,30 @@ def choose(part: Part, views: Views) -> tuple:
             pool.pop(name)
         if best is None or now < best[0] - 1e-9:
             best = (now, held, chosen, missing)
+    return best[1:]
+
+
+def corner(part: Part, views: Views, main: View) -> tuple:
+    """(right, up) of the picture that shows the part from a corner: the corner that shows most of its edges."""
+    size = part.solid.high - part.solid.low
+    if part.main and size[part.main.axis] > 1.2 * max(size[a] for a in others(part.main.axis)):
+        top, sides = main.up, (main.right, main.toward)  # a shaft lies in the picture as it does in the main view
+        lay = [main.toward + main.up + main.right, main.toward + main.up - main.right]
+    else:
+        top, sides = np.eye(3)[2], np.eye(3)[:2]
+        lay = [top + a * sides[0] + b * sides[1] for a, b in ((1, -1), (-1, -1), (1, 1), (-1, 1))]
+        lay += [eye - 2 * top for eye in lay]  # from below only when that shows much more
+    points = np.array([p for j in views.corners for p in _along(j)]).reshape(-1, 3)
+    best = None
+    for k, eye in enumerate(lay):
+        eye = eye / np.linalg.norm(eye)
+        right = np.cross(top, eye)
+        right /= np.linalg.norm(right)
+        up = np.cross(eye, right)
+        shown = int(views.mesh.seen_from(right, up)(points).sum()) if len(points) else 0
+        worth = shown * (1.0 if k < 4 else 0.6)
+        if best is None or worth > best[0] * 1.02:
+            best = worth, right, up
     return best[1:]
 
 
@@ -970,7 +1052,7 @@ def refine(part: Part, views: list, dims: list, scale: float, scales) -> tuple:
             if larger < 1.9 * scale:
                 continue
             reach = max(reach, 9 / larger)
-            made = replace(view, name=f'detail of {view.name} {len(details)}', section=view.section,
+            made = replace(view, shown={}, name=f'detail of {view.name} {len(details)}', section=view.section,
                            lines=[c for line in view.lines if not line.hidden for c in _clip(line, *centre, reach)],
                            detail=(view.name, *map(float, centre), reach), larger=larger / scale, place=(9, 9))
             details.append(made)

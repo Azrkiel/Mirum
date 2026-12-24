@@ -44,6 +44,8 @@ class Joint:
     r: float = 0.0
     n: np.ndarray = None  # direction of a line, axis of a circle
     closed: bool = False
+    edge: object = field(default=None, repr=False)
+    turn: float = 0.0  # how much the surface turns there
 
 
 @dataclass
@@ -51,6 +53,7 @@ class Solid:
     shape: object = field(repr=False)
     faces: list = field(repr=False)
     joints: list = field(repr=False)
+    edges: list = field(repr=False)
     low: np.ndarray = None
     high: np.ndarray = None
     volume: float = 0.0
@@ -105,6 +108,8 @@ def _normal(face, u, v):
 
 
 def _face(face) -> Face:
+    from OCP.BRep import BRep_Tool
+    from OCP.GeomLib import GeomLib_IsPlanarSurface
     from OCP.BRepAdaptor import BRepAdaptor_Surface
     from OCP.BRepGProp import BRepGProp
     from OCP.BRepTools import BRepTools
@@ -140,7 +145,8 @@ def _face(face) -> Face:
         found.convex = bool(np.dot(normal, mid - found.p) > 0)
         return found
     else:
-        return Face('other', normal, mid, **common)
+        flat = GeomLib_IsPlanarSurface(BRep_Tool.Surface_s(face), 1e-5)  # a ruled loft between straight lines is one
+        return Face('plane' if flat.IsPlanar() else 'other', normal, mid, **common)
     away = mid - found.p
     found.convex = bool(np.dot(normal, away - found.n * np.dot(away, found.n)) > 0)
     return found
@@ -179,8 +185,9 @@ def _joints(shape, faces) -> list:
         t0, t1 = curve.FirstParameter(), curve.LastParameter()
         ends = _xyz(curve.Value(t0)), _xyz(curve.Value(t1))
         normals = [normal_at(edge, faces[b], t0 + (t1 - t0) * 0.37) for b in beside]
-        smooth = None not in [None if n is None else 1 for n in normals] and float(np.dot(*normals)) > math.cos(2e-3)
-        joint = Joint(tuple(beside), smooth, 'other', ends, closed=bool(np.linalg.norm(ends[0] - ends[1]) < NEAR))
+        turn = math.acos(max(-1.0, min(1.0, float(np.dot(*normals))))) if all(n is not None for n in normals) else math.pi
+        joint = Joint(tuple(beside), turn < 2e-3, 'other', ends, closed=bool(np.linalg.norm(ends[0] - ends[1]) < NEAR),
+                      edge=edge, turn=turn)
         if curve.GetType() == GeomAbs_Line:
             joint.kind, joint.n = 'line', _xyz(curve.Line().Direction())
         elif curve.GetType() == GeomAbs_Circle:
@@ -241,7 +248,8 @@ def read(shape) -> Solid:
     amount = GProp_GProps()
     BRepGProp.VolumeProperties_s(solid, amount)
     low, high = box(solid)
-    return Solid(solid, [_face(f) for f in shapes], _joints(solid, shapes), low, high, abs(amount.Mass()))
+    faces, joints = [_face(f) for f in shapes], _joints(solid, shapes)
+    return Solid(solid, faces, joints, _shown(joints, [f.kind for f in faces]), low, high, abs(amount.Mass()))
 
 
 # ------------------------------------------------------------------ what is seen from a side
@@ -269,8 +277,11 @@ class Mesh:
         from OCP.TopoDS import TopoDS
         self.off = max(size / 4000, 0.002)
         BRepMesh_IncrementalMesh(shape, self.off, False, 0.1, False)
+        faces = _explore(shape, TopAbs_FACE, TopoDS.Face_s)
+        kinds = [_face(f).kind for f in faces]
+        self.plain = [f for f, kind in zip(faces, kinds) if kind != 'other'] if is_sculpted(kinds) else None
         rows = []
-        for face in _explore(shape, TopAbs_FACE, TopoDS.Face_s):
+        for face in faces:
             place = TopLoc_Location()
             mesh = BRep_Tool.Triangulation_s(face, place)
             if mesh is None:
@@ -292,18 +303,21 @@ class Mesh:
         step = (np.ptp(t[:, :, :2].reshape(-1, 2), axis=0) if len(t) else np.ones(2)) / self.CELLS + 1e-9
         first = np.floor((t[:, :, :2].min(axis=1) - low) / step).astype(int).clip(0, self.CELLS)
         last = np.floor((t[:, :, :2].max(axis=1) - low) / step).astype(int).clip(0, self.CELLS)
-        cells: dict = {}
-        for i, (p, q) in enumerate(zip(first.tolist(), last.tolist())):
-            for x in range(p[0], q[0] + 1):
-                for y in range(p[1], q[1] + 1):
-                    cells.setdefault((x, y), []).append(i)
+        wide = last - first + 1
+        many = wide[:, 0] * wide[:, 1]
+        who = np.repeat(np.arange(len(t)), many)  # every triangle once for each cell that it reaches
+        nth = np.arange(len(who)) - np.repeat(np.cumsum(many) - many, many)
+        spot = (first[who, 0] + nth % wide[who, 0]) * (self.CELLS + 1) + first[who, 1] + nth // wide[who, 0]
+        order = np.argsort(spot, kind='stable')
+        names, starts = np.unique(spot[order], return_index=True)
+        cells = {divmod(int(n), self.CELLS + 1): ids for n, ids in zip(names, np.split(who[order], starts[1:]))}
         inside = 1e-6 + self.off / 2  # a point on the rim of a face is not behind it
 
         ready: dict = {}
 
         def cell_of(cell):
             if cell not in ready:
-                k = np.array(cells[cell])
+                k = cells[cell]
                 height = np.abs(twice[k]) / np.stack([  # each weight times the height over its side is a distance in mm
                     np.linalg.norm(v[k, :2], axis=1), np.linalg.norm(u[k, :2], axis=1),
                     np.linalg.norm(u[k, :2] - v[k, :2], axis=1)])
@@ -340,8 +354,97 @@ class Mesh:
             return answer
         return robust
 
+    def rim(self, right, up) -> list:
+        """The outline of the part against the light, as chains of points on the page. For free-form skins: their
+        strips have no edge where they turn away from the eye."""
+        toward = np.cross(right, up)
+        corners, names = np.unique(self.triangles.reshape(-1, 3).round(5), axis=0, return_inverse=True)
+        tri = names.reshape(-1, 3)
+        faces = np.cross(corners[tri[:, 1]] - corners[tri[:, 0]], corners[tri[:, 2]] - corners[tri[:, 0]]) @ toward > 0
+        pairs = np.concatenate([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]])
+        side = np.tile(faces, 3)
+        _, which, count = np.unique(np.sort(pairs, axis=1), axis=0, return_inverse=True, return_counts=True)
+        front = np.bincount(which.reshape(-1), weights=side)
+        turning = np.flatnonzero((front > 0) & (front < count))
+        first = np.full(len(count), -1)
+        first[which.reshape(-1)] = np.arange(len(pairs))
+        flat = np.stack([corners @ right, corners @ up], axis=1)
+        a, b = (flat[pairs[first[turning], k]] for k in (0, 1))
+        long = np.linalg.norm(b - a, axis=1)
+        a, b, long = a[long > 1e-4], b[long > 1e-4], long[long > 1e-4]
+        across = np.stack([a[:, 1] - b[:, 1], b[:, 0] - a[:, 0]], axis=1) / long[:, None] * self.off * 4
+        behind = float((corners @ toward).min()) - 1
+        clear = self.seen_from(right, up)
 
-def project(shape, mesh: Mesh, right, up) -> list:
+        def bare(p):
+            return clear(p[:, :1] * right + p[:, 1:] * up + behind * toward)
+        rim = bare((a + b) / 2 + across) != bare((a + b) / 2 - across)
+        return _chains(a[rim], b[rim], self.off * 4)
+
+
+def _chains(a, b, near: float) -> list:
+    """Short pieces joined end to end into long rows of points, without the points that a straight line needs not."""
+    ends: dict = {}
+    names = [tuple(p) for p in np.round(np.concatenate([a, b]) / near).astype(int).tolist()]
+    links = sorted({tuple(sorted(pair)) for pair in zip(names[:len(a)], names[len(a):]) if pair[0] != pair[1]})
+    place = dict(zip(reversed(names), np.concatenate([a, b])[::-1]))
+    for p, q in links:
+        ends.setdefault(p, set()).add(q)
+        ends.setdefault(q, set()).add(p)
+    out = []
+    for start in sorted(ends, key=lambda p: (len(ends[p]) == 2, p)):  # loose ends first, then the closed rows
+        while ends[start]:
+            row = [start]
+            while ends[row[-1]]:
+                following = min(ends[row[-1]])
+                ends[row[-1]].discard(following)
+                ends[following].discard(row[-1])
+                row.append(following)
+            out.append(_thin(np.array([place[p] for p in row]), near))
+    return out
+
+
+def _thin(points, near: float):
+    """Without the points closer than ``near`` to the straight line between their neighbours (Douglas-Peucker)."""
+    keep, todo = {0, len(points) - 1}, [(0, len(points) - 1)]
+    while todo:
+        i, j = todo.pop()
+        if j - i < 2:
+            continue
+        d, rest = points[j] - points[i], points[i + 1:j] - points[i]
+        reach = np.linalg.norm(d)
+        away = np.abs(rest[:, 0] * d[1] - rest[:, 1] * d[0]) / reach if reach > 1e-9 else np.linalg.norm(rest, axis=1)
+        k = int(np.argmax(away)) + i + 1
+        if away[k - i - 1] > near:
+            keep.add(k)
+            todo += [(i, k), (k, j)]
+    return points[sorted(keep)]
+
+
+SOFT = math.radians(12)  # curved bodies come as narrow strips; an edge between two that turns less is not a corner
+
+
+def edges_of(shape) -> list:
+    """(edge, whether the surface runs on smoothly across it) for every edge that a drawing shows."""
+    from OCP.TopAbs import TopAbs_FACE
+    from OCP.TopoDS import TopoDS
+    faces = _explore(shape, TopAbs_FACE, TopoDS.Face_s)
+    return _shown(_joints(shape, faces), [_face(f).kind for f in faces])
+
+
+def _shown(joints: list, kinds: list) -> list:
+    sculpted = is_sculpted(kinds)
+    soft = 3 * SOFT if sculpted else SOFT
+    return [(j.edge, j.smooth) for j in joints if not (not j.smooth and j.turn < soft and (
+        sculpted or any(kinds[f] == 'other' for f in j.faces))) and not (j.smooth and sculpted)]
+
+
+def is_sculpted(kinds: list) -> bool:
+    """Whether the part is mostly free-form skin. Its sizes live in the model, not in edges that can be measured."""
+    return kinds.count('other') > 40
+
+
+def project(shape, mesh: Mesh, edges: list, right, up) -> list:
     """The edges of ``shape`` drawn on the plane of ``right`` and ``up``, exactly, with the hidden ones marked."""
     from OCP.BRepAdaptor import BRepAdaptor_Curve
     from OCP.BRepLib import BRepLib
@@ -353,20 +456,22 @@ def project(shape, mesh: Mesh, right, up) -> list:
     right, up = np.asarray(right, float), np.asarray(up, float)
     toward = np.cross(right, up)  # from the part to the eye
     work = HLRBRep_Algo()
-    work.Add(shape)
+    if mesh.plain is None:
+        work.Add(shape)
+    for face in mesh.plain or ():  # only the outlines of the bores and such: those of the skin come from the mesh
+        work.Add(face)
     work.Projector(HLRAlgo_Projector(gp_Ax2(gp_Pnt(0, 0, 0), gp_Dir(*map(float, toward)), gp_Dir(*map(float, right)))))
     work.Update()  # without Hide(): on crossing bores seen from the side that step takes a minute
     get, seen = HLRBRep_HLRToShape(work), mesh.seen_from(right, up)
     size = float(np.linalg.norm(np.ptp(mesh.triangles.reshape(-1, 3), axis=0)))
-    kinds, curves = HLRBRep_TypeOfResultingEdge, []
-    for kind in (kinds.HLRBRep_Sharp, kinds.HLRBRep_OutLine, kinds.HLRBRep_Rg1Line):
-        edges = get.CompoundOfEdges(kind, True, True)
-        if edges is None or edges.IsNull():
-            continue
-        BRepLib.BuildCurves3d_s(edges)
-        curves += [(BRepAdaptor_Curve(e), kind == kinds.HLRBRep_Rg1Line) for e in _explore(edges, TopAbs_EDGE, TopoDS.Edge_s)]
+    curves = [(BRepAdaptor_Curve(edge), smooth) for edge, smooth in edges]
+    outline = get.CompoundOfEdges(HLRBRep_TypeOfResultingEdge.HLRBRep_OutLine, True, True)
+    if outline is not None and not outline.IsNull():
+        BRepLib.BuildCurves3d_s(outline)
+        curves += [(BRepAdaptor_Curve(e), False) for e in _explore(outline, TopAbs_EDGE, TopoDS.Edge_s)]
+    rim = [Line(points) for points in mesh.rim(right, up)] if mesh.plain is not None else []
     if not curves:
-        return []
+        return rim
 
     def at(curve, ts):
         return [_xyz(curve.Value(float(t))) for t in ts]
@@ -394,7 +499,7 @@ def project(shape, mesh: Mesh, right, up) -> list:
         for i, (a, b) in enumerate(zip(cuts[:-1], cuts[1:])):
             visible = bool(states[k][0]) != bool(i % 2)
             out += flat_edge(curve, a, b, not visible, smooth, lambda p: (float(p @ right), float(p @ up)))
-    return _once([line for line in out if not (line.smooth and line.hidden)])
+    return _once([line for line in out if not (line.smooth and line.hidden)] + rim)
 
 
 def _as_circle(points):

@@ -160,6 +160,8 @@ def pdf(sheet: Sheet) -> bytes:
         if isinstance(item, Circle):
             out.append(_bezier(item, n))
             continue
+        if len(dashes := LAYERS[current][1]) == 2:
+            out.append(_dashed(item.points, dashes))
         path = ' '.join(f'{n(x)} {n(y)} {"l" if k else "m"}' for k, (x, y) in enumerate(item.points))
         out.append(f'{path} f' if isinstance(item, Fill) else f'{path} S')
     out.append('[] 0 d')
@@ -192,6 +194,14 @@ def pdf(sheet: Sheet) -> bytes:
     data += f'xref\n0 {len(objects) + 1}\n0000000000 65535 f \n'.encode()
     data += b''.join(f'{p:010d} 00000 n \n'.encode() for p in places)
     return data + (f'trailer\n<< /Size {len(objects) + 1} /Root 1 0 R /Info 7 0 R >>\nstartxref\n{start}\n%%EOF\n').encode()
+
+
+def _dashed(points, dashes) -> str:
+    """Dashes stretched so that a line starts and ends with one, however short it is."""
+    long = float(np.linalg.norm(np.diff(points, axis=0), axis=1).sum())
+    dash, gap = dashes
+    k = long / (max(1, round((long - dash) / (dash + gap))) * (dash + gap) + dash)
+    return f'[{dash * k:.3f} {gap * k:.3f}] 0 d'
 
 
 def _bezier(c: Circle, n) -> str:
