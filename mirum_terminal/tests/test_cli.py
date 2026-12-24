@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 import reference_files as samples
 
-from mirum_terminal import build, cli, mel, preview, shapes
+from mirum_terminal import build, cli, reverie, preview, shapes
 from mirum_terminal.signin import SignInError, Store
 
 
@@ -99,8 +99,8 @@ def _chatgpt(monkeypatch, *replies):
 
 def test_describe_shows_what_it_assumed_and_marks_the_result(built, monkeypatch, tmp_path, capsys):
     monkeypatch.setenv('MIRUM_HOME', str(tmp_path))
-    source = (mel.DESIGNS / 'valve-manifold.mir').read_text(encoding='utf-8')
-    account = _chatgpt(monkeypatch, json.dumps({'kind': 'design', 'title': 'Block', 'mel': source,
+    source = (reverie.DESIGNS / 'valve-manifold.mir').read_text(encoding='utf-8')
+    account = _chatgpt(monkeypatch, json.dumps({'kind': 'design', 'title': 'Block', 'reverie': source,
                                                 'assumed': ['Six stations.']}))
     assert cli.main(['describe', 'a', 'valve', 'block', '--yes', '--model', 'm-2']) == 0
     out = capsys.readouterr().out
@@ -111,8 +111,8 @@ def test_describe_shows_what_it_assumed_and_marks_the_result(built, monkeypatch,
 
 def test_describe_repairs_after_a_kernel_failure(monkeypatch, tmp_path, capsys):
     monkeypatch.setenv('MIRUM_HOME', str(tmp_path))
-    source = (mel.DESIGNS / 'valve-manifold.mir').read_text(encoding='utf-8')
-    reply = json.dumps({'kind': 'design', 'title': 'Block', 'mel': source})
+    source = (reverie.DESIGNS / 'valve-manifold.mir').read_text(encoding='utf-8')
+    reply = json.dumps({'kind': 'design', 'title': 'Block', 'reverie': source})
     account = _chatgpt(monkeypatch, *[reply] * 9)
 
     def run(*args, **kwargs):
@@ -144,8 +144,8 @@ def _read(*sizes):
 
 
 def _design(**more):
-    source = (mel.DESIGNS / 'valve-manifold.mir').read_text(encoding='utf-8')
-    return json.dumps({'kind': 'design', 'title': 'Block', 'mel': source, **more})
+    source = (reverie.DESIGNS / 'valve-manifold.mir').read_text(encoding='utf-8')
+    return json.dumps({'kind': 'design', 'title': 'Block', 'reverie': source, **more})
 
 
 LENGTH, WIDTH = ('overall_length', 80, 'mm', '80 mm'), ('overall_width', 50, 'mm', '')
@@ -406,7 +406,7 @@ build.run({{}}, name="x", timeout_s=60, root=Path({str(tmp_path / "out")!r}))
 
 
 def test_a_file_name_cannot_write_to_the_terminal(built, tmp_path, capsys):
-    source = (mel.DESIGNS / 'valve-manifold.mir').read_bytes()
+    source = (reverie.DESIGNS / 'valve-manifold.mir').read_bytes()
     for name in ('CON block.mir', *(['ok\x1b]0;PWN\x07.mir'] if __import__('os').name != 'nt' else [])):
         (tmp_path / name).write_bytes(source)
         assert cli.main(['build', str(tmp_path / name)]) == 0

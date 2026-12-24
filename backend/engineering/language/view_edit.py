@@ -1,4 +1,4 @@
-"""View edits (MEL roadmap M5): a dimension dragged in the model view, as a structured patch on the source.
+"""View edits (Reverie roadmap M5): a dimension dragged in the model view, as a structured patch on the source.
 
 ``view_edit(source, target, value)`` decides what a drag on ``target`` may write and builds the
 ``mel_patch_v0_1`` for it (docs/plans/2026-12-22-mel-m5-sync.md):
@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import re
 
-from .diagnostics import MelError
+from .diagnostics import ReverieError
 from .patch import EDIT_HINTS, PATCH_VERSION, _refs, _Source, apply_patch, sha256
 
 __all__ = ['view_edit', 'VIEW_CODES', 'VIEW_HINTS']
@@ -68,7 +68,7 @@ def view_edit(source: bytes | str, target: str, value: str) -> dict:
                                     'or a let name')
     try:
         src = _Source(raw)
-    except MelError as exc:
+    except ReverieError as exc:
         d = exc.diagnostic
         return {'ok': False, 'error': {'code': d.code, 'message': d.message, 'hint': d.hint, 'op': None},
                 'offers': []}

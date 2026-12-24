@@ -1,4 +1,4 @@
-"""Build store keyed by the kernel binary (MEL scale plan, U4.2, local half).
+"""Build store keyed by the kernel binary (Reverie scale plan, U4.2, local half).
 
 An entry records one unit's build under a key that is the SHA-256 of the unit's content hash and the build
 environment (S2's ``BuildEnvironment``: adapter version, OCP wheel hash, tolerance policy, C library), so an entry

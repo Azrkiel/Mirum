@@ -1,4 +1,4 @@
-"""MEL 0.4 (U2): parts, imports and unit records (LANGUAGE-0.4.md section 13).
+"""Reverie 0.4 (U2): parts, imports and unit records (LANGUAGE-0.4.md section 13).
 
 ``compile_units`` compiles a unit and every part it imports, once per content hash, from a ``fetch`` function
 (content hash -> bytes or None) that stands for the content store. It reads nothing else: no path, no URL, no
@@ -12,7 +12,7 @@ import hashlib
 import json
 from dataclasses import dataclass
 
-from .diagnostics import MelError, make
+from .diagnostics import ReverieError, make
 from .lower_construct import _HASH, ImportedPart
 from .syntax import ImportDecl
 
@@ -24,8 +24,8 @@ MAX_UNITS = 10_000_000  # proposed in the scale plan, approved with section 13
 UNIT_RECORD_VERSION = 'mirum_unit_ir_v0_1'
 
 
-class UnitError(MelError):
-    """A MelError raised in one unit of a model: ``unit`` is that unit's content hash."""
+class UnitError(ReverieError):
+    """A ReverieError raised in one unit of a model: ``unit`` is that unit's content hash."""
 
     def __init__(self, diagnostic, unit: str):
         super().__init__(diagnostic)
@@ -129,13 +129,13 @@ def compile_units(source: bytes, fetch, *, verify: bool = True, max_depth: int =
                     break  # the compiler reports MEL-C029 at this import
                 try:
                     outcomes[id(item)] = resolve(item)
-                except MelError as exc:
+                except ReverieError as exc:
                     outcomes[id(item)] = exc
                     break
 
             def fn(item: ImportDecl) -> ImportedPart:
                 found = outcomes.get(id(item))
-                if isinstance(found, MelError):
+                if isinstance(found, ReverieError):
                     raise found
                 if found is None:  # pragma: no cover - every resolvable import was resolved above
                     raise make('MEL-C028', item.target_span, 'import was not resolved')
@@ -146,7 +146,7 @@ def compile_units(source: bytes, fetch, *, verify: bool = True, max_depth: int =
             compiled = compile_fn(blob, imports=imports)
         except UnitError:
             raise
-        except MelError as exc:
+        except ReverieError as exc:
             raise UnitError(exc.diagnostic, h) from None
         height = max(heights)
         unit = CompiledUnit(h, compiled, height, unit_record(compiled, h, height), tuple(children))

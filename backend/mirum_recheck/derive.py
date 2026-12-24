@@ -1,4 +1,4 @@
-"""Derive a MEL 0.2 construction design's IR, obligations and CheckPlan from its source map.
+"""Derive a Reverie 0.2 construction design's IR, obligations and CheckPlan from its source map.
 
 Written from LANGUAGE-0.2.md sections 5 to 9, for the independent rechecker. It reads the parser's tree (the
 source map) and redoes everything after parsing. It shares no code with the compiler: standard library only.
@@ -34,16 +34,16 @@ KIND_FIELDS = {
     'pattern/polar': ('target', 'arrangement', 'count', 'axis', 'step'),
     'sweep': ('profile', 'path'),
     'loft': ('profiles', 'mode'),
-    'copy': ('source',),  # MEL 0.3 only
+    'copy': ('source',),  # Reverie 0.3 only
 }
 STEP_KINDS = ('sketch', 'extrude', 'revolve', 'boolean', 'fillet', 'chamfer', 'shell', 'pattern', 'sweep', 'loft')
-# MEL 0.4 components (LANGUAGE-0.4.md): parameter types and their dimension vectors (length, mass, time,
+# Reverie 0.4 components (LANGUAGE-0.4.md): parameter types and their dimension vectors (length, mass, time,
 # temperature, angle); a solid parameter names a body instead.
 PARAM_DIMS = {'length': (1, 0, 0, 0, 0), 'angle': (0, 0, 0, 0, 1), 'mass': (0, 1, 0, 0, 0),
               'density': (-3, 1, 0, 0, 0), 'temperature': (0, 0, 0, 1, 0), 'number': (0, 0, 0, 0, 0),
               'count': (0, 0, 0, 0, 0), 'solid': None}
 MAX_CALLS = 8
-# MEL 0.3 linear solids (LANGUAGE-0.3.md): the fields that take a solid away; any other read leaves it in place.
+# Reverie 0.3 linear solids (LANGUAGE-0.3.md): the fields that take a solid away; any other read leaves it in place.
 MOVES = {('boolean', 'target'), ('boolean', 'tool'), ('fillet', 'target'), ('chamfer', 'target'),
          ('shell', 'target'), ('pattern', 'target')}
 CHOICE_SETS = {
@@ -104,12 +104,12 @@ class Entity:
         self.selectors = kw.get('selectors', {})
         self.alias_of = kw.get('alias_of')
         self.depth = kw.get('depth', 0)
-        self.computed = kw.get('computed')  # MEL 0.3: (dims, lo, hi, f) of a let written as an expression
-        self.copy_of = kw.get('copy_of')  # MEL 0.3: a copy step stands for this step in the IR
-        self.names_body = kw.get('names_body')  # MEL 0.3: an alias of a whole solid names this body
-        self.exports = kw.get('exports')  # MEL 0.4 instance: body name -> expanded name
-        self.part = kw.get('part')  # MEL 0.4 (U2): an imported part's rechecked summary
-        self.kinds = kw.get('kinds')  # MEL 0.5 (R4): selector -> kind, in the interface form
+        self.computed = kw.get('computed')  # Reverie 0.3: (dims, lo, hi, f) of a let written as an expression
+        self.copy_of = kw.get('copy_of')  # Reverie 0.3: a copy step stands for this step in the IR
+        self.names_body = kw.get('names_body')  # Reverie 0.3: an alias of a whole solid names this body
+        self.exports = kw.get('exports')  # Reverie 0.4 instance: body name -> expanded name
+        self.part = kw.get('part')  # Reverie 0.4 (U2): an imported part's rechecked summary
+        self.kinds = kw.get('kinds')  # Reverie 0.5 (R4): selector -> kind, in the interface form
 
 
 def selectors(kind: str, sketch: Sketch | None, full_turn: bool = True) -> dict:
@@ -141,7 +141,7 @@ class Derivation:
 
     def __init__(self, smap: dict, imports: dict | None = None):
         self.smap = smap
-        # MEL 0.4 (U2): content hash -> the rechecker's own summary of each part this unit may import
+        # Reverie 0.4 (U2): content hash -> the rechecker's own summary of each part this unit may import
         self.imports = imports
         self.imported: list = []  # (import item, summary, content hash) in source order
         self.is_part = smap.get('unit_kind') == 'part'
@@ -158,7 +158,7 @@ class Derivation:
         self.let_reads: dict[str, dict] = {}
         self.reading: set | None = None
         self.obligations: list[dict] = []
-        # MEL 0.3 (LANGUAGE-0.3.md): arithmetic, its operator obligations and each expression's folded literal
+        # Reverie 0.3 (LANGUAGE-0.3.md): arithmetic, its operator obligations and each expression's folded literal
         self.v5 = smap.get('version') == '0.5'
         self.v4 = smap.get('version') in ('0.4', '0.5')
         self.v3 = smap.get('version') in ('0.3', '0.4', '0.5')
@@ -167,11 +167,11 @@ class Derivation:
         self.scope, self.visible, self.depth = '', 0, 0
         self.arith = Arith(self.read_value, self.charge)
         self.folded: dict[int, dict] = {}
-        self.taken: dict[str, str] = {}  # MEL 0.3: body -> the step that took it
+        self.taken: dict[str, str] = {}  # Reverie 0.3: body -> the step that took it
         self.at: str | None = None
-        self.contracts: list[tuple] = []  # MEL 0.4 (R3): contract comparisons, in expansion order
-        self.interfaces: dict[str, str] = {}  # MEL 0.4 (R3): component -> interface hash
-        self.kinds_found: list[tuple] = []  # MEL 0.5 (R4): kind obligations, in source order
+        self.contracts: list[tuple] = []  # Reverie 0.4 (R3): contract comparisons, in expansion order
+        self.interfaces: dict[str, str] = {}  # Reverie 0.4 (R3): component -> interface hash
+        self.kinds_found: list[tuple] = []  # Reverie 0.5 (R4): kind obligations, in source order
 
     # ------------------------------------------------------------ small helpers
     def span(self, s: dict) -> dict:
@@ -189,7 +189,7 @@ class Derivation:
         self.obligations.append({'id': oid, 'span': self.span(span), 'value': value, 'unit': unit, 'rule': rule,
                                  'holds': holds, 'discharged': 'evaluated'})
 
-    # ------------------------------------------------------------ MEL 0.3 arithmetic
+    # ------------------------------------------------------------ Reverie 0.3 arithmetic
     def read_value(self, ref: dict):
         """(dims, lo, hi, f) of a name inside an expression: a let or a require value."""
         head = ref['parts'][0]
@@ -381,7 +381,7 @@ class Derivation:
             self.oblige(op['id'], op['span'], op['value'], op['unit'], op['rule'])
         for oid, sp, sign, unit, rule in self.contracts:
             self.oblige(oid, sp, sign, unit, rule, holds=True)
-        for oid, sp, value, rule in self.kinds_found:  # MEL 0.5 (R4)
+        for oid, sp, value, rule in self.kinds_found:  # Reverie 0.5 (R4)
             self.oblige(oid, sp, value, 'kind', rule)
         for item, by in uses:
             self.oblige('design.linear.' + item['name'], item['name_span'], by, 'step', 'linear')
@@ -405,7 +405,7 @@ class Derivation:
             'span': self.span(sm['block_span']),
         }
 
-    # ------------------------------------------------------------ MEL 0.4 components
+    # ------------------------------------------------------------ Reverie 0.4 components
     def check_components(self) -> None:
         for idx, comp in enumerate(self.smap.get('components', [])):
             self.plain(comp['name'], comp['name_span'])
@@ -509,7 +509,7 @@ class Derivation:
             self.arith.scope = saved[0]
         self.ensures(comp, inst, local)
 
-    # ------------------------------------------------------------ MEL 0.4 (R3) contracts
+    # ------------------------------------------------------------ Reverie 0.4 (R3) contracts
     def contract_rules(self, comp: dict) -> None:
         params = comp['params']
         values = {p['name'] for p in params if p['type'] != 'solid'}
@@ -601,7 +601,7 @@ class Derivation:
                                 'comparison': cmp, 'evaluation': 'measured'})
 
 
-    # ------------------------------------------------------------ MEL 0.4 (U2): parts and imports
+    # ------------------------------------------------------------ Reverie 0.4 (U2): parts and imports
     def import_(self, it: dict) -> None:
         self.charge(10, it['span'])
         if it['target_kind'] != 'hash' or not re.fullmatch('sha256:[0-9a-f]{64}', it['target']):
@@ -1434,7 +1434,7 @@ def derive(smap: dict, imports: dict | None = None) -> tuple[dict, list[dict], i
 
 
 def derive_unit(smap: dict, imports: dict | None = None):
-    """``derive`` plus the unit (MEL 0.4, U2): kind, name, interface, its hash, the export map, the imports by
+    """``derive`` plus the unit (Reverie 0.4, U2): kind, name, interface, its hash, the export map, the imports by
     hash and the height. ``imports``: content hash -> the summary this function gave for that part."""
     d = Derivation(smap, imports)
     ir = d.run()

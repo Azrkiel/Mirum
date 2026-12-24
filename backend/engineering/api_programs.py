@@ -5,8 +5,9 @@ serialize. No business logic lives here. Paths come from interface.OPERATIONS, s
 single source of the route set. Every error response is the interface envelope (kind, code, ...) with
 the status from interface.http_status; a busy envelope also carries Retry-After.
 
-MEL bodies are raw bytes (application/vnd.mirum.mel) read through api_v1.limit_body, so the 64 KiB cap
-is enforced before parsing and invalid UTF-8, BOM and NUL reach the compiler as MEL diagnostics. Small
+Reverie bodies are raw bytes (application/vnd.mirum.reverie, or its name before 2026-12-24,
+application/vnd.mirum.mel) read through api_v1.limit_body, so the 64 KiB cap
+is enforced before parsing and invalid UTF-8, BOM and NUL reach the compiler as Reverie diagnostics. Small
 fields travel in headers (never query strings): X-Mirum-Source-Id, X-Mirum-Expected-Parent (also the
 expected head of restore), X-Mirum-Require-Requirements. review and compare take small JSON bodies.
 
@@ -317,17 +318,17 @@ class ProgramRoute(CheckedRoute):
 
 # ----------------------------------------------------------------------------------------- request parts
 
-def _check_media(request, expected: str) -> None:
-    """A missing Content-Type is accepted; a present one must be exactly the expected media type."""
+def _check_media(request, *expected: str) -> None:
+    """A missing Content-Type is accepted; a present one must be exactly one of the expected media types."""
     value = request.headers.get('content-type')
     if value is None or not value.strip():
         return
-    if value.split(';', 1)[0].strip().lower() != expected:
+    if value.split(';', 1)[0].strip().lower() not in expected:
         raise InterfaceFailure(api.error('wrong_media_type'))
 
 
-async def _mel_body(request) -> bytes:
-    _check_media(request, api.MEL_MEDIA_TYPE)
+async def _reverie_body(request) -> bytes:
+    _check_media(request, *api.SOURCE_MEDIA_TYPES)
     return await request.body()  # already bounded and cached by limit_body
 
 
@@ -374,38 +375,44 @@ def attach_program_routes(app, limiter):
             return result
         return JSONResponse(status_code=status, content=result.model_dump(mode='json'))
 
-    # ------------------------------------------------------------------------------------- MEL (stateless)
+    # ------------------------------------------------------------------------------------- Reverie (stateless)
+
+    async def reverie_meta(request: Request):
+        async def call(face, client):
+            from .program.versions import REVERIE_COMPILER_VERSION, REVERIE_LANGUAGE_VERSION
+            return api.ReverieMeta(language_version=REVERIE_LANGUAGE_VERSION, compiler_version=REVERIE_COMPILER_VERSION)
+        return await serve(request, call)
 
     async def mel_meta(request: Request):
         async def call(face, client):
-            from .program.versions import MEL_COMPILER_VERSION, MEL_LANGUAGE_VERSION
-            return api.MelMeta(language_version=MEL_LANGUAGE_VERSION, compiler_version=MEL_COMPILER_VERSION)
+            from .program.versions import REVERIE_COMPILER_VERSION, REVERIE_LANGUAGE_VERSION
+            return api.MelMeta(language_version=REVERIE_LANGUAGE_VERSION, compiler_version=REVERIE_COMPILER_VERSION)
         return await serve(request, call)
 
-    async def mel_validate(request: Request):
+    async def reverie_validate(request: Request):
         async def call(face, client):
-            source = await _mel_body(request)
+            source = await _reverie_body(request)
             return await face.validate(source, api.ValidateRequest(source_id=_header(request, api.HEADER_SOURCE_ID)),
                                        client=client)
         return await serve(request, call)
 
-    async def mel_format(request: Request):
+    async def reverie_format(request: Request):
         async def call(face, client):
-            source = await _mel_body(request)
+            source = await _reverie_body(request)
             return await face.format(source, api.FormatRequest(source_id=_header(request, api.HEADER_SOURCE_ID)),
                                      client=client)
         return await serve(request, call)
 
-    async def mel_plan(request: Request):
+    async def reverie_plan(request: Request):
         async def call(face, client):
-            source = await _mel_body(request)
+            source = await _reverie_body(request)
             return await face.plan(source, api.PlanRequest(source_id=_header(request, api.HEADER_SOURCE_ID)),
                                    client=client)
         return await serve(request, call)
 
-    async def mel_check(request: Request):
+    async def reverie_check(request: Request):
         async def call(face, client):
-            source = await _mel_body(request)
+            source = await _reverie_body(request)
             return await face.check(source, api.CheckRequest(source_id=_header(request, api.HEADER_SOURCE_ID)),
                                     client=client)
         return await serve(request, call)
@@ -437,7 +444,7 @@ def attach_program_routes(app, limiter):
 
     async def revision_stage(request: Request, pid: str):
         async def call(face, client):
-            source = await _mel_body(request)
+            source = await _reverie_body(request)
             return await face.stage(source, api.StageRequest(
                 program_id=pid, source_id=_header(request, api.HEADER_SOURCE_ID),
                 expected_parent=_header(request, api.HEADER_EXPECTED_PARENT),
@@ -471,7 +478,7 @@ def attach_program_routes(app, limiter):
 
     async def program_patch_derive(request: Request, pid: str):
         async def call(face, client):
-            source = await _mel_body(request)
+            source = await _reverie_body(request)
             return await face.patch_derive(source, api.PatchDeriveRequest(
                 program_id=pid, source_id=_header(request, api.HEADER_SOURCE_ID)), client=client)
         return await serve(request, call)
@@ -591,8 +598,9 @@ def attach_program_routes(app, limiter):
         return await serve(request, call)
 
     handlers = {
-        ('GET', '/mel/meta'): mel_meta, ('POST', '/mel/validate'): mel_validate,
-        ('POST', '/mel/format'): mel_format, ('POST', '/mel/plan'): mel_plan, ('POST', '/mel/check'): mel_check,
+        ('GET', '/reverie/meta'): reverie_meta, ('GET', '/mel/meta'): mel_meta,
+        ('POST', '/reverie/validate'): reverie_validate, ('POST', '/reverie/format'): reverie_format,
+        ('POST', '/reverie/plan'): reverie_plan, ('POST', '/reverie/check'): reverie_check,
         ('POST', '/programs'): program_create, ('GET', '/programs/{pid}'): program_read,
         ('GET', '/programs/{pid}/history'): program_history, ('GET', '/programs/{pid}/journal'): program_journal,
         ('POST', '/programs/{pid}/revisions'): revision_stage,
@@ -609,11 +617,12 @@ def attach_program_routes(app, limiter):
         ('GET', '/revisions/{rid}/artifacts/{fmt}'): revision_export,
     }
     # Per-client rate limits, same scale as the v1 routes (security review of PR #143): reads 120/minute like the
-    # v1 job read (exports 60/minute like the v1 download); stateless MEL work and light actions 30/minute; anything that creates a program,
+    # v1 job read (exports 60/minute like the v1 download); stateless Reverie work and light actions 30/minute; anything that creates a program,
     # stages, runs, restores or rebuilds 10/minute like v1 job creation. A route without a rate is a startup error.
     rates = {
-        ('GET', '/mel/meta'): '120/minute', ('POST', '/mel/validate'): '30/minute',
-        ('POST', '/mel/format'): '30/minute', ('POST', '/mel/plan'): '30/minute', ('POST', '/mel/check'): '30/minute',
+        ('GET', '/reverie/meta'): '120/minute', ('GET', '/mel/meta'): '120/minute',
+        ('POST', '/reverie/validate'): '30/minute', ('POST', '/reverie/format'): '30/minute',
+        ('POST', '/reverie/plan'): '30/minute', ('POST', '/reverie/check'): '30/minute',
         ('POST', '/programs'): '10/minute', ('GET', '/programs/{pid}'): '120/minute',
         ('GET', '/programs/{pid}/history'): '120/minute', ('GET', '/programs/{pid}/journal'): '120/minute',
         ('POST', '/programs/{pid}/revisions'): '10/minute', ('POST', '/programs/{pid}/patch'): '10/minute',
@@ -629,6 +638,11 @@ def attach_program_routes(app, limiter):
     }
     if set(rates) != set(handlers):
         raise RuntimeError('Program route rate table is incomplete')
+    # The /mel/ routes from before the rename to Reverie reach the same handler as the /reverie/ ones and share
+    # its allowance: the limit is counted per operation, so a second address gives a client no second quota.
+    renamed = {('POST', '/mel/' + op): ('POST', '/reverie/' + op) for op in ('validate', 'format', 'plan', 'check')}
+    shared = {new: limiter.shared_limit(rates[new], scope='program' + new[1])(handlers[new])
+              for new in renamed.values()}
     # The registry decides which routes exist; a route the table cannot serve is a startup error.
     seen = set()
     for spec in api.OPERATIONS:
@@ -637,6 +651,7 @@ def attach_program_routes(app, limiter):
             if key in seen:
                 continue
             seen.add(key)
-            endpoint = limiter.limit(rates[key])(handlers[key])
+            target = renamed.get(key, key)
+            endpoint = shared[target] if target in shared else limiter.limit(rates[key])(handlers[key])
             router.add_api_route(route.path, endpoint, methods=[route.method], response_model=None)
     app.include_router(router)

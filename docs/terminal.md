@@ -74,7 +74,7 @@ mirum describe "a 90 degree bracket, 60 x 40 x 5 mm, two M6 holes on each side, 
 `mirum login` opens your browser at OpenAI, where you sign in and allow Mirum to use your plan. The plan has to
 include that; OpenAI decides which do. Mirum never sees your password.
 
-ChatGPT answers with sizes for a ready-made shape, or with a design in MEL, Mirum's design language. MEL is data:
+ChatGPT answers with sizes for a ready-made shape, or with a design in Reverie, Mirum's design language. Reverie is data:
 the compiler checks it and the CAD kernel builds it. **Mirum does not run code that a model wrote here**, which is
 why this needs no sandbox. If the compiler or the kernel refuses a design, Mirum sends the reason back at most twice,
 so each time you describe a part or answer a question uses one to three requests. You see the sizes and what was assumed before anything is built.

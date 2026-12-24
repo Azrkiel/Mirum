@@ -27,7 +27,7 @@ from engineering.admission import AdmissionBusy, ClientQuotaExceeded
 from engineering.briefs import BriefService, RevisionConflict
 from engineering.capabilities import CAPABILITY
 from engineering.contracts import REVIEW_FIELDS
-from engineering.language.diagnostics import MelError, Position, Span, make
+from engineering.language.diagnostics import ReverieError, Position, Span, make
 from engineering.program import interface as api
 from engineering.program import offline
 from engineering.program.adapters.mock import MockKernelAdapter  # noqa: F401  (import pin: adapters are pure)
@@ -176,7 +176,7 @@ def test_map_exception_subclasses_before_bases():
     assert quota.kind == 'busy' and quota.retry_after == 7
     zero = Position(0, 1, 1)
     mel = make('MEL-S016', Span(zero, zero), field_name='source_id')
-    assert isinstance(mel, MelError)
+    assert isinstance(mel, ReverieError)
     assert map_exception(mel).kind == 'invalid_source'
     unsupported = map_exception(make('MEL-S011', Span(zero, zero)))
     assert unsupported.kind == 'unsupported' and api.http_status(unsupported) == 422
@@ -363,7 +363,7 @@ def test_stage_review_status_happy_path(light):
     assert program.program_id == pid and program.head_seq == 0 and program.current is None
 
 
-def test_stage_default_source_id_and_mel_error_writes_nothing(light):
+def test_stage_default_source_id_and_reverie_error_writes_nothing(light):
     pid = new_program(light)
     before = count(light, 'SELECT COUNT(*) FROM program_revisions')
     err = fail_of(light.face.stage(b'design not mel', api.StageRequest(program_id=pid), client=ALICE))
@@ -834,7 +834,8 @@ import contextlib  # noqa: E402
 import hashlib  # noqa: E402
 
 V1 = '/engineering/v1'
-MEL = 'application/vnd.mirum.mel'
+REVERIE = 'application/vnd.mirum.reverie'
+MEL = 'application/vnd.mirum.mel'  # the name before 2026-12-24: accepted on every source route, sent on downloads
 JOB_ID = '1' * 32
 V1_EXPECTED = {
     ('GET', '/capabilities'), ('POST', '/drafts'), ('GET', '/drafts/{draft_id}'), ('PATCH', '/drafts/{draft_id}'),
@@ -842,19 +843,22 @@ V1_EXPECTED = {
     ('POST', '/jobs/{job_id}/cancel'), ('GET', '/jobs/{job_id}/artifacts/{format}'),
 }
 D5_EXPECTED = {
+    ('GET', '/reverie/meta'), ('POST', '/reverie/validate'), ('POST', '/reverie/format'), ('POST', '/reverie/plan'),
+    ('POST', '/reverie/check'),  # Reverie speed S1
+    # the same five from before the rename to Reverie, still served
     ('GET', '/mel/meta'), ('POST', '/mel/validate'), ('POST', '/mel/format'), ('POST', '/mel/plan'),
-    ('POST', '/mel/check'),  # MEL speed S1
+    ('POST', '/mel/check'),
     ('POST', '/programs'), ('GET', '/programs/{pid}'), ('GET', '/programs/{pid}/history'),
     ('GET', '/programs/{pid}/journal'), ('POST', '/programs/{pid}/revisions'),
     ('GET', '/revisions/{rid}'), ('GET', '/revisions/{rid}/evidence'),
     ('POST', '/revisions/{rid}/review'), ('POST', '/revisions/{rid}/run'), ('POST', '/revisions/{rid}/cancel'),
     ('POST', '/revisions/{rid}/restore'), ('POST', '/revisions/{rid}/rebuild'),
     ('POST', '/revisions/{rid}/compare'), ('GET', '/revisions/{rid}/artifacts/{fmt}'),
-    # MEL roadmap M4: structured patches
+    # Reverie roadmap M4: structured patches
     ('POST', '/programs/{pid}/patch'), ('POST', '/programs/{pid}/patch/preview'),
-    ('POST', '/programs/{pid}/patch/derive'), ('POST', '/programs/{pid}/view-edit'),  # + MEL roadmap M5
+    ('POST', '/programs/{pid}/patch/derive'), ('POST', '/programs/{pid}/view-edit'),  # + Reverie roadmap M5
 }
-MEL_CASES = json.loads((F08 / 'mel_cases.json').read_text(encoding='utf-8'))['cases']
+REVERIE_CASES = json.loads((F08 / 'mel_cases.json').read_text(encoding='utf-8'))['cases']
 
 
 def _case_source(case) -> bytes:
@@ -868,7 +872,7 @@ def _case_source(case) -> bytes:
 
 def test_registry_routes_equal_the_d5_list():
     registry = {(r.method, r.path) for op in api.OPERATIONS for r in op.routes}
-    assert registry == D5_EXPECTED and len(D5_EXPECTED) == 23  # 18 + MEL speed S1 check + 3 MEL M4 patch routes + MEL M5 view-edit
+    assert registry == D5_EXPECTED and len(D5_EXPECTED) == 28  # 18 + Reverie speed S1 check + 3 M4 patch routes + M5 view-edit + 5 /mel/ routes
 
 
 class Http:
@@ -958,8 +962,8 @@ def hdr(who=ALICE, **extra):
     return {'x-test-client': who, **extra}
 
 
-def post_mel(w, path, body=BEAM, who=ALICE, **extra):
-    return w.c.post(V1 + path, content=body, headers=hdr(who, **{'Content-Type': MEL}, **extra))
+def post_reverie(w, path, body=BEAM, who=ALICE, **extra):
+    return w.c.post(V1 + path, content=body, headers=hdr(who, **{'Content-Type': REVERIE}, **extra))
 
 
 def make_program(w, who=ALICE):
@@ -970,7 +974,7 @@ def make_program(w, who=ALICE):
 
 def stage_http(w, pid, who=ALICE, **extra):
     extra.setdefault('X-Mirum-Source-Id', 'beam.mir')
-    response = post_mel(w, f'/programs/{pid}/revisions', BEAM, who, **extra)
+    response = post_reverie(w, f'/programs/{pid}/revisions', BEAM, who, **extra)
     assert response.status_code == 201, response.text
     return response.json()['revision']
 
@@ -1021,14 +1025,14 @@ def test_http_401_without_the_access_token_on_every_new_route(http, monkeypatch)
         assert denied.json() == {'detail': 'Access token required.'}
         wrong = http.c.request(method, url, headers={'X-Mirum-Access-Token': 'nope'})
         assert wrong.status_code == 401, (method, template)
-    allowed = http.c.get(V1 + '/mel/meta', headers={'X-Mirum-Access-Token': 'fixture-token'})
-    assert allowed.status_code == 200 and allowed.json()['media_type'] == MEL
+    allowed = http.c.get(V1 + '/reverie/meta', headers={'X-Mirum-Access-Token': 'fixture-token'})
+    assert allowed.status_code == 200 and allowed.json()['media_type'] == REVERIE
 
 
 def test_http_meta_is_versioned(http):
-    body = http.c.get(V1 + '/mel/meta', headers=hdr()).json()
+    body = http.c.get(V1 + '/reverie/meta', headers=hdr()).json()
     assert body['api_version'] == 'mirum_program_api_v0_1' and body['max_source_bytes'] == 65536
-    assert http.c.get(V1 + '/mel/meta', headers=hdr()).headers['cache-control'] == 'no-store'
+    assert http.c.get(V1 + '/reverie/meta', headers=hdr()).headers['cache-control'] == 'no-store'
 
 
 # ------------------------------------------------------------------------------------ flag and wiring
@@ -1037,7 +1041,7 @@ def test_http_flag_off_returns_503_everywhere_and_creates_no_tables(tmp_path, mo
     with _http_app(tmp_path, monkeypatch, flag=None) as w:
         assert w.main.app.state.programs is None and w.face is None
         for method, template in sorted(D5_EXPECTED):
-            kwargs = {'content': BEAM, 'headers': {'Content-Type': MEL}} if method == 'POST' else {}
+            kwargs = {'content': BEAM, 'headers': {'Content-Type': REVERIE}} if method == 'POST' else {}
             response = w.c.request(method, V1 + fill(template), **kwargs)
             assert response.status_code == 503, (method, template)
             body = response.json()
@@ -1054,14 +1058,14 @@ def test_http_flag_off_returns_503_everywhere_and_creates_no_tables(tmp_path, mo
 def test_http_flag_values_other_than_on_stay_off(tmp_path, monkeypatch, flag):
     with _http_app(tmp_path, monkeypatch, flag=flag) as w:
         assert w.main.app.state.programs is None
-        assert w.c.get(V1 + '/mel/meta').status_code == 503
+        assert w.c.get(V1 + '/reverie/meta').status_code == 503
 
 
 def test_http_construction_failure_leaves_v1_routes_working(tmp_path, monkeypatch, caplog):
     with caplog.at_level(logging.INFO):
         with _http_app(tmp_path, monkeypatch, recover_fails=True) as w:
             assert w.main.app.state.programs is None
-            assert w.c.get(V1 + '/mel/meta').json()['code'] == 'programs_disabled'
+            assert w.c.get(V1 + '/reverie/meta').json()['code'] == 'programs_disabled'
             assert w.c.get(V1 + '/capabilities').status_code == 200
     assert 'construction_failed' in caplog.text and 'secret-recover-detail' not in caplog.text
 
@@ -1085,16 +1089,39 @@ def test_http_runtime_is_built_over_the_apis_own_services(http):
     assert type(http.verifier.real).__name__ == 'DeliveredVerifier'  # the default F07 verifier
 
 
-# ---------------------------------------------------------------------------------- MEL bodies and caps
+# ---------------------------------------------------------------------------------- Reverie bodies and caps
 
 def test_http_validate_format_plan_on_the_beam(http):
-    ok = post_mel(http, '/mel/validate', BEAM, **{'X-Mirum-Source-Id': 'beam.mir'})
+    ok = post_reverie(http, '/reverie/validate', BEAM, **{'X-Mirum-Source-Id': 'beam.mir'})
     assert ok.status_code == 200 and ok.json()['ok'] is True and ok.json()['source_id'] == 'beam.mir'
     assert ok.json() == json.loads(offline.validate_source(BEAM, 'beam.mir').model_dump_json())
-    fmt = post_mel(http, '/mel/format')
+    fmt = post_reverie(http, '/reverie/format')
     assert fmt.status_code == 200 and fmt.json()['formatted_source']
-    plan = post_mel(http, '/mel/plan')
+    plan = post_reverie(http, '/reverie/plan')
     assert plan.status_code == 200 and plan.json()['mode'] == 'native' and plan.json()['candidate_count'] >= 1
+
+
+@pytest.mark.parametrize('op', ['validate', 'format', 'plan', 'check'])
+@pytest.mark.parametrize('source', [BEAM, b'design not reverie'], ids=['valid', 'refused'])
+def test_http_routes_and_media_type_from_before_the_rename_answer_the_same(http, op, source):
+    """Every (route name, media type) pair gives one answer: the old and new names cannot disagree."""
+    answers = {(r.status_code, r.content) for r in (
+        http.c.post(f'{V1}/{name}/{op}', content=source, headers=hdr(**{'Content-Type': media}))
+        for name in ('reverie', 'mel') for media in (REVERIE, MEL))}
+    assert len(answers) == 1 and answers.pop()[0] == (200 if source is BEAM else 422)
+
+
+def test_http_meta_from_before_the_rename_is_unchanged(http):
+    old, new = (http.c.get(f'{V1}/{name}/meta', headers=hdr()).json() for name in ('mel', 'reverie'))
+    assert old == {'api_version': 'mirum_program_api_v0_1', 'language_version': '0.1',
+                   'compiler_version': 'mirum_mel_compiler_v0_1', 'media_type': MEL, 'max_source_bytes': 65536}
+    assert new == {**old, 'media_type': REVERIE}
+
+
+def test_http_staging_accepts_the_media_type_from_before_the_rename(http):
+    response = http.c.post(f'{V1}/programs/{make_program(http)}/revisions', content=BEAM,
+                           headers=hdr(**{'Content-Type': MEL}))
+    assert response.status_code == 201
 
 
 def test_http_413_at_64_kib_plus_one_and_exactly_64_kib_reaches_the_compiler(http, monkeypatch):
@@ -1105,34 +1132,34 @@ def test_http_413_at_64_kib_plus_one_and_exactly_64_kib_reaches_the_compiler(htt
         seen.append(len(source))
         return original(source, **kwargs)
     monkeypatch.setattr(offline, 'compile_source', spy)
-    too_big = post_mel(http, '/mel/validate', b' ' * 65537)
+    too_big = post_reverie(http, '/reverie/validate', b' ' * 65537)
     assert too_big.status_code == 413 and seen == []
     body = too_big.json()
     assert (body['kind'], body['code']) == ('too_large', 'body_too_large')
     assert too_big.headers['cache-control'] == 'no-store'
-    exact = post_mel(http, '/mel/validate', b' ' * 65536)
+    exact = post_reverie(http, '/reverie/validate', b' ' * 65536)
     assert exact.status_code == 422 and seen == [65536]
     assert exact.json()['kind'] == 'invalid_source' and exact.json()['code'] != 'MEL-L022'
-    for path in ('/mel/format', '/mel/plan'):
-        assert post_mel(http, path, b' ' * 65537).status_code == 413
+    for path in ('/reverie/format', '/reverie/plan'):
+        assert post_reverie(http, path, b' ' * 65537).status_code == 413
     pid = make_program(http)
-    assert post_mel(http, f'/programs/{pid}/revisions', b' ' * 65537).status_code == 413
+    assert post_reverie(http, f'/programs/{pid}/revisions', b' ' * 65537).status_code == 413
 
 
 @pytest.mark.parametrize('source,code', [
     (b'\xff\xfe', 'MEL-L001'), (b'\xef\xbb\xbfdesign x {}', 'MEL-L002'), (b'a\x00b', 'MEL-L003')])
-def test_http_invalid_utf8_bom_and_nul_are_mel_diagnostics(http, source, code):
-    for path in ('/mel/validate', '/mel/plan'):
-        response = post_mel(http, path, source)
+def test_http_invalid_utf8_bom_and_nul_are_reverie_diagnostics(http, source, code):
+    for path in ('/reverie/validate', '/reverie/plan'):
+        response = post_reverie(http, path, source)
         assert response.status_code == 422, path
         body = response.json()
         assert (body['kind'], body['code'], body['category']) == ('invalid_source', code, 'lexical')
         assert body['changed'] == 'nothing_written' and body['next_action'] == 'fix_source'
 
 
-@pytest.mark.parametrize('case', MEL_CASES, ids=[c['id'] for c in MEL_CASES])
-def test_http_mel_error_corpus(http, case):
-    response = post_mel(http, '/mel/validate', _case_source(case), **{'X-Mirum-Source-Id': case['source_id']})
+@pytest.mark.parametrize('case', REVERIE_CASES, ids=[c['id'] for c in REVERIE_CASES])
+def test_http_reverie_error_corpus(http, case):
+    response = post_reverie(http, '/reverie/validate', _case_source(case), **{'X-Mirum-Source-Id': case['source_id']})
     assert response.status_code == 422
     body = response.json()
     assert (body['kind'], body['code']) == (case['kind'], case['code'])
@@ -1143,25 +1170,25 @@ def test_http_mel_error_corpus(http, case):
 
 
 def test_http_traversal_source_id_is_s016_and_never_opened(http):
-    for path in ('/mel/validate', '/mel/format', '/mel/plan'):
-        response = post_mel(http, path, BEAM, **{'X-Mirum-Source-Id': '../x'})
+    for path in ('/reverie/validate', '/reverie/format', '/reverie/plan'):
+        response = post_reverie(http, path, BEAM, **{'X-Mirum-Source-Id': '../x'})
         assert response.status_code == 422 and response.json()['code'] == 'MEL-S016'
         assert '../x' not in response.text
     pid = make_program(http)
-    staged = post_mel(http, f'/programs/{pid}/revisions', BEAM, **{'X-Mirum-Source-Id': '../x'})
+    staged = post_reverie(http, f'/programs/{pid}/revisions', BEAM, **{'X-Mirum-Source-Id': '../x'})
     assert staged.status_code == 422 and staged.json()['code'] == 'MEL-S016'
     assert db_counts(http)[1] == 0
 
 
 def test_http_header_and_media_type_validation(http):
     pid = make_program(http)
-    long_id = post_mel(http, '/mel/validate', BEAM, **{'X-Mirum-Source-Id': 'a' * 129})
+    long_id = post_reverie(http, '/reverie/validate', BEAM, **{'X-Mirum-Source-Id': 'a' * 129})
     assert long_id.status_code == 413 and long_id.json()['code'] == 'header_too_large'
-    bad_parent = post_mel(http, f'/programs/{pid}/revisions', BEAM, **{'X-Mirum-Expected-Parent': 'zz'})
+    bad_parent = post_reverie(http, f'/programs/{pid}/revisions', BEAM, **{'X-Mirum-Expected-Parent': 'zz'})
     assert bad_parent.status_code == 422 and bad_parent.json()['code'] == 'invalid_header'
-    bad_guard = post_mel(http, f'/programs/{pid}/revisions', BEAM, **{'X-Mirum-Require-Requirements': 'abc'})
+    bad_guard = post_reverie(http, f'/programs/{pid}/revisions', BEAM, **{'X-Mirum-Require-Requirements': 'abc'})
     assert bad_guard.status_code == 422 and bad_guard.json()['code'] == 'invalid_header'
-    wrong = http.c.post(V1 + '/mel/validate', content=BEAM, headers=hdr(**{'Content-Type': 'text/plain'}))
+    wrong = http.c.post(V1 + '/reverie/validate', content=BEAM, headers=hdr(**{'Content-Type': 'text/plain'}))
     assert wrong.status_code == 422 and wrong.json()['code'] == 'wrong_media_type'
     assert db_counts(http)[1] == 0
 
@@ -1194,7 +1221,7 @@ def test_http_stage_review_run_status_flow(http):
     program = http.c.get(f'{V1}/programs/{pid}', headers=hdr()).json()
     assert program['program_id'] == pid and program['head_revision_id'] is None and program['current'] is None
     staged = http.c.post(f'{V1}/programs/{pid}/revisions', content=BEAM,
-                         headers=hdr(**{'Content-Type': MEL, 'X-Mirum-Source-Id': 'beam.mir'}))
+                         headers=hdr(**{'Content-Type': REVERIE, 'X-Mirum-Source-Id': 'beam.mir'}))
     assert staged.status_code == 201 and staged.headers['cache-control'] == 'no-store'
     body = staged.json()
     rev = body['revision']
@@ -1230,7 +1257,7 @@ def test_http_same_revision_run_twice_admits_one_job(http):
 
 def test_http_stage_with_requirements_guard_header(http):
     pid = make_program(http)
-    refused = post_mel(http, f'/programs/{pid}/revisions', BEAM, **{'X-Mirum-Require-Requirements': 'a' * 64})
+    refused = post_reverie(http, f'/programs/{pid}/revisions', BEAM, **{'X-Mirum-Require-Requirements': 'a' * 64})
     assert refused.status_code == 409
     assert (refused.json()['kind'], refused.json()['code']) == ('refused', 'requirements_changed')
     assert db_counts(http)[1] == 0
@@ -1312,7 +1339,7 @@ def test_http_foreign_client_is_404_identical_to_an_unknown_id_on_every_route(ht
         kwargs = dict(kwargs)
         headers = dict(jsonh)
         if 'content' in kwargs:
-            headers['Content-Type'] = MEL
+            headers['Content-Type'] = REVERIE
         foreign = http.c.request(method, V1 + fill(template, pid, rid, 'program-source'), headers=headers, **kwargs)
         unknown = http.c.request(method, V1 + fill(template, bad, bad, 'program-source'), headers=headers, **kwargs)
         assert foreign.status_code == unknown.status_code == 404, (method, template)
@@ -1356,7 +1383,7 @@ def test_http_no_draft_brief_or_job_id_in_any_response(http):
             assert needle not in text, needle
 
 
-def test_http_request_log_masks_program_revision_and_mel_ids(http, caplog):
+def test_http_request_log_masks_program_revision_and_reverie_ids(http, caplog):
     pid = make_program(http)
     rid = stage_http(http, pid)['revision_id']
     with caplog.at_level(logging.INFO, logger='mirum.api'):
@@ -1364,17 +1391,17 @@ def test_http_request_log_masks_program_revision_and_mel_ids(http, caplog):
         assert http.c.get(f'{V1}/revisions/{rid}', headers=hdr()).status_code == 200
         assert http.c.get(f'{V1}/revisions/{rid}/artifacts/program-source', headers=hdr()).status_code == 200
         assert http.c.get(f'{V1}/revisions/{rid}/artifacts/nope', headers=hdr()).status_code == 404
-        assert post_mel(http, '/mel/validate').status_code == 200
+        assert post_reverie(http, '/reverie/validate').status_code == 200
         http.c.get(f'{V1}/revisions/{"f" * 32}/artifacts/zip', headers=hdr())
     assert pid not in caplog.text and rid not in caplog.text and 'f' * 32 not in caplog.text
     assert '/engineering/v1/programs/{pid}/history' in caplog.text
-    assert '/engineering/v1/revisions/{rid}' in caplog.text and '/engineering/v1/mel/validate' in caplog.text
+    assert '/engineering/v1/revisions/{rid}' in caplog.text and '/engineering/v1/reverie/validate' in caplog.text
 
 
-def test_uvicorn_access_log_mask_covers_programs_revisions_and_mel(http):
+def test_uvicorn_access_log_mask_covers_programs_revisions_and_reverie(http):
     main = http.main
     secret = 'd' * 32
-    for kind in ('programs', 'revisions', 'mel'):
+    for kind in ('programs', 'revisions', 'reverie', 'mel'):
         record = logging.LogRecord('uvicorn.access', logging.INFO, __file__, 1, '%s - "%s %s HTTP/%s" %d',
                                    ('1.2.3.4:5', 'GET', f'{V1}/{kind}/{secret}/history?x=1', '1.1', 200), None)
         assert main._MaskEngineeringIds().filter(record) is True
@@ -1409,7 +1436,7 @@ def test_http_429_staged_quota(http, monkeypatch):
     tighten(http, monkeypatch, staged=1)
     pid = make_program(http)
     stage_http(http, pid)
-    assert_busy(post_mel(http, f'/programs/{pid}/revisions'), 'quota_staged')
+    assert_busy(post_reverie(http, f'/programs/{pid}/revisions'), 'quota_staged')
     assert db_counts(http)[1] == 1
 
 
@@ -1418,14 +1445,14 @@ def test_http_429_operations_quota(http, monkeypatch):
     pid = make_program(http)
     rid = stage_http(http, pid)['revision_id']
     assert http.c.post(f'{V1}/revisions/{rid}/cancel', headers=hdr()).status_code == 200
-    assert_busy(post_mel(http, f'/programs/{pid}/revisions'), 'quota_operations')
+    assert_busy(post_reverie(http, f'/programs/{pid}/revisions'), 'quota_operations')
 
 
 def test_http_429_payload_bytes_quota(http, monkeypatch):
     tighten(http, monkeypatch, payload_bytes=len(BEAM) + 1)
     pid = make_program(http)
     stage_http(http, pid)
-    assert_busy(post_mel(http, f'/programs/{pid}/revisions'), 'quota_bytes')
+    assert_busy(post_reverie(http, f'/programs/{pid}/revisions'), 'quota_bytes')
 
 
 def test_http_quota_env_cannot_loosen(http, monkeypatch):
@@ -1438,7 +1465,7 @@ def test_http_429_stage_slot_and_stateless_semaphore(http):
     face = http.face
     asyncio.run(face._slot.acquire())
     try:
-        busy = post_mel(http, f'/programs/{pid}/revisions')
+        busy = post_reverie(http, f'/programs/{pid}/revisions')
         assert_busy(busy, 'slot_busy')
         assert busy.headers['retry-after'] == '2'
         rebuild = http.c.post(f'{V1}/revisions/{"0" * 32}/rebuild', headers=hdr())
@@ -1446,26 +1473,26 @@ def test_http_429_stage_slot_and_stateless_semaphore(http):
     finally:
         face._slot.release()
     assert db_counts(http)[1] == 0
-    assert post_mel(http, f'/programs/{pid}/revisions').status_code == 201
+    assert post_reverie(http, f'/programs/{pid}/revisions').status_code == 201
     asyncio.run(face._stateless.acquire())
     asyncio.run(face._stateless.acquire())
     try:
-        for path in ('/mel/validate', '/mel/format', '/mel/plan'):
-            assert_busy(post_mel(http, path), 'slot_busy')
-        assert http.c.get(V1 + '/mel/meta', headers=hdr()).status_code == 200  # meta needs no slot
+        for path in ('/reverie/validate', '/reverie/format', '/reverie/plan'):
+            assert_busy(post_reverie(http, path), 'slot_busy')
+        assert http.c.get(V1 + '/reverie/meta', headers=hdr()).status_code == 200  # meta needs no slot
     finally:
         face._stateless.release()
         face._stateless.release()
-    assert post_mel(http, '/mel/validate').status_code == 200
+    assert post_reverie(http, '/reverie/validate').status_code == 200
 
 
 def test_http_new_routes_are_rate_limited_per_client(http, monkeypatch):
-    """Security review of PR #143: every program/MEL route carries a per-client slowapi limit."""
+    """Security review of PR #143: every program/Reverie route carries a per-client slowapi limit."""
     import main
     monkeypatch.setattr(main.limiter, 'enabled', True)
     main.app.state.limiter.reset()
     try:
-        responses = [post_mel(http, '/mel/validate') for _ in range(31)]
+        responses = [post_reverie(http, '/reverie/validate') for _ in range(31)]
         assert [r.status_code for r in responses[:30]] == [200] * 30
         limited = responses[30]
         assert limited.status_code == 429 and limited.json()['kind'] == 'busy'
@@ -1474,11 +1501,16 @@ def test_http_new_routes_are_rate_limited_per_client(http, monkeypatch):
         main.app.state.limiter.reset()
         created = [http.c.post(V1 + '/programs', headers=hdr()).status_code for _ in range(9)]
         assert 429 not in created[:8]
+        # The routes from before the rename draw on the same allowance, so they are no second quota.
+        for op in ('validate', 'format', 'plan', 'check'):
+            main.app.state.limiter.reset()
+            codes = [post_reverie(http, f'/{("mel", "reverie")[i % 2]}/{op}').status_code for i in range(31)]
+            assert codes == [200] * 30 + [429], op
     finally:
         main.app.state.limiter.reset()
     # every registered program route has a limit attached
     limited_names = {name for name in main.limiter._route_limits}
-    prefixes = tuple(V1 + p for p in ('/mel/', '/programs', '/revisions/'))
+    prefixes = tuple(V1 + p for p in ('/reverie/', '/mel/', '/programs', '/revisions/'))
     handlers = [r.endpoint for r in main.app.routes if getattr(r, 'path', '').startswith(prefixes)]
     assert len(handlers) == len(api_programs_routes())
     for endpoint in handlers:

@@ -1,4 +1,4 @@
-"""MEL 0.5 (U3.6): an assembly's STEP file with one product definition per distinct part and per distinct
+"""Reverie 0.5 (U3.6): an assembly's STEP file with one product definition per distinct part and per distinct
 sub-assembly, and one instance per placement or array element (LANGUAGE-0.5.md section 8).
 
 OCCT's XCAF writer writes the product structure with one instance per item (each item's first element, placed

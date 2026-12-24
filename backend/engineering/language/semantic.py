@@ -1,11 +1,11 @@
-"""MEL v0.1 semantic compiler: source -> ProgramIR (F05, LANGUAGE.md compiler stages 1-4).
+"""Reverie v0.1 semantic compiler: source -> ProgramIR (F05, LANGUAGE.md compiler stages 1-4).
 
 Stages: (1) decode and parse; (2) pick the field schema by exact capability@version; (3) normalize,
 type and envelope check every field; (4) canonical IR, built through the reviewed brief validation
 and the F02 bridge, with a fail closed round trip (K32) before any hash is taken. Source text is
 never evaluated and no field has a default; unknown fields fail.
 
-Failures raise ``MelError`` with one MEL-S diagnostic (see ``diagnostics.SEMANTIC``). A cooperative
+Failures raise ``ReverieError`` with one MEL-S diagnostic (see ``diagnostics.SEMANTIC``). A cooperative
 deadline (``deadline_s``, at most 2 seconds) is checked at stage boundaries and once per assignment
 and per list element; it fails with MEL-S018 (category 'resource').
 """
@@ -18,12 +18,12 @@ import time
 import unicodedata
 from dataclasses import dataclass
 
-from engineering.program.versions import MEL_COMPILER_VERSION, MEL_LANGUAGE_VERSION
+from engineering.program.versions import REVERIE_COMPILER_VERSION, REVERIE_LANGUAGE_VERSION
 from engineering.thermal_bar import FIELDS as THERMAL_FIELDS, validate_references
 from vendor.mirum_kernel.structural import BoundaryError, MODEL, resolve_region
 from vendor.mirum_kernel.thermal import Diagnostic as ThermalDiagnostic
 
-from .diagnostics import MelError, Position, Span, make, snippet
+from .diagnostics import ReverieError, Position, Span, make, snippet
 from .parser import parse
 from .syntax import ListValue, Program, Quantity, String
 
@@ -33,7 +33,7 @@ MAX_DEADLINE_S = 2.0
 _DESIGN_NAME = re.compile('[a-z][a-z0-9_]{0,63}')  # ProgramIR Identifier
 _SOURCE_SEGMENT = re.compile('[A-Za-z0-9._-]+')
 
-# MEL field -> (kind, legacy payload path, dimension for quantities). Order = payload order.
+# Reverie field -> (kind, legacy payload path, dimension for quantities). Order = payload order.
 FIELDS: dict[str, tuple[str, tuple[str, ...], str | None]] = {
     'capability': ('string', ('capability', 'id'), None),
     'capability_version': ('string', ('capability', 'version'), None),
@@ -60,7 +60,7 @@ _REGION_FIELDS = {
 }
 # Frozen identity translation (LANGUAGE.md, F01): any other value is an error, never a default.
 SOURCE_KINDS = frozenset({'illustrative', 'user_supplied', 'documented'})
-# Requirement id (F02 bridge) -> MEL field, for spans.
+# Requirement id (F02 bridge) -> Reverie field, for spans.
 REQUIREMENT_FIELDS = {
     'beam.length': 'length', 'beam.width': 'width', 'beam.dimensional_tolerance': 'dimensional_tolerance',
     'load.tip_force': 'tip_force', 'limit.max_tip_deflection': 'max_tip_deflection',
@@ -125,7 +125,7 @@ CAPABILITY_SCHEMAS = {
     (CAPABILITY_ID, CAPABILITY_VERSION): CapabilitySchema(
         fields=FIELDS, backends=('occt',), exports=('step', 'glb'), max_candidates=4),
 }
-# Legacy payload path -> MEL field, for issues reported by the reviewed brief validation.
+# Legacy payload path -> Reverie field, for issues reported by the reviewed brief validation.
 _PATH_FIELDS = {'.'.join(path): name for name, (_, path, _) in FIELDS.items() if path}
 
 
@@ -137,8 +137,8 @@ class CompiledProgram:
     semantic_sha256: str
     brief_sha256: str | None
     spans: tuple  # ((field_name, Span), ...) in source order, then ('design', block span)
-    language_version: str = MEL_LANGUAGE_VERSION
-    compiler_version: str = MEL_COMPILER_VERSION
+    language_version: str = REVERIE_LANGUAGE_VERSION
+    compiler_version: str = REVERIE_COMPILER_VERSION
     diagnostics: tuple = ()
 
 
@@ -161,7 +161,7 @@ class _Deadline:
             raise make('MEL-S018', span, f'compile deadline of {self.limit:g} s exceeded', field_name=field_name)
 
 
-def _error(code: str, message: str, span: Span, field_name: str) -> MelError:
+def _error(code: str, message: str, span: Span, field_name: str) -> ReverieError:
     return make(code, span, message, field_name=field_name)
 
 
@@ -211,13 +211,13 @@ def _resolve_schema(program: Program, guard: _Deadline) -> CapabilitySchema:
     capability, version = values
     schema = CAPABILITY_SCHEMAS.get((capability, version))
     if schema is not None and schema.fields is _REGEN_FIELDS and program.get('preset') is None:
-        raise _error('MEL-S011', 'PicoGK MEL requires the registered release preset',
+        raise _error('MEL-S011', 'PicoGK Reverie requires the registered release preset',
                      program.get('capability').span, 'capability')
     if schema is None:
         known = {c for c, _ in CAPABILITY_SCHEMAS}
         name = 'capability_version' if capability in known else 'capability'
         raise _error('MEL-S011', f'unsupported capability {snippet(capability)!r} version {snippet(version)!r}; '
-                     'see the MEL capability table', program.get(name).span, name)
+                     'see the Reverie capability table', program.get(name).span, name)
     return schema
 
 
@@ -468,7 +468,7 @@ def _check_deadline_arg(deadline_s) -> float:
 
 def compile_source(source: bytes | str, *, source_id: str | None = None, deadline_s: float = MAX_DEADLINE_S,
                    clock=time.monotonic) -> CompiledProgram:
-    """Compile MEL v0.1 source (bytes or str) to ProgramIR. Raises MelError with one diagnostic.
+    """Compile Reverie v0.1 source (bytes or str) to ProgramIR. Raises ReverieError with one diagnostic.
 
     ``source_id`` is a label recorded in provenance and spans, never opened as a path: relative
     segments of [A-Za-z0-9._-], at most 128 characters, no '.' or '..' segment (else MEL-S016).
@@ -486,7 +486,7 @@ def compile_source(source: bytes | str, *, source_id: str | None = None, deadlin
     version = sniff_version(data)
     if version == V0_2:
         return _compile_v0_2_capability(data, source_id, guard)
-    if version in (V0_3, V0_4, V0_5):  # MEL R1: a 0.3 capability design compiles like a 0.2 one (0.4 too, without
+    if version in (V0_3, V0_4, V0_5):  # Reverie R1: a 0.3 capability design compiles like a 0.2 one (0.4 too, without
         return _compile_v0_2_capability(data, source_id, guard, version=version)  # components)
     program = parse(data)
     guard.check(program.design_span, 'design')  # security review LOW-1 (PR #138): parse counts too
@@ -501,7 +501,7 @@ def lower_program(program: Program, source: bytes, *, source_id: str | None = No
     return _compile_program(program, bytes(source), source_id, _Deadline(time.monotonic, MAX_DEADLINE_S)).ir
 
 
-# ---------------------------------------------------------------- MEL 0.2 (LANGUAGE-0.2.md)
+# ---------------------------------------------------------------- Reverie 0.2 (LANGUAGE-0.2.md)
 
 def _to_v0_1_value(value):
     from .syntax import EXPRESSION_NODES, ListV2, Ref
@@ -522,7 +522,7 @@ def _compile_v0_2_capability(data: bytes, source_id: str | None, guard: _Deadlin
     from .syntax import Assignment, Field, StepDecl
     program = {'0.3': parse_v0_3, '0.4': parse_v0_4, '0.5': parse_v0_5}.get(version, parse_v0_2)(data)
     guard.check(program.design_span, 'design')
-    if program.components:  # MEL 0.4: components are construction templates
+    if program.components:  # Reverie 0.4: components are construction templates
         raise make('MEL-C027', program.components[0].span, 'components are for construction designs; a capability '
                    'design has none')
     construction = next((i for i in program.items if not isinstance(i, Field)), None)
@@ -551,11 +551,11 @@ def _compile_v0_2_capability(data: bytes, source_id: str | None, guard: _Deadlin
 
 def compile_construction(source: bytes | str, *, source_id: str | None = None,
                          deadline_s: float = MAX_DEADLINE_S, clock=time.monotonic, imports=None):
-    """Compile a MEL 0.2 construction design to ProgramIR v0.2 (``lower_construct``).
+    """Compile a Reverie 0.2 construction design to ProgramIR v0.2 (``lower_construct``).
 
-    ``imports`` (MEL 0.4, U2): called with the parsed program before it is lowered; it resolves the program's
+    ``imports`` (Reverie 0.4, U2): called with the parsed program before it is lowered; it resolves the program's
     imports (compiling the parts, outside this unit's deadline) and returns ImportDecl -> ImportedPart.
-    Raises MelError with one diagnostic; never returns partial IR."""
+    Raises ReverieError with one diagnostic; never returns partial IR."""
     from .lexer import decode
     from .lower_construct import compile_construction_program
     from .parser import V0_2, V0_3, V0_4, V0_5, parse_v0_2, parse_v0_3, parse_v0_4, parse_v0_5, sniff_version

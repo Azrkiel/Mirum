@@ -1,4 +1,4 @@
-"""Table-driven regression tests for the MEL v0.1 semantic diagnostics."""
+"""Table-driven regression tests for the Reverie v0.1 semantic diagnostics."""
 from __future__ import annotations
 
 import json
@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from engineering.language import MelError
-from engineering.language.diagnostics import HINTS, MEL_S_IR_CODES
+from engineering.language import ReverieError
+from engineering.language.diagnostics import HINTS, REVERIE_S_IR_CODES
 from engineering.language.semantic import compile_source
 
 FIXTURES = Path(__file__).resolve().parent / 'fixtures' / 'program' / 'f05' / 'negative'
@@ -23,7 +23,7 @@ def test_semantic_diagnostic(case):
         assert old in source, f"{case['id']}: edit target {old!r} is missing"
         source = source.replace(old, new, 1)
 
-    with pytest.raises(MelError) as excinfo:
+    with pytest.raises(ReverieError) as excinfo:
         compile_source(source)
 
     d = excinfo.value.diagnostic
@@ -31,7 +31,7 @@ def test_semantic_diagnostic(case):
     assert (d.code, d.ir_code, d.category, d.field, d.span.start.line) == (
         code, ir_code, case['category'], case['field'], case['line'],
     )
-    assert MEL_S_IR_CODES[code] == ir_code
+    assert REVERIE_S_IR_CODES[code] == ir_code
     assert d.hint == HINTS[code]
 
 
@@ -46,14 +46,14 @@ def test_corpus_covers_source_semantic_codes():
 
 
 def test_invalid_source_id():
-    with pytest.raises(MelError) as excinfo:
+    with pytest.raises(ReverieError) as excinfo:
         compile_source(BASE.read_bytes(), source_id='../x')
 
     d = excinfo.value.diagnostic
     assert (d.code, d.ir_code, d.category, d.field, d.span.start.line) == (
         'MEL-S016', None, 'semantic', 'source_id', 1,
     )
-    assert MEL_S_IR_CODES['MEL-S016'] is None
+    assert REVERIE_S_IR_CODES['MEL-S016'] is None
     assert d.hint == HINTS['MEL-S016']
 
 

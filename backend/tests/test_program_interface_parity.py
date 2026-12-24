@@ -95,24 +95,24 @@ SRC = b'program source bytes\n'
 
 # name, call, method, path, status, response, extra headers, body check
 SHAPES = [
-    ('validate', lambda c: c.validate(SRC, 'a.mir'), 'POST', '/mel/validate', 200,
+    ('validate', lambda c: c.validate(SRC, 'a.mir'), 'POST', '/reverie/validate', 200,
      api.ValidateResult(source_sha256=SHA, semantic_sha256=SHA, language_version='1', compiler_version='c'),
-     {'X-Mirum-Source-Id': 'a.mir', 'Content-Type': api.MEL_MEDIA_TYPE}, SRC),
-    ('format', lambda c: c.format(SRC), 'POST', '/mel/format', 200,
+     {'X-Mirum-Source-Id': 'a.mir', 'Content-Type': api.REVERIE_MEDIA_TYPE}, SRC),
+    ('format', lambda c: c.format(SRC), 'POST', '/reverie/format', 200,
      api.FormatResult(formatted_source='x', formatted_sha256=SHA, unchanged=True),
-     {'Content-Type': api.MEL_MEDIA_TYPE}, SRC),
-    ('plan', lambda c: c.plan(SRC, 'p.mir'), 'POST', '/mel/plan', 200,
+     {'Content-Type': api.REVERIE_MEDIA_TYPE}, SRC),
+    ('plan', lambda c: c.plan(SRC, 'p.mir'), 'POST', '/reverie/plan', 200,
      api.PlanResult(semantic_sha256=SHA, mode='native', backend='occt', candidate_count=1),
-     {'X-Mirum-Source-Id': 'p.mir', 'Content-Type': api.MEL_MEDIA_TYPE}, SRC),
+     {'X-Mirum-Source-Id': 'p.mir', 'Content-Type': api.REVERIE_MEDIA_TYPE}, SRC),
     ('program_create', lambda c: c.program_create(), 'POST', '/programs', 201,
      api.ProgramCreated(program_id=PID), {}, b''),
     ('stage', lambda c: c.stage(PID, SRC, 's.mir', RID, SHA), 'POST', f'/programs/{PID}/revisions', 201,
      api.StageResponse(revision=rev()),
      {'X-Mirum-Source-Id': 's.mir', 'X-Mirum-Expected-Parent': RID, 'X-Mirum-Require-Requirements': SHA,
-      'Content-Type': api.MEL_MEDIA_TYPE}, SRC),
+      'Content-Type': api.REVERIE_MEDIA_TYPE}, SRC),
     ('propose', lambda c: c.propose(PID, SRC, require_requirements_sha256=SHA), 'POST',
      f'/programs/{PID}/revisions', 201, api.StageResponse(revision=rev()),
-     {'X-Mirum-Require-Requirements': SHA, 'Content-Type': api.MEL_MEDIA_TYPE}, SRC),
+     {'X-Mirum-Require-Requirements': SHA, 'Content-Type': api.REVERIE_MEDIA_TYPE}, SRC),
     ('review', lambda c: c.review(RID, SHA, ['geometry.length_mm'], 'me'), 'POST', f'/revisions/{RID}/review',
      200, api.RevisionResponse(revision=rev()), {'Content-Type': 'application/json'},
      {'api_version': api.PROGRAM_API_VERSION, 'brief_sha256': SHA, 'acknowledged_fields': ['geometry.length_mm'],
@@ -164,9 +164,9 @@ def test_every_registry_operation_has_a_client_method():
 
 
 def test_meta_route():
-    fake = Fake(const(api.MelMeta(language_version='1', compiler_version='c')))
+    fake = Fake(const(api.ReverieMeta(language_version='1', compiler_version='c')))
     C.ProgramClient(URL, transport=fake).meta()
-    assert fake.calls[0][0] == 'GET' and fake.calls[0][1].endswith('/engineering/v1/mel/meta')
+    assert fake.calls[0][0] == 'GET' and fake.calls[0][1].endswith('/engineering/v1/reverie/meta')
 
 
 def test_paths_only_from_validated_ids_and_formats():
@@ -433,7 +433,7 @@ def mel_cases():
 
 
 @pytest.mark.parametrize('case,source', mel_cases(), ids=[c['id'] for c, _ in mel_cases()])
-def test_offline_mel_codes_match_fixture(case, source, tmp_path):
+def test_offline_reverie_codes_match_fixture(case, source, tmp_path):
     path = tmp_path / 'case.mir'
     path.write_bytes(source.encode('ascii'))
     code, out, text = run_cli(['--offline', 'validate', str(path), '--source-id', case['source_id']],
@@ -457,12 +457,12 @@ def test_offline_python_like_source_never_executes(tmp_path):
 
 def test_source_file_read_is_capped(tmp_path, monkeypatch):
     big = tmp_path / 'big.mir'
-    big.write_bytes(b'x' * (api.MAX_MEL_BODY_BYTES + 500))
-    assert len(K._read_source(str(big))) == api.MAX_MEL_BODY_BYTES + 1
+    big.write_bytes(b'x' * (api.MAX_REVERIE_BODY_BYTES + 500))
+    assert len(K._read_source(str(big))) == api.MAX_REVERIE_BODY_BYTES + 1
     fake = Fake(const(api.ValidateResult(source_sha256=SHA, semantic_sha256=SHA, language_version='1',
                                          compiler_version='c')))
     run_cli(['validate', str(big)], transport=fake)
-    assert len(fake.calls[0][3]) == api.MAX_MEL_BODY_BYTES + 1
+    assert len(fake.calls[0][3]) == api.MAX_REVERIE_BODY_BYTES + 1
     code, _o, text = run_cli(['validate', str(tmp_path)], transport=no_network)
     assert code == 2 and json.loads(text)['field'] == 'file'
     code, _o, text = run_cli(['validate', str(tmp_path / 'missing.mir')], transport=no_network)
@@ -474,7 +474,7 @@ def test_online_validate_sends_raw_file_bytes(beam):
                                          compiler_version='c')))
     code, out, _t = run_cli(['validate', beam, '--source-id', 'beam.mir'], transport=fake)
     assert code == 0 and fake.calls[0][3] == BEAM.read_bytes()
-    assert fake.calls[0][2]['Content-Type'] == api.MEL_MEDIA_TYPE
+    assert fake.calls[0][2]['Content-Type'] == api.REVERIE_MEDIA_TYPE
 
 
 # ------------------------------------------------------------------------------------------ export
@@ -619,7 +619,7 @@ def test_cli_options_equal_request_model_fields():
         actions = [a for a in parser._actions if a.dest != 'help']
         dests = {a.dest for a in actions}
         expected = {n for n in spec.input_model.model_fields if n != 'api_version'}
-        if spec.body == 'mel':
+        if spec.body == 'reverie':
             expected.add('file')
         if spec.name == 'export':
             expected.add('out')
@@ -641,7 +641,7 @@ def test_client_methods_take_the_request_model_fields():
     for spec in api.OPERATIONS:
         params = set(inspect.signature(getattr(C.ProgramClient, spec.name)).parameters) - {'self'}
         fields = {n for n in spec.input_model.model_fields if n != 'api_version'}
-        if spec.body == 'mel':
+        if spec.body == 'reverie':
             fields.add('source')
         if spec.name in ('propose', 'propose_patch'):
             fields.add('require_requirements_sha256')
@@ -694,10 +694,10 @@ from engineering.program import mcp as M  # noqa: E402
 
 
 def offline_server_handler(method, url, headers, body):
-    """Fake API: the stateless MEL routes run the very offline functions the server runs."""
+    """Fake API: the stateless Reverie routes run the very offline functions the server runs."""
     for name, fn in (('validate', offline.validate_source), ('format', offline.format_source),
                      ('plan', offline.plan_source)):
-        if url.endswith('/mel/' + name):
+        if url.endswith('/reverie/' + name):
             sid = headers.get('X-Mirum-Source-Id')
             try:
                 return 200, {'content-type': 'application/json'}, body_of(fn(body, sid))
@@ -780,8 +780,8 @@ def tool_list():
 
 def test_tool_set_is_exactly_d12():
     expected = ['validate', 'format', 'plan', 'check', 'propose', 'status', 'inspect', 'history', 'diff', 'run',
-                'cancel', 'propose_patch', 'patch_preview', 'patch_derive',  # + MEL roadmap M4
-                'view_edit']  # + MEL roadmap M5
+                'cancel', 'propose_patch', 'patch_preview', 'patch_derive',  # + Reverie roadmap M4
+                'view_edit']  # + Reverie roadmap M5
     assert sorted(t['name'] for t in tool_list()) == sorted(expected)
     assert set(M.tool_names()) == set(api.MCP_TOOL_NAMES) == set(expected)
     names = {t['name'] for t in tool_list()}
@@ -800,7 +800,7 @@ def test_input_schemas_match_models_and_registry():
         spec = api.OPERATIONS_BY_NAME[tool['name']]
         schema = tool['inputSchema']
         fields = {n for n in spec.input_model.model_fields if n != 'api_version'}
-        if spec.body == 'mel':
+        if spec.body == 'reverie':
             fields.add('source')
         assert set(schema['properties']) == fields, tool['name']
         assert schema['additionalProperties'] is False
@@ -848,12 +848,12 @@ def test_lone_surrogate_source_is_invalid_field():
 
 
 def test_source_cap_is_in_utf8_bytes():
-    ok = 'a' * api.MAX_MEL_BODY_BYTES
+    ok = 'a' * api.MAX_REVERIE_BODY_BYTES
     server, fake = make_server(const(api.FormatResult(formatted_source='x', formatted_sha256=SHA, unchanged=True)))
     payload, is_error = call(server, 'format', {'source': ok})
-    assert not is_error and len(fake.calls[0][3]) == api.MAX_MEL_BODY_BYTES
-    two_byte = chr(0xe9) * (api.MAX_MEL_BODY_BYTES // 2 + 1)
-    assert len(two_byte) <= api.MAX_MEL_BODY_BYTES
+    assert not is_error and len(fake.calls[0][3]) == api.MAX_REVERIE_BODY_BYTES
+    two_byte = chr(0xe9) * (api.MAX_REVERIE_BODY_BYTES // 2 + 1)
+    assert len(two_byte) <= api.MAX_REVERIE_BODY_BYTES
     payload, is_error = call(mcp_server(), 'format', {'source': two_byte})
     assert is_error and payload['kind'] == 'too_large' and payload['code'] == 'body_too_large'
     payload, is_error = call(mcp_server(), 'validate', {'source': ok + 'a'})
@@ -876,7 +876,7 @@ def test_validate_format_plan_equal_offline_outputs():
 
 
 @pytest.mark.parametrize('case,source', mel_cases(), ids=[c['id'] for c, _ in mel_cases()])
-def test_mel_codes_through_mcp_match_fixture(case, source):
+def test_reverie_codes_through_mcp_match_fixture(case, source):
     payload, is_error = call(mcp_server(offline_server_handler), 'validate',
                              {'source': source, 'source_id': case['source_id']})
     assert is_error
@@ -1281,7 +1281,7 @@ def setup_revision(w, who, source=None, *, review=True):
     assert created.status_code == 201, created.text
     pid = created.json()['program_id']
     staged = w.c.post(f'{V1}/programs/{pid}/revisions', content=source, headers=http_headers(
-        who, **{'Content-Type': api.MEL_MEDIA_TYPE, api.HEADER_SOURCE_ID: 'beam.mir'}))
+        who, **{'Content-Type': api.REVERIE_MEDIA_TYPE, api.HEADER_SOURCE_ID: 'beam.mir'}))
     assert staged.status_code == 201, staged.text
     body = staged.json()
     rev = body['revision']
@@ -1329,10 +1329,10 @@ class Paths:
     def via_http(self, op, **a):
         w, h = self.w, http_headers(self.who)
         if op in self.STATELESS:
-            h['Content-Type'] = api.MEL_MEDIA_TYPE
+            h['Content-Type'] = api.REVERIE_MEDIA_TYPE
             if a.get('source_id') is not None:
                 h[api.HEADER_SOURCE_ID] = a['source_id']
-            response = w.c.post(f'{V1}/mel/{op}', content=a['source'], headers=h)
+            response = w.c.post(f'{V1}/reverie/{op}', content=a['source'], headers=h)
         elif op == 'run':
             response = w.c.post(f"{V1}/revisions/{a['revision_id']}/run", headers=h)
         elif op == 'status':
@@ -1413,7 +1413,7 @@ def test_p11_validate_format_plan_identical_on_every_path(pw, tmp_path, name):
     assert plan['mode'] == 'native' and plan['candidate_count'] == (3 if name == 'beam' else 2)
 
 
-def test_p11_mel_corpus_codes_identical_on_every_path(pw, tmp_path):
+def test_p11_reverie_corpus_codes_identical_on_every_path(pw, tmp_path):
     paths = Paths(pw, tmp_path, 'parity')
     seen = set()
     for case, text in mel_cases():

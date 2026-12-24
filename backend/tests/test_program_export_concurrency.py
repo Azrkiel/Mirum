@@ -79,6 +79,9 @@ class FakeLimiter:
     def limit(self, rate):
         return lambda fn: fn
 
+    def shared_limit(self, rate, scope):  # the /reverie/ and /mel/ routes share one allowance
+        return lambda fn: fn
+
 
 def make_app(face, monkeypatch, size='3'):
     monkeypatch.setenv(api_programs.EXPORT_CONCURRENCY_ENV, size)

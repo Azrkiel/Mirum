@@ -359,7 +359,7 @@ NATIVE_BAY_REGISTRY = OperationRegistry((*NATIVE_REGISTRY.descriptors(), *_NATIV
 
 
 
-# MEL 0.2 (J2, LANGUAGE-0.2.md section 13): construction operations become executable as version 0.2.0 on
+# Reverie 0.2 (J2, LANGUAGE-0.2.md section 13): construction operations become executable as version 0.2.0 on
 # OCCT. Strict superset of v0_7; the reserved construct.*@0.1.0 descriptors stay reserved and unchanged.
 CONSTRUCT_OPERATION_VERSION = '0.2.0'
 CONSTRUCT_REGISTRY_VERSION = 'mirum_operation_registry_v0_8'
@@ -380,7 +380,7 @@ _CONSTRUCT_DESCRIPTORS = (
     _construct('sketch', 'Planar sketch: a solved path of lines and three-point arcs, or a circle.',
                (_text('plane', ('XY', 'YZ', 'XZ')), _q('offset', 'length'), _text('form', ('closed', 'open', 'circle')),
                 _text('segments')),
-               ('segments are solved coordinates from the MEL 0.2 compiler',), 'sketch'),
+               ('segments are solved coordinates from the Reverie 0.2 compiler',), 'sketch'),
     _construct('extrude', 'Extrude a closed sketch along its plane normal.',
                (_ref('profile'), _q('distance', 'length')), ('profile is a closed sketch', 'distance > 0'), 'solid'),
     _construct('revolve', 'Revolve a closed sketch about a world axis in its plane.',
@@ -412,7 +412,7 @@ _CONSTRUCT_DESCRIPTORS = (
 CONSTRUCT_REGISTRY = OperationRegistry((*NATIVE_BAY_REGISTRY.descriptors(), *_CONSTRUCT_DESCRIPTORS),
                                        version=CONSTRUCT_REGISTRY_VERSION)
 
-# MEL 0.4 (U2, LANGUAGE-0.4.md section 13): v0_8 plus part.import, used only by a unit that imports a part.
+# Reverie 0.4 (U2, LANGUAGE-0.4.md section 13): v0_8 plus part.import, used only by a unit that imports a part.
 IMPORT_REGISTRY_VERSION = 'mirum_operation_registry_v0_9'
 IMPORT_REGISTRY = OperationRegistry((*CONSTRUCT_REGISTRY.descriptors(), OperationDescriptor(
     id='part.import', version=CONSTRUCT_OPERATION_VERSION,

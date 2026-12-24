@@ -3,10 +3,10 @@ import json
 
 import pytest
 
-from mirum_terminal import describe, mel
+from mirum_terminal import describe, reverie
 from mirum_terminal.shapes import SizeError
 
-GOOD = (mel.DESIGNS / 'valve-manifold.mir').read_text(encoding='utf-8')
+GOOD = (reverie.DESIGNS / 'valve-manifold.mir').read_text(encoding='utf-8')
 BAD = GOOD.replace('radius = 6 mm', 'radius = 6')
 
 
@@ -21,7 +21,7 @@ def replies(*texts):
 
 
 def design(source=GOOD, **more):
-    return json.dumps({'kind': 'design', 'title': 'Valve block', 'mel': source, **more})
+    return json.dumps({'kind': 'design', 'title': 'Valve block', 'reverie': source, **more})
 
 
 def test_a_ready_made_shape_with_the_sizes_that_were_said():
@@ -68,11 +68,11 @@ def test_questions_and_refusals_are_passed_on_as_plain_text():
 
 
 @pytest.mark.parametrize('text', ['no', '[]', '{}', '{"kind": "shape", "shape": "rocket-chamber", "values": [1]}',
-                                  '{"kind": "shape", "shape": "../x"}', '{"kind": "design", "mel": 3}',
+                                  '{"kind": "shape", "shape": "../x"}', '{"kind": "design", "reverie": 3}',
                                   '{"kind": "shape", "shape": "rocket-chamber", "values": {"__class__": 1}}',
-                                  '[' * 100_000, '{"kind": "design", "mel": "\\ud800"}',
-                                  json.dumps({'kind': 'design', 'mel': 'import cadquery as cq\nresult = cq'})],
-                         ids=['prose', 'list', 'empty', 'values-list', 'no-such-shape', 'mel-number', 'dunder', 'deep',
+                                  '[' * 100_000, '{"kind": "design", "reverie": "\\ud800"}',
+                                  json.dumps({'kind': 'design', 'reverie': 'import cadquery as cq\nresult = cq'})],
+                         ids=['prose', 'list', 'empty', 'values-list', 'no-such-shape', 'reverie-number', 'dunder', 'deep',
                               'half-character', 'python'])
 def test_anything_else_is_refused(text):
     with pytest.raises(SizeError):
@@ -81,7 +81,7 @@ def test_anything_else_is_refused(text):
 
 def test_names_are_safe_as_file_names():
     for title, name in (('../../etc/passwd', 'etc-passwd'), ('CON', 'part-con'), ('***', 'part'), ('A' * 99, 'a' * 40)):
-        reply = json.dumps({'kind': 'design', 'title': title, 'mel': GOOD})
+        reply = json.dumps({'kind': 'design', 'title': title, 'reverie': GOOD})
         assert describe.draft(replies(reply), 'x').shape.id == name
 
 
@@ -113,8 +113,8 @@ def test_the_guide_teaches_only_what_the_compiler_accepts():
         'boolean a { operation = "union"; target = e; tool = d; }',
     ]
     for body in cases:
-        mel.compile_design((head + body + '\n}\n').encode())
+        reverie.compile_design((head + body + '\n}\n').encode())
     for kind in ('sketch', 'extrude', 'revolve', 'boolean', 'fillet', 'chamfer', 'shell', 'pattern', 'sweep', 'loft',
                  'copy'):
-        assert f'  {kind} ' in describe.MEL_GUIDE
+        assert f'  {kind} ' in describe.REVERIE_GUIDE
     assert len(describe.instructions()) < 65_536  # the limit the sign-in service sets, kept here too

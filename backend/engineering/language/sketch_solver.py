@@ -1,4 +1,4 @@
-"""MEL 0.2 sketch constraint solver (LANGUAGE-0.2.md section 7.2).
+"""Reverie 0.2 sketch constraint solver (LANGUAGE-0.2.md section 7.2).
 
 Every constraint is a linear equation in the point coordinates. The system is solved exactly over the
 rationals (each binary64 input is an exact rational), equation by equation in source order, by

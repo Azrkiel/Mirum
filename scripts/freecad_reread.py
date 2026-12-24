@@ -1,4 +1,4 @@
-"""Independent STEP re-read with FreeCAD (MEL 0.2 gate G3). Run with FreeCAD's own Python:
+"""Independent STEP re-read with FreeCAD (Reverie 0.2 gate G3). Run with FreeCAD's own Python:
 
     <freecad-python> scripts/freecad_reread.py FILE.step [FILE.step ...]
 

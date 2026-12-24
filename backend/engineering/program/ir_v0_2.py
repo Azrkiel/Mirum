@@ -1,4 +1,4 @@
-"""ProgramIR v0.2 for MEL 0.2 construction designs (LANGUAGE-0.2.md section 13).
+"""ProgramIR v0.2 for Reverie 0.2 construction designs (LANGUAGE-0.2.md section 13).
 
 Records: ``ProgramIRV0_2`` (``mirum_program_ir_v0_2``), its construction graph
 (``mirum_construction_graph_v0_2``) and ``CheckPlanV0_2`` (``mirum_check_plan_v0_2``). ProgramIR v0_1,
@@ -75,7 +75,7 @@ ListV2.model_rebuild()
 Operation = Literal['construct.sketch', 'construct.extrude', 'construct.revolve', 'construct.boolean',
                     'construct.fillet', 'construct.chamfer', 'construct.shell', 'construct.pattern',
                     'construct.sweep', 'construct.loft',
-                    'part.import']  # MEL 0.4 (U2): an imported part, registry v0_9 only
+                    'part.import']  # Reverie 0.4 (U2): an imported part, registry v0_9 only
 
 
 class StepV2(IRModel):
@@ -118,7 +118,7 @@ class LetReadV2(IRModel):
 
 
 class PredicateV2(IRModel):
-    # MEL 0.4 (R3): a component's measured ensures is ``ensures.<instance>.<n>``, on the instance's own steps
+    # Reverie 0.4 (R3): a component's measured ensures is ``ensures.<instance>.<n>``, on the instance's own steps
     id: Annotated[str, StringConstraints(pattern=r'^(require\.[a-z][a-z0-9_]{0,63}|ensures\.[a-z][a-z0-9_]{0,63}\.[1-9][0-9]{0,3})$')]
     kind: Literal['mass_le', 'envelope_le', 'clearance_ge', 'min_wall_ge', 'safety_factor_ge',
                   'temperature_range', 'volume_le', 'volume_ge', 'extent_x_le', 'extent_y_le', 'extent_z_le']
@@ -153,10 +153,10 @@ class ProvenanceV2(IRModel):
 
 class ProgramIRV0_2(IRModel):
     schema_version: Literal['mirum_program_ir_v0_2']
-    language_version: Literal['0.2', '0.3', '0.4', '0.5']  # 0.3 (MEL R1) adds arithmetic, 0.4 (M3) components; the IR
+    language_version: Literal['0.2', '0.3', '0.4', '0.5']  # 0.3 (Reverie R1) adds arithmetic, 0.4 (M3) components; the IR
     compiler_version: Literal['mirum_mel_compiler_v0_2', 'mirum_mel_compiler_v0_3',  # records folded, expanded
                               'mirum_mel_compiler_v0_4', 'mirum_mel_compiler_v0_5']  # values only
-    # MEL 0.4 (U2): v0_9 is v0_8 plus part.import; a unit uses it only when it imports a part, so every other
+    # Reverie 0.4 (U2): v0_9 is v0_8 plus part.import; a unit uses it only when it imports a part, so every other
     # record (0.2 to 0.4) keeps v0_8 and its bytes
     registry_version: Literal['mirum_operation_registry_v0_8', 'mirum_operation_registry_v0_9']
     design: Annotated[str, StringConstraints(pattern=r'^[a-z][a-z0-9_]{0,63}$')]
