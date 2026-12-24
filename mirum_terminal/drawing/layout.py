@@ -31,6 +31,7 @@ class Block:
     segments: list = field(default_factory=list)  # (x0, y0, x1, y1, weight) that text must keep off
     boxes: list = field(default_factory=list)  # text, for the same reason
     leaders: list = field(default_factory=list)
+    heads: list = field(default_factory=list)  # boxes of the arrowheads
 
     def line(self, a, b, layer='DIMENSION', weight=3.0):
         self.items.append(Stroke(np.array([a, b], float), layer))
@@ -45,7 +46,9 @@ class Block:
     def arrow(self, tip, way):
         tip, way = np.asarray(tip, float), np.asarray(way, float) / np.linalg.norm(way)
         back, side = tip - way * ARROW, np.array([-way[1], way[0]]) * ARROW * 0.17
-        self.items.append(Fill(np.array([tip, back + side, back - side])))
+        points = np.array([tip, back + side, back - side])
+        self.items.append(Fill(points))
+        self.heads.append((*points.min(axis=0), *points.max(axis=0)))
 
     @property
     def extent(self) -> tuple:
@@ -499,6 +502,7 @@ def _callout(block: Block, dim: Dim, outline) -> None:
     segments = np.array(block.segments)
     boxes = np.array(block.boxes) if block.boxes else np.zeros((0, 4))
     leaders = np.array(block.leaders) if block.leaders else np.zeros((0, 4))
+    heads = np.array(block.heads) if block.heads else np.zeros((0, 4))
     weights = segments[:, 4]
     x0, y0, x1, y1 = outline
     around = block.extent
@@ -520,7 +524,7 @@ def _callout(block: Block, dim: Dim, outline) -> None:
             if best is not None and floor >= best[0]:
                 break
             box = spots[k]
-            if boxes_hit(boxes, box, 2.0) or hits_box(segments, box, 1.8).any() or hits_box(leaders, box, 1.8).any():
+            if boxes_hit(boxes, box, 2.0) or boxes_hit(heads, box, 3.0) or hits_box(segments, box, 1.8).any() or hits_box(leaders, box, 1.8).any():
                 continue
             top = y + h - TEXT / 2
             for elbow, shoulder in (((x - 1.0, top), -3.0), ((x + w + 1.0, top), 3.0)):
@@ -540,7 +544,10 @@ def _callout(block: Block, dim: Dim, outline) -> None:
                     cost += float(weights[hit].sum()) * 0.8 + 25 * crossings(leaders, knee, tip).sum()
                     if best is not None and cost >= best[0]:
                         continue
-                    line = np.array([[*knee, *tip]])
+                    line = np.array([[*knee, *tip], [*elbow, *knee]])
+                    cost += 20 * sum(hits_box(line, head, 0.5).any() for head in block.heads)
+                    if best is not None and cost >= best[0]:
+                        continue
                     if any(hits_box(line, b, 0.8)[0] for b in block.boxes):
                         continue
                     best = (cost, float(x), float(y), elbow, knee, tip)
