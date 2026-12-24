@@ -14,3 +14,8 @@ profiles = importlib.util.module_from_spec(_spec)
 sys.modules['hypothesis_profiles'] = profiles
 _spec.loader.exec_module(profiles)
 profiles.load()
+# The small valid files that the reference-input tests use, for the same reason.
+_spec = importlib.util.spec_from_file_location('reference_files', ROOT / 'backend/tests/reference_files.py')
+samples = importlib.util.module_from_spec(_spec)
+sys.modules['reference_files'] = samples
+_spec.loader.exec_module(samples)

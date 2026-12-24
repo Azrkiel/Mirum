@@ -181,6 +181,39 @@ def test_an_old_token_is_renewed_once_and_the_new_one_kept(store):
     assert openai.refreshes == 1 and store.load().refresh_token == 'refresh-1'
 
 
+def test_pictures_go_beside_the_prompt_and_a_refusal_says_so(store, monkeypatch):
+    openai = OpenAI()
+    signin.sign_in(store, openai.client, open_browser=openai.browser(), wait_s=20)
+    sent, status, clock = [], 200, [0.0]
+    monkeypatch.setattr(provider.time, 'monotonic', lambda: clock[0])
+
+    def answer(request):
+        if request.url.path != '/v1/responses':
+            return openai.answer(request)
+        sent.append(json.loads(request.content))
+        clock[0] += 150  # longer than a text request may take
+        if status != 200:
+            return httpx.Response(status, json={'error': {'code': 'invalid_value'}})
+        done = {'type': 'response.completed', 'response': {'status': 'completed', 'output': [
+            {'type': 'message', 'role': 'assistant', 'content': [{'type': 'output_text', 'text': 'a plate'}]}]}}
+        return httpx.Response(200, headers={'content-type': 'text/event-stream'}, text=f'data: {json.dumps(done)}\n\n')
+    account = signin.Account(store, httpx.Client(transport=httpx.MockTransport(answer)))
+    picture = 'data:image/png;base64,eA=='
+    assert account.ask('m-1', 'What is it?', 'Look.', (picture,)) == 'a plate'
+    assert sent[0]['input'][0]['content'] == [{'type': 'input_text', 'text': 'What is it?'},
+                                              {'type': 'input_image', 'image_url': picture, 'detail': 'high'}]
+    assert sent[0]['store'] is False and sent[0]['stream'] is True
+    with pytest.raises(signin.SignInError, match='too long'):
+        account.ask('m-1', 'What is it?', 'Look.')
+    assert sent[1]['input'][0]['content'] == 'What is it?'  # text alone is sent as before
+    status = 400
+    with pytest.raises(signin.SignInError, match='did not accept the pictures'):
+        account.ask('m-1', 'What is it?', 'Look.', (picture,))
+    with pytest.raises(signin.SignInError) as caught:
+        account.ask('m-1', 'What is it?', 'Look.')
+    assert caught.value.code == 'provider_error'
+
+
 def test_plan_use_must_have_been_allowed(store):
     openai = OpenAI(scopes='openid profile email')
     signin.sign_in(store, openai.client, open_browser=openai.browser(), wait_s=20)

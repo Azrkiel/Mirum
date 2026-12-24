@@ -2,13 +2,15 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import os
 import sys
 import webbrowser
+from collections import Counter
 from pathlib import Path
 
 from . import __version__, build, mel, shapes
-from .shapes import Shape, SizeError
+from .shapes import Shape, Size, SizeError
 from .signin import MESSAGES, NOTICE, USAGE_URL, Account, SignInError, Store, http_client, sign_in, sign_out
 
 EXIT_OK, EXIT_FAILED, EXIT_USAGE = 0, 1, 2
@@ -57,12 +59,26 @@ class Screen:
             self.out.write('\n')
             self._open_line = 0
 
-    def ask(self, prompt: str) -> str:
+    def ask(self, prompt: str, *, fresh: bool = False) -> str:
+        """What the person types. ``fresh`` drops lines that were pasted before this question was shown."""
         self.settle()
+        if fresh and sys.stdin.isatty():
+            _drop_typed_ahead()
         try:
             return input(prompt).strip()
         except EOFError:
             return 'q'
+
+
+def _drop_typed_ahead() -> None:
+    if os.name == 'nt':
+        import msvcrt
+        while msvcrt.kbhit():
+            msvcrt.getwch()
+    else:
+        import termios
+        with contextlib.suppress(termios.error, OSError):
+            termios.tcflush(sys.stdin, termios.TCIFLUSH)
 
 
 # ------------------------------------------------------------------ building
@@ -80,12 +96,17 @@ def show_sizes(screen: Screen, shape: Shape, values: dict) -> None:
         screen.line(screen.bold(text) if current[s.key] != s.default else text)
 
 
-def make(screen: Screen, shape: Shape, values: dict, *, root: Path | None, view: bool, notes=()) -> bool:
-    """Builds, reports and opens the 3D view. True when every check passed. Raises ``SizeError`` or ``BuildError``."""
+def make(screen: Screen, shape: Shape, values: dict, *, root: Path | None, view: bool, notes=(), wanted=None,
+         told=()) -> bool:
+    """Builds, reports and opens the 3D view. True when every check passed. Raises ``SizeError`` or ``BuildError``.
+    ``wanted`` is what an added file says the part must measure (``files.Brief.checks``), and
+    ``told`` the notes that were on the screen a moment ago."""
     spec = shape.spec(values)
     screen.line(f'\nMaking {shape.title}. This takes {shape.minutes}. Press Ctrl+C to stop.')
     current = {**shape.defaults(), **values}
     job = {'title': shape.title, 'notes': list(notes)}
+    if wanted:
+        job['wanted'] = wanted
     if isinstance(spec, bytes):
         job.update(source=spec.decode('utf-8'), name=shape.id, shape=shape.id,
                    sizes=[[s.label, f'{_show(current[s.key])} {s.unit}'.strip()] for s in shape.sizes])
@@ -100,7 +121,8 @@ def make(screen: Screen, shape: Shape, values: dict, *, root: Path | None, view:
     for name, value in result['facts']:
         screen.line(f'  {name}: {value}')
     for note in result['notes']:
-        screen.line(f'  {note}')
+        if note not in told:
+            screen.line(f'  {note}')
     if failed:
         screen.line(screen.bad(f'\n{len(failed)} of {len(result["checks"])} checks did not pass. '
                                'The files are there so you can look, but the part is not what was asked for.'))
@@ -152,21 +174,194 @@ def pick_model(screen: Screen, store: Store, account: Account, wanted: str | Non
     return model
 
 
-def describe(screen: Screen, store: Store, text: str, *, model: str | None, sure: bool, root: Path | None,
-             view: bool) -> bool:
-    """True when a part was made and every check passed."""
+# ------------------------------------------------------------------ added files
+
+def _roles(screen: Screen, opened, own: str, given, sure: bool) -> list | None:
+    """What each file is for. It has no silent default when there is a description too: a wrong guess changes the part."""
+    if given:
+        if len(given) not in (1, len(opened)):
+            raise SizeError('Give --as once, or once for each file in order')
+        return list(given) * (1 if len(given) == len(opened) else len(opened))
+    if not own:
+        return ['make'] * len(opened)
+    if sure:
+        raise SizeError('Say what the file is for: --as make (make this part), --as change (change it as described) '
+                        'or --as fit (the new part has to fit it)')
+    out = []
+    for one in opened:
+        screen.line(f'\nWhat is {screen.bold(one.name)} for?')
+        screen.line('  1  It shows the part to make')
+        screen.line('  2  Start from it, and change it as I described')
+        screen.line('  3  The new part has to fit it')
+        while (reply := screen.ask('Type 1, 2 or 3 (Enter for 1, b to go back): ').lower()) not in ('', '1', '2', '3'):
+            if reply in ('b', 'q'):
+                return None
+        out.append({'2': 'change', '3': 'fit'}.get(reply, 'make'))
+    return out
+
+
+def _unit(screen: Screen, question: str, choices) -> str | None:
+    """The unit, or None when the person does not know it."""
+    while True:
+        reply = screen.ask(f'\n{question} ({", ".join(choices)}, or Enter if you do not know): ').lower()
+        if reply in ('', 'q'):
+            return None
+        if reply in choices:
+            return reply
+
+
+def _clock(seconds: float) -> str:
+    return f'{int(seconds) // 60}:{int(seconds) % 60:02}'
+
+
+def _about(screen: Screen, file) -> None:
+    """What Mirum itself found in a file, before any size that ChatGPT read."""
+    r = file.read.reference
+    screen.line(f'\n{screen.bold(file.name)}  {screen.dim(file.read.opened.label)}')
+    if file.read.times:
+        at = ', '.join(dict.fromkeys(_clock(t) for t in file.read.times))
+        screen.line(f'  ChatGPT gets {len(file.read.times)} still picture{"s" * (len(file.read.times) > 1)} from it, '
+                    f'taken at {at}. The sound is not used.')
+    if r.measured is not None:
+        m = r.measured
+        size = ' x '.join(f'{x:,.6g}' for x in m['extents_mm'])
+        counts = Counter(f'{h["diameter_mm"]:.5g}' for h in m.get('holes', ()))
+        holes = ''.join(f', {n} round hole{"s" * (n > 1)} of {d} mm' for d, n in sorted(counts.items(), key=lambda c: float(c[0])))
+        screen.line(f'  Measured {size} mm{holes}' if r.units else
+                    f'  {size} in a unit the file does not name, so its sizes are only a guide')
+        if not m['closed']:
+            screen.line('  Its surface is not closed, so its volume is not known')
+    elif r.page_count > len(r.pages):
+        screen.line(f'  Only the first {len(r.pages)} of {r.page_count} pages are used')
+
+
+def _sizes(screen: Screen, file, sure: bool) -> set | None:
+    """Shows the sizes ChatGPT read, for the person to compare with the file. The ids they confirmed, None to go back."""
+    from reference_inputs.reading import ENVELOPE_KINDS
+    while True:
+        rows = file.reading().dimensions
+        if not rows:
+            screen.line('  No sizes could be read in it')
+            return set()
+        screen.line('  Sizes ChatGPT read in it:')
+        for n, d in enumerate(rows, 1):
+            size = f'{d.count} x ' if d.count else ''
+            size += f'{d.value:g} {d.unit if d.unit != "unknown" else "(unit not known)"}'
+            source = f'printed "{d.printed_text}"' if d.basis == 'read' and d.printed_text else ''
+            source += ', and in the text of the file' if source and d.confirmed else ''
+            source = source or (d.why if d.confirmed else f'a guess: {d.why}')
+            label = d.label if len(d.label) <= 48 else d.label[:45].rsplit(' ', 1)[0] + ' ...'
+            kind = d.kind.replace('_', ' ')  # what may become a fixed size, so it is shown when the label says it another way
+            if d.kind in ENVELOPE_KINDS | {'hole_diameter'} and not all(w in label.lower() for w in kind.split()):
+                label += f' ({kind})'
+            screen.line(f'  {n:>2}  {size:<12}  {label}  {screen.dim(source)}')
+        unchecked = {d.id for d in rows if d.basis == 'read' and not d.confirmed}
+        if sure:
+            return set()
+        enter = 'Enter if the printed sizes are right' if unchecked else 'Enter to go on'
+        skip = ', s if you cannot check them' if unchecked else ''
+        lead = f'Compare them with the file. {enter}, a number to correct one (like "2 45")'
+        if not any(d.basis == 'read' for d in rows):
+            lead = f'These are guesses. {enter}, or give a size you know (like "2 45")'
+        reply = screen.ask(f'\n{lead}{skip}, b to go back: ', fresh=True)  # Enter confirms, so a pasted empty line must not
+        if reply.lower() in ('b', 'q'):
+            return None
+        if not reply or reply.lower() == 's':
+            return set() if reply else unchecked
+        number, _, new = reply.partition(' ')
+        if not number.isdecimal() or not 1 <= int(number) <= len(rows):
+            screen.line(screen.bad(f'  Type a number from 1 to {len(rows)}, or just Enter'))
+            continue
+        d = rows[int(number) - 1]
+        unit = d.unit if d.unit != 'unknown' else 'mm'
+        new = new.strip() or screen.ask(f'  {d.label} ({unit}): ')
+        try:
+            value = Size(d.id, d.label, unit, 0.0).parse(new) if new else 0
+            if not 0 < value < 1e7:
+                raise SizeError(f'{d.label}: use a number above 0')
+            file.corrected[d.id] = value
+        except SizeError as exc:
+            screen.line(screen.bad(f'  {exc}'))
+
+
+def read_files(screen: Screen, ask, paths, own: str, *, roles, units: str | None, sure: bool):
+    """(what the files say, [(question, answer)] for what the person added), or None to go back. ``ask`` is one ChatGPT request."""
+    from . import files, reader
+    opened = [reader.open_file(p) for p in paths]
+    chosen = _roles(screen, opened, own, roles, sure)
+    if chosen is None:
+        return None
+    brief, said = files.Brief([]), []
+    for index, (one, role) in enumerate(zip(opened, chosen), 1):
+        unit = units
+        if one.unitless and unit is None and not sure:
+            unit = _unit(screen, f'{one.name} does not say its unit. What is it in?', files.UNITS)
+        screen.progress(f'Reading {one.name}')
+        file = files.File(index, reader.read(one, unit, say=screen.progress), files.ROLES[role])
+        if not one.is_3d:
+            screen.progress(f'ChatGPT is reading {one.name}')
+            file.raw = files.transcribe(ask, file.read)
+        _about(screen, file)
+        brief.files.append(file)
+        if one.is_3d:
+            continue
+        if any(d.unit == 'unknown' for d in file.reading().dimensions):
+            file.units = units or (None if sure else _unit(
+                screen, f'{one.name} does not say its unit. What are its sizes in?', ('mm', 'in')))
+        checked = _sizes(screen, file, sure)
+        if checked is None:
+            return None
+        brief.checked |= checked
+        if not sure and role != 'fit' and not file.reading().dimensions and not any(c.isdigit() for c in own):
+            length = screen.ask('\nHow long is the part, in mm? (Enter to let ChatGPT guess): ')
+            if length and length.lower() != 'q':
+                said.append(('', f'The part is {length} mm long.' if length.replace('.', '').isdecimal() else length))
+    merged = brief.context().merge(None, brief.checked)
+    for conflict in merged.conflicts:
+        screen.line(f'  {conflict}')
+    for question in merged.questions:
+        if question.startswith('Which ') and not sure:  # two files disagree; worded by Mirum, not by a file
+            answer = screen.ask(f'\n{question}\n> ')
+            if answer and answer.lower() != 'q':
+                said.append((question, answer))
+    return brief, said
+
+
+def describe(screen: Screen, store: Store, said, *, model: str | None, sure: bool, root: Path | None,
+             view: bool, roles=(), units: str | None = None) -> bool:
+    """True when a part was made and every check passed. ``said`` is the typed line, or the words of the command; the
+    paths of files in it are read and left out of what ChatGPT gets."""
+    from . import attach
     from . import describe as words
+    text, paths = attach.find([said] if isinstance(said, str) else said)
+    if (roles or units) and not paths:
+        raise SizeError('--as and --units are about a file. Put the path of one in the description.')
     with http_client() as http:
         account = Account(store, http)
         chosen = pick_model(screen, store, account, model)
+        brief, about, pictures = None, '', ()
 
-        def ask(prompt, instructions):
-            return account.ask(chosen, prompt, instructions)
+        def ask(prompt, instructions, images=()):
+            return account.ask(chosen, prompt, instructions, *([images] if images else []))
+
+        def draw(prompt, instructions):
+            return ask(prompt, instructions, pictures)
+        own = attach.own_words(text)  # only what the person wrote: a question can hold words from a file
+        if paths:
+            found = read_files(screen, ask, paths, own, roles=roles, units=units, sure=sure)
+            if found is None:
+                return False
+            brief, added = found
+            if not own:
+                text = f'Make the part shown in {text}.'
+            text = '\n'.join([text, *(f'{question} {answer}'.strip() for question, answer in added)])
+            own = '\n'.join([own, *(answer for _, answer in added)])
+            about, pictures = brief.text(), brief.pictures()
         screen.progress('ChatGPT is working out the part')
         questions = 0
         while True:
             try:
-                drafted = words.draft(ask, text, say=screen.progress)
+                drafted = words.draft(draw, text, files=about, say=screen.progress)
                 break
             except words.Question as question:
                 questions += 1
@@ -175,30 +370,40 @@ def describe(screen: Screen, store: Store, text: str, *, model: str | None, sure
                 answer = screen.ask(f'\nChatGPT asks: {question}\n> ')
                 if answer.lower() in ('', 'q'):
                     return False
-                text = f'{text}\n{question} {answer}'
+                text, own = f'{text}\n{question} {answer}', f'{own}\n{answer}'
             except words.CannotDescribe as reason:
                 raise SizeError(f'ChatGPT could not model this: {reason}') from None
         while True:
             shape, values = drafted.shape, dict(drafted.values)
             screen.line(f'\n{screen.bold(shape.title)}')
-            for a in drafted.assumed:
-                screen.line(f'  Assumed: {a}')
+            told = [f'Assumed: {a}' for a in drafted.assumed]
+            changed = brief.changed(drafted.changed, own) if brief else {}
+            for d in brief.required() if changed else ():
+                if d.id in changed:
+                    told.append(f'Not from the file: {d.label} {d.value_mm:g} mm, because you wrote "{changed[d.id]}"')
+            for line in told:
+                screen.line(f'  {line}')
             if not sure:
                 edited = edit_sizes(screen, shape, values)
                 if edited is None:
                     return False
                 values = edited
-            notes = [f'ChatGPT wrote this design from: "{" ".join(text.split())[:300]}"',
-                     *(f'Assumed: {a}' for a in drafted.assumed),
+            shown = text
+            for n, file in enumerate(brief.files if brief else (), 1):
+                shown = shown.replace(f'[file {n}]', file.name)
+            notes = [f'ChatGPT wrote this design from: "{" ".join(shown.split())[:300]}"', *told,
                      'Mirum checked the solid, not whether it is what you meant. Look at it before you use it.']
+            resized = values != dict(drafted.values)
+            if brief and resized:
+                notes.append('You changed sizes, so the part was not compared with the file.')
             try:
-                return make(screen, shape, values, root=root, view=view, notes=notes)
+                return make(screen, shape, values, root=root, view=view, notes=notes,
+                            wanted=brief.checks(changed) if brief and not resized else None, told=told)
             except build.BuildError as exc:
-                changed = values != dict(drafted.values)
-                if drafted.source is None or changed or drafted.asked > words.MAX_REPAIRS:
+                if drafted.source is None or resized or drafted.asked > words.MAX_REPAIRS:
                     raise
-                screen.progress(f'The CAD kernel could not build it ({exc}). Asking ChatGPT to fix it')
-                drafted = words.repair(ask, text, drafted, str(exc), say=screen.progress)
+                screen.progress(f'The CAD kernel could not build it ({exc.reason}). Asking ChatGPT to fix it')
+                drafted = words.repair(draw, text, drafted, exc.reason, files=about, say=screen.progress)
 
 
 # ------------------------------------------------------------------ the menu
@@ -234,15 +439,18 @@ def edit_sizes(screen: Screen, shape: Shape, values: dict) -> dict | None:
 
 
 def menu(screen: Screen, store: Store) -> int:
+    from . import attach
     offered = shapes.catalog()
     while True:
         screen.line(f'\n{screen.bold("Mirum")} {__version__}   {screen.dim(status_text(store))}\n')
         for n, s in enumerate(offered, 1):
             screen.line(f'  {n}  {screen.bold(s.title)}')
             screen.line(f'     {screen.dim(f"{s.about}. {s.gives}, {s.minutes}.")}')
-        screen.line('\n  d  Describe a part in your own words, with your ChatGPT plan')
+        screen.line('\n  d  Describe a part in your own words, or add a drawing, picture, 3D file or video of it.')
+        screen.line(f'     {screen.dim("Uses your ChatGPT plan. You can also drag the file in here now.")}')
         screen.line('  s  Sign in with ChatGPT   o  Sign out   q  Quit')
-        reply = screen.ask('\nWhat do you want to make? ').lower()
+        typed = screen.ask('\nWhat do you want to make? ')
+        reply = typed.lower()
         try:
             if reply == 'q':
                 return EXIT_OK
@@ -250,11 +458,13 @@ def menu(screen: Screen, store: Store) -> int:
                 login(screen, store)
             elif reply == 'o':
                 logout(screen, store)
-            elif reply == 'd':
+            elif reply == 'd' or not reply.isdecimal() and attach.find([typed])[1]:
                 held = store.load()
                 if held is None or held.reauth_required:
                     login(screen, store)
-                text = screen.ask('\nDescribe the part, with the sizes that matter:\n> ')
+                text = typed if reply != 'd' else screen.ask(
+                    '\nDescribe the part, with the sizes that matter. To add a drawing, picture, 3D file or video, '
+                    'drag it in or type its path:\n> ')
                 if text and text.lower() != 'q':
                     describe(screen, store, text, model=None, sure=False, root=None, view=True)
             elif reply.isdecimal() and 1 <= int(reply) <= len(offered):
@@ -309,8 +519,14 @@ def parser() -> argparse.ArgumentParser:
     sizes.add_argument('shape')
     one = sub.add_parser('make', parents=[building, sized], help='build a ready-made shape')
     one.add_argument('shape')
-    told = sub.add_parser('describe', parents=[building], help='build a part from a description, with your ChatGPT plan')
-    told.add_argument('text', nargs='+')
+    told = sub.add_parser('describe', parents=[building],
+                          help='build a part from a description, a drawing, a picture, a 3D file or a video, with your '
+                               'ChatGPT plan')
+    told.add_argument('text', nargs='+', help='what to make; the path of a file in it adds that file (up to 2)')
+    told.add_argument('--as', dest='roles', action='append', choices=['make', 'change', 'fit'],
+                      help='what the file is for: make this part, change it as described, or fit it; repeat for a '
+                           'second file')
+    told.add_argument('--units', choices=['mm', 'cm', 'm', 'in', 'ft'], help='the unit, for a file that does not say it')
     told.add_argument('--model', help='a model from "mirum models"')
     told.add_argument('--yes', action='store_true', help='build at once, without showing the sizes first')
     file = sub.add_parser('build', parents=[building, sized], help='build a MEL design file (.mir)')
@@ -352,8 +568,8 @@ def run(args, screen: Screen, store: Store) -> int:
     elif command == 'describe':
         if not args.yes and not sys.stdin.isatty():
             raise SizeError('Add --yes to build without showing the sizes first')
-        good = describe(screen, store, ' '.join(args.text), model=args.model, sure=args.yes, root=args.out,
-                        view=not args.no_view)
+        good = describe(screen, store, args.text, model=args.model, sure=args.yes, root=args.out,
+                        view=not args.no_view, roles=args.roles or (), units=args.units)
         return EXIT_OK if good else EXIT_FAILED
     elif command == 'view':
         open_view(screen, args.folder.resolve())

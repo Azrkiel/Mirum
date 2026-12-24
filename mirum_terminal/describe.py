@@ -8,10 +8,11 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 
 from . import mel, shapes
+from .files import RULES as FILE_RULES
 from .shapes import Shape, SizeError, plain, slug
 
 MAX_REPAIRS = 2
@@ -86,10 +87,11 @@ class Drafted:
     assumed: tuple
     source: bytes | None = None  # a MEL design; None for a ready-made shape
     asked: int = 1  # requests used
+    changed: tuple = ()  # sizes of an added file that ChatGPT says the description replaces; unchecked
 
 
 @cache
-def instructions() -> str:
+def instructions(files: bool = False) -> str:
     listed = []
     for shape in shapes.catalog():
         listed.append(f'- {shape.id}: {shape.about}')
@@ -97,7 +99,8 @@ def instructions() -> str:
             f'{s.key} ({"one of " + "/".join(map(str, s.choices)) if s.choices else s.unit or "number"}, '
             f'default {s.default})' for s in shape.sizes))
     example = (mel.DESIGNS / 'motor-housing.mir').read_text(encoding='utf-8')
-    return f'{RULES}\n\nReady-made shapes:\n' + '\n'.join(listed) + f'\n\n{MEL_GUIDE}\n\nA complete design:\n{example}'
+    rules = RULES + (FILE_RULES if files else '')
+    return f'{rules}\n\nReady-made shapes:\n' + '\n'.join(listed) + f'\n\n{MEL_GUIDE}\n\nA complete design:\n{example}'
 
 
 def _object(text: str) -> dict:
@@ -135,18 +138,20 @@ def _read(text: str) -> Drafted:
     if not isinstance(assumed, list):
         raise SizeError('"assumed" must be a list')
     assumed = tuple(a for a in (plain(a, 200) for a in assumed[:12]) if a)
+    changed = reply.get('changed')
+    changed = tuple(changed[:80]) if isinstance(changed, list) else ()
     if kind == 'shape':
         shape = shapes.get(plain(reply.get('shape', ''), 60))
         values = _values(shape, reply.get('values', {}))
         shape.spec(values)
-        return Drafted(shape, values, assumed)
+        return Drafted(shape, values, assumed, changed=changed)
     if kind == 'design':
         source = reply.get('mel')
         if not isinstance(source, str) or not source.strip():
             raise SizeError('"mel" must be the design source')
         title = plain(reply.get('title', ''), 60) or 'Your part'
         data = source.encode('utf-8', 'replace')
-        return Drafted(mel.shape(data, id=slug(title), title=title), {}, assumed, data)
+        return Drafted(mel.shape(data, id=slug(title), title=title), {}, assumed, data, changed=changed)
     raise SizeError('"kind" must be shape, design, question or cannot')
 
 
@@ -155,32 +160,35 @@ def _again(request: str, reply: str, problem: str) -> str:
             'Send the whole corrected JSON object.')
 
 
-def _request(text: str) -> str:
-    return 'Description of the part, as a JSON string: ' + json.dumps(text)
+def _request(text: str, files: str) -> str:
+    return 'Description of the part, as a JSON string: ' + json.dumps(text) + (f'\n\n{files}' if files else '')
 
 
-def draft(ask, text: str, *, say=lambda text: None) -> Drafted:
-    """``ask(prompt, instructions) -> text`` is one request to the person's plan. At most 1 + ``MAX_REPAIRS``."""
+def draft(ask, text: str, *, files: str = '', say=lambda text: None) -> Drafted:
+    """``ask(prompt, instructions) -> text`` is one request to the person's plan. At most 1 + ``MAX_REPAIRS``.
+    ``files`` is what added files say (``files.Brief.text``); ``ask`` attaches their pictures."""
     text = text.strip()
     if not text:
         raise SizeError('Say what the part is, for example: a 90 degree pipe bracket with two M6 holes')
     if len(text) > MAX_PROMPT:
         raise SizeError(f'Keep the description under {MAX_PROMPT:,} characters')
-    return _loop(ask, _request(text), _request(text), 0, say)
+    request = _request(text, files)
+    return _loop(ask, request, request, 0, say, bool(files))
 
 
-def repair(ask, text: str, drafted: Drafted, problem: str, *, say=lambda text: None) -> Drafted:
+def repair(ask, text: str, drafted: Drafted, problem: str, *, files: str = '', say=lambda text: None) -> Drafted:
     """A new draft after the CAD kernel could not build ``drafted``. Uses what is left of the same allowance."""
     if drafted.source is None or drafted.asked > MAX_REPAIRS:
         raise SizeError(problem)
-    request = _request(text)
-    reply = json.dumps({'kind': 'design', 'title': drafted.shape.title, 'mel': drafted.source.decode()})
-    return _loop(ask, request, _again(request, reply, problem), drafted.asked, say)
+    request = _request(text, files)
+    reply = json.dumps({'kind': 'design', 'title': drafted.shape.title, 'mel': drafted.source.decode(),
+                        **({'changed': drafted.changed} if drafted.changed else {})})
+    return _loop(ask, request, _again(request, reply, problem), drafted.asked, say, bool(files))
 
 
-def _loop(ask, request: str, prompt: str, asked: int, say) -> Drafted:
+def _loop(ask, request: str, prompt: str, asked: int, say, files: bool) -> Drafted:
     while True:
-        reply = ask(prompt, instructions())
+        reply = ask(prompt, instructions(files))
         asked += 1
         try:
             found = _read(reply)
@@ -191,4 +199,4 @@ def _loop(ask, request: str, prompt: str, asked: int, say) -> Drafted:
             say(f'Mirum refused that draft ({exc}). Asking ChatGPT to fix it')
             prompt = _again(request, reply, str(exc))
             continue
-        return Drafted(found.shape, found.values, found.assumed, found.source, asked)
+        return replace(found, asked=asked)
