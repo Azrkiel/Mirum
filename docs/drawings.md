@@ -20,11 +20,31 @@ A shape does not show its material, tolerances, finish or threads. Mirum never f
 |---|---|
 | `--material`, `--tolerance`, `--finish` | Fills in the title block |
 | `--thread 5=M6x1` | Puts the thread at every 5 mm hole. `"5=M6x1 deep 12"` gives its depth, `5.1=1/4-20` an inch thread |
+| `--fit "20=H7"` | Gives one size its own tolerance; see below |
+| `--sizes` | Lists the sizes on the drawing, with the name and place of each |
 | `--note "Break sharp edges"` | Adds a line to the notes |
 | `--paper a4`, `--first-angle` | A4 and larger ISO sheets, and the views folded out as is usual in Europe |
 
 A thread has to fit its hole. An M6x1 thread is cut into a hole of about 5 mm, so Mirum refuses it for a 6 mm hole.
-Tolerances for single sizes, such as a bearing fit, are not supported yet: give them as a note.
+
+## A tolerance for one size
+
+The general tolerance covers every size that has none of its own. For the few that need one, such as the hole for a
+bearing, write the size as the drawing shows it, and its tolerance:
+
+```
+mirum drawing bracket.step --fit "Ø20=H7" --fit "60=±0.05" --fit "8=+0.02/0"
+```
+
+It is printed behind that size. In the menu, pick the size from a list instead.
+
+- **How to type it:** `20=H7` means the 20 mm hole when no other 20 can have that fit. `+-` works for `±`, and `D20` for
+  `Ø20`.
+- **Fits:** a capital letter, such as H7, is for a hole or a slot, and a small one, such as g6, for an outside size. Mirum
+  prints the class as you gave it and does not work out its limits.
+- **Two sizes with one number:** they are called `10#1` and `10#2`. Mirum says where each is and asks which you mean.
+- **A size that is not on the drawing:** Mirum uses it instead of one that it follows from, or says that it can't.
+- **When you draw the part again:** give the tolerances again, as with material and threads.
 
 ## What is on the page
 

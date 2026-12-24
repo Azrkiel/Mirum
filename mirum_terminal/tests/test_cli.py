@@ -424,6 +424,10 @@ def test_a_failed_check_is_a_failed_command(monkeypatch, tmp_path, capsys):
 
 # ------------------------------------------------------------------ the 2D drawing
 
+SIZES = [{'name': 'Ø20', 'value': 20.0, 'mark': 'Ø', 'takes': 'hole', 'where': 'the note "Ø20 THRU"'},
+         {'name': '10#1', 'value': 10.0, 'mark': '', 'takes': '', 'where': 'left to right'}]
+
+
 @pytest.fixture
 def drew(monkeypatch, tmp_path):
     """The builder and the drawer replaced; what each was asked for."""
@@ -435,7 +439,7 @@ def drew(monkeypatch, tmp_path):
     def run(job, *, given=None, **_):
         seen.append(given)
         return part, {'files': [['housing.step', 'the part']], 'notes': [], 'facts': [], 'draw': 'housing.step',
-                      'draw_title': 'Housing', 'checks': [{'name': 'One solid', 'passed': True}]}
+                      'draw_title': 'Housing', 'sizes': SIZES, 'checks': [{'name': 'One solid', 'passed': True}]}
 
     def draw(step, *, title, given, into, root, say):
         seen.append((step.name, title, given, into))
@@ -447,7 +451,7 @@ def drew(monkeypatch, tmp_path):
 
 def test_what_only_the_person_knows_is_passed_on(drew, capsys):
     assert cli.main(['make', 'motor-housing', '--material', 'Steel', '--thread', '5=M6x1', '--note', 'A', '--note', 'B']) == 0
-    assert drew.seen == [{'material': 'Steel', 'tolerance': '', 'finish': '', 'threads': ['5=M6x1'], 'notes': ['A', 'B'],
+    assert drew.seen == [{'material': 'Steel', 'tolerance': '', 'finish': '', 'threads': ['5=M6x1'], 'fits': [], 'notes': ['A', 'B'],
                           'paper': 'letter', 'first_angle': False}]
     out = capsys.readouterr().out
     assert 'NOT GIVEN for tolerance and finish' in out and 'mirum drawing' in out
@@ -456,7 +460,7 @@ def test_what_only_the_person_knows_is_passed_on(drew, capsys):
 
 
 def test_the_menu_offers_to_complete_the_drawing(drew, monkeypatch, tmp_path):
-    out = menu(monkeypatch, Store(tmp_path), '3', '', 'd', '6061-T6', '', 'as machined', 'nonsense', '5=M6, 6=M7x1', 'q')
+    out = menu(monkeypatch, Store(tmp_path), '3', '', 'd', '6061-T6', '', 'as machined', 'nonsense', '5=M6, 6=M7x1', '', 'q')
     assert 'Write a thread as' in out  # and it asks again
     assert drew.seen[1] == ('housing.step', 'Housing', {'material': '6061-T6', 'finish': 'as machined',
                                                        'threads': ['5=M6', '6=M7x1']}, drew.part)
@@ -486,3 +490,34 @@ def test_drawing_of_a_folder_and_of_a_file(drew, tmp_path, capsys):
     (drew.part / 'tray.step').write_text('step')
     assert cli.main(['drawing', str(drew.part)]) == 0
     assert drew.seen[-1][:2] == ('tray.step', 'Equipment bay tray')
+
+
+def test_a_fit_is_picked_from_the_list_of_sizes(drew, monkeypatch, tmp_path):
+    out = menu(monkeypatch, Store(tmp_path), '3', '', 'd', '', '', '', '', 'y', '9 H7', '1 g6', '1 loose', '2 H7', '1 H7',
+               '2 ±0.05', '', 'q')
+    assert '  1  Ø20' in out and 'the note "Ø20 THRU"' in out
+    for says in ('from 1 to 2', 'G6, not g6', '"loose" is not a tolerance', '10#1 is not the size of a hole', 'Ø20 H7'):
+        assert says in out
+    assert drew.seen[1][2] == {'fits': ['Ø20=H7', '10#1=±0.05']}
+
+
+def test_a_fit_that_the_drawing_refuses_can_be_given_again(drew, monkeypatch, tmp_path):
+    draw, tries = build.draw, []
+
+    def picky(step, **more):
+        tries.append(more['given'])
+        if len(tries) == 1:
+            raise build.BuildError('10#1 follows from other sizes')
+        return draw(step, **more)
+    monkeypatch.setattr(build, 'draw', picky)
+    out = menu(monkeypatch, Store(tmp_path), '3', '', 'd', 'Steel', '', '', '', 'y', '2 ±0.05', '', 'y', '1 H7', '', 'q')
+    assert 'follows from other sizes' in out
+    assert tries == [{'material': 'Steel', 'fits': ['10#1=±0.05']}, {'material': 'Steel', 'fits': ['Ø20=H7']}]
+
+
+def test_fits_as_a_command(drew, capsys):
+    assert cli.main(['make', 'motor-housing', '--fit', 'Ø90=H7', '--fit', '68=+0.1/0']) == 0
+    assert drew.seen[0]['fits'] == ['Ø90=H7', '68=+0.1/0']
+    capsys.readouterr()
+    assert cli.main(['make', 'motor-housing', '--fit', '90=snug']) == 1
+    assert 'is not a tolerance' in capsys.readouterr().err and len(drew.seen) == 1
