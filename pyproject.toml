@@ -13,14 +13,17 @@ dynamic = ["version"]
 # The versions the repo's own locks use, so a part builds here as it does in the Docker image.
 dependencies = [
   "aerosandbox==4.2.10",
+  "av==19.1.0",  # reads video; brings FFmpeg's libraries, so nobody installs FFmpeg
   "cadquery==2.6.1",
   "cadquery-ocp==7.8.1.1.post1",
   "cryptography==50.0.2",
+  "defusedxml==0.7.1",
   "httpx==0.28.1",
   "matplotlib==3.10.9",
   "neuralfoil==0.3.3",
   "numpy==2.2.6",
   "pydantic==2.9.2",
+  "pypdfium2==5.15.2",
   "PyJWT==2.13.0",
   "scipy==1.15.3",
   "trimesh==4.4.3",
@@ -96,6 +99,7 @@ packages = ["mirum_terminal"]
 "backend/dragsters" = "mirum_terminal/_backend/dragsters"
 "backend/engineering" = "mirum_terminal/_backend/engineering"
 "backend/gliders" = "mirum_terminal/_backend/gliders"
+"backend/reference_inputs" = "mirum_terminal/_backend/reference_inputs"
 "backend/vendor" = "mirum_terminal/_backend/vendor"
 "chatgpt_connection/__init__.py" = "mirum_terminal/_backend/chatgpt_connection/__init__.py"
 "chatgpt_connection/provider.py" = "mirum_terminal/_backend/chatgpt_connection/provider.py"

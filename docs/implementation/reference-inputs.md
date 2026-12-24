@@ -3,6 +3,9 @@
 A request to `/clarify`, `/requirements`, `/plan` or `/generate` can carry up to two uploaded files, with or
 without text. The files are read once, and what they say is used in planning, code writing and the checks.
 
+The terminal app uses the same reader and the same rules on sizes, without the API, and adds video:
+[the terminal guide](../terminal.md#add-a-drawing-picture-3d-file-or-video). Video is not accepted here.
+
 ## What is accepted
 
 | File | How it is read | What Mirum takes from it |

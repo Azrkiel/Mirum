@@ -6,6 +6,7 @@ import time
 
 import numpy as np
 import pytest
+import reference_files as samples
 
 from mirum_terminal import build, cli, mel, preview, shapes
 from mirum_terminal.signin import SignInError, Store
@@ -78,6 +79,7 @@ def test_menu_reports_a_failure_and_stays_open(monkeypatch, tmp_path):
 def _chatgpt(monkeypatch, *replies):
     class Account:
         asked = []
+        pictures = []
 
         def __init__(self, store, http):
             pass
@@ -85,8 +87,9 @@ def _chatgpt(monkeypatch, *replies):
         def models(self):
             return {'m-1': 'Model One', 'm-2': 'Model Two'}
 
-        def ask(self, model, prompt, instructions):
+        def ask(self, model, prompt, instructions, images=()):
             self.asked.append((model, prompt))
+            self.pictures.append(len(images))
             return replies[len(self.asked) - 1]
     monkeypatch.setattr(cli, 'Account', Account)
     monkeypatch.setattr(cli, 'http_client', lambda: io.BytesIO())
@@ -117,6 +120,105 @@ def test_describe_repairs_after_a_kernel_failure(monkeypatch, tmp_path, capsys):
     assert cli.main(['describe', 'a block', '--yes']) == 1
     assert len(account.asked) == 3 and 'step fillet failed' in account.asked[1][1]
     assert 'step fillet failed' in capsys.readouterr().err
+
+
+# ------------------------------------------------------------------ added files
+
+@pytest.fixture
+def folder(monkeypatch, tmp_path):
+    here = tmp_path / 'My parts'
+    here.mkdir()
+    (here / 'plate.png').write_bytes(samples.picture())
+    (here / 'box.stl').write_bytes(samples.stl(samples.box(100, 50, 20)))
+    monkeypatch.setenv('MIRUM_HOME', str(tmp_path / 'home'))
+    monkeypatch.setattr(cli, 'login', lambda screen, store: None)
+    monkeypatch.chdir(here)
+    return here
+
+
+def _read(*sizes):
+    return json.dumps({'document_type': 'drawing', 'shape': 'a block', 'units_text': '', 'missing': [], 'dimensions': [
+        dict(label=k.replace('_', ' '), kind=k, value=v, unit=u, basis='printed' if t else 'estimated', printed_text=t)
+        for k, v, u, t in sizes]})
+
+
+def _design(**more):
+    source = (mel.DESIGNS / 'valve-manifold.mir').read_text(encoding='utf-8')
+    return json.dumps({'kind': 'design', 'title': 'Block', 'mel': source, **more})
+
+
+LENGTH, WIDTH = ('overall_length', 80, 'mm', '80 mm'), ('overall_width', 50, 'mm', '')
+
+
+def test_a_picture_dragged_into_the_menu(built, monkeypatch, tmp_path, folder):
+    account = _chatgpt(monkeypatch, _read(LENGTH, WIDTH), _design(changed=[{'id': '1.2', 'words': '55 mm wide'}]))
+    text = menu(monkeypatch, Store(tmp_path), 'd', f'"{folder / "plate.png"}" but 55 mm wide', '1', '2 51', '', '', 'q')
+    assert 'plate.png' in text and 'printed "80 mm"' in text and 'a guess' in text and 'your own number' in text
+    assert account.pictures == [1, 1] and 'My parts' not in str(account.asked) and 'plate.png' not in str(account.asked)
+    assert '[file 1] but 55 mm wide' in account.asked[1][1] and '1.1 overall length: 80 mm' in account.asked[1][1]
+    job = built.jobs[0]
+    assert job['wanted'] == {'models': [], 'sizes': [
+        {'kind': 'overall_length', 'label': 'overall length', 'value_mm': 80.0, 'name': 'plate.png'}]}
+    assert 'plate.png but 55 mm wide' in job['notes'][0] and 'because you wrote "55 mm wide"' in text
+
+
+def test_a_file_dropped_on_the_main_menu_is_a_part_to_make(built, monkeypatch, tmp_path, folder):
+    account = _chatgpt(monkeypatch, _design())
+    text = menu(monkeypatch, Store(tmp_path), str(folder / 'box.stl'), 'furlong', 'mm', '', 'q')
+    assert 'Measured 100 x 50 x 20 mm' in text and 'What is' not in text.split('box.stl')[0]
+    assert 'Make the part shown in [file 1].' in account.asked[0][1] and account.pictures == [1]
+    assert built.jobs[0]['wanted']['models'][0]['name'] == 'box.stl'
+
+
+def test_going_back_from_the_sizes_builds_nothing(built, monkeypatch, tmp_path, folder):
+    account = _chatgpt(monkeypatch, *[_read(LENGTH)] * 2)
+    menu(monkeypatch, Store(tmp_path), 'd', 'plate.png thicker', 'b', 'd', 'plate.png', '9', 'b', 'q')
+    assert not built.jobs and len(account.asked) == 1
+
+
+def test_sizes_the_person_cannot_check_stay_a_guide(built, monkeypatch, tmp_path, folder):
+    account = _chatgpt(monkeypatch, _read(LENGTH), _design())
+    menu(monkeypatch, Store(tmp_path), 'plate.png', 's', '', 'q')
+    assert 'REQUIRED SIZES' not in account.asked[1][1] and built.jobs[0]['wanted']['sizes'] == []
+
+
+def test_a_picture_without_a_size_asks_for_one(built, monkeypatch, tmp_path, folder):
+    account = _chatgpt(monkeypatch, _read(), _design())
+    text = menu(monkeypatch, Store(tmp_path), 'plate.png', '80', '', 'q')
+    assert 'No sizes could be read' in text and 'The part is 80 mm long.' in account.asked[1][1]
+
+
+def test_an_unknown_unit_is_asked_for(built, monkeypatch, tmp_path, folder):
+    account = _chatgpt(monkeypatch, _read(('overall_length', 2, 'unknown', '2.0')), _design())
+    menu(monkeypatch, Store(tmp_path), 'plate.png', 'in', '', '', 'q')
+    assert '1.1 overall length: 50.8 mm' in account.asked[1][1]
+
+
+def test_a_size_changed_by_hand_is_not_held_against_the_file(built, monkeypatch, tmp_path, folder):
+    _chatgpt(monkeypatch, _read(LENGTH), _design())
+    menu(monkeypatch, Store(tmp_path), 'plate.png', '', '1 7', '', 'q')
+    assert 'wanted' not in built.jobs[0] and 'You changed sizes' in ' '.join(built.jobs[0]['notes'])
+
+
+def test_describe_takes_files_as_a_command(built, monkeypatch, folder, capsys):
+    account = _chatgpt(monkeypatch, _read(LENGTH), _design())
+    assert cli.main(['describe', 'hold', str(folder / 'plate.png'), 'and', 'box.stl', '--yes', '--as', 'fit',
+                     '--units', 'cm']) == 0
+    out = capsys.readouterr().out
+    assert 'Measured 1,000 x 500 x 200 mm' in out and 'hold [file 1] and [file 2]' in account.asked[1][1]
+    assert account.pictures == [1, 2] and 'FILE 2 (STL mesh): the new part has to work with this one' in account.asked[1][1]
+    assert built.jobs[0]['wanted'] == {'sizes': [], 'models': []}
+
+
+@pytest.mark.parametrize('argv, says', [
+    (['thicker', 'plate.png'], '--as make'), (['thicker', 'plate.png', '--as', 'make', '--as', 'fit'], 'Give --as once'),
+    (['a plate', '--as', 'fit'], 'about a file'), (['gone.png'], 'no file "gone.png"'), (['box.stl', 'plate.png', 'x.png'],
+                                                                                        'no file "x.png"')])
+def test_mistakes_with_files_get_one_plain_line(built, monkeypatch, folder, capsys, argv, says):
+    account = _chatgpt(monkeypatch)
+    assert cli.main(['describe', *argv, '--yes']) == 1
+    err = capsys.readouterr().err
+    assert says in err and err.count('\n') == 1 and not account.asked and not built.jobs
 
 
 def test_an_unknown_model_is_refused(monkeypatch, tmp_path):

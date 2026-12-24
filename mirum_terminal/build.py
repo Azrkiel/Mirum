@@ -56,6 +56,45 @@ def _kill(process) -> None:
         process.kill()
 
 
+def converse(worker: Path, job: dict, *, stage: Path, timeout_s: float, say=lambda text: None,
+             extra=()) -> tuple[dict, bool]:
+    """(the worker's last record, whether it was stopped for being late). Runs ``worker`` in its own process, inside
+    ``stage``, with its messages in ``stage/log.txt``. ``extra`` is added to its environment."""
+    with open(stage / 'log.txt', 'wb') as errors:
+        process = subprocess.Popen([sys.executable, '-I', str(worker)], stdin=subprocess.PIPE,
+                                   stdout=subprocess.PIPE, stderr=errors, cwd=stage, env={**_environment(), **dict(extra)})
+    late = threading.Event()
+
+    def stop():
+        late.set()
+        _kill(process)
+    timer = threading.Timer(timeout_s, stop)
+    timer.start()
+    outcome: dict = {}
+    try:
+        # One line, and the pipe stays open: the worker stops itself when it closes, which is also what happens
+        # if this process is killed.
+        process.stdin.write(json.dumps(job).encode() + b'\n')
+        process.stdin.flush()
+        for line in process.stdout:
+            record = json.loads(line)
+            if 'progress' in record:
+                say(record['progress'])
+            else:
+                outcome = record
+        process.wait()
+    except BrokenPipeError:
+        process.wait()
+    finally:
+        timer.cancel()
+        _kill(process)
+        process.wait()
+        process.stdout.close()
+        with contextlib.suppress(OSError):
+            process.stdin.close()
+    return outcome, late.is_set()
+
+
 def run(job: dict, *, name: str, timeout_s: int, root: Path | None = None, say=lambda text: None) -> tuple[Path, dict]:
     """(finished folder, result record). ``job`` is a worker job without ``out``. Ctrl+C stops the build."""
     root = (root or default_root()).expanduser().resolve()
@@ -66,47 +105,15 @@ def run(job: dict, *, name: str, timeout_s: int, root: Path | None = None, say=l
         raise BuildError(f'Cannot write to {root}: {exc.strerror}') from None
     out = stage / 'part'
     out.mkdir()
-    log = stage / 'log.txt'
     try:
-        with open(log, 'wb') as errors:
-            process = subprocess.Popen([sys.executable, '-I', str(WORKER)], stdin=subprocess.PIPE,
-                                       stdout=subprocess.PIPE, stderr=errors, cwd=stage, env=_environment())
-        late = threading.Event()
-
-        def stop():
-            late.set()
-            _kill(process)
-        timer = threading.Timer(timeout_s, stop)
-        timer.start()
-        outcome: dict = {}
-        try:
-            # One line, and the pipe stays open: the worker stops itself when it closes, which is also what happens
-            # if this process is killed.
-            process.stdin.write(json.dumps({**job, 'out': str(out)}).encode() + b'\n')
-            process.stdin.flush()
-            for line in process.stdout:
-                record = json.loads(line)
-                if 'progress' in record:
-                    say(record['progress'])
-                else:
-                    outcome = record
-            process.wait()
-        except BrokenPipeError:
-            process.wait()
-        finally:
-            timer.cancel()
-            _kill(process)
-            process.wait()
-            process.stdout.close()
-            with contextlib.suppress(OSError):
-                process.stdin.close()
-        if late.is_set():
+        outcome, late = converse(WORKER, {**job, 'out': str(out)}, stage=stage, timeout_s=timeout_s, say=say)
+        if late:
             raise BuildError(f'The build took longer than {timeout_s // 60} minutes and was stopped')
         if 'result' not in outcome:
             reason = plain(outcome.get('failed') or 'The builder stopped before it finished, perhaps out of memory', 600)
             if outcome.get('unexpected') or not outcome:
                 kept = root / 'last-error.txt'
-                os.replace(log, kept)  # replaces a link with that name instead of writing through it
+                os.replace(stage / 'log.txt', kept)  # replaces a link with that name instead of writing through it
                 reason += f'. Details are in {kept}'
             raise BuildError(reason)
         target = _folder(root, name)

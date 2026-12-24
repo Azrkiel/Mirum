@@ -16,6 +16,7 @@ FORMATS = {
     'pdf': ('drawing', 'PDF drawing'), 'dxf': ('drawing', 'DXF drawing'),
     'step': ('solid', 'STEP model'), 'iges': ('solid', 'IGES model'),
     'stl': ('mesh', 'STL mesh'), 'obj': ('mesh', 'OBJ mesh'), '3mf': ('mesh', '3MF mesh'),
+    'video': ('video', 'video, as still frames in order'),  # only the terminal app reads these; ``detect`` never returns it
 }
 # Formats that carry no unit of length at all: the user has to say it.
 UNITLESS = frozenset({'stl', 'obj'})

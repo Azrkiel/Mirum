@@ -105,7 +105,7 @@ Results can also be returned as plots (`/analysis/plots`) or a PDF
 ## Running it
 
 **In your terminal, without Docker** (Windows, macOS, Linux): pick a ready-made part or describe one with your own
-ChatGPT plan, and get the CAD file and a 3D view. With [uv](https://docs.astral.sh/uv/) installed:
+ChatGPT plan, and get the CAD file and a 3D view. You can drag a drawing, picture, 3D file or video into the description. With [uv](https://docs.astral.sh/uv/) installed:
 
 ```bash
 uv tool install --python 3.12 https://github.com/Azrkiel/Mirum/archive/refs/heads/main.zip
