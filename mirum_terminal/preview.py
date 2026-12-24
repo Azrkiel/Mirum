@@ -27,10 +27,34 @@ def view_data(title: str, meshes, *, sizes=(), checks=(), facts=(), notes=(), fi
             'checks': list(checks), 'facts': list(facts), 'notes': list(notes), 'files': list(files), 'cut': cut}
 
 
-def write_view(path: Path, title: str, meshes, **about) -> None:
-    data = json.dumps(view_data(title, meshes, **about), allow_nan=False)
+def read_view(path: Path) -> dict | None:
+    """The data of a view, or None when another version of Mirum wrote it."""
+    start, end = TEMPLATE.read_text(encoding='utf-8').split(MARK)
+    page = path.read_text(encoding='utf-8')
+    if not (page.startswith(start) and page.endswith(end)):
+        return None
+    return json.loads(page[len(start):len(page) - len(end)])
+
+
+def add_files(path: Path, files) -> None:
+    """Lists files that were made after the page was."""
+    data = read_view(path)
+    if data is None:
+        return
+    start, end = TEMPLATE.read_text(encoding='utf-8').split(MARK)
+    names = {name for name, _ in files}
+    data['files'] = [*(f for f in data['files'] if f[0] not in names), *files]
+    path.write_text(start + _safe(data) + end, encoding='utf-8')
+
+
+def _safe(data: dict) -> str:
     # Names and notes can come from a model or a file: nothing in the data may end the script element.
-    data = data.replace('<', '\\u003c').replace('\u2028', '\\u2028').replace('\u2029', '\\u2029')
+    text = json.dumps(data, allow_nan=False)
+    return text.replace('<', '\\u003c').replace('\u2028', '\\u2028').replace('\u2029', '\\u2029')
+
+
+def write_view(path: Path, title: str, meshes, **about) -> None:
+    data = _safe(view_data(title, meshes, **about))
     page = TEMPLATE.read_text(encoding='utf-8')
     if page.count(MARK) != 1:
         raise RuntimeError('view.html has no single data mark')

@@ -8,6 +8,7 @@ import numpy as np
 
 from . import layout, scheme
 from .features import Part
+from .solid import CannotDraw
 from .sheet import SIZES, Circle, Sheet, Stroke, Text, printable, width
 
 SCALES = (10, 5, 4, 2, 1, 1 / 2, 1 / 2.5, 1 / 4, 1 / 5, 1 / 8, 1 / 10, 1 / 20, 1 / 50, 1 / 100)
@@ -23,8 +24,18 @@ class Given:
     material: str = ''
     finish: str = ''
     tolerance: str = ''
-    threads: dict = field(default_factory=dict)
+    threads: tuple = ()  # of ``threads.Thread``
     notes: tuple = ()
+
+    def __post_init__(self):
+        for name, text in (('material', self.material), ('general tolerance', self.tolerance), ('finish', self.finish),
+                           *(('note', n) for n in self.notes)):
+            if '?' in printable(text) and '?' not in text:
+                raise CannotDraw(f'The drawing has no letters for "{text[:60]}". Write the {name} in Latin letters')
+            if name != 'note' and width(printable(text), 1.9) * 1.06 > 79:
+                raise CannotDraw(f'The {name} is too long for its box. Give the start of it there, and the rest as a note')
+            if len(text) > 300 or len(self.notes) > 8:
+                raise CannotDraw('Give at most 8 notes of up to 300 characters')
 
     @property
     def missing(self) -> list:
@@ -292,7 +303,7 @@ def _foot(sheet: Sheet, part: Part, given: Given, dims: list, blocks: list, *, t
         notes.append('HIDDEN EDGES LEFT OUT WHERE THEY CROWD A VIEW.')
     if part.loose:
         notes.append(f'SURFACES WITHOUT SIZES: MAKE TO {printable(model)}.')
-    notes += [printable(n).upper() for n in given.notes]
+    notes += [printable(n) for n in given.notes]
     room = x0 - MARGIN - 6
     lines = [('NOTES', True)] if notes else []
     for k, note in enumerate(notes, 1):

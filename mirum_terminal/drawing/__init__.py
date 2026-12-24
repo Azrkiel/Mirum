@@ -27,15 +27,24 @@ def draw(shape, *, title: str, model: str, given: Given | None = None, date: str
          paper: str = 'letter', first_angle: bool = False) -> Drawing:
     """``shape`` is one solid of the CAD kernel, or a compound that holds one."""
     from . import features, page, scheme, solid
+    given = given or Given()
     read = solid.read(shape)
     part = features.read(read)
+    part.threads = given.threads
+    for t in given.threads:
+        if not any(abs(2 * s.r - t.hole) < 6e-3 for r in part.rounds for s in r.steps):
+            raise CannotDraw(f'The part has no round hole of Ø{t.hole:g} mm for the {t.name} thread')
+        if any(abs(2 * s.r - t.hole) < 6e-3 and s.high - s.low < t.deep for r in part.rounds for s in r.steps):
+            raise CannotDraw(f'A hole of Ø{t.hole:g} mm is not deep enough for {t.deep:g} mm of thread')
     kept = scheme.Views(read)
     views, dims, missing = scheme.choose(part, kept)
     lines = [line for line in solid.project(read.shape, kept.mesh, read.edges, *scheme.corner(part, kept, views[0]))
              if not line.hidden]
     part.picture = lambda: lines
-    placed = page.arrange(part, views, dims, given or Given(), title=title, model=model, date=date, maker=maker,
+    placed = page.arrange(part, views, dims, given, title=title, model=model, date=date, maker=maker,
                           paper=paper, first_angle=first_angle)
+    if lost := [t for t in given.threads if not any(t in d.threads for d in placed.dims)]:
+        raise CannotDraw(f'The {lost[0].name} thread could not be put on the drawing. Give it as a note instead')
     return Drawing(part, placed.views, placed.dims, placed, missing)
 
 
