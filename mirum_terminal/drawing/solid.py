@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from functools import cached_property
 
 import numpy as np
 
@@ -57,6 +58,10 @@ class Solid:
     low: np.ndarray = None
     high: np.ndarray = None
     volume: float = 0.0
+
+    @cached_property
+    def mesh(self) -> 'Mesh':
+        return Mesh(self.shape, float(np.linalg.norm(self.high - self.low)))
 
 
 def _xyz(p) -> np.ndarray:

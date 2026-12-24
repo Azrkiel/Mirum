@@ -42,7 +42,7 @@ def draw(shape, *, title: str, model: str, given: Given | None = None, date: str
              if not line.hidden]
     part.picture = lambda: lines
     placed = page.arrange(part, views, dims, given, title=title, model=model, date=date, maker=maker,
-                          paper=paper, first_angle=first_angle)
+                          paper=paper, first_angle=first_angle, open_sizes=missing)
     if lost := [t for t in given.threads if not any(t in d.threads for d in placed.dims)]:
         raise CannotDraw(f'The {lost[0].name} thread could not be put on the drawing. Give it as a note instead')
     return Drawing(part, placed.views, placed.dims, placed, missing)
