@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: property-nightly
+  group: property-nightly-proof
   cancel-in-progress: false
 
 jobs:
