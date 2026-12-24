@@ -379,15 +379,23 @@ class Mesh:
         def bare(p):
             return clear(p[:, :1] * right + p[:, 1:] * up + behind * toward)
         rim = bare((a + b) / 2 + across) != bare((a + b) / 2 - across)
-        return _chains(a[rim], b[rim], self.off * 4)
+        return _chains(a[rim], b[rim], self.off * 8)
 
 
 def _chains(a, b, near: float) -> list:
     """Short pieces joined end to end into long rows of points, without the points that a straight line needs not."""
     ends: dict = {}
-    names = [tuple(p) for p in np.round(np.concatenate([a, b]) / near).astype(int).tolist()]
+    place: dict = {}  # cell -> the first point there; a point next to one that is held is taken for the same
+
+    def name(p):
+        x, y = (int(v) for v in np.floor(p / near))
+        for cell in ((x + i, y + j) for i in (0, -1, 1) for j in (0, -1, 1)):
+            if cell in place and np.hypot(*(place[cell] - p)) < near:
+                return cell
+        place[x, y] = p
+        return x, y
+    names = [name(p) for p in np.concatenate([a, b])]
     links = sorted({tuple(sorted(pair)) for pair in zip(names[:len(a)], names[len(a):]) if pair[0] != pair[1]})
-    place = dict(zip(reversed(names), np.concatenate([a, b])[::-1]))
     for p, q in links:
         ends.setdefault(p, set()).add(q)
         ends.setdefault(q, set()).add(p)
@@ -400,7 +408,7 @@ def _chains(a, b, near: float) -> list:
                 ends[row[-1]].discard(following)
                 ends[following].discard(row[-1])
                 row.append(following)
-            out.append(_thin(np.array([place[p] for p in row]), near))
+            out.append(_thin(np.array([place[p] for p in row]), near / 2))
     return out
 
 

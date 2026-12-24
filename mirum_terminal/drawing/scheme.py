@@ -49,6 +49,7 @@ class Dim:
     prefix: str = ''
     suffix: str = ''
     about: object = None
+    threads: tuple = ()
 
     @property
     def text(self) -> str:
@@ -324,7 +325,27 @@ def candidates(part: Part, view: View) -> list:
     out = [*_round_notes(part, view), *_corner_notes(part, view), *_blade_notes(part, view), *_angles(part, view)]
     for axis in (view.h, view.v):
         out += _linear(part, view, axis)
+    for d in out if part.threads else ():
+        _add_thread(part, d)
     return out
+
+
+def _add_thread(part: Part, dim: Dim) -> None:
+    """Puts the thread that was asked for next to the diameter of its holes."""
+    if dim.kind not in ('callout', 'diameter'):
+        return
+    bores = {s.var for r in part.rounds for s in r.steps}
+    for n in dim.numbers:
+        thread = next((t for t in part.threads if n.factor == 2 and abs(n.value - t.hole) < 6e-3), None)
+        if thread is None or not set(n.rows[0]) <= bores:
+            continue
+        if dim.kind == 'diameter':
+            dim.suffix = f'  {thread.text}'
+        else:
+            at = next(k for k, line in enumerate(dim.lines) if f'Ø{n.text}' in line)
+            dim.lines = (*dim.lines[:at + 1], thread.text, *dim.lines[at + 1:])
+        dim.threads = (thread,)
+        return
 
 
 def _round_notes(part: Part, view: View) -> list:

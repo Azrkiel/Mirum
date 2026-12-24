@@ -97,10 +97,11 @@ def show_sizes(screen: Screen, shape: Shape, values: dict) -> None:
 
 
 def make(screen: Screen, shape: Shape, values: dict, *, root: Path | None, view: bool, notes=(), wanted=None,
-         told=()) -> bool:
+         told=(), given: dict | None = None, asks: bool = False) -> bool:
     """Builds, reports and opens the 3D view. True when every check passed. Raises ``SizeError`` or ``BuildError``.
     ``wanted`` is what an added file says the part must measure (``files.Brief.checks``), and
-    ``told`` the notes that were on the screen a moment ago."""
+    ``told`` the notes that were on the screen a moment ago. ``given`` is for the drawing, and ``asks`` offers to add
+    what it lacks."""
     spec = shape.spec(values)
     screen.line(f'\nMaking {shape.title}. This takes {shape.minutes}. Press Ctrl+C to stop.')
     current = {**shape.defaults(), **values}
@@ -112,7 +113,8 @@ def make(screen: Screen, shape: Shape, values: dict, *, root: Path | None, view:
                    sizes=[[s.label, f'{_show(current[s.key])} {s.unit}'.strip()] for s in shape.sizes])
     else:
         job.update(shape=shape.id, values=values)
-    folder, result = build.run(job, name=shape.id, timeout_s=shape.timeout_s, root=root, say=screen.progress)
+    folder, result = build.run(job, name=shape.id, timeout_s=shape.timeout_s, root=root, say=screen.progress,
+                               given=given)
     screen.line()
     failed = [c for c in result['checks'] if not c['passed']]
     for c in result['checks']:
@@ -131,7 +133,89 @@ def make(screen: Screen, shape: Shape, values: dict, *, root: Path | None, view:
         screen.line(f'  {name}  {screen.dim(what)}')
     if view and any(name == 'view.html' for name, _ in result['files']):
         open_view(screen, folder)
+    if result.get('draw'):
+        finish_drawing(screen, folder, folder / result['draw'], result['draw_title'], given or {}, asks)
     return not failed
+
+
+# ------------------------------------------------------------------ the 2D drawing
+
+ASKED = (('material', 'Material (like 6061-T6 aluminum)'), ('tolerance', 'General tolerance (like ±0.1 mm)'),
+         ('finish', 'Finish (like as machined, or black anodize)'),
+         ('threads', 'Threads, as hole=thread (like 5=M6x1 for the 5 mm holes; put a comma between two)'))
+
+
+def finish_drawing(screen: Screen, folder: Path, step: Path, title: str, given: dict, asks: bool) -> None:
+    """Says what the drawing leaves open, and takes it from the person when there is one to ask."""
+    missing = [name for name in ('material', 'tolerance', 'finish') if not given.get(name)]
+    if not missing:
+        return
+    screen.line(f'\nThe drawing says NOT GIVEN for {_and(missing)}. A shop will ask, and only you can say.')
+    if not asks:
+        screen.line(screen.dim(f'  mirum drawing "{folder}" --material ... --tolerance ... --finish ... --thread 5=M6x1'))
+        return
+    if screen.ask('Enter to finish, or d to add them to the drawing: ').lower() != 'd':
+        return
+    said = dict(given)
+    for key, question in ASKED:
+        while key not in said or not said[key]:
+            reply = screen.ask(f'  {question}, or Enter to leave it out: ')
+            if not reply:
+                break
+            try:
+                said = given_checked({**said, key: [t.strip() for t in reply.split(',')] if key == 'threads' else reply})
+            except SizeError as exc:
+                screen.line(screen.bad(f'  {exc}'))
+    if said != given:
+        redraw(screen, step, title, said, into=folder)
+
+
+def _and(names: list) -> str:
+    return ' and '.join([', '.join(names[:-1]), names[-1]] if len(names) > 1 else names)
+
+
+def given_checked(given: dict) -> dict:
+    """``given`` when a drawing can carry it, or ``SizeError``."""
+    from .drawing import CannotDraw, Given
+    from .drawing.threads import ThreadError, parse
+    try:
+        Given(given.get('material', ''), given.get('finish', ''), given.get('tolerance', ''),
+              tuple(parse(t) for t in given.get('threads', ())), tuple(given.get('notes', ())))
+    except (CannotDraw, ThreadError) as exc:
+        raise SizeError(str(exc)) from None
+    return given
+
+
+def redraw(screen: Screen, step: Path, title: str, given: dict, *, into: Path | None = None, root: Path | None = None) -> Path:
+    folder, result = build.draw(step, title=title, given=given, into=into, root=root, say=screen.progress)
+    for note in result['notes']:
+        screen.line(f'  {note}')
+    screen.line(f'\n{screen.bold("Saved in")} {folder}')
+    for name, what in result['files']:
+        screen.line(f'  {name}  {screen.dim(what)}')
+    return folder
+
+
+def draw_file(screen: Screen, path: Path, given: dict, *, title: str | None, root: Path | None) -> None:
+    """``mirum drawing``: of a part Mirum made, in its own folder, or of any STEP file, in a new one."""
+    from . import preview
+    path = path.expanduser().resolve()
+    into = path if path.is_dir() else None
+    if into:
+        found = sorted(p for p in into.iterdir() if p.suffix.lower() in ('.step', '.stp'))
+        found = [p for p in found if p.name == 'tray.step'] or found  # the one part of an equipment bay that is machined
+        if len(found) != 1:
+            raise SizeError(f'There are {len(found)} STEP files in {into}. Give the file itself' if found else
+                            f'There is no STEP file in {into}, and a drawing needs one')
+        path = found[0]
+        page = into / 'view.html'
+        title = title or path.name == 'tray.step' and 'Equipment bay tray' or (page.is_file() and (preview.read_view(page) or {}).get('title')) or None
+    if not path.is_file() or path.suffix.lower() not in ('.step', '.stp'):
+        raise SizeError(f'{path} is not a STEP file. A drawing needs exact edges, which a mesh does not have')
+    title = title or path.stem.replace('-', ' ').replace('_', ' ').capitalize()
+    folder = redraw(screen, path, title, given, into=into, root=root)
+    if into:
+        finish_drawing(screen, folder, path, title, given, asks=False)
 
 
 def open_view(screen: Screen, folder: Path) -> None:
@@ -328,7 +412,7 @@ def read_files(screen: Screen, ask, paths, own: str, *, roles, units: str | None
 
 
 def describe(screen: Screen, store: Store, said, *, model: str | None, sure: bool, root: Path | None,
-             view: bool, roles=(), units: str | None = None) -> bool:
+             view: bool, roles=(), units: str | None = None, given: dict | None = None) -> bool:
     """True when a part was made and every check passed. ``said`` is the typed line, or the words of the command; the
     paths of files in it are read and left out of what ChatGPT gets."""
     from . import attach
@@ -398,7 +482,8 @@ def describe(screen: Screen, store: Store, said, *, model: str | None, sure: boo
                 notes.append('You changed sizes, so the part was not compared with the file.')
             try:
                 return make(screen, shape, values, root=root, view=view, notes=notes,
-                            wanted=brief.checks(changed) if brief and not resized else None, told=told)
+                            wanted=brief.checks(changed) if brief and not resized else None, told=told,
+                            given=given, asks=not sure)
             except build.BuildError as exc:
                 if drafted.source is None or resized or drafted.asked > words.MAX_REPAIRS:
                     raise
@@ -472,7 +557,7 @@ def menu(screen: Screen, store: Store) -> int:
                 screen.line(f'\n{screen.bold(shape.title)}: {shape.about.lower()}.')
                 values = edit_sizes(screen, shape, {})
                 if values is not None:
-                    make(screen, shape, values, root=None, view=True)
+                    make(screen, shape, values, root=None, view=True, asks=True)
             elif reply:
                 screen.line(screen.bad('  Type one of the numbers or letters above'))
         except (SizeError, build.BuildError, SignInError) as exc:
@@ -505,6 +590,18 @@ def _pairs(shape: Shape, given) -> dict:
     return out
 
 
+def _for_drawings(p: argparse.ArgumentParser) -> None:
+    about = p.add_argument_group('for the 2D drawing', 'What only you can say. The drawing says NOT GIVEN for the rest.')
+    about.add_argument('--material', default='', help='like "6061-T6 aluminum"')
+    about.add_argument('--tolerance', default='', help='the general tolerance, like "+/-0.1 mm"')
+    about.add_argument('--finish', default='', help='like "as machined"')
+    about.add_argument('--thread', dest='threads', action='append', default=[], metavar='HOLE=THREAD',
+                       help='like 5=M6x1 or "5=M6x1 deep 12" for the 5 mm holes; repeat for more')
+    about.add_argument('--note', dest='notes', action='append', default=[], help='a line for the notes; repeat for more')
+    about.add_argument('--paper', choices=['letter', 'a4'], default='letter', help='letter, or a4; a bigger part gets a bigger sheet')
+    about.add_argument('--first-angle', action='store_true', help='fold the views out as is usual in Europe')
+
+
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog='mirum', description='Design parts from your terminal. Run it alone for the menu.')
     p.add_argument('--version', action='version', version=f'mirum {__version__}')
@@ -514,6 +611,7 @@ def parser() -> argparse.ArgumentParser:
     building.add_argument('--no-view', action='store_true', help='do not open the 3D view')
     sized = argparse.ArgumentParser(add_help=False)
     sized.add_argument('--set', action='append', metavar='NAME=VALUE', help='change one size; repeat for more')
+    _for_drawings(building)
     sub.add_parser('list', help='the ready-made shapes')
     sizes = sub.add_parser('sizes', help='the sizes of a shape')
     sizes.add_argument('shape')
@@ -531,6 +629,11 @@ def parser() -> argparse.ArgumentParser:
     told.add_argument('--yes', action='store_true', help='build at once, without showing the sizes first')
     file = sub.add_parser('build', parents=[building, sized], help='build a MEL design file (.mir)')
     file.add_argument('file', type=Path)
+    paper = sub.add_parser('drawing', help='a 2D drawing to machine from, of a finished part or a STEP file')
+    paper.add_argument('path', type=Path, help='the folder of a part that Mirum made, or a STEP file')
+    paper.add_argument('--title', help='the name on the drawing')
+    paper.add_argument('--out', type=Path, metavar='FOLDER', help='where to save the drawing of a STEP file')
+    _for_drawings(paper)
     seen = sub.add_parser('view', help='open the 3D view of a finished part')
     seen.add_argument('folder', type=Path)
     signed = sub.add_parser('login', help='sign in with ChatGPT')
@@ -544,6 +647,7 @@ def parser() -> argparse.ArgumentParser:
 
 def run(args, screen: Screen, store: Store) -> int:
     command = args.command
+    given = given_checked({key: getattr(args, key) for key in build.GIVEN}) if hasattr(args, 'material') else None
     if command is None:
         if not sys.stdin.isatty():
             parser().print_help(screen.out)
@@ -559,18 +663,20 @@ def run(args, screen: Screen, store: Store) -> int:
                         + (f' ({" / ".join(map(str, s.choices))})' if s.choices else ''))
     elif command == 'make':
         shape = shapes.get(args.shape)
-        good = make(screen, shape, _pairs(shape, args.set), root=args.out, view=not args.no_view)
+        good = make(screen, shape, _pairs(shape, args.set), root=args.out, view=not args.no_view, given=given)
         return EXIT_OK if good else EXIT_FAILED
     elif command == 'build':
         shape = mel.from_file(args.file)
-        good = make(screen, shape, _pairs(shape, args.set), root=args.out, view=not args.no_view)
+        good = make(screen, shape, _pairs(shape, args.set), root=args.out, view=not args.no_view, given=given)
         return EXIT_OK if good else EXIT_FAILED
     elif command == 'describe':
         if not args.yes and not sys.stdin.isatty():
             raise SizeError('Add --yes to build without showing the sizes first')
         good = describe(screen, store, args.text, model=args.model, sure=args.yes, root=args.out,
-                        view=not args.no_view, roles=args.roles or (), units=args.units)
+                        view=not args.no_view, roles=args.roles or (), units=args.units, given=given)
         return EXIT_OK if good else EXIT_FAILED
+    elif command == 'drawing':
+        draw_file(screen, args.path, given, title=args.title, root=args.out)
     elif command == 'view':
         open_view(screen, args.folder.resolve())
     elif command == 'login':

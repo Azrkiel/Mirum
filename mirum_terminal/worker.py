@@ -170,7 +170,8 @@ def _chamber(spec, out: Path, say):
              ['Length', f'{_f(spec.total_length_mm)} mm'],
              ['Thinnest rib measured', f'{_f(report["checks"]["rib"]["minimum"], 2)} mm'],
              ['Triangles', f'{len(cleaned):,}']]
-    notes = ['Geometry only: no gas flow, heat or strength was calculated. Do not make or fire hardware from it.']
+    notes = ['There is no 2D drawing: this part is a mesh, which has no exact edges to measure.',
+             'Geometry only: no gas flow, heat or strength was calculated. Do not make or fire hardware from it.']
     if simplified:
         notes.append('The 3D view is simplified; the STL has every triangle.')
     return {'files': [['rocket-chamber.stl', 'the part, as a mesh'], ['report.json', 'every measurement and check']],
@@ -217,6 +218,7 @@ def _glider(spec, out: Path, say):
 
 
 def _bay(spec, out: Path, say):
+    import cadquery as cq
     from engineering.equipment_bay import kernel_inputs, selected_rotation
     from vendor.mirum_kernel import build_delivery, inspect_delivery, parse_design, search_layout
     from vendor.mirum_kernel.exchange import read_step
@@ -240,13 +242,14 @@ def _bay(spec, out: Path, say):
     _write_json(out / 'parts-list.json', bom)
     _write_json(out / 'report.json', report)
     parts, _ = read_step((out / 'equipment-bay.step').read_bytes(), design.id)
+    cq.exporters.export(next(p.solid for p in parts if p.id == 'tray'), str(out / 'tray.step'))
     meshes = []
     for part in parts:
         solid = part.solid.moved(_location(part.location))
         meshes.append(_solid_mesh(solid, (part.id or 'part').replace('-', ' ').capitalize(), spec.length_mm))
     size = report['envelope']['measured_mm']
     rows = report['mounting']['correspondences']
-    return {'files': [['equipment-bay.step', 'the assembly'], ['parts-list.json', 'parts and quantities'],
+    return {'draw': 'tray.step', 'draw_title': 'Equipment bay tray', 'files': [['equipment-bay.step', 'the assembly'], ['tray.step', 'the tray alone'], ['parts-list.json', 'parts and quantities'],
                       ['report.json', 'every measurement and check']],
             'checks': [{'name': 'Fits the bay', 'passed': True},
                        {'name': f'All {len(rows)} mounting holes line up', 'passed': True},
@@ -270,7 +273,7 @@ def _dragster(spec, out: Path, say):
     report = json.loads((out / 'report.json').read_text(encoding='utf-8'))
     meshes = _step_meshes(out / name, 'Body')
     checks = [{'name': str(k).replace('_', ' ').capitalize(), 'passed': True} for k in report.get('checks', {})]
-    return {'files': [[name, 'the body'], ['report.json', 'every measurement and check']],
+    return {'draw': name, 'files': [[name, 'the body'], ['report.json', 'every measurement and check']],
             'checks': checks or [{'name': 'STEP file matches the sizes', 'passed': True}],
             'facts': _solid_facts(out / name),
             'notes': ['Wheels and the CO2 cartridge are not in the file.'], 'meshes': meshes}
@@ -313,10 +316,29 @@ def _mel(source: bytes, name: str, out: Path, say):
                          'Mirum cannot measure it here.')
         else:
             checks.append({'name': label, 'passed': p['state'] == 'passed'})
-    return {'files': [[f'{name}.step', 'the part'], [f'{name}.mir', 'the design, which you can edit and build again'],
+    return {'draw': f'{name}.step', 'files': [[f'{name}.step', 'the part'], [f'{name}.mir', 'the design, which you can edit and build again'],
                       ['report.json', 'every measurement and check']],
             'checks': checks, 'facts': _solid_facts(out / f'{name}.step'), 'notes': notes,
             'meshes': _step_meshes(out / f'{name}.step', name.replace('-', ' ').capitalize())}
+
+
+def _draw(job: dict, say) -> dict:
+    """The 2D drawing of a STEP file. A job of its own, so that a drawing that goes wrong never costs the part."""
+    from mirum_terminal import drawing
+    from mirum_terminal.drawing import solid, threads
+    say('Drawing it for the workshop')
+    path, given = Path(job['draw']), job['given']
+    try:
+        made = drawing.draw(solid.load(path), title=job['title'], model=path.name, date=job['date'],
+                            given=drawing.Given(given['material'], given['finish'], given['tolerance'],
+                                                tuple(threads.parse(t) for t in given['threads']), tuple(given['notes'])),
+                            paper=given['paper'], first_angle=given['first_angle'])
+    except (drawing.CannotDraw, threads.ThreadError) as exc:
+        raise BuildFailed(str(exc)) from None
+    notes = []
+    if not made.complete:
+        notes.append(f'The drawing cannot give every size of the curved surfaces. Send {path.name} with it.')
+    return {'files': drawing.write(made, Path(job['out']), f'{path.stem}-drawing'), 'notes': notes}
 
 
 def _compare(wanted: dict, result: dict, out: Path) -> None:
@@ -337,6 +359,8 @@ def _compare(wanted: dict, result: dict, out: Path) -> None:
 
 def run(job: dict, say) -> dict:
     use_backend()
+    if 'draw' in job:
+        return _draw(job, say)
     from mirum_terminal import preview, shapes
     out = Path(job['out'])
     title = job['title']
@@ -356,15 +380,15 @@ def run(job: dict, say) -> dict:
     if wanted := job.get('wanted'):
         _compare(wanted, result, out)
     result['notes'] = [*job.get('notes', []), *result['notes']]
-    meshes = result.pop('meshes')
+    meshes, draw = result.pop('meshes'), {'draw': result.pop('draw', None), 'draw_title': result.pop('draw_title', title)}
     with open(out / 'sizes.csv', 'w', encoding='utf-8', newline='') as handle:
         csv.writer(handle).writerows([['size', 'value'], *sizes])
     if sum(len(faces) for _, _, faces in meshes) > MOST_TRIANGLES:
         result['notes'].append('This part has too much surface detail for the 3D view. The CAD file is complete.')
-        return result
+        return {**result, **draw}
     preview.write_view(out / 'view.html', title, meshes, sizes=sizes, cut=CUT.get(job.get('shape')), **result)
     result['files'].append(['view.html', 'the 3D view'])
-    return result
+    return {**result, **draw}
 
 
 def serve(work, *, memory: int, too_big: str) -> int:

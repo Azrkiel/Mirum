@@ -59,6 +59,8 @@ mirum sizes motor-housing
 mirum build my-part.mir
 ```
 
+Every STEP part comes with a 2D drawing to machine it from, as PDF and DXF. See [Drawings](drawings.md).
+
 Parts are saved in a new folder in `Mirum` in your home folder, or where `--out` says. `view.html` in that folder is
 the 3D view. It has the mesh inside it and works offline. **Cut through** shows the inside.
 

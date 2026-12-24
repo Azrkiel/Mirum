@@ -209,6 +209,7 @@ class Part:
     blends: dict  # radius -> (unknown, count, faces) of edge rounds that show as a corner in no single view
     loose: list  # (face, why) that no dimension here can define
     rims: dict = field(default_factory=dict, repr=False)
+    threads: tuple = ()  # that the person asked for
     centred: bool = False  # whether something is centred on the main axis only because it is drawn so
 
     def ring_of(self, i: int) -> tuple | None:
