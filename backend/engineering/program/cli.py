@@ -101,8 +101,8 @@ def build_parser(stdout=None) -> argparse.ArgumentParser:
                 sp.add_argument(name, help=help_text)
             else:
                 sp.add_argument(flag, dest=name, default=None, help=help_text)
-        if spec.body == 'mel':
-            sp.add_argument('file', help='MEL source file (read once, at most 64 KiB).')
+        if spec.body == 'reverie':
+            sp.add_argument('file', help='Reverie source file (read once, at most 64 KiB).')
         if spec.name == 'export':
             sp.add_argument('--out', dest='out', required=True, help='Existing directory to write into.')
     return parser
@@ -125,13 +125,13 @@ def _read_source(path) -> bytes:
         if not os.path.isfile(path):
             raise OSError
         with open(path, 'rb') as handle:
-            return handle.read(api.MAX_MEL_BODY_BYTES + 1)
+            return handle.read(api.MAX_REVERIE_BODY_BYTES + 1)
     except (OSError, ValueError):
         raise _Fail(api.invalid_request('invalid_field', field='file')) from None
 
 
 def _read_patch(path) -> dict:
-    """A patch file: one JSON object of at most 64 KiB (MEL M4). The patch layer checks the record itself."""
+    """A patch file: one JSON object of at most 64 KiB (Reverie M4). The patch layer checks the record itself."""
     try:
         if not os.path.isfile(path):
             raise OSError
@@ -218,7 +218,7 @@ def _online(ns, environ, transport, stdout) -> int:
     if spec.name == 'export':
         return _export(client, ns, stdout)
     kwargs = {name: getattr(ns, name) for name, _ in _model_fields(spec)}
-    if spec.body == 'mel':
+    if spec.body == 'reverie':
         kwargs['source'] = _read_source(ns.file)
     if 'patch' in kwargs:
         kwargs['patch'] = _read_patch(kwargs['patch'])

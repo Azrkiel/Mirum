@@ -199,8 +199,8 @@ def _dragster(style: str, title: str, about: str) -> Shape:
 
 
 def _design(name: str, title: str, about: str) -> Shape:
-    from . import mel
-    return mel.shape((mel.DESIGNS / f'{name}.mir').read_bytes(), id=name, title=title, about=about)
+    from . import reverie
+    return reverie.shape((reverie.DESIGNS / f'{name}.mir').read_bytes(), id=name, title=title, about=about)
 
 
 def _all() -> tuple:

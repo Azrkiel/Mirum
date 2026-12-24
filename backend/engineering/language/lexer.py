@@ -1,4 +1,4 @@
-"""MEL v0.1 lexer (F04): the lexical rules frozen in LANGUAGE.md (MEL-L001..L023).
+"""Reverie v0.1 lexer (F04): the lexical rules frozen in LANGUAGE.md (MEL-L001..L023).
 
 Deterministic, single pass, no evaluation of source text. The first error stops lexing.
 Order of the whole-input checks: size (L022), byte-order mark (L002), UTF-8 (L001). After decoding,
@@ -11,7 +11,7 @@ import math
 from bisect import bisect_right
 from dataclasses import dataclass
 
-from .diagnostics import MelError, Position, Span, make, snippet
+from .diagnostics import ReverieError, Position, Span, make, snippet
 
 MAX_SOURCE_BYTES = 64 * 1024
 MAX_TOKENS = 10_000
@@ -76,7 +76,7 @@ def _byte_position(data: bytes, offset: int) -> Position:
     return Position(offset, line, column)
 
 
-def _byte_error(code: str, data: bytes, offset: int, message: str | None = None) -> MelError:
+def _byte_error(code: str, data: bytes, offset: int, message: str | None = None) -> ReverieError:
     pos = _byte_position(data, offset)
     return make(code, Span(pos, pos), message)
 
@@ -97,7 +97,7 @@ def decode(source: bytes | str) -> str:
     elif isinstance(source, (bytes, bytearray, memoryview)):
         data = bytes(source)
     else:
-        raise TypeError('MEL source must be bytes or str')
+        raise TypeError('Reverie source must be bytes or str')
     if len(data) > MAX_SOURCE_BYTES:
         pos = Position(0, 1, 1)
         raise make('MEL-L022', Span(pos, pos))
@@ -128,18 +128,18 @@ class Comment:
     own_line: bool
 
 
-# MEL 0.2 lexical delta (LANGUAGE-0.2.md section 3).
+# Reverie 0.2 lexical delta (LANGUAGE-0.2.md section 3).
 KEYWORDS_V0_2 = frozenset({'language', 'mirum', 'design', 'let', 'name', 'require'})
 PUNCTUATION_V0_2 = frozenset('{}[]=;,.')
 
 
 def tokenize(source: bytes | str) -> list[Token]:
-    """MEL v0.1 tokens (LANGUAGE.md, frozen)."""
+    """Reverie v0.1 tokens (LANGUAGE.md, frozen)."""
     return _tokenize(source, _Scanner)
 
 
 def tokenize_v0_2(source: bytes | str) -> tuple[list[Token], list[Comment]]:
-    """MEL 0.2 tokens plus comment trivia (LANGUAGE-0.2.md section 3)."""
+    """Reverie 0.2 tokens plus comment trivia (LANGUAGE-0.2.md section 3)."""
     holder: list = []
 
     def factory(src):
@@ -403,14 +403,14 @@ class _ScannerV0_2(_Scanner):
         return j
 
 
-# ---------------------------------------------------------------- MEL 0.3 (LANGUAGE-0.3.md)
+# ---------------------------------------------------------------- Reverie 0.3 (LANGUAGE-0.3.md)
 
 KEYWORDS_V0_3 = KEYWORDS_V0_2 | {'sqrt'}
 PUNCTUATION_V0_3 = PUNCTUATION_V0_2 | frozenset('+-*/()')
 
 
 def tokenize_v0_3(source: bytes | str) -> tuple[list[Token], list[Comment]]:
-    """MEL 0.3 tokens plus comment trivia: 0.2 plus the operators + - * / ( ) and the keyword sqrt. '-' is
+    """Reverie 0.3 tokens plus comment trivia: 0.2 plus the operators + - * / ( ) and the keyword sqrt. '-' is
     always an operator; numbers carry no sign."""
     holder: list = []
 
@@ -425,7 +425,7 @@ def tokenize_v0_3(source: bytes | str) -> tuple[list[Token], list[Comment]]:
 class _ScannerV0_3(_ScannerV0_2):
     PUNCT = PUNCTUATION_V0_3
     WORDS = KEYWORDS_V0_3
-    PAIRS: frozenset = frozenset()  # two-character punctuation (MEL 0.4 comparisons); none in 0.3
+    PAIRS: frozenset = frozenset()  # two-character punctuation (Reverie 0.4 comparisons); none in 0.3
 
     def run(self) -> list[Token]:
         text, n, i = self.text, self.n, 0
@@ -475,7 +475,7 @@ class _ScannerV0_3(_ScannerV0_2):
         return j
 
 
-# ---------------------------------------------------------------- MEL 0.4 (LANGUAGE-0.4.md)
+# ---------------------------------------------------------------- Reverie 0.4 (LANGUAGE-0.4.md)
 
 KEYWORDS_V0_4 = KEYWORDS_V0_3 | {'component', 'use', 'where', 'requires', 'ensures', 'and'}  # R3: contracts
 KEYWORDS_V0_4 = KEYWORDS_V0_4 | {'part', 'export'}  # U2: part units and imports (LANGUAGE-0.4.md section 13)
@@ -484,7 +484,7 @@ PAIRS_V0_4 = frozenset({'<=', '>=', '==', '!='})  # R3: comparisons in contract 
 
 
 def tokenize_v0_4(source: bytes | str) -> tuple[list[Token], list[Comment]]:
-    """MEL 0.4 tokens plus comment trivia: 0.3 plus the keywords component, use, where, requires, ensures and and,
+    """Reverie 0.4 tokens plus comment trivia: 0.3 plus the keywords component, use, where, requires, ensures and and,
     and the punctuation : < > <= >= == !=."""
     holder: list = []
 
@@ -516,13 +516,13 @@ class _ScannerV0_4(_ScannerV0_3):
         return super()._identifier(i)
 
 
-# ---------------------------------------------------------------- MEL 0.5 (LANGUAGE-0.5.md)
+# ---------------------------------------------------------------- Reverie 0.5 (LANGUAGE-0.5.md)
 
 KEYWORDS_V0_5 = KEYWORDS_V0_4 | {'assembly', 'place', 'array', 'check'}  # U3: assembly units (sections 3 to 7)
 
 
 def tokenize_v0_5(source: bytes | str) -> tuple[list[Token], list[Comment]]:
-    """MEL 0.5 tokens: 0.4 plus the keywords assembly, place, array and check."""
+    """Reverie 0.5 tokens: 0.4 plus the keywords assembly, place, array and check."""
     holder: list = []
 
     def factory(src):

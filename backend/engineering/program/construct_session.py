@@ -1,4 +1,4 @@
-"""Accepted revisions of a MEL 0.2 construction design (LANGUAGE-0.2.md section 10).
+"""Accepted revisions of a Reverie 0.2 construction design (LANGUAGE-0.2.md section 10).
 
 A proposal (a whole new source) is compiled, checked with the backend's ``supports()`` and built. Only a
 proposal that passes all three becomes the accepted revision. Any failure returns one typed diagnostic with
@@ -22,7 +22,7 @@ class ConstructRevision:
     fixed_requirements_sha256: str
     step_sha256: str | None
     measured: dict | None
-    interfaces: tuple = ()  # MEL 0.4 (R3): (component, interface SHA-256) of every declared component
+    interfaces: tuple = ()  # Reverie 0.4 (R3): (component, interface SHA-256) of every declared component
     predicates: tuple = ()  # the worker's predicate verdicts for this revision
 
 
@@ -31,7 +31,7 @@ class Proposal:
     accepted: bool
     revision: ConstructRevision | None  # the accepted revision after this proposal (new or unchanged)
     diagnostic: dict | None = None  # code, category, message, hint, span, and field or step
-    # MEL 0.4 (R3): components whose interface hash is new, changed or gone against the accepted revision. A
+    # Reverie 0.4 (R3): components whose interface hash is new, changed or gone against the accepted revision. A
     # change to a contract goes to review like a requirement change; with ``fixed_contracts`` it is refused.
     contract_changes: tuple = ()
 
@@ -53,26 +53,26 @@ def _verdict_default() -> bool:
 
 @dataclass
 class ConstructSession:
-    """``warm_worker`` (MEL speed S1): keep one OCCT worker process alive for this session's builds. On by
+    """``warm_worker`` (Reverie speed S1): keep one OCCT worker process alive for this session's builds. On by
     default on POSIX; the default follows the ``MIRUM_OCCT_WARM_WORKER`` setting (any value but ``1`` turns it
     off). A warm build returns the same STEP bytes, measurements and verdicts as a cold one. ``close()`` stops
-    the worker. ``step_cache`` (MEL speed S2, ``MIRUM_OCCT_STEP_CACHE``) also reuses unchanged steps and
+    the worker. ``step_cache`` (Reverie speed S2, ``MIRUM_OCCT_STEP_CACHE``) also reuses unchanged steps and
     ``verdict_cache`` (S3, ``MIRUM_OCCT_VERDICT_CACHE``) carries clearance verdicts; both follow the same rule.
     When the process already holds ``MIRUM_OCCT_WARM_WORKER_MAX`` warm workers, the session builds with a
     one-shot process (same bytes, no cache) and tries again for a worker at its next build."""
 
     backend: str = 'occt'
     build: bool = True
-    # MEL 0.4 (R3): refuse any proposal that adds, changes or removes a component interface (the setting for an
+    # Reverie 0.4 (R3): refuse any proposal that adds, changes or removes a component interface (the setting for an
     # AI or patch proposal, which may edit component bodies but never contracts)
     fixed_contracts: bool = False
     workdir: Path | None = None
     revisions: list = field(default_factory=list)
     warm_worker: bool = field(default_factory=_warm_default)
-    # MEL speed S2: reuse unchanged steps from the warm worker's in-process cache. On by default on POSIX
+    # Reverie speed S2: reuse unchanged steps from the warm worker's in-process cache. On by default on POSIX
     # (follows MIRUM_OCCT_STEP_CACHE); it has an effect only with the warm worker on.
     step_cache: bool = field(default_factory=_cache_default)
-    # MEL speed S3: carry clearance verdicts from the same worker. On by default on POSIX (follows
+    # Reverie speed S3: carry clearance verdicts from the same worker. On by default on POSIX (follows
     # MIRUM_OCCT_VERDICT_CACHE); it has an effect only with the warm worker on.
     verdict_cache: bool = field(default_factory=_verdict_default)
     _worker: object = field(default=None, repr=False)
@@ -104,13 +104,13 @@ class ConstructSession:
         return Proposal(False, self.current, diagnostic)
 
     def propose(self, source: bytes | str) -> Proposal:
-        from engineering.language.diagnostics import MelError
+        from engineering.language.diagnostics import ReverieError
         from engineering.language.semantic import compile_construction
         from .adapters.occt import construct_supports
         data = source.encode('utf-8') if isinstance(source, str) else bytes(source)
         try:
             compiled = compile_construction(data)
-        except MelError as exc:
+        except ReverieError as exc:
             d = exc.diagnostic
             return self._refuse({'code': d.code, 'category': d.category, 'message': d.message, 'hint': d.hint,
                                  'field': d.field, 'span': {'line': d.span.start.line, 'column': d.span.start.column,
@@ -135,7 +135,7 @@ class ConstructSession:
             if self.backend != 'occt':  # pragma: no cover - construct_supports refuses every other backend
                 return self._refuse({'code': 'MEL-X001', 'category': 'execution', 'message': 'no construct adapter',
                                      'hint': '', 'step': None, 'span': None})
-            out = Path(tempfile.mkdtemp(prefix='mel02-rev-', dir=self.workdir))
+            out = Path(tempfile.mkdtemp(prefix='reverie-rev-', dir=self.workdir))
             result = self._adapter().build_sync(compiled.ir, out)
             self.last_timing = result.timing
             self.last_cache = None if result.cache is None else dict(result.cache)

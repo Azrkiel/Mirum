@@ -1,4 +1,4 @@
-"""Content-addressed blobs on one machine's disk (MEL scale plan, phase U1.5).
+"""Content-addressed blobs on one machine's disk (Reverie scale plan, phase U1.5).
 
 A blob is stored under its own SHA-256 and checked on every read: a blob whose bytes no longer hash to its name is
 reported, removed and treated as missing, so a caller recomputes it and never uses it. Writes go to a temporary
@@ -79,7 +79,7 @@ class ContentStore:
         return data
 
     def raw(self, digest: str) -> bytes | None:
-        """MEL 0.4 (U2): the stored bytes unchecked and untouched, or None; the compiler checks them itself so a
+        """Reverie 0.4 (U2): the stored bytes unchecked and untouched, or None; the compiler checks them itself so a
         mismatch is reported as one (MEL-C028) rather than as a missing entry."""
         try:
             data = self._path(digest).read_bytes()

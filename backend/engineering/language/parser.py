@@ -1,4 +1,4 @@
-"""MEL v0.1 recursive-descent parser (F04).
+"""Reverie v0.1 recursive-descent parser (F04).
 
     program    = "language" "mirum" string ";" "design" identifier "{" { assignment } "}" EOF
     assignment = identifier "=" value ";"
@@ -12,7 +12,7 @@ before descending, so recursion is bounded at 16 levels whatever the input. The 
 """
 from __future__ import annotations
 
-from .diagnostics import MelError, Span, make, snippet
+from .diagnostics import ReverieError, Span, make, snippet
 from .lexer import Token, tokenize
 from .syntax import Assignment, ListValue, Program, Quantity, String, Value
 
@@ -168,7 +168,7 @@ class _Parser:
         return ListValue(tuple(items), Span(open_.span.start, close.span.end))
 
 
-# ---------------------------------------------------------------- MEL 0.2 (LANGUAGE-0.2.md)
+# ---------------------------------------------------------------- Reverie 0.2 (LANGUAGE-0.2.md)
 
 import re as _re
 
@@ -188,7 +188,7 @@ def sniff_version(source: bytes | str) -> str | None:
     them in the frozen order."""
     try:
         text = decode(source)
-    except MelError:
+    except ReverieError:
         return None
     match = _HEADER.match(text)
     return match.group(1) if match else None
@@ -272,13 +272,13 @@ class _ParserV2(_Parser):
                          close_notes, end_comments, components, design.text, header)
 
     def _components(self) -> tuple:
-        return ()  # MEL 0.4 declares components here
+        return ()  # Reverie 0.4 declares components here
 
     def _block_keyword(self) -> Token:
-        return self._keyword('design')  # MEL 0.4 (U2) also takes 'part'
+        return self._keyword('design')  # Reverie 0.4 (U2) also takes 'part'
 
     def _unit_open(self, lead: tuple[str, ...], name: Token) -> tuple[tuple, Notes]:
-        """The block's '{' and its notes; MEL 0.4 (U2) reads a part's exports and clauses before it."""
+        """The block's '{' and its notes; Reverie 0.4 (U2) reads a part's exports and clauses before it."""
         brace = self._punct('{')
         return (), Notes(lead, self._take_trailing(brace.span.end.line))
 
@@ -408,7 +408,7 @@ class _ParserV2(_Parser):
                 break
 
 
-# ---------------------------------------------------------------- MEL 0.3 (LANGUAGE-0.3.md): arithmetic
+# ---------------------------------------------------------------- Reverie 0.3 (LANGUAGE-0.3.md): arithmetic
 
 from .lexer import tokenize_v0_3  # noqa: E402
 from .syntax import BinOp, Neg, Paren, Sqrt  # noqa: E402
@@ -498,14 +498,14 @@ class _ParserV3(_ParserV2):
         return _ParserV2._value(self, depth)
 
 
-# ---------------------------------------------------------------- MEL 0.4 (LANGUAGE-0.4.md)
+# ---------------------------------------------------------------- Reverie 0.4 (LANGUAGE-0.4.md)
 
 from .lexer import tokenize_v0_4, tokenize_v0_5  # noqa: E402
 from .syntax import (CheckDecl, Clause, Compare, ComponentDecl, ExportDecl, ImportDecl, Measured,  # noqa: E402
                      Param, PlaceDecl, Ref, UseDecl)
 
 V0_4 = '0.4'
-V0_5 = '0.5'  # MEL 0.5 (LANGUAGE-0.5.md): 0.4 plus typed faces and edges (R4)
+V0_5 = '0.5'  # Reverie 0.5 (LANGUAGE-0.5.md): 0.4 plus typed faces and edges (R4)
 CONSTRUCTION_VERSIONS = (V0_2, V0_3, V0_4, V0_5)
 
 
@@ -754,7 +754,7 @@ class _ParserV4(_ParserV3):
 
 
 class _ParserV5(_ParserV4):
-    """MEL 0.5: the 0.4 grammar (R4's kinds are checked by the compiler) plus assembly units (U3):
+    """Reverie 0.5: the 0.4 grammar (R4's kinds are checked by the compiler) plus assembly units (U3):
 
         assembly = "assembly" name "{" {import} {let | place | export | check} "}"
         import   = "use" ("part" | "assembly") name "=" hash ";"

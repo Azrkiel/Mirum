@@ -1,4 +1,4 @@
-"""MEL 0.5 (U3): a compiled assembly graph as a tree of placements, without expanding arrays.
+"""Reverie 0.5 (U3): a compiled assembly graph as a tree of placements, without expanding arrays.
 
 A transform is ``(R, t)``: a point x goes to R x + t. When every rotation is a quarter turn and every translation
 an exact decimal, R holds ints and t Fractions (``exact``); otherwise both are floats. A leaf is a placed part;

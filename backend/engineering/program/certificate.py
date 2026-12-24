@@ -1,4 +1,4 @@
-"""The design certificate of a MEL 0.2 construction design, ``mirum_design_certificate_v0_1`` (MEL R5).
+"""The design certificate of a Reverie 0.2 construction design, ``mirum_design_certificate_v0_1`` (Reverie R5).
 
 Written for a compiled revision from its IR and source map, and completed after a build with the worker's
 measurement record. It lists every value obligation 0.2 checks and how it was discharged, every requirement
@@ -21,20 +21,20 @@ from .ir_v0_2 import canonical_json_v2
 __all__ = ['CERTIFICATE_VERSION', 'obligations_of', 'certificate', 'measurement_record', 'trusted_base',
            'step_content_hashes', 'obligation_key']
 
-CERTIFICATE_VERSION = 'mirum_design_certificate_v0_2'  # v0_2 (MEL speed S3): key and source fields
+CERTIFICATE_VERSION = 'mirum_design_certificate_v0_2'  # v0_2 (Reverie speed S3): key and source fields
 MAX_STEPS = 2000
 MAX_INSTANCES = 256
 MAX_WORK = 1_000_000
 RULE_TEXT = {'gt0': '> 0', 'in(0,360]': 'in (0, 360]', 'int[2,256]': 'a whole number from 2 to 256',
              'range': '0 <= low < high',
-             # MEL 0.3 (R1) operator obligations, decided exactly at compile time
+             # Reverie 0.3 (R1) operator obligations, decided exactly at compile time
              'nonzero': 'not zero', 'nonnegative': 'not negative', 'finite': 'finite in binary64',
-             # MEL 0.3 (R2): the value is the step that moved the solid, or 'output'
+             # Reverie 0.3 (R2): the value is the step that moved the solid, or 'output'
              'linear': 'moved exactly once or the output',
-             # MEL 0.4 (R3): a contract comparison, decided exactly; the value is the sign of right - left
+             # Reverie 0.4 (R3): a contract comparison, decided exactly; the value is the sign of right - left
              'cmp:<': 'right - left > 0', 'cmp:<=': 'right - left >= 0', 'cmp:>': 'right - left < 0',
              'cmp:>=': 'right - left <= 0', 'cmp:==': 'right - left = 0', 'cmp:!=': 'right - left != 0',
-             # MEL 0.5 (R4): a selector's kind, computed exactly from the step that made it
+             # Reverie 0.5 (R4): a selector's kind, computed exactly from the step that made it
              'kind:planar': 'a planar face', 'kind:corner': 'an edge between faces that meet at a corner'}
 _CMP_HOLDS = {'<': (1,), '<=': (0, 1), '>': (-1,), '>=': (-1, 0), '==': (0,), '!=': (-1, 1)}
 POSITIVE_FIELDS = {'extrude': ('distance',), 'fillet': ('radius',), 'chamfer': ('distance',),
@@ -64,11 +64,11 @@ def _span(span: dict, source_id: str | None) -> dict:
 
 
 def _holds(value, rule: str) -> bool:
-    if rule.startswith('cmp:'):  # MEL 0.4 (R3)
+    if rule.startswith('cmp:'):  # Reverie 0.4 (R3)
         return value in _CMP_HOLDS[rule[4:]]
     if rule == 'linear':
         return isinstance(value, str) and value != ''
-    if rule.startswith('kind:'):  # MEL 0.5 (R4)
+    if rule.startswith('kind:'):  # Reverie 0.5 (R4)
         return value == rule[5:]
     if rule == 'nonzero':
         return value != 0
@@ -96,7 +96,7 @@ def _canonical(value) -> bytes:
 
 
 def step_content_hashes(ir) -> dict[str, str]:
-    """Step id -> content hash (MEL speed S3): operation, version, canonical arguments with every reference
+    """Step id -> content hash (Reverie speed S3): operation, version, canonical arguments with every reference
     replaced by the referenced step's content hash and selector, and what it produces. Names, spans and
     provenance stay out, so a rename changes no hash; a step's hash changes when it or any input changes."""
     out: dict[str, str] = {}
@@ -144,9 +144,9 @@ def obligations_of(ir, source_map: dict, work_units: int, operator_obligations=(
         out.append(ob)
 
     instances = 0
-    for item in expanded_items or source_map['items']:  # MEL 0.4: the expanded design, in expansion order
+    for item in expanded_items or source_map['items']:  # Reverie 0.4: the expanded design, in expansion order
         if item['item'] == 'step':
-            if item['kind'] == 'copy':  # MEL 0.3: a copy is not an IR step and has no value obligations
+            if item['kind'] == 'copy':  # Reverie 0.3: a copy is not an IR step and has no value obligations
                 continue
             step = steps[item['name']]
             fspan = {f['name']: f['span'] for f in item['fields']}
@@ -184,19 +184,19 @@ def obligations_of(ir, source_map: dict, work_units: int, operator_obligations=(
                     add(oid, f['span'], [q.value for q in p.limit.items], 'K', 'range')
                 else:
                     add(oid, f['span'], p.limit.value, p.limit.unit, 'gt0')
-    for op in operator_obligations:  # MEL 0.3: one per operator, by source position (MEL R1)
+    for op in operator_obligations:  # Reverie 0.3: one per operator, by source position (Reverie R1)
         sp = op['span']
         add(op['id'], {'line': sp.start.line, 'column': sp.start.column, 'end_line': sp.end.line,
                        'end_column': sp.end.column}, op['value'], op['unit'], op['rule'])
-    for ob in contract_obligations:  # MEL 0.4: one per contract comparison, in expansion order (MEL R3)
+    for ob in contract_obligations:  # Reverie 0.4: one per contract comparison, in expansion order (Reverie R3)
         sp = ob['span']
         add(ob['id'], {'line': sp.start.line, 'column': sp.start.column, 'end_line': sp.end.line,
                        'end_column': sp.end.column}, ob['value'], ob['unit'], ob['rule'])
-    for ob in kind_obligations:  # MEL 0.5: one per selector a kind-checked field names (MEL R4)
+    for ob in kind_obligations:  # Reverie 0.5: one per selector a kind-checked field names (Reverie R4)
         sp = ob['span']
         add(ob['id'], {'line': sp.start.line, 'column': sp.start.column, 'end_line': sp.end.line,
                        'end_column': sp.end.column}, ob['value'], ob['unit'], ob['rule'])
-    for ob in linear_obligations:  # MEL 0.3: one per solid, in source order (MEL R2)
+    for ob in linear_obligations:  # Reverie 0.3: one per solid, in source order (Reverie R2)
         sp = ob['span']
         add(ob['id'], {'line': sp.start.line, 'column': sp.start.column, 'end_line': sp.end.line,
                        'end_column': sp.end.column}, ob['value'], ob['unit'], ob['rule'])
@@ -249,7 +249,7 @@ def _level(obligations: list[dict], predicates: list[dict], measurement: dict | 
 def certificate(compiled, source_map: dict, *, measurement: dict | None = None,
                 environment: dict | None = None, previous: dict | None = None) -> dict:
     """The certificate of one compiled revision (``CompiledConstruction``), completed with the worker's result
-    when ``measurement`` is given. ``environment`` is the build environment of MEL speed S2 (adapter version,
+    when ``measurement`` is given. ``environment`` is the build environment of Reverie speed S2 (adapter version,
     OCP wheel hash, tolerance policy, C library)."""
     ir = compiled.ir
     obligations = obligations_of(ir, source_map, compiled.work_units,
@@ -296,7 +296,7 @@ def certificate(compiled, source_map: dict, *, measurement: dict | None = None,
                     'fixed_requirements_sha256': compiled.fixed_requirements_sha256,
                     'compiler_version': compiled.compiler_version, 'language_version': compiled.language_version,
                     'work_units': compiled.work_units,
-                    # MEL 0.4 (R3): each declared component's interface hash (parameters, refinements, clauses)
+                    # Reverie 0.4 (R3): each declared component's interface hash (parameters, refinements, clauses)
                     **({'interfaces': dict(compiled.interfaces)} if getattr(compiled, 'interfaces', None) else {})},
         'obligations': obligations,
         'predicates': predicates,

@@ -1,10 +1,10 @@
-# Mirum Engineering Language (MEL) 0.4 specification
+# Reverie 0.4 specification
 
-Status: components implemented (M3 of the MEL roadmap; [plan](../../2026-12-21-mel-0.4-components.md),
+Status: components implemented (M3 of the Reverie roadmap; [plan](../../2026-12-21-mel-0.4-components.md),
 [evidence](evidence/mel-0.4/M3.md)); component contracts implemented (R3, section 12;
 [plan](../../2026-12-21-mel-r3-contracts.md), [evidence](evidence/mel-0.4/R3.md)). Part imports (U2) are specified in
 section 13, approved by Kevin on 2026-12-22; its code follows. Extension: .mir.
-MEL 0.4 is [MEL 0.3](LANGUAGE-0.3.md) plus components. Everything in LANGUAGE-0.3.md applies to `"0.4"` files except
+Reverie 0.4 is [Reverie 0.3](LANGUAGE-0.3.md) plus components. Everything in LANGUAGE-0.3.md applies to `"0.4"` files except
 where this document says otherwise. `"0.1"`, `"0.2"` and `"0.3"` files keep their frontends byte for byte.
 
 ## 1. Version selection
@@ -181,7 +181,7 @@ component boss(base: solid, r: length where 0 mm < r and r <= 20 mm, h: length)
 ## 13. Part units and imports (U2)
 
 Approved by Kevin on 2026-12-22 (scale plan U2.1: the spec before any code). Numbers marked **proposed** are the
-scale plan's own proposals, approved with the section. Sections 1 to 12 are unchanged by it, and so are MEL 0.1 to
+scale plan's own proposals, approved with the section. Sections 1 to 12 are unchanged by it, and so are Reverie 0.1 to
 0.3.
 
 ### 13.1 Parts
@@ -231,7 +231,7 @@ design bracket {
   part body. The name is local to the importer.
 - The import is a solid named `<name>`: R2's linear rule applies, so it is moved once or copied with `copy`. Its
   exports read as `<name>.<export>`. Its steps are never visible and can never be edited from the importer.
-- The part stays where its own source puts it: 0.4 has no placement transform (placements are U3, in MEL 0.5).
+- The part stays where its own source puts it: 0.4 has no placement transform (placements are U3, in Reverie 0.5).
 - In the importer's IR the import is one step (operation `part.import`) holding the part's name, content hash and
   interface hash; the part is compiled and built from its own source, once per content hash, however many designs
   import it.
@@ -285,7 +285,7 @@ generated import tree of 10,000 parts (**proposed**); and the plan's criteria: e
 and span and no partial record; an edit inside a part that keeps its interface reruns no query in another unit; an
 edit that changes it reruns exactly its importers; a one-step edit on the 10,000-part tree within 200 ms in the
 front end (**proposed**); a certificate per part, cited by hash; the same result offline with only the store and
-lock file; MEL 0.1 to 0.3 byte-identical.
+lock file; Reverie 0.1 to 0.3 byte-identical.
 
 ### 13.9 As built (U2)
 

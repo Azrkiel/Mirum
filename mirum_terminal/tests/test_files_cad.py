@@ -1,7 +1,7 @@
 """CAD and DXF files read for real, and a finished part compared with the file it was made from."""
 import pytest
 
-from mirum_terminal import build, files, mel, reader
+from mirum_terminal import build, files, reverie, reader
 
 cq = pytest.importorskip('cadquery')
 
@@ -53,7 +53,7 @@ design t {
 
 
 def make(tmp_path, wanted):
-    shape = mel.shape(BODY.encode(), id='t', title='t')
+    shape = reverie.shape(BODY.encode(), id='t', title='t')
     job = {'title': 't', 'shape': 't', 'name': 't', 'source': shape.spec({}).decode(), 'wanted': wanted}
     result = build.run(job, name='t', timeout_s=300, root=tmp_path / 'out')[1]
     return {c['name']: c['passed'] for c in result['checks']}, result['notes']

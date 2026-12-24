@@ -1,4 +1,4 @@
-"""MEL 0.5 (U3) assemblies, derived again from the source map (LANGUAGE-0.5.md sections 3 to 9), standard library
+"""Reverie 0.5 (U3) assemblies, derived again from the source map (LANGUAGE-0.5.md sections 3 to 9), standard library
 only. Rotations are kept as signed permutations (``perm``, ``signs``: row i has ``signs[i]`` in column
 ``perm[i]``), composed by index arithmetic, not by matrix products; the orientation number is the rank of the
 matrix's rows, largest first, among the 24 rotations, as the spec numbers them.

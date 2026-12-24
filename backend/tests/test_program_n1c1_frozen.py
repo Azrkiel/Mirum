@@ -40,7 +40,7 @@ FROZEN_SCHEMA_SHA256 = {
 }
 
 # (ir, semantic, execution lock v0_1, execution lock v0_2 over a synthetic native backend lock)
-MEL_PINS = {
+REVERIE_PINS = {
     'backend/engineering/fixtures/editable_plate/datum.mir': (
         '904b2f5fdde3d6ae2641fa69d755637d24bb159541d756b9265873ff2cdb89e1',
         '18e3f886470f2beb6f7a7132e8ed482f9fcb99403d92f5f354f038dee1e102bf',
@@ -130,10 +130,10 @@ def test_frozen_schema_and_registry_files_are_byte_identical(name):
     assert _sha((se.SCHEMA_DIR / name).read_bytes()) == FROZEN_SCHEMA_SHA256[name]
 
 
-@pytest.mark.parametrize('rel', sorted(MEL_PINS))
-def test_existing_mel_fixtures_compile_to_identical_ir_semantic_and_lock_hashes(rel):
+@pytest.mark.parametrize('rel', sorted(REVERIE_PINS))
+def test_existing_reverie_fixtures_compile_to_identical_ir_semantic_and_lock_hashes(rel):
     ir = compile_source((REPO / rel).read_bytes()).ir
-    ir_sha, semantic, lock_v1, lock_v2 = MEL_PINS[rel]
+    ir_sha, semantic, lock_v1, lock_v2 = REVERIE_PINS[rel]
     assert _sha(canonical_json(ir).encode()) == ir_sha
     assert semantic_sha256(ir) == semantic
     assert execution_lock_sha256(ir) == lock_v1
@@ -172,4 +172,4 @@ def test_committed_v0_1_lock_loads_and_keeps_its_hash():
     lock = load_execution_lock_json(raw)
     assert lock.schema_version == 'mirum_execution_lock_v0_1'
     assert (canonical_json(lock) + '\n').encode() == raw
-    assert execution_lock_sha256(lock) == MEL_PINS['backend/engineering/fixtures/structural/cantilever.mir'][2]
+    assert execution_lock_sha256(lock) == REVERIE_PINS['backend/engineering/fixtures/structural/cantilever.mir'][2]

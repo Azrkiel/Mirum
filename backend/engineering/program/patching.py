@@ -1,4 +1,4 @@
-"""MEL roadmap M4: structured patches against a program head, offline (no store, no service, no kernel).
+"""Reverie roadmap M4: structured patches against a program head, offline (no store, no service, no kernel).
 
 ``patched_source`` applies a ``mel_patch_v0_1`` record to the head's source bytes and returns the formatted
 result for staging; ``preview`` also checks the result exactly as the ``check`` operation does and, when the
@@ -8,7 +8,7 @@ of the interface error table, so every transport reports them the same way.
 """
 from __future__ import annotations
 
-from engineering.language.diagnostics import MelError
+from engineering.language.diagnostics import ReverieError
 from engineering.language.patch import PatchError, apply_patch_strict, derive_patch, sha256
 
 from . import interface as api
@@ -32,7 +32,7 @@ def _apply(head: bytes, record, source_id):
     except PatchError as exc:
         ops = () if exc.op is None else (f'patch_op.{exc.op}',)
         raise _fail(api.error(exc.code, operation_ids=ops)) from None
-    except MelError as exc:  # an inserted item or a value that does not parse
+    except ReverieError as exc:  # an inserted item or a value that does not parse
         err = api.from_construct(exc, source_id=source_id)
         op = getattr(exc, 'patch_op', None)
         if op is not None:
@@ -41,13 +41,13 @@ def _apply(head: bytes, record, source_id):
 
 
 def patched_source(head: bytes, record, source_id: str | None = None) -> bytes:
-    """The formatted patched source, or InterfaceFailure (MEL-E001..E005, or the MEL error of a patch whose
+    """The formatted patched source, or InterfaceFailure (MEL-E001..E005, or the Reverie error of a patch whose
     text does not parse). The result is staged like any other source, so it still meets every check."""
     return _apply(head, record, source_id)[0]
 
 
 def _diagnostic(source: bytes):
-    """The language Diagnostic the patched source fails with, for its repair facts (None if not a MelError)."""
+    """The language Diagnostic the patched source fails with, for its repair facts (None if not a ReverieError)."""
     from engineering.language.parser import V0_2, V0_3, V0_4, V0_5, sniff_version
     from engineering.language.semantic import compile_construction, compile_source
     try:
@@ -55,7 +55,7 @@ def _diagnostic(source: bytes):
             compile_construction(source)
         else:
             compile_source(source)
-    except MelError as exc:
+    except ReverieError as exc:
         return exc.diagnostic
     except Exception:  # noqa: BLE001 - repair facts are best effort; the check's own envelope stands
         return None
@@ -113,7 +113,7 @@ def derive(program_id: str, head_revision_id: str, head: bytes, source: bytes) -
 
 def view_edit(program_id: str, head_revision_id: str, head: bytes, target: str, value: str,
               source_id: str | None = None) -> api.ViewEditResult:
-    """MEL roadmap M5: the patch a view edit amounts to, or the refusal and what may be edited instead."""
+    """Reverie roadmap M5: the patch a view edit amounts to, or the refusal and what may be edited instead."""
     from engineering.language.view_edit import view_edit as edit
     r = edit(head, target, value)
     common = dict(program_id=program_id, head_revision_id=head_revision_id, base_source_sha256=sha256(head))
@@ -124,7 +124,7 @@ def view_edit(program_id: str, head_revision_id: str, head: bytes, target: str, 
     code = r['error']['code']
     if code in api.ERROR_TABLE:
         err = api.error(code)
-    else:  # the head or the new value does not parse: the MEL diagnostic's own envelope
+    else:  # the head or the new value does not parse: the Reverie diagnostic's own envelope
         from engineering.language.diagnostics import make
         err = api.from_construct(make(code, _span_of(r['error'])), source_id=source_id)
     return api.ViewEditResult(**common, ok=False, error=err, offers=tuple(r['offers']))

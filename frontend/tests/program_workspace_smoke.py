@@ -15,7 +15,7 @@ from playwright.sync_api import expect, sync_playwright
 def open_editor(page, url):
     page.goto(url)
     page.get_by_text('Checked design', exact=True).first.click()
-    page.get_by_text('MEL program', exact=True).first.click()
+    page.get_by_text('Reverie program', exact=True).first.click()
     expect(page.get_by_role('button', name='Create program')).to_be_visible(timeout=30_000)
 
 
@@ -94,7 +94,7 @@ def beam_flow(page, url, fixture_db):
     expect(page.get_by_text('Program request failed.', exact=True)).to_be_visible(timeout=30_000)
     action(page, 'Load selected revision source')
     expect(page.get_by_role('button', name='Stage source')).to_be_enabled()
-    source_field = page.get_by_role('textbox', name='MEL source')
+    source_field = page.get_by_role('textbox', name='Reverie source')
     source_field.fill(source_field.input_value().replace('[5 mm, 10 mm, 15 mm]', '[20 mm]'))
     source_field.press('Tab')
     action(page, 'Stage source')
@@ -144,7 +144,7 @@ def form_flow(page, url):
 def pico_flow(browser, page, url):
     open_editor(page, url)
     action(page, 'Load PicoGK example')
-    expect(page.get_by_role('textbox', name='MEL source')).to_have_value(re.compile('design picogk_reference'))
+    expect(page.get_by_role('textbox', name='Reverie source')).to_have_value(re.compile('design picogk_reference'))
     action(page, 'Create program')
     program = page.get_by_text(re.compile(r'^Program ID [a-f0-9]{32}$')).text_content().split()[-1]
     action(page, 'Stage source')
@@ -201,7 +201,7 @@ def main():
                                   'expired': 'passed' if args.local_fixture_db else 'not_run'}))
                 return
             open_editor(page, args.url)
-            textarea = page.get_by_role('textbox', name='MEL source')
+            textarea = page.get_by_role('textbox', name='Reverie source')
             textarea.fill('invalid source')
             textarea.press('Tab')
             action(page, 'Validate and preview plan')

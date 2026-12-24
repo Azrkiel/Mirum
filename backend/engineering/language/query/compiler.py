@@ -1,4 +1,4 @@
-"""The compiler as queries over a model of MEL files (MEL scale plan U1.2, U1.4, U1.6).
+"""The compiler as queries over a model of Reverie files (Reverie scale plan U1.2, U1.4, U1.6).
 
 Queries, each keyed by a file name (``model_root`` by ``''``):
 
@@ -33,23 +33,23 @@ def merkle_parent(left: str, right: str) -> str:
 
 def one_shot(source: bytes) -> dict:
     """Today's compile of one file, as data (the reference every query result is compared with)."""
-    from engineering.language.diagnostics import MelError
+    from engineering.language.diagnostics import ReverieError
     from engineering.language.parser import sniff_version
     from engineering.language.semantic import compile_construction, compile_source
     try:
         version = sniff_version(source)
-    except MelError:
+    except ReverieError:
         version = None
     try:
         if version in ('0.2', '0.3', '0.4', '0.5'):
             c = compile_construction(source)
             return {'ok': True, 'ir': c.ir_bytes.decode('ascii'), 'ir_sha256': c.ir_sha256,
                     'work_units': c.work_units}
-        c = compile_source(source)  # MEL 0.1 capability designs
+        c = compile_source(source)  # Reverie 0.1 capability designs
         ir = json.dumps(c.ir.model_dump(mode='json'), sort_keys=True, separators=(',', ':'), ensure_ascii=True)
         return {'ok': True, 'ir': ir, 'semantic_sha256': c.semantic_sha256, 'brief_sha256': c.brief_sha256,
                 'source_sha256': c.source_sha256}
-    except MelError as exc:
+    except ReverieError as exc:
         d = exc.diagnostic
         return {'ok': False, 'diagnostic': {
             'code': d.code, 'category': d.category, 'message': d.message, 'hint': d.hint, 'field': d.field,

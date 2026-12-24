@@ -205,7 +205,7 @@ def item5() -> dict:
         return {'pass': False, 'why': 'fastapi and httpx are needed to run the real app'}
     env = dict(os.environ, PYTHONPATH=f'{ROOT / "backend"}{os.pathsep}{ROOT}')
     proc = subprocess.run([sys.executable, '-m', 'pytest', '-q', '-p', 'no:cacheprovider',
-                           'tests/test_mel_m5_transports.py'], cwd=ROOT / 'backend', env=env,
+                           'tests/test_reverie_m5_transports.py'], cwd=ROOT / 'backend', env=env,
                           capture_output=True, text=True, timeout=900)
     tail = proc.stdout.strip().splitlines()[-1] if proc.stdout.strip() else ''
     return {'pass': proc.returncode == 0 and 'skipped' not in tail and 'passed' in tail, 'summary': tail}

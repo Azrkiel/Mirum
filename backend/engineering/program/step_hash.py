@@ -1,4 +1,4 @@
-"""Step hashes for incremental MEL 0.2 construction builds (MEL speed plan, phase S2).
+"""Step hashes for incremental Reverie 0.2 construction builds (Reverie speed plan, phase S2).
 
 A step hash names what a step builds, not what it is called. It covers the operation id and version, the
 canonical arguments with every reference replaced by the referenced step's hash (and its selector, if any), the

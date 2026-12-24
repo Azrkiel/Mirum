@@ -149,10 +149,10 @@ jobs:
         run: python backend/tests/test_aero_integration.py
 
   mel-frontend-windows:
-    # MEL speed S1: the 0.2 front end's p95 on the frozen inputs, on Windows (the Linux number comes from the
+    # Reverie speed S1: the 0.2 front end's p95 on the frozen inputs, on Windows (the Linux number comes from the
     # mel-speed-s1 job in the gate image; the native gate shards run the same test but only report a miss,
     # because CAD tests share their runner). Pure Python, no CAD.
-    name: MEL front-end timing (Windows)
+    name: Reverie front-end timing (Windows)
     runs-on: windows-latest
     timeout-minutes: 15
     permissions:
@@ -170,18 +170,18 @@ jobs:
         env:
           PYTHONPATH: .;backend
           MEL_SPEED_TIMING_STRICT: "1"
-        run: python -m pytest -q -s -rxX -p no:cacheprovider backend/tests/test_mel_speed_frontend.py
-      - name: MEL R1 obligation verdicts on Windows (must match the frozen expectations and the Linux digest)
+        run: python -m pytest -q -s -rxX -p no:cacheprovider backend/tests/test_reverie_speed_frontend.py
+      - name: Reverie R1 obligation verdicts on Windows (must match the frozen expectations and the Linux digest)
         env:
           PYTHONPATH: .;backend
           MEL_R1_CI_JOB: "mel-frontend-windows run ${{ github.run_id }} commit ${{ github.sha }}"
         run: python scripts/mel_r1.py verdicts
 
   mel-r1:
-    # MEL R1 (operator obligations, MEL 0.3): the frozen 345-program corpus against its expectations, the
+    # Reverie R1 (operator obligations, Reverie 0.3): the frozen 345-program corpus against its expectations, the
     # independent rechecker's agreement and the formatter round trip, on Linux. Pure Python, no CAD; the Windows
     # job runs the verdicts too, and the two verdict digests must be equal.
-    name: MEL R1 obligations (Linux)
+    name: Reverie R1 obligations (Linux)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -205,10 +205,10 @@ jobs:
           exit $status
 
   mel-r2:
-    # MEL R2 (linear solids, MEL 0.3): the frozen 208-program corpus against its expectations, the rechecker's
-    # agreement, the formatter round trip, the copy transparency check and `mel migrate` over every M1 0.2 file.
+    # Reverie R2 (linear solids, Reverie 0.3): the frozen 208-program corpus against its expectations, the rechecker's
+    # agreement, the formatter round trip, the copy transparency check and `reverie migrate` over every M1 0.2 file.
     # Pure Python, no CAD.
-    name: MEL R2 linear solids (Linux)
+    name: Reverie R2 linear solids (Linux)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -231,10 +231,10 @@ jobs:
           exit $status
 
   mel-m3:
-    # MEL 0.4 M3 (components): the frozen 228-program corpus. Every accepted program against its longhand 0.3 form,
+    # Reverie 0.4 M3 (components): the frozen 228-program corpus. Every accepted program against its longhand 0.3 form,
     # every seeded fault at its code and span, work units in a fresh process, instance-name stability, the
     # rechecker, the formatter, and every R1 and R2 program moved to 0.4. Pure Python, no CAD.
-    name: MEL M3 components (Linux)
+    name: Reverie M3 components (Linux)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -249,7 +249,7 @@ jobs:
       - name: Run the M3 tests
         env:
           PYTHONPATH: .:backend
-        run: python -m pytest -q -p no:cacheprovider backend/tests/test_mel_m3_components.py
+        run: python -m pytest -q -p no:cacheprovider backend/tests/test_reverie_m3_components.py
       - name: Run the M3 gate
         env:
           PYTHONPATH: .:backend
@@ -261,10 +261,10 @@ jobs:
           exit $status
 
   mel-r3:
-    # MEL 0.4 R3 (component contracts): the frozen 127-program corpus. Refinement, requires and ensures value
+    # Reverie 0.4 R3 (component contracts): the frozen 127-program corpus. Refinement, requires and ensures value
     # violations at their code, span and evaluated arguments; measured ensures as instance-scoped predicates;
     # interface-hash review; the rechecker; the formatter; M3's verdicts unchanged. Pure Python, no CAD.
-    name: MEL R3 contracts (Linux)
+    name: Reverie R3 contracts (Linux)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -279,7 +279,7 @@ jobs:
       - name: Run the R3 tests
         env:
           PYTHONPATH: .:backend
-        run: python -m pytest -q -p no:cacheprovider backend/tests/test_mel_r3_contracts.py
+        run: python -m pytest -q -p no:cacheprovider backend/tests/test_reverie_r3_contracts.py
       - name: Run the R3 gate
         env:
           PYTHONPATH: .:backend
@@ -291,11 +291,11 @@ jobs:
           exit $status
 
   mel-u2:
-    # MEL 0.4 U2 (part units and imports): the frozen construct fixtures (every negative at its code and span, no
+    # Reverie 0.4 U2 (part units and imports): the frozen construct fixtures (every negative at its code and span, no
     # partial record, the query compiler agreeing), the 10,000-part import tree and its edits (front-end reruns,
     # the 200 ms budget), a certificate per part cited by hash, the offline compile from the store and mirum.lock,
     # and M3's and R3's verdicts unchanged. Pure Python, no CAD.
-    name: MEL U2 part imports (Linux)
+    name: Reverie U2 part imports (Linux)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -310,7 +310,7 @@ jobs:
       - name: Run the U2 tests
         env:
           PYTHONPATH: .:backend
-        run: python -m pytest -q -p no:cacheprovider backend/tests/test_mel_u2_imports.py
+        run: python -m pytest -q -p no:cacheprovider backend/tests/test_reverie_u2_imports.py
       - name: Run the U2 gate
         env:
           PYTHONPATH: .:backend
@@ -331,10 +331,10 @@ jobs:
           exit $status
 
   mel-r4:
-    # MEL 0.5 R4 (typed faces and edges): the frozen corpus of positive programs (same IR as 0.4, the rechecker
+    # Reverie 0.5 R4 (typed faces and edges): the frozen corpus of positive programs (same IR as 0.4, the rechecker
     # agreeing with every kind obligation) and of seeded wrong-kind requests (each one 0.4 accepts, refused in 0.5
     # with MEL-C033 at its span by the compiler and the rechecker). Pure Python, no CAD.
-    name: MEL R4 typed faces and edges (Linux)
+    name: Reverie R4 typed faces and edges (Linux)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -349,7 +349,7 @@ jobs:
       - name: Run the R4 tests
         env:
           PYTHONPATH: .:backend
-        run: python -m pytest -q -p no:cacheprovider backend/tests/test_mel_r4_kinds.py
+        run: python -m pytest -q -p no:cacheprovider backend/tests/test_reverie_r4_kinds.py
       - name: Run the R4 gate
         env:
           PYTHONPATH: .:backend
@@ -360,11 +360,11 @@ jobs:
           exit $status
 
   mel-u3:
-    # MEL 0.5 U3 (assemblies), the front end: the frozen fixtures (>= 10 positive and >= 10 negative per
+    # Reverie 0.5 U3 (assemblies), the front end: the frozen fixtures (>= 10 positive and >= 10 negative per
     # construct, through the compiler, the query compiler, the formatter and the rechecker), placement data per
     # instance, the mixed assembly's front end (10,000 parts, 1,000,000 placements: cold and one-step edits) and
-    # MEL 0.1 to 0.3 verdict digests. Pure Python, no CAD.
-    name: MEL U3 assemblies front end (Linux)
+    # Reverie 0.1 to 0.3 verdict digests. Pure Python, no CAD.
+    name: Reverie U3 assemblies front end (Linux)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -379,7 +379,7 @@ jobs:
       - name: Run the U3 tests
         env:
           PYTHONPATH: .:backend
-        run: python -m pytest -q -p no:cacheprovider backend/tests/test_mel_u3_assemblies.py
+        run: python -m pytest -q -p no:cacheprovider backend/tests/test_reverie_u3_assemblies.py
       - name: Run the U3 front-end gate
         env:
           PYTHONPATH: .:backend
@@ -391,11 +391,11 @@ jobs:
           exit $status
 
   mel-m4:
-    # MEL roadmap M4 (structured patches and repair diagnostics): the frozen 277-patch corpus against an independent
+    # Reverie roadmap M4 (structured patches and repair diagnostics): the frozen 277-patch corpus against an independent
     # oracle, the protected set, the recorded proposals, repair facts on every negative fixture, patch, propose_patch,
     # patch_preview and patch_derive through Python, CLI, HTTP (the real app) and MCP, and the frozen tree digest.
     # No CAD and no network calls.
-    name: MEL M4 patches (Linux)
+    name: Reverie M4 patches (Linux)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -412,7 +412,7 @@ jobs:
       - name: Run the M4 tests
         env:
           PYTHONPATH: .:backend
-        run: python -m pytest -q -p no:cacheprovider backend/tests/test_mel_m4_patch.py backend/tests/test_mel_m4_repair.py backend/tests/test_mel_m4_transports.py
+        run: python -m pytest -q -p no:cacheprovider backend/tests/test_reverie_m4_patch.py backend/tests/test_reverie_m4_repair.py backend/tests/test_reverie_m4_transports.py
       - name: Run the M4 gate
         env:
           PYTHONPATH: .:backend
@@ -424,10 +424,10 @@ jobs:
           exit $status
 
   mel-m5:
-    # MEL roadmap M5 (two-way sync): the frozen 122 view edits against M4's independent oracle, expressions and
+    # Reverie roadmap M5 (two-way sync): the frozen 122 view edits against M4's independent oracle, expressions and
     # component bodies refused, view_edit through Python, CLI, HTTP (the real app) and MCP, and M4's frozen-output
     # check. No CAD and no network calls; the face map is scored in the gate image (mel-m5-faces).
-    name: MEL M5 view edits (Linux)
+    name: Reverie M5 view edits (Linux)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -444,7 +444,7 @@ jobs:
       - name: Run the M5 tests
         env:
           PYTHONPATH: .:backend
-        run: python -m pytest -q -p no:cacheprovider backend/tests/test_mel_m5_view_edit.py backend/tests/test_mel_m5_transports.py
+        run: python -m pytest -q -p no:cacheprovider backend/tests/test_reverie_m5_view_edit.py backend/tests/test_reverie_m5_transports.py
       - name: Run the M5 gate
         env:
           PYTHONPATH: .:backend
@@ -456,10 +456,10 @@ jobs:
           exit $status
 
   mel-j3r:
-    # J3 repair rates for MEL, offline: the frozen 90-case slice, the whole loop rehearsed with suggested fixes and
+    # J3 repair rates for Reverie, offline: the frozen 90-case slice, the whole loop rehearsed with suggested fixes and
     # recorded answers, the harness tests (Codex replaced by a fake CLI; live runs refused in CI), and M4's
     # frozen-output check. Never makes a live call: the live run is a command for the owner's machine.
-    name: MEL J3 repair-rate harness (Linux)
+    name: Reverie J3 repair-rate harness (Linux)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -487,7 +487,7 @@ jobs:
     # U4's shared store client, offline: signatures against AWS's published examples, round trips through a
     # directory and an S3-compatible stand-in on 127.0.0.1, poisoned stores, the free-tier request budget, and M4's
     # frozen-output check. No request leaves the runner.
-    name: MEL U4 shared store client (Linux)
+    name: Reverie U4 shared store client (Linux)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -512,11 +512,11 @@ jobs:
           exit $status
 
   mel-u3-ten-million:
-    # MEL 0.5 U3: the 10,000,000-step model of 100,000 parts through the front end, every worker under the 4 GiB
+    # Reverie 0.5 U3: the 10,000,000-step model of 100,000 parts through the front end, every worker under the 4 GiB
     # memory cap. Pure Python, no CAD. Runs only for mel-0.5/ pull requests; not part of any merge gate.
-    name: MEL U3 ten-million-step model (Linux)
+    name: Reverie U3 ten-million-step model (Linux)
     needs: [changes]
-    if: needs.changes.outputs.code == 'true' && startsWith(github.head_ref, 'mel-0.5/')
+    if: needs.changes.outputs.code == 'true' && (startsWith(github.head_ref, 'mel-0.5/') || startsWith(github.head_ref, 'reverie-0.5/'))
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
@@ -622,12 +622,12 @@ jobs:
           if-no-files-found: warn
 
   mel-speed-s1:
-    # MEL speed S1 evidence: stage timings for all 154 corpus programs, cold and warm, plus the front-end and
+    # Reverie speed S1 evidence: stage timings for all 154 corpus programs, cold and warm, plus the front-end and
     # warm-worker memory runs, in the native gate image. Runs only for mel-speed/ branches and is not part of
     # any merge gate; the JSON is uploaded for docs/.../evidence/mel-speed/S1.json.
-    name: MEL speed S1 evidence (gate image)
+    name: Reverie speed S1 evidence (gate image)
     needs: [changes, native-image]
-    if: needs.changes.outputs.code == 'true' && startsWith(github.head_ref, 'mel-speed/')
+    if: needs.changes.outputs.code == 'true' && (startsWith(github.head_ref, 'mel-speed/') || startsWith(github.head_ref, 'reverie-speed/'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -654,14 +654,14 @@ jobs:
           if-no-files-found: error
 
   mel-speed-s2:
-    # MEL speed S2 evidence: the frozen 105-edit set, the 20-step timing, the seeded damaged cache entries and
+    # Reverie speed S2 evidence: the frozen 105-edit set, the 20-step timing, the seeded damaged cache entries and
     # the corpus, with the step cache in one warm worker, in the native gate image. Runs only for mel-speed/s2
     # pull requests, for mel-speed/defaults pull requests (the PR that turns the speed settings on by default)
     # and for pushes to worktree-mel-speed* branches (the S2 PR is stacked, so it gets no CI of its own); not
     # part of any merge gate.
-    name: MEL speed S2 evidence (gate image)
+    name: Reverie speed S2 evidence (gate image)
     needs: [changes, native-image]
-    if: needs.changes.outputs.code == 'true' && (startsWith(github.head_ref, 'mel-speed/s2') || startsWith(github.head_ref, 'mel-speed/defaults') || startsWith(github.ref_name, 'worktree-mel-speed'))
+    if: needs.changes.outputs.code == 'true' && (startsWith(github.head_ref, 'mel-speed/s2') || startsWith(github.head_ref, 'reverie-speed/s2') || startsWith(github.head_ref, 'mel-speed/defaults') || startsWith(github.head_ref, 'reverie-speed/defaults') || startsWith(github.ref_name, 'worktree-mel-speed'))
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -688,13 +688,13 @@ jobs:
           if-no-files-found: error
 
   mel-r5:
-    # MEL R5 for 0.2 designs: the design certificate and the independent rechecker. Agreement on every 0.2
+    # Reverie R5 for 0.2 designs: the design certificate and the independent rechecker. Agreement on every 0.2
     # program and the frozen requirement corpus (built in the gate image), the frozen seeded compiler faults,
     # the level test and the import test. Runs only for mel-guarantees/, mel-0.4/, mel-m4/ and mel-m5/ pull requests;
     # not part of any merge gate.
-    name: MEL R5 certificate and rechecker (gate image)
+    name: Reverie R5 certificate and rechecker (gate image)
     needs: [changes, native-image]
-    if: needs.changes.outputs.code == 'true' && (startsWith(github.head_ref, 'mel-guarantees/') || startsWith(github.head_ref, 'mel-0.4/') || startsWith(github.head_ref, 'mel-m4/') || startsWith(github.head_ref, 'mel-m5/'))
+    if: needs.changes.outputs.code == 'true' && (startsWith(github.head_ref, 'mel-guarantees/') || startsWith(github.head_ref, 'reverie-guarantees/') || startsWith(github.head_ref, 'mel-0.4/') || startsWith(github.head_ref, 'reverie-0.4/') || startsWith(github.head_ref, 'mel-m4/') || startsWith(github.head_ref, 'reverie-m4/') || startsWith(github.head_ref, 'mel-m5/') || startsWith(github.head_ref, 'reverie-m5/'))
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -724,12 +724,12 @@ jobs:
           if-no-files-found: error
 
   mel-r3-measured:
-    # MEL 0.4 R3 item 3: every measured ensures of the frozen R3 corpus, built with OCCT in the gate image, reaches
+    # Reverie 0.4 R3 item 3: every measured ensures of the frozen R3 corpus, built with OCCT in the gate image, reaches
     # the state its closed-form volume, extent or distance gives, and the rechecker agrees with the certificate.
     # Runs only for mel-0.4/ pull requests; not part of any merge gate.
-    name: MEL R3 measured ensures (gate image)
+    name: Reverie R3 measured ensures (gate image)
     needs: [changes, native-image]
-    if: needs.changes.outputs.code == 'true' && startsWith(github.head_ref, 'mel-0.4/')
+    if: needs.changes.outputs.code == 'true' && (startsWith(github.head_ref, 'mel-0.4/') || startsWith(github.head_ref, 'reverie-0.4/'))
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -758,13 +758,13 @@ jobs:
           if-no-files-found: error
 
   mel-u2-measured:
-    # MEL 0.4 U2 item 8: every positive part and import fixture built with OCCT in the gate image, each imported
+    # Reverie 0.4 U2 item 8: every positive part and import fixture built with OCCT in the gate image, each imported
     # part once per content hash, every part's ensures measured, and each importer's certificate citing its
     # imports' certificates by hash at a level no higher than theirs. Runs only for mel-0.4/ pull requests; not
     # part of any merge gate.
-    name: MEL U2 measured imports (gate image)
+    name: Reverie U2 measured imports (gate image)
     needs: [changes, native-image]
-    if: needs.changes.outputs.code == 'true' && startsWith(github.head_ref, 'mel-0.4/')
+    if: needs.changes.outputs.code == 'true' && (startsWith(github.head_ref, 'mel-0.4/') || startsWith(github.head_ref, 'reverie-0.4/'))
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -802,12 +802,12 @@ jobs:
           if-no-files-found: error
 
   mel-r4-measured:
-    # MEL 0.5 R4 items 3 to 5: every selector of every kind-bearing step in the corpus checked against the B-rep
+    # Reverie 0.5 R4 items 3 to 5: every selector of every kind-bearing step in the corpus checked against the B-rep
     # OCCT builds in the gate image, the seeded requests built as 0.4, and the M3 corpus's MEL-X002 count as 0.4
     # and as 0.5. Runs only for mel-0.5/ pull requests; not part of any merge gate.
-    name: MEL R4 measured kinds (gate image)
+    name: Reverie R4 measured kinds (gate image)
     needs: [changes, native-image]
-    if: needs.changes.outputs.code == 'true' && startsWith(github.head_ref, 'mel-0.5/')
+    if: needs.changes.outputs.code == 'true' && (startsWith(github.head_ref, 'mel-0.5/') || startsWith(github.head_ref, 'reverie-0.5/'))
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -836,12 +836,12 @@ jobs:
           if-no-files-found: error
 
   mel-u3-measured:
-    # MEL 0.5 U3 in the gate image: every positive fixture built (each part once), measured, certified, its STEP
+    # Reverie 0.5 U3 in the gate image: every positive fixture built (each part once), measured, certified, its STEP
     # re-read and rechecked; the brute-force samples of 10,000 placements (indexed pairs equal all pairs, and the
     # rechecker's own sweep agrees). Runs only for mel-0.5/ pull requests; not part of any merge gate.
-    name: MEL U3 measured assemblies (gate image)
+    name: Reverie U3 measured assemblies (gate image)
     needs: [changes, native-image]
-    if: needs.changes.outputs.code == 'true' && startsWith(github.head_ref, 'mel-0.5/')
+    if: needs.changes.outputs.code == 'true' && (startsWith(github.head_ref, 'mel-0.5/') || startsWith(github.head_ref, 'reverie-0.5/'))
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
@@ -870,13 +870,13 @@ jobs:
           if-no-files-found: error
 
   mel-u3-bolt-field:
-    # MEL 0.5 U3 in the gate image: the 1,000,000-bolt field in a worker capped at 4 GiB (one bolt build and one
+    # Reverie 0.5 U3 in the gate image: the 1,000,000-bolt field in a worker capped at 4 GiB (one bolt build and one
     # bolt certificate, the clearance verdict and its time, the STEP re-read with 1,000,000 instances), and a
     # seeded over-cap request refused with MEL-R012 and no partial output. Runs only for mel-0.5/ pull requests;
     # not part of any merge gate.
-    name: MEL U3 bolt field (gate image)
+    name: Reverie U3 bolt field (gate image)
     needs: [changes, native-image]
-    if: needs.changes.outputs.code == 'true' && startsWith(github.head_ref, 'mel-0.5/')
+    if: needs.changes.outputs.code == 'true' && (startsWith(github.head_ref, 'mel-0.5/') || startsWith(github.head_ref, 'reverie-0.5/'))
     runs-on: ubuntu-latest
     timeout-minutes: 150
     permissions:
@@ -905,13 +905,13 @@ jobs:
           if-no-files-found: error
 
   mel-u1:
-    # MEL scale plan U1 (query-based compiler): the frozen stand-ins of 10,000, 100,000 and 1,000,000 steps and
+    # Reverie scale plan U1 (query-based compiler): the frozen stand-ins of 10,000, 100,000 and 1,000,000 steps and
     # their edit sets, the S2 edit corpus and every corpus program, through the query engine and its content
     # store, against today's one-shot compile. Pure Python, no CAD. Runs only for mel-scale/ pull requests; not
     # part of any merge gate.
-    name: MEL scale U1 query compiler (Linux)
+    name: Reverie scale U1 query compiler (Linux)
     needs: [changes]
-    if: needs.changes.outputs.code == 'true' && startsWith(github.head_ref, 'mel-scale/')
+    if: needs.changes.outputs.code == 'true' && (startsWith(github.head_ref, 'mel-scale/') || startsWith(github.head_ref, 'reverie-scale/'))
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
@@ -926,7 +926,7 @@ jobs:
       - name: Run the U1 tests
         env:
           PYTHONPATH: .:backend
-        run: python -m pytest -q -p no:cacheprovider backend/tests/test_mel_scale_u1.py
+        run: python -m pytest -q -p no:cacheprovider backend/tests/test_reverie_scale_u1.py
       - name: Run the U1 gate (10k, 100k and 1M steps)
         env:
           PYTHONPATH: .:backend
@@ -947,12 +947,12 @@ jobs:
           if-no-files-found: error
 
   mel-u4-ten-million:
-    # MEL scale U4, local half: the build store and memo-on-disk tests, MEL 0.1 to 0.4 verdict digests, and U3's
+    # Reverie scale U4, local half: the build store and memo-on-disk tests, Reverie 0.1 to 0.4 verdict digests, and U3's
     # 10,000,000-step model through U1's and U2's edit criteria with the query memo on disk (workers under the 4 GiB
     # cap). Pure Python, no CAD. Runs only for mel-scale/ pull requests; not part of any merge gate.
-    name: MEL scale U4 ten-million-step edits (Linux)
+    name: Reverie scale U4 ten-million-step edits (Linux)
     needs: [changes]
-    if: needs.changes.outputs.code == 'true' && startsWith(github.head_ref, 'mel-scale/')
+    if: needs.changes.outputs.code == 'true' && (startsWith(github.head_ref, 'mel-scale/') || startsWith(github.head_ref, 'reverie-scale/'))
     runs-on: ubuntu-latest
     timeout-minutes: 150
     permissions:
@@ -967,7 +967,7 @@ jobs:
       - name: Run the U4 tests
         env:
           PYTHONPATH: .:backend
-        run: python -m pytest -q -p no:cacheprovider backend/tests/test_mel_u4_build_store.py backend/tests/test_mel_u4_memo_disk.py backend/tests/test_mel_u4_composed.py
+        run: python -m pytest -q -p no:cacheprovider backend/tests/test_reverie_u4_build_store.py backend/tests/test_reverie_u4_memo_disk.py backend/tests/test_reverie_u4_composed.py
       - name: Run the U4 ten-million gate
         env:
           PYTHONPATH: .:backend
@@ -979,13 +979,13 @@ jobs:
           exit $status
 
   mel-u4-local:
-    # MEL scale U4, local half, in the gate image with S2's reproducible-STEP setting: the 1,000-part slice of U3's
+    # Reverie scale U4, local half, in the gate image with S2's reproducible-STEP setting: the 1,000-part slice of U3's
     # mixed assembly built in parallel and in one process (byte-identical STEP and certificates), against a warm
     # build store (checked, never used), the poisoned-store cases, and the composed recheck after a one-part edit.
     # Runs only for mel-scale/ pull requests; not part of any merge gate.
-    name: MEL scale U4 local builds and store (gate image)
+    name: Reverie scale U4 local builds and store (gate image)
     needs: [changes, native-image]
-    if: needs.changes.outputs.code == 'true' && startsWith(github.head_ref, 'mel-scale/')
+    if: needs.changes.outputs.code == 'true' && (startsWith(github.head_ref, 'mel-scale/') || startsWith(github.head_ref, 'reverie-scale/'))
     runs-on: ubuntu-latest
     timeout-minutes: 180
     permissions:
@@ -1014,13 +1014,13 @@ jobs:
           if-no-files-found: error
 
   mel-m5-faces:
-    # MEL roadmap M5 item 4, in the gate image with the reproducible-STEP setting: every face of every built M1, R4
+    # Reverie roadmap M5 item 4, in the gate image with the reproducible-STEP setting: every face of every built M1, R4
     # and M3 program has origin steps with source spans, lies on a surface of those steps' solids, and building with
     # the face map gives the same STEP bytes and measurements. Runs only for mel-m5/ pull requests; not part of any
     # merge gate.
-    name: MEL M5 faces to source (gate image)
+    name: Reverie M5 faces to source (gate image)
     needs: [changes, native-image]
-    if: needs.changes.outputs.code == 'true' && startsWith(github.head_ref, 'mel-m5/')
+    if: needs.changes.outputs.code == 'true' && (startsWith(github.head_ref, 'mel-m5/') || startsWith(github.head_ref, 'reverie-m5/'))
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
@@ -1053,9 +1053,9 @@ jobs:
     # 40-part slice of U3's mixed assembly, one shares its build entries through a directory stand-in and the other
     # compares every part with them (nothing is taken from the store); then requests and bytes are sized against
     # Oracle's Always Free tier. Runs only for mel-j3/ pull requests; not part of any merge gate.
-    name: MEL U4 shared store builds (gate image)
+    name: Reverie U4 shared store builds (gate image)
     needs: [changes, native-image]
-    if: needs.changes.outputs.code == 'true' && startsWith(github.head_ref, 'mel-j3/')
+    if: needs.changes.outputs.code == 'true' && (startsWith(github.head_ref, 'mel-j3/') || startsWith(github.head_ref, 'reverie-j3/'))
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -1084,14 +1084,14 @@ jobs:
           if-no-files-found: error
 
   mel-speed-s3:
-    # MEL speed S3 evidence: the frozen 180-edit set (S2's 105 edits and 75 requirement edits, 23 of them
+    # Reverie speed S3 evidence: the frozen 180-edit set (S2's 105 edits and 75 requirement edits, 23 of them
     # mutations), the corpus, the fresh-delivery cases and the seeded damaged verdict, with the step and verdict
     # caches in one warm worker, in the native gate image; then R5's gate again (S3 item 6). Scores the second
     # frozen edit set (edits-v2.json, Kevin's exception of 2026-12-21; the first set's run is kept in S3.json). Runs only for
     # mel-speed/s3 and mel-speed/defaults pull requests; not part of any merge gate.
-    name: MEL speed S3 evidence (gate image)
+    name: Reverie speed S3 evidence (gate image)
     needs: [changes, native-image]
-    if: needs.changes.outputs.code == 'true' && (startsWith(github.head_ref, 'mel-speed/s3') || startsWith(github.head_ref, 'mel-speed/defaults'))
+    if: needs.changes.outputs.code == 'true' && (startsWith(github.head_ref, 'mel-speed/s3') || startsWith(github.head_ref, 'reverie-speed/s3') || startsWith(github.head_ref, 'mel-speed/defaults') || startsWith(github.head_ref, 'reverie-speed/defaults'))
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:

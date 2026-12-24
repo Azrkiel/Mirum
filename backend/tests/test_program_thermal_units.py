@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from engineering.language.diagnostics import MelError
+from engineering.language.diagnostics import ReverieError
 from engineering.language.semantic import compile_source
 from engineering.program.errors import ProgramError
 from engineering.program.ir import QuantityValue
@@ -28,7 +28,7 @@ def test_thermal_units_separate_absolute_and_interval_temperatures():
         normalize(1, 'W', 'conductivity')
 
 
-def test_thermal_mel_constraints_and_canonical_meaning():
+def test_thermal_reverie_constraints_and_canonical_meaning():
     nominal = compile_source(SOURCE)
     equivalent = compile_source(SOURCE.replace(b'20 degC', b'293.15 K').replace(
         b'1 delta_degC', b'1 delta_K').replace(b'0.10 m', b'100 mm').replace(b'2 W;', b'0.002 kW;'))
@@ -46,7 +46,7 @@ def test_thermal_mel_constraints_and_canonical_meaning():
     (b'20 degC', b'-300 degC', 'MEL-S007'),
     (b'20 degC', b'20 delta_K', 'MEL-S005'),
 ])
-def test_thermal_mel_reports_invalid_witnesses_and_units(old, new, code):
-    with pytest.raises(MelError) as error:
+def test_thermal_reverie_reports_invalid_witnesses_and_units(old, new, code):
+    with pytest.raises(ReverieError) as error:
         compile_source(SOURCE.replace(old, new))
     assert error.value.diagnostic.code == code

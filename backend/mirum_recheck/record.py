@@ -11,12 +11,12 @@ import math
 
 RULE_TEXT = {'gt0': '> 0', 'in(0,360]': 'in (0, 360]', 'int[2,256]': 'a whole number from 2 to 256',
              'range': '0 <= low < high',
-             'nonzero': 'not zero', 'nonnegative': 'not negative', 'finite': 'finite in binary64',  # MEL 0.3
+             'nonzero': 'not zero', 'nonnegative': 'not negative', 'finite': 'finite in binary64',  # Reverie 0.3
              'linear': 'moved exactly once or the output',
-             # MEL 0.4 (R3): a contract comparison, decided exactly; the value is the sign of right - left
+             # Reverie 0.4 (R3): a contract comparison, decided exactly; the value is the sign of right - left
              'cmp:<': 'right - left > 0', 'cmp:<=': 'right - left >= 0', 'cmp:>': 'right - left < 0',
              'cmp:>=': 'right - left <= 0', 'cmp:==': 'right - left = 0', 'cmp:!=': 'right - left != 0',
-             # MEL 0.5 (R4): a selector's kind
+             # Reverie 0.5 (R4): a selector's kind
              'kind:planar': 'a planar face', 'kind:corner': 'an edge between faces that meet at a corner'}
 
 

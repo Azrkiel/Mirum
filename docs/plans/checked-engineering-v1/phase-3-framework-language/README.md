@@ -4,7 +4,7 @@ Branch: engineering/checked-design-v1. Added against 603b0e4b7b860ea39e81ceed1c5
 
 ## Goal
 
-Build Mirum's own engineering execution framework and **Mirum Engineering Language (MEL)**: a versioned declarative .mir language describing supported objects, physical requirements, design choices and requested evidence. Compile it into typed engineering programs executed through registered geometry backends.
+Build Mirum's own engineering execution framework and **Reverie**: a versioned declarative .mir language describing supported objects, physical requirements, design choices and requested evidence. Compile it into typed engineering programs executed through registered geometry backends.
 
 Own engineering runtime: yes. Own parser, type checker, compiler and language semantics: yes, in F04/F05. New mathematical solid-modeling kernel: yes, by owner decision at F11 (2026-11-24), staged and gated in the [native kernel roadmap](NATIVE-KERNEL-ROADMAP.md). “Any kernel” means an extensible adapter protocol; a backend becomes usable only after its specific operations, representations, tolerances, runtime and claims have been qualified.
 
@@ -28,7 +28,7 @@ The release includes two qualified geometry backends, not an untested universal 
 |---|---|
 | [FRAMEWORK.md](FRAMEWORK.md) | Concrete runtime, IR, operation and backend contracts |
 | [LANGUAGE.md](LANGUAGE.md) | Proposed language syntax, semantics and staged compiler |
-| [LANGUAGE-0.2.md](LANGUAGE-0.2.md) | MEL 0.2: construction designs, shape steps, require block (J2) |
+| [LANGUAGE-0.2.md](LANGUAGE-0.2.md) | Reverie 0.2: construction designs, shape steps, require block (J2) |
 | [AGENTCAD-REUSE.md](AGENTCAD-REUSE.md) | Source-specific reuse decisions and boundaries |
 | [ACCEPTANCE.md](ACCEPTANCE.md) | P01–P14 release checks |
 | [STATUS.md](STATUS.md) | F-task tracker |

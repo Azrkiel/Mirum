@@ -1,7 +1,7 @@
 """F08 ProgramInterface: the in-process Python SDK over one RevisionService (D1, D8, D9, D10, D12).
 
 One async method per registry operation (interface.OPERATIONS names, including ``propose``). Every
-method takes the request model (and raw MEL bytes for the source operations) plus a client key, returns
+method takes the request model (and raw Reverie bytes for the source operations) plus a client key, returns
 the interface response model, or raises ONE exception type, ``InterfaceFailure``, that carries an
 ``InterfaceError`` envelope. Nothing returned or logged carries a draft id, a brief id, a job id,
 exception text or a path (D7, D8).
@@ -38,7 +38,7 @@ from pydantic import ValidationError
 from engineering.admission import AdmissionBusy
 from engineering.briefs import RevisionConflict
 from engineering.contracts import ReviewAcknowledgement
-from engineering.language.diagnostics import MelError
+from engineering.language.diagnostics import ReverieError
 from engineering.store import ArtifactExpired, parse_ai_client_cap
 
 from . import interface as api
@@ -140,14 +140,14 @@ def _retry_after(exc) -> int | None:
 
 def map_exception(exc: BaseException, *, source_id=None) -> api.InterfaceError:
     """The ONE exception -> envelope mapping. Subclasses are tested before their bases: AdmissionBusy is a
-    RuntimeError; MelError, ValidationError, RevisionConflict, ArtifactExpired and BoundsError are
+    RuntimeError; ReverieError, ValidationError, RevisionConflict, ArtifactExpired and BoundsError are
     ValueErrors. The text of ``exc`` is never read."""
     if isinstance(exc, InterfaceFailure):
         return exc.error
     if isinstance(exc, ValidationError):
         return api.from_validation_error(exc)
-    if isinstance(exc, MelError):
-        return api.from_mel(exc, source_id=None if exc.diagnostic.code == 'MEL-S016' else source_id)
+    if isinstance(exc, ReverieError):
+        return api.from_reverie(exc, source_id=None if exc.diagnostic.code == 'MEL-S016' else source_id)
     if isinstance(exc, AdmissionBusy):
         return api.busy('admission_busy', retry_after=_retry_after(exc))
     if isinstance(exc, RevisionConflict):
@@ -302,7 +302,7 @@ class _BytesDownload:
 
 
 _SOURCE_EXPORTS = {
-    'program-source': ('program.mir', api.MEL_MEDIA_TYPE, lambda p: p.source),
+    'program-source': ('program.mir', api.LEGACY_MEDIA_TYPE, lambda p: p.source),
     'program-ir': ('program-ir.json', 'application/json', lambda p: p.ir_json),
     'execution-lock': ('execution-lock.json', 'application/json', lambda p: p.lock_json),
 }
@@ -356,7 +356,7 @@ class ProgramInterface:
             raise _fail(api.invalid_request('invalid_field', field='source'))
         return source
 
-    # ----------------------------------------------------------------------- stateless MEL operations
+    # ----------------------------------------------------------------------- stateless Reverie operations
 
     async def _stateless_call(self, fn, source, source_id):
         if self._stateless.locked():
@@ -456,7 +456,7 @@ class ProgramInterface:
         return await self._stage_common(source, request.program_id, request.source_id,
                                         request.expected_parent, require_requirements_sha256, True, client)
 
-    # ------------------------------------------------------------------- structured patches (MEL M4)
+    # ------------------------------------------------------------------- structured patches (Reverie M4)
 
     def _head_source(self, program_id, client):
         """(head view, head source bytes); a program with no head has nothing to patch (MEL-E002)."""
@@ -473,7 +473,7 @@ class ProgramInterface:
         from . import patching
         _, head_source = self._head_source(request.program_id, client)
         source = await asyncio.to_thread(patching.patched_source, head_source, request.patch, request.source_id)
-        if len(source) > api.MAX_MEL_BODY_BYTES:
+        if len(source) > api.MAX_REVERIE_BODY_BYTES:
             raise _fail(api.too_large('body_too_large'))
         return await self._stage_common(source, request.program_id, request.source_id, request.expected_parent,
                                         guard, require_guard, client)
@@ -501,7 +501,7 @@ class ProgramInterface:
 
     @_guarded
     async def view_edit(self, request: api.ViewEditRequest, *, client):
-        """MEL M5: the patch a dragged dimension amounts to; nothing is staged."""
+        """Reverie M5: the patch a dragged dimension amounts to; nothing is staged."""
         from . import patching
         head, head_source = self._head_source(request.program_id, client)
         if self._stateless.locked():
@@ -514,7 +514,7 @@ class ProgramInterface:
     async def patch_derive(self, source: bytes, request: api.PatchDeriveRequest, *, client):
         from . import patching
         source = self._source_bytes(source)
-        if len(source) > api.MAX_MEL_BODY_BYTES:
+        if len(source) > api.MAX_REVERIE_BODY_BYTES:
             raise _fail(api.too_large('body_too_large'))
         head, head_source = self._head_source(request.program_id, client)
         if self._stateless.locked():

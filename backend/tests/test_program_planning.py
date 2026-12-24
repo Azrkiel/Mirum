@@ -13,7 +13,7 @@ import pytest
 
 from engineering.briefs import BriefService, MemoryBriefRepository
 from engineering.contracts import REVIEW_FIELDS, ReviewAcknowledgement
-from engineering.language import MelError
+from engineering.language import ReverieError
 from engineering.language.semantic import compile_source
 from engineering.program import kernel
 from engineering.program.adapters import MockKernelAdapter, adapter_for
@@ -251,7 +251,7 @@ def test_changed_program_invalidates_old_review(old, new):
 ])
 def test_changed_policy_never_reaches_planning(old, new):
     _, adapter, _, _, service, review = reviewed()
-    with pytest.raises(MelError):
+    with pytest.raises(ReverieError):
         compile_source(edited(old, new))
     assert adapter.builds == []
 
@@ -379,7 +379,7 @@ def test_invalid_programs_never_compile_so_nothing_can_be_planned():
     for bad in (edited('  tip_force = 50 N;\n', ''),               # missing requirement
                 edited('capability_version = "1.0.0"', 'capability_version = "9.9.9"'),  # unsupported
                 edited('tip_force = 50 N', 'tip_force = 50 mm')):  # unit error
-        with pytest.raises(MelError):
+        with pytest.raises(ReverieError):
             compile_source(bad)
     assert adapter.builds == [] and adapter.probes == 0
 
