@@ -4,6 +4,8 @@ name: Property tests, nightly search
 # inputs and 10x the examples the fixed-seed PR runs use, to find failures those runs never
 # try. Same offline sandbox as the CI gate. A failure prints a @reproduce_failure line: paste
 # it above the test to replay it, then pin the input with @example and fix it in a normal PR.
+# A file whose tests are all skipped fails too (pytest exits 5): keep test_property_ for files
+# that run in the gate image. The test of this workflow is test_nightly_property_workflow.py.
 on:
   schedule:
     - cron: "17 9 * * *"  # every day at 09:17 UTC
