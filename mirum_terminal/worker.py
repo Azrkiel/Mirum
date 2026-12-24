@@ -325,20 +325,23 @@ def _reverie(source: bytes, name: str, out: Path, say):
 def _draw(job: dict, say) -> dict:
     """The 2D drawing of a STEP file. A job of its own, so that a drawing that goes wrong never costs the part."""
     from mirum_terminal import drawing
-    from mirum_terminal.drawing import solid, threads
+    from mirum_terminal.drawing import fits, solid, threads
     say('Drawing it for the workshop')
     path, given = Path(job['draw']), job['given']
     try:
         made = drawing.draw(solid.load(path), title=job['title'], model=path.name, date=job['date'],
                             given=drawing.Given(given['material'], given['finish'], given['tolerance'],
-                                                tuple(threads.parse(t) for t in given['threads']), tuple(given['notes'])),
+                                                tuple(threads.parse(t) for t in given['threads']), tuple(given['notes']),
+                                                tuple(fits.parse(t) for t in given['fits'])),
                             paper=given['paper'], first_angle=given['first_angle'])
-    except (drawing.CannotDraw, threads.ThreadError) as exc:
+    except (drawing.CannotDraw, threads.ThreadError, fits.FitError) as exc:
         raise BuildFailed(str(exc)) from None
     notes = []
     if not made.complete:
         notes.append(f'The drawing does not give every size of this part, such as those of curved surfaces. Send {path.name} with it.')
-    return {'files': drawing.write(made, Path(job['out']), f'{path.stem}-drawing'), 'notes': notes}
+    return {'files': drawing.write(made, Path(job['out']), f'{path.stem}-drawing'), 'notes': notes,
+            'sizes': [s.record() for s in made.sizes],
+            'fitted': [f'{s.name} has {held.text}' + (f': {s.where}' if s.where else '') for s, held in made.fitted]}
 
 
 def _compare(wanted: dict, result: dict, out: Path) -> None:

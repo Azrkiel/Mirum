@@ -134,7 +134,7 @@ def make(screen: Screen, shape: Shape, values: dict, *, root: Path | None, view:
     if view and any(name == 'view.html' for name, _ in result['files']):
         open_view(screen, folder)
     if result.get('draw'):
-        finish_drawing(screen, folder, folder / result['draw'], result['draw_title'], given or {}, asks)
+        finish_drawing(screen, folder, folder / result['draw'], result['draw_title'], given or {}, asks, result.get('sizes', ()))
     return not failed
 
 
@@ -145,16 +145,18 @@ ASKED = (('material', 'Material (like 6061-T6 aluminum)'), ('tolerance', 'Genera
          ('threads', 'Threads, as hole=thread (like 5=M6x1 for the 5 mm holes; put a comma between two)'))
 
 
-def finish_drawing(screen: Screen, folder: Path, step: Path, title: str, given: dict, asks: bool) -> None:
+def finish_drawing(screen: Screen, folder: Path, step: Path, title: str, given: dict, asks: bool, sizes=()) -> None:
     """Says what the drawing leaves open, and takes it from the person when there is one to ask."""
     missing = [name for name in ('material', 'tolerance', 'finish') if not given.get(name)]
-    if not missing:
-        return
-    screen.line(f'\nThe drawing says NOT GIVEN for {_and(missing)}. A shop will ask, and only you can say.')
+    if missing:
+        screen.line(f'\nThe drawing says NOT GIVEN for {_and(missing)}. A shop will ask, and only you can say.')
     if not asks:
-        screen.line(screen.dim(f'  mirum drawing "{folder}" --material ... --tolerance ... --finish ... --thread 5=M6x1'))
+        if missing:
+            screen.line(screen.dim(f'  mirum drawing "{folder}" --material ... --tolerance ... --finish ... --thread 5=M6x1 '
+                                   '--fit 20=H7'))
         return
-    if screen.ask('Enter to finish, or d to add them to the drawing: ').lower() != 'd':
+    more = 'them, or threads and fits,' if missing else 'threads and fits'
+    if screen.ask(f'Enter to finish, or d to add {more} to the drawing: ').lower() != 'd':
         return
     said = dict(given)
     for key, question in ASKED:
@@ -166,8 +168,42 @@ def finish_drawing(screen: Screen, folder: Path, step: Path, title: str, given: 
                 said = given_checked({**said, key: [t.strip() for t in reply.split(',')] if key == 'threads' else reply})
             except SizeError as exc:
                 screen.line(screen.bad(f'  {exc}'))
-    if said != given:
-        redraw(screen, step, title, said, into=folder)
+    said = _ask_fits(screen, said, sizes)
+    while said != given:
+        try:
+            redraw(screen, step, title, said, into=folder)
+            return
+        except build.BuildError as exc:  # what was typed before it is not lost
+            screen.line(screen.bad(f'  {exc}'))
+            if not said.get('fits'):
+                return
+            screen.line('  Give the tolerances of single sizes again.')
+            said = _ask_fits(screen, {**said, 'fits': []}, sizes)
+
+
+def _ask_fits(screen: Screen, said: dict, sizes) -> dict:
+    """``said`` with tolerances for single sizes, picked from the list of those on the drawing."""
+    from .drawing.fits import FitError, check, parse, tolerance
+    if not sizes or screen.ask('  Does a single size need its own tolerance, like a hole for a bearing? '
+                               'y to pick it, or Enter to leave it out: ').lower() not in ('y', 'yes'):
+        return said
+    for n, s in enumerate(sizes, 1):
+        screen.line(f'  {n:>3}  {s["name"]:<8} {screen.dim(s["where"])}')
+    held = {f.partition('=')[0]: f for f in said.get('fits', ())}
+    while reply := screen.ask('  A number from the list and the tolerance (like "3 H7", "3 ±0.05" or "3 +0.02/0"), '
+                              'or Enter to finish: '):
+        number, _, rest = reply.partition(' ')
+        try:
+            if not number.isdecimal() or not 1 <= int(number) <= len(sizes):
+                raise FitError(f'Type a number from 1 to {len(sizes)}, a space and the tolerance')
+            size, wanted = sizes[int(number) - 1], tolerance(rest)
+            check(size['name'], size['mark'], size['value'], size['takes'], wanted)
+            held[size['name']] = f'{size["name"]}={wanted.text}'
+            parse(held[size['name']])
+            screen.line(f'  {screen.good(size["name"] + " " + wanted.text)}  {size["where"]}')
+        except FitError as exc:
+            screen.line(screen.bad(f'  {exc}'))
+    return {**said, 'fits': list(held.values())}
 
 
 def _and(names: list) -> str:
@@ -177,26 +213,33 @@ def _and(names: list) -> str:
 def given_checked(given: dict) -> dict:
     """``given`` when a drawing can carry it, or ``SizeError``."""
     from .drawing import CannotDraw, Given
+    from .drawing import fits
     from .drawing.threads import ThreadError, parse
     try:
         Given(given.get('material', ''), given.get('finish', ''), given.get('tolerance', ''),
-              tuple(parse(t) for t in given.get('threads', ())), tuple(given.get('notes', ())))
-    except (CannotDraw, ThreadError) as exc:
+              tuple(parse(t) for t in given.get('threads', ())), tuple(given.get('notes', ())),
+              tuple(fits.parse(t) for t in given.get('fits', ())))
+    except (CannotDraw, ThreadError, fits.FitError) as exc:
         raise SizeError(str(exc)) from None
     return given
 
 
-def redraw(screen: Screen, step: Path, title: str, given: dict, *, into: Path | None = None, root: Path | None = None) -> Path:
+def redraw(screen: Screen, step: Path, title: str, given: dict, *, into: Path | None = None, root: Path | None = None,
+           sizes: bool = False) -> Path:
     folder, result = build.draw(step, title=title, given=given, into=into, root=root, say=screen.progress)
-    for note in result['notes']:
+    for note in [*result['notes'], *result.get('fitted', ())]:
         screen.line(f'  {note}')
+    if sizes:
+        screen.line('\nThe sizes on the drawing, as --fit takes them:')
+        for s in result.get('sizes', ()):
+            screen.line(f'  {s["name"]:<8} {screen.dim(s["where"])}')
     screen.line(f'\n{screen.bold("Saved in")} {folder}')
     for name, what in result['files']:
         screen.line(f'  {name}  {screen.dim(what)}')
     return folder
 
 
-def draw_file(screen: Screen, path: Path, given: dict, *, title: str | None, root: Path | None) -> None:
+def draw_file(screen: Screen, path: Path, given: dict, *, title: str | None, root: Path | None, sizes: bool = False) -> None:
     """``mirum drawing``: of a part Mirum made, in its own folder, or of any STEP file, in a new one."""
     from . import preview
     path = path.expanduser().resolve()
@@ -213,7 +256,7 @@ def draw_file(screen: Screen, path: Path, given: dict, *, title: str | None, roo
     if not path.is_file() or path.suffix.lower() not in ('.step', '.stp'):
         raise SizeError(f'{path} is not a STEP file. A drawing needs exact edges, which a mesh does not have')
     title = title or path.stem.replace('-', ' ').replace('_', ' ').capitalize()
-    folder = redraw(screen, path, title, given, into=into, root=root)
+    folder = redraw(screen, path, title, given, into=into, root=root, sizes=sizes)
     if into:
         finish_drawing(screen, folder, path, title, given, asks=False)
 
@@ -597,6 +640,8 @@ def _for_drawings(p: argparse.ArgumentParser) -> None:
     about.add_argument('--finish', default='', help='like "as machined"')
     about.add_argument('--thread', dest='threads', action='append', default=[], metavar='HOLE=THREAD',
                        help='like 5=M6x1 or "5=M6x1 deep 12" for the 5 mm holes; repeat for more')
+    about.add_argument('--fit', dest='fits', action='append', default=[], metavar='SIZE=TOLERANCE',
+                       help='the tolerance of one size, like Ø20=H7, 38=±0.05 or 8=+0.02/0; repeat for more')
     about.add_argument('--note', dest='notes', action='append', default=[], help='a line for the notes; repeat for more')
     about.add_argument('--paper', choices=['letter', 'a4'], default='letter', help='letter, or a4; a bigger part gets a bigger sheet')
     about.add_argument('--first-angle', action='store_true', help='fold the views out as is usual in Europe')
@@ -631,6 +676,7 @@ def parser() -> argparse.ArgumentParser:
     file.add_argument('file', type=Path)
     paper = sub.add_parser('drawing', help='a 2D drawing to machine from, of a finished part or a STEP file')
     paper.add_argument('path', type=Path, help='the folder of a part that Mirum made, or a STEP file')
+    paper.add_argument('--sizes', action='store_true', help='also list the sizes on it, with what --fit calls them')
     paper.add_argument('--title', help='the name on the drawing')
     paper.add_argument('--out', type=Path, metavar='FOLDER', help='where to save the drawing of a STEP file')
     _for_drawings(paper)
@@ -676,7 +722,7 @@ def run(args, screen: Screen, store: Store) -> int:
                         view=not args.no_view, roles=args.roles or (), units=args.units, given=given)
         return EXIT_OK if good else EXIT_FAILED
     elif command == 'drawing':
-        draw_file(screen, args.path, given, title=args.title, root=args.out)
+        draw_file(screen, args.path, given, title=args.title, root=args.out, sizes=args.sizes)
     elif command == 'view':
         open_view(screen, args.folder.resolve())
     elif command == 'login':

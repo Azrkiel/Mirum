@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from . import layout, scheme
+from . import fits, layout, scheme
 from .features import Part
 from .solid import CannotDraw
 from .sheet import SIZES, Circle, Sheet, Stroke, Text, printable, width
@@ -26,6 +26,7 @@ class Given:
     tolerance: str = ''
     threads: tuple = ()  # of ``threads.Thread``
     notes: tuple = ()
+    fits: tuple = ()  # of ``fits.Fit``: tolerances of single sizes
 
     def __post_init__(self):
         for name, text in (('material', self.material), ('general tolerance', self.tolerance), ('finish', self.finish),
@@ -57,7 +58,8 @@ def scale_text(scale: float) -> str:
 
 
 def arrange(part: Part, views: list, dims: list, given: Given, *, title: str, model: str, date: str, maker: str,
-            paper: str = 'letter', first_angle: bool = False, open_sizes: int = 0) -> Placed:
+            paper: str = 'letter', first_angle: bool = False, open_sizes: int = 0,
+            marks: dict | None = None) -> Placed:
     """The smallest sheet of the family, at the largest scale, that everything fits on with room to read it."""
     sizes = FAMILY[paper] if paper in FAMILY else (paper,)
     said = sum(len(d.lines) or 1 for d in dims)
@@ -74,6 +76,8 @@ def arrange(part: Part, views: list, dims: list, given: Given, *, title: str, mo
             if not last and scale < 1 and _smallest_hole(part) * scale < (2, 1.5, 1.2)[min(k, 2)]:
                 break  # a bigger sheet shows it better
             shown, sizes_ = scheme.refine(part, views, dims, scale, SCALES)
+            if marks:
+                sizes_, _ = fits.put_on(sizes_, marks)
             try:
                 blocks = _blocks(part, shown, sizes_, scale)
                 sheet = Sheet(SIZES[name], title)
@@ -133,7 +137,7 @@ def _blocks(part: Part, views: list, dims: list, scale: float) -> list:
                              circles=circles[v.name])
         block.hides = behind > 24 and not v.section
         if v.name in titles:
-            e = block.extent
+            e, block.title = block.extent, titles[v.name]
             block.text((e[0] + e[2]) / 2, e[1] - 8, titles[v.name], 3.5, 'center', bold=True)
         out.append(block)
     return out
@@ -182,7 +186,8 @@ def _place(sheet: Sheet, part: Part, blocks: list, room, first_angle: bool) -> N
         spare = room[0] - used[0], room[1] - used[1]
         around = [*loose, *free]
         for share, lift in ((0.5, 0.5), (0.25, 0.5), (0.02, 0.5), (0.5, 0.98), (0.02, 0.98)) if around else ((0.5, 0.5),):
-            base = MARGIN + spare[0] * share, MARGIN + FOOT + spare[1] * lift
+            clear = min(3.0, spare[0] / 2), min(3.0, spare[1] / 2)  # off the border, when there is room for that
+            base = MARGIN + max(spare[0] * share, clear[0]), MARGIN + FOOT + min(spare[1] * lift, spare[1] - clear[1])
             taken = []
 
             def put(block, d):
