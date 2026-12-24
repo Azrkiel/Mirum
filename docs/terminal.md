@@ -34,6 +34,7 @@ Linux, with no Docker. The finished part opens in your browser in 3D.
 If the terminal does not find `mirum`, run `uv tool update-shell` and open a new one. To update, run the command in
 step 2 again with `--reinstall`. To remove it, run `uv tool uninstall mirum`.
 
+It needs Windows 10 or later, a Mac with macOS 14 or later (13 with an Intel processor), or a Linux from about 2020 on.
 Installed, it takes about 1 GB, most of it the CAD kernel. On Windows, a missing `VCRUNTIME140.dll` message means the
 [Visual C++ runtime](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist) is not installed.
 
@@ -80,16 +81,64 @@ Mirum checks that the result is one valid solid. It cannot check that it is what
 
 - Your sign-in is kept in one file in a folder that only your user can open: `%LOCALAPPDATA%\Mirum` on Windows,
   `~/.config/mirum` elsewhere. `mirum logout` revokes it.
-- Your description goes to OpenAI. Nothing goes to Mirum, which has no server here.
+- Your description goes to OpenAI, and so do pictures and sizes made from files you add. Nothing goes to Mirum, which has no server here.
 - See or limit what Mirum uses at <https://chatgpt.com/settings/usage>.
 - `mirum models` lists the models your plan offers, and `mirum models --use NAME` picks one.
 
 A build stops at its time limit and, on Windows and Linux, at 6 GB of memory. macOS does not enforce the memory limit.
 
+## Add a drawing, picture, 3D file or video
+
+Put the file's path in the description. In the menu, press `d` and drag the file into the window, or drag it in at the
+first question. In a command, it is a word like any other:
+
+```powershell
+mirum describe "C:\My parts\bracket.png" --as make
+mirum describe "make it 20 mm longer and add a rib" "C:\My parts\bracket.step" --as change
+mirum describe "a cover that fits this" "C:\My parts\walk around.mp4" --as fit
+```
+
+Quotes are only needed around a path with spaces. `@bracket.png` works too. Up to two files at a time.
+Mirum does not open a path on a network share (`\\server\...`): copy the file over, or use its drive letter.
+
+| File | What Mirum takes from it |
+|---|---|
+| STEP, IGES, 3MF | Exact size, volume and, for STEP and IGES, every round hole, measured on your computer |
+| STL, OBJ | The same without holes. They store no unit, so Mirum asks for it |
+| PDF, DXF | The printed sizes, checked against the numbers in the file's own text |
+| PNG, JPEG, WebP, BMP | The printed sizes and the form, as ChatGPT reads them. You check them |
+| MP4, MOV, WebM, MKV, AVI | Up to 8 still pictures, read like a photo |
+
+**Limits:** 20 MB for a file, 1 GB and 10 minutes for a video, 6 pages of a PDF, and 2.5 minutes to read one file.
+
+**Video:** the ChatGPT sign-in takes pictures but no video or sound, so Mirum picks sharp frames spread over the video and
+leaves out the ones that repeat. Walk slowly around the part, and hold a ruler or a drawing with sizes in view. What you
+say in the video is not heard, so type it. Eight pictures cover a short video best.
+
+**What the file is for** changes the result, so Mirum asks, or you say it with `--as`:
+
+- `make`: this is the part to make. The only choice that takes sizes from the file as fixed.
+- `change`: start from this part and change it as you described.
+- `fit`: the new part has to fit this one.
+
+**Which sizes count:** your own words always win. After them come sizes measured on a 3D file, then printed ones that the
+file's own text or you confirm. Mirum lists what ChatGPT read. Press Enter if it is right, or type `2 45` to correct
+number 2. An estimate is never treated as a fixed size. With `--yes` nobody checks the list, so sizes that were only read
+from a picture stay a guide.
+
+With `make`, the finished STEP part is measured and compared with those sizes, and with a 3D file's size, volume and
+number of holes. A difference is shown as a failed check. Matching numbers do not prove that the shape is the same.
+
+ChatGPT gets pictures that Mirum drew again from the file, and the sizes. The file itself, its name, its folder and its
+hidden data, such as where a photo was taken, stay on your computer. A picture shows what it shows, so look at what else
+is in the photo. Files are read in a separate process with a time and memory limit and no access to your sign-in through
+its environment; it is not a sandbox, so add only files you would also open yourself. Each picture, drawing or video costs
+one more request (two if the first answer is unusable), and its pictures go along with every request for the design, so it
+uses more of your plan than text.
+
 ## What still needs the Docker version
 
 - Mirum's older pipeline, where the model writes CadQuery code. That code must run in the Linux sandbox.
-- Reading drawings, pictures and CAD files.
 - The PicoGK builder for the rocket chamber. The terminal version builds the same shape from the same sizes with its
   own mesher, because Mirum has PicoGK's runtime only for Linux. The same checker judges both.
 - The beam, plate and heat pages, and the CAD evaluations.

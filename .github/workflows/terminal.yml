@@ -12,6 +12,8 @@ on:
       - "backend/dragsters/**"
       - "backend/engineering/**"
       - "backend/gliders/**"
+      - "backend/reference_inputs/**"
+      - "backend/tests/reference_files.py"
       - "backend/vendor/**"
       - ".github/workflows/terminal.yml"
   pull_request:
@@ -66,6 +68,37 @@ jobs:
           done
           cat parts/last-error.txt 2>/dev/null || true
           test -z "$failed" || { echo "Failed:$failed"; exit 1; }
+      # What a file becomes before ChatGPT is asked. The tests job reads every format; this is the installed copy.
+      - name: Read a STEP part, a drawing and a video with the installed command
+        run: |
+          python=tools/mirum/bin/python
+          test "$RUNNER_OS" != Windows || python=tools/mirum/Scripts/python.exe
+          mkdir "read me"
+          cat > read.py <<'EOF'
+          import sys
+          from pathlib import Path
+          import av
+          import ezdxf
+          import numpy as np
+          from mirum_terminal import attach, reader
+          folder = Path('read me').resolve()
+          sheet = ezdxf.new(setup=True)
+          sheet.modelspace().add_linear_dim(base=(0, -10), p1=(0, 0), p2=(80, 0), override={'dimlfac': 1}).render()
+          sheet.saveas(folder / 'plate 80.dxf')
+          with av.open(str(folder / 'walk around.mp4'), 'w') as out:
+              stream = out.add_stream('libx264', rate=10)
+              stream.cctx.width, stream.cctx.height, stream.cctx.pix_fmt = 320, 240, 'yuv420p'
+              for n in range(30):
+                  picture = np.full((240, 320, 3), 60 * (1 + n // 10), np.uint8)
+                  out.mux(stream.encode(av.VideoFrame.from_ndarray(picture, format='rgb24')))
+              out.mux(stream.encode())
+          for path in (sys.argv[1], str(folder / 'plate 80.dxf'), str(folder / 'walk around.mp4')):
+              found = reader.read(reader.open_file(attach.find([f'like "{path}" but longer'])[1][0]))
+              print(path, found.opened.label, len(found.pictures()), found.times, found.reference.measured)
+              assert found.pictures()
+          assert len(found.times) == 3
+          EOF
+          "$python" read.py "$(ls parts/motor-housing-*/motor-housing.step)"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
@@ -78,7 +111,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        os: [windows-latest, macos-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults:
