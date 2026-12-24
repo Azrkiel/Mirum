@@ -14,17 +14,18 @@ from mirum_terminal.signin import SignInError, Store
 
 @pytest.fixture
 def built(monkeypatch, tmp_path):
-    jobs = []
+    jobs, drawn = [], []
 
-    def run(job, *, name, timeout_s, root=None, say=print):
+    def run(job, *, name, timeout_s, root=None, say=print, given=None):
         jobs.append(job)
+        drawn.append(given)
         say('working')
         return tmp_path / name, {'files': [['part.step', 'the part'], ['view.html', 'the 3D view']], 'notes': [], 'facts': [['Size', '1 mm']],
                                  'checks': [{'name': 'One solid', 'passed': True}]}
     monkeypatch.setattr(build, 'run', run)
     opened = []
     monkeypatch.setattr(cli, 'open_view', lambda screen, folder: opened.append(folder))
-    jobs_opened = type('Built', (), {'jobs': jobs, 'opened': opened})
+    jobs_opened = type('Built', (), {'jobs': jobs, 'opened': opened, 'given': drawn})
     return jobs_opened
 
 
@@ -194,7 +195,7 @@ def test_what_chatgpt_read_is_shown_whole(built, monkeypatch, tmp_path, folder):
     reading['dimensions'][0]['label'] = 'Distance from the front edge of the base plate to the back of the upright'
     _chatgpt(monkeypatch, json.dumps(reading), _design(assumed=['Corners are sharp.']))
 
-    def run(job, *, name, timeout_s, root=None, say=print):
+    def run(job, *, name, timeout_s, root=None, say=print, given=None):
         built.jobs.append(job)
         return tmp_path / name, {'files': [], 'facts': [], 'checks': [], 'notes': [*job['notes'], 'One more thing.']}
     monkeypatch.setattr(build, 'run', run)
@@ -302,6 +303,20 @@ def test_view_holds_the_mesh_and_needs_no_network(tmp_path):
     assert "default-src 'none'" in page
 
 
+def test_files_made_later_are_listed_in_the_view(tmp_path):
+    nasty = '</script>\u2028'
+    _, _, page = _view(tmp_path, title=nasty)
+    before = preview.read_view(tmp_path / 'view.html')
+    for what in ('old', 'new'):  # drawn again, the same name is listed once
+        preview.add_files(tmp_path / 'view.html', [('x-drawing.pdf', what)])
+    after = preview.read_view(tmp_path / 'view.html')
+    assert after == {**before, 'files': [['x-drawing.pdf', 'new']]} and after['title'] == nasty
+    assert (tmp_path / 'view.html').read_text(encoding='utf-8').count('</script>') == 1
+    (tmp_path / 'view.html').write_text('<p>from an older Mirum</p>', encoding='utf-8')
+    preview.add_files(tmp_path / 'view.html', [('a', 'b')])
+    assert (tmp_path / 'view.html').read_text(encoding='utf-8') == '<p>from an older Mirum</p>'
+
+
 def test_text_from_a_model_cannot_become_markup(tmp_path):
     nasty = '</script><script>alert(1)</script><!--\u2028'
     _, _, page = _view(tmp_path, title=nasty, note=nasty)
@@ -405,3 +420,69 @@ def test_a_failed_check_is_a_failed_command(monkeypatch, tmp_path, capsys):
         'files': [], 'notes': [], 'facts': [], 'checks': [{'name': 'Overall size limit', 'passed': False}]}))
     assert cli.main(['make', 'valve-manifold']) == 1
     assert 'did not pass' in capsys.readouterr().out
+
+
+# ------------------------------------------------------------------ the 2D drawing
+
+@pytest.fixture
+def drew(monkeypatch, tmp_path):
+    """The builder and the drawer replaced; what each was asked for."""
+    part = tmp_path / 'housing'
+    part.mkdir()
+    (part / 'housing.step').write_text('step')
+    seen = []
+
+    def run(job, *, given=None, **_):
+        seen.append(given)
+        return part, {'files': [['housing.step', 'the part']], 'notes': [], 'facts': [], 'draw': 'housing.step',
+                      'draw_title': 'Housing', 'checks': [{'name': 'One solid', 'passed': True}]}
+
+    def draw(step, *, title, given, into, root, say):
+        seen.append((step.name, title, given, into))
+        return into or tmp_path / 'new', {'files': [['housing-drawing.pdf', 'the drawing']], 'notes': []}
+    monkeypatch.setattr(build, 'run', run)
+    monkeypatch.setattr(build, 'draw', draw)
+    return type('Drew', (), {'seen': seen, 'part': part})
+
+
+def test_what_only_the_person_knows_is_passed_on(drew, capsys):
+    assert cli.main(['make', 'motor-housing', '--material', 'Steel', '--thread', '5=M6x1', '--note', 'A', '--note', 'B']) == 0
+    assert drew.seen == [{'material': 'Steel', 'tolerance': '', 'finish': '', 'threads': ['5=M6x1'], 'notes': ['A', 'B'],
+                          'paper': 'letter', 'first_angle': False}]
+    out = capsys.readouterr().out
+    assert 'NOT GIVEN for tolerance and finish' in out and 'mirum drawing' in out
+    assert cli.main(['make', 'motor-housing', '--material', 'x', '--tolerance', 'y', '--finish', 'z']) == 0
+    assert 'NOT GIVEN' not in capsys.readouterr().out
+
+
+def test_the_menu_offers_to_complete_the_drawing(drew, monkeypatch, tmp_path):
+    out = menu(monkeypatch, Store(tmp_path), '3', '', 'd', '6061-T6', '', 'as machined', 'nonsense', '5=M6, 6=M7x1', 'q')
+    assert 'Write a thread as' in out  # and it asks again
+    assert drew.seen[1] == ('housing.step', 'Housing', {'material': '6061-T6', 'finish': 'as machined',
+                                                       'threads': ['5=M6', '6=M7x1']}, drew.part)
+    drew.seen.clear()
+    menu(monkeypatch, Store(tmp_path), '3', '', '', 'q')
+    assert len(drew.seen) == 1  # Enter leaves the drawing as it is
+
+
+@pytest.mark.parametrize('argv, says', [
+    (['--thread', '6=M6'], 'hole of about'), (['--material', 'x' * 99], 'too long'), (['--note', '\u9ed1'], 'Latin')])
+def test_what_a_drawing_cannot_carry_stops_before_the_build(drew, argv, says, capsys):
+    assert cli.main(['make', 'motor-housing', *argv]) == 1
+    assert says in capsys.readouterr().err and not drew.seen
+
+
+def test_drawing_of_a_folder_and_of_a_file(drew, tmp_path, capsys):
+    assert cli.main(['drawing', str(drew.part), '--finish', 'as machined']) == 0
+    assert drew.seen[0][:2] == ('housing.step', 'Housing') and drew.seen[0][3] == drew.part
+    assert cli.main(['drawing', str(drew.part / 'housing.step'), '--title', 'Lid']) == 0
+    assert drew.seen[1][1] == 'Lid' and drew.seen[1][3] is None
+    capsys.readouterr()
+    (drew.part / 'other.STP').write_text('step')
+    (tmp_path / 'mesh.stl').write_text('stl')
+    for path, says in ((drew.part, '2 STEP files'), (tmp_path, 'no STEP file'), (tmp_path / 'mesh.stl', 'not a STEP file')):
+        assert cli.main(['drawing', str(path)]) == 1
+        assert says in capsys.readouterr().err
+    (drew.part / 'tray.step').write_text('step')
+    assert cli.main(['drawing', str(drew.part)]) == 0
+    assert drew.seen[-1][:2] == ('tray.step', 'Equipment bay tray')

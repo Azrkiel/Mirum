@@ -29,6 +29,12 @@ def test_every_shape_builds_and_passes_its_checks(shape_id, tmp_path):
     assert {f[0] for f in result['files']} | {'sizes.csv'} == {p.name for p in folder.iterdir()}
     assert all((folder / f[0]).stat().st_size > 100 for f in result['files'])
     assert [p for p in tmp_path.iterdir()] == [folder]  # nothing left behind
+    drawings = {p.suffix for p in folder.glob('*-drawing.*')}
+    if shape_id in ('rocket-chamber', 'glider'):  # meshes
+        assert not drawings and (shape_id == 'glider' or any('no 2D drawing' in n for n in result['notes']))
+    else:
+        assert drawings == {'.pdf', '.dxf'}
+        assert f'{result["draw"][:-5]}-drawing.pdf' in (folder / 'view.html').read_text(encoding='utf-8')
 
 
 def solid(folder):
@@ -101,3 +107,32 @@ def test_report_and_view_agree_with_the_file(tmp_path):
     report = json.loads((folder / 'report.json').read_text())
     assert report['measured']['volume'] == pytest.approx(solid(folder).Volume(), rel=1e-6)
     assert 'Hydraulic valve manifold' in (folder / 'view.html').read_text(encoding='utf-8')
+
+
+def test_a_drawing_that_goes_wrong_never_costs_the_part(tmp_path):
+    shape = shapes.get('valve-manifold')
+    job = {'title': shape.title, 'source': shape.spec({}).decode(), 'name': shape.id, 'shape': shape.id}
+    folder, result = build.run(job, name=shape.id, timeout_s=900, root=tmp_path, given={'threads': ['5=M6x1']})
+    assert (folder / 'valve-manifold.step').is_file() and result['draw'] is None and not list(folder.glob('*drawing*'))
+    assert any(n.startswith('There is no 2D drawing: The part has no round hole') for n in result['notes'])
+    assert {f[0] for f in result['files']} | {'sizes.csv'} == {p.name for p in folder.iterdir()}
+
+
+def test_a_drawing_is_made_again_in_place(tmp_path):
+    import pypdfium2
+    folder, result = make(shapes.get('dragster-wedge'), tmp_path)
+    before = {p.name for p in folder.iterdir()}
+    step = folder / result['draw']
+    for material in ('Balsa', 'Pine'):
+        into, again = build.draw(step, title='Wedge', given={'material': material}, into=folder)
+        assert into == folder and {p.name for p in folder.iterdir()} == before
+    page = pypdfium2.PdfDocument(folder / again['files'][0][0])
+    text = page[0].get_textpage().get_text_range()
+    page.close()
+    assert 'Pine' in text and 'Balsa' not in text
+    other, _ = build.draw(step, title='Wedge', root=tmp_path / 'elsewhere')
+    assert other.parent == tmp_path / 'elsewhere' and len(list(other.iterdir())) == 2
+    whole = tmp_path / 'broken.step'
+    whole.write_text('not a step file')
+    with pytest.raises(build.BuildError):
+        build.draw(whole, title='x', root=tmp_path / 'elsewhere')
