@@ -830,12 +830,21 @@ def _prefer(part: Part, views: list, offered: list) -> None:
                         d.cost -= 0.25
 
 
+def _cuts(view: View, group) -> bool:
+    """Whether a section goes through the middle of one of these holes."""
+    axis, at = view.section
+    return any(axis != m.axis and abs(m.centre[others(m.axis).index(axis)] - at) < 1e-3 for m in group.members)
+
+
 def score(part: Part, views: list, blind: int = 0) -> tuple:
     """``blind`` is how many edges of the part no view shows as seen."""
     offered = [d for v in views for d in candidates(part, v)] + _edge_rounds(part, views)
     _prefer(part, views, offered)
     chosen, missing = settle(part, views, offered)
     price = 0.5 * MISSING_COST * unseen(part, views) + UNSEEN_COST * blind
+    meeting = [g for g in part.groups if g.members[0].into and g.members[0].steps]  # holes that run into other holes
+    if not any(v.section and _cuts(v, g) for v in views for g in meeting):
+        price += 4 * len(meeting)  # how they meet is hard to see from outside
     for k, view in enumerate(views):
         price += (0 if k == 0 else VIEW_COST) + 2.5 * bool(view.section) + 6 * (view.place[0] == 2)
         price += 0.12 * min(12, sum(line.hidden for line in view.lines)) * (not view.section)

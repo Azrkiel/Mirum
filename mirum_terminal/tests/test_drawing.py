@@ -319,6 +319,14 @@ def test_a_block_worked_on_every_side_shows_every_side():
     assert len(drawn('plate').views) == 2 and len(drawn('flange').views) == 2
 
 
+def test_holes_that_meet_inside_are_cut_open():
+    b = slab(150, 60, 40).cut(cq.Workplane('YZ').center(20, 20).circle(6).extrude(150))
+    b = b.cut(cq.Workplane(origin=(0, 0, 40)).pushPoints([(30, 20), (75, 20), (120, 20)]).circle(4).extrude(-20))
+    b = b.cut(cq.Workplane('XZ').pushPoints([(30, 20), (75, 20), (120, 20)]).circle(3).extrude(-20))
+    (cut,) = [v for v in drawing.draw(b.val().wrapped, title='m', model='m.step').views if v.section]
+    assert cut.section[0] == 0 and min(abs(cut.section[1] - x) for x in (30, 75, 120)) < 1e-3
+
+
 @every
 def test_there_is_always_a_picture_from_a_corner(name):
     d = drawn(name)
