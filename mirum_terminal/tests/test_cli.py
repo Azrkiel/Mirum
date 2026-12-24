@@ -157,7 +157,7 @@ def test_a_picture_dragged_into_the_menu(built, monkeypatch, tmp_path, folder):
     assert account.pictures == [1, 1] and 'My parts' not in str(account.asked) and 'plate.png' not in str(account.asked)
     assert '[file 1] but 55 mm wide' in account.asked[1][1] and '1.1 overall length: 80 mm' in account.asked[1][1]
     job = built.jobs[0]
-    assert job['wanted'] == {'models': [], 'sizes': [
+    assert job['wanted'] == {'models': [], 'skipped': [], 'sizes': [
         {'kind': 'overall_length', 'label': 'overall length', 'value_mm': 80.0, 'name': 'plate.png'}]}
     assert 'plate.png but 55 mm wide' in job['notes'][0] and 'because you wrote "55 mm wide"' in text
 
@@ -194,6 +194,28 @@ def test_an_unknown_unit_is_asked_for(built, monkeypatch, tmp_path, folder):
     assert '1.1 overall length: 50.8 mm' in account.asked[1][1]
 
 
+def test_where_things_are_is_not_told_when_a_build_breaks(monkeypatch, folder, tmp_path, capsys):
+    broken = tmp_path / 'broken.py'
+    broken.write_text(f'import json\nprint(json.dumps({{"failed": r"bad file {tmp_path / "out" / "x.step"}", '
+                      '"unexpected": True}))\n')
+    monkeypatch.setattr(build, 'WORKER', broken)
+    account = _chatgpt(monkeypatch, *[_design()] * 3)
+    assert cli.main(['describe', 'a block', '--yes', '--out', str(tmp_path / 'out')]) == 1
+    assert 'bad file ...' in account.asked[1][1] and str(tmp_path) not in str(account.asked)
+    assert 'last-error.txt' not in str(account.asked) and 'last-error.txt' in capsys.readouterr().err
+
+
+def test_mirum_s_own_question_is_not_the_person_s_words(built, monkeypatch, tmp_path, folder):
+    """Two files that disagree: the question names both sizes, so it must not count as what the person wrote."""
+    (folder / 'other.png').write_bytes(samples.picture())
+    hundred = ('overall_length', 100, 'mm', '100 mm')
+    account = _chatgpt(monkeypatch, _read(LENGTH, ('overall_width', 50, 'mm', '50 mm')), _read(hundred), _design(
+        changed=[{'id': '1.2', 'words': '100 mm'}]))
+    text = menu(monkeypatch, Store(tmp_path), 'plate.png other.png', '', '', 'the first', '', 'q')
+    assert 'Which overall length is right: 80 mm and 100 mm?' in account.asked[2][1] and 'the first' in account.asked[2][1]
+    assert [s['kind'] for s in built.jobs[0]['wanted']['sizes']] == ['overall_width'] and 'because you wrote' not in text
+
+
 def test_a_size_changed_by_hand_is_not_held_against_the_file(built, monkeypatch, tmp_path, folder):
     _chatgpt(monkeypatch, _read(LENGTH), _design())
     menu(monkeypatch, Store(tmp_path), 'plate.png', '', '1 7', '', 'q')
@@ -207,7 +229,7 @@ def test_describe_takes_files_as_a_command(built, monkeypatch, folder, capsys):
     out = capsys.readouterr().out
     assert 'Measured 1,000 x 500 x 200 mm' in out and 'hold [file 1] and [file 2]' in account.asked[1][1]
     assert account.pictures == [1, 2] and 'FILE 2 (STL mesh): the new part has to work with this one' in account.asked[1][1]
-    assert built.jobs[0]['wanted'] == {'sizes': [], 'models': []}
+    assert built.jobs[0]['wanted'] == {'sizes': [], 'models': [], 'skipped': []}
 
 
 @pytest.mark.parametrize('argv, says', [

@@ -321,7 +321,7 @@ def _mel(source: bytes, name: str, out: Path, say):
 
 def _compare(wanted: dict, result: dict, out: Path) -> None:
     """Adds how the part's own STEP file agrees with the files it was made from."""
-    if not wanted['sizes'] and not wanted['models']:
+    if not any(wanted.values()):
         return
     step = next((out / name for name, _ in result['files'] if name.endswith('.step')), None)
     if step is None:

@@ -14,8 +14,6 @@ from urllib.parse import unquote, urlsplit
 from .shapes import SizeError, plain
 
 MAX_FILES = 2
-READS = ('A PNG, JPEG, WebP or BMP picture, a PDF or DXF drawing, a STEP, IGES, STL, OBJ or 3MF model, or an MP4, MOV, '
-         'WebM, MKV or AVI video')
 # What someone may mean as a file. The ones Mirum cannot read are here too: they get a refusal that names an export.
 _ENDINGS = ('png jpg jpeg jfif webp bmp pdf dxf step stp iges igs stl obj 3mf mp4 m4v mov webm mkv avi '
             'dwg heic heif avif gif svg tif tiff sldprt sldasm ipt f3d glb gltf ply zip 3gp mts wmv').split()
@@ -23,6 +21,25 @@ _END = re.compile(r'\.(?:%s)(?![\w.-]*\w)' % '|'.join(_ENDINGS), re.I)
 _PAIRS = {'"': '"', "'": "'", '\u201c': '\u201d', '\u2018': '\u2019', '\u201e': '\u201c', '<': '>', '`': '`'}
 _HIDDEN = dict.fromkeys(map(ord, '\u200e\u200f\u202a\u202b\u202c\u2066\u2067\u2068\u2069\ufeff'))  # Windows copies these
 _LONGEST = 1024
+_MOST_TEXT = 20_000
+_MOST_LOOKUPS = 1500  # of the disk for one description; ordinary ones need a few dozen
+_NETWORK = re.compile(r'[\\/]{2}|[\\/]\?')
+
+
+class _Lookups:
+    """Finds files, with a limit on how often it asks the disk, so no text can keep the app busy."""
+
+    def __init__(self):
+        self.left = _MOST_LOOKUPS
+
+    def find(self, text: str, quote: str = '') -> Path | None:
+        for spelling in _spellings(text, quote):
+            self.left -= 1
+            if self.left < 0:
+                raise SizeError('Mirum cannot tell where the file names are in that text. Put each path in double quotes.')
+            if path := _file(spelling):
+                return path
+        return None
 
 
 def _file(text: str) -> Path | None:
@@ -34,6 +51,9 @@ def _file(text: str) -> Path | None:
         text = unquote(urlsplit(text).path)
         if re.match(r'/[A-Za-z]:', text):  # file:///C:/parts/a.png
             text = text[1:]
+    # Asking Windows about a file on \\server signs the person in there, and the text may be pasted from anywhere.
+    if _NETWORK.match(text):
+        return None
     try:
         path = Path(text).expanduser()
         return path.absolute() if path.is_file() else None
@@ -50,23 +70,22 @@ def _spellings(text: str, quote: str = ''):
         yield re.sub(r'\\(.)', r'\1', text)
 
 
-def _find(text: str, quote: str = '') -> Path | None:
-    return next((p for p in map(_file, _spellings(text, quote)) if p), None)
-
-
 def _looks_like_path(text: str) -> bool:
     return bool(re.search(r'[\\/]', text) or _END.search(text))
 
 
-def _at(text: str, i: int) -> tuple[Path, int] | None:
+def _at(text: str, i: int, disk: _Lookups) -> tuple[Path, int] | None:
     """(file, where its text ends) for a path written at ``text[i]``."""
     start = i + 1 if text[i] == '@' and i + 1 < len(text) else i  # "@part.png", as in Claude Code and Codex
     quote = text[start]
     if quote in _PAIRS:
         end = start
-        while (end := text.find(_PAIRS[quote], end + 1)) != -1 and end - start <= _LONGEST:
+        for _ in range(8):
+            end = text.find(_PAIRS[quote], end + 1)
+            if end == -1 or end - start > _LONGEST:
+                break
             inside = text[start + 1:end]
-            if _looks_like_path(inside) and (path := _find(inside, quote)):
+            if _looks_like_path(inside) and (path := disk.find(inside, quote)):
                 return path, end + 1
             if quote != "'":  # only single quotes hold an escaped one of their own
                 break
@@ -77,18 +96,21 @@ def _at(text: str, i: int) -> tuple[Path, int] | None:
         return None
     # Without quotes a path may still have spaces in it, so try every ending from here on, the nearest first.
     for m in _END.finditer(text, start, start + _LONGEST):
-        if path := _find(text[start:m.end()]):
+        if path := disk.find(text[start:m.end()]):
             return path, m.end()
     word = re.match(r'(?:\\.|\S)+', text[start:]).group(0)
     if start > i or re.search(r'[\\/]', word):  # any other file, when it is clearly written as one
         for shorter in (word, word.rstrip('.,;:!?)]')):
-            if path := _find(shorter):
+            if path := disk.find(shorter):
                 return path, start + len(shorter)
     return None
 
 
 def _missing(text: str) -> None:
     """Refuses a path to nothing, so a typing mistake is not sent as if it were part of the description."""
+    if m := re.search(r'(?:file:)?[\\/]{2,}[^\s\\/]+[\\/][^"\'\n]*', text):
+        if _END.search(m.group(0)) and not re.search(r'https?:$', text[:m.start()]):
+            raise SizeError('Mirum does not open files from a network address. Copy the file to this computer first.')
     if m := re.search(r'\bhttps?://\S+', text):
         if _END.search(m.group(0)):
             raise SizeError('Mirum does not download files. Save the file on this computer and add it from there.')
@@ -111,6 +133,9 @@ def find(parts) -> tuple[str, list[Path]]:
             same = len(files)
         return f'[file {same}]'
 
+    if sum(map(len, parts := list(parts))) > _MOST_TEXT:
+        raise SizeError('That is too much text. Say what the part is in a few sentences.')
+    disk = _Lookups()
     out: list[str] = []
     typed: list[str] = []
 
@@ -119,7 +144,7 @@ def find(parts) -> tuple[str, list[Path]]:
         typed.clear()
         left = []
         while i < len(text):
-            if found := _at(text, i):
+            if found := _at(text, i, disk):
                 before = text[plain_from:i]
                 left += [re.sub(r'(?:^|(?<=\s))&\s*$', '', before), mark(found[0])]  # PowerShell's "& 'C:\...'"
                 i = plain_from = found[1]

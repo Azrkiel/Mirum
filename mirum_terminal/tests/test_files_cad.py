@@ -33,7 +33,7 @@ def test_a_dxf_brings_its_numbers_and_unit(tmp_path):
     sheet.header['$INSUNITS'] = 4
     space = sheet.modelspace()
     space.add_lwpolyline([(0, 0), (80, 0), (80, 50), (0, 50)], close=True)
-    space.add_linear_dim(base=(0, -10), p1=(0, 0), p2=(80, 0)).render()
+    space.add_linear_dim(base=(0, -10), p1=(0, 0), p2=(80, 0), override={'dimlfac': 1}).render()
     sheet.saveas(tmp_path / 'plate.dxf')
     found = reader.read(reader.open_file(tmp_path / 'plate.dxf')).reference
     assert 80 in found.printed_numbers and found.units == 'mm' and len(found.pages) == 1
@@ -65,12 +65,12 @@ def test_the_finished_part_is_checked_against_the_file(tmp_path):
     same = reader.read(reader.open_file(plate(tmp_path / 'one.step', holes=1))).reference.measured
     other = reader.read(reader.open_file(plate(tmp_path / 'long.step', length=120))).reference.measured
     checks, notes = make(tmp_path, dict(sizes=sizes, models=[dict(name='one.step', measured=same),
-                                                             dict(name='long.step', measured=other)]))
+                                                             dict(name='long.step', measured=other)], skipped=['new.step']))
     assert checks['Overall length 100 mm, from a.png'] and checks['Hole diameter 6.5 mm, from a.png']
     assert not checks['Overall width 60 mm, from a.png'] and not checks['Hole diameter 8 mm, from a.png']
     assert checks['Volume as in one.step'] and checks['Round holes as in one.step']
     assert not checks['Largest size as in long.step (100, not 120)'] and not checks['Round holes as in long.step (1, not 4)']
-    assert any('not the shape itself' in n for n in notes)
+    assert any('not the shape itself' in n for n in notes) and any('Not compared with new.step' in n for n in notes)
 
 
 def test_a_file_that_sets_nothing_adds_no_check(tmp_path):

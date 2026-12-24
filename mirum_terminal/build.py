@@ -22,7 +22,19 @@ _PASS_ON = {'PATH', 'HOME', 'LANG', 'LC_ALL', 'LC_CTYPE', 'TMPDIR', 'TMP', 'TEMP
 
 
 class BuildError(Exception):
-    """The part was not made. The message is for the person who asked for it."""
+    """The part was not made. The message is for the person who asked for it, ``reason`` is what ChatGPT may be told:
+    the same without where things are on this computer."""
+
+    def __init__(self, message: str, reason: str | None = None):
+        super().__init__(message)
+        self.reason = message if reason is None else reason
+
+
+def _without_places(text: str, *places: Path) -> str:
+    for place in (*places, Path.home()):
+        for written in (str(place), str(place).replace('\\', '\\\\'), place.as_posix()):
+            text = text.replace(written, '...')
+    return text
 
 
 def default_root() -> Path:
@@ -111,11 +123,12 @@ def run(job: dict, *, name: str, timeout_s: int, root: Path | None = None, say=l
             raise BuildError(f'The build took longer than {timeout_s // 60} minutes and was stopped')
         if 'result' not in outcome:
             reason = plain(outcome.get('failed') or 'The builder stopped before it finished, perhaps out of memory', 600)
+            private = _without_places(reason, stage, root)
             if outcome.get('unexpected') or not outcome:
                 kept = root / 'last-error.txt'
                 os.replace(stage / 'log.txt', kept)  # replaces a link with that name instead of writing through it
                 reason += f'. Details are in {kept}'
-            raise BuildError(reason)
+            raise BuildError(reason, private)
         target = _folder(root, name)
         out.rename(target)
         return target, outcome['result']

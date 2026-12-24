@@ -99,6 +99,7 @@ mirum describe "a cover that fits this" "C:\My parts\walk around.mp4" --as fit
 ```
 
 Quotes are only needed around a path with spaces. `@bracket.png` works too. Up to two files at a time.
+Mirum does not open a path on a network share (`\\server\...`): copy the file over, or use its drive letter.
 
 | File | What Mirum takes from it |
 |---|---|

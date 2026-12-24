@@ -71,7 +71,8 @@ jobs:
       # What a file becomes before ChatGPT is asked. The tests job reads every format; this is the installed copy.
       - name: Read a STEP part, a drawing and a video with the installed command
         run: |
-          python=$(ls tools/mirum/bin/python tools/mirum/Scripts/python.exe 2>/dev/null | head -1)
+          python=tools/mirum/bin/python
+          test "$RUNNER_OS" != Windows || python=tools/mirum/Scripts/python.exe
           mkdir "read me"
           cat > read.py <<'EOF'
           import sys
@@ -82,7 +83,7 @@ jobs:
           from mirum_terminal import attach, reader
           folder = Path('read me').resolve()
           sheet = ezdxf.new(setup=True)
-          sheet.modelspace().add_linear_dim(base=(0, -10), p1=(0, 0), p2=(80, 0)).render()
+          sheet.modelspace().add_linear_dim(base=(0, -10), p1=(0, 0), p2=(80, 0), override={'dimlfac': 1}).render()
           sheet.saveas(folder / 'plate 80.dxf')
           with av.open(str(folder / 'walk around.mp4'), 'w') as out:
               stream = out.add_stream('libx264', rate=10)

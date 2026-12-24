@@ -17,7 +17,10 @@ from .shapes import SizeError, plain
 
 ROLES = {'make': 'reproduce', 'change': 'modify', 'fit': 'context'}
 UNITS = ('mm', 'cm', 'm', 'in', 'ft')
-_SCALED = re.compile(r'\b(?:twice|double|triple)\b', re.I)
+# What makes a phrase about a size: a number with a unit, or a word for a size. "4 ribs" and "M6 screws" are neither.
+_SIZED = re.compile(r"""\d\s*(?:mm|cm|m|in|inch(?:es)?|ft|")(?!\w)|\b(?:long|wide|high|tall|deep|thick|big|large|small|size|
+    length|width|height|depth|thickness|diameter|dia|radius|hole|holes|bore)(?:er)?\b""", re.I | re.X)
+_SCALED = re.compile(r'\b(?:twice|double|triple|half)\b', re.I)
 
 RULES = '''
 
@@ -119,17 +122,26 @@ class Brief:
 
     def changed(self, claims, own: str) -> dict:
         """{size id: the person's words} for the sizes that their own words replace. ChatGPT names them; a claim
-        counts only when those words, with a number in them, really are in what the person wrote."""
-        from reference_inputs.dimension_text import new_numbers
-        ids = {d.id for d in self.required()}
+        counts only when those whole words are in what the person wrote, are about a size, and give another number. A
+        phrase replaces no more sizes than it has numbers."""
+        from reference_inputs.context import close
+        from reference_inputs.dimension_text import numbers
+        sizes = {d.id: d for d in self.required()}
         said = ' '.join(own.split()).casefold()
-        out = {}
+        out: dict = {}
         for claim in claims if isinstance(claims, (list, tuple)) else ():
             if not isinstance(claim, dict) or not isinstance(claim.get('id'), str):
                 continue
             words = plain(claim.get('words', ''), 200).strip()
-            if claim['id'] in ids and words and words.casefold() in said and (
-                    new_numbers(words) or _SCALED.search(words)):
+            if claim['id'] not in sizes or not _SIZED.search(words) or not re.search(
+                    rf'(?<!\w){re.escape(words.casefold())}(?!\w)', said):
+                continue
+            if _SCALED.search(words):
+                out[claim['id']] = words
+                continue
+            d, given = sizes[claim['id']], numbers(words)
+            other = any(not close(n, d.value) and not close(n, d.value_mm) for n in given)
+            if other and list(out.values()).count(words) < len(given):
                 out[claim['id']] = words
         return out
 
@@ -142,7 +154,8 @@ class Brief:
         touched = {int(i.split('.')[0]) for i in changed}
         models = [dict(name=f.name, measured=f.read.reference.measured) for f in self.files
                   if f.role == 'reproduce' and f.read.opened.is_3d and f.read.reference.units and f.index not in touched]
-        return dict(sizes=sizes, models=models)
+        return dict(sizes=sizes, models=models, skipped=[by_file[i].name for i in sorted(touched)
+                                                         if by_file[i].read.opened.is_3d])
 
 
 def compare(path, wanted: dict) -> tuple[list, list]:
@@ -165,5 +178,6 @@ def compare(path, wanted: dict) -> tuple[list, list]:
             checks.append(dict(name=f'{row["name"].capitalize()} as in {model["name"]}'
                                + ('' if same else f' ({got}, not {want})'), passed=same))
         notes.append(f'Sizes, volume and hole count were compared with {model["name"]}, not the shape itself.')
+    notes += [f'Not compared with {name}, because your description changes its sizes.' for name in wanted['skipped']]
     return checks, notes
 

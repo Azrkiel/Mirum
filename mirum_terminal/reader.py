@@ -6,9 +6,11 @@ Video is added here. The person's own file is only ever opened for reading.
 from __future__ import annotations
 
 import base64
+import contextlib
 import re
 import shutil
 import tempfile
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -19,6 +21,7 @@ from .signin import config_folder
 WORKER = Path(__file__).with_name('read_worker.py')
 # Longer than the Docker version's 45 seconds: the first file on a slow laptop waits for the CAD kernel to load.
 TIMEOUT_S = 150
+_PREFIX = 'mirum-reading-'
 
 
 @dataclass(frozen=True)
@@ -51,6 +54,14 @@ class Read:
     def pictures(self) -> tuple[str, ...]:
         return tuple(f'data:{p["mime"]};base64,{base64.b64encode(p["data"]).decode("ascii")}'
                      for p in self.reference.pages)
+
+
+def _tidy() -> None:
+    """Removes what a terminal that was closed in the middle of reading left behind."""
+    for old in Path(tempfile.gettempdir()).glob(f'{_PREFIX}*'):
+        with contextlib.suppress(OSError):
+            if time.time() - old.lstat().st_mtime > 3600:
+                shutil.rmtree(old)  # refuses a link
 
 
 def _here(text: str) -> str:
@@ -90,7 +101,8 @@ def read(opened: Opened, units: str | None = None, *, say=lambda text: None) -> 
     use_backend()
     from reference_inputs.formats import MAX_PAGE_BYTES
     from reference_inputs.store import Reference
-    stage = Path(tempfile.mkdtemp(prefix='mirum-reading-'))
+    _tidy()
+    stage = Path(tempfile.mkdtemp(prefix=_PREFIX))
     try:
         out = stage / 'out'
         out.mkdir()
@@ -98,10 +110,8 @@ def read(opened: Opened, units: str | None = None, *, say=lambda text: None) -> 
         if opened.data is not None:
             source = stage / 'file.bin'
             source.write_bytes(opened.data)
-        home = config_folder()
-        home.parent.mkdir(parents=True, exist_ok=True)
-        home.mkdir(mode=0o700, exist_ok=True)  # the sign-in is kept here too
-        cache = home / 'cache'  # the font lists that drawing a DXF needs; slow to make each time
+        # The font lists that drawing a DXF needs, which are slow to make each time. Not in the folder of the sign-in.
+        cache = config_folder().with_name(f'{config_folder().name}-cache')
         outcome, late = build.converse(
             WORKER, {'source': str(source), 'format': opened.format, 'container': opened.container,
                      'units': units if opened.unitless else None, 'out': str(out)},
