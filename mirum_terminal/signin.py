@@ -27,6 +27,7 @@ from . import use_backend
 
 CALLBACK_PORT = 1455
 WAIT_S = 600
+PICTURES_WAIT_S = 300  # for an answer about pictures, which take longer to look at than text
 USAGE_URL = 'https://chatgpt.com/settings/usage'
 NOTICE = (
     'Before you sign in:\n'
@@ -318,9 +319,10 @@ class Account:
         """``images`` are ``data:`` addresses of pictures, sent beside the prompt."""
         token = self._token()
         provider = _provider()
+        more = {'images': images, 'time_limit': PICTURES_WAIT_S} if images else {}
         try:
             return provider.OpenAIProvider(self.http).complete(token, model, prompt=prompt, instructions=instructions,
-                                                               **({'images': images} if images else {}))
+                                                               **more)
         except provider.ConnectionError as exc:
             refused = images and exc.code == 'provider_error' and exc.status in (400, 413, 415, 422)
             raise SignInError('pictures_refused' if refused else exc.code) from None

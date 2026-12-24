@@ -117,6 +117,29 @@ def test_a_video_becomes_still_frames_in_order(tmp_path, name, codec):
         assert np.nonzero(dark.any(axis=0))[0].mean() == pytest.approx(20 + n * 60 + 24.5, abs=4)
 
 
+def test_a_hand_that_shakes_for_half_a_second_does_not_blur_the_stills(tmp_path):
+    """Found by running a rendered walk-around: the blur outlasted the few neighbouring frames that were compared."""
+    import av
+    from PIL import ImageFilter
+    rng = np.random.default_rng(1)
+    with av.open(str(tmp_path / 'walk.mp4'), 'w') as out:
+        stream = out.add_stream('libx264', rate=30)
+        stream.cctx.width, stream.cctx.height, stream.cctx.pix_fmt = 320, 240, 'yuv420p'
+        for n in range(240):
+            picture = np.full((240, 320), 230, np.uint8)
+            for x in range(n // 3, 320, 40):
+                picture[:, x:x + 20] = 20
+            picture = Image.fromarray(picture).convert('RGB')
+            if n // 12 % 3 == 1:  # 0.4 s of every 1.2 s
+                picture = picture.filter(ImageFilter.BoxBlur(4))
+            noisy = np.asarray(picture).astype(float) + rng.normal(0, 3, (240, 320, 3))
+            out.mux(stream.encode(av.VideoFrame.from_ndarray(np.clip(noisy, 0, 255).astype(np.uint8), format='rgb24')))
+        out.mux(stream.encode())
+    found = read(tmp_path / 'walk.mp4')
+    edges = [np.abs(np.diff(np.asarray(pixels(p).convert('L')).astype(float), axis=1)).max() for p in found.pictures()]
+    assert len(edges) == 8 and min(edges) > 100  # a blurred edge climbs by about 25 a pixel
+
+
 def test_a_video_of_a_still_part_is_one_picture(tmp_path):
     assert len(read(clip(tmp_path / 'still.mp4', moving=False)).times) == 1
 
@@ -221,6 +244,11 @@ def test_a_reader_that_breaks_says_nothing_of_its_insides(tmp_path, monkeypatch)
     with pytest.raises(SizeError) as caught:
         read(save(tmp_path, 'a.png', samples.picture()))
     assert 'secret' not in str(caught.value) and 'could not be read' in str(caught.value)
+
+
+def test_a_name_is_shown_as_the_person_wrote_it(tmp_path):
+    path = save(tmp_path, "Kevin's plate #2, new & small.png", samples.picture())
+    assert reader.open_file(path).name == path.name
 
 
 def test_the_person_s_file_is_untouched(tmp_path):

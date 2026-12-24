@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import build, use_backend, video
-from .shapes import SizeError
+from .shapes import SizeError, plain
 from .signin import config_folder
 
 WORKER = Path(__file__).with_name('read_worker.py')
@@ -72,9 +72,9 @@ def _here(text: str) -> str:
 def open_file(path: Path) -> Opened:
     """What ``path`` is, from its bytes. ``SizeError`` when it cannot be read or is no kind of file Mirum reads."""
     use_backend()
-    from reference_inputs.formats import FORMATS, ReferenceError, detect, display_name
+    from reference_inputs.formats import FORMATS, ReferenceError, detect
     from reference_inputs.store import MAX_UPLOAD_BYTES
-    name = display_name(path.name)
+    name = plain(path.name, 80) or 'the file'
     try:
         with open(path, 'rb') as handle:
             if kind := video.detect(handle.read(64)):

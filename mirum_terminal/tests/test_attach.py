@@ -109,6 +109,12 @@ def test_no_text_keeps_it_busy(folder, text):
         attach.find([text, 'x' * 20_000])
 
 
+def test_a_folder_is_an_error_not_a_description(folder):
+    for way in (str(folder), f'"{folder}"', f'{folder}{os.sep}'):
+        with pytest.raises(SizeError, match='is a folder'):
+            attach.find([way, 'thicker'])
+
+
 def test_own_words():
     assert attach.own_words('[file 1], but [file 2] 10 mm longer.') == 'but 10 mm longer'
 

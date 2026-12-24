@@ -61,6 +61,15 @@ def _file(text: str) -> Path | None:
         return None
 
 
+def _is_folder(text: str) -> bool:
+    text = text.strip().strip('"\'')
+    try:
+        return bool(re.search(r'[\\/].*\w', text)) and not _NETWORK.match(text) and len(text) <= _LONGEST \
+            and Path(text).expanduser().is_dir()
+    except (OSError, ValueError, RuntimeError):
+        return False
+
+
 def _spellings(text: str, quote: str = ''):
     """What a shell's way of writing ``text`` can stand for."""
     yield text
@@ -160,6 +169,8 @@ def find(parts) -> tuple[str, list[Path]]:
         if _looks_like_path(whole) and (path := _file(whole)):
             scan()
             out.append(mark(path))
+        elif _is_folder(whole):
+            raise SizeError(f'{plain(whole, 200)} is a folder. Add the file itself.')
         else:
             typed.append(part)
     scan()
