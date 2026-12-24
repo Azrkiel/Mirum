@@ -337,7 +337,7 @@ def _draw(job: dict, say) -> dict:
         raise BuildFailed(str(exc)) from None
     notes = []
     if not made.complete:
-        notes.append(f'The drawing cannot give every size of the curved surfaces. Send {path.name} with it.')
+        notes.append(f'The drawing does not give every size of this part, such as those of curved surfaces. Send {path.name} with it.')
     return {'files': drawing.write(made, Path(job['out']), f'{path.stem}-drawing'), 'notes': notes}
 
 

@@ -34,6 +34,7 @@ Tolerances for single sizes, such as a bearing fit, are not supported yet: give 
   note. Many positions along one edge are counted from that edge.
 - **Signs:** Ø diameter, R radius, ⌴ counterbore, ⌵ countersink, ↧ depth. `4X` means four times, `EQ SP ON Ø75` equally
   spaced on a circle of 75 mm.
+  `THRU` goes through the whole part, `THRU ONE WALL` only through the wall it is drawn on, and `TO Ø16 BORE` stops where it meets that bore.
 
 What the picture shows is not said again: edges that look square are square, and an arc that runs smoothly into two lines
 touches both. That a hole looks centred is not enough, so its position has a size, except on the center line of a turned
@@ -42,7 +43,7 @@ part, where a note says so.
 ## When a drawing is not enough
 
 - **Curved surfaces**, such as the body of a dragster, get their outside sizes in brackets and the note
-  `SURFACES WITHOUT SIZES: MAKE TO name.step`. Send the STEP file with the drawing. Bent tubes and rings are treated the same way.
+  `WHAT HAS NO SIZE HERE: MAKE TO name.step`. Send the STEP file with the drawing. Bent tubes and rings are treated the same way.
 - **Meshes**, such as the rocket chamber and the glider, have no exact edges to measure, so they get no drawing. The glider has its
   own templates.
 - **Assemblies** are not drawn. The equipment bay comes with a drawing of its tray.

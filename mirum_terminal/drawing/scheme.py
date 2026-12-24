@@ -96,7 +96,7 @@ class Views:
     """Every view that could be drawn, made when first asked for."""
 
     def __init__(self, solid: Solid):
-        self.solid, self.mesh = solid, Mesh(solid.shape, float(np.linalg.norm(solid.high - solid.low)))
+        self.solid, self.mesh = solid, solid.mesh
         self.edges = solid.edges
         self.kept: dict = {}
         self.corners = [j for j in solid.joints if not j.smooth] if self.mesh.plain is None else []
@@ -272,7 +272,7 @@ def hole_note(group, side: float, levels):
     text = count + size(hole.var, hole.r)
     opposite = first.opens[1 if side < 0 else 0]
     if narrow < len(steps) - 1 or opposite:
-        text += ' THRU'
+        text += ' THRU' if first.clear else ' THRU ONE WALL'
     elif first.into:
         text += f' TO Ø{number(first.into)} BORE'
     else:

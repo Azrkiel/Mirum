@@ -125,6 +125,7 @@ class Round:
     bosses: list = field(default_factory=list)  # convex
     cones: list = field(default_factory=list)
     opens: tuple = (False, False)  # whether the hole reaches a flat face at its low and high end
+    clear: bool = True  # whether nothing of the part is in line with it, before or behind
     into: float = 0.0  # diameter of the hole it ends in, when it ends in one
     levels: tuple = ()  # Levels of the centre
     group: object = None
@@ -614,23 +615,38 @@ class _Reader:
         if not r.steps:
             return
         low, high = r.steps[0].low, r.steps[-1].high
-        opens = [False, False]
+        opens, closed, breaks = [False, False], [False, False], [False, False]
+        for c in r.cones:
+            if 'tip' in c.ends:
+                closed[int(c.ends.index('tip'))] = True
         for i in self.members[id(r)]:
             f = self.s.faces[i]
-            for other, j in self.beside[i]:
+            for other, j in self.beside[i] if not f.convex else ():
                 g = self.s.faces[other]
                 at = float(np.mean([p[r.axis] for p in j.ends]))
+                end = 1 if at > high - 1e-3 else 0 if at < low + 1e-3 else None
                 if g.kind == 'plane' and along(g.n) == r.axis:
-                    if g.n[r.axis] > 0 and at > high - 1e-3:
-                        opens[1] = True
-                    elif g.n[r.axis] < 0 and at < low + 1e-3:
-                        opens[0] = True
-                elif g.kind == 'cylinder' and not g.convex and not f.convex and other not in self.members[id(r)] \
-                        and abs(np.dot(g.n, f.n)) < 0.99 and g.r >= f.r - NEAR:
-                    r.into = max(r.into, 2 * g.r)
-                elif other not in self.members[id(r)] and not f.convex and (g.kind != 'cylinder' or g.convex):
-                    opens[int(at > (low + high) / 2)] = True  # it breaks out through a round or sloping wall
-        r.opens = tuple(opens)
+                    if end is not None:  # a face that looks out of the hole is around its mouth, one that looks in its floor
+                        (opens if (g.n[r.axis] > 0) == bool(end) else closed)[end] = True
+                elif other in self.members[id(r)]:
+                    continue
+                elif g.kind == 'cylinder' and not g.convex:
+                    if abs(np.dot(g.n, f.n)) < 0.99 and g.r >= f.r - NEAR:
+                        r.into = max(r.into, 2 * g.r)
+                else:
+                    breaks[int(at > (low + high) / 2)] = True  # perhaps it comes out through a round or sloping wall
+        r.opens = tuple(o or (b and not c) for o, b, c in zip(opens, breaks, closed))
+        if all(r.opens):
+            r.clear = self._clear(r, (low + high) / 2)
+        if any(closed):
+            r.into = 0.0  # it only passes through the other hole, and ends in the part
+
+    def _clear(self, r: Round, at: float) -> bool:
+        a, b = (np.eye(3)[k] for k in others(r.axis))
+        reach = 0.6 * min(s.r for s in r.steps)
+        middle = a * r.centre[0] + b * r.centre[1] + np.eye(3)[r.axis] * at
+        points = np.array([middle, *(middle + reach * d for d in (a, b, -a, -b))])
+        return all(self.s.mesh.seen_from(right, up)(points).all() for right, up in ((a, b), (b, a)))
 
     def groups(self, rounds, main) -> tuple:
         held: dict = {}
@@ -649,7 +665,7 @@ class _Reader:
                     (round(s.r, 3), 0 if k == 0 else round(s.low - r.steps[-1].high, 3), 0) for k, s in enumerate(r.steps))
             if all(r.opens) and len(r.steps) == 1 and not r.cones and not r.bosses:
                 shape = ((round(r.steps[0].r, 3), 0, 0),)  # how long it is follows from the part around it
-            held.setdefault((r.axis, shape, solid, cones, r.opens, round(r.into, 3)), []).append(r)
+            held.setdefault((r.axis, shape, solid, cones, r.opens, r.clear, round(r.into, 3)), []).append(r)
         groups, rings = [], []
         for key, members in held.items():
             group = Group(key, members)

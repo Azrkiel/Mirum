@@ -57,12 +57,12 @@ def scale_text(scale: float) -> str:
 
 
 def arrange(part: Part, views: list, dims: list, given: Given, *, title: str, model: str, date: str, maker: str,
-            paper: str = 'letter', first_angle: bool = False) -> Placed:
+            paper: str = 'letter', first_angle: bool = False, open_sizes: int = 0) -> Placed:
     """The smallest sheet of the family, at the largest scale, that everything fits on with room to read it."""
     sizes = FAMILY[paper] if paper in FAMILY else (paper,)
     said = sum(len(d.lines) or 1 for d in dims)
     crowded = None
-    for name in sizes:
+    for k, name in enumerate(sizes):
         room = SIZES[name][0] - 2 * MARGIN, SIZES[name][1] - 2 * MARGIN - FOOT
         last = name == sizes[-1]
         if not last and said > 0.00055 * room[0] * room[1]:
@@ -71,7 +71,7 @@ def arrange(part: Part, views: list, dims: list, given: Given, *, title: str, mo
             reach = _outline(part, views)
             if reach[0] * scale > room[0] or reach[1] * scale > room[1]:
                 continue
-            if not last and scale < 1 and _smallest_hole(part) * scale < 2:
+            if not last and scale < 1 and _smallest_hole(part) * scale < (2, 1.5, 1.2)[min(k, 2)]:
                 break  # a bigger sheet shows it better
             shown, sizes_ = scheme.refine(part, views, dims, scale, SCALES)
             try:
@@ -85,7 +85,7 @@ def arrange(part: Part, views: list, dims: list, given: Given, *, title: str, mo
                 continue
             dims = sizes_
             _foot(sheet, part, given, dims, blocks, title=title, model=model, date=date, maker=maker, scale=scale,
-                  first_angle=first_angle)
+                  first_angle=first_angle, unsaid=bool(part.loose or open_sizes))
             return Placed(sheet, scale, blocks, name, shown, dims)
     raise crowded or layout.Crowded('the views')
 
@@ -249,7 +249,8 @@ def _picture(sheet: Sheet, lines: list, taken: list) -> None:
 
 # ------------------------------------------------------------------ title block and notes
 
-def _foot(sheet: Sheet, part: Part, given: Given, dims: list, blocks: list, *, title, model, date, maker, scale, first_angle) -> None:
+def _foot(sheet: Sheet, part: Part, given: Given, dims: list, blocks: list, *, title, model, date, maker, scale, first_angle,
+          unsaid: bool) -> None:
     w, h = sheet.size
     sheet.add(Stroke(np.array([(MARGIN, MARGIN), (w - MARGIN, MARGIN), (w - MARGIN, h - MARGIN), (MARGIN, h - MARGIN),
                                (MARGIN, MARGIN)], float), 'FRAME'))
@@ -301,8 +302,8 @@ def _foot(sheet: Sheet, part: Part, given: Given, dims: list, blocks: list, *, t
         notes.append('FEATURES SHOWN ON A CENTER LINE ARE CENTERED ON IT.')
     if any(b.hides for b in blocks):
         notes.append('HIDDEN EDGES LEFT OUT WHERE THEY CROWD A VIEW.')
-    if part.loose:
-        notes.append(f'SURFACES WITHOUT SIZES: MAKE TO {printable(model)}.')
+    if unsaid:
+        notes.append(f'WHAT HAS NO SIZE HERE: MAKE TO {printable(model)}.')
     notes += [printable(n) for n in given.notes]
     room = x0 - MARGIN - 6
     lines = [('NOTES', True)] if notes else []

@@ -12,7 +12,7 @@ from functools import cache
 
 import numpy as np
 import pytest
-from hypothesis import given, settings, strategies as st
+from hypothesis import assume, given, settings, strategies as st
 from hypothesis_profiles import examples
 
 from mirum_terminal import drawing
@@ -162,6 +162,70 @@ def test_the_page_of_the_plate_says_exactly_its_design():
     d = drawn('plate')
     said = Counter(line for dim in d.dims for line in (dim.lines or (dim.text,)))
     assert said == Counter(['80', '50', '6', '60', '30', '10', '10', '40', '25', '4X Ø6 THRU', 'Ø20 THRU'])
+
+
+def test_a_hole_that_passes_another_and_goes_on_has_its_depth():
+    """It said "TO Ø6 BORE", which would stop it at the first hole."""
+    across = cq.Workplane().center(30, 20).circle(3).extrude(25)
+    for deep, says in ((60, 'Ø4 \u21a7 60'), (30, 'Ø4 TO Ø6 BORE'), (90, 'Ø4 THRU')):
+        body = slab(90, 40, 25).cut(across).cut(cq.Workplane('YZ').center(20, 12).circle(2).extrude(deep))
+        d = drawing.draw(body.val().wrapped, title='p', model='p.step')
+        assert d.complete and says in [line for dim in d.dims for line in dim.lines]
+
+
+def hole_notes_are_true(d):
+    """Pushes a thin pin along every hole, right through the part. THRU is true exactly when it meets no material."""
+    whole = cq.Shape.cast(d.part.solid.shape)
+    low, high = d.part.solid.low - 1, d.part.solid.high + 1
+    for dim in d.dims:
+        if dim.kind != 'callout' or not hasattr(dim.about, 'members') or not dim.about.members[0].steps:
+            continue
+        for r in dim.about.members:
+            at = np.zeros(3)
+            at[[(r.axis + 1) % 3, (r.axis + 2) % 3]] = r.centre
+            at[r.axis] = low[r.axis]
+            pin = cq.Solid.makeCylinder(min(s.r for s in r.steps) / 3, high[r.axis] - low[r.axis], cq.Vector(*at),
+                                        cq.Vector(*np.eye(3)[r.axis]))
+            free = whole.intersect(pin).Volume() < 1e-6
+            assert free == dim.lines[0].endswith(' THRU'), (dim.lines, r.centre)
+
+
+@every
+def test_hole_notes_are_true(name):
+    hole_notes_are_true(drawn(name))
+
+
+def test_a_hole_in_one_wall_is_not_called_through():
+    """THRU alone would have a shop drill the wall on the other side too."""
+    box = slab(60, 40, 30).cut(slab(50, 30, 25).translate((5, 5, 5)))
+    for deep, says in ((8, 'Ø4 THRU ONE WALL'), (60, 'Ø4 THRU')):
+        d = drawing.draw(box.cut(cq.Workplane('YZ').center(20, 15).circle(2).extrude(deep)).val().wrapped, title='b', model='b.step')
+        assert d.complete and says in [line for dim in d.dims for line in dim.lines]
+
+
+SPOT = st.tuples(st.sampled_from(['XY', 'XZ', 'YZ']), st.integers(1, 9), st.integers(1, 5), st.sampled_from([1.5, 2, 3.1]),
+                 st.sampled_from([0.3, 0.7, 1]))
+POCKET = st.tuples(st.integers(0, 60), st.integers(0, 40), st.integers(12, 50), st.integers(12, 40), st.integers(2, 25))
+
+
+@settings(max_examples=examples(10))
+@given(st.lists(SPOT, max_size=5), st.lists(POCKET, max_size=2))
+def test_any_block_with_holes_and_pockets_is_defined(holes, pockets):
+    """Holes from three sides that may cross each other and break into pockets: full rank, and nothing over anything."""
+    body = slab(100, 70, 40)
+    for x, y, a, b, deep in pockets:
+        body = body.cut(slab(a, b, deep).translate((x, y, 40 - deep)))
+    for plane, i, j, r, share in holes:
+        wide, high, through = {'XY': (100, 70, 40), 'XZ': (100, 40, 70), 'YZ': (70, 40, 100)}[plane]
+        body = body.cut(cq.Workplane(plane).center(wide * i / 10, high * j / 6).circle(r).extrude(
+            (-1 if plane == 'XZ' else 1) * through * share))
+    assume(body.val().isValid() and len(body.solids().vals()) == 1)
+    d = drawing.draw(body.solids().val().wrapped, title='p', model='p.step')
+    known, dims, n = system(d)
+    assert rank(known + sum(dims, []), n) == n and d.complete
+    hole_notes_are_true(d)
+    boxes = [box for box, _ in d.placed.sheet.text_boxes()]
+    assert not any(a < w and x < c and b < z and y < e for i, (a, b, c, e) in enumerate(boxes) for x, y, w, z in boxes[:i])
 
 
 SIZES = st.integers(4, 60)
