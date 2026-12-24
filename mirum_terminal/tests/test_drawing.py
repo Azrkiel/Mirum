@@ -373,6 +373,18 @@ def test_no_text_touches_another_or_a_line_of_the_part(name):
 
 
 @every
+def test_no_note_or_its_line_covers_an_arrowhead(name):
+    for block in drawn(name).placed.blocks:
+        notes = [box for box in block.boxes]
+        for tip in block.heads:
+            for x0, y0, x1, y1 in notes:
+                assert not (tip[0] < x1 and x0 < tip[2] and tip[1] < y1 and y0 < tip[3])
+            lines = [np.array(line).reshape(2, 2) for line in block.leaders]
+            touching = [line for line in lines if crosses(line, tip)]
+            assert len(touching) <= 1  # its own line, when it is the arrowhead of a note
+
+
+@every
 def test_the_files_open_and_are_true_to_size(name, tmp_path):
     import ezdxf
     import pypdfium2
