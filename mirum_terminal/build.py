@@ -12,9 +12,11 @@ import threading
 from datetime import datetime
 from pathlib import Path
 
-from .shapes import plain
+from . import preview
+from .shapes import plain, slug
 
 WORKER = Path(__file__).with_name('worker.py')
+DRAWING_S = 240  # a drawing takes seconds; one that is still not done by then is given up
 # All the worker is told about this computer. Everything else, secrets included, stays out.
 _PASS_ON = {'PATH', 'HOME', 'LANG', 'LC_ALL', 'LC_CTYPE', 'TMPDIR', 'TMP', 'TEMP', 'SYSTEMROOT', 'SYSTEMDRIVE', 'WINDIR',
             'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'PROGRAMDATA', 'COMSPEC', 'PATHEXT', 'NUMBER_OF_PROCESSORS',
@@ -107,30 +109,84 @@ def converse(worker: Path, job: dict, *, stage: Path, timeout_s: float, say=lamb
     return outcome, late.is_set()
 
 
-def run(job: dict, *, name: str, timeout_s: int, root: Path | None = None, say=lambda text: None) -> tuple[Path, dict]:
-    """(finished folder, result record). ``job`` is a worker job without ``out``. Ctrl+C stops the build."""
-    root = (root or default_root()).expanduser().resolve()
+def _stage(root: Path) -> Path:
     try:
         root.mkdir(parents=True, exist_ok=True)
-        stage = Path(tempfile.mkdtemp(prefix='.building-', dir=root))
+        return Path(tempfile.mkdtemp(prefix='.building-', dir=root))
     except OSError as exc:
         raise BuildError(f'Cannot write to {root}: {exc.strerror}') from None
+
+
+def _work(job: dict, *, stage: Path, root: Path, timeout_s: int, say, what: str = 'build') -> dict:
+    """The worker's result, or ``BuildError`` in words for the person."""
+    outcome, late = converse(WORKER, job, stage=stage, timeout_s=timeout_s, say=say)
+    if late:
+        raise BuildError(f'The {what} took longer than {timeout_s // 60} minutes and was stopped')
+    if 'result' not in outcome:
+        reason = plain(outcome.get('failed') or f'The {what} stopped before it finished, perhaps out of memory', 600)
+        private = _without_places(reason, stage, root)
+        if outcome.get('unexpected') or not outcome:
+            kept = root / 'last-error.txt'
+            os.replace(stage / 'log.txt', kept)  # replaces a link with that name instead of writing through it
+            reason += f'. Details are in {kept}'
+        raise BuildError(reason, private)
+    return outcome['result']
+
+
+def run(job: dict, *, name: str, timeout_s: int, root: Path | None = None, say=lambda text: None,
+        given: dict | None = None) -> tuple[Path, dict]:
+    """(finished folder, result record). ``job`` is a worker job without ``out``. Ctrl+C stops the build. ``given`` is
+    what the person said for the drawing (``GIVEN``)."""
+    root = (root or default_root()).expanduser().resolve()
+    stage = _stage(root)
     out = stage / 'part'
     out.mkdir()
     try:
-        outcome, late = converse(WORKER, {**job, 'out': str(out)}, stage=stage, timeout_s=timeout_s, say=say)
-        if late:
-            raise BuildError(f'The build took longer than {timeout_s // 60} minutes and was stopped')
-        if 'result' not in outcome:
-            reason = plain(outcome.get('failed') or 'The builder stopped before it finished, perhaps out of memory', 600)
-            private = _without_places(reason, stage, root)
-            if outcome.get('unexpected') or not outcome:
-                kept = root / 'last-error.txt'
-                os.replace(stage / 'log.txt', kept)  # replaces a link with that name instead of writing through it
-                reason += f'. Details are in {kept}'
-            raise BuildError(reason, private)
+        result = _work({**job, 'out': str(out)}, stage=stage, root=root, timeout_s=timeout_s, say=say)
+        if result['draw']:
+            try:
+                drawn = _draw(out / result['draw'], out, result['draw_title'], given, stage=stage, root=root, say=say)
+                result['files'] += drawn['files']
+                result['notes'] += drawn['notes']
+            except BuildError as exc:  # the part is good without it
+                result['draw'] = None
+                result['notes'].append(f'There is no 2D drawing: {exc}')
         target = _folder(root, name)
         out.rename(target)
-        return target, outcome['result']
+        return target, result
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+
+
+GIVEN = {'material': '', 'tolerance': '', 'finish': '', 'threads': [], 'notes': [], 'paper': 'letter', 'first_angle': False}
+
+
+def _draw(step: Path, into: Path, title: str, given: dict | None, *, stage: Path, root: Path, say) -> dict:
+    made = stage / 'drawing'
+    made.mkdir()
+    result = _work({'draw': str(step), 'out': str(made), 'title': title, 'date': f'{datetime.now():%Y-%m-%d}',
+                    'given': {**GIVEN, **(given or {})}}, stage=stage, root=root, timeout_s=DRAWING_S, say=say, what='drawing')
+    for path in made.iterdir():
+        os.replace(path, into / path.name)
+    if (into / 'view.html').is_file():
+        preview.add_files(into / 'view.html', result['files'])
+    return result
+
+
+def draw(step: Path, *, title: str, given: dict | None = None, into: Path | None = None, root: Path | None = None,
+         say=lambda text: None) -> tuple[Path, dict]:
+    """(folder, result record) of a drawing of one STEP file, next to the part in ``into`` or in a new folder."""
+    root = (into or root or default_root()).expanduser().resolve()
+    stage = _stage(root)
+    try:
+        out = into or stage / 'part'
+        out.mkdir(exist_ok=True)
+        result = _draw(step, out, title, given, stage=stage, root=root, say=say)
+        if into is None:
+            into = _folder(root, f'{slug(step.stem)}-drawing')
+            out.rename(into)
+        return into, result
+    except OSError as exc:  # such as a drawing that is open in another program
+        raise BuildError(f'Cannot write the drawing: {exc.strerror}') from None
     finally:
         shutil.rmtree(stage, ignore_errors=True)
