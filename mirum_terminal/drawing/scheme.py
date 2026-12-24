@@ -305,16 +305,12 @@ def hole_note(group, side: float, levels):
         text = size(var, wide[1], '⌵ Ø')
         numbers.append(Number(number(angle), angle, [{c.var: 1.0}]))
         far = abs(wide[0] - entry) > NEAR
-        lines.append(f'{text} × {number(angle)}°' + (' FAR SIDE' if far and wide[0] != entry and _beyond(first, c) else ''))
+        lines.append(f'{text} × {number(angle)}°' + (' FAR SIDE' if far else ''))
     if group.ring:
         ring = group.ring
         numbers.append(Number(number(2 * ring.r), 2 * ring.r, [{ring.var: 1.0}], 2.0))
         lines.append(f'EQ SP ON Ø{number(2 * ring.r)}')
     return tuple(lines), numbers
-
-
-def _beyond(r: Round, cone) -> bool:
-    return True
 
 
 # ------------------------------------------------------------------ all possible dimensions
