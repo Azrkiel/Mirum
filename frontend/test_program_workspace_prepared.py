@@ -20,7 +20,7 @@ def test_a_large_artifact_waits_for_a_click_then_survives_reruns():
     assert pw._should_fetch(state, ID, clicked=False) is False
     assert pw._should_fetch(state, ID, clicked=True) is True
     assert pw._should_fetch(state, ID, clicked=False) is True          # the rerun the download click triggers
-    assert state['mel_prepared'] == ID                                  # identity only, no bytes
+    assert state['reverie_prepared'] == ID                                  # identity only, no bytes
 
 
 def test_selecting_another_artifact_drops_the_preparation():

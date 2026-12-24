@@ -1,4 +1,4 @@
-"""MEL 0.3 arithmetic for the rechecker, written from LANGUAGE-0.3.md (MEL R1). Standard library only.
+"""Reverie 0.3 arithmetic for the rechecker, written from LANGUAGE-0.3.md (Reverie R1). Standard library only.
 
 Works on source-map expression nodes (``binary``, ``neg``, ``sqrt``, ``paren``). Each node gives a triple: the
 dimension exponents over (length, mass, time, temperature, angle), an exact enclosure ``(lo, hi)`` of rationals
@@ -89,7 +89,7 @@ class Arith:
     def __init__(self, lookup, charge):
         self.lookup, self.charge = lookup, charge
         self.found: dict[str, dict] = {}
-        self.scope = ''  # MEL 0.4: the instance an expression is expanded in
+        self.scope = ''  # Reverie 0.4: the instance an expression is expanded in
 
     def note(self, node: dict, rule: str, value: float, d: tuple) -> None:
         at = node['op_span']

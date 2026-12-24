@@ -6,7 +6,7 @@ engineering.program.client.ProgramClient. The server holds no store, no service 
 Tools are exactly the registry operations whose transports include mcp (D12): validate, format, plan,
 propose, propose_patch, patch_preview, patch_derive, view_edit, status, inspect, history, diff, run, cancel. create, review, restore, rebuild and export are not
 exposed. inputSchema comes from interface.mcp_input_schema (the same request models the CLI uses). No
-argument is a path, URL or directory: MEL source is a string argument, sent as raw bytes.
+argument is a path, URL or directory: Reverie source is a string argument, sent as raw bytes.
 
 propose (D12): reads the program head through the client, sends X-Mirum-Require-Requirements = the
 head's fixed_requirements_sha256, and never calls stage without a head. The server never supplies review
@@ -53,7 +53,7 @@ _MESSAGES = {
     INTERNAL_ERROR: 'Internal error',
 }
 
-_MEL_TOOLS = frozenset({'validate', 'format', 'plan', 'check'})
+_REVERIE_TOOLS = frozenset({'validate', 'format', 'plan', 'check'})
 
 
 def tool_names() -> tuple[str, ...]:
@@ -168,7 +168,7 @@ class McpServer:
     def _dispatch(self, name: str, arguments: dict):
         spec = api.OPERATIONS_BY_NAME[name]
         source = None
-        if name in _MEL_TOOLS or name in ('propose', 'patch_derive'):
+        if name in _REVERIE_TOOLS or name in ('propose', 'patch_derive'):
             source = self._source(arguments.pop('source', None))
         try:
             request = api.parse_model(spec.input_model, arguments)
@@ -215,7 +215,7 @@ class McpServer:
             data = value.encode('utf-8')
         except UnicodeEncodeError:
             raise api.InterfaceFailure(api.invalid_request('invalid_field', field='source')) from None
-        if len(data) > api.MAX_MEL_BODY_BYTES:
+        if len(data) > api.MAX_REVERIE_BODY_BYTES:
             raise api.InterfaceFailure(api.too_large('body_too_large'))
         return data
 
@@ -237,7 +237,7 @@ class McpServer:
                                     require_requirements_sha256=guard)
 
     def _propose_patch(self, request):
-        """MEL M4: a structured patch staged with the same requirements guard as propose."""
+        """Reverie M4: a structured patch staged with the same requirements guard as propose."""
         guard = self._head_guard(request.program_id)
         return self._client.propose_patch(request.program_id, request.patch, request.source_id,
                                           request.expected_parent, require_requirements_sha256=guard)

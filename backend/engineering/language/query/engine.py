@@ -1,4 +1,4 @@
-"""A demand-driven query engine with early cutoff (MEL scale plan U1.1, U1.5, U1.6).
+"""A demand-driven query engine with early cutoff (Reverie scale plan U1.1, U1.5, U1.6).
 
 A query is a pure function of the inputs and queries it reads. The engine records, for each (query, key), the
 hash of its output and the hash of everything it read. Asked again, it first checks what it read: if every input
@@ -83,7 +83,7 @@ class Context:
 
 
 class Engine:
-    """``push`` (MEL 0.4, U2): also keep reverse dependencies, and on an input change mark every query that read
+    """``push`` (Reverie 0.4, U2): also keep reverse dependencies, and on an input change mark every query that read
     it, directly or through other queries, as dirty. A query that is not dirty is then current without checking
     what it read, so a change costs work only above it, not a walk of the whole memo table. Off by default (U1's
     engine checks every dependency on demand); results are the same either way."""
@@ -110,7 +110,7 @@ class Engine:
         self.fns: dict = {}
         self.counters = Counters()
         self._active: set = set()
-        self.trace: list | None = None  # MEL 0.4 (U2): when a list, every (query, key) that runs is appended
+        self.trace: list | None = None  # Reverie 0.4 (U2): when a list, every (query, key) that runs is appended
         if store is not None:
             for ref in memo_refs:
                 self._load(ref)

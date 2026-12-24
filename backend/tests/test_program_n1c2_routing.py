@@ -1,4 +1,4 @@
-"""N1c-2: (capability, backend) routing, no OCCT fallback, MEL acceptance, negative table, edit and delivered rules."""
+"""N1c-2: (capability, backend) routing, no OCCT fallback, Reverie acceptance, negative table, edit and delivered rules."""
 from __future__ import annotations
 
 import asyncio
@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from engineering.jobs import Admitted, JobController, UnavailableCapability
-from engineering.language.diagnostics import MelError
+from engineering.language.diagnostics import ReverieError
 from engineering.language.semantic import compile_source
 from engineering.program.errors import ProgramError
 from engineering.program.hashing import canonical_json, semantic_sha256
@@ -130,9 +130,9 @@ def test_native_run_passes_backend_to_admit_only_for_native():
     assert "'backend': 'mirum-native'" in source and '**extra' in source
 
 
-# ------------------------------------------------------------------ MEL and the IR
+# ------------------------------------------------------------------ Reverie and the IR
 
-def test_mel_accepts_native_for_editable_plate_and_hashes_match_occt():
+def test_reverie_accepts_native_for_editable_plate_and_hashes_match_occt():
     occt = compile_source(PLATE)
     native = compile_source(native_source())
     assert native.ir.execution.backend == NATIVE and occt.ir.execution.backend == 'occt'
@@ -142,20 +142,20 @@ def test_mel_accepts_native_for_editable_plate_and_hashes_match_occt():
 
 
 @pytest.mark.parametrize('path', ['structural/cantilever.mir', 'thermal/bar.mir'])
-def test_mel_s012_for_native_on_other_capabilities(path):
+def test_reverie_s012_for_native_on_other_capabilities(path):
     candidates = [FIX / path]
     assert candidates, path
     source = candidates[0].read_bytes()
     assert b'backend = "occt"' in source
-    with pytest.raises(MelError) as error:
+    with pytest.raises(ReverieError) as error:
         compile_source(source.replace(b'backend = "occt"', b'backend = "mirum-native"'))
     assert error.value.diagnostic.code == 'MEL-S012'
 
 
-def test_mel_s012_for_native_on_regen():
+def test_reverie_s012_for_native_on_regen():
     sources = [FIX / 'picogk' / 'reference.mir']
     assert sources
-    with pytest.raises(MelError) as error:
+    with pytest.raises(ReverieError) as error:
         compile_source(sources[0].read_bytes().replace(b'backend = "picogk"', b'backend = "mirum-native"'))
     assert error.value.diagnostic.code == 'MEL-S012'
 

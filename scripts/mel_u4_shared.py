@@ -40,7 +40,7 @@ def pure() -> dict:
     env = {k: v for k, v in os.environ.items()}
     env['PYTHONPATH'] = f'.{os.pathsep}..'
     proc = subprocess.run([sys.executable, '-m', 'pytest', '-q', '-p', 'no:cacheprovider', '-rA',
-                           'tests/test_mel_u4_shared_store.py'], capture_output=True, text=True,
+                           'tests/test_reverie_u4_shared_store.py'], capture_output=True, text=True,
                           cwd=ROOT / 'backend', env=env, check=False)
     passed = {line.split('::')[-1].strip() for line in proc.stdout.splitlines() if line.startswith('PASSED')}
     want = {'item1': ['test_sigv4_matches_the_aws_published_examples'],

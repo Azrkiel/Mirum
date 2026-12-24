@@ -1,4 +1,20 @@
-# Mirum Engineering Language (MEL) v0.1 proposal
+# Reverie v0.1 proposal
+
+## Name
+
+Reverie is Mirum's design language. It was called MEL, the Mirum Engineering Language, until 24 December 2026. The rename changed no rule in this file or in the 0.2 to 0.5 specifications, and design files need no edit: they still end in `.mir` and open with `language mirum "<version>";`.
+
+The old name stays where something depends on it:
+
+| Kept | Why |
+|---|---|
+| Diagnostic codes, such as `MEL-P002` | Clients and saved records match on them, and the frozen corpora expect them. New codes keep the prefix. |
+| `mirum_mel_compiler_v0_1` to `v0_5`, `mirum_mel_source_map_v0_1`, `mel_patch_v0_1` | They are written into program records, locks, certificates and patches, and most are hashed there. |
+| The `CheckResult` description in the API schemas | Those schema files are frozen. |
+| The `/mel/...` routes and the `application/vnd.mirum.mel` media type | Older clients use them. They behave as before, beside `/reverie/...` and `application/vnd.mirum.reverie`. A downloaded program source keeps the old media type. |
+| `scripts/mel_*.py`, their fixtures and the `mel-*` CI job ids | They are the frozen gates: file hashes are pinned, and the evidence names the commands. |
+| `occt.py`, `_occt_construct_worker.py` and `thermal_bar.py` | Saved evidence is bound to their file hashes, so even an edited comment would mark it stale and ask for a rebuild. |
+| Dated plans, evidence and handoffs | They record work done under the old name. |
 
 This is an implementation specification, not an already working language. Extension: .mir. F01 freezes the design; F04/F05 implement it. MIRUM's language owns engineering meaning while targeting existing kernels.
 
@@ -135,20 +151,20 @@ Frozen in F01. Verified against the repository at commit 456e622:
 - `backend/engineering/plate_spec.py:80` carries the same three values for rectangular_plate.
 - `backend/engineering/proposer.py:42` requires that source_kind retain its illustrative/user_supplied/documented meaning, and `backend/engineering/proposer.py:57` declares the optional proposal field with the same three values.
 
-| MEL `material_source_kind` | Contract field | Contract value |
+| Reverie `material_source_kind` | Contract field | Contract value |
 |---|---|---|
 | `"illustrative"` | `material.source_kind` | `'illustrative'` |
 | `"user_supplied"` | `material.source_kind` | `'user_supplied'` |
 | `"documented"` | `material.source_kind` | `'documented'` |
 
-The mapping is an identity of strings. The MEL value must be a string literal, not an identifier.
+The mapping is an identity of strings. The Reverie value must be a string literal, not an identifier.
 
 Rules:
 
 - A missing `material_source_kind`, any other value, a wrong-case value (`"Illustrative"`) or a non-string value is a compilation error. This is semantic error MEL-S001 (provisional name; F05 assigns the final semantic code table).
 - There is no default.
 - The value is an assertion to review, not certification of physical stock (see Type and semantic checks).
-- If the contract enum changes, MEL needs a new versioned translation. No silent reinterpretation of existing programs.
+- If the contract enum changes, Reverie needs a new versioned translation. No silent reinterpretation of existing programs.
 
 [beam.mir](examples/beam.mir) uses `material_source_kind = "illustrative";`, which maps to `'illustrative'`.
 
@@ -216,6 +232,6 @@ The equipment-bay profile uses `equipment_bay` 1.0.0, backend `occt` and STEP ex
 
 The PicoGK profile uses `regen_chamber` 1.0.0, backend `picogk`, the registered `reference` preset and STL export. Its typed ProgramIR binds the preset specification digest and the existing geometry-only evidence scope. [Capability and replay handoff](handoffs/F10.md)
 
-## MEL 0.2
+## Reverie 0.2
 
-[LANGUAGE-0.2.md](LANGUAGE-0.2.md) specifies MEL 0.2 (construction designs on OCCT and the `require` block). Everything above stays in force, unchanged, for `"0.1"` files.
+[LANGUAGE-0.2.md](LANGUAGE-0.2.md) specifies Reverie 0.2 (construction designs on OCCT and the `require` block). Everything above stays in force, unchanged, for `"0.1"` files.

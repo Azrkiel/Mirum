@@ -1,4 +1,4 @@
-"""Repair facts for a MEL diagnostic (MEL roadmap M4).
+"""Repair facts for a Reverie diagnostic (Reverie roadmap M4).
 
 ``repair(source, diagnostic)`` adds what a repair needs, in machine-readable form, without changing the
 diagnostic itself (frozen outputs never carry it):

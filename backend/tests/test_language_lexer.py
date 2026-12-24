@@ -1,9 +1,9 @@
-"""F04: MEL v0.1 lexical rules (LANGUAGE.md, frozen in F01): every MEL-L code, positions, budgets."""
+"""F04: Reverie v0.1 lexical rules (LANGUAGE.md, frozen in F01): every MEL-L code, positions, budgets."""
 from __future__ import annotations
 
 import pytest
 
-from engineering.language import MelError, tokenize
+from engineering.language import ReverieError, tokenize
 from engineering.language.lexer import MAX_SOURCE_BYTES, MAX_TOKENS
 
 HEADER = 'language mirum "0.1";\n'
@@ -80,7 +80,7 @@ NEGATIVE = [
 
 @pytest.mark.parametrize('case,source,code,line,column', NEGATIVE, ids=[c[0] for c in NEGATIVE])
 def test_lexical_error(case, source, code, line, column):
-    with pytest.raises(MelError) as excinfo:
+    with pytest.raises(ReverieError) as excinfo:
         tokenize(source)
     d = excinfo.value.diagnostic
     assert (d.code, d.span.start.line, d.span.start.column) == (code, line, column)
@@ -94,7 +94,7 @@ def test_every_lexical_code_has_a_negative_case():
 
 
 def test_diagnostic_never_echoes_raw_control_or_long_source():
-    with pytest.raises(MelError) as excinfo:
+    with pytest.raises(ReverieError) as excinfo:
         tokenize('a \u0080')
     assert '\u0080' not in excinfo.value.diagnostic.message
     assert '\\u0080' in excinfo.value.diagnostic.message
@@ -138,7 +138,7 @@ def test_positions_count_scalar_values_and_bytes():
     tokens = tokenize('"' + E_ACUTE + '" x')
     x = tokens[1]
     assert (x.span.start.line, x.span.start.column, x.span.start.offset) == (1, 5, 5)
-    with pytest.raises(MelError) as excinfo:
+    with pytest.raises(ReverieError) as excinfo:
         tokenize('"\U0001f600" @')
     pos = excinfo.value.diagnostic.span.start
     assert (pos.line, pos.column, pos.offset) == (1, 5, 7)
@@ -161,11 +161,11 @@ def test_limits_at_the_boundary_are_accepted():
 
 def test_first_error_wins_by_position():
     # The bare CR comes before the NUL: L004.
-    with pytest.raises(MelError) as excinfo:
+    with pytest.raises(ReverieError) as excinfo:
         tokenize('a\rb\x00')
     assert excinfo.value.diagnostic.code == 'MEL-L004'
     # The NUL comes first: L003 even though the scanner would fail later.
-    with pytest.raises(MelError) as excinfo:
+    with pytest.raises(ReverieError) as excinfo:
         tokenize('\x00 @')
     assert excinfo.value.diagnostic.code == 'MEL-L003'
 

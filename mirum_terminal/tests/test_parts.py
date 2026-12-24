@@ -4,7 +4,7 @@ import math
 
 import pytest
 
-from mirum_terminal import build, mel, shapes
+from mirum_terminal import build, reverie, shapes
 
 cq = pytest.importorskip('cadquery')
 
@@ -43,7 +43,7 @@ def solid(folder):
 
 def design(tmp_path, body, name='t'):
     source = f'language mirum "0.3";\ndesign {name} {{\n{body}\n}}\n'.encode()
-    folder, result = make(mel.shape(source, id=name, title=name), tmp_path)
+    folder, result = make(reverie.shape(source, id=name, title=name), tmp_path)
     return folder, result
 
 

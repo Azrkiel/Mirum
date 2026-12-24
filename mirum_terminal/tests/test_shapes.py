@@ -1,4 +1,4 @@
-"""Shapes and MEL sizes: no CAD kernel."""
+"""Shapes and Reverie sizes: no CAD kernel."""
 import json
 from decimal import Decimal
 
@@ -6,7 +6,7 @@ import pytest
 from hypothesis import given, settings, strategies as st
 from hypothesis_profiles import examples
 
-from mirum_terminal import mel, shapes
+from mirum_terminal import reverie, shapes
 from mirum_terminal.shapes import Size, SizeError
 
 IDS = [s.id for s in shapes.catalog()]
@@ -57,22 +57,22 @@ def test_a_typed_number_is_the_number_with_or_without_its_unit(value):
 @pytest.mark.parametrize('name', ['motor-housing', 'valve-manifold'])
 def test_designs_are_in_canonical_layout_and_unchanged_by_no_edit(name):
     from engineering.language.formatter import format_source
-    source = (mel.DESIGNS / f'{name}.mir').read_bytes().replace(b'\r\n', b'\n')
+    source = (reverie.DESIGNS / f'{name}.mir').read_bytes().replace(b'\r\n', b'\n')
     assert format_source(source).encode() == source
-    assert mel.with_values(source, {}) == source
+    assert reverie.with_values(source, {}) == source
 
 
 @given(st.floats(min_value=1e-6, max_value=1e6), st.integers(2, 200))
 @settings(max_examples=examples(200))
 def test_changing_a_size_changes_that_number_and_nothing_else(length, count):
-    source = (mel.DESIGNS / 'motor-housing.mir').read_bytes()
-    changed = mel.with_values(source, {'body_length': length, 'fin_count': count})
+    source = (reverie.DESIGNS / 'motor-housing.mir').read_bytes()
+    changed = reverie.with_values(source, {'body_length': length, 'fin_count': count})
     before, after = source.decode().splitlines(), changed.decode().splitlines()
     different = [b for a, b in zip(before, after) if a != b]
     assert len(before) == len(after) and len(different) <= 2
-    found = {s.key: s.default for s in mel.sizes(changed)}
+    found = {s.key: s.default for s in reverie.sizes(changed)}
     assert found['body_length'] == length and found['fin_count'] == count
-    expect = {s.key: s.default for s in mel.sizes(source)} | {'body_length': length, 'fin_count': count}
+    expect = {s.key: s.default for s in reverie.sizes(source)} | {'body_length': length, 'fin_count': count}
     assert found == expect
 
 
@@ -87,7 +87,7 @@ def test_a_full_circle_of_any_count_compiles():
 def test_python_is_not_a_design():
     for source in (b'import os\nos.system("x")', b'language mirum "0.3";\ndesign x { import os; }', b'', b'\xff\xfe'):
         with pytest.raises(SizeError):
-            mel.shape(source, id='x', title='x')
+            reverie.shape(source, id='x', title='x')
 
 
 CIRCLE = '''sketch s { plane = "XY"; offset = 0 mm; profile = [["circle", 0 mm, 0 mm, 5 mm]]; }
@@ -106,7 +106,7 @@ def test_arithmetic_that_would_run_for_minutes_is_refused_at_once(first, rest):
     lets = first + '\n' + '\n'.join(rest.format(n=n, m=n - 1) for n in range(1, 15))
     started = time.monotonic()
     with pytest.raises(SizeError, match='too long'):
-        mel.shape(part(lets, '4 mm * a14'), id='x', title='x')
+        reverie.shape(part(lets, '4 mm * a14'), id='x', title='x')
     assert time.monotonic() - started < 2
 
 
@@ -114,23 +114,23 @@ def test_arithmetic_that_would_run_for_minutes_is_refused_at_once(first, rest):
 @settings(max_examples=examples(60))
 def test_ordinary_arithmetic_is_never_refused_for_its_length(operators, number):
     lets = f'let k = 1.{number:02};\nlet v = k' + ''.join(f' {op} {n + 2}.5' for n, op in enumerate(operators)) + ';'
-    mel.compile_design(part(lets))
+    reverie.compile_design(part(lets))
 
 
 def test_a_whole_number_written_with_an_exponent_is_a_size():
     try:
-        found = {s.key: s.default for s in mel.shape(part('let n = 1e1;'), id='x', title='x').sizes}
-    except mel.DesignError:
+        found = {s.key: s.default for s in reverie.shape(part('let n = 1e1;'), id='x', title='x').sizes}
+    except reverie.DesignError:
         return  # the language may refuse the form; it may not crash
     assert found == {'n': 10}
 
 
 def test_newer_language_versions_are_refused_plainly():
     with pytest.raises(SizeError, match='0.2 and 0.3'):
-        mel.shape(part('').replace(b'"0.3"', b'"0.4"'), id='x', title='x')
+        reverie.shape(part('').replace(b'"0.3"', b'"0.4"'), id='x', title='x')
 
 
 def test_only_the_first_64_kb_of_a_file_are_read(tmp_path):
     (tmp_path / 'big.mir').write_bytes(part('') + b'// ' + b'x' * 5_000_000)
     with pytest.raises(SizeError, match='64 KB'):
-        mel.from_file(tmp_path / 'big.mir')
+        reverie.from_file(tmp_path / 'big.mir')

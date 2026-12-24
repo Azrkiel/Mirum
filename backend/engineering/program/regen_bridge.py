@@ -1,4 +1,4 @@
-"""MEL bridge for the existing versioned PicoGK release reference."""
+"""Reverie bridge for the existing versioned PicoGK release reference."""
 
 from engineering.capabilities import REGEN
 from engineering.contracts import CapabilityReference, GeneratorBriefContent

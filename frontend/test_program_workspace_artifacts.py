@@ -97,5 +97,5 @@ def test_session_cache_holds_identity_only_and_refetches():
     first = pw._artifact_value(fake, 'a' * 32, 'step', 'model.step', digest, state)
     again = pw._artifact_value(fake, 'a' * 32, 'step', 'model.step', digest, state)
     assert first == again == DATA and fake.calls == 2
-    assert state['mel_artifact_cache'] == (('a' * 32, 'model.step', digest), digest)
+    assert state['reverie_artifact_cache'] == (('a' * 32, 'model.step', digest), digest)
     assert not held_bytes(state)

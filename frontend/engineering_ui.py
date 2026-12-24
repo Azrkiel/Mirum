@@ -204,9 +204,9 @@ def _choose_capability(client):
 def render_checked(backend,headers,preview=None):
     client=CheckedClient(backend,headers)
     if os.environ.get('MIRUM_PROGRAM_WORKSPACE') == '1':
-        entry = st.radio('Authoring workspace', ('Checked form', 'MEL program'),
+        entry = st.radio('Authoring workspace', ('Checked form', 'Reverie program'),
                          horizontal=True, key='engineering_authoring_workspace')
-        if entry == 'MEL program':
+        if entry == 'Reverie program':
             from program_workspace import render_program
             render_program(backend, headers, client, preview)
             return

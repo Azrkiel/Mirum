@@ -1,11 +1,11 @@
-"""F04: MEL v0.1 parser: grammar, MEL-P codes, budgets (FRAMEWORK.md v0.1) and the 2 s compile bound."""
+"""F04: Reverie v0.1 parser: grammar, MEL-P codes, budgets (FRAMEWORK.md v0.1) and the 2 s compile bound."""
 from __future__ import annotations
 
 import time
 
 import pytest
 
-from engineering.language import ListValue, MelError, Quantity, String, parse
+from engineering.language import ListValue, ReverieError, Quantity, String, parse
 from engineering.language.parser import MAX_DEPTH, MAX_LIST, MAX_NODES
 
 HEADER = 'language mirum "0.1";\n'
@@ -41,7 +41,7 @@ NEGATIVE = [
 
 @pytest.mark.parametrize('case,source,code,line,column', NEGATIVE, ids=[c[0] for c in NEGATIVE])
 def test_syntax_error(case, source, code, line, column):
-    with pytest.raises(MelError) as excinfo:
+    with pytest.raises(ReverieError) as excinfo:
         parse(source)
     d = excinfo.value.diagnostic
     assert (d.code, d.span.start.line, d.span.start.column) == (code, line, column)
@@ -69,7 +69,7 @@ def test_parse_values_and_spans():
 
 
 def test_unit_must_be_on_the_same_line():
-    with pytest.raises(MelError) as excinfo:
+    with pytest.raises(ReverieError) as excinfo:
         parse(program('a = 1\nmm;'))
     assert excinfo.value.diagnostic.code == 'MEL-P005'
 
@@ -94,20 +94,20 @@ def nested(levels: int) -> str:
 def test_depth_budget():
     # program 1, assignment 2, value 3, each list level +1: 13 lists put the innermost number at 16.
     assert parse(program('a = ' + nested(MAX_DEPTH - 3) + ';'))
-    with pytest.raises(MelError) as excinfo:
+    with pytest.raises(ReverieError) as excinfo:
         parse(program('a = ' + nested(MAX_DEPTH - 2) + ';'))
     assert excinfo.value.diagnostic.code == 'MEL-P008'
 
 
 def test_depth_budget_holds_for_hostile_nesting_without_recursion_error():
-    with pytest.raises(MelError) as excinfo:
+    with pytest.raises(ReverieError) as excinfo:
         parse(program('a = ' + '[' * 5000 + ';'))
     assert excinfo.value.diagnostic.code == 'MEL-P008'
 
 
 def test_list_budget():
     assert len(parse(program('a = [' + ', '.join(['1'] * MAX_LIST) + '];')).assignments[0].value.items) == MAX_LIST
-    with pytest.raises(MelError) as excinfo:
+    with pytest.raises(ReverieError) as excinfo:
         parse(program('a = [' + ', '.join(['1'] * (MAX_LIST + 1)) + '];'))
     assert excinfo.value.diagnostic.code == 'MEL-P010'
 
@@ -128,7 +128,7 @@ def nodes_program(total: int) -> str:
 
 def test_node_budget():
     assert parse(nodes_program(MAX_NODES))
-    with pytest.raises(MelError) as excinfo:
+    with pytest.raises(ReverieError) as excinfo:
         parse(nodes_program(MAX_NODES + 1))
     assert excinfo.value.diagnostic.code == 'MEL-P009'
 
@@ -147,6 +147,6 @@ def test_worst_case_inputs_compile_within_two_seconds(name, source):
     start = time.perf_counter()
     try:
         parse(text)
-    except MelError:
+    except ReverieError:
         pass
     assert time.perf_counter() - start < 2.0

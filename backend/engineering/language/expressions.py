@@ -1,4 +1,4 @@
-"""MEL 0.3 arithmetic: dimensions, binary64 values and exactly decided obligations (LANGUAGE-0.3.md, MEL R1).
+"""Reverie 0.3 arithmetic: dimensions, binary64 values and exactly decided obligations (LANGUAGE-0.3.md, Reverie R1).
 
 Every expression is evaluated twice, on purpose:
 
@@ -192,7 +192,7 @@ def _f_sqrt(a: float) -> float:
 
 class _Evaluator:
     def __init__(self, resolve, convert, on_obligation, cost):
-        self.resolve = resolve  # Ref -> Val (raises MelError)
+        self.resolve = resolve  # Ref -> Val (raises ReverieError)
         self.convert = convert  # (number, unit) -> (dimension name, exact Fraction); KeyError: unknown unit
         self.on_obligation = on_obligation  # dict -> None
         self.cost = cost  # (units, span) -> None

@@ -1,6 +1,6 @@
 """F08 HTTP SDK for the program routes (stdlib urllib only).
 
-Speaks the exact protocol of engineering.api_programs: raw-byte MEL bodies (application/vnd.mirum.mel),
+Speaks the exact protocol of engineering.api_programs: raw-byte Reverie bodies (application/vnd.mirum.reverie),
 small fields in the interface headers, small JSON bodies for review and compare, JSON responses read
 with a hard cap and a depth cap and validated into the interface response models.
 
@@ -235,28 +235,28 @@ class ProgramClient:
             raise ClientError(api.from_validation_error(exc)) from None
 
     @staticmethod
-    def _mel(source) -> bytes:
+    def _reverie(source) -> bytes:
         if type(source) is not bytes:
             raise ClientError(api.invalid_request('invalid_field', field='source'))
         return source
 
-    # ------------------------------------------------------------------------------------------ MEL
+    # ------------------------------------------------------------------------------------------ Reverie
 
-    def meta(self) -> api.MelMeta:
+    def meta(self) -> api.ReverieMeta:
         spec = api.OPERATIONS_BY_NAME['validate']
         route = next(r for r in spec.routes if r.method == 'GET')
         status, _h, data = self._request(spec, {}, route=route)
         if status != 200:
             self._raise_for_status(status, data)
         try:
-            return api.parse_model(api.MelMeta, _decode_json(data))
+            return api.parse_model(api.ReverieMeta, _decode_json(data))
         except ValidationError:
             raise TransportError('malformed_response') from None
 
     def _stateless(self, name, source, source_id):
         spec = api.OPERATIONS_BY_NAME[name]
         req = self._model(spec.input_model, source_id=source_id)
-        return self._json(spec, {}, body=self._mel(source), content_type=api.MEL_MEDIA_TYPE,
+        return self._json(spec, {}, body=self._reverie(source), content_type=api.REVERIE_MEDIA_TYPE,
                           headers={api.HEADER_SOURCE_ID: req.source_id})
 
     def validate(self, source: bytes, source_id: str | None = None) -> api.ValidateResult:
@@ -283,7 +283,7 @@ class ProgramClient:
             fields['require_requirements_sha256'] = require
         req = self._model(spec.input_model, **fields)
         return self._json(
-            spec, {'pid': req.program_id}, body=self._mel(source), content_type=api.MEL_MEDIA_TYPE,
+            spec, {'pid': req.program_id}, body=self._reverie(source), content_type=api.REVERIE_MEDIA_TYPE,
             headers={api.HEADER_SOURCE_ID: req.source_id, api.HEADER_EXPECTED_PARENT: req.expected_parent,
                      api.HEADER_REQUIRE_REQUIREMENTS: require})
 
@@ -298,7 +298,7 @@ class ProgramClient:
         """MCP-only stage: same route as stage. The MCP server supplies the guard hash (D12)."""
         return self._stage('propose', program_id, source, source_id, expected_parent, require_requirements_sha256)
 
-    # ----------------------------------------------------------------------- structured patches (MEL M4)
+    # ----------------------------------------------------------------------- structured patches (Reverie M4)
 
     def _program_json(self, name, model, **fields):
         spec = api.OPERATIONS_BY_NAME[name]
@@ -332,7 +332,7 @@ class ProgramClient:
     def patch_derive(self, program_id: str, source: bytes, source_id: str | None = None) -> api.PatchDerived:
         spec = api.OPERATIONS_BY_NAME['patch_derive']
         req = self._model(api.PatchDeriveRequest, program_id=program_id, source_id=source_id)
-        return self._json(spec, {'pid': req.program_id}, body=self._mel(source), content_type=api.MEL_MEDIA_TYPE,
+        return self._json(spec, {'pid': req.program_id}, body=self._reverie(source), content_type=api.REVERIE_MEDIA_TYPE,
                           headers={api.HEADER_SOURCE_ID: req.source_id})
 
     # -------------------------------------------------------------------------------------- revisions

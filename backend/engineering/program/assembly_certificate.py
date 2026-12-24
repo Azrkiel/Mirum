@@ -1,4 +1,4 @@
-"""MEL 0.5 (U3): the certificate of one assembly unit (LANGUAGE-0.5.md section 8).
+"""Reverie 0.5 (U3): the certificate of one assembly unit (LANGUAGE-0.5.md section 8).
 
 It cites each child's certificate by hash and adds only the assembly's own obligations (seats and attaches, checked
 exactly by the compiler), the measured box of every distinct part, each check's candidate pairs by pose class with

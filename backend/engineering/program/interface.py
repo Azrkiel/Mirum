@@ -13,12 +13,12 @@ Decisions recorded here (F08 brief D1, D2, D5, D7, D8, D12, D13):
 * The registry has 16 entries: the 15 operations of D2 plus the MCP-only tool ``propose``. ``propose``
   stages through the same HTTP route as ``stage`` but its tool inputs never carry the requirements guard:
   the MCP server reads the program head and sends ``X-Mirum-Require-Requirements`` itself (D12).
-* ``GET /mel/meta`` is a secondary route of ``validate``; ``GET /programs/{pid}`` is a secondary route of
+* ``GET /reverie/meta`` is a secondary route of ``validate``; ``GET /programs/{pid}`` is a secondary route of
   ``history``. ``inspect`` = view + evidence + journal (three routes).
-* MEL bodies (validate, format, plan, stage) are raw bytes (application/vnd.mirum.mel). The request models
+* Reverie bodies (validate, format, plan, stage) are raw bytes (application/vnd.mirum.reverie). The request models
   carry only the non-body fields; ``mcp_input_schema`` adds the ``source`` text argument for MCP tools.
 * ``invalid_request`` (422) is an additive kind for malformed small JSON bodies and headers.
-* Error messages come only from the fixed tables below (keyed by code) and from the MEL diagnostics
+* Error messages come only from the fixed tables below (keyed by code) and from the Reverie diagnostics
   tables; builders take codes, never exception text.
 """
 from __future__ import annotations
@@ -31,16 +31,16 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
 from engineering.language.diagnostics import CONSTRUCTION, EXECUTION, RESOURCE
-from engineering.language.diagnostics import HINTS as _MEL_HINTS
-from engineering.language.diagnostics import LEXICAL as _MEL_LEXICAL
-from engineering.language.diagnostics import SEMANTIC as _MEL_SEMANTIC
-from engineering.language.diagnostics import SYNTAX as _MEL_SYNTAX
+from engineering.language.diagnostics import HINTS as _REVERIE_HINTS
+from engineering.language.diagnostics import LEXICAL as _REVERIE_LEXICAL
+from engineering.language.diagnostics import SEMANTIC as _REVERIE_SEMANTIC
+from engineering.language.diagnostics import SYNTAX as _REVERIE_SYNTAX
 from .revisions import BundleDigests, EvidenceSummary, RevisionDiff
 from .versions import INTERFACE_ERROR_VERSION, PROGRAM_API_VERSION
 
 __all__ = [
-    'API_PREFIX', 'MEL_MEDIA_TYPE', 'HEADER_SOURCE_ID', 'HEADER_EXPECTED_PARENT',
-    'HEADER_REQUIRE_REQUIREMENTS', 'HEADER_MAX_CHARS', 'MAX_MEL_BODY_BYTES', 'MAX_JSON_BODY_BYTES',
+    'API_PREFIX', 'REVERIE_MEDIA_TYPE', 'LEGACY_MEDIA_TYPE', 'SOURCE_MEDIA_TYPES', 'HEADER_SOURCE_ID', 'HEADER_EXPECTED_PARENT',
+    'HEADER_REQUIRE_REQUIREMENTS', 'HEADER_MAX_CHARS', 'MAX_REVERIE_BODY_BYTES', 'MAX_JSON_BODY_BYTES',
     'MAX_JSON_RESPONSE_BYTES', 'MAX_MCP_MESSAGE_BYTES', 'MAX_JSON_DEPTH', 'ID_PATTERN',
     'EXPORT_SOURCE_FORMATS', 'BUNDLE_FORMATS', 'EXPORT_FORMATS', 'is_export_format', 'check_header_value',
     'json_depth', 'bounded_json_loads', 'BoundsError', 'iso_utc', 'parse_model',
@@ -49,14 +49,14 @@ __all__ = [
     'ValidateRequest', 'FormatRequest', 'PlanRequest', 'CheckRequest', 'CheckResult', 'from_construct', 'ProgramCreateRequest', 'StageRequest',
     'ProposeRequest', 'ReviewRequest', 'RunRequest', 'StatusRequest', 'CancelRequest', 'InspectRequest',
     'HistoryRequest', 'DiffRequest', 'RestoreRequest', 'RebuildRequest', 'ExportRequest',
-    'RESULT_KINDS', 'result_kind', 'ErrorSpan', 'MelMeta', 'ValidateResult', 'FormatResult',
+    'RESULT_KINDS', 'result_kind', 'ErrorSpan', 'ReverieMeta', 'MelMeta', 'ValidateResult', 'FormatResult',
     'PlanResult', 'RevisionStatus', 'ProgramView', 'ProgramCreated', 'RevisionResponse',
     'StageResponse', 'JournalLine', 'EvidenceCheck', 'EvidenceView', 'InspectBundle', 'HistoryView',
     'DiffResponse', 'ExportMetadata', 'RESPONSE_MODELS', 'API_SCHEMA_MODELS',
     'ERROR_KINDS', 'ERROR_CATEGORIES', 'CHANGED_VALUES', 'NEXT_ACTIONS', 'KIND_STATUS', 'KIND_EXIT_CODE',
     'RESULT_KIND_EXIT_CODE', 'EXIT_OK', 'EXIT_TRANSPORT', 'EXIT_INVALID', 'EXIT_UNAVAILABLE',
     'EXIT_CONFLICT', 'ErrorEntry', 'ERROR_TABLE', 'InterfaceError', 'http_status', 'exit_code',
-    'result_exit_code', 'error', 'from_mel', 'from_plan_refusal', 'from_revision_refusal',
+    'result_exit_code', 'error', 'from_reverie', 'from_plan_refusal', 'from_revision_refusal',
     'from_validation_error', 'InterfaceFailure', 'busy', 'not_found', 'too_large', 'unavailable', 'programs_disabled',
     'unauthorized', 'invalid_request',
 ]
@@ -64,14 +64,18 @@ __all__ = [
 # ------------------------------------------------------------------------------------------ constants
 
 API_PREFIX = '/engineering/v1'
-MEL_MEDIA_TYPE = 'application/vnd.mirum.mel'
+REVERIE_MEDIA_TYPE = 'application/vnd.mirum.reverie'
+# Reverie was called MEL until 2026-12-24. Clients written before then send this media type and call the /mel/
+# routes; both stay accepted, and a downloaded program source still carries it (its type is part of API v0.1).
+LEGACY_MEDIA_TYPE = 'application/vnd.mirum.mel'
+SOURCE_MEDIA_TYPES = (REVERIE_MEDIA_TYPE, LEGACY_MEDIA_TYPE)
 HEADER_SOURCE_ID = 'X-Mirum-Source-Id'
 HEADER_EXPECTED_PARENT = 'X-Mirum-Expected-Parent'
 HEADER_REQUIRE_REQUIREMENTS = 'X-Mirum-Require-Requirements'
 # Maximum characters of each header value (source id: MEL-S016 limit; ids: 32 hex; hash: 64 hex).
 HEADER_MAX_CHARS = {HEADER_SOURCE_ID: 128, HEADER_EXPECTED_PARENT: 32, HEADER_REQUIRE_REQUIREMENTS: 64}
 # Equal to ENGINEERING_MAX_BODY_BYTES (backend/config.py default) and revisions.MAX_SOURCE_BYTES.
-MAX_MEL_BODY_BYTES = 65536
+MAX_REVERIE_BODY_BYTES = 65536
 MAX_JSON_BODY_BYTES = 65536          # small JSON request bodies (review, compare)
 MAX_JSON_RESPONSE_BYTES = 4194304    # 4 MiB, the CLI and HTTP SDK response cap
 MAX_MCP_MESSAGE_BYTES = 1048576      # 1 MiB per JSON-RPC line (a 64 KiB source fits with slack)
@@ -201,7 +205,7 @@ class _Request(_Model):
 
 
 # -------------------------------------------------------------------------------------- request models
-# MEL source text is NOT a field of any of these (D5: bodies are raw bytes).
+# Reverie source text is NOT a field of any of these (D5: bodies are raw bytes).
 
 class ValidateRequest(_Request):
     source_id: SourceId | None = Field(default=None, description='Label for the source in diagnostics.')
@@ -287,8 +291,8 @@ class ExportRequest(_Request):
     fmt: Annotated[str, StringConstraints(min_length=1, max_length=64)]
 
 
-# MEL roadmap M4: structured patches. ``patch`` is a ``mel_patch_v0_1`` record (a JSON object, checked by the
-# patch layer, which refuses a malformed one with MEL-E001); it carries MEL value text, never a whole source.
+# Reverie roadmap M4: structured patches. ``patch`` is a ``mel_patch_v0_1`` record (a JSON object, checked by the
+# patch layer, which refuses a malformed one with MEL-E001); it carries Reverie value text, never a whole source.
 PatchRecord = Annotated[dict[str, Any], Field(description=(
     'A mel_patch_v0_1 record: {"schema": "mel_patch_v0_1", "base_source_sha256": <head source hash>, '
     '"ops": [set | insert | remove | rename, ...]}.'))]
@@ -320,7 +324,7 @@ class PatchPreviewRequest(_Request):
 
 
 class ViewEditRequest(_Request):
-    """MEL roadmap M5: a dimension dragged in the model view. ``value`` is MEL value text (a literal)."""
+    """Reverie roadmap M5: a dimension dragged in the model view. ``value`` is Reverie value text (a literal)."""
     program_id: Id32
     target: Annotated[str, StringConstraints(min_length=1, max_length=200,
                                              pattern=r'^[a-z][a-z0-9_]{0,63}(\.[a-z][a-z0-9_]{0,63}){0,2}(\[\d{1,3}\])?$')]
@@ -376,11 +380,18 @@ class _Response(_Model):
     api_version: _API = PROGRAM_API_VERSION
 
 
-class MelMeta(_Response):
+class ReverieMeta(_Response):
     language_version: Annotated[str, StringConstraints(max_length=16)]
     compiler_version: Annotated[str, StringConstraints(max_length=64)]
-    media_type: Literal['application/vnd.mirum.mel'] = MEL_MEDIA_TYPE
-    max_source_bytes: Literal[65536] = MAX_MEL_BODY_BYTES
+    media_type: Literal['application/vnd.mirum.reverie'] = REVERIE_MEDIA_TYPE
+    max_source_bytes: Literal[65536] = MAX_REVERIE_BODY_BYTES
+
+
+class MelMeta(_Response):  # GET /mel/meta, exactly as it answered before the rename
+    language_version: Annotated[str, StringConstraints(max_length=16)]
+    compiler_version: Annotated[str, StringConstraints(max_length=64)]
+    media_type: Literal['application/vnd.mirum.mel'] = LEGACY_MEDIA_TYPE
+    max_source_bytes: Literal[65536] = MAX_REVERIE_BODY_BYTES
 
 
 class ValidateResult(_Response):
@@ -513,6 +524,8 @@ class ExportMetadata(_Response):
 
 
 class CheckResult(_Response):
+    # This docstring is the schema's description, and that file is frozen (tests/fixtures/m4/frozen-outputs.json),
+    # so it keeps the language's old name.
     """MEL speed S1: every compile-time check passed and no kernel was called. ``checks`` names the checks in
     the order they ran. A construction design reports its IR and fixed-requirements hashes; a capability design
     reports its semantic hash and the planned backend, exactly as ``plan`` does."""
@@ -531,7 +544,7 @@ class CheckResult(_Response):
     kernel_calls: Literal[0] = 0
 
 
-RESPONSE_MODELS = (MelMeta, ValidateResult, FormatResult, PlanResult, RevisionStatus, ProgramView,
+RESPONSE_MODELS = (ReverieMeta, MelMeta, ValidateResult, FormatResult, PlanResult, RevisionStatus, ProgramView,
                    ProgramCreated, RevisionResponse, StageResponse, JournalLine, EvidenceCheck,
                    EvidenceView, InspectBundle, HistoryView, DiffResponse, ExportMetadata, CheckResult)
 
@@ -599,7 +612,7 @@ class InterfaceError(_Model):
             raise ValueError('busy needs retry_after and retryable')
 
 
-# MEL roadmap M4 responses (after InterfaceError, which a preview carries for a patched source that fails).
+# Reverie roadmap M4 responses (after InterfaceError, which a preview carries for a patched source that fails).
 
 _PathText = Annotated[str, StringConstraints(min_length=1, max_length=200, pattern=r'^[a-z0-9_.\[\]]{1,200}$')]
 
@@ -707,7 +720,7 @@ ERROR_TABLE: dict[str, ErrorEntry] = {
     'json_too_deep': _e('invalid_request', 'request', 'The request body is nested too deeply.',
                         'Flatten the JSON body.', action='fix_request'),
     'wrong_media_type': _e('invalid_request', 'request', 'The request media type is not accepted.',
-                           'Send application/vnd.mirum.mel for sources and application/json for fields.',
+                           'Send application/vnd.mirum.reverie for sources and application/json for fields.',
                            action='fix_request'),
     'invalid_field': _e('invalid_request', 'request', 'A request field is missing or invalid.',
                         'Check the named field against the published schema.', action='fix_request'),
@@ -820,7 +833,7 @@ ERROR_TABLE: dict[str, ErrorEntry] = {
                       retry=True, action='retry_later', after=3600),
     'quota_drafts': _e('busy', 'capacity', 'The per-client draft limit was reached.', 'Retry later.',
                        retry=True, action='retry_later', after=3600),
-    # MEL roadmap M4 patch refusals: the same text as engineering.language.patch.EDIT_CODES and EDIT_HINTS
+    # Reverie roadmap M4 patch refusals: the same text as engineering.language.patch.EDIT_CODES and EDIT_HINTS
     # (a test keeps them equal; this module may not import the language package's patch layer).
     'MEL-E001': _e('invalid_request', 'request', 'Malformed patch',
                    'Send {"schema": "mel_patch_v0_1", "base_source_sha256": ..., "ops": [...]} with set, insert, '
@@ -843,13 +856,13 @@ ERROR_TABLE: dict[str, ErrorEntry] = {
                    'Report this defect; the patch layer produced a source that does not format to itself.',
                    action='contact_operator'),
 }
-_GENERIC_MEL = _e('invalid_source', 'semantic', 'Invalid program.', 'Fix the source.', action='fix_source')
+_GENERIC_REVERIE = _e('invalid_source', 'semantic', 'Invalid program.', 'Fix the source.', action='fix_source')
 _PLAN_UNAVAILABLE = frozenset({'mock_backend', 'lock_mismatch', 'lock_version_unsupported'})
 _REVISION_REFUSAL_CODES = ('stale_parent', 'requirements_changed', 'backend_changed', 'not_restorable', 'already_current', 'history_expired',
                            'artifacts_expired', 'artifacts_missing', 'artifacts_altered', 'record_altered',
                            'review_expired', 'capacity')
-_MEL_UNSUPPORTED = frozenset({'MEL-S011', 'MEL-S012', 'MEL-S013'})
-_MEL_CODE_RE = re.compile(r'^MEL-[LPS]\d{3}$')
+_REVERIE_UNSUPPORTED = frozenset({'MEL-S011', 'MEL-S012', 'MEL-S013'})
+_REVERIE_CODE_RE = re.compile(r'^MEL-[LPS]\d{3}$')
 _NAME_RE = re.compile(r'^[a-z_][a-z0-9_]{0,63}$')
 
 
@@ -872,7 +885,7 @@ def error(code: str, *, changed: str = 'nothing_written', field: str | None = No
 
 
 def busy(code: str = 'admission_busy', *, retry_after: int | None = None, changed: str = 'nothing_written'):
-    return error(code if ERROR_TABLE.get(code, _GENERIC_MEL).kind == 'busy' else 'admission_busy',
+    return error(code if ERROR_TABLE.get(code, _GENERIC_REVERIE).kind == 'busy' else 'admission_busy',
                  retry_after=retry_after, changed=changed)
 
 
@@ -881,11 +894,11 @@ def not_found() -> InterfaceError:
 
 
 def too_large(code: str = 'body_too_large') -> InterfaceError:
-    return error(code if ERROR_TABLE.get(code, _GENERIC_MEL).kind == 'too_large' else 'body_too_large')
+    return error(code if ERROR_TABLE.get(code, _GENERIC_REVERIE).kind == 'too_large' else 'body_too_large')
 
 
 def unavailable(code: str = 'service_unavailable') -> InterfaceError:
-    return error(code if ERROR_TABLE.get(code, _GENERIC_MEL).kind == 'unavailable' else 'service_unavailable')
+    return error(code if ERROR_TABLE.get(code, _GENERIC_REVERIE).kind == 'unavailable' else 'service_unavailable')
 
 
 def programs_disabled() -> InterfaceError:
@@ -897,26 +910,26 @@ def unauthorized() -> InterfaceError:
 
 
 def invalid_request(code: str = 'invalid_field', *, field: str | None = None) -> InterfaceError:
-    return error(code if ERROR_TABLE.get(code, _GENERIC_MEL).kind == 'invalid_request' else 'invalid_field',
+    return error(code if ERROR_TABLE.get(code, _GENERIC_REVERIE).kind == 'invalid_request' else 'invalid_field',
                  field=field)
 
 
-def from_mel(diagnostic_or_error, *, source_id: str | None = None) -> InterfaceError:
-    """Envelope from a MelError or a language Diagnostic (duck-typed). Message and hint come from the
-    fixed MEL tables by code, never from the exception text; the span is positions only."""
+def from_reverie(diagnostic_or_error, *, source_id: str | None = None) -> InterfaceError:
+    """Envelope from a ReverieError or a language Diagnostic (duck-typed). Message and hint come from the
+    fixed Reverie tables by code, never from the exception text; the span is positions only."""
     diag = getattr(diagnostic_or_error, 'diagnostic', diagnostic_or_error)
     code = getattr(diag, 'code', None)
-    if type(code) is not str or not _MEL_CODE_RE.match(code):
+    if type(code) is not str or not _REVERIE_CODE_RE.match(code):
         return error('service_unavailable')
-    if code in _MEL_LEXICAL:
-        category, base = 'lexical', _MEL_LEXICAL[code]
-    elif code in _MEL_SYNTAX:
-        category, base = 'syntax', _MEL_SYNTAX[code]
-    elif code in _MEL_SEMANTIC:
-        category, base = ('resource' if code == 'MEL-S018' else 'semantic'), _MEL_SEMANTIC[code]
+    if code in _REVERIE_LEXICAL:
+        category, base = 'lexical', _REVERIE_LEXICAL[code]
+    elif code in _REVERIE_SYNTAX:
+        category, base = 'syntax', _REVERIE_SYNTAX[code]
+    elif code in _REVERIE_SEMANTIC:
+        category, base = ('resource' if code == 'MEL-S018' else 'semantic'), _REVERIE_SEMANTIC[code]
     else:
         category, base = 'semantic', 'Invalid program'
-    kind = 'unsupported' if code in _MEL_UNSUPPORTED else 'invalid_source'
+    kind = 'unsupported' if code in _REVERIE_UNSUPPORTED else 'invalid_source'
     span = getattr(diag, 'span', None)
     err_span = None
     if span is not None:
@@ -926,7 +939,7 @@ def from_mel(diagnostic_or_error, *, source_id: str | None = None) -> InterfaceE
     fld = getattr(diag, 'field', None)
     return InterfaceError(
         kind=kind, code=code, category=category, message=base,
-        hint=_MEL_HINTS.get(code, 'Fix the value of this field.'), span=err_span,
+        hint=_REVERIE_HINTS.get(code, 'Fix the value of this field.'), span=err_span,
         field=fld if type(fld) is str and _NAME_RE.match(fld) else None,
         retryable=False, changed='nothing_written',
         next_action='use_supported_capability' if kind == 'unsupported' else 'fix_source')
@@ -943,17 +956,17 @@ def _ascii240(text) -> str:
 
 
 def from_construct(diagnostic_or_error, *, source_id: str | None = None) -> InterfaceError:
-    """Envelope for the ``check`` operation (MEL speed S1). Unlike ``from_mel`` it also maps the MEL 0.2
-    construction (C), resource (R) and execution (X) codes, from a MelError, a language Diagnostic or an
-    OCCT ``ConstructDiagnostic`` (duck-typed). Message and hint come from the fixed MEL tables by code; the
+    """Envelope for the ``check`` operation (Reverie speed S1). Unlike ``from_reverie`` it also maps the Reverie 0.2
+    construction (C), resource (R) and execution (X) codes, from a ReverieError, a language Diagnostic or an
+    OCCT ``ConstructDiagnostic`` (duck-typed). Message and hint come from the fixed Reverie tables by code; the
     span is positions only; ``field`` is the diagnostic's field, and an X001 support refusal names its step in
-    ``operation_ids``. The other operations keep ``from_mel`` unchanged."""
+    ``operation_ids``. The other operations keep ``from_reverie`` unchanged."""
     diag = getattr(diagnostic_or_error, 'diagnostic', diagnostic_or_error)
     code = getattr(diag, 'code', None)
     if type(code) is not str or not _CONSTRUCT_CODE_RE.match(code):
         return error('service_unavailable')
     if code[4] in 'LPS':
-        return from_mel(diag, source_id=source_id)
+        return from_reverie(diag, source_id=source_id)
     table = {'C': CONSTRUCTION, 'R': RESOURCE, 'X': EXECUTION}[code[4]]
     span = getattr(diag, 'span', None)
     err_span = None
@@ -968,7 +981,7 @@ def from_construct(diagnostic_or_error, *, source_id: str | None = None) -> Inte
     kind = 'unsupported' if code == 'MEL-X001' else 'invalid_source'
     return InterfaceError(
         kind=kind, code=code, category=_CONSTRUCT_CATEGORY[code[4]], message=_ascii240(table.get(code, 'Invalid program')),
-        hint=_ascii240(_MEL_HINTS.get(code, 'Fix the source.')) or None, span=err_span,
+        hint=_ascii240(_REVERIE_HINTS.get(code, 'Fix the source.')) or None, span=err_span,
         field=fld if type(fld) is str and _NAME_RE.match(fld) else None,
         operation_ids=_ids((step,)) if code == 'MEL-X001' and type(step) is str else (),
         retryable=False, changed='nothing_written',
@@ -1048,7 +1061,7 @@ class OperationSpec:
     transports: tuple[str, ...]
     human_only: bool
     response_model: type | None = None
-    body: Literal['mel', 'json', 'none'] = 'none'
+    body: Literal['reverie', 'json', 'none'] = 'none'
     routes: tuple[Route, ...] = ()
     description: str = ''
 
@@ -1063,22 +1076,31 @@ def _op(name, model, method, path, mutating, transports, *, human=False, respons
                          (Route(method, path),) + tuple(Route(m, p) for m, p in extra), description)
 
 
+def _legacy(op: str) -> list[tuple[str, str]]:
+    """The operation's route from before the rename to Reverie: same handler, same answer, same rate limit."""
+    return [('POST', '/mel/' + op)]
+
+
 OPERATIONS: tuple[OperationSpec, ...] = (
-    _op('validate', ValidateRequest, 'POST', '/mel/validate', False, _ALL, response=ValidateResult,
-        body='mel', extra=[('GET', '/mel/meta')], description='Compile MEL source and report diagnostics.'),
-    _op('format', FormatRequest, 'POST', '/mel/format', False, _ALL, response=FormatResult, body='mel',
-        description='Return the canonical formatting of MEL source.'),
-    _op('check', CheckRequest, 'POST', '/mel/check', False, _ALL, response=CheckResult, body='mel',
-        description='Run every compile-time check of MEL source without calling a kernel.'),
-    _op('plan', PlanRequest, 'POST', '/mel/plan', False, _ALL, response=PlanResult, body='mel',
-        description='Plan a MEL program without writing anything.'),
+    _op('validate', ValidateRequest, 'POST', '/reverie/validate', False, _ALL, response=ValidateResult,
+        body='reverie', extra=[('GET', '/reverie/meta')] + _legacy('validate') + [('GET', '/mel/meta')],
+        description='Compile Reverie source and report diagnostics.'),
+    _op('format', FormatRequest, 'POST', '/reverie/format', False, _ALL, response=FormatResult, body='reverie',
+        extra=_legacy('format'),
+        description='Return the canonical formatting of Reverie source.'),
+    _op('check', CheckRequest, 'POST', '/reverie/check', False, _ALL, response=CheckResult, body='reverie',
+        extra=_legacy('check'),
+        description='Run every compile-time check of Reverie source without calling a kernel.'),
+    _op('plan', PlanRequest, 'POST', '/reverie/plan', False, _ALL, response=PlanResult, body='reverie',
+        extra=_legacy('plan'),
+        description='Plan a Reverie program without writing anything.'),
     _op('program_create', ProgramCreateRequest, 'POST', '/programs', True, _NO_MCP, response=ProgramCreated,
         description='Create an empty program.'),
     _op('stage', StageRequest, 'POST', '/programs/{pid}/revisions', True, _NO_MCP, response=StageResponse,
-        body='mel', description='Stage a new revision from MEL source.'),
+        body='reverie', description='Stage a new revision from Reverie source.'),
     _op('propose', ProposeRequest, 'POST', '/programs/{pid}/revisions', True, ('mcp',),
-        response=StageResponse, body='mel',
-        description='Stage a revision from MEL source with the requirements guard.'),
+        response=StageResponse, body='reverie',
+        description='Stage a revision from Reverie source with the requirements guard.'),
     _op('patch', PatchRequest, 'POST', '/programs/{pid}/patch', True, _NO_MCP, response=StageResponse,
         body='json', description='Apply a structured patch to the program head and stage the result.'),
     _op('propose_patch', ProposePatchRequest, 'POST', '/programs/{pid}/patch', True, ('mcp',),
@@ -1090,8 +1112,8 @@ OPERATIONS: tuple[OperationSpec, ...] = (
     _op('view_edit', ViewEditRequest, 'POST', '/programs/{pid}/view-edit', False, _ALL, response=ViewEditResult,
         body='json', description='Turn a dimension dragged in the model view into a structured patch, without staging.'),
     _op('patch_derive', PatchDeriveRequest, 'POST', '/programs/{pid}/patch/derive', False, _ALL,
-        response=PatchDerived, body='mel',
-        description='Show the structured patch that turns the program head into MEL source.'),
+        response=PatchDerived, body='reverie',
+        description='Show the structured patch that turns the program head into Reverie source.'),
     _op('review', ReviewRequest, 'POST', '/revisions/{rid}/review', True, _NO_MCP, human=True,
         response=RevisionResponse, body='json', description='Human review of a staged revision.'),
     _op('run', RunRequest, 'POST', '/revisions/{rid}/run', True, _ALL, response=RevisionResponse,
@@ -1129,7 +1151,7 @@ def full_path(spec_or_path) -> str:
 
 def mcp_input_schema(name: str) -> dict:
     """JSON Schema for an MCP tool, generated from the registry input model. ``api_version`` is server
-    set and dropped; MEL ops gain a ``source`` text argument (never a path or a URL)."""
+    set and dropped; Reverie ops gain a ``source`` text argument (never a path or a URL)."""
     spec = OPERATIONS_BY_NAME[name]
     if not spec.mcp:
         raise KeyError(name)
@@ -1137,9 +1159,9 @@ def mcp_input_schema(name: str) -> dict:
     props = schema.setdefault('properties', {})
     props.pop('api_version', None)
     schema['required'] = [r for r in schema.get('required', []) if r != 'api_version']
-    if spec.body == 'mel':
-        props['source'] = {'type': 'string', 'minLength': 0, 'maxLength': MAX_MEL_BODY_BYTES,
-                           'title': 'Source', 'description': 'MEL source text, at most 64 KiB in UTF-8.'}
+    if spec.body == 'reverie':
+        props['source'] = {'type': 'string', 'minLength': 0, 'maxLength': MAX_REVERIE_BODY_BYTES,
+                           'title': 'Source', 'description': 'Reverie source text, at most 64 KiB in UTF-8.'}
         schema['required'] = ['source'] + schema['required']
     schema['additionalProperties'] = False
     schema['title'] = spec.input_model.__name__
