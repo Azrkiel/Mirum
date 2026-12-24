@@ -82,6 +82,10 @@ def test_a_changed_size_needs_the_person_s_own_words():
         return brief.changed([dict(id=i, words=w) for i, w in pairs], own)
     assert claims(('1.1', '100 mm long'), ('1.2', 'Twice as wide')) == {'1.1': '100 mm long', '1.2': 'Twice as wide'}
     assert claims(('1.1', '120 mm long'), ('1.2', 'same plate'), ('9.9', '100 mm')) == {}
+    for odd in ('4', '4 ribs', 'M6 screws', 'M6 s', '6', '80 mm', 'plate'):  # not about a size, not other, not whole
+        assert brief.changed([dict(id='1.1', words=odd)], 'an 80 mm plate for M6 screws, use 4 ribs, fasten it') == {}
+    both = [dict(id=i, words='100 mm long') for i in ('1.1', '1.2')]
+    assert brief.changed(both, own) == {'1.1': '100 mm long'}  # one number replaces one size
     for odd in (None, 'x', [None], [1], [{}], [dict(id=['1.1'], words='100')], [dict(id='1.1')]):
         assert brief.changed(odd, own) == {}
 
@@ -92,7 +96,7 @@ def test_what_the_finished_part_is_compared_with():
     # The two files give different lengths, so neither is required until the person says which is right.
     assert wanted['sizes'] == [dict(kind='hole_diameter', label='hole diameter', value_mm=6.0, name='C secret name.png')]
     assert [m['name'] for m in wanted['models']] == ['old.step'] and json.dumps(wanted)
-    assert brief.checks({'1.2': '8 mm', '2.2': '120 mm'}) == dict(sizes=[], models=[])
+    assert brief.checks({'1.2': '8 mm', '2.2': '120 mm'}) == dict(sizes=[], models=[], skipped=['old.step'])
 
 
 # ------------------------------------------------------------------ what ChatGPT gets

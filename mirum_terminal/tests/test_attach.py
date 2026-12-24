@@ -2,6 +2,7 @@
 import os
 import re
 import string
+import time
 
 import pytest
 from hypothesis import given, settings, strategies as st
@@ -78,6 +79,34 @@ def test_a_folder_or_a_missing_name_cannot_write_to_the_terminal(folder):
     with pytest.raises(SizeError) as caught:
         attach.find(['\x1b]0;x\x07gone.png'])
     assert '\x1b' not in str(caught.value) and '\x07' not in str(caught.value)
+
+
+def test_a_network_address_is_never_looked_up(folder, monkeypatch):
+    """On Windows a look at \\\\server\\file sends that server the person's sign-in."""
+    looked = []
+    monkeypatch.setattr(attach.Path, 'is_file', lambda path: looked.append(str(path)))
+    for path in ('\\\\evil.example\\s\\a.png', '//evil.example/s/a.png', '\\/evil.example\\s\\a.png',
+                 'file:////evil.example/s/a.png', '\\\\?\\UNC\\evil.example\\s\\a.png',
+                 '\\??\\UNC\\evil.example\\s\\a.png', 'file:///%5C%5Cevil.example/s/a.png'):
+        for way in (path, f'"{path}"', f"'{path}'", f'@{path}', f'& "{path}"'):
+            for parts in ([way], [f'make {way} thicker'], ['make', way]):
+                with pytest.raises(SizeError):
+                    attach.find(parts)
+    assert not [p for p in looked if re.match(r'[\\/]{2}|[\\/]\?', p)]
+
+
+@pytest.mark.parametrize('text', ["'/" * 9000, '"/' * 9000, 'a.png ' * 3000, "it's 4.5 mm, " * 1400, 'a/' * 9000, '\\ ' * 9000,
+                                  '@' * 18000, '<a/' * 6000],
+                         ids=['single', 'double', 'endings', 'prose', 'slashes', 'escapes', 'at', 'angle'])
+def test_no_text_keeps_it_busy(folder, text):
+    started = time.monotonic()
+    try:
+        attach.find([text])
+    except SizeError:
+        pass
+    assert time.monotonic() - started < 5
+    with pytest.raises(SizeError, match='too much text'):
+        attach.find([text, 'x' * 20_000])
 
 
 def test_own_words():

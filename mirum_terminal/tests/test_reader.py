@@ -179,6 +179,22 @@ def test_a_playlist_cannot_make_the_reader_open_other_files(tmp_path):
                 video.frames(str(save(tmp_path, 'x.mp4', data)), kind)
 
 
+def test_a_very_tall_video_does_not_cost_memory(tmp_path):
+    import av
+    picture = av.VideoFrame.from_ndarray(np.zeros((16000, 32, 3), np.uint8), format='rgb24')
+    assert video._grey(picture).nbytes < 2**20
+
+
+def test_a_folder_left_by_a_closed_terminal_is_removed(tmp_path):
+    old, new = tmp_path / 'mirum-reading-old', tmp_path / 'mirum-reading-new'
+    for folder in (old, new):
+        folder.mkdir()
+    __import__('os').utime(old, (1, 1))
+    reader._tidy()
+    assert not old.exists() and new.exists()  # another terminal may be reading in the new one
+    new.rmdir()
+
+
 def test_where_it_looks_stays_inside_the_video():
     for seconds in (0.01, 0.4, 1, 3.3, 60, 600):
         found = video.moments(seconds)

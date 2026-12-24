@@ -49,7 +49,7 @@ def moments(seconds: float) -> list[float]:
 def _grey(frame):
     import numpy as np
     width = 320
-    height = max(2, round(frame.height * width / frame.width))
+    height = min(640, max(2, round(frame.height * width / frame.width)))  # an odd shape must not cost memory
     return frame.reformat(width=width, height=height, format='gray').to_ndarray().astype(np.float32)
 
 

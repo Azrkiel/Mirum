@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import os
 import sys
 import webbrowser
@@ -57,12 +58,26 @@ class Screen:
             self.out.write('\n')
             self._open_line = 0
 
-    def ask(self, prompt: str) -> str:
+    def ask(self, prompt: str, *, fresh: bool = False) -> str:
+        """What the person types. ``fresh`` drops lines that were pasted before this question was shown."""
         self.settle()
+        if fresh and sys.stdin.isatty():
+            _drop_typed_ahead()
         try:
             return input(prompt).strip()
         except EOFError:
             return 'q'
+
+
+def _drop_typed_ahead() -> None:
+    if os.name == 'nt':
+        import msvcrt
+        while msvcrt.kbhit():
+            msvcrt.getwch()
+    else:
+        import termios
+        with contextlib.suppress(termios.error, OSError):
+            termios.tcflush(sys.stdin, termios.TCIFLUSH)
 
 
 # ------------------------------------------------------------------ building
@@ -229,14 +244,16 @@ def _sizes(screen: Screen, file, sure: bool) -> set | None:
             source = f'printed "{d.printed_text}"' if d.basis == 'read' and d.printed_text else ''
             source += ', and in the text of the file' if source and d.confirmed else ''
             source = source or (d.why if d.confirmed else f'a guess: {d.why}')
-            screen.line(f'  {n:>2}  {d.label[:40]:<28}  {size:<16}  {screen.dim(source)}')
+            kind = d.kind.replace('_', ' ')  # what gets confirmed, so it is shown when the label says something else
+            label = d.label[:40] + ('' if d.kind == 'other' or kind in d.label.lower() else f' ({kind})')
+            screen.line(f'  {n:>2}  {label:<34}  {size:<16}  {screen.dim(source)}')
         unchecked = {d.id for d in rows if d.basis == 'read' and not d.confirmed}
         if sure:
             return set()
         enter = 'Enter if the printed sizes are right' if unchecked else 'Enter to go on'
         skip = ', s if you cannot check them' if unchecked else ''
         reply = screen.ask(f'\nCompare them with the file. {enter}, a number to correct one (like "2 45"){skip}, '
-                           'b to go back: ')
+                           'b to go back: ', fresh=True)  # Enter confirms, so a pasted empty line must not
         if reply.lower() in ('b', 'q'):
             return None
         if not reply or reply.lower() == 's':
@@ -258,7 +275,7 @@ def _sizes(screen: Screen, file, sure: bool) -> set | None:
 
 
 def read_files(screen: Screen, ask, paths, own: str, *, roles, units: str | None, sure: bool):
-    """(what the files say, what the person added in answer), or None to go back. ``ask`` is one ChatGPT request."""
+    """(what the files say, [(question, answer)] for what the person added), or None to go back. ``ask`` is one ChatGPT request."""
     from . import files, reader
     opened = [reader.open_file(p) for p in paths]
     chosen = _roles(screen, opened, own, roles, sure)
@@ -288,7 +305,7 @@ def read_files(screen: Screen, ask, paths, own: str, *, roles, units: str | None
         if not sure and role != 'fit' and not file.reading().dimensions and not any(c.isdigit() for c in own):
             length = screen.ask('\nHow long is the part, in mm? (Enter to let ChatGPT guess): ')
             if length and length.lower() != 'q':
-                said.append(f'The part is {length} mm long.' if length.replace('.', '').isdecimal() else length)
+                said.append(('', f'The part is {length} mm long.' if length.replace('.', '').isdecimal() else length))
     merged = brief.context().merge(None, brief.checked)
     for conflict in merged.conflicts:
         screen.line(f'  {conflict}')
@@ -296,7 +313,7 @@ def read_files(screen: Screen, ask, paths, own: str, *, roles, units: str | None
         if question.startswith('Which ') and not sure:  # two files disagree; worded by Mirum, not by a file
             answer = screen.ask(f'\n{question}\n> ')
             if answer and answer.lower() != 'q':
-                said.append(f'{question} {answer}')
+                said.append((question, answer))
     return brief, said
 
 
@@ -327,7 +344,8 @@ def describe(screen: Screen, store: Store, said, *, model: str | None, sure: boo
             brief, added = found
             if not own:
                 text = f'Make the part shown in {text}.'
-            text, own = '\n'.join([text, *added]), '\n'.join([own, *added])
+            text = '\n'.join([text, *(f'{question} {answer}'.strip() for question, answer in added)])
+            own = '\n'.join([own, *(answer for _, answer in added)])
             about, pictures = brief.text(), brief.pictures()
         screen.progress('ChatGPT is working out the part')
         questions = 0
@@ -374,8 +392,8 @@ def describe(screen: Screen, store: Store, said, *, model: str | None, sure: boo
             except build.BuildError as exc:
                 if drafted.source is None or resized or drafted.asked > words.MAX_REPAIRS:
                     raise
-                screen.progress(f'The CAD kernel could not build it ({exc}). Asking ChatGPT to fix it')
-                drafted = words.repair(draw, text, drafted, str(exc), files=about, say=screen.progress)
+                screen.progress(f'The CAD kernel could not build it ({exc.reason}). Asking ChatGPT to fix it')
+                drafted = words.repair(draw, text, drafted, exc.reason, files=about, say=screen.progress)
 
 
 # ------------------------------------------------------------------ the menu
