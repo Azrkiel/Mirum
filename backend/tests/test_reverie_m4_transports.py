@@ -151,7 +151,7 @@ def test_derive_is_the_same_in_every_transport(w, tmp_path):
         'python': py(w, 'patch_derive', BEAM_5_10, api.PatchDeriveRequest(program_id=w.pid)),
         'http': (lambda r: (r.json(), None) if r.status_code == 200 else (None, r.json()))(
             w.c.post(f'{V1}/programs/{w.pid}/patch/derive', content=BEAM_5_10,
-                     headers=hdr(**{'Content-Type': api.MEL_MEDIA_TYPE}))),
+                     headers=hdr(**{'Content-Type': api.REVERIE_MEDIA_TYPE}))),
         'client': via_client(w, 'patch_derive', w.pid, BEAM_5_10),
         'cli': via_cli(w, ['patch-derive', w.pid, str(src)], tmp_path),
         'mcp': via_mcp(w, 'patch_derive', {'program_id': w.pid, 'source': BEAM_5_10.decode()}),
