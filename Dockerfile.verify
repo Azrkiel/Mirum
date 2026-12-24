@@ -54,7 +54,7 @@ COPY frontend/ /workspace/frontend/
 COPY --from=explorer-build /build/dist /workspace/frontend/components/glider_explorer/dist
 COPY --from=explorer-build /usr/local/bin/node /usr/local/bin/node
 COPY native-kernel/ /workspace/native-kernel/
-# N1c-3b: the pinned mirum-native kernel (FROM scratch GHCR image, by digest). Gate image only; release images
+# N1c-3b: the pinned Morpheus binary, under its old name mirum-native (FROM scratch GHCR image, by digest). Gate image only; release images
 # stay unchanged until promotion. The hash is checked against the committed file, and the binary stays root-owned
 # and not group/world-writable so NativePlateAdapter's probe trust checks pass for the test user.
 COPY --from=ghcr.io/azrkiel/mirum-native@sha256:141efffd924c35c0169ecb187a682ce876679c29e35e04fd65d8e195f6f995e3 /opt/mirum-native/bin/mirum-native /opt/mirum-native/bin/mirum-native

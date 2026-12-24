@@ -1,4 +1,6 @@
-# Native geometry kernel roadmap
+# Morpheus: native geometry kernel roadmap
+
+Morpheus is the name of this kernel since 24 December 2026. This roadmap and the [status](STATUS.md) were written before that and say "the native kernel" or `mirum-native`, which is still its backend ID. [What keeps the old name](../../../../backend/vendor/morpheus.md)
 
 Owner decision, 2026-11-24: **go.** Mirum will build its own solid-modeling kernel. This document is the separately scoped roadmap that the [F11 task](tasks/F11-own-kernel-research.md) requires for a go decision. [F11 decision record](handoffs/F11.md)
 
@@ -16,7 +18,7 @@ Consequences:
 
 | Repository | Owns |
 |---|---|
-| `Azrkiel/mirum-kernel` | Kernel implementation for G0–G4, its unit and differential tests, fixtures and benchmarks. The [G-stage plan](https://github.com/Azrkiel/mirum-kernel/blob/main/docs/kernel.md#building-a-native-geometry-kernel) defines the stage contents. |
+| `Azrkiel/mirum-kernel` | Morpheus: the kernel implementation for G0–G4, its unit and differential tests, fixtures and benchmarks. The [G-stage plan](https://github.com/Azrkiel/mirum-kernel/blob/main/docs/kernel.md#building-a-native-geometry-kernel) defines the stage contents. |
 | `Azrkiel/Mirum` | Backend registration, the adapter, conformance and delivered-file verification, program review, revisions and publication. Changes to shared schemas and product interfaces are made here. |
 
 Keep a process boundary between Mirum and the native engine, as the OCCT and PicoGK workers already have. Mirum never links the kernel in-process.
