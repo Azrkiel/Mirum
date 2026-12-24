@@ -196,7 +196,7 @@ def test_an_unknown_unit_is_asked_for(built, monkeypatch, tmp_path, folder):
 
 def test_where_things_are_is_not_told_when_a_build_breaks(monkeypatch, folder, tmp_path, capsys):
     broken = tmp_path / 'broken.py'
-    broken.write_text(f'import json\nprint(json.dumps({{"failed": r"bad file {tmp_path / "out" / "x.step"}", '
+    broken.write_text(f'import json, sys\nsys.stdin.readline()\nprint(json.dumps({{"failed": r"bad file {tmp_path / "out" / "x.step"}", '
                       '"unexpected": True}))\n')
     monkeypatch.setattr(build, 'WORKER', broken)
     account = _chatgpt(monkeypatch, *[_design()] * 3)
