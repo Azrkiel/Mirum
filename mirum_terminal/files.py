@@ -149,7 +149,8 @@ class Brief:
         """What ``worker.py`` compares the finished part with."""
         by_file = {f.index: f for f in self.files}
         sizes = [dict(kind=d.kind, label=d.kind.replace('_', ' '), value_mm=d.value_mm,
-                      name=by_file[int(d.id.split('.')[0])].name)
+                      name='you' if d.id in by_file[int(d.id.split('.')[0])].corrected
+                      else by_file[int(d.id.split('.')[0])].name)
                  for d in self.required() if d.id not in changed and not by_file[int(d.id.split('.')[0])].read.opened.is_3d]
         touched = {int(i.split('.')[0]) for i in changed}
         models = [dict(name=f.name, measured=f.read.reference.measured) for f in self.files

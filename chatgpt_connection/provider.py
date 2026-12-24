@@ -36,6 +36,7 @@ DIMENSIONS = {"length_mm": 80, "width_mm": 50, "thickness_mm": 6, "hole_diameter
 CENTERS = {(-30, -15), (-30, 15), (30, -15), (30, 15)}
 MAX_DESCRIPTION_TEXT = 16_384
 MAX_GENERATION_TEXT = 131_072
+ANSWER_S = 105  # for one whole answer; callers with their own limit pass another
 
 
 class ConnectionError(Exception):
@@ -290,6 +291,7 @@ class OpenAIProvider:
 
     def complete(
         self, access_token: str, model: str, *, prompt: str, instructions: str, images: tuple[str, ...] = (),
+        time_limit: float = ANSWER_S,
     ) -> str:
         # Without pictures the content stays a plain string, so text requests are unchanged.
         content = prompt if not images else [
@@ -298,14 +300,14 @@ class OpenAIProvider:
         ]
         return self._complete(
             access_token, model, content, instructions,
-            max_text=MAX_GENERATION_TEXT, invalid_output="invalid_output",
+            max_text=MAX_GENERATION_TEXT, invalid_output="invalid_output", time_limit=time_limit,
         )
 
     def _complete(
         self, access_token: str, model: str, prompt: str | list, instructions: str,
-        *, max_text: int, invalid_output: str, validate: Callable[[str], dict] | None = None,
+        *, max_text: int, invalid_output: str, validate: Callable[[str], dict] | None = None, time_limit: float = ANSWER_S,
     ):
-        deadline = time.monotonic() + 105
+        deadline = time.monotonic() + time_limit
         headers = {**_bearer(access_token), "Accept": "text/event-stream"}
         response = None
         try:

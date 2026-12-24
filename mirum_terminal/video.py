@@ -19,7 +19,8 @@ CODECS = frozenset({'h264', 'hevc', 'vp8', 'vp9', 'av1', 'mpeg4', 'mjpeg', 'pror
 _DECODERS = 'h264,hevc,vp8,vp9,av1,libdav1d,mpeg4,mjpeg,prores'
 _NO_VIDEO_BRANDS = (b'heic', b'heix', b'heim', b'heis', b'hevc', b'hevx', b'mif1', b'msf1', b'avif', b'avis', b'crx ',
                     b'M4A ', b'M4B ')
-WINDOW_FRAMES = 6  # neighbours compared for sharpness: a hand-held camera blurs some of them
+WINDOW_S = 1.0  # neighbours in this much time are compared for sharpness: a moving hand blurs half a second at once
+WINDOW_FRAMES = 12  # how many of them at most
 ALIKE = 3  # grey difference (of 255) that some 40-pixel tile must reach before a still counts as a new view
 
 
@@ -91,7 +92,11 @@ def _check(frame) -> None:
 def _by_seeking(container, stream, seconds: float, start: float, stop: float) -> list:
     found = []
     step = float(1 / stream.average_rate) if stream.average_rate else 1 / 30
-    for at in moments(seconds):
+    looks = moments(seconds)
+    window = min(WINDOW_S, 0.8 * seconds / len(looks))  # short of the next one's, so no moment is seen twice
+    stride = max(1, round(window / step / WINDOW_FRAMES))
+    for middle in looks:
+        at = middle - window / 2
         container.seek(int((start + at) * 1_000_000), backward=True)
         best = None
         seen = 0
@@ -99,11 +104,15 @@ def _by_seeking(container, stream, seconds: float, start: float, stop: float) ->
             _check(frame)
             if frame.time is not None and frame.time < start + at - step / 2 and time.monotonic() < stop:
                 continue  # from the key frame before it
+            seen += 1
+            if best and frame.time is not None and frame.time > start + at + window:
+                break
+            if best and (seen - 1) % stride and time.monotonic() < stop:
+                continue
             grey = _grey(frame)
             if best is None or _sharpness(grey) > best[0]:
                 best = _sharpness(grey), max(0.0, (frame.time or 0) - start), frame, grey
-            seen += 1
-            if seen >= WINDOW_FRAMES or time.monotonic() > stop:
+            if seen >= WINDOW_FRAMES * stride or time.monotonic() > stop:
                 break
         if best:
             found.append((best[1], _still(best[2]), best[3]))

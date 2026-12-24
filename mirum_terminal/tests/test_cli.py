@@ -188,6 +188,33 @@ def test_a_picture_without_a_size_asks_for_one(built, monkeypatch, tmp_path, fol
     assert 'No sizes could be read' in text and 'The part is 80 mm long.' in account.asked[1][1]
 
 
+def test_what_chatgpt_read_is_shown_whole(built, monkeypatch, tmp_path, folder):
+    """Long labels were cut in the middle of a word, and the sentences on what was assumed came twice."""
+    reading = json.loads(_read(LENGTH, ('hole_diameter', 6.5, 'mm', '2X 6.5 mm')))
+    reading['dimensions'][0]['label'] = 'Distance from the front edge of the base plate to the back of the upright'
+    _chatgpt(monkeypatch, json.dumps(reading), _design(assumed=['Corners are sharp.']))
+
+    def run(job, *, name, timeout_s, root=None, say=print):
+        built.jobs.append(job)
+        return tmp_path / name, {'files': [], 'facts': [], 'checks': [], 'notes': [*job['notes'], 'One more thing.']}
+    monkeypatch.setattr(build, 'run', run)
+    text = menu(monkeypatch, Store(tmp_path), 'plate.png', '', '', 'q')
+    line = next(row for row in text.splitlines() if 'Distance from' in row)
+    assert 'front edge of the base ... (overall length)' in line and '80 mm' in line
+    assert text.count('Corners are sharp.') == 1 and 'One more thing.' in text
+    assert 'Assumed: Corners are sharp.' in built.jobs[0]['notes']  # still kept with the part
+
+
+def test_guesses_are_called_guesses(built, monkeypatch, tmp_path, folder):
+    prompts = []
+    _chatgpt(monkeypatch, _read(WIDTH), _design())
+    lines = iter(['plate.png', '1 60', '', '', 'q'])
+    monkeypatch.setattr('builtins.input', lambda prompt='': prompts.append(prompt) or next(lines))
+    cli.menu(cli.Screen(io.StringIO()), Store(tmp_path))
+    assert 'These are guesses' in prompts[1] and 'Enter if the printed' not in prompts[1]
+    assert built.jobs[0]['wanted']['sizes'][0]['name'] == 'you'  # the number came from the person, not from the file
+
+
 def test_an_unknown_unit_is_asked_for(built, monkeypatch, tmp_path, folder):
     account = _chatgpt(monkeypatch, _read(('overall_length', 2, 'unknown', '2.0')), _design())
     menu(monkeypatch, Store(tmp_path), 'plate.png', 'in', '', '', 'q')

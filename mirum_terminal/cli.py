@@ -6,6 +6,7 @@ import contextlib
 import os
 import sys
 import webbrowser
+from collections import Counter
 from pathlib import Path
 
 from . import __version__, build, mel, shapes
@@ -95,9 +96,11 @@ def show_sizes(screen: Screen, shape: Shape, values: dict) -> None:
         screen.line(screen.bold(text) if current[s.key] != s.default else text)
 
 
-def make(screen: Screen, shape: Shape, values: dict, *, root: Path | None, view: bool, notes=(), wanted=None) -> bool:
+def make(screen: Screen, shape: Shape, values: dict, *, root: Path | None, view: bool, notes=(), wanted=None,
+         told=()) -> bool:
     """Builds, reports and opens the 3D view. True when every check passed. Raises ``SizeError`` or ``BuildError``.
-    ``wanted`` is what an added file says the part must measure (``files.Brief.checks``)."""
+    ``wanted`` is what an added file says the part must measure (``files.Brief.checks``), and
+    ``told`` the notes that were on the screen a moment ago."""
     spec = shape.spec(values)
     screen.line(f'\nMaking {shape.title}. This takes {shape.minutes}. Press Ctrl+C to stop.')
     current = {**shape.defaults(), **values}
@@ -118,7 +121,8 @@ def make(screen: Screen, shape: Shape, values: dict, *, root: Path | None, view:
     for name, value in result['facts']:
         screen.line(f'  {name}: {value}')
     for note in result['notes']:
-        screen.line(f'  {note}')
+        if note not in told:
+            screen.line(f'  {note}')
     if failed:
         screen.line(screen.bad(f'\n{len(failed)} of {len(result["checks"])} checks did not pass. '
                                'The files are there so you can look, but the part is not what was asked for.'))
@@ -221,7 +225,8 @@ def _about(screen: Screen, file) -> None:
     if r.measured is not None:
         m = r.measured
         size = ' x '.join(f'{x:,.6g}' for x in m['extents_mm'])
-        holes = f', {m["hole_count"]} round holes' if m.get('hole_count') else ''
+        counts = Counter(f'{h["diameter_mm"]:.5g}' for h in m.get('holes', ()))
+        holes = ''.join(f', {n} round hole{"s" * (n > 1)} of {d} mm' for d, n in sorted(counts.items(), key=lambda c: float(c[0])))
         screen.line(f'  Measured {size} mm{holes}' if r.units else
                     f'  {size} in a unit the file does not name, so its sizes are only a guide')
         if not m['closed']:
@@ -232,6 +237,7 @@ def _about(screen: Screen, file) -> None:
 
 def _sizes(screen: Screen, file, sure: bool) -> set | None:
     """Shows the sizes ChatGPT read, for the person to compare with the file. The ids they confirmed, None to go back."""
+    from reference_inputs.reading import ENVELOPE_KINDS
     while True:
         rows = file.reading().dimensions
         if not rows:
@@ -244,16 +250,20 @@ def _sizes(screen: Screen, file, sure: bool) -> set | None:
             source = f'printed "{d.printed_text}"' if d.basis == 'read' and d.printed_text else ''
             source += ', and in the text of the file' if source and d.confirmed else ''
             source = source or (d.why if d.confirmed else f'a guess: {d.why}')
-            kind = d.kind.replace('_', ' ')  # what gets confirmed, so it is shown when the label says something else
-            label = d.label[:40] + ('' if d.kind == 'other' or kind in d.label.lower() else f' ({kind})')
-            screen.line(f'  {n:>2}  {label:<34}  {size:<16}  {screen.dim(source)}')
+            label = d.label if len(d.label) <= 48 else d.label[:45].rsplit(' ', 1)[0] + ' ...'
+            kind = d.kind.replace('_', ' ')  # what may become a fixed size, so it is shown when the label says it another way
+            if d.kind in ENVELOPE_KINDS | {'hole_diameter'} and not all(w in label.lower() for w in kind.split()):
+                label += f' ({kind})'
+            screen.line(f'  {n:>2}  {size:<12}  {label}  {screen.dim(source)}')
         unchecked = {d.id for d in rows if d.basis == 'read' and not d.confirmed}
         if sure:
             return set()
         enter = 'Enter if the printed sizes are right' if unchecked else 'Enter to go on'
         skip = ', s if you cannot check them' if unchecked else ''
-        reply = screen.ask(f'\nCompare them with the file. {enter}, a number to correct one (like "2 45"){skip}, '
-                           'b to go back: ', fresh=True)  # Enter confirms, so a pasted empty line must not
+        lead = f'Compare them with the file. {enter}, a number to correct one (like "2 45")'
+        if not any(d.basis == 'read' for d in rows):
+            lead = f'These are guesses. {enter}, or give a size you know (like "2 45")'
+        reply = screen.ask(f'\n{lead}{skip}, b to go back: ', fresh=True)  # Enter confirms, so a pasted empty line must not
         if reply.lower() in ('b', 'q'):
             return None
         if not reply or reply.lower() == 's':
@@ -388,7 +398,7 @@ def describe(screen: Screen, store: Store, said, *, model: str | None, sure: boo
                 notes.append('You changed sizes, so the part was not compared with the file.')
             try:
                 return make(screen, shape, values, root=root, view=view, notes=notes,
-                            wanted=brief.checks(changed) if brief and not resized else None)
+                            wanted=brief.checks(changed) if brief and not resized else None, told=told)
             except build.BuildError as exc:
                 if drafted.source is None or resized or drafted.asked > words.MAX_REPAIRS:
                     raise
