@@ -32,11 +32,11 @@ class BuildFailed(Exception):
     """The part was not made, in words for the person who asked for it."""
 
 
-def _limit_memory() -> None:
+def _limit_memory(memory: int) -> None:
     """Caps this process. Linux and Windows enforce it; macOS accepts it at best."""
     if os.name != 'nt':
         import resource
-        for what, limit in ((resource.RLIMIT_AS, MEMORY_LIMIT), (resource.RLIMIT_FSIZE, FILE_LIMIT)):
+        for what, limit in ((resource.RLIMIT_AS, memory), (resource.RLIMIT_FSIZE, FILE_LIMIT)):
             with contextlib.suppress(OSError, ValueError):
                 resource.setrlimit(what, (limit, limit))
         return
@@ -58,7 +58,7 @@ def _limit_memory() -> None:
     kernel.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
     limits = Extended()
     limits.basic.flags = 0x100  # JOB_OBJECT_LIMIT_PROCESS_MEMORY
-    limits.process_memory = MEMORY_LIMIT
+    limits.process_memory = memory
     job = kernel.CreateJobObjectW(None, None)  # kept open for the life of the process
     if not (job and kernel.SetInformationJobObject(job, 9, ctypes.byref(limits), ctypes.sizeof(limits))
             and kernel.AssignProcessToJobObject(job, kernel.GetCurrentProcess())):
@@ -319,6 +319,20 @@ def _mel(source: bytes, name: str, out: Path, say):
             'meshes': _step_meshes(out / f'{name}.step', name.replace('-', ' ').capitalize())}
 
 
+def _compare(wanted: dict, result: dict, out: Path) -> None:
+    """Adds how the part's own STEP file agrees with the files it was made from."""
+    if not wanted['sizes'] and not wanted['models']:
+        return
+    step = next((out / name for name, _ in result['files'] if name.endswith('.step')), None)
+    if step is None:
+        result['notes'].append('This kind of part was not compared with the file it was made from.')
+        return
+    from mirum_terminal import files
+    checks, notes = files.compare(step, wanted)
+    result['checks'] += checks
+    result['notes'] += notes
+
+
 # ------------------------------------------------------------------ the job
 
 def run(job: dict, say) -> dict:
@@ -339,6 +353,8 @@ def run(job: dict, say) -> dict:
         else:
             build = {'rocket-chamber': _chamber, 'glider': _glider, 'equipment-bay': _bay}.get(shape.id, _dragster)
             result = build(spec, out, say)
+    if wanted := job.get('wanted'):
+        _compare(wanted, result, out)
     result['notes'] = [*job.get('notes', []), *result['notes']]
     meshes = result.pop('meshes')
     with open(out / 'sizes.csv', 'w', encoding='utf-8', newline='') as handle:
@@ -351,22 +367,23 @@ def run(job: dict, say) -> dict:
     return result
 
 
-def main() -> int:
+def serve(work, *, memory: int, too_big: str) -> int:
+    """One job from stdin to ``work(job, say)``, its result to stdout. Shared with ``read_worker.py``."""
     lines = os.fdopen(os.dup(1), 'w', encoding='utf-8', buffering=1)
     os.dup2(2, 1)
-    _limit_memory()
+    _limit_memory(memory)
     job = json.loads(sys.stdin.buffer.readline())
     _stop_with_parent()
 
     def say(text: str) -> None:
         lines.write(json.dumps({'progress': text}) + '\n')
     try:
-        result = run(job, say)
+        result = work(job, say)
     except BuildFailed as exc:
         lines.write(json.dumps({'failed': str(exc)}) + '\n')
         return 0
     except MemoryError:
-        lines.write(json.dumps({'failed': 'The part needs more memory than Mirum allows. Make it simpler.'}) + '\n')
+        lines.write(json.dumps({'failed': too_big}) + '\n')
         return 0
     except Exception as exc:  # noqa: BLE001 - one line for the person, the traceback to the log
         import traceback
@@ -376,6 +393,10 @@ def main() -> int:
         return 0
     lines.write(json.dumps({'result': result}, allow_nan=False) + '\n')
     return 0
+
+
+def main() -> int:
+    return serve(run, memory=MEMORY_LIMIT, too_big='The part needs more memory than Mirum allows. Make it simpler.')
 
 
 if __name__ == '__main__':

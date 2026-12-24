@@ -31,6 +31,7 @@ USAGE_URL = 'https://chatgpt.com/settings/usage'
 NOTICE = (
     'Before you sign in:\n'
     '  - What you type after "describe" goes to OpenAI and uses your own ChatGPT plan. Mirum charges nothing.\n'
+    '  - If you add a file there, pictures and sizes made from it go too. The file itself and its name do not.\n'
     '  - Mirum has no server. Your sign-in and your parts stay on this computer.\n'
     '  - Mirum reads your account email so it can show which account is signed in.\n'
     f'  - See or limit what Mirum uses at {USAGE_URL}. "mirum logout" signs you out.')
@@ -47,6 +48,8 @@ MESSAGES = {
     'usage_limit': f'You reached a ChatGPT limit, for your plan or for Mirum. Manage usage: {USAGE_URL}',
     'usage_unavailable': 'ChatGPT could not check your plan usage. Try again later.',
     'response_refused': 'ChatGPT declined the request. Reword it and try again.',
+    'pictures_refused': ('ChatGPT did not accept the pictures made from your file. Try another model from '
+                         '"mirum models", or describe the part in words.'),
     'busy': 'Another terminal is using your sign-in. Try again in a moment.',
     'stream_timeout': 'ChatGPT took too long to answer. Try again, or describe a simpler part.',
 }
@@ -311,11 +314,16 @@ class Account:
         with _errors():
             return _provider().OpenAIProvider(self.http).models(token)
 
-    def ask(self, model: str, prompt: str, instructions: str) -> str:
+    def ask(self, model: str, prompt: str, instructions: str, images: tuple = ()) -> str:
+        """``images`` are ``data:`` addresses of pictures, sent beside the prompt."""
         token = self._token()
-        with _errors():
-            return _provider().OpenAIProvider(self.http).complete(token, model, prompt=prompt,
-                                                                  instructions=instructions)
+        provider = _provider()
+        try:
+            return provider.OpenAIProvider(self.http).complete(token, model, prompt=prompt, instructions=instructions,
+                                                               **({'images': images} if images else {}))
+        except provider.ConnectionError as exc:
+            refused = images and exc.code == 'provider_error' and exc.status in (400, 413, 415, 422)
+            raise SignInError('pictures_refused' if refused else exc.code) from None
 
 
 def _cleared(credentials):
