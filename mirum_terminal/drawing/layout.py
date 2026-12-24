@@ -27,6 +27,7 @@ class Block:
     """One view with everything written about it, in paper millimetres around the middle of the part."""
     view: View
     scale: float
+    title: str = ''
     items: list = field(default_factory=list)
     segments: list = field(default_factory=list)  # (x0, y0, x1, y1, weight) that text must keep off
     boxes: list = field(default_factory=list)  # text, for the same reason
@@ -419,7 +420,7 @@ def _ordinates(block: Block, part: Part, view: View, axis: int, dims: list, outl
     held = {a.at: a for a in anchors(part, view, axis)}
     low, high = outline[1 - k], outline[3 - k]
     rows = []
-    for at, text in [(dims[0].ends[0], '0'), *((d.ends[1], d.numbers[0].text) for d in dims)]:
+    for at, text in [(dims[0].ends[0], '0'), *((d.ends[1], d.text) for d in dims)]:
         p = np.zeros(2)
         p[k] = sign * at
         spans = [block.page(np.array([v, v]))[1 - k] for span in held[at].spans for v in span]

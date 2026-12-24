@@ -27,6 +27,16 @@ def number(value: float) -> str:
     return text.rstrip('0').rstrip('.') if '.' in text else text
 
 
+def exact(value: float, band: float = 0.0) -> str:
+    """A size that has a tolerance ``band`` wide, with as many decimals as keep the rounding out of it."""
+    text = number(value)
+    if abs(float(text) - value) > band / 50 + 2e-6:
+        text = next(t for t in (f'{value:.3f}', f'{value:.4f}') if len(t.split('.')[1]) == 4
+                    or abs(float(t) - value) <= band / 50)
+        text = text.rstrip('0').rstrip('.')
+    return text
+
+
 @dataclass
 class Number:
     """One printed value: what it measures on the part, and the unknowns it settles."""
@@ -50,10 +60,15 @@ class Dim:
     suffix: str = ''
     about: object = None
     threads: tuple = ()
+    tolerance: str = ''  # of a size that is not a callout, as it is printed behind it
 
     @property
     def text(self) -> str:
-        return self.prefix + self.numbers[0].text + self.suffix
+        if not self.tolerance:
+            return self.prefix + self.numbers[0].text + self.suffix
+        if self.suffix == '°':
+            return f'{self.prefix}{self.numbers[0].text}° {self.tolerance}°'
+        return f'{self.prefix}{self.numbers[0].text} {self.tolerance}{self.suffix}'
 
 
 @dataclass
@@ -317,13 +332,23 @@ def hole_note(group, side: float, levels):
 
 def candidates(part: Part, view: View) -> list:
     if view.detail:
-        return [d for axis in (view.h, view.v) for d in _close_up(part, view, axis)]
+        return _wanted(part, [d for axis in (view.h, view.v) for d in _close_up(part, view, axis)])
     out = [*_round_notes(part, view), *_corner_notes(part, view), *_blade_notes(part, view), *_angles(part, view)]
     for axis in (view.h, view.v):
         out += _linear(part, view, axis)
     for d in out if part.threads else ():
         _add_thread(part, d)
-    return out
+    return _wanted(part, out)
+
+
+def _wanted(part: Part, dims: list) -> list:
+    """Puts the sizes that have a tolerance first: each has to stand on the page itself, not follow from others."""
+    if part.wanted:
+        from .fits import key_of
+        for d in dims:
+            if d.cost < HIDDEN_COST and any(key_of(d, n) in part.wanted for n in d.numbers):
+                d.cost -= 60.0
+    return dims
 
 
 def _add_thread(part: Part, dim: Dim) -> None:
@@ -657,7 +682,7 @@ def _edge_rounds(part: Part, views: list) -> list:
                 text = f'{count}X ' if count > 1 else ''
                 out.append(Dim('callout', view.name, 2.0, [Number(number(r), r, [{var: 1.0}])],
                                lines=(f'{text}R{number(r)}',), targets=shown, about='corner'))
-    return out
+    return _wanted(part, out)
 
 
 # ------------------------------------------------------------------ the cheapest complete set
@@ -698,7 +723,7 @@ def from_one_edge(part: Part, view: View, axis: int) -> list:
             value = a.at - zero.at
             out.append(Dim('ordinate', view.name, 0.5 + 1e-4 * abs(value), [Number(number(abs(value)), abs(value), rows)], axis,
                            (zero.at, a.at)))
-    return out
+    return _wanted(part, out)
 
 
 MOST_ROWS = 8
