@@ -16,6 +16,6 @@ repos:
       - id: ci-config-tests
         name: CI workflow, Dockerfile and sharding checks
         language: system
-        entry: python -m pytest -q -p no:cacheprovider backend/tests/test_quick_checks_config.py backend/tests/test_ci_shard.py backend/tests/test_ci_docs_only.py backend/tests/test_ci_diff_coverage.py backend/tests/test_picogk_dockerfiles.py backend/tests/test_property_nightly_workflow.py
-        files: ^(\.github/workflows/|scripts/ci_|Dockerfile|\.pre-commit-config\.yaml$|ruff\.toml$|requirements-(lint|coverage)\.txt$|backend/tests/test_(ci_|quick_checks|picogk|property_nightly))
+        entry: python -m pytest -q -p no:cacheprovider backend/tests/test_quick_checks_config.py backend/tests/test_ci_shard.py backend/tests/test_ci_docs_only.py backend/tests/test_ci_diff_coverage.py backend/tests/test_picogk_dockerfiles.py backend/tests/test_nightly_property_workflow.py
+        files: ^(\.github/workflows/|scripts/ci_|Dockerfile|\.pre-commit-config\.yaml$|ruff\.toml$|requirements-(lint|coverage)\.txt$|backend/tests/test_(ci_|quick_checks|picogk|nightly_property|property_))
         pass_filenames: false

@@ -147,7 +147,8 @@ def run(job: dict, *, name: str, timeout_s: int, root: Path | None = None, say=l
             try:
                 drawn = _draw(out / result['draw'], out, result['draw_title'], given, stage=stage, root=root, say=say)
                 result['files'] += drawn['files']
-                result['notes'] += drawn['notes']
+                result['notes'] += [*drawn['notes'], *drawn['fitted']]
+                result['sizes'] = drawn['sizes']
             except BuildError as exc:  # the part is good without it
                 result['draw'] = None
                 result['notes'].append(f'There is no 2D drawing: {exc}')
@@ -158,7 +159,7 @@ def run(job: dict, *, name: str, timeout_s: int, root: Path | None = None, say=l
         shutil.rmtree(stage, ignore_errors=True)
 
 
-GIVEN = {'material': '', 'tolerance': '', 'finish': '', 'threads': [], 'notes': [], 'paper': 'letter', 'first_angle': False}
+GIVEN = {'material': '', 'tolerance': '', 'finish': '', 'threads': [], 'fits': [], 'notes': [], 'paper': 'letter', 'first_angle': False}
 
 
 def _draw(step: Path, into: Path, title: str, given: dict | None, *, stage: Path, root: Path, say) -> dict:
