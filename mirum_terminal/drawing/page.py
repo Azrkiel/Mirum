@@ -187,10 +187,14 @@ def _place(sheet: Sheet, part: Part, blocks: list, room, first_angle: bool) -> N
                     break
                 put(block, (spot[0] - e[0], spot[1] - e[1]))
             else:
+                before = list(sheet.items)
                 for block in blocks:
                     sheet.add(*(_shift(i, block.origin) for i in block.items))
-                if picture := part.picture():
-                    _picture(sheet, picture, taken)
+                try:
+                    _picture(sheet, part.picture(), taken)
+                except layout.Crowded:
+                    sheet.items = before
+                    continue
                 return
     raise layout.Crowded('the views')
 
@@ -226,7 +230,7 @@ def _picture(sheet: Sheet, lines: list, taken: list) -> None:
         if best:
             break
     if best is None:
-        return
+        raise layout.Crowded('the picture')
     x, y, k = best
     for line in lines:
         sheet.add(Stroke((line.points - low) * k + (x, y), 'FRAME' if not line.smooth else 'SMOOTH'))
@@ -281,8 +285,7 @@ def _foot(sheet: Sheet, part: Part, given: Given, dims: list, blocks: list, *, t
     cell(middle + 2 * third, y0 + 8, 'SHEET', '1 OF 1', third)
     cell(middle, y0, 'DRAWN BY', f'{maker}  {date}'.strip(), 2 * third)
     _projection(sheet, middle + 2.5 * third, y0 + 4.0, first_angle)
-    notes = ['DIMENSIONS IN MILLIMETERS.']
-    notes += [f'{text}.' for d in dims if d.kind == 'note' for text in d.lines]
+    notes = [f'{text}.' for d in dims if d.kind == 'note' for text in d.lines]
     if part.centred:
         notes.append('FEATURES SHOWN ON A CENTER LINE ARE CENTERED ON IT.')
     if any(b.hides for b in blocks):
@@ -291,7 +294,7 @@ def _foot(sheet: Sheet, part: Part, given: Given, dims: list, blocks: list, *, t
         notes.append(f'SURFACES WITHOUT SIZES: MAKE TO {printable(model)}.')
     notes += [printable(n).upper() for n in given.notes]
     room = x0 - MARGIN - 6
-    lines = [('NOTES', True)]
+    lines = [('NOTES', True)] if notes else []
     for k, note in enumerate(notes, 1):
         words, now = f'{k}. {note}'.split(' '), ''
         for word in words:

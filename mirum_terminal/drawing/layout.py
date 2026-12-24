@@ -297,6 +297,7 @@ def _rows(block: Block, part: Part, view: View, axis: int, dims: list, outline) 
     flat = axis == view.h
     k, sign = (0, view.hs) if flat else (1, view.vs)
     held = {a.at: a for a in anchors(part, view, axis)} if not view.detail else {}
+    outline_ = view.box
     page, s = block.page, block.scale
     low, high = outline[1 - k], outline[3 - k]
 
@@ -319,6 +320,8 @@ def _rows(block: Block, part: Part, view: View, axis: int, dims: list, outline) 
                     spans, centre = [(float(line.points[0][1 - k]), float(line.points[-1][1 - k])) for line in view.lines
                                      if len(line.points) == 2 and not line.smooth and abs(line.points[0][k] - sign * at) < 1e-3
                                      and abs(line.points[-1][k] - sign * at) < 1e-3], False
+                elif dim.about == 'overall':
+                    spans, centre = [(outline_[1 - k], outline_[3 - k])], False
                 else:
                     spans, centre = held[at].spans, held[at].centre
                 reach = [place(v, 1 - k) for span in spans for v in span]

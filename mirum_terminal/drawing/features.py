@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .solid import ANGLE, NEAR, Solid
+from .solid import ANGLE, NEAR, SOFT, Solid, is_sculpted
 
 TURN = 2 * math.pi
 
@@ -304,6 +304,12 @@ class _Reader:
     def run(self) -> Part:
         faces = self.s.faces
         blends: dict = {}
+        if is_sculpted([f.kind for f in faces]):  # flat strips of a curved skin are part of the skin
+            for j in self.s.joints:
+                for i, other in (j.faces, j.faces[::-1]):
+                    if faces[i].kind == 'plane' and i not in self.done and j.turn < SOFT:
+                        self.done.add(i)
+                        self.loose.append((i, 'a curved surface'))
         for i, f in enumerate(faces):
             if self.is_blend(i):
                 self.done.add(i)
@@ -386,10 +392,11 @@ class _Reader:
                         g = self.s.faces[other]
                         ends[round(j.centre[axis], 4)] = (float(j.centre[axis]), j.r,
                                                           g.kind if g.kind in ('plane', 'cylinder', 'cone') else 'other')
-                if len(ends) == 1 and not f.convex:  # the point of a drill, whose depth is said to its full width
+                if len(ends) == 1 and f.sweep > TURN - 1e-3:
+                    # the point of a drill, whose depth is said to its full width, or of a cone
                     only = next(iter(ends.values()))
                     tip = f.low[axis] if abs(f.low[axis] - only[0]) > abs(f.high[axis] - only[0]) else f.high[axis]
-                    ends[round(float(tip), 4)] = (float(tip), 0.0, 'tip')
+                    ends[round(float(tip), 4)] = (float(tip), 0.0, 'apex' if f.convex else 'tip')
                 if len(ends) != 2:
                     continue
                 low, high = (ends[k] for k in sorted(ends))
@@ -620,8 +627,8 @@ class _Reader:
                 elif g.kind == 'cylinder' and not g.convex and not f.convex and other not in self.members[id(r)] \
                         and abs(np.dot(g.n, f.n)) < 0.99 and g.r >= f.r - NEAR:
                     r.into = max(r.into, 2 * g.r)
-                elif g.kind == 'cylinder' and g.convex and not f.convex:
-                    opens[int(at > (low + high) / 2)] = True
+                elif other not in self.members[id(r)] and not f.convex and (g.kind != 'cylinder' or g.convex):
+                    opens[int(at > (low + high) / 2)] = True  # it breaks out through a round or sloping wall
         r.opens = tuple(opens)
 
     def groups(self, rounds, main) -> tuple:
@@ -639,6 +646,8 @@ class _Reader:
             if r.into:  # its length follows from where it breaks into the other hole
                 shape = tuple((round(s.r, 3), 0, 0) for s in r.steps[:1]) if len(r.steps) == 1 else tuple(
                     (round(s.r, 3), 0 if k == 0 else round(s.low - r.steps[-1].high, 3), 0) for k, s in enumerate(r.steps))
+            if all(r.opens) and len(r.steps) == 1 and not r.cones and not r.bosses:
+                shape = ((round(r.steps[0].r, 3), 0, 0),)  # how long it is follows from the part around it
             held.setdefault((r.axis, shape, solid, cones, r.opens, round(r.into, 3)), []).append(r)
         groups, rings = [], []
         for key, members in held.items():
@@ -732,7 +741,9 @@ class _Reader:
                 for k, (at, radius) in enumerate((c.low, c.high)):
                     level = self.flat(c.axis, at)
                     step = next((s for s in r.steps + r.bosses if abs(s.r - radius) < NEAR), None)
-                    if step:
+                    if radius < NEAR:
+                        var = -1  # the point of a cone
+                    elif step:
                         var = step.var
                     elif k in radii:
                         var = radii[k]
@@ -743,7 +754,9 @@ class _Reader:
                     ends.append((level, var))
                 c.marks = ends
                 # radius difference = rate x length
-                self.u.tie({ends[1][1]: 1.0, ends[0][1]: -1.0, ends[1][0].flat: -rate, ends[0][0].flat: rate, c.var: -run})
+                row = {ends[1][0].flat: -rate, ends[0][0].flat: rate, c.var: -run}
+                row.update({v: w for v, w in ((ends[1][1], 1.0), (ends[0][1], -1.0)) if v >= 0})
+                self.u.tie(row)
 
     def slopes(self, arcs) -> list:
         out: list = []

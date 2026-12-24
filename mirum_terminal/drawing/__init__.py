@@ -26,16 +26,13 @@ class Drawing:
 def draw(shape, *, title: str, model: str, given: Given | None = None, date: str = '', maker: str = 'Mirum',
          paper: str = 'letter', first_angle: bool = False) -> Drawing:
     """``shape`` is one solid of the CAD kernel, or a compound that holds one."""
-    import numpy as np
-
     from . import features, page, scheme, solid
     read = solid.read(shape)
     part = features.read(read)
     kept = scheme.Views(read)
     views, dims, missing = scheme.choose(part, kept)
-    corner = np.array([1.0, -1.0, 1.0]) / np.sqrt(3)
-    right = np.array([1.0, 1.0, 0.0]) / np.sqrt(2)
-    lines = [line for line in solid.project(read.shape, kept.mesh, right, np.cross(corner, right)) if not line.hidden]
+    lines = [line for line in solid.project(read.shape, kept.mesh, read.edges, *scheme.corner(part, kept, views[0]))
+             if not line.hidden]
     part.picture = lambda: lines
     placed = page.arrange(part, views, dims, given or Given(), title=title, model=model, date=date, maker=maker,
                           paper=paper, first_angle=first_angle)
