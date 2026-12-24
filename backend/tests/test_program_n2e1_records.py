@@ -1,4 +1,4 @@
-"""N2e-1: records for the native equipment bay (registry v0_7, lock, declaration, claims, MEL, bridge).
+"""N2e-1: records for the native equipment bay (registry v0_7, lock, declaration, claims, Reverie, bridge).
 
 No adapter and no routing here: nothing builds geometry (that is N2e-2). The frozen counterparts are in
 test_program_n2_frozen.py.
@@ -199,7 +199,7 @@ def test_the_native_bay_plan_with_glb_is_export_not_supported(bay_candidate):
     assert decision.reasons == ('export_not_supported',)
 
 
-# ------------------------------------------------------------------ step 5: MEL and the bay bridge
+# ------------------------------------------------------------------ step 5: Reverie and the bay bridge
 
 def _native_bay_source():
     raw = BAY.read_bytes()
@@ -207,7 +207,7 @@ def _native_bay_source():
     return raw.replace(b'backend = "occt"', b'backend = "mirum-native"')
 
 
-def test_mel_accepts_mirum_native_for_the_bay_and_gives_all_three_hashes():
+def test_reverie_accepts_mirum_native_for_the_bay_and_gives_all_three_hashes():
     from engineering.program.hashing import execution_lock_v0_3_sha256, semantic_sha256
     from engineering.program.ir import execution_lock_v0_3
     compiled = compile_source(_native_bay_source())
@@ -246,18 +246,18 @@ def test_the_bridge_refuses_a_backend_the_bay_does_not_carry():
 
 
 @pytest.mark.parametrize('backend', ['picogk', 'mock', 'OCCT', ''])
-def test_mel_still_refuses_other_backends_for_the_bay(backend):
-    from engineering.language.diagnostics import MelError
+def test_reverie_still_refuses_other_backends_for_the_bay(backend):
+    from engineering.language.diagnostics import ReverieError
     source = BAY.read_bytes().replace(b'backend = "occt"', f'backend = "{backend}"'.encode())
-    with pytest.raises(MelError):
+    with pytest.raises(ReverieError):
         compile_source(source)
 
 
 def test_native_bay_source_is_refused_for_the_other_occt_only_capabilities():
-    from engineering.language.diagnostics import MelError
+    from engineering.language.diagnostics import ReverieError
     thermal = (REPO / 'backend' / 'engineering' / 'fixtures' / 'thermal' / 'bar.mir').read_bytes()
     assert b'backend = "occt"' in thermal
-    with pytest.raises(MelError):
+    with pytest.raises(ReverieError):
         compile_source(thermal.replace(b'backend = "occt"', b'backend = "mirum-native"'))
 
 

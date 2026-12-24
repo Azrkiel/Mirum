@@ -1,4 +1,4 @@
-"""Independent rechecker for MEL 0.2 design certificates (MEL R5, ``mirum_recheck_result_v0_1``).
+"""Independent rechecker for Reverie 0.2 design certificates (Reverie R5, ``mirum_recheck_result_v0_1``).
 
 It shares no module with the compiler: it imports only the Python standard library (an import test checks this).
 From the source map (the parser's tree; the lexer and parser are in the certificate's trusted base) it
@@ -16,13 +16,13 @@ from .record import (DELIVERED_KINDS, canonical, content_hashes, differences, ex
 
 __all__ = ['RESULT_VERSION', 'recheck', 'derive_program', 'recheck_units']
 
-RESULT_VERSION = 'mirum_recheck_result_v0_2'  # v0_2 (MEL speed S3): incremental recheck
+RESULT_VERSION = 'mirum_recheck_result_v0_2'  # v0_2 (Reverie speed S3): incremental recheck
 CERTIFICATE_VERSION = 'mirum_design_certificate_v0_2'
 
 
 def derive_program(source_map: dict, imports: dict | None = None) -> dict:
     """The rechecker's own IR record (with its fixed-requirements hash), obligations and work units, or a refusal
-    ``{'refused': {...}}``. ``imports`` (MEL 0.4, U2): content hash -> this rechecker's summary of each part the
+    ``{'refused': {...}}``. ``imports`` (Reverie 0.4, U2): content hash -> this rechecker's summary of each part the
     unit imports (``recheck_units`` builds them, imports first)."""
     try:
         ir, obligations, work, interfaces, unit = derive_unit(source_map, imports)
@@ -48,11 +48,11 @@ def recheck(source_map: dict, *, ir_bytes: bytes | None = None, compiler_code: s
             source: bytes | None = None, previous: dict | None = None, imports: dict | None = None) -> dict:
     """Recheck one revision. ``ir_bytes`` is the compiler's canonical IR, or None with ``compiler_code`` when the
     compiler refused the source. ``certificate`` and ``measurement`` are optional; with them the obligations,
-    verdicts and level are compared too. ``previous`` (MEL speed S3) is the previous revision's certificate: an
+    verdicts and level are compared too. ``previous`` (Reverie speed S3) is the previous revision's certificate: an
     obligation with the same key, and a verdict with the same cache key and state, is carried forward instead of
     rechecked, and the result's ``recheck`` block counts both. Without it every entry is rechecked and the
     certificate's ``source`` fields are not compared (a full fresh recheck)."""
-    if source_map.get('unit_kind') == 'assembly':  # MEL 0.5 (U3)
+    if source_map.get('unit_kind') == 'assembly':  # Reverie 0.5 (U3)
         return recheck_assembly(source_map, ir_bytes=ir_bytes, compiler_code=compiler_code, source=source,
                                 imports=imports)
     problems: list[dict] = []
@@ -65,7 +65,7 @@ def recheck(source_map: dict, *, ir_bytes: bytes | None = None, compiler_code: s
                     'decision': {'compiler': 'accepted' if compiler_accepts else 'refused',
                                  'rechecker': 'refused' if 'refused' in mine else 'accepted'}}
     if 'unit' in mine:
-        result['unit_full'] = mine['unit']  # MEL 0.4 (U2): what recheck_units tells this unit's importers
+        result['unit_full'] = mine['unit']  # Reverie 0.4 (U2): what recheck_units tells this unit's importers
     if 'refused' in mine:
         result['decision']['rechecker_code'] = mine['refused']['code']
         result['decision']['rechecker_span'] = mine['refused']['span']
@@ -111,7 +111,7 @@ def recheck(source_map: dict, *, ir_bytes: bytes | None = None, compiler_code: s
         counts['predicates_carried' if carried else 'predicates_rechecked'].append(s['id'])
     own_level = level(own_obligations, states, measurement)
     unit = mine['unit']
-    if unit['imports']:  # MEL 0.4 (U2): never above the lowest import's level
+    if unit['imports']:  # Reverie 0.4 (U2): never above the lowest import's level
         order = {None: -1, 'L0': 0, 'L1': 1, 'L2': 2}
         lowest = min(((imports or {})[i['content_sha256']]['level'] for i in unit['imports']), key=lambda x: order[x])
         if order[lowest] < order[own_level['reported']]:
@@ -142,7 +142,7 @@ def recheck(source_map: dict, *, ir_bytes: bytes | None = None, compiler_code: s
         cert_states = [{k: p.get(k) for k in fields} for p in certificate.get('predicates', [])]
         problems += differences([{k: s.get(k) for k in fields} for s in states], cert_states,
                                 'certificate.predicates')
-        if prog.get('interfaces', {}) != mine['interfaces']:  # MEL 0.4 (R3)
+        if prog.get('interfaces', {}) != mine['interfaces']:  # Reverie 0.4 (R3)
             problems.append({'path': 'certificate.program.interfaces', 'rechecker': mine['interfaces'],
                              'compiler': prog.get('interfaces')})
         cert_unit = certificate.get('unit')
@@ -179,7 +179,7 @@ def recheck(source_map: dict, *, ir_bytes: bytes | None = None, compiler_code: s
 
 def recheck_assembly(source_map: dict, *, ir_bytes: bytes | None = None, compiler_code: str | None = None,
                      source: bytes | None = None, imports: dict | None = None) -> dict:
-    """MEL 0.5 (U3): recheck one assembly unit from its source map and this rechecker's summaries of its children:
+    """Reverie 0.5 (U3): recheck one assembly unit from its source map and this rechecker's summaries of its children:
     the record (placements, arrays, exports, checks), the interface and its hash, and every seat and attach."""
     from .assembly import derive_assembly, record_bytes
     problems: list[dict] = []
@@ -233,7 +233,7 @@ def _timeless(value):
 def recheck_units(units: dict, root: str, *, ir_bytes: dict | None = None, certificates: dict | None = None,
                   measurements: dict | None = None, sources: dict | None = None, memo: dict | None = None,
                   counts: dict | None = None) -> dict:
-    """MEL 0.4 (U2): recheck a model of units, every import before its importer. ``units``: content hash -> source
+    """Reverie 0.4 (U2): recheck a model of units, every import before its importer. ``units``: content hash -> source
     map. Each part is rechecked once; an importer is checked against this rechecker's own summaries of its
     imports (interface, height and the level it agreed on), never the compiler's. Returns content hash -> result;
     a unit whose import is missing, refused or in a cycle is refused (MEL-C028, its own code, MEL-C030).
@@ -287,7 +287,7 @@ def recheck_units(units: dict, root: str, *, ir_bytes: dict | None = None, certi
         out[h] = r
         return r
     one(root)
-    # MEL 0.5 (U3): each assembly certificate's checks against this rechecker's own sweep and verdicts
+    # Reverie 0.5 (U3): each assembly certificate's checks against this rechecker's own sweep and verdicts
     records = {h: r['record'] for h, r in out.items() if r.get('kind') == 'assembly' and 'record' in r}
     for h in records:
         if h in carried:  # its checks were rechecked with it, before it went into the memo

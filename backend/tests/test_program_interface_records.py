@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from engineering.language import MelError, compile_source
+from engineering.language import ReverieError, compile_source
 from engineering.program import interface as I
 from engineering.program import schema_export
 from engineering.program.versions import INTERFACE_ERROR_VERSION, PROGRAM_API_VERSION
@@ -24,8 +24,11 @@ ID2 = 'b' * 32
 H = 'c' * 64
 
 D5_ROUTES = {
+    ('GET', '/reverie/meta'), ('POST', '/reverie/validate'), ('POST', '/reverie/format'), ('POST', '/reverie/plan'),
+    ('POST', '/reverie/check'),  # Reverie speed S1
+    # the same five from before the rename to Reverie, still served
     ('GET', '/mel/meta'), ('POST', '/mel/validate'), ('POST', '/mel/format'), ('POST', '/mel/plan'),
-    ('POST', '/mel/check'),  # MEL speed S1
+    ('POST', '/mel/check'),
     ('POST', '/programs'), ('GET', '/programs/{pid}'), ('GET', '/programs/{pid}/history'),
     ('GET', '/programs/{pid}/journal'), ('POST', '/programs/{pid}/revisions'),
     ('GET', '/revisions/{rid}'), ('GET', '/revisions/{rid}/evidence'),
@@ -33,9 +36,9 @@ D5_ROUTES = {
     ('POST', '/revisions/{rid}/cancel'), ('POST', '/revisions/{rid}/restore'),
     ('POST', '/revisions/{rid}/rebuild'), ('POST', '/revisions/{rid}/compare'),
     ('GET', '/revisions/{rid}/artifacts/{fmt}'),
-    # MEL roadmap M4: structured patches
+    # Reverie roadmap M4: structured patches
     ('POST', '/programs/{pid}/patch'), ('POST', '/programs/{pid}/patch/preview'),
-    ('POST', '/programs/{pid}/patch/derive'), ('POST', '/programs/{pid}/view-edit'),  # + MEL roadmap M5
+    ('POST', '/programs/{pid}/patch/derive'), ('POST', '/programs/{pid}/view-edit'),  # + Reverie roadmap M5
 }
 OPS = ['validate', 'format', 'plan', 'check', 'program_create', 'stage', 'propose', 'review', 'run', 'status', 'cancel',
        'inspect', 'history', 'diff', 'restore', 'rebuild', 'export',
@@ -144,7 +147,7 @@ def test_responses_never_carry_bearer_ids():
 
 
 def test_responses_have_api_version_and_result_kinds():
-    for model in (I.MelMeta, I.ValidateResult, I.FormatResult, I.PlanResult, I.RevisionStatus, I.ProgramView,
+    for model in (I.ReverieMeta, I.MelMeta, I.ValidateResult, I.FormatResult, I.PlanResult, I.RevisionStatus, I.ProgramView,
                   I.ProgramCreated, I.RevisionResponse, I.StageResponse, I.InspectBundle, I.HistoryView,
                   I.DiffResponse, I.ExportMetadata):
         assert model.model_json_schema()['properties']['api_version']['const'] == PROGRAM_API_VERSION
@@ -182,9 +185,9 @@ def test_iso_utc_and_bounded_json():
 # ------------------------------------------------------------------------------------------- constants
 
 def test_cap_constants():
-    assert I.MAX_MEL_BODY_BYTES == 65536 and I.MAX_JSON_RESPONSE_BYTES == 4194304
+    assert I.MAX_REVERIE_BODY_BYTES == 65536 and I.MAX_JSON_RESPONSE_BYTES == 4194304
     assert I.MAX_MCP_MESSAGE_BYTES == 1048576 and I.MAX_JSON_DEPTH == 8
-    assert I.MEL_MEDIA_TYPE == 'application/vnd.mirum.mel'
+    assert I.SOURCE_MEDIA_TYPES == ('application/vnd.mirum.reverie', 'application/vnd.mirum.mel')
     assert (I.HEADER_SOURCE_ID, I.HEADER_EXPECTED_PARENT, I.HEADER_REQUIRE_REQUIREMENTS) == (
         'X-Mirum-Source-Id', 'X-Mirum-Expected-Parent', 'X-Mirum-Require-Requirements')
     assert I.HEADER_MAX_CHARS == {'X-Mirum-Source-Id': 128, 'X-Mirum-Expected-Parent': 32,
@@ -192,9 +195,9 @@ def test_cap_constants():
     cfg = (BACKEND / 'config.py').read_text(encoding='utf-8')
     m = re.search(r'ENGINEERING_MAX_BODY_BYTES: int = max\(1024, _env_int\("MIRUM_ENGINEERING_MAX_BODY_BYTES", '
                   r'([0-9 *]+)\)\)', cfg)
-    assert m and eval(m.group(1), {}) == I.MAX_MEL_BODY_BYTES
+    assert m and eval(m.group(1), {}) == I.MAX_REVERIE_BODY_BYTES
     from engineering.program.revisions import MAX_SOURCE_BYTES
-    assert MAX_SOURCE_BYTES == I.MAX_MEL_BODY_BYTES
+    assert MAX_SOURCE_BYTES == I.MAX_REVERIE_BODY_BYTES
 
 
 def test_header_checks():
@@ -260,7 +263,7 @@ def test_mcp_schemas_have_no_path_url_fields():
         _scan(d['inputSchema'], d['name'])
         assert d['inputSchema']['additionalProperties'] is False
         assert 'api_version' not in d['inputSchema']['properties']
-        if I.get_operation(d['name']).body == 'mel':
+        if I.get_operation(d['name']).body == 'reverie':
             assert d['inputSchema']['properties']['source']['maxLength'] == 65536
     with pytest.raises(KeyError):
         I.mcp_input_schema('export')
@@ -315,9 +318,9 @@ def test_envelope_fixtures_round_trip():
     for name, err in got.items():
         assert json.loads(err.model_dump_json()) == expected[name], name
     case = next(c for c in _cases()['cases'] if c['id'] == 's011-unsupported-capability')
-    with pytest.raises(MelError) as exc:
+    with pytest.raises(ReverieError) as exc:
         compile_source(_source(case), source_id=case['source_id'])
-    assert json.loads(I.from_mel(exc.value, source_id='a.mir').model_dump_json()) == expected['s011']
+    assert json.loads(I.from_reverie(exc.value, source_id='a.mir').model_dump_json()) == expected['s011']
     with pytest.raises(ValidationError):
         I.InterfaceError(**{**expected['stale_parent'], 'api_version': 'x'})
     with pytest.raises(ValidationError):
@@ -328,10 +331,10 @@ def test_envelope_fixtures_round_trip():
 
 
 @pytest.mark.parametrize('case', _cases()['cases'], ids=lambda c: c['id'])
-def test_real_mel_diagnostics_map_to_envelopes(case):
-    with pytest.raises(MelError) as exc:
+def test_real_reverie_diagnostics_map_to_envelopes(case):
+    with pytest.raises(ReverieError) as exc:
         compile_source(_source(case), source_id=case['source_id'])
-    err = I.from_mel(exc.value, source_id=case['source_id'] if case['source_id'] != '../x' else None)
+    err = I.from_reverie(exc.value, source_id=case['source_id'] if case['source_id'] != '../x' else None)
     assert err.code == case['code'] and err.kind == case['kind']
     assert I.http_status(err) == 422 and not err.retryable and err.changed == 'nothing_written'
     assert (err.span.line, err.span.column, err.span.end_line, err.span.end_column) == tuple(case['span'])
@@ -351,10 +354,10 @@ def test_all_s_codes_map_by_kind():
     from engineering.language.diagnostics import SEMANTIC, make, Span, Position
     p = Position(0, 1, 1)
     for code in SEMANTIC:
-        err = I.from_mel(make(code, Span(p, p)))
+        err = I.from_reverie(make(code, Span(p, p)))
         assert err.kind == ('unsupported' if code in ('MEL-S011', 'MEL-S012', 'MEL-S013') else 'invalid_source')
-    assert I.from_mel(make('MEL-S018', Span(p, p))).category == 'resource'
-    assert I.from_mel(object()).code == 'service_unavailable'
+    assert I.from_reverie(make('MEL-S018', Span(p, p))).category == 'resource'
+    assert I.from_reverie(object()).code == 'service_unavailable'
 
 
 def test_plan_refusal_mapping():
@@ -433,7 +436,7 @@ def test_validation_error_mapping_uses_field_names_only():
 
 
 def test_stateless_ops_cover_the_documented_headers():
-    assert I.get_operation('validate').body == 'mel' and I.get_operation('review').body == 'json'
+    assert I.get_operation('validate').body == 'reverie' and I.get_operation('review').body == 'json'
     assert I.get_operation('diff').body == 'json' and I.get_operation('status').body == 'none'
 
 
@@ -443,15 +446,15 @@ def test_source_size_boundaries_reach_the_compiler_diagnostics():
     base = (F08 / 'beam.mir').read_text(encoding='utf-8')
     pad = '// ' + 'x' * 61 + '\n'
     exact = base
-    while len(exact.encode()) + len(pad) <= I.MAX_MEL_BODY_BYTES:
+    while len(exact.encode()) + len(pad) <= I.MAX_REVERIE_BODY_BYTES:
         exact += pad
-    exact += '/' * (I.MAX_MEL_BODY_BYTES - len(exact.encode()) - 1) + '\n'
-    assert len(exact.encode()) == I.MAX_MEL_BODY_BYTES
+    exact += '/' * (I.MAX_REVERIE_BODY_BYTES - len(exact.encode()) - 1) + '\n'
+    assert len(exact.encode()) == I.MAX_REVERIE_BODY_BYTES
     compile_source(exact, source_id='big.mir')  # exactly 64 KiB reaches the compiler and compiles
-    with pytest.raises(MelError) as exc:
+    with pytest.raises(ReverieError) as exc:
         compile_source(exact + '\n', source_id='big.mir')
     assert exc.value.diagnostic.code == 'MEL-L022'
-    err = I.from_mel(exc.value)
+    err = I.from_reverie(exc.value)
     assert err.code == 'MEL-L022' and err.kind == 'invalid_source'
 
 

@@ -721,7 +721,7 @@ def test_service_host_foreign_client_and_stale_parent_write_nothing(host, clock)
     with pytest.raises(KeyError):
         asyncio.run(svc.stage(pid, 'x', source_id='a.mir', expected_parent=None, client='other'))
     before = (journal_count(host), host.db.execute('SELECT COUNT(*) FROM program_revisions').fetchone()[0])
-    # Stale parent is refused before any compile (the source below is not even valid MEL).
+    # Stale parent is refused before any compile (the source below is not even valid Reverie).
     out = asyncio.run(svc.stage(pid, 'not mel', source_id='a.mir', expected_parent=hexid(5), client='owner'))
     assert out == RevisionRefusal(('stale_parent',))
     assert before == (journal_count(host), host.db.execute('SELECT COUNT(*) FROM program_revisions').fetchone()[0])

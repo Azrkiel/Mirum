@@ -1,4 +1,4 @@
-"""Structured patches, ``mel_patch_v0_1`` (MEL roadmap M4; docs/plans/2026-12-22-mel-m4-patches.md).
+"""Structured patches, ``mel_patch_v0_1`` (Reverie roadmap M4; docs/plans/2026-12-22-mel-m4-patches.md).
 
 A patch names what it changes (``set`` a field or a let, ``insert`` an item after a named one, ``remove`` an item,
 ``rename`` an item and its references) instead of sending a whole file. It is applied to the source text by the
@@ -20,7 +20,7 @@ import hashlib
 import json
 import re
 
-from .diagnostics import Diagnostic, MelError, Span
+from .diagnostics import Diagnostic, ReverieError, Span
 
 __all__ = ['PATCH_VERSION', 'EDIT_CODES', 'PatchError', 'parse_patch', 'apply_patch', 'apply_patch_strict', 'derive_patch', 'reach']
 
@@ -96,9 +96,9 @@ def parse_patch(record) -> dict:
             raise PatchError('MEL-E001', 'path is name, name.field or name.field[i]', i)
         for k in ('name', 'from', 'to'):
             if k in op and not _NAME.match(op[k]):
-                raise PatchError('MEL-E001', f'{k} must be a MEL name', i)
+                raise PatchError('MEL-E001', f'{k} must be a Reverie name', i)
         if op['op'] == 'insert' and op['after'] != '^' and not _NAME.match(op['after']):
-            raise PatchError('MEL-E001', 'after must be a MEL name or "^"', i)
+            raise PatchError('MEL-E001', 'after must be a Reverie name or "^"', i)
     return {'schema': PATCH_VERSION, 'base_source_sha256': base, 'ops': [dict(op) for op in ops]}
 
 
@@ -228,9 +228,9 @@ def _apply_one(source: bytes, op: dict, i: int) -> bytes:
     if kind == 'set':
         span = _target_span(src, op['path'], i)
         new = source[:span.start.offset] + op['value'].encode('utf-8') + source[span.end.offset + 1:]
-        after = _Source(new)  # a MelError here is reported against this op
+        after = _Source(new)  # a ReverieError here is reported against this op
         if _shape(after) != _shape(src):
-            raise PatchError('MEL-E001', 'a value is one MEL value; it may not add, remove or rename items or '
+            raise PatchError('MEL-E001', 'a value is one Reverie value; it may not add, remove or rename items or '
                                          'fields', i)
         return new
     if kind == 'remove':
@@ -309,7 +309,7 @@ def _refuse_new_protected(before: _Source, after: _Source, i: int) -> None:
 
 
 def apply_patch_strict(source: bytes | str, record) -> tuple[bytes, list]:
-    """(formatted patched bytes, [reach per op]); raises PatchError, or MelError with ``patch_op`` set to the
+    """(formatted patched bytes, [reach per op]); raises PatchError, or ReverieError with ``patch_op`` set to the
     index of the op that introduced the failure."""
     from .formatter import format_source
     raw = source.encode('utf-8') if isinstance(source, str) else bytes(source)
@@ -323,14 +323,14 @@ def apply_patch_strict(source: bytes | str, record) -> tuple[bytes, list]:
         try:
             current = _apply_one(current, op, i)
             _Source(current)  # the source must still parse after each op
-        except MelError as exc:
+        except ReverieError as exc:
             exc.patch_op = i
             raise
     try:
         out = format_source(current).encode('utf-8')
         if format_source(out).encode('utf-8') != out:
             raise PatchError('MEL-E005', 'formatting the patched source twice gives two results')
-    except MelError as exc:
+    except ReverieError as exc:
         exc.patch_op = len(patch['ops']) - 1
         raise
     if _Source(raw).v01:  # a 0.1 capability design names its requirements as plain fields: compare their hash
@@ -350,17 +350,17 @@ def _fixed_requirements(source: bytes) -> str | None:
 
 def apply_patch(source: bytes | str, record) -> dict:
     """{'ok': True, 'source': formatted bytes, 'source_sha256', 'ops': [reach per op]} or
-    {'ok': False, 'error': PatchError.as_dict() | {'code', 'message', 'hint', 'op', 'span'} for a MEL error}."""
+    {'ok': False, 'error': PatchError.as_dict() | {'code', 'message', 'hint', 'op', 'span'} for a Reverie error}."""
     try:
         out, reaches = apply_patch_strict(source, record)
     except PatchError as exc:
         return {'ok': False, 'error': exc.as_dict()}
-    except MelError as exc:
-        return {'ok': False, 'error': _mel_error(exc, exc.patch_op)}
+    except ReverieError as exc:
+        return {'ok': False, 'error': _reverie_error(exc, exc.patch_op)}
     return {'ok': True, 'source': out, 'source_sha256': sha256(out), 'ops': reaches}
 
 
-def _mel_error(exc: MelError, op: int) -> dict:
+def _reverie_error(exc: ReverieError, op: int) -> dict:
     d: Diagnostic = exc.diagnostic
     return {'code': d.code, 'message': d.message, 'hint': d.hint, 'op': op,
             'span': {'line': d.span.start.line, 'column': d.span.start.column,
@@ -374,7 +374,7 @@ def reach(source: bytes, op: dict) -> dict:
     lets; for a set on a field, that field; for remove and rename, the item and every field that refers to it."""
     try:
         src = _Source(source)
-    except MelError:
+    except ReverieError:
         return {'op': op.get('op'), 'fields': []}
     kind = op.get('op')
     if kind == 'set':
@@ -432,7 +432,7 @@ def derive_patch(head: bytes | str, new: bytes | str) -> dict | None:
         return plain
     try:
         a, b = _Source(h), _Source(n)
-    except MelError:
+    except ReverieError:
         return None
     if a.v01:
         return None
@@ -460,7 +460,7 @@ def _formatted(source: bytes) -> bytes | None:
     from .formatter import format_source
     try:
         return format_source(source).encode('utf-8')
-    except MelError:
+    except ReverieError:
         return None
 
 
@@ -469,7 +469,7 @@ def _derive(h: bytes, n: bytes) -> dict | None:
     try:
         hf, nf = format_source(h).encode('utf-8'), format_source(n).encode('utf-8')
         a, b = _Source(hf), _Source(nf)
-    except MelError:
+    except ReverieError:
         return None
     if a.version != b.version:
         return None

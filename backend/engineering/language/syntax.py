@@ -1,4 +1,4 @@
-"""MEL v0.1 syntax tree (F04). Spans never take part in equality: two trees are equal when they
+"""Reverie v0.1 syntax tree (F04). Spans never take part in equality: two trees are equal when they
 mean the same source text modulo layout and comments (used by the formatter round trip)."""
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ class Program:
         return next((a for a in self.assignments if a.name == name), None)
 
 
-# ---------------------------------------------------------------- MEL 0.2 (LANGUAGE-0.2.md)
+# ---------------------------------------------------------------- Reverie 0.2 (LANGUAGE-0.2.md)
 # Comments never take part in equality either: a tree is equal to the tree of its formatted source.
 
 @dataclass(frozen=True)
@@ -84,7 +84,7 @@ class ListV2:
 
 @dataclass(frozen=True)
 class BinOp:
-    """MEL 0.3: ``left op right`` with op one of + - * /. ``op_span`` is the operator token."""
+    """Reverie 0.3: ``left op right`` with op one of + - * /. ``op_span`` is the operator token."""
     op: str
     left: 'ValueV2'
     right: 'ValueV2'
@@ -94,14 +94,14 @@ class BinOp:
 
 @dataclass(frozen=True)
 class Neg:
-    """MEL 0.3: unary minus on anything but a number literal (``-5 mm`` stays a Quantity)."""
+    """Reverie 0.3: unary minus on anything but a number literal (``-5 mm`` stays a Quantity)."""
     operand: 'ValueV2'
     span: Span = field(compare=False, repr=False)
 
 
 @dataclass(frozen=True)
 class Sqrt:
-    """MEL 0.3: ``sqrt(arg)``. ``op_span`` is the ``sqrt`` keyword."""
+    """Reverie 0.3: ``sqrt(arg)``. ``op_span`` is the ``sqrt`` keyword."""
     arg: 'ValueV2'
     span: Span = field(compare=False, repr=False)
     op_span: Span = field(compare=False, repr=False)
@@ -109,7 +109,7 @@ class Sqrt:
 
 @dataclass(frozen=True)
 class Paren:
-    """MEL 0.3: ``( inner )``, kept so the formatter writes the source's grouping back."""
+    """Reverie 0.3: ``( inner )``, kept so the formatter writes the source's grouping back."""
     inner: 'ValueV2'
     span: Span = field(compare=False, repr=False)
 
@@ -173,7 +173,7 @@ class RequireDecl:
 
 @dataclass(frozen=True)
 class UseDecl:
-    """MEL 0.4: ``use component instance { p = value; ... }``, an item of a design or a component body."""
+    """Reverie 0.4: ``use component instance { p = value; ... }``, an item of a design or a component body."""
     component: str
     name: str
     args: tuple[Field, ...]
@@ -186,7 +186,7 @@ class UseDecl:
 
 @dataclass(frozen=True)
 class ImportDecl:
-    """MEL 0.4 (U2): ``use part name = sha256:<hex>;``, first in a design or part body. ``target_kind`` is
+    """Reverie 0.4 (U2): ``use part name = sha256:<hex>;``, first in a design or part body. ``target_kind`` is
     ``hash`` for a ``sha256:`` token, ``string`` for a quoted path or URL and ``name`` for a bare name; the
     compiler refuses the last two (MEL-C029) and checks the hash form."""
     name: str
@@ -196,12 +196,12 @@ class ImportDecl:
     name_span: Span = field(compare=False, repr=False)
     target_span: Span = field(compare=False, repr=False)
     notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
-    unit: str = 'part'  # MEL 0.5 (U3): 'part' or 'assembly' (``use assembly``)
+    unit: str = 'part'  # Reverie 0.5 (U3): 'part' or 'assembly' (``use assembly``)
 
 
 @dataclass(frozen=True)
 class PlaceDecl:
-    """MEL 0.5 (U3): ``place name = child;``, ``place name = child { fields }`` or ``array name = child { fields }``
+    """Reverie 0.5 (U3): ``place name = child;``, ``place name = child { fields }`` or ``array name = child { fields }``
     in an assembly body (LANGUAGE-0.5.md sections 4 and 5)."""
     kind: str  # 'place' | 'array'
     name: str
@@ -219,7 +219,7 @@ class PlaceDecl:
 
 @dataclass(frozen=True)
 class CheckDecl:
-    """MEL 0.5 (U3): ``check clearance(a) >= d;``, ``check clearance(a, b) >= d;`` or ``check no_interference;``
+    """Reverie 0.5 (U3): ``check clearance(a) >= d;``, ``check clearance(a, b) >= d;`` or ``check no_interference;``
     in an assembly body (LANGUAGE-0.5.md section 7)."""
     check: str  # 'clearance' | 'no_interference'
     subjects: tuple  # Refs
@@ -235,7 +235,7 @@ ItemV2 = Union[Field, LetDecl, NameDecl, StepDecl, RequireDecl, UseDecl, ImportD
 
 @dataclass(frozen=True)
 class ExportDecl:
-    """MEL 0.4 (U2): ``export name = step.selector;`` or ``export name = [x, y, z];`` in a part's header."""
+    """Reverie 0.4 (U2): ``export name = step.selector;`` or ``export name = [x, y, z];`` in a part's header."""
     name: str
     value: 'ValueV2'
     span: Span = field(compare=False, repr=False)
@@ -246,7 +246,7 @@ class ExportDecl:
 
 @dataclass(frozen=True)
 class Compare:
-    """MEL 0.4 (R3): ``left op right`` in a contract clause, op one of < <= > >= == !=."""
+    """Reverie 0.4 (R3): ``left op right`` in a contract clause, op one of < <= > >= == !=."""
     op: str
     left: 'ValueV2'
     right: 'ValueV2'
@@ -256,7 +256,7 @@ class Compare:
 
 @dataclass(frozen=True)
 class Clause:
-    """MEL 0.4 (R3): ``requires c and ...;`` (kind ``requires``) or ``ensures value c and ...;`` (``ensures_value``)."""
+    """Reverie 0.4 (R3): ``requires c and ...;`` (kind ``requires``) or ``ensures value c and ...;`` (``ensures_value``)."""
     kind: str
     parts: tuple[Compare, ...]
     span: Span = field(compare=False, repr=False)
@@ -265,7 +265,7 @@ class Clause:
 
 @dataclass(frozen=True)
 class Measured:
-    """MEL 0.4 (R3): ``ensures measured measure(s[, t]) op limit;``."""
+    """Reverie 0.4 (R3): ``ensures measured measure(s[, t]) op limit;``."""
     measure: str
     subjects: tuple['Ref', ...]
     op: str
@@ -279,7 +279,7 @@ class Measured:
 
 @dataclass(frozen=True)
 class Param:
-    """MEL 0.4: one component parameter ``name: type`` with an optional ``where`` refinement (R3)."""
+    """Reverie 0.4: one component parameter ``name: type`` with an optional ``where`` refinement (R3)."""
     name: str
     type: str
     span: Span = field(compare=False, repr=False)
@@ -290,7 +290,7 @@ class Param:
 
 @dataclass(frozen=True)
 class ComponentDecl:
-    """MEL 0.4: ``component name(p: type, ...) { items }``, declared between the header and the design."""
+    """Reverie 0.4: ``component name(p: type, ...) { items }``, declared between the header and the design."""
     name: str
     params: tuple[Param, ...]
     items: tuple[ItemV2, ...]
@@ -313,6 +313,6 @@ class ProgramV2:
     design_notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
     close_notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
     end_comments: tuple[str, ...] = field(default=(), compare=False, repr=False)
-    components: tuple[ComponentDecl, ...] = ()  # MEL 0.4: in source order, before the design
-    unit_kind: str = 'design'  # MEL 0.4 (U2): 'design' or 'part'; MEL 0.5 (U3): or 'assembly'
-    header: tuple = ()  # MEL 0.4 (U2): a part's ExportDecl and Measured clauses, in source order
+    components: tuple[ComponentDecl, ...] = ()  # Reverie 0.4: in source order, before the design
+    unit_kind: str = 'design'  # Reverie 0.4 (U2): 'design' or 'part'; Reverie 0.5 (U3): or 'assembly'
+    header: tuple = ()  # Reverie 0.4 (U2): a part's ExportDecl and Measured clauses, in source order

@@ -7,10 +7,10 @@ from hypothesis import given, settings, strategies as st
 from hypothesis_profiles import examples
 from reference_inputs.store import Reference
 
-from mirum_terminal import describe, files, mel, reader
+from mirum_terminal import describe, files, reverie, reader
 from mirum_terminal.shapes import SizeError
 
-BLOCK = (mel.DESIGNS / 'valve-manifold.mir').read_text(encoding='utf-8')
+BLOCK = (reverie.DESIGNS / 'valve-manifold.mir').read_text(encoding='utf-8')
 PAGE = [dict(mime='image/png', data=b'pixels')]
 
 
@@ -143,7 +143,7 @@ def test_the_draft_carries_the_files_and_the_claims():
 
     def ask(prompt, instructions):
         calls.append((prompt, instructions))
-        return json.dumps({'kind': 'design', 'title': 'Block', 'mel': BLOCK, 'changed': [{'id': '1.1', 'words': 'x'}]})
+        return json.dumps({'kind': 'design', 'title': 'Block', 'reverie': BLOCK, 'changed': [{'id': '1.1', 'words': 'x'}]})
     drafted = describe.draft(ask, 'like [file 1]', files='FILE 1 says')
     assert drafted.changed == ({'id': '1.1', 'words': 'x'},) and drafted.asked == 1
     assert calls[0][0].endswith('FILE 1 says') and 'REQUIRED SIZES' in calls[0][1]

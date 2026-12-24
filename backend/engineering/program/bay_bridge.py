@@ -1,4 +1,4 @@
-"""Versioned mapping between equipment-bay MEL/ProgramIR and reviewed generator content."""
+"""Versioned mapping between equipment-bay Reverie/ProgramIR and reviewed generator content."""
 
 from engineering.capabilities import EQUIPMENT_BAY
 from engineering.contracts import CapabilityReference, GeneratorBriefContent

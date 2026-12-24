@@ -1,4 +1,4 @@
-"""Round-trip between editable plate MEL/ProgramIR and its reviewed generator brief."""
+"""Round-trip between editable plate Reverie/ProgramIR and its reviewed generator brief."""
 
 from engineering.capabilities import EDITABLE_PLATE
 from engineering.contracts import CapabilityReference, GeneratorBriefContent

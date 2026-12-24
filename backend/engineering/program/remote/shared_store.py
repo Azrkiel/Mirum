@@ -1,4 +1,4 @@
-"""A content store shared between machines (MEL scale plan, U4.2, distributed half).
+"""A content store shared between machines (Reverie scale plan, U4.2, distributed half).
 
 Blobs travel in packs: one object holds many content-addressed blobs and a second object indexes them, so a whole
 build's entries cost a few requests instead of one per blob. That matters on a free object-storage tier, which

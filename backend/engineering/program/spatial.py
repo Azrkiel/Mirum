@@ -1,4 +1,4 @@
-"""MEL 0.5 (U3.5): the spatial index for clearance and interference checks (LANGUAGE-0.5.md section 7).
+"""Reverie 0.5 (U3.5): the spatial index for clearance and interference checks (LANGUAGE-0.5.md section 7).
 
 A bounding-volume hierarchy over the placed leaves, built implicitly from the assembly tree without expanding
 arrays: an assembly's items are split in halves, a grid array's index box along its longest side, a ring or

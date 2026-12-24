@@ -1,6 +1,6 @@
 """Builds one part in its own process: ``python -I worker.py`` with one JSON job on stdin.
 
-Everything here is Mirum's own geometry code; a job is a ready-made shape's sizes or a MEL design (data). Progress
+Everything here is Mirum's own geometry code; a job is a ready-made shape's sizes or a Reverie design (data). Progress
 and the result are JSON lines on stdout. The CAD kernel prints to file descriptor 1, so that is pointed at stderr and
 the lines go to a private copy.
 """
@@ -284,12 +284,12 @@ def _solid_facts(path: Path):
             ['Volume', f'{_f(shape.Volume() / 1000)} cm3']]
 
 
-def _mel(source: bytes, name: str, out: Path, say):
+def _reverie(source: bytes, name: str, out: Path, say):
     from engineering.program.adapters import _occt_construct_worker as occt
     from engineering.program.adapters.occt import _construct_result
     from engineering.program.ir_v0_2 import canonical_json_v2
-    from mirum_terminal import mel
-    ir = mel.compile_design(source).ir
+    from mirum_terminal import reverie
+    ir = reverie.compile_design(source).ir
     say(f'Building {len(ir.construction.steps)} steps, then reading the file back and measuring it')
     occt._load_occ()
     report = occt.run_request({'ir': json.loads(canonical_json_v2(ir)), 'out_dir': str(out)})
@@ -341,7 +341,7 @@ def run(job: dict, say) -> dict:
     out = Path(job['out'])
     title = job['title']
     if 'source' in job:
-        result = _mel(job['source'].encode(), job['name'], out, say)
+        result = _reverie(job['source'].encode(), job['name'], out, say)
         sizes = job.get('sizes', [])
     else:
         shape = shapes.get(job['shape'])
@@ -349,7 +349,7 @@ def run(job: dict, say) -> dict:
         values = {**shape.defaults(), **job['values']}
         sizes = [[s.label, f'{values[s.key]} {s.unit}'.strip()] for s in shape.sizes]
         if isinstance(spec, bytes):
-            result = _mel(spec, shape.id, out, say)
+            result = _reverie(spec, shape.id, out, say)
         else:
             build = {'rocket-chamber': _chamber, 'glider': _glider, 'equipment-bay': _bay}.get(shape.id, _dragster)
             result = build(spec, out, say)

@@ -222,7 +222,7 @@ app.add_middleware(
 )
 
 
-_ENGINEERING_ID_SEGMENT = re.compile(r"^(/engineering/v1/(?:drafts|briefs|jobs|programs|revisions|mel))/[^/?]+")
+_ENGINEERING_ID_SEGMENT = re.compile(r"^(/engineering/v1/(?:drafts|briefs|jobs|programs|revisions|reverie|mel))/[^/?]+")
 _ID_MASK = lambda m: m.group(1) + "/{id}"
 
 

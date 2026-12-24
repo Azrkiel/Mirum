@@ -1,10 +1,10 @@
-"""Offline MEL conformance for the registered PicoGK example."""
+"""Offline Reverie conformance for the registered PicoGK example."""
 
 from pathlib import Path
 
 import pytest
 
-from engineering.language.diagnostics import MelError
+from engineering.language.diagnostics import ReverieError
 from engineering.language.semantic import compile_source
 from engineering.program.planning import plan_program
 from engineering.program.regen_bridge import content_from_program
@@ -28,6 +28,6 @@ def test_pico_preset_has_one_typed_generator_candidate():
     (SOURCE.replace(b'"picogk"', b'"occt"'), 'MEL-S012'),
 ])
 def test_pico_preset_refuses_unknown_inputs(source, code):
-    with pytest.raises(MelError) as caught:
+    with pytest.raises(ReverieError) as caught:
         compile_source(source)
     assert caught.value.diagnostic.code == code

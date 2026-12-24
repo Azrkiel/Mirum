@@ -1,6 +1,6 @@
-"""``mel migrate``: move a MEL 0.2 construction design to MEL 0.3 and show what changes (MEL R2).
+"""``reverie migrate``: move a Reverie 0.2 construction design to Reverie 0.3 and show what changes (Reverie R2).
 
-MEL 0.2 stays frozen; a 0.2 file gains the 0.3 checks (operator obligations, linear solids) only through this
+Reverie 0.2 stays frozen; a 0.2 file gains the 0.3 checks (operator obligations, linear solids) only through this
 migration. The migration rewrites the header to ``"0.3"`` and nothing else, compiles the file under both versions
 and reports:
 
@@ -17,7 +17,7 @@ from __future__ import annotations
 import json
 import re
 
-from .diagnostics import MelError
+from .diagnostics import ReverieError
 
 __all__ = ['migrate_v0_2_to_v0_3', 'migrate_v0_3_to_v0_4', 'semantic_ir']
 
@@ -55,7 +55,7 @@ def migrate_v0_2_to_v0_3(source: bytes | str) -> dict:
     data = source.encode('utf-8') if isinstance(source, str) else bytes(source)
     match = _HEADER.match(data)
     if match is None:
-        raise ValueError('not a MEL 0.2 file: the header must be language mirum "0.2";')
+        raise ValueError('not a Reverie 0.2 file: the header must be language mirum "0.2";')
     before = compile_construction(data)  # a 0.2 refusal propagates: only valid 0.2 files migrate
     migrated = data[:match.start(2) - 3] + b'0.3' + data[match.start(2):]
     out = {'source': migrated, 'status': None, 'semantic_diff': [], 'refused_bodies': [], 'diagnostic': None}
@@ -63,7 +63,7 @@ def migrate_v0_2_to_v0_3(source: bytes | str) -> dict:
     try:
         program = parse_v0_3(migrated)
         after = compile_construction_program(program, migrated, linear_faults=faults)
-    except MelError as exc:
+    except ReverieError as exc:
         d = exc.diagnostic
         out['diagnostic'] = {'code': d.code, 'line': d.span.start.line, 'column': d.span.start.column,
                              'message': d.message}
@@ -81,7 +81,7 @@ _HEADER_V0_3 = re.compile(rb'((?:[ \t\r\n]|//[^\n]*(?:\n|$))*language[ \t\r\n]+m
 
 
 def migrate_v0_3_to_v0_4(source: bytes | str) -> dict:
-    """MEL M3: rewrite a 0.3 file's header to "0.4" and nothing else. 0.4 adds components and the keywords
+    """Reverie M3: rewrite a 0.3 file's header to "0.4" and nothing else. 0.4 adds components and the keywords
     ``component`` and ``use``; a 0.3 file that uses either as a name is ``refused`` with that diagnostic, never
     rewritten. Otherwise the IR must be unchanged apart from the version fields and the source hash."""
     from .parser import parse_v0_4
@@ -89,14 +89,14 @@ def migrate_v0_3_to_v0_4(source: bytes | str) -> dict:
     data = source.encode('utf-8') if isinstance(source, str) else bytes(source)
     match = _HEADER_V0_3.match(data)
     if match is None:
-        raise ValueError('not a MEL 0.3 file: the header must be language mirum "0.3";')
+        raise ValueError('not a Reverie 0.3 file: the header must be language mirum "0.3";')
     before = compile_construction(data)  # a 0.3 refusal propagates: only valid 0.3 files migrate
     migrated = data[:match.start(2) - 3] + b'0.4' + data[match.start(2):]
     out = {'source': migrated, 'status': None, 'semantic_diff': [], 'refused_bodies': [], 'diagnostic': None}
     try:
         parse_v0_4(migrated)
         after = compile_construction(migrated)
-    except MelError as exc:
+    except ReverieError as exc:
         d = exc.diagnostic
         out['diagnostic'] = {'code': d.code, 'line': d.span.start.line, 'column': d.span.start.column,
                              'message': d.message}

@@ -1,9 +1,9 @@
-# Mirum Engineering Language (MEL) 0.3 specification
+# Reverie 0.3 specification
 
-Status: implemented. R1 of the MEL guarantees plan added arithmetic ([plan](../../2026-12-21-mel-r1.md),
+Status: implemented. R1 of the Reverie guarantees plan added arithmetic ([plan](../../2026-12-21-mel-r1.md),
 [evidence](evidence/mel-guarantees/R1.md)); R2 added linear solids and the copy step
-([plan](../../2026-12-21-mel-r2.md), [evidence](evidence/mel-guarantees/R2.md)). Extension: .mir. MEL 0.3 is
-[MEL 0.2](LANGUAGE-0.2.md) plus arithmetic and linear solids. Everything in LANGUAGE-0.2.md applies to `"0.3"` files except where this document says otherwise.
+([plan](../../2026-12-21-mel-r2.md), [evidence](evidence/mel-guarantees/R2.md)). Extension: .mir. Reverie 0.3 is
+[Reverie 0.2](LANGUAGE-0.2.md) plus arithmetic and linear solids. Everything in LANGUAGE-0.2.md applies to `"0.3"` files except where this document says otherwise.
 `"0.1"` and `"0.2"` files keep their frontends byte for byte: nothing here changes how they tokenize, parse,
 format, compile or hash.
 

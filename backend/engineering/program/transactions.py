@@ -22,7 +22,7 @@ from datetime import datetime, timezone
 from engineering.jobs import TERMINAL, parse_run
 from engineering.store import TOMBSTONE, ArtifactExpired
 from engineering.language.semantic import compile_source
-from engineering.language.diagnostics import MelError
+from engineering.language.diagnostics import ReverieError
 
 from . import delivered
 from .adapters import adapter_for
@@ -221,7 +221,7 @@ class RevisionService:
         """Compile, plan, lock and open a review, then stage one revision.
 
         A stale parent or capacity refusal is decided in a first transaction, before any compile, probe
-        or draft, so it writes nothing at all. MelError propagates unchanged and PlanRefusal is returned;
+        or draft, so it writes nothing at all. ReverieError propagates unchanged and PlanRefusal is returned;
         neither writes anything. The final insert repeats the parent CAS: a race lost there returns the
         refusal and leaves the freshly opened draft orphaned, which expires under the existing draft
         retention (nothing else references it)."""
@@ -300,7 +300,7 @@ class RevisionService:
             pass  # an unknown brief id is reported by authorize_run as not_finalized
         try:
             compiled = await asyncio.to_thread(compile_source, payload.source, source_id=payload.source_id)
-        except MelError:
+        except ReverieError:
             return RevisionRefusal(('record_altered',))
         if compiled.source_sha256 != rev.source_sha256 or compiled.semantic_sha256 != rev.semantic_sha256:
             return RevisionRefusal(('record_altered',))
@@ -858,7 +858,7 @@ class RevisionService:
         Recompiles with the current compiler, plans, takes a fresh-probe lock and opens a new review, through
         the same path as stage(). The caller finalizes the review and runs it as a normal new job; old
         evidence is never copied. Any revision whose evidence payload is present can be rebuilt (not only
-        published ones); a compacted payload gives history_expired. MelError propagates like stage()."""
+        published ones); a compacted payload gives history_expired. ReverieError propagates like stage()."""
         rs = self.revision_store
         with self.store.transaction() as db:
             rs.compact(db, now=self.clock())

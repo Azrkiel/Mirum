@@ -1,4 +1,4 @@
-"""Plan, lock, review and run gate for a compiled MEL program (F05, LANGUAGE.md stages 5-7).
+"""Plan, lock, review and run gate for a compiled Reverie program (F05, LANGUAGE.md stages 5-7).
 
 Planning never decides acceptance (that stays in ``policy.assess`` behind the adapter), never derives
 thresholds from geometry and never mutates requirements. One adapter serves one plan: no backend is
