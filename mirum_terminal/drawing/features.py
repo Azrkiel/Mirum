@@ -211,6 +211,7 @@ class Part:
     loose: list  # (face, why) that no dimension here can define
     rims: dict = field(default_factory=dict, repr=False)
     threads: tuple = ()  # that the person asked for
+    wanted: frozenset = frozenset()  # sizes with a tolerance (``fits.key_of``)
     centred: bool = False  # whether something is centred on the main axis only because it is drawn so
 
     def ring_of(self, i: int) -> tuple | None:

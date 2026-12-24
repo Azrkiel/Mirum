@@ -136,3 +136,13 @@ def test_a_drawing_is_made_again_in_place(tmp_path):
     whole.write_text('not a step file')
     with pytest.raises(build.BuildError):
         build.draw(whole, title='x', root=tmp_path / 'elsewhere')
+
+
+def test_a_fit_goes_through_the_whole_build(tmp_path):
+    folder, result = make(shapes.get('dragster-wedge'), tmp_path)
+    into, again = build.draw(folder / result['draw'], title='Wedge', given={'fits': ['Ø20=H9']}, into=folder)
+    assert again['fitted'] == [next(f'Ø20 has H9: {s["where"]}' for s in again['sizes'] if s['name'] == 'Ø20')]
+    assert [s['name'] for s in again['sizes']] == [s['name'] for s in result['sizes']]
+    with pytest.raises(build.BuildError, match='no size 21.77 on the drawing'):
+        build.draw(folder / result['draw'], title='Wedge', given={'fits': ['21.77=H7']}, into=folder)
+    assert (folder / again['files'][0][0]).is_file()  # the drawing from before is still there
