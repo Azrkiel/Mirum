@@ -1,4 +1,4 @@
-"""MEL 0.5 (U3.5): the rechecker's own candidate pairs and verdicts for an assembly's checks.
+"""Reverie 0.5 (U3.5): the rechecker's own candidate pairs and verdicts for an assembly's checks.
 
 Standard library only. From this rechecker's own assembly records (content hash -> record) and the measured local
 box of each distinct part (the measure worker is trusted), it expands every leaf of a check's subjects with its

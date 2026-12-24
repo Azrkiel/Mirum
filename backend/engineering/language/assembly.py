@@ -1,4 +1,4 @@
-"""MEL 0.5 (U3): assembly units (LANGUAGE-0.5.md sections 3 to 9).
+"""Reverie 0.5 (U3): assembly units (LANGUAGE-0.5.md sections 3 to 9).
 
 An assembly places imported parts and assemblies by exact rigid transforms, in arrays or one at a time, exports
 transformed points and faces of its placements, and states clearance and interference checks. It builds no

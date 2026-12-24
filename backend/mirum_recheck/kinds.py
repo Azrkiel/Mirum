@@ -1,4 +1,4 @@
-"""MEL 0.5 (R4) kinds, derived again from the source map's solved sketches (LANGUAGE-0.5.md section 2). Written
+"""Reverie 0.5 (R4) kinds, derived again from the source map's solved sketches (LANGUAGE-0.5.md section 2). Written
 apart from the compiler's own code: arc centres come from the two chords' perpendicular bisectors, tangency from
 the dot product of each end's radius with the other end's direction."""
 from __future__ import annotations

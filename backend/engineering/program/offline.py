@@ -1,4 +1,4 @@
-"""F08 pure MEL operations shared by the server facade and the CLI --offline path (D3).
+"""F08 pure Reverie operations shared by the server facade and the CLI --offline path (D3).
 
 validate_source, format_source and plan_source take raw source BYTES and a source_id label, run the
 same language entry points the compiler uses (so invalid UTF-8, BOM, NUL and size diagnostics stay
@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import hashlib
 
-from engineering.language.diagnostics import MelError, Position, Span, make
+from engineering.language.diagnostics import ReverieError, Position, Span, make
 from engineering.language.formatter import format_source as _format_source
 from engineering.language.semantic import _valid_source_id, compile_source
 
@@ -29,25 +29,25 @@ def _fail(err) -> api.InterfaceFailure:
     return api.InterfaceFailure(err)
 
 
-def _mel_failure(exc: MelError, source_id) -> api.InterfaceFailure:
+def _reverie_failure(exc: ReverieError, source_id) -> api.InterfaceFailure:
     code = exc.diagnostic.code
     # A rejected label is never echoed back in a span.
-    return _fail(api.from_mel(exc, source_id=None if code == 'MEL-S016' else source_id))
+    return _fail(api.from_reverie(exc, source_id=None if code == 'MEL-S016' else source_id))
 
 
 def _check_input(source, source_id) -> None:
     if type(source) is not bytes:
         raise _fail(api.invalid_request('invalid_field', field='source'))
     if source_id is not None and not _valid_source_id(source_id):
-        raise _mel_failure(make('MEL-S016', _ZERO, field_name='source_id'), None)
+        raise _reverie_failure(make('MEL-S016', _ZERO, field_name='source_id'), None)
 
 
 def _compile(source: bytes, source_id):
     _check_input(source, source_id)
     try:
         return compile_source(source, source_id=source_id)
-    except MelError as exc:
-        raise _mel_failure(exc, source_id) from None
+    except ReverieError as exc:
+        raise _reverie_failure(exc, source_id) from None
 
 
 def validate_source(source: bytes, source_id: str | None = None) -> api.ValidateResult:
@@ -61,8 +61,8 @@ def format_source(source: bytes, source_id: str | None = None) -> api.FormatResu
     _check_input(source, source_id)
     try:
         text = _format_source(source)
-    except MelError as exc:
-        raise _mel_failure(exc, source_id) from None
+    except ReverieError as exc:
+        raise _reverie_failure(exc, source_id) from None
     encoded = text.encode('utf-8')
     return api.FormatResult(source_id=source_id, formatted_source=text,
                             formatted_sha256=hashlib.sha256(encoded).hexdigest(), unchanged=encoded == source)
@@ -77,14 +77,14 @@ def plan_source(source: bytes, source_id: str | None = None) -> api.PlanResult:
                           backend=plan.backend, candidate_count=len(plan.plans))
 
 
-# Construction designs have one backend in MEL 0.2 (LANGUAGE-0.2.md section 10).
+# Construction designs have one backend in Reverie 0.2 (LANGUAGE-0.2.md section 10).
 _CONSTRUCT_BACKEND = 'occt'
 
 
 def check_source(source: bytes, source_id: str | None = None) -> api.CheckResult:
-    """MEL speed S1: run every compile-time check and call no kernel.
+    """Reverie speed S1: run every compile-time check and call no kernel.
 
-    A construction design (MEL 0.2 with a step) runs ``compile_construction`` (lexical, syntax, names,
+    A construction design (Reverie 0.2 with a step) runs ``compile_construction`` (lexical, syntax, names,
     units, caps and work units, sketch solving, selectors, requirements, IR) and then the backend's pure
     ``supports()``: exactly the checks a full build runs before it starts the OCCT worker, so a refusal here
     has the same code, span and field as the full build's. A capability design runs ``compile_source`` and
@@ -99,8 +99,8 @@ def check_source(source: bytes, source_id: str | None = None) -> api.CheckResult
         if sniff_version(source) in (V0_2, V0_3, V0_4, V0_5):
             program = parse_construction(source)
             construction = not (program.items and all(isinstance(i, Field) for i in program.items))
-    except MelError as exc:
-        raise _mel_failure(exc, source_id) from None
+    except ReverieError as exc:
+        raise _reverie_failure(exc, source_id) from None
     if not construction:
         compiled = _compile(source, source_id)
         plan = plan_program(compiled, mode='native')
@@ -115,7 +115,7 @@ def check_source(source: bytes, source_id: str | None = None) -> api.CheckResult
     from .adapters.occt import construct_supports
     try:
         compiled = compile_construction(source, source_id=source_id)
-    except MelError as exc:
+    except ReverieError as exc:
         code = exc.diagnostic.code
         raise _fail(api.from_construct(exc, source_id=None if code == 'MEL-S016' else source_id)) from None
     support = construct_supports(compiled.ir, _CONSTRUCT_BACKEND)

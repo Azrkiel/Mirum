@@ -1,4 +1,4 @@
-"""MEL 0.4 (U2): models of part units on disk: the content store, ``mirum.lock`` and per-unit certificates.
+"""Reverie 0.4 (U2): models of part units on disk: the content store, ``mirum.lock`` and per-unit certificates.
 
 A model is compiled from two things only: the content store (sources by SHA-256) and the lock file, which maps
 readable unit names to content hashes for people and tools. Sources name parts only by ``sha256:``, so the lock

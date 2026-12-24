@@ -1,4 +1,4 @@
-"""Pure geometry for MEL 0.2 construction steps (no kernel): world frames, selector signatures and the
+"""Pure geometry for Reverie 0.2 construction steps (no kernel): world frames, selector signatures and the
 closed-form answers the corpus and the mathematical tests use.
 
 Selectors are resolved by their defining geometry, never by kernel topology order

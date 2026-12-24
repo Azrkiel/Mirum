@@ -301,7 +301,7 @@ def item5() -> dict:
         return {'pass': False, 'why': 'fastapi and httpx are needed to run the real app'}
     env = dict(os.environ, PYTHONPATH=f'{ROOT / "backend"}{os.pathsep}{ROOT}')
     proc = subprocess.run([sys.executable, '-m', 'pytest', '-q', '-p', 'no:cacheprovider', '-rs',
-                           'tests/test_mel_m4_transports.py'], cwd=ROOT / 'backend', env=env,
+                           'tests/test_reverie_m4_transports.py'], cwd=ROOT / 'backend', env=env,
                           capture_output=True, text=True, timeout=900)
     tail = proc.stdout.strip().splitlines()[-1] if proc.stdout.strip() else ''
     return {'pass': proc.returncode == 0 and 'skipped' not in tail and 'passed' in tail, 'summary': tail}
@@ -316,8 +316,8 @@ def item6() -> dict:
                if not (ROOT / rel).is_file() or sha((ROOT / rel).read_bytes()) != want]
     env = dict(os.environ, PYTHONPATH=f'{ROOT / "backend"}{os.pathsep}{ROOT}')
     proc = subprocess.run([sys.executable, '-m', 'pytest', '-q', '-p', 'no:cacheprovider',
-                           'tests/test_mel_v0_2_replay.py', 'tests/test_mel_m3_components.py',
-                           'tests/test_mel_r3_contracts.py'], cwd=ROOT / 'backend', env=env,
+                           'tests/test_reverie_v0_2_replay.py', 'tests/test_reverie_m3_components.py',
+                           'tests/test_reverie_r3_contracts.py'], cwd=ROOT / 'backend', env=env,
                           capture_output=True, text=True, timeout=1200)
     tail = proc.stdout.strip().splitlines()[-1] if proc.stdout.strip() else ''
     return {'pass': not changed and proc.returncode == 0, 'frozen_files': len(files), 'changed': changed[:50],

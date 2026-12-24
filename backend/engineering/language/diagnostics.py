@@ -1,4 +1,4 @@
-"""MEL diagnostics and source positions (F04).
+"""Reverie diagnostics and source positions (F04).
 
 Positions: ``offset`` is a 0-based byte offset into the UTF-8 source; ``line`` and ``column`` are
 1-based, the column counted in Unicode scalar values. Spans are end inclusive, like
@@ -9,6 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from types import MappingProxyType
 
+# Codes start with MEL-, the language's name when they were frozen: clients, saved records and the frozen
+# corpora match on them, so the rename to Reverie (2026-12-24) left them alone. New codes keep the prefix.
 # Lexical codes are frozen in LANGUAGE.md (F01); syntax/structure codes are frozen in F04.
 LEXICAL = {
     'MEL-L001': 'Invalid UTF-8',
@@ -75,7 +77,7 @@ SEMANTIC = {
     'MEL-S023': 'Missing analysis boundary reference',
 }
 # MEL-S code -> F02 IR code (None: no IR equivalent).
-MEL_S_IR_CODES = MappingProxyType({
+REVERIE_S_IR_CODES = MappingProxyType({
     'MEL-S001': 'IR010', 'MEL-S002': 'IR002', 'MEL-S003': 'IR010', 'MEL-S004': 'IR005',
     'MEL-S005': 'IR006', 'MEL-S006': 'IR006', 'MEL-S007': 'IR007', 'MEL-S008': 'IR010',
     'MEL-S009': 'IR010', 'MEL-S010': 'IR010', 'MEL-S011': 'IR010', 'MEL-S012': 'IR010',
@@ -144,7 +146,7 @@ HINTS = {
     'MEL-S023': 'Name the free end for loading and one of the supported clamp sections.',
 }
 
-# MEL 0.2 (LANGUAGE-0.2.md section 10). Construction codes have category semantic, R codes resource,
+# Reverie 0.2 (LANGUAGE-0.2.md section 10). Construction codes have category semantic, R codes resource,
 # X codes execution.
 CONSTRUCTION = {
     'MEL-C001': 'Capability items and construction items in one design',
@@ -168,21 +170,21 @@ CONSTRUCTION = {
     'MEL-C019': 'Requirement reads construction',
     'MEL-C020': 'The last step does not produce one solid',
     'MEL-C021': 'Text contains a control, format or separator character',
-    'MEL-C022': 'Solid moved twice',  # MEL 0.3 (R2): a consuming field reads a body that was already moved
-    'MEL-C023': 'Dead body',  # MEL 0.3 (R2): a solid that is neither moved nor the output
-    'MEL-C024': 'Operator obligation fails',  # MEL 0.3 (R1): zero divisor, negative sqrt, non-finite result
-    'MEL-C025': 'Component contract does not hold',  # MEL 0.4 (R3): where, requires or ensures value is false
-    'MEL-C026': 'Obligation cannot be decided',  # MEL 0.3 (R1): refused, never passed
-    'MEL-C027': 'Not allowed in a component or a 0.4 name',  # MEL 0.4 (M3)
-    # MEL 0.4 (U2, LANGUAGE-0.4.md section 13.7)
+    'MEL-C022': 'Solid moved twice',  # Reverie 0.3 (R2): a consuming field reads a body that was already moved
+    'MEL-C023': 'Dead body',  # Reverie 0.3 (R2): a solid that is neither moved nor the output
+    'MEL-C024': 'Operator obligation fails',  # Reverie 0.3 (R1): zero divisor, negative sqrt, non-finite result
+    'MEL-C025': 'Component contract does not hold',  # Reverie 0.4 (R3): where, requires or ensures value is false
+    'MEL-C026': 'Obligation cannot be decided',  # Reverie 0.3 (R1): refused, never passed
+    'MEL-C027': 'Not allowed in a component or a 0.4 name',  # Reverie 0.4 (M3)
+    # Reverie 0.4 (U2, LANGUAGE-0.4.md section 13.7)
     'MEL-C028': 'Import not found',  # no store entry for the hash, or its bytes do not hash to it
     'MEL-C029': 'Import names a path, URL or bare name',
     'MEL-C030': 'Import cycle',
     'MEL-C031': 'Not exported by the imported part',  # reading a non-export, or naming an imported step
     'MEL-C032': 'Not a part',  # a part with require, or not one solid; importing a design
-    'MEL-C033': 'Selector of the wrong kind',  # MEL 0.5 (R4): typed faces and edges
-    'MEL-C034': 'Placement is not exact or does not hold',  # MEL 0.5 (U3)
-    'MEL-C035': 'Not allowed in an assembly, or an assembly where it cannot go',  # MEL 0.5 (U3)
+    'MEL-C033': 'Selector of the wrong kind',  # Reverie 0.5 (R4): typed faces and edges
+    'MEL-C034': 'Placement is not exact or does not hold',  # Reverie 0.5 (U3)
+    'MEL-C035': 'Not allowed in an assembly, or an assembly where it cannot go',  # Reverie 0.5 (U3)
 }
 RESOURCE = {
     'MEL-R001': 'More than 2,000 steps',
@@ -191,12 +193,12 @@ RESOURCE = {
     'MEL-R004': 'Values nested deeper than 32',
     'MEL-R005': 'More than 1,000,000 work units',
     'MEL-R006': 'Compile deadline exceeded',
-    'MEL-R007': 'Component calls nested deeper than 8',  # MEL 0.4 (M3)
-    'MEL-R008': 'Expanded name longer than 64 characters',  # MEL 0.4 (M3)
-    'MEL-R009': 'Import graph deeper than 64',  # MEL 0.4 (U2)
-    'MEL-R010': 'More than 10,000,000 units in a model',  # MEL 0.4 (U2)
-    'MEL-R011': 'Too many placements',  # MEL 0.5 (U3): an array over 1,000,000 or a model over 100,000,000 leaves
-    'MEL-R012': 'Worker over its memory cap',  # MEL 0.5 (U3)
+    'MEL-R007': 'Component calls nested deeper than 8',  # Reverie 0.4 (M3)
+    'MEL-R008': 'Expanded name longer than 64 characters',  # Reverie 0.4 (M3)
+    'MEL-R009': 'Import graph deeper than 64',  # Reverie 0.4 (U2)
+    'MEL-R010': 'More than 10,000,000 units in a model',  # Reverie 0.4 (U2)
+    'MEL-R011': 'Too many placements',  # Reverie 0.5 (U3): an array over 1,000,000 or a model over 100,000,000 leaves
+    'MEL-R012': 'Worker over its memory cap',  # Reverie 0.5 (U3)
 }
 EXECUTION = {
     'MEL-X001': 'Step not supported by the backend',
@@ -313,7 +315,7 @@ class Diagnostic:
     ir_code: str | None = None
 
 
-class MelError(ValueError):
+class ReverieError(ValueError):
     """Raised with exactly one diagnostic (the first error stops compilation, v0.1)."""
 
     def __init__(self, diagnostic: Diagnostic):
@@ -322,7 +324,10 @@ class MelError(ValueError):
         self.diagnostic = diagnostic
 
 
-def make(code: str, span: Span, message: str | None = None, *, field_name: str | None = None) -> MelError:
+MelError = ReverieError  # the name before 2026-12-24; the frozen gate scripts (scripts/mel_*.py) import it
+
+
+def make(code: str, span: Span, message: str | None = None, *, field_name: str | None = None) -> ReverieError:
     if code in LEXICAL:
         category, base = 'lexical', LEXICAL[code]
     elif code in SYNTAX:
@@ -338,5 +343,5 @@ def make(code: str, span: Span, message: str | None = None, *, field_name: str |
     else:
         category, base = 'semantic', 'Invalid program'
     hint = HINTS.get(code, 'Fix the value of this field.')
-    return MelError(Diagnostic(code, category, message or base, hint, span, field_name,
-                               MEL_S_IR_CODES.get(code)))
+    return ReverieError(Diagnostic(code, category, message or base, hint, span, field_name,
+                               REVERIE_S_IR_CODES.get(code)))

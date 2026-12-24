@@ -1,4 +1,4 @@
-"""MEL 0.5 (R4): the kind of every selector, computed exactly from the step that made it (LANGUAGE-0.5.md
+"""Reverie 0.5 (R4): the kind of every selector, computed exactly from the step that made it (LANGUAGE-0.5.md
 section 2). Kinds are compile-time facts: they never change the IR of a program the compiler accepts.
 
 A face is ``{'kind': 'planar' | 'cylindrical' | 'conical' | 'spherical' | 'toroidal' | 'none', 'plane': None |

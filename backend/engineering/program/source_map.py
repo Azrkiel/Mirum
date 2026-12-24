@@ -1,4 +1,4 @@
-"""The source map of a MEL 0.2 construction design, ``mirum_mel_source_map_v0_1`` (MEL R5).
+"""The source map of a Reverie 0.2 construction design, ``mirum_mel_source_map_v0_1`` (Reverie R5).
 
 The parser's syntax tree as plain JSON, for the independent rechecker (``mirum_recheck``), which may not import
 the compiler. The lexer and parser are in the trusted base of the design certificate (guarantees doc, R5), so the
@@ -37,7 +37,7 @@ def _value(value) -> dict:
         return {'kind': 'list', 'items': [_value(v) for v in value.items], 'span': _span(value.span)}
     if isinstance(value, Ref):
         return {'kind': 'ref', 'parts': list(value.parts), 'span': _span(value.span)}
-    # MEL 0.3 expressions (MEL R1)
+    # Reverie 0.3 expressions (Reverie R1)
     if isinstance(value, BinOp):
         return {'kind': 'binary', 'op': value.op, 'left': _value(value.left), 'right': _value(value.right),
                 'span': _span(value.span), 'op_span': _span(value.op_span)}
@@ -47,7 +47,7 @@ def _value(value) -> dict:
         return {'kind': 'sqrt', 'arg': _value(value.arg), 'span': _span(value.span), 'op_span': _span(value.op_span)}
     if isinstance(value, Paren):
         return {'kind': 'paren', 'inner': _value(value.inner), 'span': _span(value.span)}
-    raise TypeError(f'not a MEL 0.2 value: {type(value).__name__}')  # pragma: no cover - parser invariant
+    raise TypeError(f'not a Reverie 0.2 value: {type(value).__name__}')  # pragma: no cover - parser invariant
 
 
 def _field(f: Field) -> dict:
@@ -68,29 +68,29 @@ def _item(item) -> dict:
         return {'item': 'require', 'fields': [_field(f) for f in item.fields], 'span': _span(item.span)}
     if isinstance(item, Field):
         return {'item': 'field', **_field(item)}
-    if isinstance(item, UseDecl):  # MEL 0.4
+    if isinstance(item, UseDecl):  # Reverie 0.4
         return {'item': 'use', 'component': item.component, 'name': item.name, 'args': [_field(f) for f in item.args],
                 'span': _span(item.span), 'component_span': _span(item.component_span),
                 'name_span': _span(item.name_span)}
-    if isinstance(item, ImportDecl):  # MEL 0.4 (U2)
+    if isinstance(item, ImportDecl):  # Reverie 0.4 (U2)
         out = {'item': 'import', 'name': item.name, 'target': item.target, 'target_kind': item.target_kind,
                'span': _span(item.span), 'name_span': _span(item.name_span),
                'target_span': _span(item.target_span)}
-        if item.unit != 'part':  # MEL 0.5 (U3): use assembly
+        if item.unit != 'part':  # Reverie 0.5 (U3): use assembly
             out['unit'] = item.unit
         return out
-    if isinstance(item, PlaceDecl):  # MEL 0.5 (U3)
+    if isinstance(item, PlaceDecl):  # Reverie 0.5 (U3)
         return {'item': item.kind, 'name': item.name, 'child': item.child, 'fields': [_field(f) for f in item.fields],
                 'span': _span(item.span), 'name_span': _span(item.name_span), 'child_span': _span(item.child_span)}
-    if isinstance(item, ExportDecl):  # MEL 0.5 (U3): an assembly's export
+    if isinstance(item, ExportDecl):  # Reverie 0.5 (U3): an assembly's export
         return {'item': 'export', 'name': item.name, 'value': _value(item.value), 'span': _span(item.span),
                 'name_span': _span(item.name_span)}
-    if isinstance(item, CheckDecl):  # MEL 0.5 (U3)
+    if isinstance(item, CheckDecl):  # Reverie 0.5 (U3)
         out = {'item': 'check', 'check': item.check, 'span': _span(item.span), 'check_span': _span(item.check_span)}
         if item.check == 'clearance':
             out.update(subjects=[_value(r) for r in item.subjects], op=item.op, limit=_value(item.limit))
         return out
-    raise TypeError(f'not a MEL 0.2 item: {type(item).__name__}')  # pragma: no cover - parser invariant
+    raise TypeError(f'not a Reverie 0.2 item: {type(item).__name__}')  # pragma: no cover - parser invariant
 
 
 def _compares(parts) -> list:
@@ -111,12 +111,12 @@ def _component(c) -> dict:
     for p in c.params:
         row = {'name': p.name, 'type': p.type, 'span': _span(p.span), 'name_span': _span(p.name_span),
                'type_span': _span(p.type_span)}
-        if p.where:  # MEL 0.4 (R3)
+        if p.where:  # Reverie 0.4 (R3)
             row['where'] = _compares(p.where)
         params.append(row)
     out = {'name': c.name, 'params': params, 'items': [_item(i) for i in c.items], 'span': _span(c.span),
            'name_span': _span(c.name_span)}
-    if c.clauses:  # MEL 0.4 (R3)
+    if c.clauses:  # Reverie 0.4 (R3)
         out['clauses'] = [_clause(k) for k in c.clauses]
     return out
 
@@ -125,11 +125,11 @@ def program_source_map(program: ProgramV2, source: bytes, *, source_id: str | No
     out = {'schema_version': SOURCE_MAP_VERSION, 'version': program.version, 'design': program.design,
            'source_sha256': hashlib.sha256(source).hexdigest(), 'items': [_item(i) for i in program.items],
            'design_span': _span(program.design_span), 'block_span': _span(program.block_span)}
-    if program.components:  # MEL 0.4
+    if program.components:  # Reverie 0.4
         out['components'] = [_component(c) for c in program.components]
-    if program.unit_kind == 'assembly':  # MEL 0.5 (U3)
+    if program.unit_kind == 'assembly':  # Reverie 0.5 (U3)
         out['unit_kind'] = 'assembly'
-    if program.unit_kind == 'part':  # MEL 0.4 (U2)
+    if program.unit_kind == 'part':  # Reverie 0.4 (U2)
         out['unit_kind'] = 'part'
         out['header'] = [_clause(h) if h.kind != 'export' else
                          {'kind': 'export', 'name': h.name, 'value': _value(h.value), 'span': _span(h.span),
@@ -140,12 +140,12 @@ def program_source_map(program: ProgramV2, source: bytes, *, source_id: str | No
 
 
 def source_map(source: bytes | str, *, source_id: str | None = None) -> dict:
-    """Parse a MEL 0.2 source and return its source map. Lexical and syntax errors raise ``MelError`` exactly as
+    """Parse a Reverie 0.2 source and return its source map. Lexical and syntax errors raise ``ReverieError`` exactly as
     the compiler reports them (same lexer and parser); a 0.1 source is not a construction design and raises
     ``ValueError``."""
     data = source.encode('utf-8') if isinstance(source, str) else bytes(source)
     version = sniff_version(data)
     if version not in (V0_2, V0_3, V0_4, V0_5):
-        raise ValueError('not a MEL 0.2, 0.3 or 0.4 source')
+        raise ValueError('not a Reverie 0.2, 0.3 or 0.4 source')
     program = {V0_3: parse_v0_3, V0_4: parse_v0_4, V0_5: parse_v0_5}.get(version, parse_v0_2)(data)
     return program_source_map(program, data, source_id=source_id)

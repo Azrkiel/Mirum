@@ -18,7 +18,7 @@ from .errors import MAX_POSITION, IRModel, ProgramError, SourceSpan, Str240
 from .units import CANONICAL_UNIT, Dimension
 from .versions import (
     CONSTRUCTION_GRAPH_VERSION, EXECUTION_LOCK_VERSION, EXECUTION_LOCK_VERSION_V0_2,
-    EXECUTION_LOCK_VERSION_V0_3, MEL_COMPILER_VERSION, MEL_LANGUAGE_VERSION, PROGRAM_IR_VERSION, REGISTRY_VERSION,
+    EXECUTION_LOCK_VERSION_V0_3, REVERIE_COMPILER_VERSION, REVERIE_LANGUAGE_VERSION, PROGRAM_IR_VERSION, REGISTRY_VERSION,
     SEMANTICS_VERSION,
 )
 
@@ -529,8 +529,8 @@ def execution_lock_v0_2(ir: ProgramIR, backend_lock):
         resource_policy_version=base.resource_policy_version,
         backend=base.backend,
         exports=base.exports,
-        language_version=MEL_LANGUAGE_VERSION,
-        compiler_version=MEL_COMPILER_VERSION,
+        language_version=REVERIE_LANGUAGE_VERSION,
+        compiler_version=REVERIE_COMPILER_VERSION,
         backend_lock=backend_lock)
 
 
@@ -556,8 +556,8 @@ def execution_lock_v0_3(ir: ProgramIR, backend_lock):
         resource_policy_version=ir.capability.resource_policy_version,
         backend=ir.execution.backend,
         exports=ir.execution.exports,
-        language_version=MEL_LANGUAGE_VERSION,
-        compiler_version=MEL_COMPILER_VERSION,
+        language_version=REVERIE_LANGUAGE_VERSION,
+        compiler_version=REVERIE_COMPILER_VERSION,
         backend_lock=backend_lock)
 
 

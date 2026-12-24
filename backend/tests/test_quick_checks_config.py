@@ -14,7 +14,7 @@ if os.environ.get('MIRUM_NATIVE_GATE_IMAGE') == '1':
     pytest.skip('native gate image has no repo-level CI config', allow_module_level=True)
 
 CI = ROOT / '.github' / 'workflows' / 'ci.yml'
-# Jobs that are not quick: the docs classifier, the native CAD gate, the aggregate itself, and the MEL speed S1
+# Jobs that are not quick: the docs classifier, the native CAD gate, the aggregate itself, and the Reverie speed S1
 # and S2 evidence jobs (gate image, mel-speed branches only, not merge gates).
 NOT_QUICK = {'changes', 'quick-checks', 'native-image', 'native-shard', 'native-integration-sum', 'mel-speed-s1',
              'mel-speed-s2', 'mel-r5', 'mel-speed-s3', 'mel-r3-measured',

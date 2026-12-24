@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from engineering.language.diagnostics import MelError
+from engineering.language.diagnostics import ReverieError
 from engineering.language.semantic import compile_source
 from engineering.program.client import ProgramClient
 from engineering.program.replay import capture, remeasure
@@ -30,7 +30,7 @@ def report_from(data):
     (b'beam.root_section', b'beam.ends', 'MEL-S022'),
 ])
 def test_m3_requires_unique_named_boundaries(old, new, code):
-    with pytest.raises(MelError) as error:
+    with pytest.raises(ReverieError) as error:
         compile_source(SOURCE.replace(old, new))
     assert error.value.diagnostic.code == code
 

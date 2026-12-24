@@ -6,6 +6,6 @@ analysis/tests/mock_xfoil text eol=lf
 # Unified diff context lines intentionally retain their leading space.
 output/cem-glider/*.patch -whitespace
 
-# The equipment-bay catalog is pinned by its bytes, and MEL sources are hashed: keep both the same on Windows.
+# The equipment-bay catalog is pinned by its bytes, and Reverie sources are hashed: keep both the same on Windows.
 backend/engineering/fixtures/** text eol=lf
 *.mir text eol=lf

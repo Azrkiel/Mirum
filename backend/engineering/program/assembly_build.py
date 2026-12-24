@@ -1,4 +1,4 @@
-"""MEL 0.5 (U3.4, U3.5, U3.7): build an assembly's distinct parts once, measure its checks, write its STEP.
+"""Reverie 0.5 (U3.4, U3.5, U3.7): build an assembly's distinct parts once, measure its checks, write its STEP.
 
 Runs where OCP is available (a worker or the gate image). ``run`` is the whole job for one compiled unit graph:
 each distinct part is built once (``parts_built`` counts the builds), its box measured, every check's candidate

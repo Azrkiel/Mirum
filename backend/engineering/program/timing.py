@@ -1,4 +1,4 @@
-"""Stage timings for the MEL edit-compile-check loop (MEL speed plan, phase S1).
+"""Stage timings for the Reverie edit-compile-check loop (Reverie speed plan, phase S1).
 
 A timing record is kept apart from everything that is checked: it never goes into ProgramIR, a hash, a
 diagnostic, a measurement or a verdict. Stages are wall-clock nanoseconds from ``time.perf_counter_ns``.
@@ -65,18 +65,18 @@ class StageTimer:
 
 
 def frontend_timing(source: bytes, *, name: str = 'frontend'):
-    """Time the MEL 0.2 construction front end stage by stage, outside the language package.
+    """Time the Reverie 0.2 construction front end stage by stage, outside the language package.
 
     Returns ``(compiled, TimingRecord)``. Stages: ``lex`` (decode and tokenize), ``parse`` (parse_v0_2 minus
     its own lexing, so lex + parse is one parse), ``lower`` (names, units, caps, sketches, selectors, require,
     IR). The compiled result is the same object ``compile_construction`` returns; timing never changes it.
-    Raises MelError exactly as the compiler does."""
+    Raises ReverieError exactly as the compiler does."""
     from engineering.language.lexer import decode, tokenize_v0_2, tokenize_v0_3, tokenize_v0_4, tokenize_v0_5
     from engineering.language.lower_construct import compile_construction_program
     from engineering.language.parser import V0_3, V0_4, V0_5, parse_v0_2, parse_v0_3, parse_v0_4, parse_v0_5, sniff_version
     timer = StageTimer(name)
     data = bytes(source)
-    version = sniff_version(data)  # MEL 0.3 (R1) and 0.4 (M3) take their own lexers and parsers
+    version = sniff_version(data)  # Reverie 0.3 (R1) and 0.4 (M3) take their own lexers and parsers
     with timer.stage('lex'):
         decode(data)
         {V0_3: tokenize_v0_3, V0_4: tokenize_v0_4, V0_5: tokenize_v0_5}.get(version, tokenize_v0_2)(data)
