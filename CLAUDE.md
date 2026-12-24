@@ -58,7 +58,7 @@ Tests are part of the change, not a later pass. `AGENTS.md` points Codex session
 - **Pure logic** (spec validation, proposers, routing, hashing): unit tests for the stated cases, plus a property test where a rule is obvious (totality, round trip, order independence).
 - **API endpoints and schemas:** an offline API test with fixtures (see `test_engineering_api_*.py`), plus the security review in `.claude/rules/worktree-merge-gate.md`.
 - **Agent prompts and pipeline behaviour:** the eval-harness regression slice, run by hand with a live key. The offline gate can't judge LLM output.
-- **Native kernel:** `cargo test` and the seeded fuzz in `Azrkiel/mirum-kernel`; update `test_property_native_kernel.py` in the pin-bump PR when the CLI contract changes.
+- **Morpheus (the native kernel, backend id `mirum-native`):** `cargo test` and the seeded fuzz in `Azrkiel/mirum-kernel`; update `test_property_native_kernel.py` in the pin-bump PR when the CLI contract changes.
 - **Never get green by weakening.** A new skip, a looser tolerance or a changed expected value goes under "Behaviour changes" in the PR body. A known bug you aren't fixing is `pytest.mark.xfail(strict=True, reason=...)`, never a skip.
 - **Before pushing:** run the test files you touched (`python -m pytest -q <files>`) and `pre-commit run --all-files` if `.pre-commit-config.yaml` exists. CAD tests need the gate image (`Dockerfile.verify`); CI runs them.
 - **Done means green on the head commit:** don't call a change done, or mark a PR ready, until every CI check passes on its latest commit.

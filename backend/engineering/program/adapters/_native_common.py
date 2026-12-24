@@ -1,4 +1,4 @@
-"""Shared mirum-native probe and binary checks (N2e-2 step 2), factored out of NativePlateAdapter.
+"""Shared probe and binary checks for Morpheus (backend id mirum-native; N2e-2 step 2), factored out of NativePlateAdapter.
 
 Trust model (unchanged): the binary is pinned by SHA-256 (adapters/native_pin.py) and every probe re-checks the
 file (absolute path with no symlinked component, regular file, not group/world-writable, bounded size, SHA,

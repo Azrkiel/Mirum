@@ -20,6 +20,8 @@ F01–F10 form the language/framework release. F11 closed with a go decision; na
 
 ## Native kernel stages
 
+The native kernel is called Morpheus since 24 December 2026. The rows below record work done under its old name, `mirum-native`, which is still its backend ID.
+
 | Complete | ID | Stage | State | Prerequisites | Evidence |
 |---|---|---|---|---|---|
 | [x] | N0 | Topology core (kernel G0) | complete | F11 | Gate passed on 2026-11-25 on `Azrkiel/mirum-kernel` `8bc63b8` (PR #5, head `646b3c9`, CI run 45559324585, rustc 1.100.0). The work is the Rust crate `native/`, which runs as the `mirum-native` worker (JSON over stdin/stdout). Euler–Poincaré is checked in the ring form V − E + F − R = 2(S − G). That reduces to the roadmap form when R = 0. Box, round and square through-hole and nested loops all equal the analytic counts. Volume relative error ≤ 2.6e-16 (target 1e-12). An open shell gives `open_shell`. A reversed face gives `orientation_mismatch`, `loop_orientation` or `inverted_solid`. Fuzzing ran 10,000 cases (seed 20261125): 0 panics, max 6.5 ms, 0 untyped rejections and 0 defect false accepts. Two independent review rounds; the second passed. `valid` means the listed N0 checks pass, not design acceptance (see the 'Not checked in N0' section of `docs/native-n0.md`). Evidence: `docs/evidence/n0-gate.json`. [Roadmap](NATIVE-KERNEL-ROADMAP.md#n0-topology-core-kernel-g0) |

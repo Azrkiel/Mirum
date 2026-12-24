@@ -40,6 +40,8 @@ KERNEL_RECORDS_VERSION_V0_2 = 'mirum_kernel_v0_2'
 SchemaVersionV0_1 = Literal['mirum_kernel_v0_1']
 SchemaVersion = Literal['mirum_kernel_v0_1', 'mirum_kernel_v0_2']
 
+# mirum-native is Morpheus, the kernel Mirum owns. It is hashed into saved programs and locks, so the id keeps the
+# kernel's first name; a design file may also say "morpheus" (language/semantic.py, BACKEND_NAMES).
 BackendIdV0_1 = BackendV0_1
 BackendId = Literal['occt', 'picogk', 'mirum-native']
 Mode = Literal['native', 'mock']
