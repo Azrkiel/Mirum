@@ -49,6 +49,7 @@ jobs:
       UV_TOOL_BIN_DIR: ${{ github.workspace }}/bin
       UV_CACHE_DIR: ${{ github.workspace }}/cache
       UV_LINK_MODE: copy
+      UV_PYTHON_PREFERENCE: only-managed  # uv's own Python, as on a computer that has none
       PYTHONUTF8: "1"
     steps:
       - name: Install uv
