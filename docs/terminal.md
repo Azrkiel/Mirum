@@ -31,12 +31,43 @@ Linux, with no Docker. The finished part opens in your browser in 3D.
    mirum
    ```
 
-If the terminal does not find `mirum`, run `uv tool update-shell` and open a new one. To update, run the command in
-step 2 again with `--reinstall`. To remove it, run `uv tool uninstall mirum`.
+If the terminal does not find `mirum`, run `uv tool update-shell` and open a new one. To remove it, run
+`uv tool uninstall mirum`.
 
 It needs Windows 10 or later, a Mac with macOS 14 or later (13 with an Intel processor), or a Linux from about 2020 on.
 Installed, it takes about 1 GB, most of it the CAD kernel. On Windows, a missing `VCRUNTIME140.dll` message means the
 [Visual C++ runtime](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist) is not installed.
+
+## Update
+
+```bash
+mirum update
+```
+
+It says what changed, installs the newest version from Mirum's GitHub repository, and names the build you now have. Close
+other Mirum windows first. `mirum update --check` only looks. Your sign-in and your saved parts stay. A saved part
+keeps the 3D view it was made with, so make it again to get a newer one.
+
+If Mirum answers `invalid choice: 'update'`, it is older than this command. Run this once instead. It also repairs an
+install that does not start:
+
+```bash
+uv tool install --reinstall --python 3.12 https://github.com/Azrkiel/Mirum/archive/refs/heads/main.zip
+```
+
+The menu says when a newer version is out. For that, it asks GitHub (`api.github.com`) at most once a day, in the
+background, which commit is the newest and what changed since yours. GitHub sees your IP address and the commit you have, and
+nothing about you or your parts goes along. Nothing is installed until you run `mirum update`. To turn it off:
+
+```bash
+mirum update --notice off
+```
+
+`MIRUM_NO_UPDATE_CHECK=1` in the environment does the same. Only the menu checks. Other commands never do, apart from
+`mirum update` itself.
+
+If you installed another branch to try it, `mirum update` asks before it replaces that with the main version. In a
+checkout, use `git pull`.
 
 ## What works without signing in
 
