@@ -174,7 +174,7 @@ def _chamber(spec, out: Path, say):
              'Geometry only: no gas flow, heat or strength was calculated. Do not make or fire hardware from it.']
     if simplified:
         notes.append('The 3D view is simplified; the STL has every triangle.')
-    return {'files': [['rocket-chamber.stl', 'the part, as a mesh'], ['report.json', 'every measurement and check']],
+    return {'simplified': simplified, 'files': [['rocket-chamber.stl', 'the part, as a mesh'], ['report.json', 'every measurement and check']],
             'checks': checks, 'facts': facts, 'notes': notes, 'meshes': [('Chamber', points, faces)]}
 
 
@@ -383,13 +383,15 @@ def run(job: dict, say) -> dict:
     if wanted := job.get('wanted'):
         _compare(wanted, result, out)
     result['notes'] = [*job.get('notes', []), *result['notes']]
-    meshes, draw = result.pop('meshes'), {'draw': result.pop('draw', None), 'draw_title': result.pop('draw_title', title)}
+    meshes, simplified = result.pop('meshes'), result.pop('simplified', False)
+    draw = {'draw': result.pop('draw', None), 'draw_title': result.pop('draw_title', title)}
     with open(out / 'sizes.csv', 'w', encoding='utf-8', newline='') as handle:
         csv.writer(handle).writerows([['size', 'value'], *sizes])
     if sum(len(faces) for _, _, faces in meshes) > MOST_TRIANGLES:
         result['notes'].append('This part has too much surface detail for the 3D view. The CAD file is complete.')
         return {**result, **draw}
-    preview.write_view(out / 'view.html', title, meshes, sizes=sizes, cut=CUT.get(job.get('shape')), **result)
+    preview.write_view(out / 'view.html', title, meshes, sizes=sizes, cut=CUT.get(job.get('shape')),
+                       simplified=simplified, **result)
     result['files'].append(['view.html', 'the 3D view'])
     return {**result, **draw}
 

@@ -64,6 +64,9 @@ Every STEP part comes with a 2D drawing to machine it from, as PDF and DXF. See 
 Parts are saved in a new folder in `Mirum` in your home folder, or where `--out` says. `view.html` in that folder is
 the 3D view. It has the mesh inside it and works offline. **Cut through** shows the inside.
 
+Its **Slice** tab turns the part into a print: choose the material, infill and wall thickness, see the weight and about how
+much force breaks it, and save a 3MF for Bambu Studio. See [Slice a part](slicing.md).
+
 ## Describe a part, with your ChatGPT plan
 
 ```bash
