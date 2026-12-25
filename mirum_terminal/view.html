@@ -51,6 +51,37 @@ input[type=range] { accent-color: var(--accent); }
 .main:hover { filter: brightness(1.08); }
 button:disabled, select:disabled { opacity: .55; cursor: not-allowed; }
 button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type=number] { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 4px 10px; min-height: 32px; min-width: 0; }
+.wide { width: 100%; min-height: 36px; margin-top: 12px; }
+ol { margin: 6px 0; padding-left: 24px; color: var(--dim); }
+li + li { margin-top: 4px; }
+.tests { display: grid; gap: 4px; }
+.tests button { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; min-height: 44px; align-items: center; text-align: left; }
+.tests button[aria-pressed=true] { border-color: var(--accent); }
+.tests strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+.tests small { grid-column: 1 / -1; color: var(--dim); font-size: 12px; }
+#own-unit { flex: 0 0 76px; }
+#own-force { flex: 1; width: 0; }
+#own-list li { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+#compare { position: absolute; z-index: 2; top: 16px; right: 16px; width: min(720px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto; padding: 16px 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+#compare header { display: flex; justify-content: space-between; gap: 16px; align-items: start; }
+#compare h2 { margin: 0; font-size: 18px; color: var(--text); }
+#compare h3 { margin: 24px 0 8px; font-size: 14px; font-weight: 600; color: var(--accent); }
+#compare table { width: 100%; border-collapse: separate; border-spacing: 4px; font-variant-numeric: tabular-nums; }
+#compare th { padding: 4px 8px; font-weight: 400; color: var(--dim); text-align: left; }
+#compare thead th + th, #materials td { text-align: right; }
+#compare td { padding: 0; }
+#compare td button, #materials th button { width: 100%; min-height: 44px; }
+#grid td button { text-align: right; line-height: 1.3; }
+#grid small { display: block; color: var(--dim); font-size: 12px; }
+#compare [aria-pressed=true] { border: 2px solid var(--accent); }
+#materials th { padding: 0; }
+#materials th button { text-align: left; }
+#materials td { padding: 0 8px; white-space: nowrap; }
+#compare thead th { white-space: nowrap; }
+#compare .scroll { overflow-x: auto; }
+#compare header p { margin: 8px 0 0; }
+@media (max-width: 760px) { #compare { position: static; width: auto; max-height: none; border-radius: 0; } main:has(#compare:not([hidden])) { height: auto; } main:has(#compare:not([hidden])) canvas { height: 68vh; } main:has(#compare:not([hidden])) .bar { display: none; } #compare th, #materials td { padding: 0 4px; } }
 .caution { padding-left: 12px; border-left: 2px solid var(--accent); }
 .problem { color: var(--bad); }
 .dot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 2px; background: var(--held); }
@@ -71,6 +102,7 @@ canvas.picking { cursor: crosshair; }
   <div role="tablist" aria-label="What to show">
     <button role="tab" type="button" id="tab-part" aria-selected="true" aria-controls="panel-part">Part</button>
     <button role="tab" type="button" id="tab-slice" aria-selected="false" aria-controls="panel-slice" tabindex="-1">Slice</button>
+    <button role="tab" type="button" id="tab-test" aria-selected="false" aria-controls="panel-slice" tabindex="-1">Test bar</button>
   </div>
   <div id="panel-part" role="tabpanel" aria-labelledby="tab-part">
   <dl id="facts"></dl>
@@ -82,10 +114,12 @@ canvas.picking { cursor: crosshair; }
   </div>
   <div id="panel-slice" role="tabpanel" aria-labelledby="tab-slice" hidden>
     <div id="answer" aria-live="polite">
-      <div><p>Breaks at about<strong id="force">...</strong></p><p>Weighs<strong id="weight">...</strong></p></div>
+      <div><p>Breaks at about<strong id="force">...</strong></p><p><span id="weight-name">Weighs</span><strong id="weight">...</strong></p></div>
       <p id="range"></p>
       <p id="weakest"></p>
     </div>
+    <button id="compare-open" type="button" class="wide" data-only="slice">Compare settings and materials</button>
+    <div data-only="test"><h2>How the bar is broken</h2><div class="tests" id="tests"></div></div>
     <div class="field" id="which-box"><label for="which">Part to slice</label><select id="which"></select></div>
     <div class="field"><label for="material">Material</label><select id="material"></select></div>
     <div class="field" id="grain-box"><label for="grain">Grain runs along</label><select id="grain"><option>X</option><option>Y</option><option>Z</option></select></div>
@@ -97,13 +131,23 @@ canvas.picking { cursor: crosshair; }
       <div class="field"><label for="walls">Wall thickness</label><output id="walls-out" for="walls"></output><input id="walls" type="range"></div>
       <div class="field" id="skins-box"><label for="skins">Top and bottom</label><output id="skins-out" for="skins"></output><input id="skins" type="range" min="1" max="12" step="1"></div>
       <div class="field" id="layer-box"><label for="layer">Layer height</label><select id="layer"><option value="0.08">0.08 mm</option><option value="0.12">0.12 mm</option><option value="0.16">0.16 mm</option><option value="0.2">0.20 mm</option><option value="0.24">0.24 mm</option><option value="0.28">0.28 mm</option></select></div>
-      <div class="field"><label for="up">Print with this side up</label><select id="up"><option value="+Z">Top, as drawn (+Z)</option><option value="-Z">Bottom (-Z)</option><option value="+X">Right (+X)</option><option value="-X">Left (-X)</option><option value="+Y">Back (+Y)</option><option value="-Y">Front (-Y)</option></select></div>
+      <div class="field" data-only="slice"><label for="up">Print with this side up</label><select id="up"><option value="+Z">Top, as drawn (+Z)</option><option value="-Z">Bottom (-Z)</option><option value="+X">Right (+X)</option><option value="-X">Left (-X)</option><option value="+Y">Back (+Y)</option><option value="-Y">Front (-Y)</option></select></div>
     </div>
-    <h2>Load</h2>
+    <div data-only="slice"><h2>Load</h2>
     <div class="field"><label for="held"><span class="dot"></span>Held at</label><span class="row"><select id="held"></select><button id="held-pick" type="button" aria-label="Pick the held face on the part">Pick</button></span></div>
     <div class="field"><label for="pushed"><span class="dot push"></span>Pushed at</label><span class="row"><select id="pushed"></select><button id="pushed-pick" type="button" aria-label="Pick the loaded spot on the part">Pick</button></span></div>
     <div class="field"><label for="spot">Pushed over</label><select id="spot"><option value="0">The whole face</option><option value="3">A 3 mm spot</option><option value="5">A 5 mm spot</option><option value="10">A 10 mm spot</option><option value="20">A 20 mm spot</option><option value="50">A 50 mm spot</option></select></div>
     <div class="field"><label for="way">Direction</label><select id="way"><option value="-Z">Down (-Z)</option><option value="+Z">Up (+Z)</option><option value="-X">Left (-X)</option><option value="+X">Right (+X)</option><option value="-Y">Front (-Y)</option><option value="+Y">Back (+Y)</option><option value="in">Straight into the face</option><option value="out">Straight out of the face</option></select></div>
+    </div>
+    <div data-only="test" id="own"><h2>Break one yourself</h2>
+      <p id="own-why"></p>
+      <div id="own-box">
+        <ol id="own-steps"></ol>
+        <div class="field"><label for="own-force">The bar broke at</label><span class="row"><input id="own-force" type="number" min="0" step="any" inputmode="decimal"><select id="own-unit" aria-label="Unit"><option value="9.81">kg</option><option value="1">N</option></select><button id="own-add" type="button">Add</button></span></div>
+        <p id="own-said" role="status"></p>
+        <ul id="own-list"></ul>
+      </div>
+    </div>
     <button id="save" type="button" class="main">Save 3MF for Bambu Studio</button>
     <p id="saved" role="status"></p>
     <div id="cautions"></div>
@@ -116,6 +160,16 @@ canvas.picking { cursor: crosshair; }
   <div id="trouble" hidden></div>
   <div id="mark" hidden><span>Weakest point</span></div>
   <div id="ask" role="status" hidden><span id="ask-text"></span><button id="ask-stop" type="button">Cancel</button></div>
+  <section id="compare" aria-labelledby="compare-title" hidden>
+    <header><div><h2 id="compare-title">Newtons that break this part</h2><p>Held and pushed as you set it. Each number has the same wide range as the one in the panel, so use them to compare, not as a promise. Press one to use it.</p></div><button id="compare-close" type="button">Close</button></header>
+    <h3 id="grid-title"></h3>
+    <p id="grid-locked" hidden></p>
+    <div class="scroll"><table id="grid"><thead></thead><tbody></tbody></table></div>
+    <h3>Every material</h3>
+    <p id="materials-how"></p>
+    <div class="scroll"><table id="materials"><thead><tr><th scope="col">Material</th><th scope="col">Breaks at</th><th scope="col">Weighs</th><th scope="col">N per gram</th></tr></thead><tbody></tbody></table></div>
+    <p id="compare-state" role="status"></p>
+  </section>
   <div class="bar" id="layers" hidden>
     <label for="height">Look inside</label>
     <input id="height" type="range" min="1">
@@ -246,11 +300,7 @@ async function start() {
     paintings[name] = { shape, buffers, count: points.length / 3, lift };
   };
 
-  const parts = [];
-  for (const [i, part] of data.parts.entries()) {
-    const grid = await unpack(part.points, Uint16Array), faces = await unpack(part.faces, Uint32Array);
-    const points = new Float32Array(grid.length);
-    for (let k = 0; k < grid.length; k++) points[k] = data.low[k % 3] + grid[k] / 65535 * data.span[k % 3];
+  const upload = (points, faces) => {
     const shape = gl.createVertexArray();
     gl.bindVertexArray(shape);
     for (const [name, values] of [["p", points], ["n", normals(points, faces)]]) {
@@ -261,7 +311,14 @@ async function start() {
     }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, faces, gl.STATIC_DRAW);
-    const entry = { name: part.name, shape, points, faces, count: faces.length, color: COLORS[i % COLORS.length], on: true };
+    return shape;
+  };
+  const parts = [];
+  for (const [i, part] of data.parts.entries()) {
+    const grid = await unpack(part.points, Uint16Array), faces = await unpack(part.faces, Uint32Array);
+    const points = new Float32Array(grid.length);
+    for (let k = 0; k < grid.length; k++) points[k] = data.low[k % 3] + grid[k] / 65535 * data.span[k % 3];
+    const entry = { name: part.name, shape: upload(points, faces), points, faces, count: faces.length, color: COLORS[i % COLORS.length], on: true };
     parts.push(entry);
     const label = document.createElement("label"), box = document.createElement("input"), dot = document.createElement("span");
     label.className = "part"; box.type = "checkbox"; box.checked = true;
@@ -270,8 +327,10 @@ async function start() {
     label.append(box, dot); $("parts").append(label);
   }
 
-  const centre = data.low.map((v, i) => v + data.span[i] / 2);
-  const radius = Math.hypot(...data.span) / 2;
+  const whole = { centre: data.low.map((v, i) => v + data.span[i] / 2), radius: Math.hypot(...data.span) / 2 };
+  let { centre, radius } = whole;
+  // look at something else than the part, such as a test bar, from the starting view; with nothing, at the part again
+  const focus = (size) => { ({ centre, radius } = size ? { centre: size.map((v) => v / 2), radius: Math.hypot(...size) / 2 } : whole); eye = { ...home }; };
   const home = { yaw: -.7, pitch: .45, zoom: 1, x: 0, y: 0 };
   let eye = { ...home }, waiting = false, slicer = null, view = null;
   function draw() { if (!waiting) { waiting = true; requestAnimationFrame(paint); } }
@@ -299,8 +358,8 @@ async function start() {
     }
     gl.uniform4f(spot.cut, ...normal, limit); view.cut = [...normal, limit];
     gl.uniform3f(spot.inside, ...(layer ? [.075, .1, .135] : [.93, .45, .27]));
-    for (const part of parts) {
-      if (slicing ? part !== slicer.part : !part.on) continue;
+    for (const part of slicing ? [slicer.part] : parts) {
+      if (!slicing && !part.on) continue;
       gl.bindVertexArray(part.shape); gl.uniform3fv(spot.color, part.color);
       gl.drawElements(gl.TRIANGLES, part.count, gl.UNSIGNED_INT, 0);
     }
@@ -370,7 +429,7 @@ async function start() {
   if (data.cut !== null) $("depth").value = data.cut[1] * 1000;
   $("depth").disabled = data.cut === null;
   new ResizeObserver(draw).observe(canvas);
-  slicer = slicePanel({ parts, draw, paintFlat, toScreen, pick, canvas });
+  slicer = slicePanel({ parts, draw, paintFlat, toScreen, pick, canvas, upload, focus });
   draw();
   document.body.dataset.ready = "yes";
 }
@@ -380,10 +439,10 @@ const slicing = () => {
 return MirumSlicing;
 };
 
-function slicePanel({ parts, draw, paintFlat, toScreen, pick, canvas }) {
+function slicePanel({ parts, draw, paintFlat, toScreen, pick, canvas, upload, focus }) {
   const S = slicing(), HELD = [.44, .69, 1], PUSH = [.95, .71, .42], SIDES = [["-Z", "Bottom"], ["+Z", "Top"], ["-X", "Left"], ["+X", "Right"], ["-Y", "Front"], ["+Y", "Back"]];
-  const me = { on: false, part: parts[0], asking: null }, option = (target, value, text) => { const o = document.createElement("option"); o.value = value; o.textContent = text; target.append(o); };
-  let settings = null, solid = null, load = null, answer = null, worker = null, turn = 0, timers = {}, layers = 1;
+  const me = { on: false, mode: "part", part: parts[0], asking: null, test: "bend", across: false }, option = (target, value, text) => { const o = document.createElement("option"); o.value = value; o.textContent = text; target.append(o); };
+  let settings = null, solid = null, load = null, answer = null, stop = null, timers = {}, layers = 1;
 
   // ---- choices
   const groups = new Map();
@@ -402,34 +461,39 @@ function slicePanel({ parts, draw, paintFlat, toScreen, pick, canvas }) {
   // What the controls say, for the material that is chosen. A material that is not printed gets no infill settings at all.
   function read() {
     const m = S.material($("material").value), process = S.PROCESSES[m.process], asked = { material: m.id };
-    if (m.grain) asked.grain = $("grain").value;
-    if (process.infill) Object.assign(asked, { pattern: $("pattern").value, density: +$("density").value, up: $("up").value });
+    if (m.grain) asked.grain = me.mode !== "test" ? $("grain").value : me.across ? "Y" : "X";
+    if (process.infill) Object.assign(asked, { pattern: $("pattern").value, density: +$("density").value, up: me.mode !== "test" ? $("up").value : me.across ? "+X" : "+Z" });
     if (m.process === "filament") Object.assign(asked, { walls: +$("walls").value, skins: +$("skins").value, layer: +$("layer").value });
     if (m.process === "powder-bed") asked.wall = +$("walls").value;
-    return S.settle(asked);
+    if (me.mode !== "test") asked.measured = measured(m.id); // the test shows what the data sheet says
+    const out = S.settle(asked);
+    if (out.process === "filament") me.lastPrint = out;
+    return out;
   }
 
   function materialChosen() {
     const m = S.material($("material").value), process = S.PROCESSES[m.process], printed = process.infill, filament = m.process === "filament";
     const before = settings && settings.process === m.process;
-    $("grain-box").hidden = !m.grain; $("walls-box").hidden = !printed; $("skins-box").hidden = $("layer-box").hidden = !filament;
+    $("grain-box").hidden = !m.grain || me.mode === "test"; $("walls-box").hidden = !printed; $("skins-box").hidden = $("layer-box").hidden = !filament;
     $("pattern").disabled = $("density").disabled = !printed;
     $("locked").hidden = printed; $("locked").textContent = printed ? "" : `${m.name} is not printed. The part is solid, so there is no infill to set.`;
     if (!before) {
       $("pattern").replaceChildren();
       for (const id of printed ? process.patterns : []) option($("pattern"), id, S.PATTERNS[id].name);
       if (!printed) option($("pattern"), "", "Solid");
-      const [low, high] = process.density ?? [0, 100], start = process.start;
+      const [low, high] = process.density ?? [0, 100], start = filament && me.lastPrint || process.start; // plastic comes back as it was left
       Object.assign($("density"), { min: low, max: high }); $("density").value = start.density ?? 100;
       if (printed) $("pattern").value = start.pattern;
       const [least, most] = process.walls ?? process.wall ?? [0, 1];
       Object.assign($("walls"), { min: least, max: filament ? 8 : most, step: filament ? 1 : .1 }); $("walls").value = start.walls ?? start.wall ?? 0;
       if (filament) { $("skins").value = start.skins; $("layer").value = String(start.layer); }
     }
+    drawTests(m); drawOwn(m);
     $("source").textContent = `Strength and density of ${m.name}: ${m.source}.`;
     $("save").disabled = !printed;
-    $("save").textContent = m.process === "powder-bed" ? "Save 3MF of the outer shape" : "Save 3MF for Bambu Studio";
-    $("saved").textContent = printed ? "" : "There is no print file for a material that is not printed. Use the CAD file.";
+    $("save").hidden = me.mode === "test" && m.process !== "filament";
+    $("save").textContent = me.mode === "test" ? "Save this test bar as a 3MF" : m.process === "powder-bed" ? "Save 3MF of the outer shape" : "Save 3MF for Bambu Studio";
+    $("saved").textContent = printed || me.mode === "test" ? "" : "There is no print file for a material that is not printed. Use the CAD file.";
   }
 
   // ---- the load
@@ -441,13 +505,26 @@ function slicePanel({ parts, draw, paintFlat, toScreen, pick, canvas }) {
     return middles.reduce((a, b) => Math.hypot(...a.map((v, k) => v - mean[k])) <= Math.hypot(...b.map((v, k) => v - mean[k])) ? a : b);
   }
   function direction() {
+    if (me.mode === "test") return me.test === "bend" ? [0, 0, -1] : [1, 0, 0];
     const way = $("way").value;
     if (way !== "in" && way !== "out") { const d = [0, 0, 0]; d["XYZ".indexOf(way[1])] = way[0] === "+" ? 1 : -1; return d; }
     const n = normalOf(load.pushed.triangles);
     if (!n) throw new S.SliceError("This face points every way, such as the inside of a hole. Choose a direction");
     return way === "out" ? n : n.map((v) => -v);
   }
+  const bars = {};
+  function newBar() { // the bar as it is drawn. The model works out one half of it (testBar)
+    const size = S.barSize($("material").value), key = size.join(), [long, wide, thick] = size;
+    if (!bars[key]) {
+      const points = new Float32Array([0, thick].flatMap((z) => [0, wide].flatMap((y) => [0, long].flatMap((x) => [x, y, z])))), faces = Uint32Array.from(S.BOX), mesh = S.makeMesh(points, faces);
+      bars[key] = { name: "Test bar", points, faces, count: faces.length, color: [.72, .78, .84], shape: upload(points, faces), mesh, edges: S.neighbours(mesh) };
+    }
+    me.part = bars[key]; focus(size);
+    load = me.test === "bend" ? { held: [], pushed: { triangles: S.endOf(me.part.mesh, 2, 1), at: [long / 2, wide / 2, thick] } }
+      : { held: S.endOf(me.part.mesh, 0, -1), pushed: { triangles: S.endOf(me.part.mesh, 0, 1), at: [long, wide / 2, thick / 2] } };
+  }
   function newPart() {
+    if (me.mode === "test") return newBar();
     me.part = parts[+$("which").value || 0];
     if (!me.part.mesh) me.part.mesh = S.makeMesh(me.part.points, me.part.faces);
     if (!me.part.edges) me.part.edges = S.neighbours(me.part.mesh);
@@ -465,10 +542,10 @@ function slicePanel({ parts, draw, paintFlat, toScreen, pick, canvas }) {
     for (const t of faces) for (let q = 0; q < 3; q++) { const v = 3 * f[3 * t + q]; points.push(p[v], p[v + 1], p[v + 2]); colors.push(...color); }
   }
   function showLoad() {
-    const points = [], colors = [];
+    const points = [], colors = [], bent = me.mode === "test" && me.test === "bend";
     flat(load.held, HELD, points, colors);
-    const radius = +$("spot").value / 2, at = load.pushed.at ?? middleOf(load.pushed.triangles);
-    if (!radius) flat(load.pushed.triangles, PUSH, points, colors);
+    const radius = me.mode === "test" ? 0 : +$("spot").value / 2, at = load.pushed.at ?? middleOf(load.pushed.triangles);
+    if (!radius && !bent) flat(load.pushed.triangles, PUSH, points, colors);
     paintFlat("faces", points, colors, .002);
     let d;
     try { d = direction(); } catch { return paintFlat("arrow"); }
@@ -487,7 +564,16 @@ function slicePanel({ parts, draw, paintFlat, toScreen, pick, canvas }) {
       const rim = (i) => at.map((v, k) => v + radius * (Math.cos(i * Math.PI / 16) * e[k] + Math.sin(i * Math.PI / 16) * g[k]));
       for (let i = 0; i < 32; i++) add(1, at, rim(i), rim(i + 1));
     }
-    paintFlat("arrow", arrow, tint, .004);
+    if (bent) { // the two supports, as wedges under the bar
+      const [long, wide, thick] = me.part.mesh.size, high = 2.2 * thick, wedge = high * .6;
+      for (const x of [(long - S.SPAN) / 2, (long + S.SPAN) / 2]) {
+        const top = [[x, -2, 0], [x, wide + 2, 0]], one = [[x - wedge, -2, -high], [x - wedge, wide + 2, -high]], two = [[x + wedge, -2, -high], [x + wedge, wide + 2, -high]];
+        const put = (shade, ...ps) => { for (const p of ps) { arrow.push(...p); tint.push(...HELD.map((v) => v * shade)); } };
+        put(.75, top[0], one[0], one[1], top[0], one[1], top[1]); put(.6, top[0], two[1], two[0], top[0], top[1], two[1]);
+        put(1, top[0], one[0], two[0], top[1], two[1], one[1]);
+      }
+    }
+    paintFlat("arrow", arrow, tint, bent ? 0 : .004);
   }
 
   // The lines that the printer lays down at the chosen height, on the part cut open there.
@@ -538,12 +624,13 @@ function slicePanel({ parts, draw, paintFlat, toScreen, pick, canvas }) {
     if (settings.process === "filament") { $("walls-out").textContent = `${mm(settings.wall)} (${settings.walls} ${settings.walls === 1 ? "line" : "lines"})`; $("skins-out").textContent = `${mm(settings.skin)} (${settings.skins} layers)`; }
     if (settings.process === "powder-bed") { $("walls").disabled = settings.density >= 100; $("walls-out").textContent = settings.density >= 100 ? "Solid" : mm(settings.wall); }
     else $("walls").disabled = false;
-    answer = null; me.give = ""; delete document.body.dataset.sliced;
+    answer = null; me.give = ""; delete document.body.dataset.sliced; delete document.body.dataset.tested;
     heightText();
     showLoad(); draw();
     if (settings.process !== "none") $("saved").textContent = "";
     $("answer").classList.add("busy");
-    later("weight", 60, () => { try { const w = S.weigh(solid, settings); $("weight").textContent = grams(w.mass); } catch (error) { said(error); } });
+    $("weight-name").textContent = me.mode === "test" ? "Strength" : "Weighs";
+    if (me.mode === "test") $("weight").textContent = "..."; else later("weight", 60, () => { try { const w = S.weigh(solid, settings); $("weight").textContent = grams(w.mass); } catch (error) { said(error); } });
     later("layer", 60, showLayer);
     later("force", 350, strength);
     cautions(m);
@@ -558,61 +645,261 @@ function slicePanel({ parts, draw, paintFlat, toScreen, pick, canvas }) {
     me.place();
   }
 
-  function strength() {
-    const mine = ++turn;
-    $("force").textContent = "Working..."; $("range").textContent = ""; $("weakest").textContent = ""; $("weakest").className = "";
-    let job;
-    try { job = { points: me.part.mesh.points, faces: me.part.mesh.faces, settings, load: { held: load.held, pushed: { ...load.pushed, at: load.pushed.at ?? middleOf(load.pushed.triangles), radius: +$("spot").value / 2 || null }, direction: direction() } }; }
-    catch (error) { return said(error); }
-    const done = (reply) => { if (mine !== turn) return; worker = null; if (reply.error) said(Object.assign(new Error(reply.error), { name: reply.kind })); else told(reply.result); };
-    if (worker) worker.terminate(); // the last question no longer matters
-    worker = null;
-    try {
-      // in a worker, so the page keeps moving. The worker gets the same code as text
-      const text = `const S = (${slicing})(); onmessage = ({ data: j }) => { let r; try { r = { result: S.predict(S.measure({ points: j.points, faces: j.faces }), j.settings, j.load) }; } catch (e) { r = { error: e.message, kind: e.constructor.name }; } postMessage(r); close(); };`;
-      const address = URL.createObjectURL(new Blob([text], { type: "text/javascript" })), started = new Worker(address);
-      worker = started;
-      started.onmessage = ({ data: reply }) => { URL.revokeObjectURL(address); done(reply); };
-      started.onerror = () => { URL.revokeObjectURL(address); if (mine === turn) here(); };
-      started.postMessage(job);
-    } catch { here(); }
-    function here() { worker = null; setTimeout(() => { if (mine !== turn) return; try { done({ result: S.predict(me.part.mesh, job.settings, job.load) }); } catch (error) { said(error); } }, 30); }
+  // The strength model runs in workers, so the page keeps moving. They get the same code as text. Answers are kept, so
+  // going back to earlier settings, or to a cell of the comparison, shows its number at once.
+  const answers = new Map(), limit = clampedTo((navigator.hardwareConcurrency || 2) - 1, 1, 4);
+  function clampedTo(v, low, high) { return Math.max(low, Math.min(high, v)); }
+  const work = (j, S) => { try { return { result: j.test ? S.testBar(j.settings, j.test, { bricks: 9000 }) : S.predict(S.measure({ points: j.points, faces: j.faces }), j.settings, j.load) }; } catch (e) { return { error: e.message, kind: e.constructor.name }; } };
+  const mark = (list) => Array.prototype.reduce.call(list, (t, v) => Math.imul(t, 31) + v | 0, list.length);
+  function jobFor(asked) {
+    if (me.mode === "test") return { settings: asked, test: me.test };
+    return { points: me.part.mesh.points, faces: me.part.mesh.faces, settings: asked, load: { held: load.held, pushed: { ...load.pushed, at: load.pushed.at ?? middleOf(load.pushed.triangles), radius: +$("spot").value / 2 || null }, direction: direction() } };
   }
+  function keyOf({ settings: s, load: l, test }) {
+    const same = s.density >= 100 ? { material: s.material, up: s.up, grain: s.grain, measured: s.measured } : s; // solid is solid, whatever the walls
+    return JSON.stringify([same, test ?? [parts.indexOf(me.part), mark(l.held), mark(l.pushed.triangles), l.pushed.radius && l.pushed.at, l.pushed.radius, l.direction]]);
+  }
+  // Works out every job, a few at a time. ``each`` gets the job's name and its reply. Gives a function that stops it.
+  function workAll(jobs, each, finished = () => {}) {
+    const waiting = new Map(), running = new Set();
+    let left = 0, over = false;
+    for (const [name, job] of jobs) { const key = keyOf(job); if (!waiting.has(key)) { waiting.set(key, { job, names: [] }); left++; } waiting.get(key).names.push(name); }
+    const todo = [...waiting];
+    const next = () => {
+      if (over) return;
+      if (!left) return finished();
+      while (running.size < limit && todo.length) begin(...todo.shift());
+    };
+    const begin = (key, { job, names }) => {
+      let open = true, worker = null;
+      const done = (reply) => {
+        if (!open || over) return;
+        open = false; left--; running.delete(token); answers.set(key, reply);
+        for (const name of names) each(name, reply);
+        next();
+      };
+      const here = () => { worker = null; setTimeout(() => { if (!over && open) done(work(job, S)); }, 30); };
+      const token = { stop: () => { if (worker) worker.terminate(); } };
+      running.add(token);
+      if (answers.has(key)) return void setTimeout(() => done(answers.get(key)));
+      try {
+        const address = URL.createObjectURL(new Blob([`const S = (${slicing})(), work = ${work}; onmessage = ({ data }) => { postMessage(work(data, S)); close(); };`], { type: "text/javascript" }));
+        worker = new Worker(address);
+        worker.onmessage = ({ data: reply }) => { URL.revokeObjectURL(address); done(reply); };
+        worker.onerror = () => { URL.revokeObjectURL(address); here(); };
+        worker.postMessage(job);
+      } catch { here(); }
+    };
+    next();
+    return () => { over = true; for (const token of running) token.stop(); };
+  }
+
+  function strength() {
+    $("force").textContent = "Working..."; $("range").textContent = ""; $("weakest").textContent = ""; $("weakest").className = "";
+    if (stop) stop(); // the last question no longer matters
+    if (me.mode === "test") for (const b of $("tests").children) b.children[1].textContent = "...";
+    let jobs;
+    try { jobs = me.mode === "test" ? testJobs() : [["now", jobFor(settings)]]; } catch (error) { return said(error); }
+    const now = me.mode === "test" ? testName(me.test, me.across) : "now";
+    stop = workAll(jobs, (name, reply) => {
+      if (me.mode === "test") testTold(name, reply);
+      if (name !== now) return;
+      if (reply.error) said(Object.assign(new Error(reply.error), { name: reply.kind })); else told(reply.result);
+    }, () => { if (me.mode === "test") document.body.dataset.tested = "yes"; });
+  }
+
+  // ---- the test bar
+  const testName = (test, across) => `${test}${across ? " across" : ""}`;
+  const kinds = (m) => m.process === "none" && !m.grain ? [false] : [false, true];
+  const howMade = (m, across) => m.grain ? across ? ", across the grain" : ", along the grain" : m.process === "none" ? "" : across ? ", printed standing" : ", printed flat";
+  function testJobs() {
+    const m = S.material(settings.material), before = me.across, order = kinds(m).flatMap((across) => S.TESTS.map((test) => [test, across]));
+    order.sort((a, b) => (b[0] === me.test && b[1] === me.across) - (a[0] === me.test && a[1] === me.across));
+    const jobs = order.map(([test, across]) => { me.across = across; return [testName(test, across), { settings: read(), test }]; });
+    me.across = before;
+    return jobs;
+  }
+  function drawTests(m) {
+    if (!kinds(m).includes(me.across)) me.across = false;
+    $("tests").replaceChildren(...S.TESTS.flatMap((test) => kinds(m).map((across) => {
+      const button = document.createElement("button"), name = document.createElement("span"), force = document.createElement("strong"), more = document.createElement("small");
+      button.type = "button"; button.dataset.name = testName(test, across);
+      name.textContent = `${test === "bend" ? "Bent" : "Pulled"}${howMade(m, across)}`; force.textContent = "...";
+      button.setAttribute("aria-pressed", test === me.test && across === me.across);
+      button.append(name, force, more);
+      button.addEventListener("click", () => {
+        me.test = test; me.across = across;
+        for (const b of $("tests").children) b.setAttribute("aria-pressed", b === button);
+        drawOwn(m); changed({ part: true, fresh: true });
+      });
+      return button;
+    })));
+  }
+  function testTold(name, reply) {
+    const button = [...$("tests").children].find((b) => b.dataset.name === name);
+    if (!button) return;
+    button.children[1].textContent = reply.error ? "No answer" : `${two(reply.result.force)} N`;
+    button.children[2].textContent = reply.error ? reply.error : `${two(reply.result.stress)} MPa`;
+  }
+
+  // ---- bars that the person broke. Kept by the browser, never sent anywhere
+  const STORE = "mirum-own-bars";
+  let mine = {};
+  function recall() {
+    try {
+      const found = JSON.parse(localStorage.getItem(STORE)) ?? {};
+      mine = {};
+      for (const m of S.MATERIALS) for (const way of ["main", "across"]) {
+        const list = (Array.isArray(found[m.id]?.[way]) ? found[m.id][way] : []).filter((b) => b.force > 0 && b.expected > 0 && typeof b.how === "string");
+        if (list.length) (mine[m.id] ??= {})[way] = list;
+      }
+    } catch { /* this browser keeps nothing for saved pages: what is typed in lasts until the page is closed */ }
+  }
+  const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(mine)); return true; } catch { return false; } };
+  const share = (list) => list.reduce((t, b) => t + b.force / b.expected, 0) / list.length;
+  function measured(id) {
+    const own = mine[id];
+    return own && { ...(own.main && { main: share(own.main) }), ...(own.across && { across: share(own.across) }) };
+  }
+  function drawOwn(m) {
+    const way = me.across ? "across" : "main", list = mine[m.id]?.[way] ?? [], [long, wide, thick] = S.barSize(m.id), bent = me.test === "bend";
+    const metal = m.modulus > 50000, open = bent && !metal;
+    $("own-box").hidden = !open;
+    $("own-why").textContent = metal ? "A metal bar is too strong to break at home. Ask the service that makes the part for its test report."
+      : bent ? "Mirum cannot feel your own material, so the numbers above are its data sheet's. Break a bar of it, type in what it took, and Mirum uses that for your parts."
+        : "A straight pull needs a testing machine. Choose one of the bent bars above to test your own material.";
+    const make = m.process === "filament" ? `Print three of this bar ${me.across ? "standing on its end, with a brim" : "lying flat"}, with the settings you use for parts.` : `Cut three bars of ${long} by ${wide} by ${thick} mm${m.grain ? me.across ? ", with the grain across them" : ", with the grain along them" : ""}.`;
+    $("own-steps").replaceChildren(...[make, `Lay a bar on two supports ${S.SPAN} mm apart${wide > thick ? ", on its wide side" : ""}.`, "Hang a bucket from its middle and fill it slowly with water until the bar breaks or folds. Wear eye protection.", "Weigh the bucket with what is in it, and add each bar here."].map((text) => { const li = document.createElement("li"); li.textContent = text; return li; }));
+    $("own-list").replaceChildren(...list.map((b, i) => {
+      const li = document.createElement("li"), text = document.createElement("span"), drop = document.createElement("button");
+      text.textContent = `${two(b.force)} N, ${(b.force / b.expected).toFixed(2)} times the data sheet (${b.how})`;
+      drop.type = "button"; drop.textContent = "Remove"; drop.setAttribute("aria-label", `Remove the bar that took ${two(b.force)} N`);
+      drop.addEventListener("click", () => { list.splice(i, 1); if (!list.length) delete mine[m.id][way]; $("own-said").textContent = ""; keep(); drawOwn(m); });
+      li.append(text, drop);
+      return li;
+    }));
+  }
+  $("own-add").addEventListener("click", () => {
+    const m = S.material(settings.material), force = +$("own-force").value * +$("own-unit").value, say = (text) => { $("own-said").textContent = text; };
+    if (!(force > 0)) return say("Type in what the bar held when it broke.");
+    if (!answer) return say("Wait for the number above, then add the bar.");
+    const ratio = force / answer.force;
+    if (ratio < .2 || ratio > 3) return say(`That is ${ratio.toFixed(2)} times the data sheet, too far off to use. Check the unit, the ${S.SPAN} mm between the supports, and the settings above.`);
+    const way = me.across ? "across" : "main", list = (mine[m.id] ??= {})[way] ??= [];
+    list.push({ force, expected: answer.force, how: settings.process === "filament" ? `${settings.density}% ${S.PATTERNS[settings.pattern].name.toLowerCase()}, ${settings.walls} walls` : "solid" });
+    $("own-force").value = "";
+    const kept = keep(), all = list.map((b) => b.force / b.expected), apart = Math.max(...all) / Math.min(...all);
+    drawOwn(m);
+    say(`Mirum now uses ${share(list).toFixed(2)} times the data sheet's strength ${me.across ? "across" : "along"} ${m.grain ? "the grain" : "the layers"} for ${m.name}.`
+      + (list.length < 3 ? " One bar says little about the next, so break three if you can." : apart > 1.4 ? " Your bars are far apart, so take the average with care." : "")
+      + (kept ? "" : " This browser will forget it when you close the page."));
+  });
+
+  // ---- the comparison: the same hold and push, with other walls, infill and materials
+  const WALLS = { filament: [1, 2, 3, 4, 6], "powder-bed": [1, 1.5, 2.5, 4] }, DENSITY = { filament: [10, 20, 40, 60, 100], "powder-bed": [15, 30, 50, 100] };
+  let halt = null;
+  const cell = (tag, text, scope) => { const c = document.createElement(tag); c.textContent = text; if (scope) c.scope = scope; return c; };
+  function withMaterial(id) { // the settings a material would have beside the ones that are chosen
+    if (id === settings.material) return settings;
+    const m = S.material(id), print = me.lastPrint, own = { material: id, measured: measured(id) };
+    if (m.process === "filament") return S.settle(print ? { pattern: print.pattern, density: print.density, walls: print.walls, skins: print.skins, layer: print.layer, up: $("up").value, ...own } : { up: $("up").value, ...own });
+    return S.settle(m.process === "powder-bed" ? { up: $("up").value, ...own } : { grain: m.grain ? me.along : undefined, ...own });
+  }
+  function compare() {
+    if (halt) halt();
+    delete document.body.dataset.compared;
+    const from = ["grid", "materials"].find((id) => $(id).contains(document.activeElement)); // the table is made anew, so give the keyboard its place back
+    const m = S.material(settings.material), printed = S.PROCESSES[m.process].infill, jobs = [], seen = new Map(), body = $("grid").tBodies[0], rows = $("materials").tBodies[0];
+    $("grid").hidden = !printed; $("grid-locked").hidden = printed;
+    $("grid-title").textContent = printed ? `${m.name}: wall thickness and infill` : m.name;
+    $("grid-locked").textContent = `${m.name} is not printed. It is solid, so it has no walls or infill to compare.`;
+    body.replaceChildren(); $("grid").tHead.replaceChildren();
+    if (printed) {
+      const filament = m.process === "filament", wallNow = filament ? settings.walls : settings.wall, sorted = (list, v) => [...new Set([...list, v])].sort((a, b) => a - b);
+      const walls = sorted(WALLS[m.process], wallNow), densities = sorted(DENSITY[m.process], settings.density), head = document.createElement("tr");
+      head.append(cell("th", "Walls", "col"), ...densities.map((d) => cell("th", d >= 100 ? "Solid" : `${d}%`, "col")));
+      $("grid").tHead.append(head);
+      for (const w of walls) {
+        const row = document.createElement("tr");
+        row.append(cell("th", mm(filament ? S.wallThickness(w, settings.layer) : w), "row"));
+        for (const d of densities) {
+          const td = document.createElement("td"), button = document.createElement("button"), small = document.createElement("small"), asked = S.settle({ ...settings, density: d, ...(filament ? { walls: w } : { wall: w }) });
+          button.type = "button"; button.append("...", small); small.textContent = grams(S.weigh(solid, asked).mass);
+          button.setAttribute("aria-pressed", w === wallNow && d === settings.density);
+          button.addEventListener("click", () => { $("walls").value = w; $("density").value = d; changed(); });
+          td.append(button); row.append(td);
+          jobs.push([`${w} ${d}`, jobFor(asked)]); seen.set(`${w} ${d}`, { button, force: null });
+        }
+        body.append(row);
+      }
+    }
+    const print = me.lastPrint ?? withMaterial("pla");
+    $("materials-how").textContent = `Plastics with ${print.density >= 100 ? "solid infill" : `${print.density}% ${S.PATTERNS[print.pattern].name.toLowerCase()} infill and ${mm(print.wall)} walls`}. Metals and materials that are not printed are solid${settings.process === "powder-bed" && settings.density < 100 ? `, but for ${m.name}` : ""}.`;
+    rows.replaceChildren();
+    for (const o of S.MATERIALS) {
+      const row = document.createElement("tr"), th = document.createElement("th"), button = document.createElement("button"), asked = withMaterial(o.id), up = asked.up === solid.up ? solid : S.stand(me.part.mesh, asked.up), mass = S.weigh(up, asked).mass;
+      const force = cell("td", "..."), ratio = cell("td", "...");
+      th.scope = "row"; button.type = "button"; button.textContent = o.name + (mine[o.id] ? " (your bars)" : "");
+      button.setAttribute("aria-pressed", o.id === m.id);
+      button.addEventListener("click", () => { $("material").value = o.id; $("material").dispatchEvent(new Event("input")); });
+      th.append(button); row.append(th, force, cell("td", grams(mass)), ratio); rows.append(row);
+      jobs.push([o.id, jobFor(asked)]); seen.set(o.id, { row, force, ratio, mass });
+    }
+    if (from) $(from).querySelector("[aria-pressed=true]")?.focus({ preventScroll: true });
+    let done = 0;
+    const state = () => { $("compare-state").textContent = done < jobs.length ? `Worked out ${done} of ${jobs.length}...` : ""; };
+    state();
+    halt = workAll(jobs, (name, reply) => {
+      const at = seen.get(name), text = reply.error ? "None" : `${two(reply.result.force)} N`;
+      done++; state();
+      if (!at.button) { at.force.textContent = text; at.ratio.textContent = reply.error ? "" : two(reply.result.force / at.mass); return; }
+      at.button.firstChild.data = text; at.value = reply.error ? 0 : reply.result.force;
+      const cells = [...seen.values()].filter((c) => c.button), most = Math.max(...cells.map((c) => c.value ?? 0));
+      for (const c of cells) if (c.value) c.button.style.backgroundColor = `rgba(242, 181, 107, ${(.24 * c.value / most).toFixed(3)})`; // stronger is warmer
+    }, () => { document.body.dataset.compared = "yes"; });
+  }
+  const closeCompare = () => { if (halt) halt(); halt = null; $("compare").hidden = true; };
+  $("compare-open").addEventListener("click", () => { $("compare").hidden = false; ask(null); if (answer) compare(); $("compare-close").focus({ preventScroll: true }); });
+  $("compare-close").addEventListener("click", () => { closeCompare(); $("compare-open").focus({ preventScroll: true }); });
 
   function told(found) {
     answer = found;
     const m = S.material(settings.material), size = Math.max(...me.part.mesh.size), at = found.at.map((v) => v.toFixed(0));
     $("answer").classList.remove("busy");
     $("force").textContent = `${two(found.force)} N`;
+    if (me.mode === "test") $("weight").textContent = `${two(found.stress)} MPa`;
     $("range").textContent = `Likely ${two(found.low)} to ${two(found.high)} N. That is about ${found.force < 9.81 ? `${two(found.force / .00981)} g` : `${two(found.force / 9.81)} kg`} hanging on it.` + (found.bends && found.bends < .97 * found.force ? ` It bends for good from about ${two(found.bends)} N.` : "");
     const how = { layers: "the layers come apart", split: "the wood splits along the grain", grain: "the wood breaks across the grain", material: found.infill ? "the infill gives way first" : m.process === "none" ? "the material breaks" : "the material tears" }[found.mode];
     $("weakest").textContent = `Weakest point: X ${at[0]}, Y ${at[1]}, Z ${at[2]} mm, where ${how}.`;
     me.give = found.give > .3 * size ? "It bends further than this model can follow before it breaks, so the real force can be quite different." : found.give > .05 * size ? `It bends about ${two(found.give)} mm before it breaks. With that much bending the real force can be further from this number.` : "";
     cautions(m); draw();
     document.body.dataset.sliced = "yes";
+    if (!$("compare").hidden) compare();
   }
 
   function cautions(m) {
     const list = [];
+    const own = me.mode !== "test" && settings.measured, times = (v) => `${v.toFixed(2)} times`;
+    if (own) list.push(`Uses the bars you broke: ${own.main ? `${times(own.main)} the data sheet's strength along ${m.grain ? "the grain" : "the layers"}` : ""}${own.main && own.across ? " and " : ""}${own.across ? `${times(own.across)} across ${own.main ? "them" : m.grain ? "the grain" : "the layers"}` : ""}. The range stays as wide, because a part is not a bar.`);
     if (me.give) list.push(me.give);
     if (settings.process === "filament") {
       if (settings.density < 10) list.push("With less than 10% infill, thin walls can buckle before this force. That is not in the number.");
       if (Math.max(...solid.size) > 256) list.push("Larger than the 256 mm plate of most Bambu Lab printers.");
     }
-    if (answer) list.push(`The strength model smooths over holes and corners smaller than about ${mm(Math.max(...answer.brick))}. A sharp one at the weakest point can lower the force by a third or more.`);
-    if (settings.process === "powder-bed") {
+    if (answer && me.mode !== "test") list.push(`The strength model smooths over holes and corners smaller than about ${mm(Math.max(...answer.brick))}. A sharp one at the weakest point can lower the force by a third or more.`);
+    if (settings.process === "powder-bed" && me.mode !== "test") {
       list.push(settings.density < 100 ? "Metal powder stays trapped inside unless you add holes to let it out. The weight counts it as gone. The 3MF holds the outer shape; the lattice is added in the metal printer's own software. No published test of a metal lattice was compared with this number."
         : "Most metal printing services build parts solid, which is why it starts at 100%.");
     }
     if (me.part.edges && !me.part.edges.closed) list.push("The part's surface has gaps, so weight and strength can be off.");
     else if (me.part.mesh.mended) list.push("This part's surface had holes or faces the wrong way round. They were put right here and in the 3MF, not in the files beside it.");
-    if (data.simplified) list.push("Made from the simplified surface of this view. For the finest detail, slice the STL in the same folder.");
+    if (data.simplified && me.mode !== "test") list.push("Made from the simplified surface of this view. For the finest detail, slice the STL in the same folder.");
     if (m.note) list.push(m.note);
     $("cautions").replaceChildren(...list.map((text) => { const p = document.createElement("p"); p.className = "caution"; p.textContent = text; return p; }));
   }
 
   // ---- what the person does
-  $("material").addEventListener("input", () => { materialChosen(); if (S.material($("material").value).grain) $("grain").value = me.along; changed(); });
+  $("material").addEventListener("input", () => { materialChosen(); $("own-said").textContent = ""; if (S.material($("material").value).grain && me.along) $("grain").value = me.along; changed(me.mode === "test" ? { part: true, fresh: true } : {}); });
   $("which").addEventListener("input", () => { solid = null; changed({ part: true, fresh: true }); });
   for (const id of ["grain", "pattern", "density", "walls", "skins", "layer", "up"]) $(id).addEventListener("input", () => changed());
   for (const id of ["spot", "way"]) $(id).addEventListener("input", () => changed());
@@ -635,24 +922,36 @@ function slicePanel({ parts, draw, paintFlat, toScreen, pick, canvas }) {
   };
   $("save").addEventListener("click", async () => {
     try {
-      const bytes = await S.threeMf(me.part.mesh, settings, parts.length > 1 ? `${data.title} ${me.part.name}` : data.title), link = document.createElement("a");
-      const name = `${`${data.title} ${parts.length > 1 ? me.part.name : ""} ${settings.material}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80) || "part"}.3mf`, address = URL.createObjectURL(new Blob([bytes], { type: "model/3mf" }));
+      const named = `Test bar ${me.across ? "standing" : "flat"}`, bytes = await S.threeMf(me.part.mesh, settings, me.mode === "test" ? named : parts.length > 1 ? `${data.title} ${me.part.name}` : data.title), link = document.createElement("a");
+      const name = `${`${me.mode === "test" ? named : `${data.title} ${parts.length > 1 ? me.part.name : ""}`} ${settings.material}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80) || "part"}.3mf`, address = URL.createObjectURL(new Blob([bytes], { type: "model/3mf" }));
       link.setAttribute("href", address); link.download = name; link.click();
       setTimeout(() => URL.revokeObjectURL(address), 60000);
       $("saved").textContent = settings.process === "filament" ? `Saved ${name}. Open it in Bambu Studio on an empty plate: the infill, walls and layers come with the part, and the printer and filament are yours to choose there.` : `Saved ${name}.`;
     } catch (error) { $("saved").textContent = `Could not save the file: ${error.message}`; }
   });
 
-  const tabs = ["part", "slice"], show = (name) => {
-    for (const t of tabs) { const on = t === name; $("tab-" + t).setAttribute("aria-selected", on); $("tab-" + t).tabIndex = on ? 0 : -1; $("panel-" + t).hidden = !on; }
-    me.on = name === "slice"; $("cutting").hidden = me.on; $("layers").hidden = true; $("mark").hidden = true; ask(null);
-    if (me.on) { if (!me.part.mesh) changed({ part: true, fresh: true }); else { $("layers").hidden = settings.process === "none"; draw(); } } else draw();
+  const tabs = ["part", "slice", "test"], stage = {}, show = (name) => {
+    if (name === me.mode) return;
+    if (me.on) stage[me.mode] = { part: me.part, load };
+    if (stop) stop();
+    closeCompare();
+    for (const t of tabs) { const on = t === name; $("tab-" + t).setAttribute("aria-selected", on); $("tab-" + t).tabIndex = on ? 0 : -1; }
+    me.mode = name; me.on = name !== "part";
+    $("panel-part").hidden = me.on; $("panel-slice").hidden = !me.on; if (me.on) $("panel-slice").setAttribute("aria-labelledby", "tab-" + name);
+    for (const box of document.querySelectorAll("[data-only]")) box.hidden = box.dataset.only !== name;
+    $("which-box").hidden = parts.length < 2 || name === "test";
+    $("cutting").hidden = me.on; $("layers").hidden = true; $("mark").hidden = true; ask(null);
+    if (me.part && Object.values(bars).includes(me.part)) focus();
+    solid = null;
+    if (!me.on) return draw();
+    recall(); materialChosen(); $("own-said").textContent = "";
+    if (name === "slice" && stage.slice) { me.part = stage.slice.part; load = stage.slice.load; changed({ fresh: true }); } else changed({ part: true, fresh: true });
   };
   for (const t of tabs) {
     $("tab-" + t).addEventListener("click", () => show(t));
-    $("tab-" + t).addEventListener("keydown", (e) => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const o = t === "part" ? "slice" : "part"; show(o); $("tab-" + o).focus(); } });
+    $("tab-" + t).addEventListener("keydown", (e) => { const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (by) { const o = tabs[(tabs.indexOf(t) + by + 3) % 3]; show(o); $("tab-" + o).focus(); } });
   }
-  materialChosen();
+  recall(); materialChosen();
   return me;
 }
 
