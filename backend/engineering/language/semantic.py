@@ -113,6 +113,10 @@ _THERMAL_FIELDS = {
        for name, (key, dimension) in THERMAL_FIELDS.items()},
 }
 
+# Names a design file may use for a backend, besides its id. Morpheus is Mirum's own kernel; saved programs and locks
+# hash its id, mirum-native, so the name becomes the id here, before anything is hashed.
+BACKEND_NAMES = {'morpheus': 'mirum-native'}
+
 CAPABILITY_SCHEMAS = {
     ('thermal_bar', '1.0.0'): CapabilitySchema(
         fields=_THERMAL_FIELDS, backends=('occt',), exports=('step',), max_candidates=1),
@@ -259,9 +263,12 @@ def _normalize(program: Program, schema: CapabilitySchema, guard: _Deadline) -> 
             if name == 'material_source_kind' and converted not in SOURCE_KINDS:
                 raise _error('MEL-S001', 'material_source_kind must be "illustrative", "user_supplied" or '
                              '"documented"', value.span, name)
-            if name == 'backend' and converted not in schema.backends:
-                raise _error('MEL-S012', f'backend {snippet(converted)!r} is not supported for this capability',
-                             value.span, name)
+            if name == 'backend':
+                backend = BACKEND_NAMES.get(converted, converted)
+                if backend not in schema.backends:
+                    raise _error('MEL-S012', f'backend {snippet(converted)!r} is not supported for this capability',
+                                 value.span, name)
+                converted = backend
         elif kind == 'integer':
             if not isinstance(value, Quantity) or value.unit is not None or not float(value.number).is_integer():
                 raise _error('MEL-S008', f'{name} must be a whole number', a.span, name)
@@ -387,7 +394,7 @@ def _compile_program(program: Program, data: bytes, source_id: str | None, guard
         provenance = ProgramProvenance(kind='language', source_sha256=source_hash, source_id=source_id)
         bindings = {path[-1]: SourceSpan(**_span_dict(program.get(name).span, source_id))
                     for name, (_, path, _) in schema.fields.items() if path[:1] == ('specification',)}
-        # Only the editable plate and equipment bay bridges accept a non-OCCT backend (mirum-native).
+        # Only the editable plate and equipment bay bridges accept a non-OCCT backend (Morpheus, id mirum-native).
         extra = {'backend': backend} if schema.fields in (_EDITABLE_PLATE_FIELDS, _BAY_FIELDS) else {}
         ir = bridge.program_for(content, program.design, provenance, bindings,
                          SourceSpan(**_span_dict(program.block_span, source_id)), **extra)

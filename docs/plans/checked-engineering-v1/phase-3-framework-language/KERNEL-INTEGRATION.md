@@ -4,7 +4,7 @@ This plan extends the checked-program workflow to one equipment-bay assembly. At
 
 ## Ownership and compatibility
 
-Mirum owns the product-facing contracts and conformance tests. The companion `mirum-kernel` repository supplies research implementations and evaluation fixtures. Keep the public contract and its regression cases runnable from this repository with its pinned reference backend. Record which research implementation was used when qualifying a new adapter.
+Mirum owns the product-facing contracts and conformance tests. Morpheus, the kernel in the companion `mirum-kernel` repository, supplies research implementations and evaluation fixtures. Keep the public contract and its regression cases runnable from this repository with its pinned reference backend. Record which research implementation was used when qualifying a new adapter.
 
 | Product responsibility in Mirum | Geometry or model research supplied through the interface |
 | --- | --- |

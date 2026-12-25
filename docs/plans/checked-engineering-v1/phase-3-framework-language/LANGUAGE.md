@@ -143,6 +143,8 @@ Required fields: capability, capability_version, backend, numerical_policy, reso
 
 The backend symbolic selector occt resolves to a pinned installed backend before review. It is not “choose whatever works.” source fields contain explicit policy versions. Exports must be supported by the chosen adapter and capability. Other capabilities use their own registered typed field sets; unsupported fields fail, rather than warn and continue.
 
+Morpheus, Mirum's own kernel, builds two capabilities: `editable_plate` and `equipment_bay`. Choose it with `backend = "morpheus";`. The older spelling `backend = "mirum-native";` means the same. Both compile to the same program, with the same semantic hash and the same lock, and both are recorded as `mirum-native`, because saved programs and locks hash that ID. No other spelling is accepted.
+
 ## material_source_kind translation (Frozen in F01)
 
 Frozen in F01. Verified against the repository at commit 456e622:

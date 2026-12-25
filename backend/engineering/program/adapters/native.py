@@ -1,4 +1,4 @@
-"""mirum-native plate adapter (N1c-2): builds editable_plate@1.0.0 with the pinned native kernel.
+"""Morpheus plate adapter (N1c-2, backend id mirum-native): builds editable_plate@1.0.0 with the pinned binary.
 
 Trust model. The binary is pinned by SHA-256 (adapters/native_pin.py) and every probe re-checks the file
 (absolute path with no symlinked component, regular file, not group/world-writable, bounded size, SHA,
