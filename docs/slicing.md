@@ -86,6 +86,9 @@ how small a detail it can see.
 
 ## How it works
 
+**The surface.** If a surface has holes, faces turned the wrong way, or a wall inside where two halves meet, those are put right
+first, as slicers do. The glider's wing, tail and body need it. The page says when it did so, and the 3MF gets the mended surface.
+
 **Slices.** The part is cut into layers and each layer is turned into distances from its outline. What is within the wall
 thickness of the outline is wall. What has open air within the top or bottom thickness above or below it is solid. The rest is
 infill. Walls overlap the way Bambu Studio's do, so 3 lines of 0.45 mm are 1.26 mm at 0.2 mm layers.

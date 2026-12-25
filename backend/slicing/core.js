@@ -106,7 +106,84 @@ function makeMesh(points, faces) {
     const a = of[faces[f]], b = of[faces[f + 1]], c = of[faces[f + 2]];
     if (a !== b && b !== c && a !== c) out.push(a, b, c);
   }
-  return measure({ points: Float64Array.from(kept), faces: Uint32Array.from(out) });
+  let f = Uint32Array.from(out), mended = false;
+  if (f.length < 2e5 || !sound(f)) { // looking for halves that are inside out takes too long on the largest surfaces
+    const better = mend(kept, f);
+    mended = better.length !== f.length || better.some((v, i) => v !== f[i]);
+    f = better;
+  }
+  return Object.assign(measure({ points: Float64Array.from(kept), faces: f }), { mended });
+}
+
+// Whether every edge is walked as often one way as the other, as on a surface that is closed and faces outwards all over.
+function sound(f) {
+  let sum = 0, other = 0;
+  const mix = (v, by) => { v = Math.imul(v ^ (v >>> 15) ^ by, 0x85EBCA77); return Math.imul(v ^ (v >>> 13), 0xC2B2AE3D) ^ (v >>> 16); };
+  for (let e = 0; e < f.length; e++) {
+    const a = f[e], b = f[e % 3 === 2 ? e - 2 : e + 1];
+    sum = sum + Math.imul(mix(a, 0x27D4EB2F), mix(b, 0x165667B1)) - Math.imul(mix(b, 0x27D4EB2F), mix(a, 0x165667B1)) | 0;
+    other = other + Math.imul(mix(a, 0x1B873593), mix(b, 0x2545F491)) - Math.imul(mix(b, 0x1B873593), mix(a, 0x2545F491)) | 0;
+  }
+  return sum === 0 && other === 0;
+}
+
+// What slicers do with a surface that is not sound: walls inside the part, where two halves meet, are taken out,
+// triangles that face the wrong way are turned round, and holes are closed. ``points`` gets the middles of the holes.
+function mend(points, faces) {
+  const same = new Map();
+  for (let i = 0; i < faces.length; i += 3) {
+    const key = [faces[i], faces[i + 1], faces[i + 2]].sort((a, b) => a - b).join();
+    if (same.has(key)) same.delete(key); else same.set(key, i); // of two triangles in the same place neither is outside
+  }
+  const f = [];
+  for (const i of same.values()) f.push(faces[i], faces[i + 1], faces[i + 2]);
+  const count = f.length / 3, edges = new Map(), ends = (e) => [f[e], f[e % 3 === 2 ? e - 2 : e + 1]];
+  for (let e = 0; e < f.length; e++) { const [a, b] = ends(e), key = a < b ? `${a},${b}` : `${b},${a}`; if (edges.has(key)) edges.get(key).push(e); else edges.set(key, [e]); }
+  const pairs = Array.from({ length: f.length }, () => -1);
+  for (const list of edges.values()) if (list.length === 2) { pairs[list[0]] = list[1]; pairs[list[1]] = list[0]; }
+
+  // one way round for each connected piece
+  const turned = new Int8Array(count), pieces = []; // 1 as it was, -1 turned
+  const volume = (t) => { const [a, b, c] = [0, 1, 2].map((q) => 3 * f[3 * t + q]), p = points; return turned[t] * (p[a] * (p[b + 1] * p[c + 2] - p[b + 2] * p[c + 1]) + p[a + 1] * (p[b + 2] * p[c] - p[b] * p[c + 2]) + p[a + 2] * (p[b] * p[c + 1] - p[b + 1] * p[c])); };
+  for (let seed = 0; seed < count; seed++) {
+    if (turned[seed]) continue;
+    const piece = [seed];
+    let mixed = false, sum = 0;
+    turned[seed] = 1;
+    for (let at = 0; at < piece.length; at++) for (let q = 0; q < 3; q++) {
+      const e = 3 * piece[at] + q, o = pairs[e];
+      if (o < 0) continue;
+      const t = Math.floor(o / 3), way = ends(e)[0] === ends(o)[0] ? -turned[piece[at]] : turned[piece[at]];
+      if (way < 0 && turned[piece[at]] > 0) mixed = true;
+      if (!turned[t]) { turned[t] = way; piece.push(t); }
+    }
+    const low = [1e300, 1e300, 1e300], high = [-1e300, -1e300, -1e300];
+    for (const t of piece) {
+      sum += volume(t);
+      for (let q = 0; q < 9; q++) { const k = q % 3, v = points[3 * f[3 * t + Math.floor(q / 3)] + k]; if (v < low[k]) low[k] = v; if (v > high[k]) high[k] = v; }
+    }
+    pieces.push({ piece, mixed, sum, low, high });
+  }
+  // a piece that was inside out as a whole is a hollow if another one is around it. When all are, ``measure`` turns them
+  const whole = pieces.some((o) => o.sum > 0 || o.mixed);
+  for (const o of pieces) {
+    const around = !o.mixed && pieces.some((b) => b !== o && b.sum > 0 && [0, 1, 2].every((k) => b.low[k] < o.low[k] && b.high[k] > o.high[k]));
+    if (whole && o.sum < 0 && !around) for (const t of o.piece) turned[t] = -turned[t];
+  }
+  for (let t = 0; t < count; t++) if (turned[t] < 0) { const k = f[3 * t + 1]; f[3 * t + 1] = f[3 * t + 2]; f[3 * t + 2] = k; }
+
+  // close each hole with a fan from its middle
+  const onward = new Map();
+  for (let e = 0; e < count * 3; e++) { const [a, b] = ends(e); if (edges.get(a < b ? `${a},${b}` : `${b},${a}`).length > 1) continue; if (!onward.has(b)) onward.set(b, []); onward.get(b).push(a); }
+  for (const start of onward.keys()) while (onward.get(start).length) {
+    const loop = [start];
+    for (let at = onward.get(start).pop(); at !== undefined && at !== start; at = onward.get(at)?.pop()) loop.push(at);
+    if (loop.length < 3) continue;
+    const middle = points.length / 3;
+    for (let k = 0; k < 3; k++) points.push(loop.reduce((t, v) => t + points[3 * v + k], 0) / loop.length);
+    loop.forEach((v, i) => f.push(v, loop[(i + 1) % loop.length], middle));
+  }
+  return Uint32Array.from(f);
 }
 
 function measure(mesh) {
@@ -871,8 +948,18 @@ function endOf(mesh, axis, side) {
       const n = normalOf(mesh, t);
       if (n[axis] * side >= square) { found.push(t); area += n[3] * Math.abs(n[axis]); }
     }
-    if (area > .01 * across) break;
+    if (area > .01 * across) return Uint32Array.from(found);
   }
+  if (found.length) return Uint32Array.from(found);
+  // a point or an edge at this end: what faces this way and reaches furthest
+  const far = [];
+  for (let t = 0; t < f.length / 3; t++) {
+    const n = normalOf(mesh, t);
+    if (n[axis] * side > 0) far.push([side * (p[3 * f[3 * t] + axis] + p[3 * f[3 * t + 1] + axis] + p[3 * f[3 * t + 2] + axis]), t, n[3] * n[axis] * side]);
+  }
+  far.sort((a, b) => b[0] - a[0]);
+  let area = 0;
+  for (const [, t, facing] of far) { found.push(t); area += facing; if (area > .01 * across) break; }
   return Uint32Array.from(found);
 }
 
@@ -976,6 +1063,6 @@ ${kept.join("\n")}
   return zip(files);
 }
 
-return { SliceError, PATTERNS, PROCESSES, MATERIALS, SPREAD, UPS, LINE, material, settle, wallThickness, makeMesh, neighbours, normalOf, faceAt, stand,
+return { SliceError, PATTERNS, PROCESSES, MATERIALS, SPREAD, UPS, LINE, material, settle, wallThickness, makeMesh, measure, neighbours, normalOf, faceAt, stand,
   outlines, distances, sample, cellsFor, weigh, layerLines, endOf, startingLoad, predict, threeMf, zip };
 })("MIRUM_MATERIALS");

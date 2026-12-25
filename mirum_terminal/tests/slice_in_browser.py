@@ -51,6 +51,9 @@ def use(browser, view, pictures):
     page.select_option('#material', 'xps')  # foam is cut, not printed: its infill cannot be set
     answer()
     assert all(page.is_disabled(x) for x in ('#pattern', '#density', '#save')) and page.is_visible('#locked')
+    for other in range(1, page.locator('#which option').count()):  # a glider has several parts
+        page.select_option('#which', index=other)
+        assert answer()[1] > 0
     assert not trouble and not asked, (trouble, asked)
     print(f'{view.parent.name}: {light:g} g and {force:g} N at 20% infill, {heavy:g} g and {stronger:g} N at 60%')
     page.close()
