@@ -1,0 +1,30 @@
+name: scratch
+on: {push: {branches: [scratch/windows-self-update]}}
+permissions: {contents: read}
+jobs:
+  w:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults: {run: {shell: bash}}
+    env:
+      UV_TOOL_DIR: ${{ github.workspace }}/tools
+      UV_TOOL_BIN_DIR: ${{ github.workspace }}/bin
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: python -m pip install -q uv==0.11.32
+      - run: |
+          uv tool install --python 3.12 ./pkg
+          export PATH="$PWD/bin:$PATH"
+          t rename ./pkg || true
+          ls bin tools
+          t rename ./pkg || true
+      - shell: pwsh
+        run: |
+          uv tool install --force --python 3.12 ./pkg
+          & "$env:UV_TOOL_BIN_DIR/t.exe" rename ./pkg
+      - run: |
+          uv tool install --force --python 3.12 ./pkg
+          export PATH="$PWD/bin:$PATH"
+          echo NAIVE; t naive ./pkg || true
+          ls bin tools; t rename ./pkg || true
