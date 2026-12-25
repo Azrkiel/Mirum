@@ -3,28 +3,32 @@ on: {push: {branches: [scratch/windows-self-update]}}
 permissions: {contents: read}
 jobs:
   w:
+    strategy: {fail-fast: false, matrix: {held: [no, yes]}}
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     defaults: {run: {shell: bash}}
     env:
       UV_TOOL_DIR: ${{ github.workspace }}/tools
       UV_TOOL_BIN_DIR: ${{ github.workspace }}/bin
+      UV_CACHE_DIR: ${{ github.workspace }}/cache
+      UV_LINK_MODE: copy
+      Z: https://github.com/Azrkiel/Mirum/archive/e9b6d46b7b246a4786fb44acb5d4c0e354bb9ed5.zip
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
       - run: python -m pip install -q uv==0.11.32
+      - run: uv tool install --python 3.12 $Z 2>&1 | tail -3
       - run: |
-          uv tool install --python 3.12 ./pkg
-          export PATH="$PWD/bin:$PATH"
-          t rename ./pkg || true
-          ls bin tools
-          t rename ./pkg || true
-      - shell: pwsh
-        run: |
-          uv tool install --force --python 3.12 ./pkg
-          & "$env:UV_TOOL_BIN_DIR/t.exe" rename ./pkg
-      - run: |
-          uv tool install --force --python 3.12 ./pkg
-          export PATH="$PWD/bin:$PATH"
-          echo NAIVE; t naive ./pkg || true
-          ls bin tools; t rename ./pkg || true
+          export PATH="$PWD/bin:$PATH"; python=tools/mirum/Scripts/python.exe
+          "$python" patch.py $Z
+          if test "${{ matrix.held }}" = true; then
+            "$python" -c "import time, cryptography.hazmat.bindings._rust; print('held', flush=True); time.sleep(600)" > held.txt &
+            until grep -q held held.txt; do sleep 1; done
+            mirum update || true
+            tasklist | grep -i "python\|mirum" || true
+            kill %1; wait || true; sleep 3
+            tasklist | grep -i "python\|mirum" || true
+          fi
+          echo ==== update; mirum update || true
+          ls -la bin tools/mirum/Scripts
+          echo ==== again; mirum update || true; ls -la bin tools/mirum/Scripts
