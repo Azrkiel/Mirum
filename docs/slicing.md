@@ -31,6 +31,38 @@ A part has no single strength: it depends on where it is held and where it is pu
 longest side held, and a push on the other end, across the part's thinner side. The view shows both. To use your own load,
 press **Pick** and click the face that is held, then the spot that is pushed, and choose the size of that spot and the direction.
 
+## Compare walls, infill and materials
+
+**Compare settings and materials** works out the breaking force and the weight for the hold and push you set, with other
+settings: five wall thicknesses by five infill densities in the material you chose, and then every material. Plastics keep
+your infill and walls, metals start solid, and what is not printed is solid. Press a number to use those settings.
+
+It takes a minute or so for a small part and fills in as it goes. Each number has the same wide range as the one in the
+panel, so it says which setting is stronger better than it says how strong.
+
+## Test a material
+
+The **Test bar** tab breaks a standard bar of the material you chose, with your infill and walls: bent on two supports 100 mm
+apart, and pulled along. A printed bar is tested lying flat and standing on its end, where its layers are pulled apart. Wood
+is tested along and across the grain. The bar is 120 by 10 by 4 mm, or 120 by 20 by 10 mm for foam.
+
+That is a calculation from the material's data sheet. A program cannot feel your spool, your printer or your piece of wood, so
+break a bar yourself when it matters:
+
+1. Print three bars with **Save this test bar as a 3MF**, or cut them.
+2. Lay a bar on two supports 100 mm apart, hang a bucket from its middle, and fill it slowly with water until the bar breaks or
+   folds. Wear eye protection.
+3. Weigh the bucket with the water in it, and type that in under **Break one yourself**.
+
+Mirum divides what your bars took by what it expected, takes the average, and uses that share of the data sheet's strength for
+every part in that material. The page says so wherever it does. Flat bars correct the strength along the layers and standing
+bars the strength across them. If you only break flat bars and they come out weak, the layers are taken to be as weak.
+
+The range beside the number stays as wide, because a part has corners and holes that a bar has not. Your bars are kept by your
+browser and sent nowhere. Chrome shares them between the pages of all your parts. Another browser may keep them for one page
+only, and clearing the browser's data removes them. Metal bars are too strong to break at home, so ask the service for its
+test report.
+
 ## Open it in Bambu Studio
 
 1. Press **Save 3MF** and open the file in Bambu Studio on an empty plate.
@@ -52,21 +84,22 @@ At 100% the pattern in the file is Bambu Studio's `zig-zag`, because the others 
 80% is 7% above). Supports, brims and purge are not counted.
 
 **Breaking force** is an estimate for choosing between settings. Never use it to decide that something is safe to stand
-under, drive or fly. The page shows a range beside it: 0.65 to 1.6 times the number for plastic, 0.6 to 1.4 for printed metal,
-0.7 to 1.3 for solid materials and 0.5 to 1.4 for wood.
+under, drive or fly. The page shows a range beside it: 0.65 to 1.6 times the number for plastic, 0.5 to 1.4 where
+its layers come apart, 0.6 to 1.4 for printed metal, 0.7 to 1.3 for solid materials and 0.5 to 1.4 for wood.
 
-The range for plastic comes from 20 published tests of printed bars. The bars broke at 0.73 to 1.42 times Mirum's number,
-1.10 times on average:
+The range for plastic comes from 20 published tests of printed bars, worked out as the **Test bar** tab does. Along the layers
+the bars broke at 0.87 to 1.19 times Mirum's number, 1.10 times on average. Pulled across their layers they broke at 0.61 to
+0.77 times, so take a part that hangs on its layers for weaker than the number says:
 
 | Test | Measured / Mirum | Source |
 |---|---|---|
-| PLA bent: honeycomb 50, 70, 90% | 1.12, 1.17, 1.18 | [Polymers 18(13) 1619](https://doi.org/10.3390/polym18131619) |
-| PLA bent: gyroid 70, 90%; solid | 1.13, 1.11; 1.12 | same |
-| PLA+ bent on a Bambu Lab P1S: 20, 60, 100% | 1.04, 1.00, 0.85 | [Preprints 202512.1115](https://www.preprints.org/manuscript/202512.1115) |
-| PLA+ pulled on a Bambu Lab P1S: 20, 60, 100% | 1.42, 1.34, 1.12 | same |
-| ABS pulled: rectilinear 20, 50, 100% | 1.26, 1.28, 1.12 | [Fernandez-Vicente and others 2016](https://riunet.upv.es/handle/10251/103502) |
-| ABS pulled: honeycomb 20, 50% | 1.35, 1.23 | same |
-| PLA pulled across its layers, 60%: grid, honeycomb, rectilinear | 0.90, 0.73, 0.76 | [PMC12788003](https://pmc.ncbi.nlm.nih.gov/articles/PMC12788003/) |
+| PLA bent: honeycomb 50, 70, 90% | 1.16, 1.19, 1.17 | [Polymers 18(13) 1619](https://doi.org/10.3390/polym18131619) |
+| PLA bent: gyroid 70, 90%; solid | 1.16, 1.14; 1.14 | same |
+| PLA+ bent on a Bambu Lab P1S: 20, 60, 100% | 1.07, 1.05, 0.87 | [Preprints 202512.1115](https://www.preprints.org/manuscript/202512.1115) |
+| PLA+ pulled on a Bambu Lab P1S: 20, 60, 100% | 1.16, 1.15, 1.11 | same |
+| ABS pulled: rectilinear 20, 50, 100% | 1.01, 1.09, 1.11 | [Fernandez-Vicente and others 2016](https://riunet.upv.es/handle/10251/103502) |
+| ABS pulled: honeycomb 20, 50% | 1.05, 1.12 | same |
+| PLA pulled across its layers, 60%: grid, honeycomb, rectilinear | 0.77, 0.61, 0.67 | [PMC12788003](https://pmc.ncbi.nlm.nih.gov/articles/PMC12788003/) |
 
 What to know about that table:
 
@@ -77,7 +110,8 @@ What to know about that table:
 - The data are for new, dry parts at room temperature, pushed once and slowly. Heat, sun, damp, knocks, bad layer bonding and
   repeated loads all make a part weaker.
 
-Solid bars are held to the beam formula and to strength times area, within 9% and 6%.
+The test bar gives a solid material's data sheet back within 7%, and within 11% for foam, because the model adds a bent bar's
+shear to its bending. Solid bars are held to the beam formula and to strength times area, within 9% and 6%.
 
 The force is for the first spot to reach its limit. It does not count thin walls that buckle, screws that pull out, or
 stress that is so local that the model's bricks smooth over it. With five times more bricks, the force fell by 4% on

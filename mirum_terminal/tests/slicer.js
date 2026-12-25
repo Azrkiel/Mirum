@@ -16,6 +16,7 @@ const own = {
   face: (mesh, triangle) => S.faceAt(mesh, S.neighbours(mesh).across, triangle),
   long: (lines) => { let s = 0; for (let i = 0; i < lines.length; i += 4) s += Math.hypot(lines[i + 2] - lines[i], lines[i + 3] - lines[i + 1]); return s; },
   get: (thing, key) => thing[key],
+  measuredMaterial: (s) => S.corrected(S.material(s.material), s.measured),
   file: async (...all) => ({ base64: Buffer.from(await S.threeMf(...all)).toString("base64") }),
   names: () => ({ materials: S.MATERIALS, patterns: Object.keys(S.PATTERNS), processes: Object.keys(S.PROCESSES), ups: S.UPS, spread: S.SPREAD,
     kept: Object.fromEntries(Object.entries(S.PATTERNS).map(([k, p]) => [k, Array.from({ length: 101 }, (_, i) => [p.flat(i / 100), p.up(i / 100)])])) }),

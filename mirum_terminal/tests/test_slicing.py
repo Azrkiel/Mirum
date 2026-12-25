@@ -402,20 +402,59 @@ def test_a_click_picks_the_whole_flat_face(js, side):
         assert js.run(('m', 'mesh', box(20, 30, 40), FACES), ('f', 'face', of('m'), triangle)) == ENDS[side]
 
 
+# ------------------------------------------------------------------ the test bar, and bars that a person broke
+
+def bar(js, test, asked, **options):
+    return js.run(('s', 'settle', asked), ('b', 'testBar', of('s'), test, options))
+
+
+# what a data sheet says, MPa: bent and pulled
+@pytest.mark.parametrize('asked, bent, pulled', [
+    ({'material': 'pla', 'density': 100}, 76, 39), ({'material': 'pla', 'density': 100, 'up': '+X'}, 68, 35), ({'material': 'pa6-cf', 'density': 100}, 151, 102),
+    ({'material': 'pa6-cf', 'density': 100, 'up': '+X'}, 80, 48), ({'material': 'spruce', 'grain': 'X'}, 70, 70), ({'material': 'spruce', 'grain': 'Y'}, 2.6, 2.6),
+    ({'material': 'acrylic'}, 110, 71), ({'material': 'xps'}, .379, .207)])
+def test_a_solid_test_bar_gives_the_data_sheet_back(js, asked, bent, pulled):
+    one, two = bar(js, 'bend', asked), bar(js, 'pull', asked)
+    # the model adds the shear of a bent bar to its bending, which tells in thick foam
+    assert one['stress'] == pytest.approx(bent, rel=.11 if asked['material'] == 'xps' else .07) and two['stress'] == pytest.approx(pulled, rel=.05)
+    long, wide, thick = one['size']
+    assert one['force'] == pytest.approx(one['stress'] * 2 * wide * thick**2 / (3 * one['span'])) and two['force'] == pytest.approx(two['stress'] * wide * thick)
+    assert abs(one['at'][0] - long / 2) < 4 and one['low'] < one['force'] < one['high']
+
+
+@PURE
+@given(material=st.sampled_from(sorted(MATERIALS)), measured=st.fixed_dictionaries({}, optional={'main': st.floats(.2, 3), 'across': st.floats(.2, 3)}))
+def test_what_a_person_measured_scales_only_the_strengths(js, material, measured):
+    m, got = MATERIALS[material], js.run(('s', 'settle', {'material': material, 'measured': measured}), ('m', 'measuredMaterial', of('s')))
+    main = measured.get('main', 1)
+    across = measured.get('across', min(1, main))  # a weak spool is not taken to be strong across its layers
+    if m['process'] == 'none' and not m.get('grain'):
+        across = main
+    along = {'strength_z', 'bending_z', 'crush_z'} if m.get('grain') else {'strength', 'bending', 'yields'}
+    for key, value in m.items():
+        if key in ('strength', 'bending', 'strength_z', 'bending_z', 'crush_z', 'shear', 'yields'):
+            assert got[key] == pytest.approx(value * (main if key in along or key == 'yields' else across)), key
+        elif key != 'url':
+            assert got[key] == value
+
+
+@pytest.mark.parametrize('factor', [.19, 3.1, 0, -1, 'much'])
+def test_a_measured_bar_far_off_the_data_sheet_is_refused(js, factor):
+    with pytest.raises(Refused, match='Your own strength'):
+        js.run(('s', 'settle', {'material': 'pla', 'measured': {'main': factor}}))
+
+
+@settings(max_examples=examples(6))
+@given(main=st.floats(.3, 1), across=st.floats(.3, 1), density=st.integers(5, 100), up=st.sampled_from(['+Z', '+X']))
+def test_a_part_breaks_at_the_share_that_the_bars_did(js, main, across, density, up):
+    asked = {'material': 'petg', 'density': density, 'up': up}
+    plain, own = (breaks(js, (80, 16, 12), {**asked, **more}, bricks=2500) for more in ({}, {'measured': {'main': main, 'across': across}}))
+    assert min(main, across) * plain['force'] * .999 <= own['force'] <= max(main, across) * plain['force'] * 1.001
+    both = breaks(js, (80, 16, 12), {**asked, 'measured': {'main': main, 'across': main}}, bricks=2500)
+    assert both['force'] == pytest.approx(main * plain['force'], rel=1e-6) and both['at'] == plain['at']
+
+
 # ------------------------------------------------------------------ strength: published tests of printed bars
-
-def _bend(js, material, density, pattern, walls, skins, span=60):
-    # half of a bar on two supports is a bar held at the middle, and the load in the middle is twice that at the support
-    return 2 * breaks(js, (span / 2, 10, 4), {'material': material, 'density': density, 'pattern': pattern, 'walls': walls, 'skins': skins}, bricks=18000)['force']
-
-
-def _pull(js, material, density, pattern, section, **how):
-    return breaks(js, (40, *section), {'material': material, 'density': density, 'pattern': pattern, **how}, way='+X', bricks=18000)['force']
-
-
-def _nominal(stress, span):  # the force behind a bending stress that a paper gives for a 10 x 4 mm bar
-    return 2 * stress * 10 * 16 / (3 * span)
-
 
 # Bending, PLA, 80 x 10 x 4 mm on 60 mm (doi.org/10.3390/polym18131619): pattern, density, MPa
 BENT = [('honeycomb', 50, 64), ('honeycomb', 70, 71), ('honeycomb', 90, 77), ('gyroid', 70, 69), ('gyroid', 90, 76), ('grid', 100, 81.93)]
@@ -429,23 +468,25 @@ UPRIGHT = [('grid', 21.91), ('honeycomb', 18.42), ('rectilinear', 16.65)]
 
 
 def test_published_breaks_fall_in_the_range_that_is_shown(js, names):
-    low, high = names['spread']['filament']
-    ratios = {}
+    def share(stress, test, material, size, span=None, **asked):
+        return stress / bar(js, test, {'material': material, **asked}, size=[80, *size], **({'span': span} if span else {}))['stress']
+
+    along, across = {}, {}
     for pattern, density, stress in BENT:
-        ratios[f'bent {pattern} {density}%'] = _nominal(stress, 60) / _bend(js, 'pla', density, pattern, 2, 5)
+        along[f'bent {pattern} {density}%'] = share(stress, 'bend', 'pla', (10, 4), 60, density=density, pattern=pattern, walls=2, skins=5)
     for density, stress in PLUS_BENT:
-        ratios[f'PLA+ bent {density}%'] = _nominal(stress, 64) / _bend(js, 'pla', density, 'gyroid', 2, 4, 64)
+        along[f'PLA+ bent {density}%'] = share(stress, 'bend', 'pla', (10, 4), 64, density=density, walls=2, skins=4)
     for density, stress in PLUS_PULLED:
-        ratios[f'PLA+ pulled {density}%'] = stress * 13 * 3.2 / _pull(js, 'pla', density, 'gyroid', (13, 3.2), walls=2, skins=4)
+        along[f'PLA+ pulled {density}%'] = share(stress, 'pull', 'pla', (13, 3.2), density=density, walls=2, skins=4)
     for pattern, density, stress in PULLED:
-        ratios[f'ABS pulled {pattern} {density}%'] = stress * 60 / _pull(js, 'abs', density, pattern, (10, 6), walls=3, skins=3, layer=.28)
+        along[f'ABS pulled {pattern} {density}%'] = share(stress, 'pull', 'abs', (10, 6), density=density, pattern=pattern, walls=3, skins=3, layer=.28)
     for pattern, stress in UPRIGHT:
-        r = breaks(js, (6, 12, 40), {'material': 'pla', 'density': 60, 'pattern': pattern, 'walls': 3}, held='-Z', pushed='+Z', way='+Z', bricks=18000)
-        ratios[f'upright {pattern}'] = stress * 72 / r['force']
-    print({k: round(v, 2) for k, v in ratios.items()})
-    assert all(low < v < high for v in ratios.values()), ratios
-    middle = math.exp(np.mean(np.log(list(ratios.values()))))
-    assert .9 < middle < 1.25, middle  # and on the whole near the number itself
+        across[f'upright {pattern}'] = share(stress, 'pull', 'pla', (12, 6), density=60, pattern=pattern, walls=3, up='+X')
+    print({k: round(v, 2) for k, v in {**along, **across}.items()})
+    for ratios, (low, high) in ((along, names['spread']['filament']), (across, names['spread']['layers'])):
+        assert all(low < v < high for v in ratios.values()), ratios
+    assert all(.8 < v < 1.25 for v in along.values()), along  # along the layers the number itself is close
+    assert .95 < math.exp(np.mean(np.log(list(along.values())))) < 1.15
 
 
 # ------------------------------------------------------------------ in the page
