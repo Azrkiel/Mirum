@@ -73,11 +73,11 @@ class Installed:
         found = re.fullmatch(rf'https://github\.com/{REPO}/archive/(refs/heads/)?(.+)\.zip', self.address, re.I)
         if found:
             ref = plain(found[2])
-            return f'build {ref[:7]}' if _COMMIT.fullmatch(ref) else f'the branch {ref}'
+            return 'as one fixed build' if _COMMIT.fullmatch(ref) else f'from the branch {ref}'
         url = urlsplit(self.address)
         if url.scheme == 'file':
-            return f'a file or folder on this computer ({plain(url.path)})'
-        return plain(f'{url.hostname or ""}{url.path}') or 'an unknown place'
+            return f'from this computer ({plain(url.path)})'
+        return plain(f'from {url.hostname or ""}{url.path}') if url.path else 'from somewhere else'
 
 
 def plain(text: str, most: int = 100) -> str:
@@ -380,7 +380,7 @@ def command(screen, folder: Path, *, check: bool = False, sure: bool = False, no
     if mine.build:
         screen.line(f'You have {mine.build}.')
     if not mine.is_main:
-        screen.line(f'It was installed from {mine.origin}, not as the main version.')
+        screen.line(f'It was installed {mine.origin}, not as the main version.')
     if news and mine.commit and not news.newer:
         if mine.is_main or check:
             screen.line('That is the newest.' if mine.is_main else 'The main version has nothing newer.')
