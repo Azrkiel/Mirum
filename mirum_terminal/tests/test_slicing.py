@@ -188,6 +188,36 @@ def test_slices_add_up_to_the_volume_however_the_part_lies(js, size, angles):
 
 
 @GEOMETRY
+@given(size=st.tuples(*[st.floats(10, 60)] * 3), turned=st.sets(st.integers(0, 11)), lost=st.sampled_from([None, *range(12)]))
+def test_a_surface_with_holes_and_wrong_faces_is_put_right(js, size, turned, lost):
+    faces = [f[::-1] if t in turned else f for t, f in enumerate(np.reshape(FACES, (-1, 3)).tolist()) if t != lost]
+    shape = js.run(('m', 'mesh', box(*size), sum(faces, [])), ('v', 'shape', of('m')))
+    assert shape['closed'] and shape['volume'] == pytest.approx(math.prod(size), rel=1e-9)
+
+
+def test_two_halves_with_a_wall_between_them_become_one_part(js):
+    """How a glider's wing is saved: a left and a right half, one inside out, each closed where they meet."""
+    points = box(10, 20, 30) + [-v if i % 3 == 0 else v for i, v in enumerate(box(10, 20, 30))]
+    shape = js.run(('m', 'mesh', points, FACES + [v + 8 for v in FACES]), ('v', 'shape', of('m')))
+    assert shape['closed'] and shape['volume'] == pytest.approx(12000) and shape['size'] == [20, 20, 30]
+
+
+def test_a_hollow_stays_a_hollow(js):
+    inner = [5 + v / 2 for v in box(20, 20, 20)]
+    for lost in (0, 3):  # with a whole surface, and with one that needs mending
+        shape = js.run(('m', 'mesh', box(20, 20, 20) + inner, FACES[lost:] + [v + 8 for v in FACES[::-1]]), ('v', 'shape', of('m')))
+        assert shape['closed'] and shape['volume'] == pytest.approx(7000)
+
+
+def test_every_end_of_a_part_can_be_held_even_a_point(js):
+    tent = [0, 0, 0, 90, 0, 0, 0, 30, 0, 90, 30, 0, 45, 15, 25]
+    faces = [0, 2, 1, 1, 2, 3, 0, 1, 4, 1, 3, 4, 3, 2, 4, 2, 0, 4]
+    for axis in range(3):
+        for side in (-1, 1):
+            assert js.run(('m', 'mesh', tent, faces), ('e', 'endOf', of('m'), axis, side))
+
+
+@GEOMETRY
 @given(size=st.tuples(*[st.floats(12, 80)] * 3), density=st.integers(5, 99), walls=st.integers(1, 5), skins=st.integers(1, 8),
        layer=st.sampled_from([.12, .2, .28]))
 def test_weight_of_a_printed_box(js, size, density, walls, skins, layer):
@@ -325,7 +355,7 @@ def test_metal_bends_for_good_before_it_breaks(js):
 
 
 def test_what_cannot_be_worked_out_is_refused(js):
-    for load, says in [(dict(held='-X', pushed='-X'), 'are the same'), (dict(size=(0, 5, 5)), 'no volume')]:
+    for load, says in [(dict(held='-X', pushed='-X'), 'are the same'), (dict(size=(0, 5, 5)), 'no surface')]:
         with pytest.raises(Refused, match=says):
             breaks(js, load.pop('size', (50, 5, 5)), {'material': 'pla'}, **load)
 

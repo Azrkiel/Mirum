@@ -396,7 +396,7 @@ function slicePanel({ parts, draw, paintFlat, toScreen, pick, canvas }) {
   for (const id of ["held", "pushed"]) { for (const [value, name] of SIDES) option($(id), value, `${name} (${value})`); option($(id), "picked", "Picked on the part"); $(id).lastChild.disabled = true; }
 
   const later = (name, wait, work) => { clearTimeout(timers[name]); timers[name] = setTimeout(work, wait); };
-  const mm = (v, digits = 1) => `${v.toFixed(digits)} mm`, two = (v) => v < 10 ? v.toFixed(1) : Number(v.toPrecision(2)).toLocaleString("en-US");
+  const mm = (v, digits = 1) => `${v.toFixed(digits)} mm`, two = (v) => Number(v.toPrecision(2)).toLocaleString("en-US", { maximumFractionDigits: 6 });
   const grams = (v) => v < 10 ? `${v.toFixed(1)} g` : v < 1000 ? `${v.toFixed(0)} g` : `${(v / 1000).toFixed(2)} kg`;
 
   // What the controls say, for the material that is chosen. A material that is not printed gets no infill settings at all.
@@ -523,8 +523,11 @@ function slicePanel({ parts, draw, paintFlat, toScreen, pick, canvas }) {
   };
 
   // ---- working it out
-  function changed({ fresh = false } = {}) {
+  function changed(what = {}) {
     if (!me.on) return;
+    try { if (what.part) newPart(); renew(what); } catch (error) { said(error); }
+  }
+  function renew({ fresh = false }) {
     settings = read();
     if (fresh || !solid || solid.up !== settings.up) { solid = Object.assign(S.stand(me.part.mesh, settings.up), { up: settings.up }); fresh = true; }
     const m = S.material(settings.material), old = layers, share = fresh ? .6 : +$("height").value / old;
@@ -566,7 +569,7 @@ function slicePanel({ parts, draw, paintFlat, toScreen, pick, canvas }) {
     worker = null;
     try {
       // in a worker, so the page keeps moving. The worker gets the same code as text
-      const text = `const S = (${slicing})(); onmessage = ({ data: j }) => { let r; try { r = { result: S.predict(S.makeMesh(j.points, j.faces), j.settings, j.load) }; } catch (e) { r = { error: e.message, kind: e.constructor.name }; } postMessage(r); close(); };`;
+      const text = `const S = (${slicing})(); onmessage = ({ data: j }) => { let r; try { r = { result: S.predict(S.measure({ points: j.points, faces: j.faces }), j.settings, j.load) }; } catch (e) { r = { error: e.message, kind: e.constructor.name }; } postMessage(r); close(); };`;
       const address = URL.createObjectURL(new Blob([text], { type: "text/javascript" })), started = new Worker(address);
       worker = started;
       started.onmessage = ({ data: reply }) => { URL.revokeObjectURL(address); done(reply); };
@@ -581,7 +584,7 @@ function slicePanel({ parts, draw, paintFlat, toScreen, pick, canvas }) {
     const m = S.material(settings.material), size = Math.max(...me.part.mesh.size), at = found.at.map((v) => v.toFixed(0));
     $("answer").classList.remove("busy");
     $("force").textContent = `${two(found.force)} N`;
-    $("range").textContent = `Likely ${two(found.low)} to ${two(found.high)} N. That is about ${two(found.force / 9.81)} kg hanging on it.` + (found.bends && found.bends < .97 * found.force ? ` It bends for good from about ${two(found.bends)} N.` : "");
+    $("range").textContent = `Likely ${two(found.low)} to ${two(found.high)} N. That is about ${found.force < 9.81 ? `${two(found.force / .00981)} g` : `${two(found.force / 9.81)} kg`} hanging on it.` + (found.bends && found.bends < .97 * found.force ? ` It bends for good from about ${two(found.bends)} N.` : "");
     const how = { layers: "the layers come apart", split: "the wood splits along the grain", grain: "the wood breaks across the grain", material: found.infill ? "the infill gives way first" : m.process === "none" ? "the material breaks" : "the material tears" }[found.mode];
     $("weakest").textContent = `Weakest point: X ${at[0]}, Y ${at[1]}, Z ${at[2]} mm, where ${how}.`;
     me.give = found.give > .3 * size ? "It bends further than this model can follow before it breaks, so the real force can be quite different." : found.give > .05 * size ? `It bends about ${two(found.give)} mm before it breaks. With that much bending the real force can be further from this number.` : "";
@@ -602,6 +605,7 @@ function slicePanel({ parts, draw, paintFlat, toScreen, pick, canvas }) {
         : "Most metal printing services build parts solid, which is why it starts at 100%.");
     }
     if (me.part.edges && !me.part.edges.closed) list.push("The part's surface has gaps, so weight and strength can be off.");
+    else if (me.part.mesh.mended) list.push("This part's surface had holes or faces the wrong way round. They were put right here and in the 3MF, not in the files beside it.");
     if (data.simplified) list.push("Made from the simplified surface of this view. For the finest detail, slice the STL in the same folder.");
     if (m.note) list.push(m.note);
     $("cautions").replaceChildren(...list.map((text) => { const p = document.createElement("p"); p.className = "caution"; p.textContent = text; return p; }));
@@ -609,7 +613,7 @@ function slicePanel({ parts, draw, paintFlat, toScreen, pick, canvas }) {
 
   // ---- what the person does
   $("material").addEventListener("input", () => { materialChosen(); if (S.material($("material").value).grain) $("grain").value = me.along; changed(); });
-  $("which").addEventListener("input", () => { solid = null; newPart(); changed({ fresh: true }); });
+  $("which").addEventListener("input", () => { solid = null; changed({ part: true, fresh: true }); });
   for (const id of ["grain", "pattern", "density", "walls", "skins", "layer", "up"]) $(id).addEventListener("input", () => changed());
   for (const id of ["spot", "way"]) $(id).addEventListener("input", () => changed());
   $("held").addEventListener("input", () => { load.held = sideFace($("held").value); changed(); });
@@ -642,7 +646,7 @@ function slicePanel({ parts, draw, paintFlat, toScreen, pick, canvas }) {
   const tabs = ["part", "slice"], show = (name) => {
     for (const t of tabs) { const on = t === name; $("tab-" + t).setAttribute("aria-selected", on); $("tab-" + t).tabIndex = on ? 0 : -1; $("panel-" + t).hidden = !on; }
     me.on = name === "slice"; $("cutting").hidden = me.on; $("layers").hidden = true; $("mark").hidden = true; ask(null);
-    if (me.on) { if (!me.part.mesh) { newPart(); changed({ fresh: true }); } else { $("layers").hidden = settings.process === "none"; draw(); } } else draw();
+    if (me.on) { if (!me.part.mesh) changed({ part: true, fresh: true }); else { $("layers").hidden = settings.process === "none"; draw(); } } else draw();
   };
   for (const t of tabs) {
     $("tab-" + t).addEventListener("click", () => show(t));
