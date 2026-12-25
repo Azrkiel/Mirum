@@ -110,8 +110,11 @@ def _packed() -> tuple[str, str]:
 def installed() -> Installed:
     commit, day = _packed()
     address, editable = '', False
-    with contextlib.suppress(importlib.metadata.PackageNotFoundError, OSError, ValueError, AttributeError):
-        direct = json.loads(importlib.metadata.distribution('mirum').read_text('direct_url.json') or '{}')
+    # Only folders: ``mirum.exe`` itself is on the path, as a zip, and would stay open. Windows then refuses to rename it.
+    folders = [p for p in sys.path if os.path.isdir(p)]
+    with contextlib.suppress(StopIteration, OSError, ValueError, AttributeError):
+        mirum = next(iter(importlib.metadata.distributions(name='mirum', path=folders)))
+        direct = json.loads(mirum.read_text('direct_url.json') or '{}')
         address = str(direct.get('url', ''))
         editable = bool(direct.get('dir_info', {}).get('editable'))
         git = str(direct.get('vcs_info', {}).get('commit_id', ''))
@@ -320,9 +323,9 @@ def step_aside(mine: Installed) -> None:
                     command.unlink(missing_ok=True)
                     old.rename(command)
                     raise
-            except OSError:
-                raise UpdateError('Windows did not let Mirum replace the file that starts it. Nothing was changed. '
-                                  f'Close every Mirum window, then run:\n  {BY_HAND}') from None
+            except OSError as exc:
+                raise UpdateError(f'Windows did not let Mirum replace the file that starts it ({exc.strerror or exc}). '
+                                  f'Nothing was changed. Close every Mirum window, then run:\n  {BY_HAND}') from None
 
 
 def install(mine: Installed, news: News | None) -> str:

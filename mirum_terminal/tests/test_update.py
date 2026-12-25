@@ -7,6 +7,7 @@ import subprocess
 import sys
 import time
 import tomllib
+import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -217,6 +218,22 @@ def test_a_library_in_use_is_noticed(tmp_path):
     assert update._in_use(tmp_path)
     ctypes.windll.kernel32.FreeLibrary.argtypes = [ctypes.c_void_p]
     ctypes.windll.kernel32.FreeLibrary(library._handle)
+
+
+def test_the_starter_is_not_held_open(tmp_path):
+    """Python runs ``mirum.exe`` as a zip on ``sys.path``. ``importlib.metadata`` opens each zip there and keeps it open,
+    and Windows then refuses the rename."""
+    starter = tmp_path / 'starter.exe'
+    with zipfile.ZipFile(starter, 'w') as z:
+        z.writestr('__main__.py', 'import os, sys, zipfile\n'
+                                  'opened = []\nreal = zipfile.ZipFile.__init__\n'
+                                  'zipfile.ZipFile.__init__ = lambda self, *a, **kw: opened.append(a) or real(self, *a, **kw)\n'
+                                  f'sys.path.append({str(ROOT)!r})\n'
+                                  'import httpx\nfrom mirum_terminal import cli, update\n'
+                                  'update.installed()\nhttpx.Client().close()\n'
+                                  'os.rename(sys.path[0], sys.path[0] + ".old")\nprint(opened)\n')
+    done = subprocess.run([sys.executable, str(starter)], cwd=tmp_path, capture_output=True, text=True, timeout=120)
+    assert done.stdout.strip() == '[]', done.stdout + done.stderr
 
 
 def test_update_loads_no_library_that_it_may_have_to_replace():
