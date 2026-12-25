@@ -299,8 +299,20 @@ def test_view_holds_the_mesh_and_needs_no_network(tmp_path):
     grid = np.frombuffer(zlib.decompress(base64.b64decode(part['points'])), dtype='<u2').reshape(-1, 3)
     assert np.allclose(np.array(data['low']) + grid / 65535 * np.array(data['span']), points, atol=1e-3)
     assert np.array_equal(np.frombuffer(zlib.decompress(base64.b64decode(part['faces'])), '<u4').reshape(-1, 3), faces)
-    assert not re.search(r'(?:src|href)\s*=|https?://|innerHTML|insertAdjacent|\beval\b', page)
-    assert "default-src 'none'" in page
+    # the only addresses are the four names that a 3MF file gives its own parts, which nothing opens
+    named = set(re.findall(r'https?://[^"\s<]+', page))
+    assert named == {'http://schemas.microsoft.com/3dmanufacturing/core/2015/02', 'http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel',
+                     'http://schemas.openxmlformats.org/package/2006/content-types', 'http://schemas.openxmlformats.org/package/2006/relationships'}
+    assert not re.search(r'(?:src|href)\s*=|innerHTML|insertAdjacent|\beval\b|importScripts|fetch\(|XMLHttpRequest|WebSocket|sendBeacon', page)
+    policy = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', page).group(1)
+    assert "default-src 'none'" in policy and 'http' not in policy and 'connect-src' not in policy
+
+
+def test_view_carries_the_slicing_code_once(tmp_path):
+    import slicing
+    page = _view(tmp_path)[2]
+    assert page.count(slicing.script()) == 1 and 'MIRUM_SLICING' not in page and page.count('</script>') == 1
+    assert all(m['name'] in page for m in slicing.materials())
 
 
 def test_files_made_later_are_listed_in_the_view(tmp_path):
