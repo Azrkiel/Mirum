@@ -100,6 +100,7 @@ packages = ["mirum_terminal"]
 "backend/engineering" = "mirum_terminal/_backend/engineering"
 "backend/gliders" = "mirum_terminal/_backend/gliders"
 "backend/reference_inputs" = "mirum_terminal/_backend/reference_inputs"
+"backend/slicing" = "mirum_terminal/_backend/slicing"
 "backend/vendor" = "mirum_terminal/_backend/vendor"
 "chatgpt_connection/__init__.py" = "mirum_terminal/_backend/chatgpt_connection/__init__.py"
 "chatgpt_connection/provider.py" = "mirum_terminal/_backend/chatgpt_connection/provider.py"
