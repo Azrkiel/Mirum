@@ -6,6 +6,7 @@ on:
     paths: &paths
       - "mirum_terminal/**"
       - "pyproject.toml"
+      - ".gitattributes"
       - "docs/terminal.md"
       - "docs/slicing.md"
       - "chatgpt_connection/provider.py"
@@ -101,6 +102,54 @@ jobs:
           assert len(found.times) == 3
           EOF
           "$python" read.py "$(ls parts/motor-housing-*/motor-housing.step)"
+      # The real command, started the way a person starts it, so that on Windows its own .exe is running meanwhile.
+      # Its address is main, which on a pull request is not the change being tested, so the first update is pointed at
+      # this commit in the installed copy, and that copy is told it is an older build. The second one is untouched.
+      - name: Update it with its own command
+        run: |
+          export PATH="$PWD/bin:$PATH"
+          tools=$UV_TOOL_DIR
+          unset UV_TOOL_DIR UV_TOOL_BIN_DIR  # it has to find its own folders
+          python=$tools/mirum/bin/python
+          test "$RUNNER_OS" != Windows || python=$tools/mirum/Scripts/python.exe
+          version() { "$python" -c "from importlib.metadata import version; print(version('$1'))"; }
+          wanted=$(version cryptography)
+          uv pip install --python "$python" --no-deps "cryptography<$wanted"  # a compiled library it has to replace
+          test "$(version cryptography)" != "$wanted"
+          cat > older.py <<'EOF'
+          import sys
+          from pathlib import Path
+          from mirum_terminal import update
+          folder = Path(update.__file__).parent
+          text = Path(update.__file__).read_text(encoding='utf-8')
+          here = "ARCHIVE = f'https://github.com/{REPO}/archive/refs/heads/main.zip'"
+          assert text.count(here) == 1
+          for name, new in (('update.py', text.replace(here, f'ARCHIVE = {sys.argv[1]!r}')),
+                            ('build-id.txt', 'e042ef573ebba47bdf21e674485bb5d5417d037d 2026-12-24')):
+              (folder / name).unlink()  # uv may have linked it to its cache
+              (folder / name).write_text(new, encoding='utf-8')
+          EOF
+          "$python" older.py "https://github.com/$REPO/archive/$SHA.zip"
+          mirum --version
+          if test "$RUNNER_OS" = Windows; then
+            "$python" -c "import time, cryptography.hazmat.bindings._rust; print('held', flush=True); time.sleep(600)" > held.txt &
+            until grep -q held held.txt; do sleep 1; done
+            if mirum update > refused.txt 2>&1; then cat refused.txt; exit 1; fi
+            cat refused.txt; grep -q "another Mirum window" refused.txt
+            kill %1; wait || true
+            sleep 3
+          fi
+          mirum update 2>&1 | tee update.txt
+          grep -q "Updated. You now have mirum .* (build ${SHA:0:7}, " update.txt
+          ! grep -q "Ignoring existing environment" update.txt
+          test "$(version cryptography)" = "$wanted"
+          mirum --version | grep "build ${SHA:0:7}"
+          ls bin
+          mirum make motor-housing --out updated --no-view
+          echo "== To the real main version"
+          mirum update --yes 2>&1 | tee update.txt
+          grep -q "Updated. You now have mirum " update.txt
+          mirum list
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
