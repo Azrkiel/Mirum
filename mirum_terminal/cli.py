@@ -9,7 +9,7 @@ import webbrowser
 from collections import Counter
 from pathlib import Path
 
-from . import __version__, build, reverie, shapes
+from . import __version__, build, reverie, shapes, update
 from .shapes import Shape, Size, SizeError
 from .signin import MESSAGES, NOTICE, USAGE_URL, Account, SignInError, Store, http_client, sign_in, sign_out
 
@@ -569,8 +569,14 @@ def edit_sizes(screen: Screen, shape: Shape, values: dict) -> dict | None:
 def menu(screen: Screen, store: Store) -> int:
     from . import attach
     offered = shapes.catalog()
+    notice = update.Notice(store.folder)
+    notice.start()
+    if os.name == 'nt':
+        update.tidy(notice.mine)
     while True:
         screen.line(f'\n{screen.bold("Mirum")} {__version__}   {screen.dim(status_text(store))}\n')
+        if news := notice.text():
+            screen.line(f'{screen.good(news)}\n')
         for n, s in enumerate(offered, 1):
             screen.line(f'  {n}  {screen.bold(s.title)}')
             screen.line(f'     {screen.dim(f"{s.about}. {s.gives}, {s.minutes}.")}')
@@ -649,7 +655,7 @@ def _for_drawings(p: argparse.ArgumentParser) -> None:
 
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog='mirum', description='Design parts from your terminal. Run it alone for the menu.')
-    p.add_argument('--version', action='version', version=f'mirum {__version__}')
+    p.add_argument('--version', action='version', version=update.version_text(__version__))
     sub = p.add_subparsers(dest='command', metavar='command')
     building = argparse.ArgumentParser(add_help=False)
     building.add_argument('--out', type=Path, metavar='FOLDER', help='where to save (a new folder is made inside it)')
@@ -688,6 +694,11 @@ def parser() -> argparse.ArgumentParser:
     sub.add_parser('status', help='who is signed in')
     models = sub.add_parser('models', help='the models your ChatGPT plan offers')
     models.add_argument('--use', metavar='MODEL', help='use this one from now on')
+    newer = sub.add_parser('update', help='install the newest version of Mirum')
+    newer.add_argument('--check', action='store_true', help='only say whether there is one, and what changed')
+    newer.add_argument('--yes', action='store_true', help='do not ask before replacing a copy of another branch')
+    newer.add_argument('--notice', choices=['on', 'off'],
+                       help='whether the menu says that a newer version is out (it asks GitHub once a day)')
     return p
 
 
@@ -741,6 +752,9 @@ def run(args, screen: Screen, store: Store) -> int:
         chosen = store.setting('model')
         for slug, name in offered.items():
             screen.line(f'{"*" if slug == chosen else " "} {slug:<28} {name}')
+    elif command == 'update':
+        done = update.command(screen, store.folder, check=args.check, sure=args.yes, notice=args.notice)
+        return EXIT_OK if done else EXIT_FAILED
     return EXIT_OK
 
 
@@ -752,7 +766,7 @@ def main(argv: list[str] | None = None) -> int:
     screen = Screen()
     try:
         return run(args, screen, Store())
-    except (SizeError, build.BuildError, SignInError) as exc:
+    except (SizeError, build.BuildError, SignInError, update.UpdateError) as exc:
         screen.settle()
         print(exc, file=sys.stderr)
         return EXIT_FAILED

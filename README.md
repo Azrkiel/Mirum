@@ -112,8 +112,8 @@ uv tool install --python 3.12 https://github.com/Azrkiel/Mirum/archive/refs/head
 mirum
 ```
 
-See [the terminal guide](docs/terminal.md) for what it can make and what still needs Docker. The rest of this
-section is the Docker version.
+`mirum update` installs the newest version. See [the terminal guide](docs/terminal.md) for what it can make and
+what still needs Docker. The rest of this section is the Docker version.
 
 For the deterministic **PicoGK regen chamber browser app**, see
 [the browser guide](docs/implementation/regen-browser.md). It provides parameter
