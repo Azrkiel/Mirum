@@ -19,7 +19,7 @@ def number(text):
     return float(value.replace(',', '')) * (1000 if unit == 'kg' else 1)
 
 
-def use(browser, view, pictures):
+def use(browser, view, pictures, whole):
     page = browser.new_page(viewport={'width': 1280, 'height': 900})
     page.set_default_timeout(90_000)
     trouble, asked = [], []
@@ -42,6 +42,19 @@ def use(browser, view, pictures):
     page.fill('#density', '60')
     heavy, stronger = answer()
     assert heavy > light and stronger >= force, (light, heavy, force, stronger)
+    page.click('#compare-open')  # every wall, infill and material for the same push
+    if whole:
+        page.wait_for_selector('body[data-compared=yes]', timeout=300_000)
+        cells = [[number(b.inner_text().split('\n')[0]) for b in row.locator('button').all()] for row in page.locator('#grid tbody tr').all()]
+        assert all(a <= b for row in cells for a, b in zip(row, row[1:])), cells  # more infill never breaks sooner
+        assert all(a <= b for one, two in zip(cells, cells[1:]) for a, b in zip(one, two)), cells  # nor do thicker walls
+        assert page.locator('#materials tbody tr').count() == page.locator('#material option').count()
+        page.screenshot(path=pictures / f'{view.parent.name}-compare.png')
+        page.locator('#grid tbody tr').last.locator('button').first.click()
+        assert abs(answer()[1] - cells[-1][0]) < 1e-9
+        page.fill('#density', '60')
+        stronger = answer()[1]
+    page.click('#compare-close')
     with page.expect_download() as saved:
         page.click('#save')
     path = pictures / saved.value.suggested_filename
@@ -51,6 +64,23 @@ def use(browser, view, pictures):
     page.select_option('#material', 'xps')  # foam is cut, not printed: its infill cannot be set
     answer()
     assert all(page.is_disabled(x) for x in ('#pattern', '#density', '#save')) and page.is_visible('#locked')
+    page.click('#tab-test')  # a bar of the material, broken in the model and by the person
+    page.select_option('#material', 'pla')
+    page.wait_for_selector('body[data-tested=yes]')
+    bar = number(page.inner_text('#force'))
+    assert page.locator('#tests button').count() == 4 and 'MPa' in page.inner_text('#weight')
+    page.screenshot(path=pictures / f'{view.parent.name}-bar.png')
+    page.select_option('#own-unit', '1')
+    page.fill('#own-force', str(bar / 2))
+    page.click('#own-add')
+    assert page.locator('#own-list li').count() == 1
+    page.click('#tab-slice')
+    halved = answer()[1]
+    assert 'Uses the bars you broke' in page.inner_text('#cautions') and .4 * stronger < halved < .6 * stronger, (stronger, halved)
+    page.click('#tab-test')
+    page.click('#own-list button')
+    page.click('#tab-slice')
+    answer()
     for other in range(1, page.locator('#which option').count()):  # a glider has several parts
         page.select_option('#which', index=other)
         assert answer()[1] > 0
@@ -66,6 +96,6 @@ if __name__ == '__main__':
     with sync_playwright() as p:
         chrome = p.chromium.launch(**({'executable_path': own} if own else {'channel': 'chrome'}),
                                    args=['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
-        for view in sys.argv[2:]:
-            use(chrome, Path(view), folder)
+        for n, view in enumerate(sys.argv[2:]):
+            use(chrome, Path(view), folder, whole=n == 0)  # the whole comparison takes a minute, so on one part
         chrome.close()

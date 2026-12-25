@@ -65,7 +65,8 @@ Parts are saved in a new folder in `Mirum` in your home folder, or where `--out`
 the 3D view. It has the mesh inside it and works offline. **Cut through** shows the inside.
 
 Its **Slice** tab turns the part into a print: choose the material, infill and wall thickness, see the weight and about how
-much force breaks it, and save a 3MF for Bambu Studio. See [Slice a part](slicing.md).
+much force breaks it, compare settings, and save a 3MF for Bambu Studio. **Test bar** breaks
+a bar of the material, and takes the result of one that you broke yourself. See [Slice a part](slicing.md).
 
 ## Describe a part, with your ChatGPT plan
 

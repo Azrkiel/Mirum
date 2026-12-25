@@ -39,7 +39,7 @@ const UPS = ["+Z", "-Z", "+X", "-X", "+Y", "-Y"];
 
 // Share of (measured / predicted) force that the published tests in docs/slicing.md fell in, widened to round numbers.
 // For what those tests do not cover, the wider range is a judgement and the page says so.
-const SPREAD = { "filament": [.65, 1.6], "powder-bed": [.6, 1.4], "none": [.7, 1.3], "grain": [.5, 1.4] };
+const SPREAD = { "filament": [.65, 1.6], "powder-bed": [.6, 1.4], "none": [.7, 1.3], "grain": [.5, 1.4], "layers": [.5, 1.4] };
 
 function material(id) { return MATERIALS.find((m) => m.id === id) || fail(`There is no material called ${id}`); }
 
@@ -51,7 +51,11 @@ function ranged(value, [low, high], what) {
 
 // The settings a part is made with, checked. Refuses infill settings for a material that is not printed.
 function settle(asked) {
-  const m = material(asked.material), process = PROCESSES[m.process], start = process.start;
+  const m = material(asked.material), process = PROCESSES[m.process], start = process.start, own = {};
+  if (asked.measured) { // what the person's own test bars took, as a share of what the data sheet says
+    own.measured = {};
+    for (const way of ["main", "across"]) if (asked.measured[way] !== undefined) own.measured[way] = ranged(asked.measured[way], [.2, 3], "Your own strength against the data sheet's");
+  }
   const up = process.infill ? asked.up ?? "+Z" : "+Z"; // only a printed part has layers
   if (!UPS.includes(up)) fail(`The print direction has to be one of ${UPS.join(", ")}`);
   if (!process.infill) {
@@ -60,12 +64,12 @@ function settle(asked) {
     }
     const grain = m.grain ? asked.grain ?? "X" : null;
     if (m.grain && !["X", "Y", "Z"].includes(grain)) fail("The grain has to run along X, Y or Z");
-    return { material: m.id, process: m.process, density: 100, up, grain };
+    return { material: m.id, process: m.process, density: 100, up, grain, ...own };
   }
   const pattern = asked.pattern ?? start.pattern;
   if (!process.patterns.includes(pattern)) fail(`${m.name} cannot be made with the infill pattern ${pattern}`);
   const density = ranged(asked.density ?? start.density, process.density, "Infill density");
-  const out = { material: m.id, process: m.process, pattern, density, up };
+  const out = { material: m.id, process: m.process, pattern, density, up, ...own };
   if (m.process === "filament") {
     out.walls = Math.round(ranged(asked.walls ?? start.walls, process.walls, "The number of walls"));
     out.skins = Math.round(ranged(asked.skins ?? start.skins, process.skins, "The number of top and bottom layers"));
@@ -79,6 +83,15 @@ function settle(asked) {
 }
 
 // Lines next to each other overlap a little, because a printed line has round sides (as slicers count it).
+// The material with the strengths that the person measured. ``main`` is along the layers or the grain, ``across`` is across
+// them. With only ``main`` known, a weaker spool is taken to hold together less well across its layers too.
+function corrected(m, { main, across } = {}) {
+  const one = main ?? 1, two = across ?? Math.min(1, one), by = (keys, share) => keys.filter((k) => m[k]).map((k) => [k, m[k] * share]);
+  const flat = ["strength", "bending"], up = ["strength_z", "bending_z", "crush_z"];
+  if (m.process === "none" && !m.grain) return { ...m, ...Object.fromEntries(by([...flat, ...up, "shear", "yields"], one)) };
+  return { ...m, ...Object.fromEntries([...by(flat, m.grain ? two : one), ...by(up, m.grain ? one : two), ...by(["shear"], two), ...by(["yields"], one)]) };
+}
+
 function wallThickness(walls, layer) {
   const overlap = layer * (1 - Math.PI / 4);
   return LINE + (walls - 1) * (LINE - overlap);
@@ -510,7 +523,7 @@ function stiffness(flat, up, poisson, shear, axis) {
 
 // What the part is made of, in the print frame: the solid, and the infill as a solid of its own.
 function phases(settings) {
-  const m = material(settings.material), axis = m.grain ? "XYZ".indexOf(settings.grain) : 2;
+  const m = corrected(material(settings.material), settings.measured), axis = m.grain ? "XYZ".indexOf(settings.grain) : 2;
   const shear = m.shear_modulus ?? Math.min(m.modulus, m.modulus_z) / (2 * (1 + m.poisson));
   const solid = stiffness(m.modulus, m.modulus_z, m.poisson, shear, axis);
   if (settings.density >= 100) return { m, axis, solid, infill: solid };
@@ -646,9 +659,10 @@ function predict(mesh, settings, load, options = {}) {
   if (!pushed.size) fail("The loaded spot is too small to work with. Make it larger");
   const typical = Math.max(...held.values()), fixed = new Set();
   for (const [k, w] of held) if (w > .15 * typical) fixed.add(k);
-
   // only what hangs together with the held face can carry load
   const present = new Uint8Array(all.length), todo = [], corners = (id) => { const i = id % nx, j = Math.floor(id / nx) % ny, k = Math.floor(id / (nx * ny)); return CORNERS.map((o) => nodeAt(i + o[0], j + o[1], k + o[2])); };
+  // ``load.within`` [axis, x0, x1]: only what breaks between these counts
+  const along = (k, q) => { const w = nx + 1, i = k % w, j = Math.floor(k / w) % (ny + 1), l = Math.floor(k / (w * (ny + 1))); return solid.back([i * h[0], j * h[1], l * h[2]])[q]; };
   for (let id = 0; id < all.length; id++) if (all[id] >= least && corners(id).some((k) => fixed.has(k))) { present[id] = 1; todo.push(id); }
   while (todo.length) {
     const id = todo.pop(), i = id % nx, j = Math.floor(id / nx) % ny, k = Math.floor(id / (nx * ny));
@@ -744,7 +758,7 @@ function predict(mesh, settings, load, options = {}) {
   let worst = { use: 0 }, bends = 0;
   const order = [];
   for (let v = 0; v < count; v++) {
-    if (beside[v]) continue;
+    if (beside[v] || load.within && !(along(places[v], load.within[0]) >= load.within[1] && along(places[v], load.within[0]) <= load.within[2])) continue;
     const here = stress.subarray(6 * v, 6 * v + 6), steep = Math.hypot(inward[3 * v], inward[3 * v + 1], inward[3 * v + 2]);
     const surface = steep > .15 * weight[v], inInfill = room[v] > .75 * weight[v];
     if (!surface && !inInfill) continue; // inside solid material the mean across the section covers it
@@ -775,7 +789,7 @@ function predict(mesh, settings, load, options = {}) {
   if (!(worst.use > 0)) fail("The force puts no stress on the part. Choose another spot or direction");
   let give = 0;
   for (let i = 0; i < size; i++) give += force[i] * u[i];
-  const force_n = 1 / worst.use, spreadOf = m.grain ? SPREAD.grain : SPREAD[m.process];
+  const force_n = 1 / worst.use, spreadOf = m.grain ? SPREAD.grain : worst.mode === "layers" && m.process === "filament" ? SPREAD.layers : SPREAD[m.process];
   return { force: force_n, low: force_n * spreadOf[0], high: force_n * spreadOf[1], bends: m.yields ? Math.min(1 / bends, force_n) : null, at: solid.back(worst.at),
     mode: worst.mode, infill: worst.infill, give: give * force_n, bricks: list.length, rounds: u.rounds, brick: h };
 }
@@ -963,6 +977,30 @@ function endOf(mesh, axis, side) {
   return Uint32Array.from(found);
 }
 
+// ------------------------------------------------------------------ a test of the material
+// Bars that a person can print or cut, and break with a bucket: laid on two supports and loaded in the middle, or pulled
+// along. The long side is X, the bar is loaded towards -Z. ``up`` +X is a bar printed standing, so its layers are pulled apart.
+
+const SPAN = 100; // between the supports, mm
+const barSize = (id) => id === "xps" ? [120, 20, 10] : [120, 10, 4]; // a strip of foam as thin as that would break under an empty bucket
+const TESTS = ["bend", "pull"];
+
+function testBar(settings, test, { size = barSize(settings.material), span = SPAN, bricks } = {}) {
+  if (!TESTS.includes(test)) fail(`The test has to be one of ${TESTS.join(", ")}`);
+  const [long, wide, thick] = size, bend = test === "bend", past = 1.5 * thick, half = bend ? span / 2 : long / 2, p = [];
+  // One half of the bar is enough: on two supports it bends as if held in the middle. The model holds it a little further on,
+  // so that neither the hold nor an end wall is where the bar breaks.
+  for (const z of [0, thick]) for (const y of [0, wide]) for (const x of [-past, half]) p.push(x, y, z);
+  const mesh = makeMesh(p, BOX), end = (side) => endOf(mesh, 0, side), times = bend ? 2 : 1;
+  const r = predict(mesh, settings, { held: end(-1), pushed: { triangles: end(1) }, direction: bend ? [0, 0, 1] : [1, 0, 0],
+    within: bend ? [0, 0, half] : [0, .2 * half, .7 * half] }, { bricks });
+  const share = bend ? (half - r.at[0]) / half : 1; // the bending is a little more in the middle than where it was read
+  const force = times * share * r.force, stress = bend ? 3 * force * span / (2 * wide * thick * thick) : force / (wide * thick);
+  return { ...r, force, low: times * share * r.low, high: times * share * r.high, bends: r.bends && times * share * r.bends, stress, size, span,
+    at: [long / 2 + (bend ? r.at[0] : 0), r.at[1], r.at[2]] };
+}
+const BOX = [0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 0, 1, 4, 1, 5, 4, 2, 6, 3, 3, 6, 7, 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5];
+
 // A load to start from: held at one end of the part's longest side, pushed at the other, the way it bends most easily.
 function startingLoad(mesh) {
   const long = mesh.size.indexOf(Math.max(...mesh.size)), others = [0, 1, 2].filter((k) => k !== long), thin = mesh.size[others[0]] < mesh.size[others[1]] ? others[0] : others[1];
@@ -1064,5 +1102,5 @@ ${kept.join("\n")}
 }
 
 return { SliceError, PATTERNS, PROCESSES, MATERIALS, SPREAD, UPS, LINE, material, settle, wallThickness, makeMesh, measure, neighbours, normalOf, faceAt, stand,
-  outlines, distances, sample, cellsFor, weigh, layerLines, endOf, startingLoad, predict, threeMf, zip };
+  outlines, distances, sample, cellsFor, weigh, layerLines, endOf, startingLoad, predict, corrected, TESTS, barSize, testBar, SPAN, BOX, threeMf, zip };
 })("MIRUM_MATERIALS");
