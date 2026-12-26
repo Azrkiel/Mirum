@@ -71,7 +71,14 @@ and anything that people rely on for their safety looked at by an expert.
 
 The solid has the exact outline, thickness and holes. Vias are left out. A part is a plain box or cylinder with the size of its package.
 Where the name of its footprint does not say how high it is, it gets 1 mm, and a note names it. `<name>-solid.mir` is an ordinary
-assembly in Reverie, so a case can be built around it: `corner` and `hole_1`, `hole_2` and so on are points of the plate that other parts
-can use.
+assembly in Reverie, so a case can be built around it. The board, and its plate alone, name these points for other parts:
+
+| Point | Where it is |
+|---|---|
+| `corner` | The lower left corner, on the lower side |
+| `hole_1`, `hole_2`, ... | The middle of each screw hole on the upper side, the widest first |
+| `at_j1`, `at_j2`, ... | The middle of each connector, by its name, on the side of the board where it stands |
+
+So `place board = pcb { attach = [hole_1, post.top]; }` sets the whole board on a post.
 
 An outline of more than 45 lines and bows has no solid yet, and a solid takes the 120 widest holes.

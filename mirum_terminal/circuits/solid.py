@@ -13,6 +13,8 @@ from .engine import CircuitError
 
 ASSUMED = 1.0  # mm that a part stands up where nothing says how high it is
 MOST_HOLES = 120  # a design file has room for about this many
+MOST_POINTS = 32  # of each kind that the board names for others to attach to
+CONNECTOR = re.compile(r'(J|P|X|CN|CON|USB)\d+$|.*(connector|header|terminal|usb|jst|jack|socket)', re.I)
 MOST_CORNERS = 45  # what the language solves within its limits is the cube of this
 
 
@@ -49,6 +51,25 @@ def _slot(a, b, width: float) -> list:
             {'line': [at(b, 0, 1), at(a, 0, 1)]}, {'arc': [at(a, 0, 1), at(a, -1, 0), at(a, 0, -1)]}]
 
 
+def points(look: dict) -> dict:
+    """The places that a case or a cable needs, by name: ``corner`` is the lower left corner of the lower side, ``hole_1`` and so
+    on are the middles of the screw holes on the upper side, the widest first, and ``at_j1`` is the middle of the connector J1
+    on the side of the board on which it stands. A case that is built from the numbers finds the same names here."""
+    thick = look['thickness']
+    screws = [h['at'] for h in _holes(look) if not h['plated'] and 'to' not in h][:MOST_POINTS]
+    out = {'corner': [0, 0, 0], **{f'hole_{i}': [*at, thick] for i, at in enumerate(screws, 1)}}
+    names = set(out)
+    for p in [p for p in look['parts'] if CONNECTOR.match(p['name']) or CONNECTOR.match(p.get('footprint') or '')][:MOST_POINTS]:
+        c = p['corners']
+        out[word(f'at_{p["name"]}', names, 'at')] = [*((c[0][k] + c[2][k]) / 2 for k in (0, 1)), 0 if p['back'] else thick]
+    return out
+
+
+def _holes(look: dict) -> list:
+    # The screws first, then the widest.
+    return sorted((h for h in look['holes'] if not h['via']), key=lambda h: (h['plated'], -h['width']))
+
+
 def _plate(name: str, look: dict, notes: list) -> str:
     outer = [w['pieces'] for w in look['outline'] if not w['opening']]
     if len(outer) != 1:
@@ -57,14 +78,11 @@ def _plate(name: str, look: dict, notes: list) -> str:
     ways = [w['pieces'] for w in look['outline'] if w['opening']]
     if max(map(len, [*outer, *ways])) > MOST_CORNERS:
         raise CircuitError(f'The outline of the board has more than {MOST_CORNERS} lines and bows, too many for a solid')
-    holes = [h for h in look['holes'] if not h['via']]
-    holes.sort(key=lambda h: (h['plated'], -h['width']))  # the screws first, then the widest
+    holes = _holes(look)
     if len(holes) > MOST_HOLES:
         notes.append(f'The solid has the {MOST_HOLES} widest of its {len(holes)} holes, and no vias.')
-    screws = [h['at'] for h in holes if not h['plated'] and 'to' not in h][:32]
     lines = ['language mirum "0.5";', f'// The bare board: {mm(look["thickness"])} thick.', f'part {name}',
-             *[f'  export hole_{i} = [{mm(x)}, {mm(y)}, {mm(look["thickness"])}];' for i, (x, y) in enumerate(screws, 1)],
-             '  export corner = [0 mm, 0 mm, 0 mm];', '{', f'  let thickness = {mm(look["thickness"])};']
+             *[f'  export {n} = [{", ".join(map(mm, at))}];' for n, at in points(look).items()], '{', f'  let thickness = {mm(look["thickness"])};']
 
     def cut(step: str, way: list, distance='thickness'):
         lines.extend([f'  sketch {step}_outline {{', '    plane = "XY";', '    offset = 0 mm;', f'    profile = [{", ".join(_way(way))}];', '  }',
@@ -157,4 +175,6 @@ def model(title: str, look: dict) -> tuple[Model, list]:
     if assumed:
         few = ', '.join(assumed[:8]) + (f' and {len(assumed) - 8} more' if len(assumed) > 8 else '')
         notes.append(f'Nothing says how high these parts are, so they are {ASSUMED:g} mm in the solid: {few}.')
-    return make_model([t.encode() for t in ['\n'.join([*lines, *placed, '}', '']), *sources]]), notes
+    # The whole board has the points of its plate, so a case can hold it with all its parts on it.
+    given = [f'  export {n} = board.{n};' for n in points(look)]
+    return make_model([t.encode() for t in ['\n'.join([*lines, *placed, *given, '}', '']), *sources]]), notes
