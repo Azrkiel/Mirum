@@ -9,6 +9,8 @@ on:
       - ".gitattributes"
       - "docs/terminal.md"
       - "docs/slicing.md"
+      - "docs/circuits.md"
+      - "examples/circuits/**"
       - "chatgpt_connection/provider.py"
       - "backend/cem/**"
       - "backend/dragsters/**"

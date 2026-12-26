@@ -81,15 +81,15 @@ def add_files(path: Path, files) -> None:
     start, end = _template().split(MARK)
     names = {name for name, _ in files}
     data['files'] = [*(f for f in data['files'] if f[0] not in names), *files]
-    path.write_text(start + _safe(data) + end, encoding='utf-8')
+    path.write_text(start + safe(data) + end, encoding='utf-8')
 
 
-def _safe(data: dict) -> str:
+def safe(data: dict) -> str:
     # Names and notes can come from a model or a file: nothing in the data may end the script element.
     text = json.dumps(data, allow_nan=False)
     return text.replace('<', '\\u003c').replace('\u2028', '\\u2028').replace('\u2029', '\\u2029')
 
 
 def write_view(path: Path, title: str, meshes, **about) -> None:
-    data = _safe(view_data(title, meshes, **about))
+    data = safe(view_data(title, meshes, **about))
     path.write_text(_template().replace(MARK, data), encoding='utf-8')

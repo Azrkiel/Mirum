@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src blob: data:; worker-src blob:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Mirum circuit</title>
+<style>
+:root { color-scheme: dark; --bg: #0b0f14; --panel: #111820; --line: #243040; --text: #dbe5ee; --dim: #8b9bab; --ok: #7ddc9a; --bad: #ff8a7a; --accent: #f2b56b; --wire: #57b98a; --body: #c9b48a; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { display: grid; grid-template-columns: minmax(280px, 360px) 1fr; background: var(--bg); color: var(--text); font: 14px/1.5 ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace; }
+aside { overflow: auto; padding: 24px; background: var(--panel); }
+h1 { margin: 0 0 16px; font-size: 18px; line-height: 1.3; text-wrap: balance; overflow-wrap: anywhere; }
+h2 { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: var(--accent); }
+section { margin-top: 32px; }
+p { margin: 8px 0; color: var(--dim); }
+button, select, input { font: inherit; color: var(--text); background: var(--bg); border: 1px solid #5d6f82; border-radius: 4px; padding: 4px 12px; min-height: 32px; min-width: 0; }
+button { cursor: pointer; }
+button:hover, select:hover, input:hover { border-color: var(--accent); }
+button:focus-visible, select:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button:disabled { opacity: .6; cursor: not-allowed; }
+input[type=range] { width: 100%; padding: 0; border: 0; background: none; accent-color: var(--accent); }
+input[aria-invalid=true] { border-color: var(--bad); }
+label { display: block; color: var(--dim); }
+form { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+form > label { grid-column: 1 / -1; }
+ul { margin: 0 0 12px; padding: 0; list-style: none; }
+#signals li { display: grid; grid-template-columns: 20px 1fr auto 32px; gap: 8px; align-items: center; min-height: 32px; }
+#signals span.name { overflow-wrap: anywhere; }
+#signals .value, td { font-variant-numeric: tabular-nums; }
+.key { width: 20px; height: 0; border-top: 3px solid; }
+.quiet { border-color: transparent; background: none; color: var(--dim); padding: 0; min-width: 32px; }
+.knob { margin: 16px 0; }
+.knob header { display: grid; grid-template-columns: 1fr 112px 32px; gap: 8px; align-items: center; }
+.knob input[type=text] { text-align: right; }
+.wide { width: 100%; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+.row > * { flex: 1; }
+.problem { color: var(--bad); }
+main { display: grid; grid-template-rows: minmax(180px, 1fr) auto minmax(180px, 1fr); min-width: 0; min-height: 0; }
+main.no-plot { grid-template-rows: 1fr auto; }
+main.no-drawing { grid-template-rows: auto 1fr; }
+#sheet { position: relative; min-height: 0; overflow: hidden; }
+#sheet > svg { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#sheet .controls { position: absolute; left: 16px; top: 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#sheet .controls label { display: flex; gap: 8px; align-items: center; padding: 0 12px; min-height: 32px; background: var(--panel); border-radius: 4px; color: var(--text); }
+input[type=checkbox] { min-height: 0; accent-color: var(--accent); }
+#bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 8px 16px; background: var(--panel); }
+#bar output { font-variant-numeric: tabular-nums; }
+#state { margin-left: auto; color: var(--dim); }
+#plots { position: relative; min-height: 0; overflow: auto; padding: 8px 16px 0; }
+#plots > svg { display: block; width: 100%; touch-action: pan-y; cursor: crosshair; }
+#tip { position: fixed; z-index: 3; pointer-events: none; max-width: 360px; padding: 8px 12px; background: var(--panel); border-radius: 4px; box-shadow: 0 1px 2px #000a, 0 4px 16px #000a; }
+#tip div { display: grid; grid-template-columns: 20px auto 1fr; gap: 0 8px; align-items: center; }
+#tip strong { font-variant-numeric: tabular-nums; }
+#tip span { color: var(--dim); overflow-wrap: anywhere; }
+#menu { position: fixed; z-index: 4; display: grid; min-width: 200px; padding: 8px; background: var(--panel); border-radius: 8px; box-shadow: 0 1px 2px #000a, 0 8px 24px #000c; }
+#menu button { display: flex; justify-content: space-between; gap: 24px; border-color: transparent; background: none; text-align: left; }
+#menu button:hover, #menu button:focus-visible { background: var(--line); }
+#menu span { color: var(--dim); }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; white-space: nowrap; }
+th { padding: 4px 12px 4px 0; font-weight: 400; color: var(--dim); text-align: left; }
+td { padding: 4px 12px 4px 0; text-align: right; }
+#trouble { padding: 12px 16px; border-left: 3px solid var(--bad); background: #2a1b1b; color: var(--text); overflow-wrap: anywhere; }
+[hidden] { display: none !important; }
+/* the drawing */
+.wire, .bus, .body, .grab, .cross { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.wire { stroke: var(--wire); stroke-width: .2; }
+.bus { stroke: #6fb1ff; stroke-width: .5; }
+.dot { fill: var(--wire); }
+.cross { stroke: #6fb1ff; stroke-width: .2; }
+.body { stroke: var(--body); stroke-width: .2; }
+.body.ink { fill: var(--body); }
+.body.paper { fill: #1c2530; }
+.left-out { opacity: .45; }
+.sheet rect { fill: #1c2530; stroke: var(--accent); stroke-width: .2; cursor: pointer; }
+#sheet text { font-family: inherit; fill: var(--text); }
+#sheet text.field { fill: #a9bccd; }
+#sheet text.note { fill: #6fb1ff; }
+.grab { stroke: transparent; stroke-width: 2; cursor: pointer; fill: transparent; }
+polyline.grab { fill: none; }
+.part:hover .body, .picked .body { stroke: var(--accent); }
+.wire.lit { stroke: var(--accent); stroke-width: .4; }
+.tag { cursor: pointer; }
+.tag rect { fill: #10202b; stroke: #3b6f8f; stroke-width: .12; }
+.tag.amps rect { fill: #2a2113; stroke: #8f7238; }
+/* the plots */
+#plots text { font-size: 12px; fill: var(--dim); }
+#plots .axis-title { fill: var(--text); }
+.grid { stroke: #1d2733; stroke-width: 1; }
+.curve { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.cursor { stroke: var(--text); stroke-width: 1; }
+.cursor.b { stroke-dasharray: 6 4; }
+.hair { stroke: var(--dim); stroke-width: 1; }
+.pull { fill: #f2b56b33; }
+@media (max-width: 860px) { body { display: flex; flex-direction: column-reverse; justify-content: flex-end; height: auto; } main { grid-template-rows: 60vh auto auto; } main.no-plot { grid-template-rows: 60vh auto; } main.no-drawing { grid-template-rows: auto auto; } button, select, input[type=text] { min-height: 44px; } }
+@media (prefers-reduced-motion: no-preference) { button, select, input { transition: border-color .15s; } }
+</style>
+</head>
+<body>
+<aside>
+  <h1 id="title"></h1>
+  <form id="analysis-form"><label for="analysis">Analysis</label><input id="analysis" type="text" list="analyses" spellcheck="false" autocomplete="off"><button>Run</button><datalist id="analyses"></datalist></form>
+  <p id="analysis-says"></p>
+  <section><h2>Signals</h2>
+    <ul id="signals"></ul>
+    <form id="signal-form"><label for="signal">Add a voltage, a current or a formula</label><input id="signal" type="text" list="known" placeholder="V(out) * I(R1)" spellcheck="false" autocomplete="off"><button>Add</button><datalist id="known"></datalist></form>
+    <p id="how">Or click a wire or a part on the drawing.</p>
+  </section>
+  <section id="values"><h2>Values</h2>
+    <div id="knobs"></div>
+    <div class="row"><select id="tunable" aria-label="Part to change"></select><select id="series" aria-label="Values to choose from"><option value="any">Any value</option><option>E6</option><option>E12</option><option>E24</option><option>E48</option><option>E96</option><option>E192</option></select></div>
+    <form id="several-form" style="margin-top: 12px"><label for="several" id="several-label">Compare several values</label><input id="several" type="text" placeholder="1k, 2k2, 10k" spellcheck="false" autocomplete="off"><button id="several-go">Compare</button></form>
+    <p id="several-says" role="status"></p>
+  </section>
+  <section id="measured"><h2>Measured</h2><div class="scroll"><table id="measures"></table></div><p>Over the part of the plot that you see.</p></section>
+  <section id="rest"><h2>At rest</h2><div class="scroll"><table id="resting"></table></div></section>
+  <section><h2>Save</h2><div class="row"><button id="save-csv">CSV</button><button id="save-png">Picture</button><button id="save-setup">Setup</button></div><p id="setup-how"></p></section>
+  <section id="notes-box"><h2>Notes</h2><div id="notes"></div></section>
+</aside>
+<main>
+  <div id="sheet">
+    <div class="controls"><select id="sheets" aria-label="Sheet"></select><label><input type="checkbox" id="volts" checked>Voltages</label><label><input type="checkbox" id="amps">Currents</label><button id="fit">Fit</button></div>
+  </div>
+  <div id="bar">
+    <span class="row" id="cursor-box"><button id="cursor-a" aria-pressed="true">Cursor A</button><button id="cursor-b" aria-pressed="false">Cursor B</button><button id="whole">Whole range</button></span>
+    <output id="between"></output>
+    <span id="state" role="status"></span><button id="stop" hidden>Stop</button>
+  </div>
+  <div id="trouble" role="alert" hidden></div>
+  <div id="plots"></div>
+</main>
+<div id="tip" hidden></div>
+<div id="menu" role="menu" hidden></div>
+<script>
+/*MIRUM_CIRCUIT_LOGIC*/
+</script>
+<script>
+"use strict";
+const data = "MIRUM_CIRCUIT_DATA";
+const L = circuitLogic, $ = (id) => document.getElementById(id);
+const COLORS = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"];
+const make = (tag, attributes = {}, ...inner) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attributes)) e.setAttribute(k, v); e.append(...inner); return e; };
+const grow = (into, tree) => { for (const [tag, attributes, inner] of tree) { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [k, v] of Object.entries(attributes)) e.setAttribute(k, v); if (Array.isArray(inner)) grow(e, inner); else if (inner !== undefined) e.textContent = inner; into.append(e); } return into; };
+
+// What the person set. It is what "Setup" saves.
+const setup = { analysis: data.setup.analysis, signals: data.setup.signals.map((name, i) => ({ name, slot: i })), values: { ...data.setup.values }, knobs: Object.keys(data.setup.values), series: data.setup.series, several: null };
+const seen = { rest: null, main: null, several: [], view: null, cursors: { a: null, b: null }, putting: "a", sheet: 0, box: null, tunable: [], signals: new Map() };
+
+// ---------------------------------------------------------------- the engine, in a worker
+
+const engine = (() => {
+  const work = `let calls; const ready = (async (m) => { calls = (await WebAssembly.instantiate(m)).exports; });
+    onmessage = async ({ data }) => {
+      if (data.module) { try { await ready(data.module); postMessage({ up: true }); } catch (e) { postMessage({ dead: String(e) }); } return; }
+      try {
+        const text = new TextEncoder().encode(JSON.stringify(data.request)), at = calls.morpheus_room(text.length);
+        new Uint8Array(calls.memory.buffer, at, text.length).set(text);
+        const packed = BigInt.asUintN(64, calls.morpheus_run(at, text.length)), place = Number(packed >> 32n), size = Number(packed & 0xffffffffn);
+        const report = JSON.parse(new TextDecoder().decode(new Uint8Array(calls.memory.buffer, place, size)));
+        calls.morpheus_free(at, text.length); calls.morpheus_free(place, size);
+        postMessage({ report });
+      } catch (e) { postMessage({ dead: String(e) }); }
+    };`;
+  let module, worker, waiting = null;
+  const start = () => new Promise((good, bad) => {
+    const address = URL.createObjectURL(new Blob([work], { type: "text/javascript" }));
+    worker = new Worker(address);
+    URL.revokeObjectURL(address);
+    worker.onmessage = ({ data: said }) => { if (said.up) return good(); if (said.dead) { bad(new Error(said.dead)); const w = waiting; waiting = null; w?.bad(new Error(said.dead)); restart(); return; } const w = waiting; waiting = null; w?.good(said.report); };
+    worker.onerror = (e) => bad(new Error(e.message || "the page could not start its engine"));
+    worker.postMessage({ module });
+  });
+  let up;
+  const restart = () => { worker?.terminate(); up = start(); up.catch(() => {}); };
+  return {
+    async open() {
+      const bytes = Uint8Array.from(atob(data.engine), (c) => c.charCodeAt(0));
+      const plain = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer();
+      module = await WebAssembly.compile(plain);
+      restart();
+      await up;
+    },
+    async ask(request) { await up; return new Promise((good, bad) => { waiting = { good, bad }; worker.postMessage({ request }); }); },
+    stop() { const w = waiting; waiting = null; restart(); w?.bad(new Stopped()); },
+  };
+})();
+class Stopped extends Error {}
+
+// One run at a time. While one is under way only the newest wish waits, so a slider never queues up behind itself.
+let busy = false, next = null;
+async function run(quick = false) {
+  if (busy) { next = { quick }; return; }
+  busy = true;
+  document.body.dataset.busy = "yes";
+  const slow = setTimeout(() => { $("state").textContent = "Working"; $("stop").hidden = false; }, 400);
+  try {
+    const began = performance.now(), tune = { ...setup.values }, more = quick ? { quick: true } : {};
+    const rest = await engine.ask(L.request(data.request, [".op"], { tune }));
+    if (rest.status !== "pass") throw rest.refusal;
+    resting(rest);
+    const plotted = !/^\.op\b/i.test(setup.analysis), watch = setup.signals.map((s) => s.name);
+    let main = null; const several = [];
+    if (plotted && watch.length) {
+      main = await engine.ask(L.request(data.request, [setup.analysis], { tune, watch, ...more }));
+      if (main.status !== "pass") throw main.refusal;
+      for (const value of setup.several?.values ?? []) {
+        const one = await engine.ask(L.request(data.request, [setup.analysis], { tune: { ...tune, [setup.several.part]: value }, watch, ...more }));
+        if (one.status !== "pass") { one.refusal.message = `With ${setup.several.part} at ${L.show(value, setup.several.unit)}: ${one.refusal.message}`; throw one.refusal; }
+        several.push({ value, result: one.results[0] });
+      }
+    }
+    seen.main = main?.results[0] ?? null;
+    seen.several = several;
+    seen.report = main ?? rest;
+    $("trouble").hidden = true;
+    say(main ?? rest);
+    const ms = performance.now() - began;
+    $("state").textContent = quick ? "Quick look" : `Done in ${ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toPrecision(2)} s`}`;
+    document.body.dataset.took = Math.round(ms);
+    draw();
+  } catch (e) {
+    if (e instanceof Stopped) $("state").textContent = "Stopped";
+    else { $("state").textContent = ""; refuse(e); }
+  } finally {
+    clearTimeout(slow);
+    $("stop").hidden = true;
+    busy = false;
+    delete document.body.dataset.busy;
+    if (next) { const wish = next; next = null; run(wish.quick); }
+    else document.body.dataset.ready = "yes";
+  }
+}
+$("stop").addEventListener("click", () => { next = null; engine.stop(); });
+function refuse(e) {
+  const where = e.line ? ` (${e.file ? `${e.file}, ` : ""}line ${e.line})` : "";
+  $("trouble").textContent = `${e.message ?? e}${where}`;
+  $("trouble").hidden = false;
+}
+
+// ---------------------------------------------------------------- at rest
+
+/** Takes what the operating point says: the names of all signals, and the numbers on the drawing. */
+function resting(report) {
+  const nets = report.drawing?.nets ?? {}, parts = report.drawing?.parts ?? {}, own = new Map(), byNet = new Map(), byPart = new Map();
+  for (const s of report.results[0].signals) {
+    const [, kind, inside] = /^(\w+)\((.*)\)$/s.exec(s.name), name = kind === "v" ? L.shown(nets[inside] ?? inside) : parts[inside] ?? inside;
+    const signal = { name: `${kind[0].toUpperCase()}${kind.slice(1)}(${name})`, unit: s.unit, value: s.values[0], of: name };
+    own.set(signal.name, signal);
+    if (kind === "v") byNet.set(name, signal);
+    else byPart.set(name, [...(byPart.get(name) ?? []), signal]);
+  }
+  Object.assign(seen, { signals: own, byNet, byPart, rest: report.results[0] });
+  $("known").replaceChildren(...[...own.keys()].map((v) => make("option", { value: v })));
+  $("resting").replaceChildren(make("tbody", {}, ...[...byNet.values()].map((s) => make("tr", {}, make("th", { scope: "row" }, s.of), make("td", {}, L.show(s.value, "V"))))));
+  tunables(report.values);
+  write();
+}
+
+// ---------------------------------------------------------------- the drawing
+
+const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+svg.setAttribute("role", "img");
+svg.setAttribute("aria-label", "The drawing, with the voltage of every wire at rest. The same voltages are in the list At rest.");
+$("sheet").prepend(svg);
+function write() {
+  if (!data.picture) return;
+  const sheet = data.picture.sheets[seen.sheet], nets = new Map(), parts = new Map();
+  if ($("volts").checked) data.picture.nets.forEach((name, k) => { const s = seen.byNet?.get(name); if (s && name !== "GND") nets.set(k, L.show(s.value, "V", 3)); });
+  // Where one number says it: a part with two pins.
+  if ($("amps").checked) for (const p of sheet.parts) { const list = seen.byPart?.get(p.reference)?.filter((s) => s.unit === "A"); if (p.pins.length === 2 && list?.length === 1) parts.set(p.reference, L.show(Math.abs(list[0].value), "A", 3)); }
+  const { tree, box } = L.drawing(sheet, { nets, parts });
+  svg.replaceChildren();
+  grow(svg, tree);
+  if (!seen.box) seen.box = box;
+  svg.setAttribute("viewBox", seen.box.join(" "));
+}
+const spot = (e) => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse()); return [p.x, p.y]; };
+function zoom(by, [x, y]) {
+  const [a, b, w, h] = seen.box;
+  if (w * by > 5000 || w * by < 5) return;
+  seen.box = [x - (x - a) * by, y - (y - b) * by, w * by, h * by];
+  svg.setAttribute("viewBox", seen.box.join(" "));
+}
+svg.addEventListener("wheel", (e) => { e.preventDefault(); zoom(e.deltaY > 0 ? 1.15 : 1 / 1.15, spot(e)); }, { passive: false });
+let pulled = null;
+svg.addEventListener("pointerdown", (e) => { pulled = { from: spot(e), far: false, x: e.clientX, y: e.clientY }; });
+svg.addEventListener("pointermove", (e) => {
+  if (!pulled) return over(e);
+  if (!pulled.far && Math.hypot(e.clientX - pulled.x, e.clientY - pulled.y) < 4) return;
+  if (!pulled.far) { pulled.far = true; svg.setPointerCapture(e.pointerId); $("tip").hidden = true; }
+  const [x, y] = spot(e);
+  seen.box[0] += pulled.from[0] - x; seen.box[1] += pulled.from[1] - y;
+  svg.setAttribute("viewBox", seen.box.join(" "));
+});
+svg.addEventListener("pointerup", (e) => { const far = pulled?.far; pulled = null; if (!far) pick(e); });
+svg.addEventListener("pointercancel", () => { pulled = null; });
+svg.addEventListener("pointerleave", () => { $("tip").hidden = true; light(null); });
+const under = (e) => { const g = e.target.closest?.("[data-net], [data-part], [data-sheet]"); return g ? g.dataset : {}; };
+function light(net) { for (const w of svg.querySelectorAll(".wire")) w.classList.toggle("lit", net !== null && w.dataset.net === net); }
+function over(e) {
+  const { net, part } = under(e);
+  light(net ?? null);
+  const list = net !== undefined ? [seen.byNet?.get(data.picture.nets[net])] : seen.byPart?.get(part) ?? [];
+  tip(e, net !== undefined ? data.picture.nets[net] : part, list.filter(Boolean).map((s) => [null, L.show(s.value, s.unit), s.name]));
+}
+function pick(e) {
+  const { net, part, sheet } = under(e);
+  if (sheet !== undefined) { seen.sheet = +sheet; $("sheets").value = sheet; seen.box = null; return write(); }
+  if (net !== undefined) return add(`V(${data.picture.nets[net]})`);
+  const list = seen.byPart?.get(part);
+  if (!list?.length) return;
+  const value = seen.tunable.find((v) => v.part === part);
+  menu(e, [...list.map((s) => [s.name, L.show(s.value, s.unit), () => add(s.name)]), ...(value ? [[`Change ${part}`, L.show(value.value, value.unit), () => knob(part)]] : [])]);
+}
+function menu(e, items) {
+  $("tip").hidden = true;
+  $("menu").replaceChildren(...items.map(([name, value, act]) => { const b = make("button", { role: "menuitem" }, name, make("span", {}, value)); b.addEventListener("click", () => { $("menu").hidden = true; act(); }); return b; }));
+  $("menu").hidden = false;
+  const { offsetWidth: w, offsetHeight: h } = $("menu");
+  $("menu").style.left = `${Math.min(e.clientX, innerWidth - w - 8)}px`;
+  $("menu").style.top = `${Math.min(e.clientY, innerHeight - h - 8)}px`;
+  $("menu").querySelector("button").focus();
+}
+addEventListener("pointerdown", (e) => { if (!$("menu").contains(e.target)) $("menu").hidden = true; });
+addEventListener("keydown", (e) => { if (e.key === "Escape") $("menu").hidden = true; });
+function tip(e, title, rows) {
+  $("tip").hidden = !title || !rows.length;
+  if ($("tip").hidden) return;
+  $("tip").replaceChildren(make("span", {}, title), ...rows.map(([color, value, name]) => { const key = make("i"); if (color) { key.className = "key"; key.style.borderColor = color; } return make("div", {}, key, make("strong", {}, value), make("span", {}, name)); }));
+  const { offsetWidth: w, offsetHeight: h } = $("tip");
+  $("tip").style.left = `${e.clientX + 16 + w > innerWidth ? e.clientX - 16 - w : e.clientX + 16}px`;
+  $("tip").style.top = `${Math.min(e.clientY + 16, innerHeight - h - 8)}px`;
+}
+$("fit").addEventListener("click", () => { seen.box = null; write(); });
+$("volts").addEventListener("change", write);
+$("amps").addEventListener("change", write);
+$("sheets").addEventListener("change", () => { seen.sheet = +$("sheets").value; seen.box = null; write(); });
+
+// ---------------------------------------------------------------- signals
+
+function add(name) {
+  name = name.trim();
+  if (!name || setup.signals.some((s) => s.name.toLowerCase() === name.toLowerCase())) return;
+  if (setup.signals.length >= COLORS.length) return refuse({ message: `The plot takes ${COLORS.length} signals. Remove one first` });
+  const slot = COLORS.findIndex((_, i) => !setup.signals.some((s) => s.slot === i));
+  setup.signals.push({ name, slot });
+  const before = busy;
+  listed();
+  run().then(() => { if (!before && !$("trouble").hidden && setup.signals.at(-1)?.name === name) { setup.signals.pop(); listed(); } });
+}
+function listed() {
+  $("signals").replaceChildren(...setup.signals.map((s) => {
+    const key = make("i", { class: "key" }), gone = make("button", { class: "quiet", "aria-label": `Remove ${s.name}`, title: "Remove" }, "×");
+    key.style.borderColor = COLORS[s.slot];
+    gone.addEventListener("click", () => { setup.signals.splice(setup.signals.indexOf(s), 1); listed(); if (setup.signals.length) run(); else { seen.main = null; seen.several = []; draw(); } });
+    return make("li", {}, key, make("span", { class: "name" }, s.name), make("span", { class: "value" }, reading(s.name)), gone);
+  }));
+}
+const color = (name) => COLORS[setup.signals.find((s) => s.name === name)?.slot ?? 0];
+/** The value of a signal at cursor A, or at rest. */
+function reading(name) {
+  const s = seen.main?.signals.find((q) => q.name === name), t = seen.cursors.a;
+  if (!s || t === null) return "";
+  return s.imaginary?.length ? L.show(Math.hypot(L.at(seen.main.x.values, s.values, t), L.at(seen.main.x.values, s.imaginary, t)), s.unit) : L.show(L.at(seen.main.x.values, s.values, t), s.unit);
+}
+$("signal-form").addEventListener("submit", (e) => { e.preventDefault(); add($("signal").value); $("signal").value = ""; });
+$("analysis-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const wish = $("analysis").value.trim(), known = L.analysesOf(`\n${wish}`);
+  $("analysis").setAttribute("aria-invalid", String(!known.length));
+  if (!known.length) return refuse({ message: "Write an analysis like .tran 1u 10m, .ac dec 20 10 1meg, .dc V1 0 5 0.1 or .op" });
+  setup.analysis = wish;
+  seen.view = null; seen.cursors = { a: null, b: null };
+  run();
+});
+
+// ---------------------------------------------------------------- values
+
+function tunables(list) {
+  const same = JSON.stringify(list.map((v) => v.part)) === JSON.stringify(seen.tunable.map((v) => v.part));
+  if (!same) $("tunable").replaceChildren(make("option", { value: "" }, "Change a value"), ...list.map((v) => make("option", {}, v.part)));
+  if (!seen.first) seen.first = new Map(list.map((v) => [v.part.toLowerCase(), v.value]));
+  seen.tunable = list;
+  $("values").hidden = !list.length;
+  for (const part of setup.knobs) if (!document.querySelector(`.knob[data-part="${CSS.escape(part)}"]`)) knob(part, false);
+}
+const found = (part) => seen.tunable.find((v) => v.part.toLowerCase() === part.toLowerCase());
+function knob(part, focus = true) {
+  const v = found(part);
+  if (!v) return;
+  const box = document.querySelector(`.knob[data-part="${CSS.escape(v.part)}"]`);
+  if (box) { if (focus) box.querySelector("input[type=range]").focus(); return; }
+  if (!setup.knobs.includes(v.part)) setup.knobs.push(v.part);
+  const first = seen.first.get(v.part.toLowerCase()) ?? v.value, log = !["V", "A", "place"].includes(v.unit);
+  const [low, high] = v.unit === "place" ? [0, 1] : log ? [first / 10, first * 10] : first ? [Math.min(0, 2 * first), Math.max(0, 2 * first)] : [-10, 10];
+  const to = (x) => log ? low * (high / low) ** (x / 1000) : low + (high - low) * x / 1000, from = (y) => 1000 * (log ? Math.log(y / low) / Math.log(high / low) : (y - low) / (high - low));
+  const id = `knob-${v.part}`, slide = make("input", { type: "range", min: 0, max: 1000, step: 1, "aria-label": v.part }), text = make("input", { type: "text", id, spellcheck: "false", autocomplete: "off" }), gone = make("button", { class: "quiet", "aria-label": `Put ${v.part} back`, title: "Put it back" }, "×");
+  const put = (y, by) => { setup.values[v.part] = y; if (by !== slide) slide.value = from(Math.min(Math.max(y, low), high)); if (by !== text) text.value = L.show(y, v.unit); slide.setAttribute("aria-valuetext", L.show(y, v.unit)); text.setAttribute("aria-invalid", "false"); };
+  slide.addEventListener("input", () => { let y = +to(+slide.value).toPrecision(3); if (log) y = L.snap(y, setup.series); put(y, slide); run(true); });
+  slide.addEventListener("change", () => run());
+  text.addEventListener("change", () => { const y = L.read(text.value); if (!Number.isFinite(y)) return text.setAttribute("aria-invalid", "true"); put(y, text); text.value = L.show(y, v.unit); run(); });
+  gone.addEventListener("click", () => { delete setup.values[v.part]; setup.knobs.splice(setup.knobs.indexOf(v.part), 1); card.remove(); compared(); run(); });
+  const card = make("div", { class: "knob", "data-part": v.part }, make("header", {}, make("label", { for: id }, v.part), text, gone), slide);
+  $("knobs").append(card);
+  put(setup.values[v.part] ?? v.value);
+  compared();
+  if (focus) slide.focus();
+}
+$("tunable").addEventListener("change", () => { const part = $("tunable").value; $("tunable").value = ""; if (part) knob(part); });
+$("series").value = setup.series;
+$("series").addEventListener("change", () => { setup.series = $("series").value; });
+const compared = () => { const part = setup.knobs.at(-1); $("several-form").hidden = !part; $("several-label").textContent = `Compare several values of ${part}`; if (!part) setup.several = null; if (setup.several && setup.several.part !== part) { setup.several = null; } told(); };
+const told = () => { const s = setup.several; $("several-go").textContent = s ? "Clear" : "Compare"; $("several-says").textContent = s ? `From faint to strong: ${s.part} at ${s.values.map((v) => L.show(v, s.unit)).join(", ")}` : ""; };
+$("several-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (setup.several) setup.several = null;
+  else {
+    const v = found(setup.knobs.at(-1));
+    try { setup.several = { part: v.part, unit: v.unit, values: L.readMany($("several").value) }; } catch (x) { return refuse(x); }
+  }
+  told();
+  run();
+});
+
+// ---------------------------------------------------------------- the plots
+
+let shown = [];
+function draw() {
+  listed();
+  const result = seen.main, box = $("plots"), plotted = Boolean(result);
+  document.querySelector("main").classList.toggle("no-plot", !plotted);
+  for (const id of ["plots", "cursor-box", "measured"]) $(id).hidden = !plotted;
+  shown = [];
+  box.replaceChildren();
+  $("between").textContent = "";
+  if (!plotted) return;
+  const { x, panels } = L.curves(result), ends = [x.values[0], x.values.at(-1)];
+  if (x.log && !(ends[0] > 0)) x.log = false;
+  if (!seen.view || seen.view[0] >= ends[1] || seen.view[1] <= ends[0]) seen.view = ends;
+  for (const p of panels) for (const c of p.curves) c.color = color(c.name);
+  seen.several.forEach(({ result: one, value }, i) => {
+    const other = L.curves(one);
+    other.panels.forEach((p) => { const into = panels.find((q) => q.title === p.title); for (const c of p.curves) into?.curves.push({ ...c, x: other.x.values, color: color(c.name), value, faint: 0.35 + 0.65 * i / Math.max(seen.several.length - 1, 1) }); });
+    if (i === 0) for (const p of panels) p.curves = p.curves.filter((c) => c.value !== undefined);  // the compared ones stand alone
+  });
+  const height = Math.max(150, Math.floor((box.clientHeight - 8) / panels.length));
+  const cursors = Object.entries(seen.cursors).filter(([, at]) => at !== null).map(([name, at]) => ({ name, at }));
+  panels.forEach((panel, i) => {
+    const e = document.createElementNS("http://www.w3.org/2000/svg", "svg"), width = box.clientWidth - 32;
+    const p = L.plot(panel, x, seen.view, { width, height, last: i === panels.length - 1, cursors });
+    e.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    e.setAttribute("height", height);
+    e.setAttribute("tabindex", "0");
+    e.setAttribute("role", "img");
+    e.setAttribute("aria-label", `${panel.title}: ${[...new Set(panel.curves.map((c) => c.name))].join(", ")}. Left and right arrows move cursor ${seen.putting.toUpperCase()}.`);
+    grow(e, p.tree);
+    e.querySelectorAll(".curve").forEach((c, k) => { if (panel.curves[k].faint) c.setAttribute("stroke-opacity", panel.curves[k].faint); });
+    box.append(e);
+    shown.push({ e, p, panel, x });
+    hover(e, p, panel, x);
+  });
+  readings(x);
+}
+function hover(e, p, panel, x) {
+  const hair = document.createElementNS("http://www.w3.org/2000/svg", "line"), pull = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+  hair.setAttribute("class", "hair"); pull.setAttribute("class", "pull");
+  for (const [k, v] of Object.entries({ y1: p.edge.top, y2: p.edge.top + p.h })) hair.setAttribute(k, v);
+  for (const [k, v] of Object.entries({ y: p.edge.top, height: p.h })) pull.setAttribute(k, v);
+  let from = null;
+  const px = (ev) => ev.clientX - e.getBoundingClientRect().left;
+  e.addEventListener("pointerdown", (ev) => { from = px(ev); e.setPointerCapture(ev.pointerId); });
+  e.addEventListener("pointermove", (ev) => {
+    const at = p.back(px(ev));
+    if (from !== null && Math.abs(px(ev) - from) > 5) { const [a, b] = [Math.min(from, px(ev)), Math.max(from, px(ev))]; pull.setAttribute("x", a); pull.setAttribute("width", b - a); if (!pull.isConnected) e.append(pull); }
+    hair.setAttribute("x1", p.X(at)); hair.setAttribute("x2", p.X(at));
+    if (!hair.isConnected) e.append(hair);
+    tip(ev, `${x.name} ${L.show(at, x.unit)}`, panel.curves.map((c) => [c.color, L.show(L.at(c.x ?? x.values, c.y, at), panel.unit), c.value === undefined ? c.name : `${c.name}, ${setup.several?.part} ${L.show(c.value, setup.several?.unit)}`]));
+  });
+  e.addEventListener("pointerleave", () => { hair.remove(); $("tip").hidden = true; });
+  e.addEventListener("pointercancel", () => { from = null; pull.remove(); });
+  e.addEventListener("pointerup", (ev) => {
+    const to = px(ev), began = from;
+    from = null;
+    if (Math.abs(to - began) > 5) { const [a, b] = [p.back(Math.min(began, to)), p.back(Math.max(began, to))]; if (b > a) seen.view = [a, b]; }
+    else seen.cursors[ev.shiftKey ? "b" : seen.putting] = p.back(to);
+    $("tip").hidden = true;
+    draw();
+  });
+  e.addEventListener("dblclick", () => { seen.view = null; draw(); });
+  e.addEventListener("keydown", (ev) => {
+    const way = { ArrowLeft: -1, ArrowRight: 1 }[ev.key];
+    if (!way) return;
+    ev.preventDefault();
+    const which = seen.putting, now = seen.cursors[which] ?? seen.view[0], k = shown.findIndex((s) => s.e === e);
+    seen.cursors[which] = p.back(p.X(now) + way * (ev.shiftKey ? 20 : 2));
+    draw();
+    shown[k]?.e.focus();
+  });
+}
+function readings(x) {
+  const { a, b } = seen.cursors, words = [];
+  if (a !== null) words.push(`A ${L.show(a, x.unit)}`);
+  if (b !== null) words.push(`B ${L.show(b, x.unit)}`);
+  if (a !== null && b !== null && a !== b) { words.push(`apart ${L.show(Math.abs(b - a), x.unit)}`); if (x.unit === "s") words.push(`that is ${L.show(1 / Math.abs(b - a), "Hz")}`); }
+  $("between").textContent = words.join("   ");
+  const rows = [], titles = x.unit === "s" ? ["lowest", "highest", "swing", "mean", "RMS", "area"] : ["lowest", "highest", "swing"];
+  for (const { panel } of shown) for (const c of panel.curves) {
+    const m = L.measure(c.x ?? x.values, c.y, ...seen.view), unit = panel.unit;
+    const cells = [m.min, m.max, m.swing, m.mean, m.rms].slice(0, x.unit === "s" ? 5 : 3).map((v) => L.show(v, unit));
+    if (x.unit === "s") cells.push(L.show(m.area, unit ? `${unit}s` : "s"));
+    if (a !== null && b !== null) cells.push(L.show(L.at(c.x ?? x.values, c.y, b) - L.at(c.x ?? x.values, c.y, a), unit));
+    const row = make("tr", {}, make("th", { scope: "row" }, x.log ? `${c.name} ${panel.title.toLowerCase()}` : c.name, c.value === undefined ? "" : `, ${L.show(c.value, setup.several?.unit)}`), ...cells.map((t) => make("td", {}, t)));
+    row.cells[1].title = `at ${L.show(m.minAt, x.unit)}`; row.cells[2].title = `at ${L.show(m.maxAt, x.unit)}`;
+    rows.push(row);
+  }
+  if (a !== null && b !== null) titles.push("B minus A");
+  $("measures").replaceChildren(make("thead", {}, make("tr", {}, make("th"), ...titles.map((t) => make("th", { scope: "col" }, t)))), make("tbody", {}, ...rows));
+}
+for (const which of ["a", "b"]) $(`cursor-${which}`).addEventListener("click", () => { seen.putting = which; for (const w of ["a", "b"]) $(`cursor-${w}`).setAttribute("aria-pressed", String(w === which)); });
+$("whole").addEventListener("click", () => { seen.view = null; seen.cursors = { a: null, b: null }; draw(); });
+new ResizeObserver(() => { if (seen.main) draw(); }).observe($("plots"));
+
+// ---------------------------------------------------------------- saving and notes
+
+function save(name, type, content) {
+  const address = URL.createObjectURL(new Blob([content], { type })), link = make("a", { href: address, download: name });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(address), 10_000);
+}
+$("save-csv").addEventListener("click", () => save(`${data.name}.csv`, "text/csv", L.csv(seen.main ?? seen.rest)));
+$("save-setup").addEventListener("click", () => save(data.setupName, "application/json", `${JSON.stringify({ mirum_circuit: 1, analysis: setup.analysis, signals: setup.signals.map((s) => s.name), values: setup.values, series: setup.series }, null, 2)}\n`));
+$("setup-how").textContent = `Put ${data.setupName} beside the circuit, and Mirum starts from it next time.`;
+$("save-png").addEventListener("click", async () => {
+  // The rules of the page do not reach into a picture, so it takes the ones it needs along.
+  const rules = [...document.styleSheets[0].cssRules].map((r) => r.cssText).filter((r) => /^(:root|\.|#(sheet|plots) (text|\.axis))/.test(r)).join("\n");
+  const wide = 1600, parts = [], drawn = svg.viewBox.baseVal;
+  let top = 0;
+  if (data.picture) { const h = Math.round(wide * drawn.height / drawn.width); parts.push(`<svg id="sheet" x="0" y="0" width="${wide}" height="${h}" viewBox="${seen.box.join(" ")}">${svg.innerHTML}</svg>`); top = h; }
+  for (const { e } of shown) { const [, , w, h] = e.getAttribute("viewBox").split(" ").map(Number), high = Math.round(wide * h / w); parts.push(`<svg id="plots" x="0" y="${top}" width="${wide}" height="${high}" viewBox="0 0 ${w} ${h}">${e.innerHTML}</svg>`); top += high; }
+  const text = `<svg xmlns="http://www.w3.org/2000/svg" width="${wide}" height="${top}" font-family="monospace"><style>${rules.replaceAll("&", "&amp;").replaceAll("<", "&lt;")}</style><rect width="100%" height="100%" fill="#0b0f14"/>${parts.join("")}</svg>`;
+  const image = new Image(), address = URL.createObjectURL(new Blob([text], { type: "image/svg+xml" }));
+  image.src = address;
+  await image.decode();
+  const canvas = make("canvas", { width: wide, height: top });
+  canvas.getContext("2d").drawImage(image, 0, 0);
+  URL.revokeObjectURL(address);
+  canvas.toBlob((b) => save(`${data.name}.png`, "image/png", b));
+});
+function say(report) {
+  const notes = [...new Set([...data.notes, ...report.notes])];
+  $("notes").replaceChildren(...notes.map((t) => make("p", {}, t)));
+  $("notes-box").hidden = !notes.length;
+}
+
+// ---------------------------------------------------------------- the start
+
+$("title").textContent = document.title = data.title;
+$("analysis").value = setup.analysis;
+$("analyses").replaceChildren(...data.analyses.map((v) => make("option", { value: v })));
+$("sheet").hidden = !data.picture;
+$("how").hidden = !data.picture;
+$("rest").hidden = Boolean(data.picture);
+document.querySelector("main").classList.toggle("no-drawing", !data.picture);
+document.querySelector("main").classList.add("no-plot");
+$("plots").hidden = $("cursor-box").hidden = $("measured").hidden = true;
+if (data.picture) {
+  $("sheets").replaceChildren(...data.picture.sheets.map((s, i) => make("option", { value: i }, s.name === "/" ? "First sheet" : s.name)));
+  $("sheets").hidden = data.picture.sheets.length < 2;
+  write();
+}
+compared();
+listed();
+(async () => {
+  try {
+    if (data.refusal) throw data.refusal;
+    await engine.open();
+    await run(true);
+    // A run that took long before is not started again by itself.
+    if (data.long) $("state").textContent = "Quick look. Press Run for the whole run";
+    else run();
+  } catch (e) { refuse(e); document.body.dataset.ready = "yes"; }
+})();
+</script>
+</body>
+</html>
