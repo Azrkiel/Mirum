@@ -278,6 +278,28 @@ def test_a_case_can_be_built_around_a_board():
     assert placed(held, 'leg') == [14, 14, Fraction('1.6')]  # its seat is 5 mm up, and the board 1.6 mm thick
     whole = around('use assembly pcb = x;', 'place leg = post; place board = pcb { move = [10 mm, 10 mm, 5 mm]; }', *(s for _, s in model.units))
     assert placed(whole, 'board') == [10, 10, 5]
+    # The whole board has the same points. By the lower side of a hole it stands on a post, with all its parts on it.
+    whole = around('use assembly pcb = x;', 'place leg = post; place board = pcb { attach = [under_hole_1, leg.seat]; }', *(s for _, s in model.units))
+    assert placed(whole, 'board') == [-4, -4, 5]
+
+
+def test_the_points_of_a_board_name_its_holes_and_connectors():
+    part = lambda name, x, back=False, footprint='': {'name': name, 'footprint': footprint, 'corners': [[x - 1, 4], [x + 1, 4], [x + 1, 6], [x - 1, 6]], 'round': False, 'back': back, 'height': 3}
+    look = {**LOOK, 'holes': [{'at': [1, 1], 'width': 1, 'plated': True, 'via': False}, {'at': [2, 2], 'width': 2, 'plated': False, 'via': False}, {'at': [8, 2], 'width': 3.2, 'plated': False, 'via': False}],
+            'parts': [part('R1', 2), part('J1', 5), part('J2', 9, True), part('K1', 14, footprint='Connector_JST:JST_PH')]}
+    assert solid.points(look) == {'corner': [0, 0, 0], 'hole_1': [8, 2, 1.6], 'hole_2': [2, 2, 1.6], 'under_hole_1': [8, 2, 0], 'under_hole_2': [2, 2, 0], 'at_j1': [5, 5, 1.6], 'at_j2': [9, 5, 0], 'at_k1': [14, 5, 1.6]}
+    model, _ = solid.model('x', look)
+    held = make_model([b'language mirum "0.5";\nassembly case { use part post = post; use assembly pcb = x; place board = pcb; place plug = post { attach = [seat, board.at_j1]; } }',
+                       POST, *(s for _, s in model.units)])
+    assert placed(held, 'plug') == [5, 5, Fraction('1.6') - 5]
+
+
+def test_a_board_of_many_connectors_names_some_of_them():
+    parts = [{'name': f'J{i}', 'footprint': '', 'corners': [[i / 10, 4], [i / 10 + 0.05, 4], [i / 10 + 0.05, 6], [i / 10, 6]], 'round': False, 'back': False, 'height': 3} for i in range(60)]
+    holes = [{'at': [i / 4, 1], 'width': 0.1, 'plated': False, 'via': False} for i in range(1, 60)]
+    look = {**LOOK, 'parts': parts, 'holes': holes}
+    assert len(solid.points(look)) == 97
+    solid.model('x', look)
 
 
 def test_a_board_that_has_no_solid_says_why():
@@ -288,6 +310,30 @@ def test_a_board_that_has_no_solid_says_why():
 
 
 # ------------------------------------------------------------------ with the real engine
+
+@real
+def test_the_example_with_planes_shows_where_the_voltage_goes(tmp_path, capsys):
+    plane = BOARDS.parents[3] / 'examples' / 'boards' / 'plane'
+    assert cli.main(['board', str(plane), '--no-view', '--no-solid', '--out', str(tmp_path)]) == 0
+    said = capsys.readouterr().out
+    assert 'Filled copper:' in said and 'GND on B.Cu' in said and 'VCC on F.Cu' in said
+    text = next(tmp_path.glob('*/board.html')).read_text(encoding='utf-8')
+    data = data_of_text(text)
+    ground = next(f for f in data['fills'] if f['net'] == 'GND')
+    # 7.5 A come out of two resistors at the right and leave at the left, through a neck 8 mm wide at x = 25.5 mm.
+    assert data['look']['copper'][ground['layer']]['name'] == 'B.Cu'
+    map_ = ground['map']
+    x = lambda i: map_['from'][0] + (i + 0.5) * map_['step']
+    y = lambda j: map_['from'][1] - (j + 0.5) * map_['step']
+    rows = [map_['below'][k:k + map_['columns']] for k in range(0, len(map_['below']), map_['columns'])]
+    at = lambda px, py: rows[min(range(len(rows)), key=lambda j: abs(y(j) - py))][min(range(map_['columns']), key=lambda i: abs(x(i) - px))]
+    assert at(25.5, 20) is None and at(25.5, 5) is not None
+    assert at(54, 12) < at(30, 5) < at(20, 5) < at(6, 10)
+    through = [map_['amps_per_mm'][j * map_['columns'] + min(range(map_['columns']), key=lambda i: abs(x(i) - 25.5))] for j in range(len(rows))]
+    # The picture has the size of the current, and some of it flows round the end of the slot.
+    assert 7.4 < sum(v for v in through if v) * map_['step'] < 8.6
+    assert 0 < data['warmest']['kelvin'] < 10 and data['warmest']['watts'] < 0.5
+
 
 @real
 def test_the_example_lamp_finds_its_own_places(tmp_path, capsys):

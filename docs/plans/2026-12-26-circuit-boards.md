@@ -87,14 +87,14 @@ calculation to ngspice.
 | Diodes, with breakdown, capacitance and temperature | C1 |
 | Bipolar transistors (Gummel-Poon) | C2 |
 | MOSFETs: levels 1, 2, 3, 6 and 9, and power MOSFETs (VDMOS) | C2: 1, 3, VDMOS. C5: 2, 6, 9 |
-| JFETs (Shichman-Hodges, Parker-Skellern) | C2: first. C5: second |
+| JFETs (Shichman-Hodges, Parker-Skellern) | C2: first. The second is left out and refused by name |
 | MESFETs (Statz, Ytterdal, HFET1, HFET2) | C5: Statz. Others on request |
 | Behavioural R, C, L, V and I (formulas) | C2 |
 | Random and noise sources | C5, from a fixed seed so that a run can be repeated |
 | Transmission lines, without and with loss | C5 |
 | BSIM 1 to 4, SOI, HiSIM, HICUM, VBIC | Left out (choice 8) |
 | Model files: `.model`, `.subckt`, `.param`, `.include`, `.lib` | C1: `.model`, `.subckt`, `.param`. C2: files and the LTspice and PSpice spellings |
-| XSPICE code models and digital events | C6 |
+| XSPICE code models and digital events | C6. Left out: `d_process` and `d_cosim`, which start other programs, nets of the kinds `real` and `int`, and a dozen rare analog blocks. Each is refused by name |
 | IBIS pins: device, DC, rectangular wave and PRBS driver | C6 |
 | **In use** | |
 | Values as KiCad writes them (`4k7`, `10M` is mega) and as SPICE does (`10M` is milli) | C3 and C1 |
@@ -247,10 +247,10 @@ Each gate's cases are frozen, with their SHA-256, before its first scored run. "
 | **7. D2** | K | Makes a board from a description with places and tracks given: footprints, schematic, board, all as KiCad files | KiCad 10 opens and saves every file. Its rule check (`kicad-cli pcb drc`, with the schematic compared) and circuit check report no error. Footprints within 0.05 mm of the maker's or KiCad's own for at least 20 packages |
 | **8. R1** | M | Circuits and boards in Reverie. After its spec | At least 10 right and 10 wrong examples for each new word. Older versions stay byte for byte the same. The blinker above goes from `.mir` to a KiCad board that passes KiCad's checks |
 | **9. D3** | K | Places parts and routes tracks by itself, on one or two layers | On 30 frozen boards of 5 to 40 parts: at least 90% fully routed within the work budget, and every board it calls finished passes KiCad's rule check. A board it cannot finish is handed back with its open connections listed, never as finished |
-| **10. B1** | K, M | The board's 3D shape, boards in assemblies. A new board from a case moved to B2. **After assemblies are merged** | Volume within 1e-9 of the closed form. Hole positions within 1e-6 mm. Same bounding box as KiCad's own STEP export within 0.01 mm |
+| **10. B1** | K, M | The board's 3D shape, boards in assemblies. A new board from a case goes with the assemblies. **After assemblies are merged** | Volume within 1e-9 of the closed form. Hole positions within 1e-6 mm. Same bounding box as KiCad's own STEP export within 0.01 mm |
 | **11. C5** | K, M | The remaining analyses and parts | Closed forms, and ngspice where it has the same analysis |
-| **12. B2** | K, M | Copper planes: voltage drop, current density and an estimate of heating | Closed forms within 1% (strip, ring, via). Halving the mesh changes the answer by less than 2% |
-| **13. C6** | K, M | Digital XSPICE parts, IBIS | Written when C5 is done |
+| **12. B2** | K, M | Copper planes: voltage drop, current density and an estimate of heating | Closed forms within 1% (strip, ring, via). Halving the mesh changes the answer by less than 2%. **Met:** 0.9% and 1.5% |
+| **13. C6** | K, M | Digital XSPICE parts, IBIS | Digital: on 30 random circuits of each of 28 kinds, every change at the same moment as in ngspice, or the difference explained. IBIS: with other loads than those of the measurement, within 0.4% of the supply of a separate program, and of KiCad's own circuit for a ramp. **Met:** 0.2% and 0.03% |
 
 **What the router can and cannot do.** It is meant for boards like a sensor, a small motor driver or a blinker: up to about 40
 parts on two layers. It does not do chips with pins in a grid (BGA), matched lengths, controlled impedance, or quiet layouts for

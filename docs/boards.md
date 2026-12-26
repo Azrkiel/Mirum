@@ -42,15 +42,19 @@ board light {
 wrote it. When a connection finds no way, the page and the command say which one, and the board does not pass.
 [The language](plans/checked-engineering-v1/phase-3-framework-language/LANGUAGE-0.6.md) lists everything that a board can say.
 
+The example with planes shows where the voltage goes in filled copper: `mirum board examples/boards/plane`. A board in Reverie has tracks
+only. Draw filled areas in KiCad.
+
 ## What is checked
 
 | Check | What it does |
 |---|---|
 | `rules` | The rule check of the board and of its drawing, with the limits and the names that KiCad uses |
 | `works` | Whether each net stands its voltage and current: how warm its tracks get, and whether the gaps are wide enough |
+| Filled copper | How much voltage each filled area loses, where its current is the densest, and how warm it gets. The page can color it by the voltage lost or by the current |
 | `voltage`, `current`, `power` | What you ask for, at the hardest moment of the simulation |
 
-A board of KiCad gets the first two. The second needs a drawing beside the board, and a simulation model for every part
+A board of KiCad gets the first three. The second and third need a drawing beside the board, and a simulation model for every part
 ([Models](circuits.md#models)). A check that could not be decided does not count as passed.
 
 A board that works by these numbers can still fail: heat from other parts, damp, dust and radio noise are not in them. Have mains voltage
@@ -67,7 +71,15 @@ and anything that people rely on for their safety looked at by an expert.
 
 The solid has the exact outline, thickness and holes. Vias are left out. A part is a plain box or cylinder with the size of its package.
 Where the name of its footprint does not say how high it is, it gets 1 mm, and a note names it. `<name>-solid.mir` is an ordinary
-assembly in Reverie, so a case can be built around it: `corner` and `hole_1`, `hole_2` and so on are points of the plate that other parts
-can use.
+assembly in Reverie, so a case can be built around it. The board, and its plate alone, name these points for other parts:
+
+| Point | Where it is |
+|---|---|
+| `corner` | The lower left corner, on the lower side |
+| `hole_1`, `hole_2`, ... | The middle of each screw hole on the upper side, the widest first. The head of a screw goes here |
+| `under_hole_1`, `under_hole_2`, ... | The same holes on the lower side. The board stands on a post here |
+| `at_j1`, `at_j2`, ... | The middle of each connector, by its name, on the side of the board where it stands |
+
+So `place board = pcb { attach = [under_hole_1, post.top]; }` stands the whole board on a post.
 
 An outline of more than 45 lines and bows has no solid yet, and a solid takes the 120 widest holes.

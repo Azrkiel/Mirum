@@ -16,10 +16,10 @@ from pathlib import Path
 from ..build import BuildError
 
 PROTOCOL = 'morpheus_circuit_v1'
-VERSION = '0.1.0'
+VERSION = '0.2.0'
 # The file of this version and nothing else.
-SHA256 = '8fd59fb98eeae3c1b8aae7b5d8f68b6ab732e38f2d24c4066950ba0dfb90d7f1'
-ADDRESS = ('https://raw.githubusercontent.com/Azrkiel/morpheus-circuit/78e66632b7c844ef26f71601786f05dbf6f5e1b2/'
+SHA256 = 'd12c750ecb37c411329ae982ea64c520b011a11b80b931d7c2decc038902fa6e'
+ADDRESS = ('https://raw.githubusercontent.com/Azrkiel/morpheus-circuit/567909762b462bba79648e79f011d4ad77887ea4/'
            'morpheus_circuit.wasm')
 MOST_BYTES = 8 << 20
 MOST_MEMORY = 2 << 30

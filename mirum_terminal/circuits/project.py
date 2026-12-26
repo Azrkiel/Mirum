@@ -13,7 +13,8 @@ from pathlib import Path
 from .engine import CircuitError, Engine
 
 DECKS = ('.cir', '.sp', '.spice', '.net', '.ckt')
-ANALYSIS = re.compile(r'\s*\.(op|dc|ac|tran)\b', re.I)
+ANALYSIS = re.compile(r'\s*\.(op|dc|ac|tran|noise|pz|sp)\b', re.I)
+EXTRA = re.compile(r'\s*\.(four|fft)\b', re.I)  # these work on the run over time before them
 VARIABLE = re.compile(r'\$\{(\w+)\}|\$\((\w+)\)')
 MOST_BYTES = 32 << 20
 SERIES = ('any', 'E6', 'E12', 'E24', 'E48', 'E96', 'E192')
@@ -43,6 +44,7 @@ class Project:
         """The engine's report, with every file that it asked for and may have."""
         while True:
             request = {**self.request(), **more}
+            analyses = [c for a in analyses for c in commands(a)]
             if self.drawn:
                 request['analyses'] = list(analyses)
             else:
@@ -207,6 +209,11 @@ def _list(said: dict, key: str) -> list:
     return said.get(key) if isinstance(said.get(key), list) else []
 
 
+def commands(wish: str) -> list:
+    """``.tran 1u 10m .four 1k V(out)`` is one wish of two commands. The page does the same (``commands`` in logic.js)."""
+    return re.split(r'\s+(?=\.(?:four|fft)\b)', wish.strip(), flags=re.I)
+
+
 def with_analyses(deck: str, wanted) -> str:
     """The deck with other analyses in the place of its own. The page does the same (``withAnalyses`` in logic.js)."""
     lines = re.split(r'\r?\n', deck)
@@ -214,19 +221,29 @@ def with_analyses(deck: str, wanted) -> str:
     for line in lines[1:]:
         if dropped and re.match(r'\s*\+', line):
             continue
-        dropped = bool(ANALYSIS.match(line))
+        dropped = bool(ANALYSIS.match(line) or EXTRA.match(line))
         if dropped:
             continue
         if end is None and re.fullmatch(r'\s*\.end\s*', line, re.I):
             end = len(out)
         out.append(line)
     end = len(out) if end is None else end
-    return '\n'.join([*out[:end], *wanted, *out[end:]])
+    return '\n'.join([*out[:end], *(c for w in wanted for c in commands(w)), *out[end:]])
 
 
 def analyses_in(deck: str) -> list:
-    """The analyses that a deck asks for. Its first line is a title."""
-    return [line.strip() for line in deck.splitlines()[1:] if ANALYSIS.match(line)]
+    """The analyses that a deck asks for, each with what works on it. Its first line is a title."""
+    return together(deck.splitlines()[1:])
+
+
+def together(lines) -> list:
+    out = []
+    for line in lines:
+        if ANALYSIS.match(line):
+            out.append(line.strip())
+        elif EXTRA.match(line) and out and out[-1].lower().startswith('.tran'):
+            out[-1] += f' {line.strip()}'
+    return out
 
 
 def worth_showing(report: dict, most: int = 4) -> list:
