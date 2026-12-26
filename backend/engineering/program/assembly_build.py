@@ -18,6 +18,7 @@ from fractions import Fraction
 from pathlib import Path
 
 from . import assembly_tree as T
+from . import motion as M
 from . import spatial as S
 
 TOL = 1e-6  # mm: a clearance holds when the distance is at least the limit minus TOL
@@ -198,14 +199,32 @@ def overlap(shape_a, shape_b, rel) -> float:
     return props.Mass()
 
 
-def measure_checks(root, record: dict, shapes: dict) -> list[dict]:
-    """Each check of the root assembly: its candidate pairs, pose classes, distances and verdict."""
+def kernel(shapes: dict):
+    """``measure`` for ``motion``: OCCT's distance between two parts, and the room that they share where they touch."""
+    def measure(a, b, rel):
+        d = distance(shapes[a], shapes[b], rel)
+        return d, overlap(shapes[a], shapes[b], rel) if d <= TOL else 0.0
+    return measure
+
+
+def measure_checks(root, record: dict, shapes: dict, placed=None, going=None) -> list[dict]:
+    """Each check of the root assembly: its candidate pairs, pose classes, distances and verdict. ``placed``: the root with its
+    joints at 0, for ``check moves`` (0.7). ``going``: called with that check after each of its measurements, and with False it ends there."""
     index = S.Index(root)
     names = S.placement_nodes(index, root)
     top = S.Search(index).node(root, T.IDENTITY, ())
     out = []
     for check in record['checks']:
         t0 = time.perf_counter()
+        if check['kind'] == 'moves':
+            boxes = {h: p.box for h, p in T.parts_of(placed).items()}
+            for row in M.check(placed, record, check, kernel(shapes), boxes):
+                if row is None and going is not None and going(check) is False:
+                    row = M.not_evaluated(check, 'there was no time left for it')
+                if row is not None:
+                    break
+            out.append({**row, 'seconds': {'moves': round(time.perf_counter() - t0, 3)}})
+            continue
         found = S.find(index, top, check, names)
         t1 = time.perf_counter()
         limit = float(Fraction(check.get('limit', '0')))
@@ -242,13 +261,15 @@ def _pose_text(key) -> str:
 
 
 def run(graph, *, unit: str | None = None, step_path: Path | None = None, brep_limit: int = 10_000,
-        built: dict | None = None, shapes: dict | None = None, names: dict | None = None) -> dict:
+        built: dict | None = None, shapes: dict | None = None, names: dict | None = None, going=None) -> dict:
     """The build, checks and STEP of one assembly unit of a graph (the root by default). ``names``: content hash ->
-    what the STEP file calls that part or assembly, instead of its hash."""
+    what the STEP file calls that part or assembly, instead of its hash. ``going``: as in ``measure_checks``."""
     t0 = time.perf_counter()
     h = graph.root if unit is None else unit
-    _, nodes = T.load(graph)
-    root = nodes[h]
+    record = graph.units[h].compiled.record
+    _, nodes = T.load(graph, loose=h)
+    placed = nodes[h]
+    root = T.with_joints(placed, record)
     parts = T.parts_of(root)
     if shapes is None:  # built here, each part once; certify() passes the parts its workers built instead
         built = {} if built is None else built
@@ -258,8 +279,7 @@ def run(graph, *, unit: str | None = None, step_path: Path | None = None, brep_l
     for ph, p in parts.items():
         p.box = box(shapes[ph])
     t1 = time.perf_counter()
-    record = graph.units[h].compiled.record
-    checks = measure_checks(root, record, shapes)
+    checks = measure_checks(root, record, shapes, placed, going)
     t2 = time.perf_counter()
     result = {'ok': True, 'distinct_parts': len(parts), 'parts_built': builds, 'leaves': record['leaves'],
               'boxes': {ph: list(p.box) for ph, p in sorted(parts.items())},

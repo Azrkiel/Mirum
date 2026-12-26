@@ -571,3 +571,24 @@ class _ScannerV0_6(_ScannerV0_5):
             self._add('ident', text[i + 1:j], i + 1, j - 1)
             return j
         return i
+
+
+# ---------------------------------------------------------------- Reverie 0.7 (LANGUAGE-0.7.md)
+
+KEYWORDS_V0_7 = KEYWORDS_V0_5 | {'joint', 'solid'}
+
+
+def tokenize_v0_7(source: bytes | str) -> tuple[list[Token], list[Comment]]:
+    """Reverie 0.7 tokens: 0.5 plus the keywords joint and solid. Nothing of 0.6 is in it."""
+    holder: list = []
+
+    def factory(src):
+        scanner = _ScannerV0_7(src)
+        holder.append(scanner)
+        return scanner
+    tokens = _tokenize(source, factory)
+    return tokens, holder[0].comments
+
+
+class _ScannerV0_7(_ScannerV0_5):
+    WORDS = KEYWORDS_V0_7

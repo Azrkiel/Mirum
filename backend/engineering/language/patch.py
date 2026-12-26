@@ -105,9 +105,9 @@ def parse_patch(record) -> dict:
 # ---------------------------------------------------------------- reading a source
 
 def _parse(source: bytes):
-    from .parser import V0_2, V0_3, V0_4, V0_5, parse, parse_construction, sniff_version
+    from .parser import CONSTRUCTION_VERSIONS, parse, parse_construction, sniff_version
     version = sniff_version(source)
-    if version in (V0_2, V0_3, V0_4, V0_5):
+    if version in CONSTRUCTION_VERSIONS:
         return version, parse_construction(source)
     return version, parse(source)
 
@@ -133,15 +133,15 @@ class _Source:
     """A parsed source with the facts a patch needs: its items by name and its protected spans."""
 
     def __init__(self, source: bytes):
-        from .syntax import (Field, ImportDecl, LetDecl, NameDecl, PlaceDecl, Program, RequireDecl, StepDecl,
-                             UseDecl)
+        from .syntax import (Field, ImportDecl, JointDecl, LetDecl, NameDecl, PlaceDecl, Program, RequireDecl,
+                             StepDecl, UseDecl)
         self.source = source
         self.version, self.tree = _parse(source)
         self.v01 = isinstance(self.tree, Program)
         self.items = list(self.tree.assignments if self.v01 else self.tree.items)
         self.named = {}
         for it in self.items:
-            if isinstance(it, (StepDecl, LetDecl, NameDecl, UseDecl, PlaceDecl)):
+            if isinstance(it, (StepDecl, LetDecl, NameDecl, UseDecl, PlaceDecl, JointDecl)):
                 self.named[it.name] = it
             elif isinstance(it, Field) or (self.v01 and hasattr(it, 'name')):
                 self.named.setdefault(it.name, it)

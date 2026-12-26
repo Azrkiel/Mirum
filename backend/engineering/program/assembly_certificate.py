@@ -26,6 +26,9 @@ def check_rows(checks: list) -> list:
     """The certificate's form of ``assembly_build.measure_checks`` results."""
     out = []
     for c in checks:
+        if c['kind'] == 'moves':  # 0.7
+            out.append({k: v for k, v in c.items() if k != 'seconds'})
+            continue
         out.append({'id': c['id'], 'kind': c['kind'], 'text': c['text'], 'state': c['state'],
                     'candidate_pairs': c['candidate_pairs'], 'pose_classes': c['pose_classes'],
                     'failing_pairs': c['failing_pairs'],

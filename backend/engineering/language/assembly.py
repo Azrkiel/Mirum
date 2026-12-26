@@ -15,12 +15,16 @@ from itertools import permutations, product
 
 from .diagnostics import Span, make, snippet
 from .kinds import _dec
-from .syntax import CheckDecl, ExportDecl, ImportDecl, LetDecl, ListV2, PlaceDecl, Ref, String
+from .syntax import CheckDecl, ExportDecl, ImportDecl, JointDecl, LetDecl, ListV2, PlaceDecl, Ref, String
 
 __all__ = ['ASSEMBLY_RECORD_VERSION', 'CompiledAssembly', 'compile_assembly', 'ORIENTATIONS', 'MAX_ARRAY',
            'MAX_LEAVES', 'apply', 'matrix_of']
 
 ASSEMBLY_RECORD_VERSION = 'mirum_assembly_ir_v0_1'
+ASSEMBLY_RECORD_VERSION_V0_7 = 'mirum_assembly_ir_v0_2'  # with joints
+MAX_JOINTS = 32  # proposed, LANGUAGE-0.7.md section 2
+MAX_CHECKED_JOINTS = 6  # proposed, LANGUAGE-0.7.md section 3
+MAX_SLIDE = 10_000  # mm; proposed, LANGUAGE-0.7.md section 2
 MAX_ARRAY = 1_000_000  # proposed, approved with LANGUAGE-0.5.md section 5
 MAX_LEAVES = 100_000_000  # proposed, approved with LANGUAGE-0.5.md section 9
 MAX_TURNS = 3
@@ -124,6 +128,11 @@ class _Assembly:
         self.checks: list = []
         self.obligations: list = []
         self.leaves = 0
+        self.joints: dict = {}  # 0.7: name -> its record
+        self.joint_decl: dict = {}
+        self.named_by: dict = {}  # item -> the joint that names it
+        self.holds_on: dict = {}  # item -> the placements it is attached to or seated on
+        self.moved_by: dict = {}  # item -> the joint that moves it, once the joints are read
 
     # ------------------------------------------------------------ helpers
     def err(self, code, span, message, field_name=None):
@@ -159,7 +168,7 @@ class _Assembly:
 
     # ------------------------------------------------------------ program
     def run(self) -> CompiledAssembly:
-        from .lower_construct import COMPILER_VERSION_V0_5, _design_ok
+        from .lower_construct import COMPILER_VERSION_V0_5, COMPILER_VERSION_V0_7, _design_ok
         p = self.program
         if p.components:
             raise self.err('MEL-C035', p.components[0].span, 'an assembly declares no components: it builds no '
@@ -168,7 +177,7 @@ class _Assembly:
             raise self.err('MEL-S010', p.design_span, 'assembly name must be lower case: a letter, then letters, '
                            'digits or _ (at most 64)')
         phase = 0
-        order = {ImportDecl: 0, LetDecl: 1, PlaceDecl: 1, ExportDecl: 2, CheckDecl: 3}
+        order = {ImportDecl: 0, LetDecl: 1, PlaceDecl: 1, JointDecl: 2, ExportDecl: 3, CheckDecl: 4}
         for item in p.items:
             self.values._check(item.span)
             rank = order.get(type(item))
@@ -177,7 +186,10 @@ class _Assembly:
                                'exports and checks only: it builds no geometry of its own')
             if rank < phase and not isinstance(item, LetDecl):
                 raise self.err('MEL-C035', item.span, 'in an assembly, imports come first, then place and array '
-                               'items, then exports, then checks')
+                               'items, then exports, then checks' if p.version == '0.5' else 'in an assembly, imports come first, then '
+                               'place and array items, then joints, then exports, then checks')
+            if rank > 2 and phase <= 2:
+                self.settle_joints()
             phase = max(phase, rank) if not isinstance(item, LetDecl) else phase
             if isinstance(item, ImportDecl):
                 self.import_(item)
@@ -185,20 +197,25 @@ class _Assembly:
                 self.values._let(item)
             elif isinstance(item, PlaceDecl):
                 self.place(item)
+            elif isinstance(item, JointDecl):
+                self.joint(item)
             elif isinstance(item, ExportDecl):
                 self.export(item)
             else:
                 self.check(item)
         if not self.placed:
             raise self.err('MEL-C035', p.design_span, 'an assembly places at least one part or assembly')
+        if phase <= 2:
+            self.settle_joints()
+        v7 = p.version == '0.7'
         interface = {'assembly': p.design, 'exports': self.exports, 'checks': [c['text'] for c in self.checks],
                      'leaves': self.leaves}
         iface_sha = hashlib.sha256(_canonical(interface)).hexdigest()
         imports = tuple({'name': n, 'unit': c.unit, 'content_sha256': c.content_sha256,
                          'interface_sha256': c.interface_sha256} for n, c in self.children.items())
         record = {
-            'schema_version': ASSEMBLY_RECORD_VERSION, 'language_version': p.version,
-            'compiler_version': COMPILER_VERSION_V0_5, 'assembly': p.design, 'children': list(imports),
+            'schema_version': ASSEMBLY_RECORD_VERSION_V0_7 if v7 else ASSEMBLY_RECORD_VERSION, 'language_version': p.version,
+            'compiler_version': COMPILER_VERSION_V0_7 if v7 else COMPILER_VERSION_V0_5, 'assembly': p.design, 'children': list(imports),
             'placements': [pl.record for pl in self.placed.values() if pl.kind == 'place'],
             'arrays': [pl.record for pl in self.placed.values() if pl.kind == 'array'],
             'exports': self.internal, 'checks': [{k: v for k, v in c.items() if k != 'span'} for c in self.checks],
@@ -206,10 +223,118 @@ class _Assembly:
             'provenance': {'kind': 'language', 'source_sha256': hashlib.sha256(self.source).hexdigest(),
                            **({'source_id': self.source_id} if self.source_id is not None else {})},
         }
+        if v7:
+            record['joints'] = list(self.joints.values())
         data = _canonical(record)
         return CompiledAssembly(record, data, hashlib.sha256(data).hexdigest(), interface, iface_sha,
                                 tuple(self.internal), imports, tuple(self.obligations), self.values.work,
                                 _Design(p.design), leaves=self.leaves)
+
+    # ------------------------------------------------------------ joints (0.7)
+    def joint(self, item: JointDecl) -> None:
+        self.cost(item.span)
+        if item.name in self.children or item.name in self.placed or item.name in self.values.symbols or item.name in self.joints:
+            raise self.err('MEL-C005', item.name_span, f'{snippet(item.name)!r} is already defined')
+        if item.motion not in ('hinge', 'slide'):
+            raise self.err('MEL-C041', item.kind_span, f'a joint is a hinge or a slide, not {snippet(item.motion)!r}')
+        if len(self.joints) >= MAX_JOINTS:
+            raise self.err('MEL-C041', item.span, f'an assembly has at most {MAX_JOINTS} joints')
+        hinge = item.motion == 'hinge'
+        allowed = ('moves', 'axis', 'through', 'from', 'to', 'at', 'on') if hinge else ('moves', 'axis', 'from', 'to', 'at', 'on')
+        fields: dict = {}
+        for f in item.fields:
+            if f.name not in allowed:
+                raise self.err('MEL-C003', f.name_span, f'a {item.motion} takes ' + ', '.join(allowed), f.name)
+            if f.name in fields:
+                raise self.err('MEL-C005', f.name_span, f'{f.name} is set twice', f.name)
+            fields[f.name] = f
+        for want in allowed[:-2]:
+            if want not in fields:
+                raise self.err('MEL-C004', item.name_span, f'a {item.motion} needs {want}', want)
+        moves = fields['moves'].value
+        if not (isinstance(moves, ListV2) and moves.items and all(isinstance(r, Ref) and len(r.parts) == 1 for r in moves.items)):
+            raise self.err('MEL-C009', _span(moves), 'moves is a list of placed items, such as [lid, screws]', 'moves')
+        for r in moves.items:
+            if r.parts[0] not in self.placed:
+                raise self.err('MEL-C006', r.span, f'{snippet(r.parts[0])!r} is not a place or array of this assembly')
+            if (other := self.named_by.get(r.parts[0])) is not None:
+                raise self.err('MEL-C041', r.span, f'{r.parts[0]} is moved by {other} already; an item belongs to one joint')
+            self.named_by[r.parts[0]] = item.name
+        axis = fields['axis'].value
+        if not (isinstance(axis, String) and axis.value in AXIS):
+            raise self.err('MEL-C009', _span(axis), 'axis is "X", "Y" or "Z"', 'axis')
+        rec = {'name': item.name, 'kind': item.motion, 'axis': axis.value}
+        rides = None
+        if hinge:
+            v = fields['through'].value
+            if isinstance(v, Ref) and len(v.parts) == 2:
+                q = self.other(v)
+                p = _point(self.export_of(q.child, v.parts[1], v.span, 'point'))
+                rec['through'] = [_dec(a + b) for a, b in zip(apply(q.rotation, p), q.move)]
+                rides = v.parts[0]
+            elif isinstance(v, ListV2):
+                rec['through'] = [_dec(x) for x in self.triple(v, 'through')]
+            else:
+                raise self.err('MEL-C009', _span(v), 'through is a point of a placement, such as case.hinge_line, or three lengths', 'through')
+        dim, most = ('angle', 360) if hinge else ('length', MAX_SLIDE)
+        unit = 'deg' if hinge else 'mm'
+        span_ = {}
+        for k in ('from', 'to', 'at'):
+            if k in fields:
+                span_[k] = self.exact(fields[k].value, dim, k)
+                if abs(span_[k]) > most:
+                    raise self.err('MEL-C012', _span(fields[k].value), f'{k} is between -{most:,} and {most:,} {unit}', k)
+        low, high = span_['from'], span_['to']
+        if low >= high or hinge and high - low > 360:
+            raise self.err('MEL-C041', _span(fields['to'].value), 'a joint goes from the smaller to the larger value'
+                           + (', and at most once around' if hinge else ''), 'to')
+        at = span_.get('at', min(max(Fraction(0), low), high))
+        if not low <= at <= high:
+            raise self.err('MEL-C041', _span(fields['at'].value), 'at is not between from and to', 'at')
+        rec.update({'from': _dec(low), 'to': _dec(high), 'at': _dec(at)})
+        if 'on' in fields:
+            v = fields['on'].value
+            if not (isinstance(v, Ref) and len(v.parts) == 1):
+                raise self.err('MEL-C009', _span(v), 'on is a placed item', 'on')
+            if v.parts[0] not in self.placed:
+                raise self.err('MEL-C006', v.span, f'{snippet(v.parts[0])!r} is not a place or array of this assembly')
+            rides = v.parts[0]
+        self.joints[item.name] = rec
+        self.joint_decl[item.name] = (item, fields, rides)
+
+    def settle_joints(self) -> None:
+        """Which joint moves each item, and which joint each joint rides on."""
+        if not self.joints:
+            return
+        for name, pl in self.placed.items():  # what an item is attached to always stands above it
+            if name in self.named_by:
+                self.moved_by[name] = self.named_by[name]
+                continue
+            held = {self.moved_by.get(q) for q in self.holds_on[name]}
+            if len(held) > 1:
+                raise self.err('MEL-C041', pl.span, f'{name} is attached to two things that do not move together')
+            if held and (j := held.pop()) is not None:
+                self.moved_by[name] = j
+        for name, (item, fields, rides) in self.joint_decl.items():
+            above = self.moved_by.get(rides) if rides is not None else None
+            if above == name:
+                if 'on' in fields:
+                    raise self.err('MEL-C041', _span(fields['on'].value), f'{name} moves {rides}, so it cannot ride on it', 'on')
+                above = None  # the hinge line may be a point of what turns: it stays where it is
+            self.joints[name]['on'] = above
+        for name, (item, _, _) in self.joint_decl.items():
+            chain, j = {name}, self.joints[name]['on']
+            while j is not None:
+                if j in chain:
+                    raise self.err('MEL-C041', item.name_span, f'{name} and {j} ride on each other')
+                chain.add(j)
+                j = self.joints[j]['on']
+            for r in self.joint_decl[name][1]['moves'].value.items:
+                for q in self.holds_on[r.parts[0]]:
+                    if (by := self.moved_by.get(q)) is not None and by not in chain:
+                        raise self.err('MEL-C041', r.span, f'{r.parts[0]} is attached to {q}, which {by} moves, so {name} '
+                                       f'would pull them apart; add on = {q}')
+            self.joints[name]['moves'] = [n for n in self.placed if self.moved_by.get(n) == name]
 
     # ------------------------------------------------------------ items
     def import_(self, item: ImportDecl) -> None:
@@ -273,6 +398,7 @@ class _Assembly:
             leaves *= count
         if 'seat' in fields:
             self.seat(fields['seat'], item, child, rotation, move)
+        self.holds_on[item.name] = [fields[k].value.items[1].parts[0] for k in ('attach', 'seat') if k in fields]
         self.leaves += leaves
         if self.leaves > MAX_LEAVES:
             raise self.err('MEL-R011', item.span, f'the model holds more than {MAX_LEAVES:,} leaf placements')
@@ -419,6 +545,8 @@ class _Assembly:
         if not (isinstance(v, Ref) and len(v.parts) == 2):
             raise self.err('MEL-C009', _span(v), 'an assembly exports a placement\'s export: placement.export')
         q = self.other(v)
+        if (by := self.moved_by.get(q.name)) is not None:
+            raise self.err('MEL-C041', v.span, f'{q.name} is moved by {by}, so its points have no fixed place to export')
         entry = q.child.exports.get(v.parts[1])
         if entry is None:
             raise self.err('MEL-C031', v.span, f'{snippet(v.parts[1])!r} is not an export of {q.child.name!r}')
@@ -457,6 +585,15 @@ class _Assembly:
             if limit < 0:
                 raise self.err('MEL-C012', item.limit.span, 'a clearance limit is at least 0 mm')
             rec.update(subjects=[s.parts[0] for s in item.subjects], limit=_dec(limit))
+        elif item.check == 'moves':  # 0.7
+            names = [s.parts[0] for s in item.subjects]
+            for s in item.subjects:
+                if s.parts[0] not in self.joints:
+                    raise self.err('MEL-C041' if s.parts[0] in self.placed else 'MEL-C006', s.span,
+                                   f'{snippet(s.parts[0])!r} is not a joint of this assembly')
+            if len(set(names)) != len(names) or len(names) > MAX_CHECKED_JOINTS:
+                raise self.err('MEL-C041', item.check_span, f'check moves takes 1 to {MAX_CHECKED_JOINTS} different joints')
+            rec.update(joints=names)
         self.checks.append(rec)
 
 

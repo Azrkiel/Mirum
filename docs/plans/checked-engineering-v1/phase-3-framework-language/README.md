@@ -30,6 +30,7 @@ The release includes two qualified geometry backends, not an untested universal 
 | [LANGUAGE.md](LANGUAGE.md) | Proposed language syntax, semantics and staged compiler |
 | [LANGUAGE-0.2.md](LANGUAGE-0.2.md) | Reverie 0.2: construction designs, shape steps, require block (J2) |
 | [LANGUAGE-0.6.md](LANGUAGE-0.6.md) | Reverie 0.6: circuit boards |
+| [LANGUAGE-0.7.md](LANGUAGE-0.7.md) | Reverie 0.7: joints of assemblies, and parts from a STEP file |
 | [AGENTCAD-REUSE.md](AGENTCAD-REUSE.md) | Source-specific reuse decisions and boundaries |
 | [ACCEPTANCE.md](ACCEPTANCE.md) | P01–P14 release checks |
 | [STATUS.md](STATUS.md) | F-task tracker |

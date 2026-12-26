@@ -10,6 +10,7 @@ import contextlib
 import csv
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -89,7 +90,9 @@ def _stop_with_parent() -> None:
 
 
 def _write_json(path: Path, record) -> None:
-    path.write_text(json.dumps(record, indent=2, sort_keys=True, allow_nan=False) + '\n', encoding='utf-8')
+    text = json.dumps(record, indent=2, sort_keys=True, allow_nan=False)
+    text = re.sub(r'\[\n[-+.\deE,\s]+\]', lambda m: ' '.join(m[0].split()).replace('[ ', '[').replace(' ]', ']'), text)  # a row of numbers on one line
+    path.write_text(text + '\n', encoding='utf-8')
 
 
 def _f(value: float, digits: int = 1) -> str:
@@ -362,13 +365,13 @@ def _assembly(model, name: str, out: Path, say, *, strict: bool = False):
         (out / path).parent.mkdir(parents=True, exist_ok=True)
         (out / path).write_bytes(text)
     say(f'Putting {compiled.placed} parts together and measuring between them')
-    found, root = {}, compiled.hashes[model.root]
+    found, root, going = {}, compiled.hashes[model.root], _Going(say)
     for h, unit in compiled.graph.units.items():  # every assembly after the ones inside it
         if unit.compiled.unit_kind != 'assembly':
             continue
         measured = found[h] = assembly_build.run(
             compiled.graph, unit=h, shapes=shapes, names=names, step_path=out / f'{name}.step' if h == root else
-            parts / f'{assembly.file_name(names[h])}.step' if names[h] in boards else None)
+            parts / f'{assembly.file_name(names[h])}.step' if names[h] in boards else None, going=going)
         measured['parts_built'] = len(compiled.parts)
         certificates[h] = certificate(unit.compiled, measurement=measured, children=certificates)
     step = found[root]['step']
@@ -380,12 +383,16 @@ def _assembly(model, name: str, out: Path, say, *, strict: bool = False):
     between = Between(top, compiled, shapes, assembly_build, found[root]['checks'])
     if strict and between.overlaps:
         raise BuildFailed(f'{assembly.OVERLAP}: ' + '; '.join([c['name'] for c in between.checks()] + between.notes()))
-    listed = assembly.parts_list(compiled)
+    listed, notes_on_ways = assembly.parts_list(compiled), []
     checks = [{'name': f'{len(listed)} different parts, each one closed, valid solid', 'passed': all(
                    abs(b.measured['volume'] - b.reread['volume']) <= 1e-6 * abs(b.measured['volume']) for b in built.values())},
               {'name': f'All {compiled.things} parts are in the file, each where the design puts it', 'passed': True},
               *between.checks(), *_asked(compiled, found), *_boards(model)]
-    notes = between.notes() + [f'{assembly.board_title(n)}: {text}' for n, b in model.boards for text in b.record().get('notes', ())]
+    for h, measured in found.items():
+        rows, said = _ways(measured['checks'], between if h == root else Between.placed(nodes[h], compiled))
+        checks += rows
+        notes_on_ways += said
+    notes = between.notes() + notes_on_ways + [f'{assembly.board_title(n)}: {text}' for n, b in model.boards for text in b.record().get('notes', ())]
     for part, made in built.items():
         for p in made.predicates:
             if p['state'] == 'not_evaluated':
@@ -454,6 +461,59 @@ def _asked(compiled, found: dict) -> list:
     return out
 
 
+class _Going:
+    """Says which way is being checked, and ends it when it takes more than ``MOST`` seconds in all."""
+    MOST = 480
+
+    def __init__(self, say):
+        self.say, self.now, self.spent, self.since = say, None, 0.0, 0.0
+
+    def __call__(self, check) -> bool:
+        from mirum_terminal.assembly import label
+        if check is not self.now:
+            self.now, self.since = check, time.monotonic()
+            self.say(f'Moving {" and ".join(label(j).lower() for j in check["joints"])} and looking for parts that collide')
+        now = time.monotonic()
+        self.spent, self.since = self.spent + now - self.since, now
+        return self.spent < self.MOST
+
+
+def _ways(measured: list, between) -> tuple[list, list]:
+    """(checks, notes) of what the joints of one assembly hit on their way."""
+    from engineering.program.motion import OVERLAP
+    from mirum_terminal.assembly import label
+    rows, notes, names = [], [], between.names()
+
+    def at(value, unit) -> str:
+        return f'{round(float(value), 1) + 0.0:g} {unit}'
+    for check in (c for c in measured if c['kind'] == 'moves'):
+        if check['state'] == 'not_evaluated':
+            rows.append({'name': f'{" and ".join(label(s) for s in check["text"][12:-2].split(", "))}: the way could not be checked, because {check["why"]}', 'passed': False})
+            continue
+        units, bad = {}, []
+        for j in check['joints']:
+            unit = units[j['name']] = 'deg' if j['kind'] == 'hinge' else 'mm'
+            hits = [f'{label(j["name"])}: {names[h["pair"][1]]} hits {names[h["pair"][0]]} ' + (
+                f'from {at(h["from"], unit)} to {at(h["to"], unit)}' if h['to'] > h['from'] else f'at {at(h["at"], unit)}') for h in j['hits']]
+            bad += hits
+            if not hits:
+                near = j['nearest']
+                rows.append({'name': f'{label(j["name"])}: nothing in the way from {at(j["from"], unit)} to {at(j["to"], unit)}' + (
+                    f' ({near["distance"]:.3g} mm to spare)' if near and j['proven'] else ''), 'passed': True})
+                if not j['proven']:
+                    notes.append(f'{label(j["name"])}: some parts touch or nearly touch on the way. There Mirum looked every 0.1 mm, so a collision smaller than that can be missed.')
+        alone = len(bad)
+        for end in check['ends']:
+            there = ' and '.join(f'{label(n)} at {at(v, units[n])}' for n, v in end['values'].items())
+            bad += [f'{there}: {names[a]} hits {names[b]}' for a, b, shared in end['pairs'] if shared > OVERLAP]
+        if len(check['joints']) > 1 and len(bad) == alone:
+            rows.append({'name': f'{" and ".join(label(j["name"]) for j in check["joints"])}: nothing collides at any of their ends together', 'passed': True})
+        rows += [{'name': text, 'passed': False} for text in bad[:8]]
+        if len(bad) > 8:
+            rows.append({'name': f'{len(bad) - 8} more collisions on the way; report.json has them', 'passed': False})
+    return rows, notes
+
+
 class Between:
     """How the placed parts lie to each other: which overlap, and which hold on to nothing."""
     TOUCH = 0.01  # mm
@@ -465,6 +525,18 @@ class Between:
         known = {row['key']: (row['distance'], row['overlap']) for check in measured if check['kind'] == 'no_interference' for row in check['classes']}
         for _ in self.measure(shapes, build, known):
             pass
+
+    @classmethod
+    def placed(cls, top, compiled) -> 'Between':
+        """Only where the parts are and what they are called, with nothing measured."""
+        out = cls.__new__(cls)
+        out.place(top, compiled)
+        return out
+
+    def names(self) -> dict:
+        """{where a part is in the assembly, as a check says it: its name}"""
+        from engineering.program.spatial import path_text
+        return {path_text(leaf.path): leaf.name for leaf in self.leaves}
 
     def place(self, top, compiled) -> None:
         from collections import namedtuple

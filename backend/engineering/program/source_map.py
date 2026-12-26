@@ -12,11 +12,11 @@ from __future__ import annotations
 import hashlib
 
 from engineering.language.diagnostics import Span
-from engineering.language.parser import (V0_2, V0_3, V0_4, V0_5, parse_v0_2, parse_v0_3, parse_v0_4, parse_v0_5,
-                                         sniff_version)
+from engineering.language.parser import (CONSTRUCTION_VERSIONS, V0_3, V0_4, V0_5, V0_7, parse_v0_2, parse_v0_3, parse_v0_4,
+                                         parse_v0_5, parse_v0_7, sniff_version)
 from engineering.language.syntax import (BinOp, Field, LetDecl, ListV2, NameDecl, Neg, Paren, ProgramV2, Quantity,
                                          Ref, RequireDecl, Sqrt, StepDecl, String, UseDecl)
-from engineering.language.syntax import CheckDecl, ExportDecl, ImportDecl, PlaceDecl
+from engineering.language.syntax import CheckDecl, ExportDecl, ImportDecl, JointDecl, PlaceDecl
 
 __all__ = ['SOURCE_MAP_VERSION', 'source_map', 'program_source_map']
 
@@ -89,7 +89,12 @@ def _item(item) -> dict:
         out = {'item': 'check', 'check': item.check, 'span': _span(item.span), 'check_span': _span(item.check_span)}
         if item.check == 'clearance':
             out.update(subjects=[_value(r) for r in item.subjects], op=item.op, limit=_value(item.limit))
+        elif item.check == 'moves':  # Reverie 0.7
+            out.update(subjects=[_value(r) for r in item.subjects])
         return out
+    if isinstance(item, JointDecl):  # Reverie 0.7
+        return {'item': 'joint', 'name': item.name, 'motion': item.motion, 'fields': [_field(f) for f in item.fields],
+                'span': _span(item.span), 'name_span': _span(item.name_span), 'kind_span': _span(item.kind_span)}
     raise TypeError(f'not a Reverie 0.2 item: {type(item).__name__}')  # pragma: no cover - parser invariant
 
 
@@ -145,7 +150,7 @@ def source_map(source: bytes | str, *, source_id: str | None = None) -> dict:
     ``ValueError``."""
     data = source.encode('utf-8') if isinstance(source, str) else bytes(source)
     version = sniff_version(data)
-    if version not in (V0_2, V0_3, V0_4, V0_5):
+    if version not in CONSTRUCTION_VERSIONS:
         raise ValueError('not a Reverie 0.2, 0.3 or 0.4 source')
-    program = {V0_3: parse_v0_3, V0_4: parse_v0_4, V0_5: parse_v0_5}.get(version, parse_v0_2)(data)
+    program = {V0_3: parse_v0_3, V0_4: parse_v0_4, V0_5: parse_v0_5, V0_7: parse_v0_7}.get(version, parse_v0_2)(data)
     return program_source_map(program, data, source_id=source_id)
