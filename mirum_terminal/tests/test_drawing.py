@@ -480,6 +480,15 @@ def test_what_the_page_cannot_carry_is_refused():
 
 # ------------------------------------------------------------------ shapes that a page cannot define
 
+@pytest.mark.parametrize('chamfer, whole', [(0.4, True), (1.5, True), ((0.4, 0.8), False)])
+def test_a_cut_edge_that_goes_round_a_rounded_corner_has_its_size(chamfer, whole):
+    """The cone in the corner follows from the cut and the round. A cut that is steeper than 45 degrees has no size here."""
+    body = cq.Workplane('XY').box(16, 16, 4).edges('|Z').fillet(2).faces('>Z').edges()
+    made = body.chamfer(*chamfer) if isinstance(chamfer, tuple) else body.chamfer(chamfer)
+    d = drawing.draw(made.val().wrapped, title='Key', model='key.step')
+    assert d.complete is whole and ('4X R2' in texts(d)) and (not whole or any(f'{chamfer:g} × 45°' in t for t in texts(d)))
+
+
 def test_a_curved_surface_is_left_to_the_model_and_said_so():
     d = drawing.draw(cq.Workplane().box(60, 40, 20).cut(cq.Workplane().center(0, 0).sphere(8).translate((0, 0, 14))).val().wrapped,
                      title='s', model='s.step')
