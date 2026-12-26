@@ -8,10 +8,11 @@ import sys
 import threading
 import webbrowser
 from collections import Counter
+from dataclasses import replace
 from itertools import count
 from pathlib import Path
 
-from . import __version__, build, reverie, shapes, update
+from . import __version__, assembly, build, reverie, shapes, update
 from .shapes import Shape, Size, SizeError
 from .signin import MESSAGES, NOTICE, USAGE_URL, Account, SignInError, Store, http_client, sign_in, sign_out
 
@@ -99,19 +100,22 @@ def show_sizes(screen: Screen, shape: Shape, values: dict) -> None:
 
 
 def make(screen: Screen, shape: Shape, values: dict, *, root: Path | None, view: bool, notes=(), wanted=None,
-         told=(), given: dict | None = None, asks: bool = False) -> bool:
+         told=(), given: dict | None = None, asks: bool = False, strict: bool = False) -> bool:
     """Builds, reports and opens the 3D view. True when every check passed. Raises ``SizeError`` or ``BuildError``.
     ``wanted`` is what an added file says the part must measure (``files.Brief.checks``), and
     ``told`` the notes that were on the screen a moment ago. ``given`` is for the drawing, and ``asks`` offers to add
-    what it lacks."""
+    what it lacks. ``strict`` refuses an assembly with parts that overlap, instead of saving it with a failed check."""
     spec = shape.spec(values)
     screen.line(f'\nMaking {shape.title}. This takes {shape.minutes}. Press Ctrl+C to stop.')
     current = {**shape.defaults(), **values}
-    job = {'title': shape.title, 'notes': list(notes)}
+    job = {'title': shape.title, 'notes': [*notes, *shape.notes]}
     if wanted:
         job['wanted'] = wanted
-    if isinstance(spec, bytes):
-        job.update(source=spec.decode('utf-8'), name=shape.id, shape=shape.id,
+    if strict:
+        job['strict'] = True
+    if isinstance(spec, (bytes, assembly.Model)):
+        design = {'source': spec.decode('utf-8')} if isinstance(spec, bytes) else {'model': spec.record()}
+        job.update(design, name=shape.id, shape=shape.id,
                    sizes=[[s.label, f'{_show(current[s.key])} {s.unit}'.strip()] for s in shape.sizes])
     else:
         job.update(shape=shape.id, values=values)
@@ -137,8 +141,8 @@ def make(screen: Screen, shape: Shape, values: dict, *, root: Path | None, view:
         open_view(screen, folder)
     if result.get('draw'):
         finish_drawing(screen, folder, folder / result['draw'], result['draw_title'], given or {}, asks, result.get('sizes', ()))
-    if isinstance(spec, bytes):
-        screen.line(screen.dim(f'  mirum edit "{folder}"  to change its steps{", or e in the menu" if asks else ""}'))
+    if isinstance(spec, (bytes, assembly.Model)):
+        screen.line(screen.dim(f'  mirum edit "{folder}"  to change its {"parts" if isinstance(spec, assembly.Model) else "steps"}{", or e in the menu" if asks else ""}'))
     return not failed
 
 
@@ -249,6 +253,8 @@ def draw_file(screen: Screen, path: Path, given: dict, *, title: str | None, roo
     path = path.expanduser().resolve()
     into = path if path.is_dir() else None
     if into:
+        if found := assembly.parts_in(into):
+            raise SizeError(f'{into} holds an assembly, and a drawing shows one part. Choose one of: ' + ', '.join(found))
         found = sorted(p for p in into.iterdir() if p.suffix.lower() in ('.step', '.stp'))
         found = [p for p in found if p.name == 'tray.step'] or found  # the one part of an equipment bay that is machined
         if len(found) != 1:
@@ -276,6 +282,9 @@ def solidworks_file(screen: Screen, path: Path, *, root: Path | None) -> None:
                             f'There is no design file (.mir) in {path}. Only parts made from a Reverie design have steps')
         path = found[0]
     shape = reverie.from_file(path)
+    if isinstance(shape.spec({}), assembly.Model):
+        raise SizeError(f'{path.name} is an assembly. SolidWorks opens its .step file as one, with every part in place. To get one '
+                        f'part with its steps, run "mirum solidworks" with a design in {path.parent / assembly.PARTS}')
     file, made = build.script(shape.spec({}), name=shape.id, into=root or path.parent, say=screen.progress)
     for line in made['left_out']:
         screen.line(screen.bad(f'  {line}'))
@@ -309,7 +318,7 @@ def edit_steps(screen: Screen, what: str | None, *, root: Path | None = None, gi
         try:
             if sys.stdin.isatty():
                 screen.ask('Press Enter here when you are finished: ')
-                if session.unsaved and screen.ask('Your changes are not saved. s to save them as a new part, or Enter to drop them: ').lower() == 's':
+                if session.unsaved and screen.ask('Your changes are not saved. s to save them, or Enter to drop them: ').lower() == 's':
                     screen.progress('Saving')
                     saved = session.save()
                     screen.line(screen.bad(saved['refused']) if 'refused' in saved else '')
@@ -321,7 +330,7 @@ def edit_steps(screen: Screen, what: str | None, *, root: Path | None = None, gi
             if session.folder:
                 screen.line(f'{screen.bold("Saved in")} {session.folder}')
             if session.unsaved:  # stopped, or it could not be saved: the work is not lost
-                screen.line(f'Your changes were not saved as a part. The design is kept in {_keep_unsaved(session, root)}')
+                screen.line(f'Your changes were not saved. The design is kept in {_keep_unsaved(session, root)}')
 
 
 def _keep_unsaved(session, root: Path) -> Path:
@@ -329,7 +338,7 @@ def _keep_unsaved(session, root: Path) -> Path:
     for n in count(1):
         kept = root / f'{session.opened.name}-unsaved{f"-{n}" if n > 1 else ""}.mir'
         with contextlib.suppress(FileExistsError), open(kept, 'xb') as handle:  # never over earlier work or through a link
-            handle.write(session.source)
+            handle.write(session.kept)
             return kept
 
 
@@ -604,15 +613,23 @@ def describe(screen: Screen, store: Store, said, *, model: str | None, sure: boo
             resized = values != dict(drafted.values)
             if brief and resized:
                 notes.append('You changed sizes, so the part was not compared with the file.')
+            again = drafted.reply is not None and not resized and drafted.asked <= words.MAX_REPAIRS
             try:
                 return make(screen, shape, values, root=root, view=view, notes=notes,
                             wanted=brief.checks(changed) if brief and not resized else None, told=told,
-                            given=given, asks=not sure)
+                            given=given, asks=not sure, strict=again and drafted.model is not None)
             except build.BuildError as exc:
-                if drafted.source is None or resized or drafted.asked > words.MAX_REPAIRS:
+                if not again:
                     raise
-                screen.progress(f'The CAD kernel could not build it ({exc.reason}). Asking ChatGPT to fix it')
-                drafted = words.repair(draw, text, drafted, exc.reason, files=about, say=screen.progress)
+                overlaps = exc.reason.startswith(assembly.OVERLAP)
+                screen.progress(f'{exc.reason if overlaps else f"The CAD kernel could not build it ({exc.reason})"}. Asking ChatGPT to fix it')
+                try:
+                    drafted = words.repair(draw, text, drafted, exc.reason, files=about, say=screen.progress)
+                except SizeError:
+                    if not overlaps:
+                        raise
+                    # better than nothing: built as it is, with the overlap marked
+                    drafted = replace(drafted, asked=words.MAX_REPAIRS + 1)
 
 
 # ------------------------------------------------------------------ the menu

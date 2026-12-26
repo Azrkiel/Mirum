@@ -126,7 +126,7 @@ def test_a_whole_number_written_with_an_exponent_is_a_size():
 
 
 def test_newer_language_versions_are_refused_plainly():
-    with pytest.raises(SizeError, match='0.2 and 0.3'):
+    with pytest.raises(SizeError, match='0.2, 0.3 and 0.5'):
         reverie.shape(part('').replace(b'"0.3"', b'"0.4"'), id='x', title='x')
 
 

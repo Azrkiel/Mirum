@@ -91,7 +91,62 @@ def _lines(text: bytes) -> str:
 
 # ------------------------------------------------------------------ reading a design
 
-class Design:
+class Values:
+    """What the sizes and formulas of one source are written as, and what they come to. Needs ``source``, ``lets`` and
+    ``_values``, the language's own compiler with those sizes in it."""
+
+    def _value(self, node):
+        """(number, unit) of a quantity, whatever it is written as; None for anything else."""
+        from engineering.language.diagnostics import ReverieError
+        from engineering.language.expressions import dims_text
+        from engineering.language.syntax import ListV2, String
+        if isinstance(node, (ListV2, String)):
+            return None
+        try:
+            val = self._values._evaluate(node)
+        except ReverieError:
+            return None
+        unit = dims_text(val.dims)
+        return val.f, '' if unit == '1' else unit
+
+    def worth(self, node) -> str:
+        found = self._value(node)
+        return '' if found is None else f'{number(round(found[0], 4))} {found[1]}'.strip()
+
+    def _let_of(self, node) -> str | None:
+        """The size that a field is, when it is written as just that size."""
+        from engineering.language.syntax import Quantity, Ref
+        if isinstance(node, Ref) and len(node.parts) == 1 and node.parts[0] in self.lets:
+            let = self.lets[node.parts[0]]
+            return self._let_of(let.value) or (let.name if isinstance(let.value, Quantity) else None)
+        return None
+
+    def _amount(self, node) -> dict:
+        let = self._let_of(node)
+        text = _text(self.lets[let].value if let else node)
+        return {'text': text, 'worth': self.worth(node), 'let': let,
+                'reads': sorted({r.parts[0] for r in _refs(node) if r.parts[0] in self.lets} - {let})}
+
+    def _uses(self) -> dict:
+        """How many places read each size, directly or through another size."""
+        from engineering.language.patch import _readers, _Source
+        source = _Source(self.source)
+        return {name: len(_readers(source, name)) for name in self.lets}
+
+    def _string(self, node) -> str:
+        from engineering.language.syntax import Ref, String
+        if isinstance(node, Ref) and node.parts[0] in self.lets:
+            node = self.lets[node.parts[0]].value
+        return node.value if isinstance(node, String) else ''
+
+    def _sizes(self) -> list:
+        from engineering.language.syntax import Quantity
+        uses = self._uses()
+        return [{'name': n, 'label': label(n), 'text': _text(let.value), 'worth': self.worth(let.value),
+                 'plain': isinstance(let.value, Quantity), 'uses': uses[n]} for n, let in self.lets.items()]
+
+
+class Design(Values):
     """A design that compiles, read as steps. ``DesignError`` when it does not."""
 
     def __init__(self, source: bytes):
@@ -185,59 +240,16 @@ class Design:
                 tree = [*nodes(name), *tree]
         return tree, [s for s in self.steps if s not in seen]
 
-    # -------------------------------------------------------------- what the values are worth
-    def _value(self, node):
-        """(number, unit) of a quantity, whatever it is written as; None for anything else."""
-        from engineering.language.diagnostics import ReverieError
-        from engineering.language.expressions import dims_text
-        from engineering.language.syntax import ListV2, String
-        if isinstance(node, (ListV2, String)):
-            return None
-        try:
-            val = self._values._evaluate(node)
-        except ReverieError:
-            return None
-        unit = dims_text(val.dims)
-        return val.f, '' if unit == '1' else unit
-
-    def worth(self, node) -> str:
-        found = self._value(node)
-        return '' if found is None else f'{number(round(found[0], 4))} {found[1]}'.strip()
-
     def measure(self, name: str, field: str) -> float | None:
         f = self.steps[name].get(field)
         found = None if f is None else self._value(f.value)
         return None if found is None else found[0]
 
-    def _let_of(self, node) -> str | None:
-        """The size that a field is, when it is written as just that size."""
-        from engineering.language.syntax import Quantity, Ref
-        if isinstance(node, Ref) and len(node.parts) == 1 and node.parts[0] in self.lets:
-            let = self.lets[node.parts[0]]
-            return self._let_of(let.value) or (let.name if isinstance(let.value, Quantity) else None)
-        return None
-
-    def _amount(self, node) -> dict:
-        let = self._let_of(node)
-        text = _text(self.lets[let].value if let else node)
-        return {'text': text, 'worth': self.worth(node), 'let': let,
-                'reads': sorted({r.parts[0] for r in _refs(node) if r.parts[0] in self.lets} - {let})}
-
-    def _uses(self) -> dict:
-        """How many places read each size, directly or through another size."""
-        from engineering.language.patch import _readers, _Source
-        source = _Source(self.source)
-        return {name: len(_readers(source, name)) for name in self.lets}
-
     # -------------------------------------------------------------- for the page
     def record(self) -> dict:
-        from engineering.language.syntax import Quantity
         tree, unused = self.tree()
-        uses = self._uses()
-        sizes = [{'name': n, 'label': label(n), 'text': _text(let.value), 'worth': self.worth(let.value),
-                  'plain': isinstance(let.value, Quantity), 'uses': uses[n]} for n, let in self.lets.items()]
         solid = {s.id: s.produces for s in self.ir.construction.steps}
-        return {'sizes': sizes, 'tree': tree, 'unused': unused, 'source': _lines(self.source),
+        return {'sizes': self._sizes(), 'tree': tree, 'unused': unused, 'source': _lines(self.source),
                 'steps': {name: {**self._step(step), 'solid': solid.get(name, 'solid') == 'solid'}
                           for name, step in self.steps.items()}}
 
@@ -263,12 +275,6 @@ class Design:
         note = ' '.join(t.strip() for t in step.notes.leading)
         return {'name': step.name, 'label': label(step.name), 'kind': step.kind, 'does': kind, 'note': plain(note, 300),
                 'about': self._about(step), 'fields': fields}
-
-    def _string(self, node) -> str:
-        from engineering.language.syntax import Ref, String
-        if isinstance(node, Ref) and node.parts[0] in self.lets:
-            node = self.lets[node.parts[0]].value
-        return node.value if isinstance(node, String) else ''
 
     def _about(self, step) -> str:
         """The number a person looks for in the tree."""
@@ -338,7 +344,7 @@ class Design:
         items = [i for i in self.program.items if not isinstance(i, RequireDecl)
                  and not (isinstance(i, StepDecl) and i.name not in keep)
                  and not (isinstance(i, NameDecl) and self.resolve(i.target)[0] not in keep)]
-        return _write(self.program, items)
+        return _write(replace(self.program, header=()), items)  # what a part exports may be on a later step
 
 
 def listed(source: bytes) -> list:
@@ -419,7 +425,8 @@ def _name_text(text, taken) -> str:
     name = re.sub(r'[^a-z0-9]+', '_', text.lower()).strip('_')[:64].strip('_')
     if not re.match(r'[a-z]', name):
         raise EditError('Start the name with a letter')
-    if name in ('language', 'mirum', 'design', 'let', 'name', 'require', 'true', 'false', 'null', 'sqrt', 'use', 'part'):
+    if name in ('language', 'mirum', 'design', 'let', 'name', 'require', 'true', 'false', 'null', 'sqrt', 'use', 'part', 'component', 'where', 'requires',
+                'ensures', 'and', 'export', 'assembly', 'place', 'array', 'check'):
         raise EditError(f'"{name}" means something in the language already. Choose another name')
     if name in taken:
         raise EditError(f'Something else is called {label(name)} already')
@@ -467,6 +474,8 @@ def change(source: bytes, edit: dict) -> Change:
 
 
 def _plainer(message: str) -> str:
+    if message.lower().startswith('a ring step'):
+        return 'The copies would go around more than once. Take fewer of them, or a smaller angle'
     message = plain(message, 300)
     return message[:1].upper() + message[1:]
 
@@ -689,6 +698,10 @@ def _delete(design: Design, edit: dict) -> Change:
         for s in after:
             if s not in gone and (lost := design.picks(s) & gone):
                 raise EditError(f'{label(s)} uses edges or faces of {label(min(lost))}. Delete or change {label(s)} first')
+    for export in design.program.header:
+        if used := gone & {design.resolve(x)[0] for x in _refs(getattr(export, 'value', ()))}:
+            raise EditError(f'The assembly places things by {label(export.name)}, which is on {label(min(used))}. Take that out of the '
+                            'code of this part first')
     # an alias of the deleted step now names its body, and one of anything that went with it goes too
     items = [i for i in design.program.items if not (isinstance(i, StepDecl) and i.name in gone)
              and not (isinstance(i, NameDecl) and design.resolve(i.target)[0] in gone - ({name} if len(i.target.parts) == 1 else set()))]

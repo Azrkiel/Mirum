@@ -81,7 +81,7 @@ def use(browser, view, pictures, whole):
     page.click('#own-list button')
     page.click('#tab-slice')
     answer()
-    for other in range(1, page.locator('#which option').count()):  # a glider has several parts
+    for other in range(1, min(page.locator('#which option').count(), 9)):  # a glider has several parts, an assembly many
         page.select_option('#which', index=other)
         assert answer()[1] > 0
     assert not trouble and not asked, (trouble, asked)

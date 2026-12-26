@@ -118,3 +118,50 @@ def test_the_guide_teaches_only_what_the_compiler_accepts():
                  'copy'):
         assert f'  {kind} ' in describe.REVERIE_GUIDE
     assert len(describe.instructions()) < 65_536  # the limit the sign-in service sets, kept here too
+
+
+# ------------------------------------------------------------------ several parts
+
+def _box(**change):
+    folder = reverie.DESIGNS / 'box-with-lid'
+    parts = {n: (folder / 'parts' / f'{n}.mir').read_text(encoding='utf-8') for n in ('box', 'lid', 'screw')}
+    parts.update(change)
+    return json.dumps({'kind': 'assembly', 'title': 'Box with lid', 'parts': list(parts.values()),
+                       'assembly': (folder / 'box-with-lid.mir').read_text(encoding='utf-8'), 'assumed': ['The screws are M3.']})
+
+
+def test_an_answer_with_several_parts_is_one_assembly_with_its_sizes():
+    drafted = describe.draft(replies(_box()), 'a box with a lid')
+    assert drafted.source is None and [n for n, _ in drafted.model.units] == ['box_with_lid', 'box', 'lid', 'screw']
+    longer = drafted.shape.spec({'length': 120})
+    assert all(b'let length = 120 mm;' in longer.sources[n] for n in ('box_with_lid', 'box', 'lid'))
+    assert json.loads(json.dumps(drafted.reply))['kind'] == 'assembly'
+    assert describe.draft(replies(json.dumps(drafted.reply)), 'x').model == drafted.model  # what goes back is what came
+
+
+def test_a_mistake_in_one_of_the_parts_goes_back_with_its_name():
+    good = json.loads(_box())['parts'][1]
+    ask = replies(_box(lid=good.replace('distance = lid_thickness', 'distance = thick')), _box())
+    drafted = describe.draft(ask, 'a box with a lid')
+    assert drafted.asked == 2 and 'Mirum refused it: Lid: ' in ask.calls[1] and 'thick' in ask.calls[1]
+
+
+def test_parts_that_disagree_about_a_size_go_back():
+    lid = json.loads(_box())['parts'][1]
+    ask = replies(_box(lid=lid.replace('let length = 100 mm;', 'let length = 98 mm;')), _box())
+    assert describe.draft(ask, 'a box').asked == 2 and 'the size length has different values in' in ask.calls[1]
+
+
+@pytest.mark.parametrize('change', [{'parts': []}, {'parts': 'x'}, {'parts': [3]}, {'assembly': None}, {'assembly': 7}, {'parts': ['language mirum "0.5";'] * 200}],
+                         ids=['none', 'text', 'number', 'no assembly', 'assembly number', 'too many'])
+def test_half_an_assembly_is_refused(change):
+    reply = json.dumps({**json.loads(_box()), **change})
+    with pytest.raises(SizeError):
+        describe.draft(replies(reply, reply, reply), 'a box')
+
+
+def test_the_example_in_the_guide_is_one_that_mirum_takes():
+    """ChatGPT copies the example, so it has to compile as it is printed there."""
+    text = describe.instructions()
+    found = json.JSONDecoder().raw_decode(text[text.index('A complete reply with an assembly:') + len('A complete reply with an assembly:'):].lstrip())[0]
+    assert describe.draft(replies(json.dumps(found)), 'x').model is not None

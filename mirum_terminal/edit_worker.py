@@ -166,7 +166,88 @@ def choices(occt, faces: list, edges: list, signatures: dict) -> dict:
     return out
 
 
+_shapes: dict = {}  # content hash of a part -> its body
+_pictures: dict = {}  # the same -> its mesh as numbers
+_between: dict = {}  # two parts and how they lie to each other -> (distance, shared volume)
+LOOSE_LIMIT = 1_500_000  # triangles of one picture; a browser gets slow beyond that
+SLICE_S = 1.5  # how long one answer about overlaps may take, so that the next picture never waits long
+
+
+def _part_shape(occt, name: str, compiled) -> object:
+    from engineering.program.ir_v0_2 import canonical_json_v2
+    h = compiled.hashes[name]
+    if h not in _shapes:
+        ir = json.loads(canonical_json_v2(compiled.unit(name).ir))
+        origins: dict = {}
+        shapes, _ = occt.build(ir, cache=Keeper(occt, step_keys(ir), origins), signatures={}, origins=origins)
+        shape = shapes[ir['output']]
+        if occt.measure(shape)['solids'] != 1:
+            raise occt.StepFailure('MEL-X004', ir['output'], 'it leaves the part in separate pieces')
+        _shapes[h] = shape
+        while len(_shapes) > KEPT:
+            gone = next(iter(_shapes))
+            _pictures.pop(gone, None)
+            del _shapes[gone]
+    return _shapes[h]
+
+
+def assembly(job: dict, occt) -> dict:
+    """A picture of an assembly as one mesh, with the placement that each face belongs to; or, with ``measure``, which of
+    its parts overlap, a little more with every answer."""
+    import time
+    import numpy as np
+    from engineering.program import assembly_build, assembly_tree
+    from mirum_terminal.assembly import Model, compile_model, label
+    from mirum_terminal.worker import Between
+    compiled = compile_model(Model.of(job['model']))
+    top = assembly_tree.load(compiled.graph)[1][compiled.hashes[job['unit']]]
+    shapes = {}
+    for h, part in assembly_tree.parts_of(top).items():
+        name = compiled.names[h]
+        try:
+            shapes[h] = _part_shape(occt, name, compiled)
+        except occt.StepFailure as exc:
+            return {'failed': {'step': None, 'design': name, 'message': f'{label(name)}: {exc.message}', 'code': exc.code}}
+        part.box = assembly_build.box(shapes[h])
+    between = Between.__new__(Between)
+    between.place(top, compiled)
+    if job.get('measure'):
+        began, before = time.monotonic(), len(_between)
+        for _ in between.measure(shapes, assembly_build, _between):
+            if len(_between) > before and time.monotonic() - began > SLICE_S:
+                return {'measured': {'done': False}}
+        rows = sorted(between.overlaps, key=lambda o: -o[2])
+        return {'measured': {'done': True, 'count': len(rows), 'loose': between.adrift(),
+                             'overlaps': [{'parts': [a, b], 'volume': v, 'placed': between.items(a, b)} for a, b, v in rows[:50]]}}
+    points, triangles, owner, made_by, lines, counts, start, faces = [], [], [], [], [], [], 0, 0
+    for leaf in between.leaves:
+        if leaf.part not in _pictures:
+            shape = shapes[leaf.part]
+            m = picture(occt, shape, [()] * len(occt._faces(shape)))[0]
+            _pictures[leaf.part] = {
+                'points': np.frombuffer(base64.b64decode(m['points']), '<f4').reshape(-1, 3), 'edge_counts': m['edge_counts'],
+                'triangles': np.frombuffer(base64.b64decode(m['triangles']), '<u4').reshape(-1, 3), 'volume': m['volume'],
+                'edge_points': np.frombuffer(base64.b64decode(m['edge_points']), '<f4').reshape(-1, 3)}
+        m, place = _pictures[leaf.part], np.array(leaf.matrix).reshape(3, 4)
+        points.append(m['points'] @ place[:, :3].T + place[:, 3])
+        lines.append(m['edge_points'] @ place[:, :3].T + place[:, 3])
+        triangles.append(m['triangles'] + start)
+        owner.append(np.full(len(m['triangles']), faces))
+        counts += m['edge_counts']
+        made_by.append([top.items[leaf.item].name])
+        start, faces = start + len(m['points']), faces + 1
+        if sum(map(len, triangles)) > LOOSE_LIMIT:
+            return {'failed': {'step': None, 'message': 'it has too much surface detail to show here', 'code': 'detail'}}
+    low, high = between.box
+    return {'model': {'low': low, 'high': high, 'volume': sum(_pictures[leaf.part]['volume'] for leaf in between.leaves),
+                      'points': _pack(np.concatenate(points), '<f4'), 'triangles': _pack(np.concatenate(triangles), '<u4'),
+                      'face': _pack(np.concatenate(owner), '<u4'), 'flat': [None] * faces, 'made_by': made_by,
+                      'edge_points': _pack(np.concatenate(lines), '<f4'), 'edge_counts': counts, 'reused': 0}}
+
+
 def run(job: dict, occt) -> dict:
+    if 'model' in job:
+        return assembly(job, occt)
     ir = job['ir']
     origins, signatures = {}, {}
     keeper = Keeper(occt, step_keys(ir), origins)
@@ -197,7 +278,8 @@ def main() -> int:
         try:
             answer = run(job, occt)
         except MemoryError:
-            _kept.clear()
+            for kept in (_kept, _shapes, _pictures, _between):
+                kept.clear()
             answer = {'failed': {'step': None, 'message': 'the part needs more memory than Mirum allows', 'code': 'memory'}}
         except Exception as exc:  # noqa: BLE001 - one line for the person, the traceback to the log
             import traceback
