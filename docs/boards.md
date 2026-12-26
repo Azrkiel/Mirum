@@ -1,0 +1,73 @@
+# Make a circuit board
+
+```bash
+mirum board examples/boards/lamp.mir
+```
+
+This makes the board that a Reverie file describes, checks it, tests its voltages and currents, builds its solid and opens a page that
+shows it. `mirum board my-board` does the same with a board that KiCad saved: the folder of the project, or its `.kicad_pcb` file. You
+need no KiCad.
+
+The command ends with an error when a check does not hold, so a script can use it too.
+
+## Write a board
+
+A board in Reverie names its parts, says which pins belong together, and what has to hold:
+
+```
+language mirum "0.6";
+
+board light {
+  outline { size = [30 mm, 20 mm]; corner = 2 mm; }
+
+  part J1 = connector { package = "header-2"; }
+  part R1 = resistor { package = "0603"; value = 680 ohm; }
+  part D1 = led { package = "0805"; model = ".model red D (IS=1e-18 N=1.6 RS=2)"; }
+
+  net VCC = [J1.1, R1.1];
+  net A = [R1.2, D1.anode];
+  net GND = [J1.2, D1.cathode];
+
+  source V1 = dc { plus = VCC; minus = GND; voltage = 9 V; }
+  automatic;
+  simulate op;
+
+  check current(D1) <= 20 mA;
+  check rules;
+  check works;
+}
+```
+
+`automatic;` finds a place for every part and lays the tracks. Give a part its own `at`, or write a `track` yourself, and it stays as you
+wrote it. When a connection finds no way, the page and the command say which one, and the board does not pass.
+[The language](plans/checked-engineering-v1/phase-3-framework-language/LANGUAGE-0.6.md) lists everything that a board can say.
+
+## What is checked
+
+| Check | What it does |
+|---|---|
+| `rules` | The rule check of the board and of its drawing, with the limits and the names that KiCad uses |
+| `works` | Whether each net stands its voltage and current: how warm its tracks get, and whether the gaps are wide enough |
+| `voltage`, `current`, `power` | What you ask for, at the hardest moment of the simulation |
+
+A board of KiCad gets the first two. The second needs a drawing beside the board, and a simulation model for every part
+([Models](circuits.md#models)). A check that could not be decided does not count as passed.
+
+A board that works by these numbers can still fail: heat from other parts, damp, dust and radio noise are not in them. Have mains voltage
+and anything that people rely on for their safety looked at by an expert.
+
+## What you get
+
+| File | What it is |
+|---|---|
+| `board.html` | The board from both sides. Point at copper for its net, voltage and current. Click a fault to go there |
+| `kicad/` | The project for KiCad 8 or newer: drawing, board, rules and library. Only for a board in Reverie |
+| `<name>-solid.step`, `view.html` | The solid, as one assembly, and its 3D view. `--no-solid` leaves them out |
+| `automatic.json` | The places and tracks that were found, where the source says `automatic` |
+
+The solid has the exact outline, thickness and holes. Vias are left out. A part is a plain box or cylinder with the size of its package.
+Where the name of its footprint does not say how high it is, it gets 1 mm, and a note names it. `<name>-solid.mir` is an ordinary
+assembly in Reverie, so a case can be built around it: `corner` and `hole_1`, `hole_2` and so on are points of the plate that other parts
+can use.
+
+An outline of more than 45 lines and bows has no solid yet, and a solid takes the 120 widest holes.

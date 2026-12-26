@@ -114,7 +114,7 @@ def model(title: str, look: dict) -> tuple[Model, list]:
     for p in look['parts']:
         c = p['corners']
         w, d = math.dist(c[0], c[1]), math.dist(c[1], c[2])
-        if min(w, d) < 0.05:
+        if min(w, d) < 0.05 or p['height'] == 0:  # a test point, a mounting hole or a logo
             continue
         height = p['height']
         if height is None:

@@ -296,7 +296,9 @@ def solidworks_file(screen: Screen, path: Path, *, root: Path | None) -> None:
 
 def open_view(screen: Screen, folder: Path) -> None:
     page = folder / 'view.html'
-    if not page.is_file() and (folder / 'circuit.html').is_file():
+    if (folder / 'board.html').is_file():
+        page = folder / 'board.html'
+    elif not page.is_file() and (folder / 'circuit.html').is_file():
         page = folder / 'circuit.html'
     if not page.is_file():
         raise SizeError(f'There is no 3D view in {folder}')
@@ -802,6 +804,12 @@ def parser() -> argparse.ArgumentParser:
                        help='another folder that model files may come from; repeat for more')
     wired.add_argument('--out', type=Path, metavar='FOLDER', help='where to save (a new folder is made inside it)')
     wired.add_argument('--no-view', action='store_true', help='do not open the page')
+    laid = sub.add_parser('board', help='make a circuit board from Reverie (.mir), or check one that KiCad saved (.kicad_pcb)')
+    laid.add_argument('path', type=Path, help='a board in Reverie, a .kicad_pcb file, or the folder of a KiCad project')
+    laid.add_argument('--models', type=Path, action='append', default=[], metavar='FOLDER', help='another folder with model files that the circuit may read')
+    laid.add_argument('--no-solid', action='store_true', help='leave out the solid (STEP) and its 3D view')
+    laid.add_argument('--out', type=Path, metavar='FOLDER', help='where to save it')
+    laid.add_argument('--no-view', action='store_true', help='do not open the page')
     seen = sub.add_parser('view', help='open the 3D view of a finished part, or the page of a circuit')
     seen.add_argument('folder', type=Path)
     signed = sub.add_parser('login', help='sign in with ChatGPT')
@@ -857,6 +865,12 @@ def run(args, screen: Screen, store: Store) -> int:
     elif command == 'circuit':
         from .circuits.simulate import simulate
         folder, good = simulate(args.path, analysis=args.run, models=args.models, root=args.out, screen=screen)
+        if not args.no_view:
+            open_view(screen, folder)
+        return EXIT_OK if good else EXIT_FAILED
+    elif command == 'board':
+        from .circuits.board import board
+        folder, good = board(args.path, models=args.models, root=args.out, with_solid=not args.no_solid, screen=screen)
         if not args.no_view:
             open_view(screen, folder)
         return EXIT_OK if good else EXIT_FAILED
