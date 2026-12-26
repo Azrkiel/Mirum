@@ -77,6 +77,48 @@ const boardLogic = (() => {
     return ["g", { "data-part": p.name }, inner];
   }
 
+  // One hue from dark to light, for a dark page: the more, the lighter.
+  const STEPS = ["#0e3d7e", "#0f4a96", "#1757ac", "#1b64be", "#2370cd", "#257de0", "#338ced", "#519ced", "#6aabf1", "#84b9f3", "#9dc8f7", "#b6d5f8", "#cce3fd"];
+  const MAPS = { below: { title: "Voltage lost", unit: "V" }, amps_per_mm: { title: "Current per mm of width", unit: "A" } };
+
+  /** The top of the scale. A few squares at a corner carry far more current than the rest and would leave it dark, so 1 in 200 may
+   * be above it. */
+  function scale(fills, what) {
+    const all = fills.flatMap((f) => f.map[what].filter((v) => v !== null)).sort((a, b) => a - b);
+    return all.length ? (what === "below" ? all.at(-1) : all[Math.floor((all.length - 1) * 0.995)]) || 1 : 1;
+  }
+
+  /** The filled copper of the nearest layer that is shown, as squares in the color of their value. Squares of one color that touch in
+   * a row are one piece. */
+  function heat(look, fills, what, { back = false, layers } = {}) {
+    const able = fills.filter((f) => f.map && (!layers || layers[f.layer])).map((f) => f.layer), nearest = back ? Math.max(...able) : Math.min(...able);
+    const here = fills.filter((f) => f.map && f.layer === nearest);
+    const to = seenFrom(look, back), top = scale(here, what), ways = STEPS.map(() => ""), tree = [];
+    for (const { map, layer } of here) {
+      const { from: [x0, y0], step, columns } = map, values = map[what];
+      ways.fill("");
+      const color = (v) => v === null || v === undefined ? -1 : Math.min(Math.floor(v / top * STEPS.length), STEPS.length - 1);
+      for (let k = 0; k < values.length; k += columns) {
+        const y = y0 - (k / columns + 0.5) * step;
+        for (let i = 0; i < columns;) {
+          const c = color(values[k + i]);
+          let j = i + 1;
+          while (j < columns && color(values[k + j]) === c) j++;
+          if (c >= 0) ways[c] += `M${to([x0 + i * step, y]).map(mm).join(" ")}L${to([x0 + j * step, y]).map(mm).join(" ")}`;
+          i = j;
+        }
+      }
+      // A little wider than the rows are apart, or fine lines show between them.
+      tree.push(["g", { class: "heat", "data-layer": layer }, ways.map((d, c) => ["path", { d, stroke: STEPS[c], "stroke-width": mm(step * 1.04) }]).filter(([, a]) => a.d)]);
+    }
+    return { tree, top, steps: STEPS, layer: here.length ? nearest : null, ...MAPS[what] };
+  }
+
+  /** What stands in the table of filled areas, the largest loss first. */
+  function fillRows(fills, names, show) {
+    return [...fills].sort((a, b) => b.lost - a.lost).map((f) => ({ net: f.net, layer: names(f.layer), lost: show(f.lost, "V", 3), most: `${show(f.amps_per_mm, "A", 3)}/mm`, warmer: f.warmer < 0.05 ? "0 K" : `${+f.warmer.toPrecision(2)} K`, at: f.at }));
+  }
+
   const ANSWERS = { works: "Works", needs_an_expert: "Needs an expert", cannot_be_told: "Cannot be told", fails: "Fails" };
   /** What stands in the table of nets, the ones with trouble first. */
   function rows(nets, show) {
@@ -102,6 +144,6 @@ const boardLogic = (() => {
     return { good: true, text: data.tested ? "No fault, and every net stands its voltage and current." : "The rule check found no fault." };
   }
 
-  return { picture, outline, rows, verdict };
+  return { picture, outline, rows, verdict, heat, fillRows };
 })();
 if (typeof module !== "undefined") module.exports = boardLogic;

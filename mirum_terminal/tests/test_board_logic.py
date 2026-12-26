@@ -43,6 +43,47 @@ def circle_of(a, b, r, large, sweep):
     return (a[0] + b[0]) / 2 + k * hy, (a[1] + b[1]) / 2 - k * hx
 
 
+squares = st.integers(1, 9).flatmap(lambda wide: st.lists(st.lists(st.one_of(st.none(), st.floats(0, 2)), min_size=wide, max_size=wide), min_size=1, max_size=7))
+
+
+@settings(max_examples=examples(60), deadline=None)
+@given(st.lists(st.tuples(squares, st.booleans()), min_size=5, max_size=5))
+def test_every_square_of_copper_has_the_color_of_its_value(boards):
+    calls = []
+    for rows, back in boards:
+        flat = [v for r in rows for v in r]
+        fills = [{'net': 'A', 'layer': 0, 'map': {'from': [5, 15], 'step': 0.5, 'columns': len(rows[0]), 'below': flat, 'amps_per_mm': flat}}]
+        calls.append(['heat', [LOOK, fills, 'below', {'back': back}]])
+    for (rows, back), said in zip(boards, ask(*calls)):
+        got = {}
+        for tag, attributes, _ in walk(said['tree']):
+            for x1, y1, x2, y2 in re.findall(r'M(\S+?) (\S+?)L(\S+?) ([^M]+)', attributes.get('d', '')) if tag == 'path' else ():
+                left, right = sorted((float(x1), float(x2)))
+                assert y1 == y2
+                for i in range(round((right - left) / 0.5)):
+                    place = (round(left + (i + 0.5) * 0.5, 3), round(float(y1), 3))
+                    assert place not in got
+                    got[place] = said['steps'].index(attributes['stroke'])
+        top = max([v for r in rows for v in r if v is not None], default=0) or 1
+        want = {}
+        for j, r in enumerate(rows):
+            for i, v in enumerate(r):
+                if v is not None:
+                    x = 5 + (i + 0.5) * 0.5
+                    want[(round(40 - x if back else x, 3), round(20 - 15 + (j + 0.5) * 0.5, 3))] = min(int(v / top * len(said['steps'])), len(said['steps']) - 1)
+        assert got == want
+
+
+def test_the_picture_shows_the_nearest_filled_layer():
+    one = lambda layer, most: {'net': 'A', 'layer': layer, 'map': {'from': [0, 20], 'step': 1, 'columns': 1, 'below': [most], 'amps_per_mm': [most]}}
+    fills = [one(1, 3.0), one(0, 7.0), {'net': 'B', 'layer': 0, 'map': None}]
+    above, below, off, none = ask(*(['heat', [LOOK, fills, 'below', o]] for o in ({}, {'back': True}, {'layers': [False, True]}, {'layers': [False, False]})))
+    assert [(s['layer'], s['top']) for s in (above, below, off, none)] == [(0, 7.0), (1, 3.0), (1, 3.0), (None, 1)]
+    # One square in a thousand is far above the others and does not leave them dark.
+    crowd = [{'net': 'A', 'layer': 0, 'map': {'from': [0, 0], 'step': 1, 'columns': 1000, 'below': [1.0] * 1000, 'amps_per_mm': [1.0] * 999 + [90.0]}}]
+    assert [s['top'] for s in ask(['heat', [LOOK, crowd, 'amps_per_mm']], ['heat', [LOOK, crowd, 'below']])] == [1.0, 1.0]
+
+
 @settings(max_examples=examples(60), deadline=None)
 @given(st.lists(st.tuples(places, places, places), min_size=8, max_size=8))
 def test_a_bow_on_the_page_goes_through_its_three_points(bows):

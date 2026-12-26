@@ -1,6 +1,6 @@
 """Uses the page of a circuit in Chrome, as a person would.
 
-    python circuit_in_browser.py <folder for pictures> <the amplifier's circuit.html> [<circuit.html of a deck>...]
+    python circuit_in_browser.py <folder for pictures> <the amplifier's circuit.html> <the counter's circuit.html> [<circuit.html of a deck>...]
 
 pytest does not collect it: it needs Playwright and a browser. MIRUM_CHROME is a browser to use instead of Chrome.
 """
@@ -134,11 +134,43 @@ def amplifier(browser, view, pictures, trouble, asked):
     assert saved['png'].read_bytes()[:8] == b'\x89PNG\r\n\x1a\n' and saved['png'].stat().st_size > 20_000
     setup = json.loads(saved['setup'].read_text(encoding='utf-8'))
     assert setup['analysis'] == '.ac dec 10 10 10meg' and setup['values'] == {'R3': 4700} and 'I(R4)' in setup['signals']
+
+    # Noise names the parts that make it, on an axis of powers of ten.
+    page.fill('#analysis', '.noise V(/out) V1 dec 10 10 10meg')
+    page.press('#analysis', 'Enter')
+    done(page)
+    assert page.is_visible('#noise') and page.locator('.axis-title').first.text_content().startswith('Noise at the output'), page.inner_text('#trouble')
+    assert page.locator('#noises tr').count() > 5
+    page.screenshot(path=pictures / 'amplifier-noise.png')
     page.close()
 
     page = opened(browser, view, trouble, asked, width=390, height=844)
     assert page.evaluate('document.documentElement.scrollWidth') <= 390
     page.screenshot(path=pictures / 'amplifier-phone.png', full_page=True)
+    page.close()
+
+
+def counter(browser, view, pictures, trouble, asked):
+    page = opened(browser, view, trouble, asked)
+    titles = lambda: page.locator('#plots .axis-title').all_text_contents()
+    assert titles() == ['Voltage (V)', 'Digital nets']
+    page.screenshot(path=pictures / 'counter.png')
+    # Under the pointer every digital net says its level, and the cursors and the closer look hold for them too.
+    lanes = page.locator('#plots > svg').last
+    box = lanes.bounding_box()
+    page.mouse.move(box['x'] + 500, box['y'] + 60)
+    page.wait_for_selector('#tip:not([hidden])')
+    said = page.locator('#tip div').all_inner_texts()
+    assert len(said) == 6 and all('high' in s or 'low' in s for s in said), said
+    page.mouse.click(box['x'] + 500, box['y'] + 60)
+    assert page.locator('#plots .cursor.a').count() == 2 and page.locator('#harmonics tr').count() == 12
+    page.select_option('#face', 'spectrum')
+    assert titles() == ['Spectrum (dB)']
+    page.screenshot(path=pictures / 'counter-spectrum.png')
+    page.fill('#analysis', '.pz out 0 slow 0 vol pz')
+    page.press('#analysis', 'Enter')
+    done(page)
+    assert page.is_visible('#roots') and page.is_hidden('#plots') and page.is_hidden('#harmonics') and page.is_hidden('#face') and 'kHz' in page.inner_text('#places'), page.inner_text('#trouble')
     page.close()
 
 
@@ -156,7 +188,8 @@ if __name__ == '__main__':
     with sync_playwright() as p:
         chrome = p.chromium.launch(**({'executable_path': own} if own else {'channel': 'chrome'}), args=['--no-sandbox'])
         amplifier(chrome, Path(sys.argv[2]), folder, bad, outside)
-        for one in sys.argv[3:]:
+        counter(chrome, Path(sys.argv[3]), folder, bad, outside)
+        for one in sys.argv[4:]:
             deck(chrome, Path(one), folder, bad, outside)
         chrome.close()
     assert not bad and not outside, (bad, outside)

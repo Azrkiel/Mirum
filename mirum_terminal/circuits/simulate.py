@@ -41,9 +41,8 @@ def message(refusal: dict) -> str:
 def choose(circuit: Project, report: dict, wanted: str | None) -> tuple[Setup, list, list]:
     """(what to run and show, the analyses to offer, notes). What the person says now comes first, then what they saved on the
     page, then what the circuit asks for, then KiCad's own workbook."""
-    notes, own = [], project.analyses_in(project._text(circuit.file)) if not circuit.drawn else [
-        line.strip() for s in (report.get('picture') or {}).get('sheets', ()) for t in s['texts']
-        for line in t['text'].splitlines() if project.ANALYSIS.match(line)]
+    notes, own = [], project.analyses_in(project._text(circuit.file)) if not circuit.drawn else project.together(
+        line for s in (report.get('picture') or {}).get('sheets', ()) for t in s['texts'] for line in t['text'].splitlines())
     saved, kicad = project.saved_setup(circuit), project.workbook(circuit) if circuit.drawn else None
     setup = saved or Setup()
     if saved:
@@ -56,7 +55,7 @@ def choose(circuit: Project, report: dict, wanted: str | None) -> tuple[Setup, l
         setup.signals = kicad.signals
     if wanted:
         if not project.ANALYSIS.match(wanted):
-            raise CircuitError(f'"{wanted}" is not an analysis. Write one like ".tran 1u 10m", ".ac dec 20 10 1meg", ".dc V1 0 5 0.1" or ".op"')
+            raise CircuitError(f'"{wanted}" is not an analysis. Write one like ".tran 1u 10m", ".ac dec 20 10 1meg", ".dc V1 0 5 0.1", ".noise V(out) V1 dec 10 10 100k" or ".op"')
         setup.analysis = wanted.strip()
     offered = list(dict.fromkeys([setup.analysis, *own, *([kicad.analysis] if kicad else []), '.op']))
     return setup, offered, notes
@@ -89,11 +88,17 @@ def simulate(path: Path, *, analysis: str | None = None, models=(), root: Path |
     setup, offered, notes = choose(circuit, rest, analysis)
     refusal, main, took = rest.get('refusal'), None, 0.0
     if refusal is None:
-        setup.signals = usable(circuit, engine, setup, notes) or project.worth_showing(rest)
+        # A net of digital parts alone has levels and no voltage. Those are shown by themselves.
+        there = {s['name'].lower() for s in rest['results'][0]['signals']}
+        names = {shown.lower(): deck for deck, shown in (rest.get('drawing') or {}).get('nets', {}).items()}
+        setup.signals = usable(circuit, engine, setup, notes) or [
+            s for s in project.worth_showing(rest, 99) if f'v({names.get(s[2:-1].lower(), s[2:-1]).lower()})' in there][:4]
         if not setup.analysis.lower().startswith('.op'):
             screen.progress(f'Simulating {setup.analysis}. Press Ctrl+C to stop')
             began = time.monotonic()
-            main = circuit.ask(engine, [setup.analysis], watch=setup.signals, tune=setup.values, measure=True)
+            # Noise, poles and the numbers between ports say themselves what they show.
+            own = re.match(r'\.(noise|pz|sp)\b', setup.analysis, re.I)
+            main = circuit.ask(engine, [setup.analysis], tune=setup.values, **({} if own else {'watch': setup.signals, 'measure': True}))
             took = time.monotonic() - began
             refusal = main.get('refusal')
     screen.settle()
@@ -112,8 +117,7 @@ def simulate(path: Path, *, analysis: str | None = None, models=(), root: Path |
         if circuit.drawn:
             (folder / 'circuit.cir').write_text(report['drawing']['deck'], encoding='utf-8')
             files.append(('circuit.cir', 'the same circuit as a SPICE deck'))
-        table(folder / 'signals.csv', report['results'][0])
-        files.append(('signals.csv', 'every point of the signals'))
+        files += tables(folder, report['results'][0], (report.get('drawing') or {}).get('nets', {}))
     else:
         screen.line(screen.bad(f'  {message(refusal)}'))
     page.write(folder / 'circuit.html', {
@@ -138,21 +142,91 @@ def tell(screen, setup: Setup, rest: dict, main: dict | None) -> None:
         screen.line(f'    {name:<20} {show(value, "V")}')
     if len(named) > MOST_NETS:
         screen.line(screen.dim(f'    and {len(named) - MOST_NETS} more on the page'))
+    digital = [(nets.get(d['name'], d['name']), level(d['changes'][-1][1])) for d in rest['results'][0].get('digital', ())]
     if main is None:
+        for name, state in [d for d in digital if d[0] not in dict(volts)][:MOST_NETS]:
+            screen.line(f'    {name:<20} {state}')
         return
     screen.line(f'\n  {setup.analysis}:')
-    for s in main['results'][0]['signals']:
+    result = main['results'][0]
+    row = lambda name, text: screen.line(f'    {name:<20} {text}')
+    if 'poles' in result:
+        for what in ('pole', 'zero'):
+            for re_, im in sorted(result[what + 's'], key=lambda p: math.hypot(*p)):
+                if im >= 0:
+                    place = f'{show(re_)} ± {show(im)}j' if im else show(re_)
+                    row(f'{what} at {show(math.hypot(re_, im) / math.tau, "Hz")}', place + (', not stable' if what == 'pole' and re_ >= 0 else ''))
+        if not result['poles'] and not result['zeros']:
+            screen.line('    no poles and no zeros')
+        return
+    if 'totals' in result:
+        whole = {t['name']: t for t in result['totals']}
+        row('noise at the output', f'{show(whole["onoise"]["value"], whole["onoise"]["unit"])} RMS')
+        row('as if at the source', f'{show(whole["inoise"]["value"], whole["inoise"]["unit"])} RMS')
+        parts = sorted((t for n, t in whole.items() if '(' in n), key=lambda t: -t['value'])
+        for t in parts[:MOST_NETS]:
+            row(f'  from {t["name"].partition("(")[2][:-1]}', show(t['value'], t['unit']))
+        return
+    for s in result['signals']:
+        if result['analysis'] == 'sp' and not s['name'].startswith('S_'):
+            continue
         if s.get('imaginary'):
             sizes = [math.hypot(a, b) for a, b in zip(s['values'], s['imaginary'])]
-            text = f'{show(min(sizes), s["unit"])} to {show(max(sizes), s["unit"])}'
+            if result['analysis'] == 'sp':
+                low, high = (20 * math.log10(max(f(sizes), 1e-15)) for f in (min, max))
+                text = f'{low:.1f} dB to {high:.1f} dB'.replace('-0.0 ', '0.0 ')
+            else:
+                text = f'{show(min(sizes), s["unit"])} to {show(max(sizes), s["unit"])}'
         else:
             text = f'{show(min(s["values"]), s["unit"])} to {show(max(s["values"]), s["unit"])}'
             if s.get('measures'):
                 text += f', mean {show(s["measures"]["mean"], s["unit"])}, RMS {show(s["measures"]["rms"], s["unit"])}'
-        screen.line(f'    {s["name"]:<20} {text}')
+        row(s['name'], text)
+    for f in result.get('fourier', ()):
+        first = next((h for h in f['harmonics'] if h['frequency'] > 0), None)
+        if first:
+            row('harmonics', f'{f["name"]} has {show(first["size"], f["unit"])} at {show(first["frequency"], "Hz")}, distortion {100 * f["thd"]:.3g} %')
+    digital = result.get('digital', ())
+    for d in digital[:MOST_NETS]:
+        times = len(d['changes']) - 1
+        row(nets.get(d['name'], d['name']), f'{"no change" if not times else "1 change" if times == 1 else f"{times} changes"}, {level(d["changes"][-1][1])} at the end')
+    if len(digital) > MOST_NETS:
+        screen.line(screen.dim(f'    and {len(digital) - MOST_NETS} more digital nets on the page'))
 
 
-def table(path: Path, result: dict) -> None:
+def level(state: str) -> str:
+    """``1s`` is driven high, ``1r`` is held high by a resistor and ``z`` is driven by nothing. The page says the same (``level``)."""
+    return 'not driven' if state.endswith('z') else {'0': 'low', '1': 'high'}.get(state[:1], 'unknown')
+
+
+def tables(folder: Path, result: dict, nets: dict) -> list:
+    """Saves every number of a result, and says what is in which file."""
+    out = []
+
+    def write(name: str, what: str, head: list, rows) -> None:
+        with open(folder / name, 'w', encoding='utf-8', newline='') as file:
+            page = csv.writer(file)
+            page.writerow(head)
+            page.writerows(rows)
+        out.append((name, what))
+    if 'signals' in result:
+        write('signals.csv', 'every point of the signals', *_columns(result))
+    if 'poles' in result:
+        write('poles.csv', 'the poles and zeros', ['kind', 'real (rad/s)', 'imaginary (rad/s)'],
+              [(what, *p) for what in ('pole', 'zero') for p in result[what + 's']])
+    if result.get('spectrum'):
+        write('spectrum.csv', 'what the signals are made of, by frequency', *_columns(result['spectrum']))
+    if result.get('fourier'):
+        write('harmonics.csv', 'the harmonics', ['signal', 'frequency (Hz)', 'size', 'phase (degrees)'],
+              [(f['name'], h['frequency'], h['size'], h['phase']) for f in result['fourier'] for h in f['harmonics']])
+    if result.get('digital'):
+        x = result.get('x') or {'name': 'point', 'unit': ''}
+        write('digital.csv', 'every change of the digital nets', ['net', f'{x["name"]} ({x["unit"]})' if x['unit'] else x['name'], 'level', 'state'],
+              [(nets.get(d['name'], d['name']), when, level(state), state) for d in result['digital'] for when, state in d['changes']])
+    return out
+
+
+def _columns(result: dict) -> tuple[list, zip]:
     head, columns = [], []
     if x := result.get('x'):
         head.append(f'{x["name"]} ({x["unit"]})')
@@ -165,7 +239,4 @@ def table(path: Path, result: dict) -> None:
         else:
             head.append(s['name'] + unit)
             columns.append(s['values'])
-    with open(path, 'w', encoding='utf-8', newline='') as out:
-        rows = csv.writer(out)
-        rows.writerow(head)
-        rows.writerows(zip(*columns))
+    return head, zip(*columns)
