@@ -548,6 +548,31 @@ def read_files(screen: Screen, ask, paths, own: str, *, roles, units: str | None
     return brief, said
 
 
+def _standing(shape, places):
+    """An assembly with its joints somewhere else."""
+    from . import assembly, placing
+    from .steps import EditError
+    if not places:
+        return shape
+
+    def make_(values):
+        model = shape.make_spec(values)
+        if not isinstance(model, assembly.Model):
+            raise SizeError('--at is for an assembly with a hinge or a slide')
+        have = {j['name'] for j in placing.Placing(model, model.root).record()['joints']}
+        for text in places:
+            name, equals, where = text.partition('=')
+            if not equals or name.strip() not in have:
+                raise SizeError(f'--at takes {" or ".join(f"{n}=NUMBER" for n in sorted(have))}' if have else 'This assembly has no hinge or slide, so leave out --at')
+            try:
+                model = placing.change(model, model.root, {'do': 'joint', 'name': name.strip(), 'field': 'at', 'text': where.strip(), 'own': True}).model
+            except EditError as exc:
+                raise SizeError(f'{name.strip()}: {exc}') from None
+        return model
+    make_(shape.defaults())  # said now, before anything is built
+    return replace(shape, make_spec=make_)
+
+
 def describe(screen: Screen, store: Store, said, *, model: str | None, sure: bool, root: Path | None,
              view: bool, roles=(), units: str | None = None, given: dict | None = None) -> bool:
     """True when a part was made and every check passed. ``said`` is the typed line, or the words of the command; the
@@ -785,6 +810,7 @@ def parser() -> argparse.ArgumentParser:
     told.add_argument('--yes', action='store_true', help='build at once, without showing the sizes first')
     file = sub.add_parser('build', parents=[building, sized], help='build a Reverie design file (.mir)')
     file.add_argument('file', type=Path)
+    file.add_argument('--at', action='append', default=[], metavar='JOINT=WHERE', help='build an assembly with a hinge or slide at another place, like lid_hinge=45; repeat for more')
     steps = sub.add_parser('edit', parents=[building], help='change the steps of a part in your browser: sketches, extrudes, holes, fillets')
     steps.add_argument('part', nargs='?', help='the folder of a part that Mirum made, a .mir file, or a ready-made shape; leave it out to pick one')
     paper = sub.add_parser('drawing', help='a 2D drawing to machine from, of a finished part or a STEP file')
@@ -847,7 +873,7 @@ def run(args, screen: Screen, store: Store) -> int:
         good = make(screen, shape, _pairs(shape, args.set), root=args.out, view=not args.no_view, given=given)
         return EXIT_OK if good else EXIT_FAILED
     elif command == 'build':
-        shape = reverie.from_file(args.file, screen.progress)
+        shape = _standing(reverie.from_file(args.file, screen.progress), args.at)
         good = make(screen, shape, _pairs(shape, args.set), root=args.out, view=not args.no_view, given=given)
         return EXIT_OK if good else EXIT_FAILED
     elif command == 'describe':

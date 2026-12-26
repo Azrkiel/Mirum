@@ -227,6 +227,13 @@ check moves(lid_hinge, pull);
 - **Parts that touch,** such as a pin in its hole, are looked at every 0.1 mm of the way. A collision smaller than that can be missed there, and Mirum says so.
 - **Several joints** in one check are also tried at all their ends together, but not on every way between. Forces, bending and play are not checked.
 
+**In the 3D view** there is a slider for each joint. It is red where something is hit, and what hits there turns red too.
+
+**In the editor**, select a part and choose **Make it a hinge** or **Make it a slide**. Then set its range, its axis and, for a hinge, the point that its line goes
+through. Drag the slider to look, and let go to keep that position. What is in the way is listed under it a few seconds later.
+
+**The STEP file** holds one position and no movement. `mirum build chest.mir --at lid_hinge=45` builds another one.
+
 `mirum make laptop-enclosure` has a lid that opens. [The language](plans/checked-engineering-v1/phase-3-framework-language/LANGUAGE-0.7.md) says exactly what is checked.
 
 What each thing does with an assembly:
@@ -237,7 +244,6 @@ What each thing does with an assembly:
 
 What it cannot do yet:
 
-- The 3D view shows a hinge or slide only at its `at`, and the editor changes one only in its Reverie text.
 - Each circuit board is simulated on its own. Nothing is simulated from one board to another, and chips and screens that are not on
   a board are plain blocks.
 - The heat of a board does not reach the parts around it.
@@ -255,7 +261,7 @@ mirum describe "a 90 degree bracket, 60 x 40 x 5 mm, two M6 holes on each side, 
 include that; OpenAI decides which do. Mirum never sees your password.
 
 ChatGPT answers with sizes for a ready-made shape, or with a design in Reverie, Mirum's design language: one part, or an
-assembly of several. When parts of an assembly overlap, Mirum tells ChatGPT which, as part of the same two repairs. Reverie is data:
+assembly of several. When parts of an assembly overlap, or collide when they move, Mirum tells ChatGPT which, as part of the same two repairs. Reverie is data:
 the compiler checks it and the CAD kernel builds it. **Mirum does not run code that a model wrote here**, which is
 why this needs no sandbox. If the compiler or the kernel refuses a design, Mirum sends the reason back at most twice,
 so each time you describe a part or answer a question uses one to three requests. You see the sizes and what was assumed before anything is built.

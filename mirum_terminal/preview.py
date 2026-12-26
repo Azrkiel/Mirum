@@ -28,9 +28,10 @@ def _pack(array) -> str:
 
 
 def view_data(title: str, meshes, *, sizes=(), checks=(), facts=(), notes=(), files=(), cut=None,
-              simplified=False, steps=(), placed=None) -> dict:
+              simplified=False, steps=(), placed=None, joints=()) -> dict:
     """``meshes`` are the different parts, each in its own place. ``placed`` says where each of them goes in an assembly:
-    {name, mesh (its number), group (what is shown and hidden together), place (3 rows of 4: turn and move)}."""
+    {name, mesh (its number), group (what is shown and hidden together), place (3 rows of 4: turn and move)},
+    and ``joints`` what turns and slides there, as ``worker._joints`` has it."""
     import numpy as np
     parts = []
     for name, points, faces in meshes:
@@ -51,7 +52,7 @@ def view_data(title: str, meshes, *, sizes=(), checks=(), facts=(), notes=(), fi
     span = np.maximum(np.max(highs, axis=0) - low, 1e-6)
     return {'title': title, 'low': low.tolist(), 'span': span.tolist(), 'parts': parts, 'placed': placed, 'sizes': list(sizes),
             'checks': list(checks), 'facts': list(facts), 'notes': list(notes), 'files': list(files), 'cut': cut,
-            'simplified': simplified, 'steps': list(steps)}
+            'simplified': simplified, 'steps': list(steps), 'joints': list(joints)}
 
 
 def read_view(path: Path) -> dict | None:

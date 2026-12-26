@@ -2,14 +2,17 @@
 import json
 import math
 import random
+import shutil
+import subprocess
 import time
+from pathlib import Path
 
 import pytest
 from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 from hypothesis_profiles import examples
 
-from mirum_terminal import assembly, build, placing, reverie, shapes, use_backend
+from mirum_terminal import assembly, build, cli, describe, editor, placing, reverie, shapes, use_backend
 from mirum_terminal.assembly import make_model
 from mirum_terminal.steps import EditError
 from mirum_terminal.tests.test_assembly import block, top
@@ -187,6 +190,82 @@ def test_a_way_that_takes_too_long_is_not_called_free():
     assert measured['checks'][1]['state'] == 'not_evaluated' and 'no time left' in measured['checks'][1]['why']
 
 
+def test_a_joint_is_built_somewhere_else_with_at(tmp_path, capsys):
+    file = tmp_path / 'chest.mir'
+    file.write_bytes(assembly.one_file(chest()))
+    assert cli.main(['build', str(file), '--at', 'pull=7.5', '--at', 'hinge_line=-90 deg', '--out', str(tmp_path / 'out'), '--no-view']) == 0
+    folder, = (tmp_path / 'out').iterdir()
+    boxes = [s.BoundingBox() for s in cq.importers.importStep(str(folder / 'chest.step')).solids().vals()]
+    assert sorted((round(b.ymin, 6), round(b.zmin, 6)) for b in boxes) == OPEN and any(b.xmin == pytest.approx(42.5) for b in boxes)
+    assert 'hinge line at -90 deg and pull at 7.5 mm. A STEP file does not carry the movement' in ' '.join(capsys.readouterr().out.lower().replace('a step', 'A STEP').split())
+    for at, says in (('lid=3', 'hinge_line=NUMBER or pull=NUMBER'), ('pull', 'takes'), ('pull=99', 'not between'), ('pull=3 deg', 'pull: ')):
+        assert cli.main(['build', str(file), '--at', at, '--out', str(tmp_path / 'no'), '--no-view']) == 1
+        assert says in capsys.readouterr().err
+    assert not (tmp_path / 'no').exists()
+    (tmp_path / 'one.mir').write_bytes(block('one'))
+    assert cli.main(['build', str(tmp_path / 'one.mir'), '--at', 'pull=3', '--out', str(tmp_path / 'no'), '--no-view']) == 1
+
+
+def test_a_description_with_a_collision_on_the_way_goes_back_to_be_fixed(tmp_path):
+    with pytest.raises(build.BuildError, match='take up the same space: on the way of what moves, Pull: Drawer hits Stop from 20 mm to 30 mm'):
+        make(chest(far='30'), tmp_path, strict=True)
+
+
+def test_the_example_in_the_guide_for_descriptions_compiles():
+    """The two joints that ChatGPT is shown, word for word, in an assembly with parts of those names."""
+    lines = [line.strip() for line in describe.ASSEMBLY_GUIDE.splitlines() if line.strip().startswith(('joint ', 'check moves'))]
+    assert len(lines) == 3
+    points = 'export hinge_line = [0 mm, 5 mm, height];'
+    text = '\n'.join(['language mirum "0.7";', 'assembly shown {', '  use part block_shape = block;', *(f'  place {n} = block_shape;' for n in ('body', 'cover', 'drawer')), *lines, '}'])
+    assert len(record(make_model([text.encode(), block('block', exports=points)]))) == 2
+
+
+# ------------------------------------------------------------------ in the pictures
+
+def script(page) -> str:
+    text = (Path(assembly.__file__).parent / page).read_text(encoding='utf-8')
+    return text[text.index('// <motion>'):text.index('// </motion>')]
+
+
+def test_both_pages_move_things_with_the_same_script():
+    assert script('view.html') == script('editor.html')
+
+
+@pytest.mark.skipif(shutil.which('node') is None, reason='needs Node')
+def test_the_sliders_put_everything_where_the_engine_does():
+    """50 positions of two joints on one another, worked out by the page's own script and by the engine."""
+    rnd = random.Random(7)
+    joints, asked, wanted = [], [], []
+    for n in range(50):
+        def joint(name, on):
+            kind = rnd.choice(('hinge', 'slide'))
+            return {'name': name, 'kind': kind, 'axis': rnd.choice('XYZ'), 'through': [str(rnd.randint(-50, 50)) for _ in range(3)], 'from': '-90', 'to': '180',
+                    'at': str(rnd.randint(-90, 180)), 'on': on, 'moves': [name]}
+        pair = [joint('a', None), joint('b', 'a')]
+        values = {j['name']: rnd.uniform(-90, 180) for j in pair}
+        now, then = assembly_tree.joint_moves({'joints': pair}, values), assembly_tree.joint_moves({'joints': pair})
+        wanted.append([[float(x) for r, v in zip(*assembly_tree.compose(now[k], assembly_tree.inverse(then[k]))) for x in (*r, v)] for k in 'ab'])
+        joints.append([{**j, 'axis': 'XYZ'.index(j['axis']), 'through': [float(x) for x in j['through']], 'at': float(j['at'])} for j in pair])
+        asked.append(values)
+    work = f'{script("view.html")}\nconst J = {json.dumps(joints)}, V = {json.dumps(asked)};\nconsole.log(JSON.stringify(J.map((j, k) => {{ const s = swing(j, V[k]); return [s.a, s.b]; }})));'
+    said = json.loads(subprocess.run(['node', '-e', work], capture_output=True, text=True, check=True, timeout=60).stdout)
+    for one, other in zip(said, wanted):
+        for a, b in zip(one, other):
+            assert a == pytest.approx(b, abs=1e-9)
+
+
+def test_the_saved_view_knows_what_moves_and_what_it_hits(tmp_path):
+    from mirum_terminal import preview
+    folder, _ = make(chest(far='30'), tmp_path)
+    data = preview.read_view(folder / 'view.html')
+    lid, pull = data['joints']
+    assert (lid['name'], lid['kind'], lid['axis'], lid['hits']) == ('hinge_line', 'hinge', 0, []) and (pull['from'], pull['to'], pull['at']) == (0, 30, 0)
+    hit, = pull['hits']
+    assert hit['parts'] == ['Drawer', 'Stop'] and hit['from'] == pytest.approx(20, abs=.1) and hit['to'] == 30
+    assert sorted(data['placed'][k]['name'] for k in hit['leaves']) == ['Drawer', 'Stop']
+    assert {p['name']: p.get('joint') for p in data['placed']} == {'Base': None, 'Cover': 'hinge_line', 'Wall': None, 'Drawer': 'pull', 'Stop': None}
+
+
 # ------------------------------------------------------------------ in the editor
 
 def edit(model, **asked):
@@ -208,6 +287,64 @@ def test_a_part_that_moves_can_be_renamed_and_deleted():
     assert 'moves = [stop]; ' in ' '.join(source(edit(more, do='delete', name='drawer')).split())
     with pytest.raises(EditError, match='Pull is on it'):
         edit(more, do='delete', name='wall')
+
+
+def record(model) -> list:
+    return placing.Placing(model, model.root).record()['joints']
+
+
+def test_a_part_becomes_a_hinge_or_a_slide_and_back():
+    plain = make_model([top('place base = block_shape;', 'place cover = block_shape { attach = [bottom, base.top]; }', 'place far = block_shape { move = [30 mm, 0 mm, 1 mm]; }',
+                            'check no_interference;'), block('block', exports='export top = [0 mm, 5 mm, height]; export bottom = [0 mm, 0 mm, 0 mm];')])
+    model = edit(plain, **{'do': 'new joint', 'name': 'cover', 'motion': 'hinge'})
+    assert 'language mirum "0.7";' in source(model) and 'check moves(cover_hinge);' in source(model) and plain.sources['block'] == model.sources['block']
+    one, = record(model)
+    assert (one['line'], one['through'], one['from'], one['to'], one['at'], one['checked']) == ({'point': 'base.top'}, [0, 5, 10], 0, 90, 0, True)
+    assert one['lines'] == ['base.top', 'base.bottom', 'far.top', 'far.bottom']
+    with pytest.raises(EditError, match='Cover moves already'):
+        edit(model, **{'do': 'new joint', 'name': 'cover', 'motion': 'slide'})
+    model = edit(model, do='joint', name='cover_hinge', field='to', text='120')
+    model = edit(model, do='joint', name='cover_hinge', field='at', text='30 deg')
+    model = edit(model, do='joint', name='cover_hinge', field='axis', text='Y')
+    model = edit(model, do='joint', name='cover_hinge', field='through', text='far.top')
+    assert (record(model)[0]['through'], record(model)[0]['to'], record(model)[0]['at'], record(model)[0]['axis']) == ([30, 5, 11], 120, 30, 1)
+    model = edit(model, do='joint', name='cover_hinge', field='through', along=2, text='4')
+    assert record(model)[0]['through'] == [30, 5, 4] and [a['text'] for a in record(model)[0]['line']['at']] == ['30 mm', '5 mm', '4 mm']
+    for wrong, says in (({'field': 'at', 'text': '130'}, 'not between'), ({'field': 'axis', 'text': 'W'}, 'X, Y or Z'), ({'field': 'through', 'text': 'cover'}, 'point of another'), ({'field': 'speed', 'text': '3'}, 'does not know')):
+        with pytest.raises(EditError, match=says):
+            edit(model, do='joint', name='cover_hinge', **wrong)
+    model = edit(model, do='rename', name='cover_hinge', to='Lid')
+    assert record(model)[0]['name'] == 'lid' and 'check moves(lid);' in source(model)
+    model = edit(model, **{'do': 'new joint', 'name': 'far', 'motion': 'slide', 'size': 33})
+    assert record(model)[1]['to'] == 20 and len(assembly.compile_model(model).unit(model.root).record['checks']) == 3
+    back = edit(edit(model, do='joint', name='lid', drop=True), do='joint', name='far_slide', drop=True)
+    assert record(back) == [] and 'moves' not in source(back)
+
+
+def test_the_editor_finds_what_is_in_the_way_a_little_at_a_time(tmp_path):
+    (tmp_path / 'chest.mir').write_bytes(assembly.one_file(chest(far='30')))
+    s = editor.Session(editor.open_design(str(tmp_path / 'chest.mir'), tmp_path), tmp_path)
+    try:
+        def ways():
+            while not (found := s.measure({'number': s.number, 'ways': True})['measured'])['done']:
+                pass
+            return {j['name']: [(h['parts'], round(h['from'], 1), round(h['to'], 1)) for h in j['hits']] for j in found['joints']}
+        assert ways() == {'hinge_line': [], 'pull': [(['Drawer', 'Stop'], 20, 30)]}
+        shown = s.look({'number': s.number})['model']
+        assert len(shown['edge_of']) == len(shown['edge_counts']) and {shown['made_by'][k][0] for k in shown['edge_of']} == {'base', 'cover', 'wall', 'drawer', 'stop'}
+        assert 'refused' not in s.edit({'number': s.number, 'do': 'joint', 'name': 'pull', 'field': 'to', 'text': '19'})
+        assert ways() == {'hinge_line': [], 'pull': []}
+        assert s.edit({'number': s.number, 'do': 'undo'}).get('refused') is None and ways()['pull']
+    finally:
+        s.engine.close()
+
+
+def test_a_part_on_something_that_moves_rides_on_it():
+    plain = make_model([top('place base = block_shape;', 'place door = block_shape { move = [0 mm, 0 mm, 10 mm]; }', 'place drawer = block_shape { attach = [top, door.top]; }'), block('block')])
+    model = edit(plain, **{'do': 'new joint', 'name': 'door', 'motion': 'hinge'})
+    model = edit(model, **{'do': 'new joint', 'name': 'drawer', 'motion': 'slide', 'size': 10})
+    door, drawer = record(model)
+    assert drawer['on'] == 'door_hinge' and drawer['rides'] == 'door' and door['on'] is None and door['moves'] == ['door']
 
 
 def test_new_parts_come_before_the_joints():
