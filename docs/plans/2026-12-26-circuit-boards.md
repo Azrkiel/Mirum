@@ -19,6 +19,8 @@ Asked whether Mirum should also design a circuit from a description, Kevin answe
 > capable of doing pcb. it can test wether certain voltages will work on certain board types. with reverie, the
 > engineering language, it should be able to code for morpheus' electrical boards. mirum should own the entire stack
 
+Kevin also agreed that the compiled engine may be public while Morpheus's source stays private (section 6).
+
 Kevin left the design choices to the lead ("you are the team lead so you got these two tasks, take them to completion").
 Section 2 records each choice, so that any of them can still be changed.
 
@@ -39,8 +41,8 @@ Section 2 records each choice, so that any of them can still be changed.
 | # | Choice | Why | What it costs |
 |---|---|---|---|
 | 1 | Order: simulate, open KiCad's files, test voltages, check rules, make boards, route them | Each step is used by the next. The voltage test needs the simulated currents, and a router needs the rule check | Automatic routing comes late |
-| 2 | The engine is a new crate, `circuit/`, in the Morpheus repository | It shares nothing with the geometry code. The geometry binary that Mirum pins stays byte for byte the same, and its long gates do not rerun for circuit work | Two programs in one repository |
-| 3 | It reaches Mirum as one WebAssembly file | The app runs on Windows, macOS and Linux and ships no Morpheus binary today. One file serves all three, runs in the page too, and cannot open files or the network by itself. An unsigned `.exe` can be stopped by Windows | About half native speed, to be measured. Needs the `wasmtime` package |
+| 2 | The engine is a new crate, `circuit/`, in the Morpheus repository | It shares nothing with the geometry code, so the geometry kernel that Mirum pins stays the same | Two programs in one repository |
+| 3 | It reaches Mirum as one compiled WebAssembly file that the app downloads. Section 6 has the conditions | The app runs on Windows, macOS and Linux and ships no Morpheus binary today. One file serves all three, runs in the page too, and cannot open files or the network by itself. An unsigned `.exe` can be stopped by Windows | About half native speed, to be measured. Needs the `wasmtime` package |
 | 4 | The circuit comes from the schematic (`.kicad_sch`), the shape from the board (`.kicad_pcb`) | That is where KiCad keeps the simulation models. The two are compared by reference and net name, and a mismatch is reported | A board without a schematic can be placed but not simulated |
 | 5 | KiCad 6 to 10 are read. An edited file keeps its own version. A new board is written in the KiCad 9 form (`20241229`) | KiCad 10.0.3 is reported to refuse the stamp that 10.0.4 writes, and 9 and 10 both open the KiCad 9 form ([report](https://github.com/2AMLogic/kicad-tools/issues/4378)) | New KiCad 10 items cannot be written in a new board |
 | 6 | Newer files are refused with a reason, not guessed | KiCad 11's development format changes how footprint coordinates are stored (`20260616`), so an old reader would place parts wrongly without noticing | KiCad 11 needs its own small stage |
@@ -57,10 +59,7 @@ Choice 8 narrows what Kevin asked for, and the summary to Kevin named it.
 - Morpheus is Rust with one direct dependency family (`serde`). It has sketches, extrusions, Booleans and an AP214 STEP
   writer. Its physics so far is Python: a beam, a structure and a thermal bar.
 - The app people install (`mirum_terminal`) builds shapes with CadQuery and OCCT. Its package holds no Morpheus binary.
-- Every merge that touches `native/**` in the Morpheus repository publishes a new public image
-  (`native-publish.yml`). The `circuit/` crate lies outside that path, so its merges publish nothing.
-- Morpheus's geometry crate does not compile for WebAssembly today: one 64-bit shift in `spline/cert_cell.rs` overflows a
-  32-bit word. The circuit crate is built for WebAssembly in its checks from its first pull request.
+- Circuit work in the Morpheus repository publishes nothing by itself.
 
 ## 4. What KiCad's simulator covers, and when Morpheus does
 
@@ -175,23 +174,23 @@ file from a description the way it writes parts today. Trying that with a live m
 
 ## 6. The engine
 
-```
-.kicad_sch + model files ─┐
-                          ├─> circuit ─> equations ─> OP / DC / AC / TRAN / … ─> signals
-SPICE deck (.cir) ────────┘
-```
+The engine solves the circuit's equations the way every SPICE program does (modified nodal analysis, Newton's method, implicit
+steps in time). What a user and a reviewer can rely on:
 
-- **Equations:** modified nodal analysis, the textbook method behind SPICE: one unknown for each net and one for each
-  source and inductor current.
-- **Linear solver:** own sparse LU with a pivot order chosen for few new entries and checked against growth. Real and complex.
-- **Nonlinear parts:** Newton's method with junction limiting. If it fails: `gmin` stepping, then source stepping. If those
-  fail too, the answer is a typed refusal that names the net or part that does not settle. A result that did not converge is
-  never shown.
-- **Time steps:** trapezoidal and Gear 2, with the step chosen from the estimated error and cut at every corner of a source.
-- **Checks in every result:** the currents into each net sum to zero within the tolerance, and the power delivered
-  equals the power used at the operating point. Both numbers are in the result.
-- **Limits:** a work budget, not a clock, stops a run, so the same input gives the same outcome on any computer.
-- **Protocol** `morpheus_circuit_v1`: JSON in, JSON out, a process or a WebAssembly call. No in-process linking.
+- **No silent failure.** A circuit that does not settle, or a part that is not supported, gives a refusal that names the place. A
+  result that did not converge is never shown.
+- **Checks in every result:** how far the currents into each net are from summing to zero, and the power delivered against the
+  power used at the operating point.
+- **The same everywhere.** A work budget, not a clock, stops a run, and the same circuit gives the same digits on every computer.
+- **Protocol** `morpheus_circuit_v1`: JSON in, JSON out. The file needs nothing from outside: no files, no network.
+
+**How the app gets it.** Only the compiled engine becomes public. Morpheus's source stays private.
+
+- The app downloads the file from its own place. It is not in this repository or its package, because this repository is under
+  the MIT licence and the engine is not.
+- The app pins the version and the SHA-256, and uses no other file.
+- The file has its own licence, which does not allow copying or reuse. Names, debug information and source paths are stripped.
+- Nothing is published before Kevin has seen the licence and exactly what would be public, and where.
 
 **Original code.** KiCad is under the GPL, version 3 or later ([licences](https://www.kicad.org/about/licenses/)). Copying its
 code would put Morpheus under the GPL. So Morpheus is written from KiCad's format pages, its manual and files it saved, and from
@@ -263,17 +262,21 @@ tracks that a person gives are kept as they are, and the result opens in KiCad t
 |---|---|
 | Linear circuits with a closed form (dividers, bridges, ladders), OP and AC | 1e-9 relative |
 | Diode and resistor, against the Lambert W form | 1e-9 relative |
-| RC, RL, RLC and coupled coils in time, against the closed form | 1e-3 of the peak at default settings, and at least 20 times better with `reltol` 1000 times smaller |
-| At least 60 frozen circuits against ngspice with tight settings | OP and AC: 1e-6 relative plus 1 nV. Transient: 1e-3 of the peak plus 10 uV on every net |
-| Currents into every net at every OP | At most 1e-9 of the largest current, plus 1 pA |
+| RC, RL, RLC and coupled coils in time, against the closed form | 1e-3 of the peak at default settings (5e-3 with Gear), and at least 20 times better with `reltol` 1000 times smaller. The ringing circuits ask for 250 steps a period |
+| At least 60 frozen circuits against ngspice with tight settings | OP and AC: 1e-6 of the largest voltage plus 1 nV. Transient: 1e-3 of the peak plus 10 uV on every net |
+| Currents into every net at every OP | At most 1e-9 of the largest current, plus 1 pA and the rounding of the voltages across a small resistor |
 | 10,000 random and damaged decks | No crash, no run past its budget, every refusal typed |
-| Native against WebAssembly | Same outcomes, values within 1e-9 relative |
+| Native against WebAssembly | The same report, digit for digit |
 | Speed | Recorded, not gated |
 
-The transient limit comes from a trial: ngspice's own answers on the demo circuits move by up to 3e-5 of the peak on the
-circuit's nets when its tolerances are made 1000 times tighter, and by up to 6e-4 on nets inside a chip model. Two nodes inside
-the AD8009 model moved by 40 to 70%. Nothing ties them down while the diodes next to them are off, so they are left out by a rule
-that is frozen with the cases: a node on which ngspice disagrees with itself by more than 1e-3.
+Three of these were settled while C1 was built, and each has a reason outside Morpheus:
+
+- ngspice uses the values of two physical constants from before 2019. That moves a junction's voltage by about 3e-7, which adds up in
+  a chain of diodes, so voltages at rest are judged against the largest one in the circuit.
+- At the edge of a switch, picoseconds count as volts. A curve may be early or late by a millionth of the run.
+- In a circuit that rings, any rule of the second order runs late by a known amount for each step, whatever the tolerance.
+
+An earlier version left out nets on which ngspice disagrees with itself. C1 does not need that, and no net is left out.
 
 ## 9. What this does not cover
 
@@ -299,4 +302,4 @@ that is frozen with the cases: a node on which ngspice disagrees with itself by 
 | A board passes every rule and still does not work | The rules check that it can be made. Only the simulation and a real board show that it works, and the report says so |
 | Someone trusts the voltage test with mains | Section 6: never a plain "works" there |
 | The page and the terminal give different results | Both run the same WebAssembly file |
-| The compiled engine has to be public for the app to install it | Asked of Kevin before C4 merges. The source stays private |
+| The download is missing or changed | The app says so and runs nothing. It accepts only the pinned SHA-256 |
