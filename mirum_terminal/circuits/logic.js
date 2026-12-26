@@ -138,42 +138,94 @@ const circuitLogic = (() => {
 
   // ---------------------------------------------------------------- the deck
 
-  const ANALYSIS = /^\s*\.(op|dc|ac|tran)\b/i;
-  const analysesOf = (deck) => deck.split(/\r?\n/).filter((l, i) => i && ANALYSIS.test(l)).map((l) => l.trim());
+  const ANALYSIS = /^\s*\.(op|dc|ac|tran|noise|pz|sp)\b/i;
+  const EXTRA = /^\s*\.(four|fft)\b/i; // these work on the run over time before them
+  /** ".tran 1u 10m .four 1k V(out)" is one wish of two commands. */
+  const commands = (wish) => wish.trim().split(/\s+(?=\.(?:four|fft)\b)/i);
+  /** The analyses of a deck, each with what works on it. The first line of a deck is its title. */
+  function analysesOf(deck) {
+    const out = [];
+    for (const l of deck.split(/\r?\n/).slice(1).map((t) => t.trim())) {
+      if (ANALYSIS.test(l)) out.push(l);
+      else if (EXTRA.test(l) && /^\.tran\b/i.test(out.at(-1) ?? "")) out[out.length - 1] += ` ${l}`;
+    }
+    return out;
+  }
   /** The deck with other analyses. The first line is its title. */
   function withAnalyses(deck, wanted) {
     const lines = deck.split(/\r?\n/), out = [lines[0]];
     let dropped = false, end = -1;
     for (const l of lines.slice(1)) {
       if (dropped && /^\s*\+/.test(l)) continue;
-      dropped = ANALYSIS.test(l);
+      dropped = ANALYSIS.test(l) || EXTRA.test(l);
       if (dropped) continue;
       if (/^\s*\.end\s*$/i.test(l) && end < 0) end = out.length;
       out.push(l);
     }
-    out.splice(end < 0 ? out.length : end, 0, ...wanted);
+    out.splice(end < 0 ? out.length : end, 0, ...wanted.flatMap(commands));
     return out.join("\n");
   }
   /** What to send to the engine for these analyses. */
   function request(base, analyses, more = {}) {
     const out = { protocol: "morpheus_circuit_v1", files: base.files, ...more };
-    return base.schematic ? { ...out, schematic: base.schematic, analyses } : { ...out, deck: withAnalyses(base.deck, analyses) };
+    return base.schematic ? { ...out, schematic: base.schematic, analyses: analyses.flatMap(commands) } : { ...out, deck: withAnalyses(base.deck, analyses) };
   }
 
-  /** The curves of a result for drawing: over frequency each signal becomes its size in dB and its angle. */
-  function curves(result) {
-    if (result.analysis === "op") return { x: null, panels: [] };
+  /** The curves of a result for drawing: over frequency each signal becomes its size in dB and its angle. With `spectrum` it is
+   * what the signals over time are made of. */
+  function curves(result, spectrum = false) {
+    if (!result.x) return { x: null, panels: [] };
+    if (result.analysis === "noise") return noises(result);
+    const wave = ["ac", "sp"].includes(result.analysis);
+    if (spectrum) {
+      // The part that stands still has no place on an axis of decades.
+      const { x: f, signals } = result.spectrum, size = (s) => s.values.map((v, i) => 20 * Math.log10(Math.max(Math.hypot(v, s.imaginary[i]), 1e-12))).slice(1);
+      return { x: { name: f.name, unit: f.unit, values: f.values.slice(1), log: true }, panels: [{ unit: "dB", title: "Spectrum", curves: signals.map((s) => ({ name: s.name, y: size(s) })) }] };
+    }
     const panels = new Map(), x = result.x;
     const put = (unit, title, s, y) => { if (!panels.has(title)) panels.set(title, { unit, title, curves: [] }); panels.get(title).curves.push({ name: s.name, y }); };
     for (const s of result.signals) {
-      if (result.analysis === "ac") {
+      // Between its ports a circuit is told by S. The other tables are in the CSV.
+      if (result.analysis === "sp" && !/^S_\d+_\d+$/.test(s.name)) continue;
+      if (wave) {
         const im = s.imaginary?.length ? s.imaginary : s.values.map(() => 0);
         put("dB", "Size", s, s.values.map((v, i) => 20 * Math.log10(Math.max(Math.hypot(v, im[i]), 1e-300))));
         let before = 0;  // of the angles that mean the same, the one next to the point before
         put("°", "Angle", s, s.values.map((v, i) => { const a = Math.atan2(im[i], v) * 180 / Math.PI; return (before = i ? a + 360 * Math.round((before - a) / 360) : a); }));
       } else put(s.unit, TITLE[s.unit] ?? "Formulas", s, s.values);
     }
-    return { x: { name: x.name, unit: x.unit, values: x.values, log: result.analysis === "ac" }, panels: [...panels.values()] };
+    return { x: { name: x.name, unit: x.unit, values: x.values, log: wave }, panels: [...panels.values()].map((p) => result.analysis === "sp" ? { ...p, named: true } : p) };
+  }
+  /** Noise reaches over many powers of ten. The parts that give the most stand beside the whole. */
+  function noises(result) {
+    const by = new Map(result.signals.map((s) => [s.name, s]));
+    const some = result.totals.filter((t) => t.name.includes("(")).sort((a, b) => b.value - a.value).slice(0, 5).map((t) => t.name);
+    const panel = (title, names) => ({ unit: "V/√Hz", title, log: true, named: true, curves: names.filter((n) => by.has(n)).map((n) => ({ name: n === "onoise" || n === "inoise" ? "all parts" : /\((.*)\)/.exec(n)[1], y: by.get(n).values })) });
+    const panels = [panel("Noise at the output", ["onoise", ...some]), panel("The same noise, as if it came in at the source", ["inoise"])];
+    for (const p of panels) p.unit = by.get("onoise").unit;
+    return { x: { name: result.x.name, unit: result.x.unit, values: result.x.values, log: true }, panels };
+  }
+
+  const LEVELS = { 0: "low", 1: "high", U: "unknown" };
+  /** What a digital net does: "1s" is driven high, "1r" is held high by a resistor, and "z" is driven by nothing. */
+  const level = (state) => state.endsWith("z") ? "not driven" : LEVELS[state[0]] ?? "unknown";
+  /** The level of a digital net at a time. */
+  function levelAt(changes, t) {
+    let now = changes[0]?.[1] ?? "Us";
+    for (const [when, state] of changes) { if (when > t) break; now = state; }
+    return level(now);
+  }
+
+  /** Poles and zeros as rows: where they are, their frequency, and what they mean. A pair is one row. */
+  function roots(result) {
+    const row = (what) => ([re, im]) => {
+      const size = Math.hypot(re, im), pair = im !== 0;
+      const place = pair ? `${show(re, "", 4)} ± ${show(Math.abs(im), "", 4)}j` : show(re, "", 4);
+      const means = what === "Zero" ? "" : re >= 0 ? size ? "grows: not stable" : "keeps its value" : pair ? `swings, damping ${+(-re / size).toPrecision(3)}` : `fades in ${show(-1 / re, "s", 3)}`;
+      return { what, place, frequency: show(size / (2 * Math.PI), "Hz"), means };
+    };
+    const once = (list) => list.filter(([, im]) => im >= 0).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+    return [...once(result.poles).map(row("Pole")), ...once(result.zeros).map(row("Zero"))];
   }
   const TITLE = { V: "Voltage", A: "Current", W: "Power" };
 
@@ -181,10 +233,15 @@ const circuitLogic = (() => {
     const cell = (t) => /[",\n]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t;
     const columns = [], head = [];
     if (result.x) { head.push(`${result.x.name} (${result.x.unit})`); columns.push(result.x.values); }
-    for (const s of result.signals) {
+    for (const s of result.signals ?? []) {
       const unit = s.unit ? ` (${s.unit})` : "";
       if (s.imaginary?.length) { head.push(`${s.name} real${unit}`, `${s.name} imaginary${unit}`); columns.push(s.values, s.imaginary); }
       else { head.push(s.name + unit); columns.push(s.values); }
+    }
+    if (result.poles) {
+      head.push("kind", "real (rad/s)", "imaginary (rad/s)");
+      const all = [...result.poles.map((p) => ["pole", ...p]), ...result.zeros.map((p) => ["zero", ...p])];
+      columns.push(...[0, 1, 2].map((k) => all.map((r) => r[k])));
     }
     const rows = [head.map(cell).join(",")];
     for (let i = 0; i < (columns[0]?.length ?? 0); i++) rows.push(columns.map((c) => c[i]).join(","));
@@ -267,15 +324,23 @@ const circuitLogic = (() => {
     const X = (v) => edge.left + (b > a ? (f(v) - a) / (b - a) : 0.5) * w;
     const thinned = panel.curves.map((c) => thin(c.x ?? x.values, c.y, view[0], view[1], Math.ceil(w), x.log));
     const inside = thinned.map((l) => l.filter(([t]) => t >= view[0] && t <= view[1]).map((p) => p[1]));
-    const [low, high] = span(inside.some((l) => l.length) ? inside : thinned.map((l) => l.map((p) => p[1])));
-    const Y = (v) => edge.top + (high - v) / (high - low) * h;
+    const seen = inside.some((l) => l.length) ? inside : thinned.map((l) => l.map((p) => p[1]));
+    const g = panel.log ? (v) => Math.log10(Math.max(v, 1e-300)) : (v) => v;
+    const [low, high] = span(seen.map((l) => l.filter((v) => !panel.log || v > 0).map(g)));
+    const Y = (v) => edge.top + (high - g(v)) / (high - low) * h;
     const out = [["text", { x: edge.left, y: 14, class: "axis-title" }, panel.unit ? `${panel.title} (${UNIT[panel.unit] ?? panel.unit})` : panel.title]];
-    const marks = ticks(low, high, Math.max(2, Math.floor(h / 32)));
-    for (const v of marks) out.push(["line", { x1: edge.left, x2: edge.left + w, y1: n(Y(v)), y2: n(Y(v)), class: "grid" }], ["text", { x: edge.left - 8, y: n(Y(v)), dy: 4, "text-anchor": "end", class: "tick" }, show(v, panel.unit)]);
-    for (const v of x.log ? decades(...view) : ticks(...view, Math.max(2, Math.floor(w / 110)))) {
-      if (v < view[0] || v > view[1]) continue;
-      out.push(["line", { x1: n(X(v)), x2: n(X(v)), y1: edge.top, y2: edge.top + h, class: "grid" }]);
-      if (last) out.push(["text", { x: n(X(v)), y: edge.top + h + 18, "text-anchor": "middle", class: "tick" }, show(v, x.unit)]);
+    const marks = panel.log ? decades(10 ** low, 10 ** high) : ticks(low, high, Math.max(2, Math.floor(h / 32)));
+    for (const v of marks) out.push(["line", { x1: edge.left, x2: edge.left + w, y1: n(Y(v)), y2: n(Y(v)), class: "grid" }], ["text", { x: edge.left - 8, y: n(Y(v)), dy: 4, "text-anchor": "end", class: "tick" }, show(v, panel.log ? "" : panel.unit)]);
+    out.push(...across(x, view, X, edge, w, h, last));
+    // Curves that stand in no list beside the plot are named above it.
+    if (panel.named) {
+      let at = edge.left + 7.3 * (out[0][2].length + 2);
+      for (const c of panel.curves) {
+        const end = at + 14 + 7.3 * (c.name.length + 2);
+        if (end > width) break;
+        out.push(["line", { x1: n(at), x2: n(at + 10), y1: 10, y2: 10, stroke: c.color, "stroke-width": 3 }], ["text", { x: n(at + 14), y: 14, class: "tick" }, c.name]);
+        at = end;
+      }
     }
     const lines = thinned.map((l, i) => ["polyline", { points: l.map(([t, v]) => `${X(t).toFixed(1)},${Y(v).toFixed(1)}`).join(" "), class: "curve", stroke: panel.curves[i].color, ...(panel.curves[i].dash ? { "stroke-dasharray": panel.curves[i].dash } : {}) }]);
     out.push(["g", { "clip-path": "inset(0)", class: "curves" }, [["svg", { x: edge.left, y: edge.top, width: w, height: h, viewBox: `${edge.left} ${edge.top} ${w} ${h}` }, lines]]]);
@@ -284,12 +349,64 @@ const circuitLogic = (() => {
     return { tree: out, back, X, Y, edge, w, h };
   }
 
+  /** The marks of the axis that all panels share. */
+  function across(x, view, X, edge, w, h, last) {
+    const out = [];
+    for (const v of x.log ? decades(...view) : ticks(...view, Math.max(2, Math.floor(w / 110)))) {
+      if (v < view[0] || v > view[1]) continue;
+      out.push(["line", { x1: n(X(v)), x2: n(X(v)), y1: edge.top, y2: edge.top + h, class: "grid" }]);
+      if (last) out.push(["text", { x: n(X(v)), y: edge.top + h + 18, "text-anchor": "middle", class: "tick" }, show(v, x.unit)]);
+    }
+    return out;
+  }
+
+  const LANE = 26;
+  /** Digital nets, one lane each: a line at the top is high, one at the bottom low, one in the middle is driven by nothing, and a
+   * box is unknown. */
+  function lanes(nets, x, view, { width, last = true, cursors = [] }) {
+    const edge = { left: 76, right: 32, top: 22, bottom: last ? 34 : 10 };
+    const w = Math.max(width - edge.left - edge.right, 10), h = Math.max(nets.length * LANE, 1), [a, b] = view;
+    const X = (v) => edge.left + (b > a ? (v - a) / (b - a) : 0.5) * w;
+    const out = [["text", { x: edge.left, y: 14, class: "axis-title" }, "Digital nets"], ...across({ ...x, log: false }, view, X, edge, w, h, last)];
+    const rise = { high: 0.2, low: 0.8, "not driven": 0.5 };
+    nets.forEach(({ name, changes, color }, i) => {
+      const top = edge.top + i * LANE, y = (state) => n(top + LANE * (rise[level(state)] ?? 0.5));
+      const short = name.length > 9 ? `${name.slice(0, 8)}…` : name;
+      out.push(["text", { x: edge.left - 8, y: n(top + LANE / 2), dy: 4, "text-anchor": "end", class: "tick" }, [["title", {}, name], ["tspan", {}, short]]]);
+      // Changes nearer than a point of the screen become one block.
+      let d = "", from = Math.max(X(a), X(Math.max(changes[0]?.[0] ?? a, a))), now = changes[0]?.[1] ?? "Us", started = false;
+      const until = (to) => {
+        if (to <= from) return;
+        if (level(now) === "unknown") { out.push(["rect", { x: n(from), y: n(top + LANE * 0.2), width: n(to - from), height: n(LANE * 0.6), class: "unknown" }]); started = false; }
+        else { d += `${started ? "L" : "M"}${from.toFixed(1)} ${y(now)}L${to.toFixed(1)} ${y(now)}`; started = true; }
+        from = to;
+      };
+      let dense = 0;
+      const last = X(b);
+      for (const [when, state] of changes) {
+        if (when <= a) { now = state; continue; }
+        if (when > b) break;
+        const at = X(when);
+        if (at - from < 1) { if (!dense) dense = from; now = state; from = at; continue; }
+        if (dense) { out.push(["rect", { x: n(dense), y: n(top + LANE * 0.2), width: n(Math.max(from - dense, 1)), height: n(LANE * 0.6), class: "busy", fill: color }]); dense = 0; started = false; }
+        until(at);
+        now = state;
+      }
+      if (dense) { out.push(["rect", { x: n(dense), y: n(top + LANE * 0.2), width: n(Math.max(from - dense, 1)), height: n(LANE * 0.6), class: "busy", fill: color }]); started = false; }
+      until(last);
+      if (d) out.push(["path", { d, class: "curve", stroke: color }]);
+    });
+    for (const c of cursors) if (c.at >= a && c.at <= b) out.push(["line", { x1: n(X(c.at)), x2: n(X(c.at)), y1: edge.top, y2: edge.top + h, class: `cursor ${c.name}` }]);
+    const back = (px) => a + (b - a) * Math.min(Math.max((px - edge.left) / w, 0), 1);
+    return { tree: out, back, X, edge, w, h, height: h + edge.top + edge.bottom };
+  }
+
   /** The tree as text, for the picture that is saved and for the tests. */
   function markup(tree) {
     const safe = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
     return tree.map(([tag, attributes, inner]) => `<${tag}${Object.entries(attributes).map(([k, v]) => ` ${k}="${safe(v)}"`).join("")}>${Array.isArray(inner) ? markup(inner) : safe(inner ?? "")}</${tag}>`).join("");
   }
 
-  return { show, read, readMany, series, snap, at, measure, thin, ticks, decades, span, analysesOf, withAnalyses, request, curves, csv, shown, drawing, plot, markup, overlined };
+  return { show, read, readMany, series, snap, at, measure, thin, ticks, decades, span, commands, analysesOf, withAnalyses, request, curves, csv, shown, drawing, plot, lanes, level, levelAt, roots, markup, overlined };
 })();
 if (typeof module !== "undefined") module.exports = circuitLogic;

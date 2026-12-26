@@ -1,8 +1,11 @@
 """Finding a circuit's files, choosing what to run, and running the engine. The engine here is a stand-in that says what it is
 told to; with MIRUM_CIRCUIT_ENGINE set, the last tests run the real one."""
+import csv
 import hashlib
 import json
+import math
 import os
+import re
 import threading
 import time
 from pathlib import Path
@@ -169,7 +172,7 @@ def report_with(*texts):
 def test_who_decides_on_the_analysis(tmp_path):
     lay(tmp_path, 'top.kicad_sch')
     circuit = project.find(tmp_path)
-    book = {'version': 6, 'tabs': [{'analysis': 'S', 'commands': ['.sp lin 5 1 2']}, {'analysis': 'TRAN', 'commands': ['.kicad adjustpaths', '.tran 1n 2u\n.option gmin=1p'],
+    book = {'version': 6, 'tabs': [{'analysis': 'S', 'commands': ['.sens V(/out)']}, {'analysis': 'TRAN', 'commands': ['.kicad adjustpaths', '.tran 1n 2u\n.option gmin=1p'],
             'traces': [{'signal': 'V(/out) (gain)'}, {'signal': 'V(/out) (phase)'}, {'signal': 'I(R1)'}, {}]}]}
     assert simulate.choose(circuit, report_with('hello'), None)[0].analysis == '.op'
     (tmp_path / 'top.wbk').write_text(json.dumps(book))
@@ -183,6 +186,13 @@ def test_who_decides_on_the_analysis(tmp_path):
     assert (setup.analysis, setup.signals, setup.values, setup.series) == ('.dc V1 0 5 1', ['V(/a)'], {'R1': 4700.0}, 'E96')
     assert 'top.mirum-circuit.json' in notes[0]
     assert simulate.choose(circuit, report_with(), ' .op ')[0].analysis == '.op'
+    # What works on a run over time goes with it.
+    saved['analysis'] = ''
+    (tmp_path / 'top.mirum-circuit.json').unlink()
+    assert simulate.choose(circuit, report_with('.tran 1u 1m\n.four 1k V(/a)'), None)[0].analysis == '.tran 1u 1m .four 1k V(/a)'
+    asked = Pretend()
+    circuit.ask(asked, ['.tran 1u 1m .four 1k V(/a)'])
+    assert asked.asked[0]['analyses'] == ['.tran 1u 1m', '.four 1k V(/a)']
     with pytest.raises(CircuitError, match='not an analysis'):
         simulate.choose(circuit, report_with(), 'tran 1u 1m')
 
@@ -242,6 +252,41 @@ def test_the_example_amplifier(tmp_path, capsys):
     # The deck that it saves is the same circuit.
     assert cli.main(['circuit', str(folder / 'circuit.cir'), '--no-view', '--out', str(tmp_path / 'deck')]) == 0
     assert '1.42 V' in capsys.readouterr().out
+
+
+COUNTER = AMPLIFIER.parent / 'counter.cir'
+
+
+@real
+def test_the_example_counter(tmp_path, capsys):
+    assert cli.main(['circuit', str(COUNTER), '--no-view', '--out', str(tmp_path)]) == 0
+    said = capsys.readouterr().out
+    assert re.search(r'q0 +16 changes, low at the end', said) and 'distortion' in said and 'unknown' not in said
+    [folder] = tmp_path.iterdir()
+    assert sorted(p.name for p in folder.iterdir()) == ['circuit.html', 'digital.csv', 'harmonics.csv', 'signals.csv', 'spectrum.csv']
+    # Two flip-flops count to four: the gate is low for one clock in four.
+    rows = list(csv.reader((folder / 'digital.csv').open(encoding='utf-8', newline='')))
+    full = [(float(t), level) for net, t, level, _ in rows[1:] if net == 'full']
+    low = [b[0] - a[0] for a, b in zip(full, full[1:]) if a[1] == 'low']
+    assert low and all(t == pytest.approx(4e-6, rel=1e-6) for t in low)
+    times = [t for t, level in full if level == 'low']
+    assert all(b - a == pytest.approx(16e-6, rel=1e-6) for a, b in zip(times, times[1:]))
+
+
+@real
+def test_noise_poles_and_ports(tmp_path, capsys):
+    deck = 't\nV1 in 0 DC 0 AC 1\nR1 in out 1k\nC1 out 0 1n\n.end'
+    (tmp_path / 'rc.cir').write_text(deck)
+    run = lambda analysis: (cli.main(['circuit', str(tmp_path / 'rc.cir'), '--run', analysis, '--no-view', '--out', str(tmp_path / 'out')]), capsys.readouterr().out)
+    good, said = run('.noise V(out) V1 dec 50 1 1g')
+    # Whatever the resistor, a capacitor holds the square root of kT/C.
+    volts = re.search(r'noise at the output +(\S+) µV RMS', said)
+    assert good == 0 and float(volts[1]) == pytest.approx(math.sqrt(1.380649e-23 * 300.15 / 1e-9) * 1e6, rel=2e-3) and 'from R1' in said
+    good, said = run('.pz in 0 out 0 vol pz')
+    assert good == 0 and re.search(r'pole at 159\.2 kHz +-1 M', said) and 'zero at' not in said
+    (tmp_path / 'rc.cir').write_text('t\nV1 a 0 DC 0 AC 1 portnum 1 z0 50\nR1 a b 50\nV2 b 0 DC 0 portnum 2 z0 50\n.end')
+    good, said = run('.sp dec 5 1meg 1g')
+    assert good == 0 and re.search(r'S_2_1 +-3\.5 dB to -3\.5 dB', said) and re.search(r'S_1_1 +-9\.5 dB', said) and 'Z_1' not in said
 
 
 @real

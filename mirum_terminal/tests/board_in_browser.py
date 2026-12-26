@@ -76,6 +76,16 @@ def other(browser, view, pictures, trouble, asked):
         first.click()
         assert page.locator('.spot').count() == 0
     page.screenshot(path=pictures / f'{view.parent.name}.png')
+    if page.is_visible('#map'):  # it has filled copper that carries a current
+        assert page.locator('#fills tr').count() >= 1 and page.is_hidden('#legend')
+        for what in ('below', 'amps_per_mm'):
+            page.select_option('#map', what)
+            assert page.is_visible('#legend') and page.locator('.heat path').count() > 5
+            page.screenshot(path=pictures / f'{view.parent.name}-{what}.png')
+        page.click('#side')
+        assert 'bottom' in page.inner_text('#legend-title')
+        page.select_option('#map', '')
+        assert page.is_hidden('#legend') and page.locator('.heat').count() == 0
     page.close()
 
 

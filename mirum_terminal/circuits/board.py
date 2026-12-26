@@ -117,7 +117,7 @@ def look_at(board: Board, engine: Engine) -> dict:
     request = {'protocol': BOARD, 'board': f'{board.name}.kicad_pcb', 'check': True, 'look': True, **({'project': board.project} if board.project else {})}
     drives = board.compiled is None or board.compiled.description['analyses']
     if board.drawn and drives:
-        report = ask(board, engine, {**request, 'schematic': f'{board.name}.kicad_sch'})
+        report = ask(board, engine, {**request, 'schematic': f'{board.name}.kicad_sch', 'conditions': {'maps': True}})
         if report['status'] == 'pass':
             return {**report, 'tested': True}
         board.notes.append(f'Its circuit was not simulated: {message(report["refusal"])}.')
@@ -262,7 +262,27 @@ def page_data(title: str, it: Board, report: dict, checks: list, notes: list, ha
     return {'title': title, 'look': report['look'], 'checks': checks, 'faults': faults(report), 'tested': report['tested'],
             'answer': report['answer'] if report['tested'] else None, 'says': report['text'] if report['tested'] else None,
             'nets': report['nets'] if report['tested'] else [], 'rests_on': report['rests_on'] if report['tested'] else [], 'notes': notes,
-            'automatic': {k: it.automatic[k] for k in ('finished', 'open', 'narrow')} if it.automatic else None, 'view': has_view}
+            'automatic': {k: it.automatic[k] for k in ('finished', 'open', 'narrow')} if it.automatic else None, 'view': has_view,
+            'fills': fills(report), 'warmest': report.get('warmest')}
+
+
+def fills(report: dict) -> list:
+    """The filled areas that carry a current, with their pictures: ``{net, layer, at, lost, amps_per_mm, warmer, map}``. The layer is
+    its number on the page, and places are counted from the lower left corner of the board."""
+    if not report['tested']:
+        return []
+    ox, oy = report['look']['origin']
+    place = lambda p: [round(p[0] - ox, 6), round(oy - p[1], 6)]
+    short = lambda values: [None if v is None else float(f'{v:.3g}') for v in values]  # the page has no use for more digits
+    layers = {c['name']: i for i, c in enumerate(report['look']['copper'])}
+    out = []
+    for net in report['nets']:
+        for f in net.get('fills', ()):
+            map_ = f.get('map')
+            out.append({'net': net['name'], 'layer': layers[f['layer']], 'at': place(f['at']), **{k: f[k] for k in ('lost', 'amps_per_mm', 'warmer')},
+                        'map': {'from': place(map_['from']), 'step': map_['step'], 'columns': map_['columns'],
+                                **{k: short(map_[k]) for k in ('below', 'amps_per_mm')}} if map_ else None})
+    return out
 
 
 def faults(report: dict) -> list:
@@ -293,6 +313,11 @@ def tell(screen, it: Board, report: dict, checks: list, notes: list) -> bool:
         *([{'verdict': {'works': 'passed', 'fails': 'failed'}.get(report['answer'], 'undecided'), 'text': 'works', 'says': report['text']}] if report['tested'] else [])]
     for c in rows:
         screen.line(f'  {marks[c["verdict"]]}  {c["text"]}  {screen.dim(c["says"])}')
+    planes = sorted(fills(report), key=lambda f: -f['lost'])
+    if planes:
+        screen.line('\n  Filled copper:')
+        for f in planes[:MOST_LINES]:
+            screen.line(f'    {f["net"]} on {look["copper"][f["layer"]]["name"]:<8} loses {show(f["lost"], "V")}, at most {show(f["amps_per_mm"], "A")} per mm of width, {f["warmer"]:.2g} K warmer')
     found = faults(report)
     if found:
         screen.line()

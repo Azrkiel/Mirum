@@ -8,7 +8,8 @@ mirum circuit my-board
 the voltage of every net and the current and power of every part, prints the main ones, and saves a folder with a page. You need
 neither KiCad nor ngspice.
 
-Try the amplifier that comes with the source: `mirum circuit examples/circuits/amplifier`.
+Try the ones that come with the source: `mirum circuit examples/circuits/amplifier`, and a counter with digital parts,
+`mirum circuit examples/circuits/counter.cir`.
 
 ## What it runs
 
@@ -26,6 +27,11 @@ The first of these that is there:
 | `.tran 1u 10m` | 10 ms over time, with a point at least every 1 µs |
 | `.ac dec 20 10 1meg` | Small signals from 10 Hz to 1 MHz, 20 points for every factor of ten |
 | `.dc V1 0 12 0.1` | V1 from 0 to 12 V in steps of 0.1 V |
+| `.noise V(out) V1 dec 20 10 1meg` | The noise at `out`, how much of it each part gives, and the same noise as if it came in at V1 |
+| `.pz in 0 out 0 vol pz` | The poles and zeros between `in` and `out`, and whether the circuit is stable |
+| `.sp dec 20 1meg 1g` | What goes through and what comes back between ports (S-parameters). A port is a voltage source with `portnum 1 z0 50` |
+| `.tran 1u 10m .four 1k V(out)` | The harmonics of 1 kHz in V(out), and its distortion |
+| `.tran 1u 10m .fft V(out)` | The spectrum of V(out) |
 
 ## On the page
 
@@ -38,6 +44,9 @@ The page is one file. It holds the schematic, the circuit and the engine, works 
   them in one plot.
 - **Plots:** click to put cursor A, or B with Shift. Drag to look closer. **Measured** gives the lowest, highest, mean and RMS value and
   the area of what you see.
+- **Digital nets** stand below the plots of a run over time: high, low, not driven (a line in the middle) or unknown (a dashed box).
+- **Spectrum** takes the place of the plots over time where the analysis has `.fft`. Harmonics, poles and the sums of the noise are
+  tables at the left.
 - **Save** writes the points as CSV, a picture, or the setup. Put the setup file beside the circuit, and Mirum starts from it next time.
 
 A slider shows a quick look while it moves: about 400 points, within 2% of the full height. The full run follows when you let go. A run
@@ -53,7 +62,15 @@ file on your computer, and what it names ends up in the page, so other folders a
 mirum circuit my-board --models ~/spice-models
 ```
 
-Not simulated yet, and refused by name: noise, XSPICE and IBIS parts, transmission lines, and MOSFET levels other than 1, 3 and VDMOS.
+**Digital parts** and the other code models of ngspice's XSPICE work, in a deck as lines that begin with `A` and in KiCad's symbols:
+gates, flip-flops, latches, state machines, memory, counters, and blocks like gain, limit and integrator. Where digital and analog parts
+share a net, Mirum puts a bridge between them, for 3.3 V unless the circuit has `.param vcc=5`.
+
+**Pins of chips** work from the IBIS file of the maker, with KiCad's symbols for IBIS: a pin that listens, or one that is high, low,
+switches or sends bits that look like chance. A pair of opposite pins works too.
+
+Not simulated, and refused by name: MOSFETs of the BSIM kind (levels 8, 14 and 54), code models that run other programs, `.sens`,
+`.disto` and `.tf`, and encrypted model files.
 
 ## The engine
 
@@ -62,7 +79,8 @@ fetches on first use, checks against the hash in its own source, and keeps. The 
 which comes with it. It gets no access to your files or the network. A page that you saved carries the engine along, and you may share
 such pages.
 
-It gives the same digits on Windows, macOS and Linux. It is checked against ngspice and KiCad: every net of 133 decks within a millionth
-at rest and a thousandth over time, and the same connections as KiCad 10 in 120 of its example designs.
+It gives the same digits on Windows, macOS and Linux. It is checked against ngspice and KiCad: every net of 175 decks within a millionth
+at rest and a thousandth over time, digital circuits drawn at random change by change, and the same connections as KiCad 10 in 120 of its
+example designs.
 
 `MIRUM_CIRCUIT_ENGINE` can name another engine file, for those who build it themselves.

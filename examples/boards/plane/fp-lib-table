@@ -1,0 +1,4 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "plane") (type "KiCad") (uri "${KIPRJMOD}/plane.pretty") (options "") (descr "Footprints of this board"))
+)
