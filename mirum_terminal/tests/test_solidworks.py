@@ -293,18 +293,23 @@ def test_the_file_is_what_windows_and_solidworks_expect(tmp_path):
 
 def test_a_script_that_fails_never_costs_the_part(monkeypatch, tmp_path):
     source = design(box('block'))
-    compiled = reverie.compile_design(source)
 
-    def fail(*a):
+    def build(took=1):
+        made = {'files': [['p.step', ''], ['p.mir', ''], ['report.json', '']], 'notes': []}
+        assert worker._with_solidworks(made, source, 'p', tmp_path, print, took=took) is made
+        return [f[0] for f in made['files']], made['notes']
+
+    def fail(ir):
         raise ValueError('odd')
     monkeypatch.setattr(solidworks, 'measures', fail)
-    assert worker._solidworks(compiled, source, 'p', tmp_path, print, took=1) == ([], ['There is no SolidWorks script: odd'])
-    files, (note,) = worker._solidworks(compiled, source, 'p', tmp_path, print, took=worker.SCRIPT_S + 1)
-    assert files == [] and 'mirum solidworks' in note and not list(tmp_path.iterdir())
-    measured = mimic(compiled.ir.model_dump(mode='json', exclude_none=True))[1]
+    without = ['p.step', 'p.mir', 'report.json']
+    assert build() == (without, ['There is no SolidWorks script: odd'])
+    files, (note,) = build(worker.SCRIPT_S + 1)
+    assert files == without and 'mirum solidworks' in note and not list(tmp_path.iterdir())
+    measured = mimic(reverie.compile_design(source).ir.model_dump(mode='json', exclude_none=True))[1]
     monkeypatch.setattr(solidworks, 'measures', lambda ir: measured)
-    files, notes = worker._solidworks(compiled, source, 'p', tmp_path, print, took=1)
-    assert files[0][0] == 'p-solidworks.swb' and notes == [] and (tmp_path / files[0][0]).is_file()
+    assert build() == (['p.step', 'p.mir', 'p-solidworks.swb', 'report.json'], [])
+    assert (tmp_path / 'p-solidworks.swb').is_file()
 
 
 def test_the_command_finds_the_design_and_says_what_is_left_out(monkeypatch, tmp_path, capsys):

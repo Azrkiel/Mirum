@@ -293,9 +293,7 @@ def _reverie(source: bytes, name: str, out: Path, say):
     from engineering.program.adapters.occt import _construct_result
     from engineering.program.ir_v0_2 import canonical_json_v2
     from mirum_terminal import reverie
-    compiled = reverie.compile_design(source)
-    ir = compiled.ir
-    began = time.monotonic()
+    ir = reverie.compile_design(source).ir
     say(f'Building {len(ir.construction.steps)} steps, then reading the file back and measuring it')
     occt._load_occ()
     report = occt.run_request({'ir': json.loads(canonical_json_v2(ir)), 'out_dir': str(out)})
@@ -319,27 +317,30 @@ def _reverie(source: bytes, name: str, out: Path, say):
                          'Mirum cannot measure it here.')
         else:
             checks.append({'name': label, 'passed': p['state'] == 'passed'})
-    script, lost = _solidworks(compiled, source, name, out, say, took=time.monotonic() - began)
     return {'draw': f'{name}.step', 'files': [[f'{name}.step', 'the part'], [f'{name}.mir', 'the design, which you can edit and build again'],
-                      *script, ['report.json', 'every measurement and check']],
-            'checks': checks, 'facts': _solid_facts(out / f'{name}.step'), 'notes': notes + lost,
+                      ['report.json', 'every measurement and check']],
+            'checks': checks, 'facts': _solid_facts(out / f'{name}.step'), 'notes': notes,
             'meshes': _step_meshes(out / f'{name}.step', name.replace('-', ' ').capitalize())}
 
 
-def _solidworks(compiled, source: bytes, name: str, out: Path, say, took: float) -> tuple[list, list]:
-    """(files, notes) of the script that rebuilds the part in SolidWorks. The part never fails because of it."""
-    from mirum_terminal import solidworks
+def _with_solidworks(result: dict, source: bytes, name: str, out: Path, say, *, took: float) -> dict:
+    """``result`` with the script that rebuilds the part in SolidWorks. The part never fails because of it."""
+    from mirum_terminal import reverie, solidworks
     if took > SCRIPT_S:
-        return [], [f'There is no SolidWorks script, because this part takes long to build. "mirum solidworks" on {name}.mir makes it.']
+        result['notes'].append('There is no SolidWorks script, because this part takes long to build. '
+                               f'"mirum solidworks" on {name}.mir makes it.')
+        return result
     say('Writing the steps for SolidWorks')
     try:
-        made = solidworks.make(compiled, source, name, out)
+        made = solidworks.make(reverie.compile_design(source), source, name, out)
     except Exception as exc:  # noqa: BLE001 - the part is good without it
         import traceback
         traceback.print_exc()
-        return [], [f'There is no SolidWorks script: {str(exc)[:200] or type(exc).__name__}']
-    return [[f'{name}{solidworks.SUFFIX}', 'rebuilds the part in SolidWorks, with steps you can edit']], [
-        f'In SolidWorks: {line}' for line in made.left_out]
+        result['notes'].append(f'There is no SolidWorks script: {str(exc)[:200] or type(exc).__name__}')
+        return result
+    result['files'].insert(2, [f'{name}{solidworks.SUFFIX}', 'rebuilds the part in SolidWorks, with steps you can edit'])
+    result['notes'] += [f'In SolidWorks: {line}' for line in made.left_out]
+    return result
 
 
 def _script(job: dict, say) -> dict:
@@ -405,8 +406,11 @@ def run(job: dict, say) -> dict:
     from mirum_terminal import preview, shapes
     out = Path(job['out'])
     title = job['title']
+    began = time.monotonic()
     if 'source' in job:
-        result = _reverie(job['source'].encode(), job['name'], out, say)
+        source = job['source'].encode()
+        result = _with_solidworks(_reverie(source, job['name'], out, say), source, job['name'], out, say,
+                                  took=time.monotonic() - began)
         sizes = job.get('sizes', [])
     else:
         shape = shapes.get(job['shape'])
@@ -414,7 +418,8 @@ def run(job: dict, say) -> dict:
         values = {**shape.defaults(), **job['values']}
         sizes = [[s.label, f'{values[s.key]} {s.unit}'.strip()] for s in shape.sizes]
         if isinstance(spec, bytes):
-            result = _reverie(spec, shape.id, out, say)
+            result = _with_solidworks(_reverie(spec, shape.id, out, say), spec, shape.id, out, say,
+                                      took=time.monotonic() - began)
         else:
             build = {'rocket-chamber': _chamber, 'glider': _glider, 'equipment-bay': _bay}.get(shape.id, _dragster)
             result = build(spec, out, say)
