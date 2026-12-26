@@ -563,7 +563,7 @@ jobs:
   quick-checks:
     name: Quick checks
     needs: [lint, schema-tests, chatgpt-stage-1, airfoil-unit-tests, aero-integration-tests, mel-frontend-windows,
-            mel-r1, mel-r2, mel-m3, mel-r3, mel-u2, mel-r4, mel-u3, mel-m4, mel-m5, mel-j3r, mel-u4-shared]
+            mel-r1, mel-r2, mel-m3, mel-r3, mel-u2, mel-r4, reverie-boards, mel-u3, mel-m4, mel-m5, mel-j3r, mel-u4-shared]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
