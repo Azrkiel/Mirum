@@ -5,6 +5,7 @@ This is where the edges and faces that a macro looks for, and the volumes it com
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 from basic import Program
 from pretend_solidworks import SolidWorks
@@ -115,6 +116,73 @@ class Solids:
         maker.Build()
         assert maker.IsDone()
         return cq.Shape.cast(maker.Shape()).Solids()[0]
+
+
+def housing_by_hand():
+    """{step: (volume, centre)} of the motor housing as it comes, worked out without a CAD kernel: rings, boxes and
+    cylinders in closed form, and what they share by integrating across y."""
+    def ring(r0, r1, z0, z1):
+        return math.pi * (r1**2 - r0**2) * (z1 - z0), (0.0, 0.0, (z0 + z1) / 2)
+
+    def join(*parts):
+        volume = sum(v for v, _ in parts)
+        return volume, tuple(sum(v * c[k] for v, c in parts) / volume for k in range(3))
+
+    def less(whole, part):
+        return join(whole, (-part[0], part[1]))
+
+    def bar(y, low, high, z0, z1):
+        """A body between x = low(y) and x = high(y)."""
+        long = np.maximum(high - low, 0)
+        area = np.trapezoid(long, y)
+        return area * (z1 - z0), (np.trapezoid(long * (low + high) / 2, y) / area, np.trapezoid(long * y, y) / area, (z0 + z1) / 2)
+
+    def around(part, count):
+        """Copies about Z at the steps the design gives, which stop a millionth of a degree short of a full turn."""
+        v, (x, y, z) = part
+        turns = [math.radians(k * (360 - 1e-6) / count) for k in range(count)]
+        return join(*((v, (x * math.cos(t) - y * math.sin(t), x * math.sin(t) + y * math.cos(t), z)) for t in turns))
+    body = join(ring(17.5, 85, 0, 9), ring(17.5, 51, 9, 10), ring(45, 51, 10, 120))
+    fin = 17 * 2.5 * 103, (56.5, 0.0, 56.0)
+    y = np.linspace(-1.25, 1.25, 20001)
+    finned = join(body, around(bar(y, np.sqrt(51**2 - y**2), np.full_like(y, 65), 9, 107.5), 30))
+    pad = 20 * 32 * 32.0, (58.0, 0.0, 60.0)
+    # The pad reaches from the wall to x = 68; what it adds leaves out the fins that are there already.
+    y = np.linspace(-16, 16, 400001)
+    wall = np.maximum(np.sqrt(51**2 - y**2), 48)
+    padded = join(finned, bar(y, wall, np.full_like(y, 68), 44, 76))
+    for k in range(-5, 6):
+        t = math.radians(k * (360 - 1e-6) / 30)
+        low, high = wall.copy(), np.full_like(y, 68)
+        # Inside the fin: 48 <= x cos + y sin <= 65 and |y cos - x sin| <= 1.25.
+        low, high = np.maximum(low, (48 - y * math.sin(t)) / math.cos(t)), np.minimum(high, (65 - y * math.sin(t)) / math.cos(t))
+        if k:
+            sides = np.sort([(y * math.cos(t) - 1.25) / math.sin(t), (y * math.cos(t) + 1.25) / math.sin(t)], axis=0)
+            low, high = np.maximum(low, sides[0]), np.minimum(high, sides[1])
+        else:
+            high = np.where(np.abs(y) <= 1.25, high, low)
+        if (high > low).any():
+            padded = less(padded, bar(y, low, high, 44, 76))
+    hole = math.pi * 64 * 31, (54.5, 0.0, 60.0)
+    turn = np.linspace(-math.pi / 2, math.pi / 2, 20001)  # y = 8 sin, so that the round ends are smooth
+    y, tall = 8 * np.sin(turn), 2 * (8 * np.cos(turn))**2
+    low = np.sqrt(45**2 - y**2)
+    taken = np.trapezoid((68 - low) * tall, turn)
+    wired = less(padded, (taken, (np.trapezoid((68**2 - low**2) / 2 * tall, turn) / taken, 0.0, 60.0)))
+    bolt = math.pi * 3.5**2 * 9, (77.0, 0.0, 4.5)
+    drilled, groove = less(wired, around(bolt, 8)), ring(47, 49, 118, 120)
+    return {'body': body, 'fin': fin, 'fins': around(fin, 30), 'finned': finned, 'pad': pad, 'padded': padded, 'cable_hole': hole,
+            'wired': wired, 'bolt_hole': bolt, 'bolt_holes': around(bolt, 8), 'drilled': drilled, 'groove': groove,
+            'housing': less(drilled, groove)}
+
+
+def test_the_numbers_a_macro_checks_against_are_those_of_the_part():
+    compiled = reverie.compile_design(DESIGNS[0].read_bytes())
+    measured, by_hand = solidworks.measures(compiled.ir.model_dump(mode='json', exclude_none=True)), housing_by_hand()
+    assert measured.keys() == by_hand.keys()
+    for step, (volume, middle) in by_hand.items():
+        assert measured[step][0] == pytest.approx(volume, rel=1e-7), step
+        assert measured[step][1] == pytest.approx(middle, abs=1e-5), step
 
 
 def rebuilt(source, **pretend):
