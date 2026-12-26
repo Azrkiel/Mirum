@@ -33,7 +33,8 @@ def opened(browser, view, trouble, asked, **size):
 
 
 def done(page):
-    page.wait_for_function("document.body.dataset.ready === 'yes' && !document.body.dataset.busy")
+    # The page forbids code from texts, so what it waits for is a selector and not a script.
+    page.wait_for_selector('body[data-ready=yes]:not([data-busy])')
 
 
 def measured(page, name):

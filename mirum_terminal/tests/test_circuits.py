@@ -188,7 +188,8 @@ def test_who_decides_on_the_analysis(tmp_path):
 
 
 @pytest.mark.parametrize('text', ['', '[]', '{"mirum_circuit": 1}', '{"mirum_circuit": 1, "analysis": "rm", "signals": [], "values": {}, "series": "E24"}',
-                                  '{"mirum_circuit": 1, "analysis": ".op", "signals": [], "values": {"R1": 1e999}, "series": "E24"}', '[' * 100000])
+                                  '{"mirum_circuit": 1, "analysis": ".op", "signals": [], "values": {"R1": 1e999}, "series": "E24"}', '[' * 100000],
+                         ids=['empty', 'a list', 'incomplete', 'no analysis', 'an endless value', 'deep'])
 def test_a_damaged_setup_is_named(tmp_path, text):
     lay(tmp_path, 'top.kicad_sch')
     (tmp_path / 'top.mirum-circuit.json').write_text(text)
