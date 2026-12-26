@@ -139,7 +139,7 @@ dialog p { margin: 8px 0; overflow-wrap: anywhere; }
 #board-points { display: grid; gap: 4px; margin: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; }
 #board-points label { display: flex; gap: 8px; align-items: center; }
 #board-points input { width: 16px; min-height: 16px; accent-color: var(--accent); }
-#ask-text { width: min(860px, 92vw); max-width: none; }
+#ask-source { width: min(860px, 92vw); max-width: none; }
 #text-code { width: 100%; height: 52vh; padding: 8px; font-size: 12px; line-height: 1.5; white-space: pre; }
 #file-said, #board-said, #text-said { min-height: 21px; }
 #file-list { display: grid; gap: 4px; max-height: 280px; margin: 12px 0; overflow: auto; }
@@ -240,7 +240,7 @@ dialog .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
   <div class="field"><label for="board-name">Name</label><input id="board-name" autocomplete="off"></div>
   <p id="board-said" role="status"></p>
   <div class="row"><button type="button" id="board-make" class="main">Make it</button><button type="button" id="board-stop">Cancel</button></div></form></dialog>
-<dialog id="ask-text"><form method="dialog"><h2 id="text-title"></h2><p>The board in Reverie. Mirum places the parts, lays the tracks and checks it when you apply it.</p>
+<dialog id="ask-source"><form method="dialog"><h2 id="text-title"></h2><p>The board in Reverie. Mirum places the parts, lays the tracks and checks it when you apply it.</p>
   <textarea id="text-code" spellcheck="false" autocomplete="off" autocapitalize="off" aria-labelledby="text-title"></textarea>
   <p id="text-said" role="status"></p>
   <div class="row"><button type="button" id="text-apply" class="main">Apply</button><button type="button" id="text-stop">Cancel</button></div></form></dialog>
@@ -464,9 +464,9 @@ $("board-stop").addEventListener("click", () => $("ask-board").close());
 $("board-make").addEventListener("click", () => whileClosed("ask-board", () => added({ name: boardFor, points: [...$("board-points").querySelectorAll("input")].filter((b) => b.checked).map((b) => b.value),
   ...Object.fromEntries(["gap", "thickness", "drill"].map((k) => [k, $(`board-${k}`).value.trim().replace(/\s*mm$/, "")])), called: $("board-name").value }, sayIn("board-said"), "fit")));
 let textOf = null;
-function boardText(name, b) { textOf = name; $("text-title").textContent = b.title; $("text-code").value = b.source; sayIn("text-said")(""); $("ask-text").showModal(); $("text-code").focus(); }
-$("text-stop").addEventListener("click", () => $("ask-text").close());
-$("text-apply").addEventListener("click", () => whileClosed("ask-text", () => added({ board: textOf, text: $("text-code").value }, sayIn("text-said"))));
+function boardText(name, b) { textOf = name; $("text-title").textContent = b.title; $("text-code").value = b.source; sayIn("text-said")(""); $("ask-source").showModal(); $("text-code").focus(); }
+$("text-stop").addEventListener("click", () => $("ask-source").close());
+$("text-apply").addEventListener("click", () => whileClosed("ask-source", () => added({ board: textOf, text: $("text-code").value }, sayIn("text-said"))));
 $("add-file").addEventListener("click", async () => {
   fileSays(""); $("file-path").value = "";
   const { offers } = await ask("offers");
