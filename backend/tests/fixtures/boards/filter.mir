@@ -1,0 +1,36 @@
+language mirum "0.6";
+
+// A low-pass filter for sound, with its parts on both sides of the board.
+board filter {
+  let corner_frequency = 1 kHz;
+  let r = 1.5 kohm;
+  let two_pi = 6.283185307179586;
+  let c = 1 / (two_pi * corner_frequency * r);
+  let wide = 0.3 mm;
+
+  outline { size = [24 mm, 16 mm]; corner = 1 mm; }
+
+  part J1 = connector { package = "header-3"; at = [3 mm, 8 mm]; }
+  part R1 = resistor { package = "0805"; at = [10 mm, 11 mm]; value = r; }
+  part C1 = capacitor { package = "0805"; at = [16 mm, 8 mm]; turn = 270 deg; side = "bottom"; value = c; }
+
+  net IN = [J1.1, R1.1];
+  net OUT = [J1.2, R1.2, C1.1];
+  net GND = [J1.3, C1.2];
+
+  source V1 = sine { plus = IN; minus = GND; peak = 1 V; frequency = corner_frequency; }
+
+  track IN { width = wide; points = [J1.1, R1.1]; bend = "diagonal"; }
+  track OUT { width = wide; points = [J1.2, [13 mm, 8 mm], R1.2]; bend = "diagonal"; }
+  track OUT { width = wide; points = [[13 mm, 8 mm], C1.1]; layer = "bottom"; bend = "x_first"; }
+  track GND { width = wide; points = [J1.3, C1.2]; layer = "bottom"; bend = "x_first"; }
+  via OUT { at = [13 mm, 8 mm]; size = 0.6 mm; drill = 0.3 mm; }
+
+  simulate transient { step = 10 us; stop = 20 ms; }
+
+  check voltage(OUT) <= 800 mV;
+  check voltage(OUT) >= -800 mV;
+  check power(R1) <= 1 mW;
+  check rules;
+  check works;
+}
