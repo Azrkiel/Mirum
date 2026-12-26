@@ -17,7 +17,7 @@ MOST_CORNERS = 45  # what the language solves within its limits is the cube of t
 
 
 def mm(value: float) -> str:
-    text = f'{value:.6f}'.rstrip('0').rstrip('.')
+    text = f'{value:.9f}'.rstrip('0').rstrip('.')
     return ('0' if text in ('-0', '') else text) + ' mm'
 
 

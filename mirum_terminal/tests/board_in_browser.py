@@ -12,6 +12,14 @@ from circuit_in_browser import opened
 from playwright.sync_api import sync_playwright
 
 
+# The middle of every piece of track, as a place on the screen.
+MIDDLES = '''() => [...document.querySelectorAll('.top .copper.track')].flatMap((path) => path.getAttribute('d').split('M').slice(1).map((piece) => {
+  const [a, b] = piece.split('L').map((p) => p.split(' ').map(Number));
+  const at = new DOMPoint((a[0] + b[0]) / 2, (a[1] + b[1]) / 2).matrixTransform(path.getScreenCTM());
+  return [at.x, at.y];
+}))'''
+
+
 def box_of(page):
     return [float(v) for v in page.get_attribute('#board', 'viewBox').split()]
 
@@ -24,9 +32,13 @@ def lamp(browser, view, pictures, trouble, asked):
     # A net lights up from the table and from its copper, and copper says its net and voltage.
     page.locator('#nets tr', has_text='VCC').hover()
     assert page.locator('.copper.lit').count() and page.locator('#board.lighting').count() == 1
-    page.locator('.top .copper.track').first.hover(force=True)
-    page.wait_for_selector('#tip:not([hidden])')
-    assert ' V' in page.inner_text('#tip')
+    places = page.evaluate(MIDDLES)
+    assert len(places) > 5
+    said = []
+    for x, y in places:  # some lie under a part, which then says its own name
+        page.mouse.move(x, y)
+        said.append(page.inner_text('#tip') if page.is_visible('#tip') else '')
+    assert sum(' V' in s for s in said) > len(places) / 2, said
     # A part says what it is.
     page.locator('[data-part=J1] .body').hover(force=True)
     assert page.inner_text('#tip strong') == 'J1'
