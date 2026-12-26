@@ -94,6 +94,26 @@ def test_the_engine_is_fetched_once_and_only_the_pinned_file_is_kept(monkeypatch
     assert engine.find() == good and came == [1, 2, 2]
 
 
+@pytest.mark.parametrize(('answers', 'asked', 'said'), [
+    ([503, 200], 2, None), ([429, 502, 200], 3, None), ([503, 503, 503], 3, 'the server answered 503'), ([404], 1, 'the server answered 404')])
+def test_a_server_that_is_busy_for_a_moment_is_asked_again_for_the_engine(monkeypatch, answers, asked, said):
+    httpx, left, waits = pytest.importorskip('httpx'), list(answers), []
+
+    def answer(request):
+        return httpx.Response(left.pop(0), content=b'the engine')
+
+    def stream(method, address, **more):
+        return httpx.Client(transport=httpx.MockTransport(answer)).stream(method, address)
+    monkeypatch.setattr(httpx, 'stream', stream)
+    monkeypatch.setattr(engine.time, 'sleep', waits.append)
+    if said:
+        with pytest.raises(engine.CircuitError, match=said):
+            engine._download()
+    else:
+        assert engine._download() == b'the engine'
+    assert len(answers) - len(left) == asked and len(waits) == asked - 1
+
+
 def test_an_own_build_is_used_when_the_person_names_it(monkeypatch, tmp_path):
     monkeypatch.setenv('MIRUM_CIRCUIT_ENGINE', str(tmp_path / 'mine.wasm'))
     with pytest.raises(CircuitError, match='cannot be read'):
