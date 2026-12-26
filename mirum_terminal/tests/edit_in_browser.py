@@ -160,6 +160,8 @@ def manifold(page, shot):
     page.wait_for_selector('#saved[open]', timeout=180_000)
     shot('9-saved')
     folder = Path(page.locator('#saved-text p').first.inner_text())
+    script, = folder.glob('*-solidworks.swb')
+    assert f'open Tools > Macro > Run there and choose {script.name}.' in page.inner_text('#saved-text')
     page.click('#saved-close')
     assert page.inner_text('#state') == '' and page.is_disabled('#redo')
     return folder, volume(page)
