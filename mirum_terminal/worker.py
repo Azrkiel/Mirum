@@ -24,6 +24,7 @@ VIEW_TRIANGLES = 450_000
 MOST_TRIANGLES = 3_000_000  # past this a browser struggles, so the part comes without a 3D view
 MEMORY_LIMIT = 6 * 1024**3  # the chamber peaks near 2 GB; a runaway design stops here, not the computer
 FILE_LIMIT = 2 * 1024**3
+SCRIPT_S = 60  # the SolidWorks script needs the part built once more, so a part that took longer comes without it
 # Shapes whose inside is the point open cut across Y, this far along: the manifold through its pressure gallery.
 CUT = {'rocket-chamber': (1, .5), 'motor-housing': (1, .5), 'valve-manifold': (1, .275)}
 
@@ -292,7 +293,9 @@ def _reverie(source: bytes, name: str, out: Path, say):
     from engineering.program.adapters.occt import _construct_result
     from engineering.program.ir_v0_2 import canonical_json_v2
     from mirum_terminal import reverie
-    ir = reverie.compile_design(source).ir
+    compiled = reverie.compile_design(source)
+    ir = compiled.ir
+    began = time.monotonic()
     say(f'Building {len(ir.construction.steps)} steps, then reading the file back and measuring it')
     occt._load_occ()
     report = occt.run_request({'ir': json.loads(canonical_json_v2(ir)), 'out_dir': str(out)})
@@ -316,10 +319,43 @@ def _reverie(source: bytes, name: str, out: Path, say):
                          'Mirum cannot measure it here.')
         else:
             checks.append({'name': label, 'passed': p['state'] == 'passed'})
+    script, lost = _solidworks(compiled, source, name, out, say, took=time.monotonic() - began)
     return {'draw': f'{name}.step', 'files': [[f'{name}.step', 'the part'], [f'{name}.mir', 'the design, which you can edit and build again'],
-                      ['report.json', 'every measurement and check']],
-            'checks': checks, 'facts': _solid_facts(out / f'{name}.step'), 'notes': notes,
+                      *script, ['report.json', 'every measurement and check']],
+            'checks': checks, 'facts': _solid_facts(out / f'{name}.step'), 'notes': notes + lost,
             'meshes': _step_meshes(out / f'{name}.step', name.replace('-', ' ').capitalize())}
+
+
+def _solidworks(compiled, source: bytes, name: str, out: Path, say, took: float) -> tuple[list, list]:
+    """(files, notes) of the script that rebuilds the part in SolidWorks. The part never fails because of it."""
+    from mirum_terminal import solidworks
+    if took > SCRIPT_S:
+        return [], [f'There is no SolidWorks script, because this part takes long to build. "mirum solidworks" on {name}.mir makes it.']
+    say('Writing the steps for SolidWorks')
+    try:
+        made = solidworks.make(compiled, source, name, out)
+    except Exception as exc:  # noqa: BLE001 - the part is good without it
+        import traceback
+        traceback.print_exc()
+        return [], [f'There is no SolidWorks script: {str(exc)[:200] or type(exc).__name__}']
+    return [[f'{name}{solidworks.SUFFIX}', 'rebuilds the part in SolidWorks, with steps you can edit']], [
+        f'In SolidWorks: {line}' for line in made.left_out]
+
+
+def _script(job: dict, say) -> dict:
+    """Only the SolidWorks script, for ``mirum solidworks``."""
+    from mirum_terminal import reverie, solidworks
+    from mirum_terminal.shapes import SizeError
+    from engineering.program.adapters._occt_construct_worker import StepFailure
+    source = job['script'].encode()
+    try:
+        compiled = reverie.compile_design(source)
+        say(f'Building {len(compiled.ir.construction.steps)} steps, to measure each of them')
+        made = solidworks.make(compiled, source, job['name'], Path(job['out']))
+    except (SizeError, StepFailure) as exc:
+        raise BuildFailed(str(exc)) from None
+    return {'file': f'{job["name"]}{solidworks.SUFFIX}', 'steps': made.steps, 'left_out': list(made.left_out),
+            'tips': list(made.tips)}
 
 
 def _draw(job: dict, say) -> dict:
@@ -364,6 +400,8 @@ def run(job: dict, say) -> dict:
     use_backend()
     if 'draw' in job:
         return _draw(job, say)
+    if 'script' in job:
+        return _script(job, say)
     from mirum_terminal import preview, shapes
     out = Path(job['out'])
     title = job['title']
