@@ -74,6 +74,15 @@ jobs:
           done
           cat parts/last-error.txt 2>/dev/null || true
           test -z "$failed" || { echo "Failed:$failed"; exit 1; }
+      # Without a file of its own to name, the installed copy has to fetch the engine, and to know it the second time.
+      - name: Simulate a circuit with the engine that it fetches itself
+        run: |
+          export PATH="$PWD/bin:$PATH" MIRUM_HOME="$PWD/home"
+          printf 'Divider\nV1 in 0 12\nR1 in out 1k\nR2 out 0 2k\n.op\n.end\n' > divider.cir
+          mirum circuit divider.cir --no-view --out circuits | tee said.txt
+          grep -q "Fetching the circuit engine" said.txt && grep -q "8 V" said.txt
+          mirum circuit divider.cir --no-view --out circuits | tee said.txt
+          ! grep -q "Fetching" said.txt
       # What a file becomes before ChatGPT is asked. The tests job reads every format; this is the installed copy.
       - name: Read a STEP part, a drawing and a video with the installed command
         run: |
@@ -179,7 +188,9 @@ jobs:
       - run: |
           uv venv --python 3.12
           uv pip install -e . pytest==8.3.3 hypothesis==6.168.5
-      - run: uv run --no-sync python -m pytest mirum_terminal/tests -v --tb=short --durations=12 -o faulthandler_timeout=240 -p no:cacheprovider
+      - name: Fetch the pinned circuit engine, so that the tests with the real one run too
+        run: uv run --no-sync python -c "from mirum_terminal.circuits import engine; open('engine.wasm', 'wb').write(engine.find(print))"
+      - run: MIRUM_CIRCUIT_ENGINE="$PWD/engine.wasm" uv run --no-sync python -m pytest mirum_terminal/tests -v --tb=short --durations=12 -o faulthandler_timeout=240 -p no:cacheprovider
 
   view:
     name: 3D view in a browser
@@ -192,6 +203,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             .github/ci-requirements
+            examples/circuits
             mirum_terminal/tests
       - uses: actions/download-artifact@v4
         with:
@@ -220,6 +232,12 @@ jobs:
           python3 -m pip install --break-system-packages uv==0.11.32
           uv tool install --python 3.12 "https://github.com/$REPO/archive/$SHA.zip"
           "$RUNNER_TEMP/browser/bin/python" mirum_terminal/tests/edit_in_browser.py shots/edit "$(uv tool dir --bin)/mirum"
+      - name: Use the pages of a drawn circuit and of a deck in Chrome
+        run: |
+          mirum="$(uv tool dir --bin)/mirum"
+          "$mirum" circuit examples/circuits/amplifier --no-view --out drawn
+          "$mirum" circuit "$(ls drawn/*/circuit.cir)" --no-view --out deck
+          "$RUNNER_TEMP/browser/bin/python" mirum_terminal/tests/circuit_in_browser.py shots/circuit drawn/*/circuit.html deck/*/circuit.html
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

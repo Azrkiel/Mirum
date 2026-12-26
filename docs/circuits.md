@@ -57,9 +57,10 @@ Not simulated yet, and refused by name: noise, XSPICE and IBIS parts, transmissi
 
 ## The engine
 
-The numbers come from Morpheus's circuit engine, a single WebAssembly file that Mirum fetches on first use, checks against the hash in its
-own source, and keeps. The engine is not open source and has a license of its own, which comes with it. It gets no access to your files or
-the network. A page that you saved carries the engine along, and you may share such pages.
+The numbers come from Morpheus's circuit engine, a [single WebAssembly file](https://github.com/Azrkiel/morpheus-circuit) that Mirum
+fetches on first use, checks against the hash in its own source, and keeps. The engine is not open source and has a license of its own,
+which comes with it. It gets no access to your files or the network. A page that you saved carries the engine along, and you may share
+such pages.
 
 It gives the same digits on Windows, macOS and Linux. It is checked against ngspice and KiCad: every net of 133 decks within a millionth
 at rest and a thousandth over time, and the same connections as KiCad 10 in 120 of its example designs.
