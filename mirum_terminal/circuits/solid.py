@@ -53,11 +53,13 @@ def _slot(a, b, width: float) -> list:
 
 def points(look: dict) -> dict:
     """The places that a case or a cable needs, by name: ``corner`` is the lower left corner of the lower side, ``hole_1`` and so
-    on are the middles of the screw holes on the upper side, the widest first, and ``at_j1`` is the middle of the connector J1
+    on are the middles of the screw holes on the upper side, the widest first, where the head of a screw sits. ``under_hole_1`` is the
+    same hole on the lower side, where the board stands on a post. ``at_j1`` is the middle of the connector J1
     on the side of the board on which it stands. A case that is built from the numbers finds the same names here."""
     thick = look['thickness']
     screws = [h['at'] for h in _holes(look) if not h['plated'] and 'to' not in h][:MOST_POINTS]
-    out = {'corner': [0, 0, 0], **{f'hole_{i}': [*at, thick] for i, at in enumerate(screws, 1)}}
+    out = {'corner': [0, 0, 0], **{f'hole_{i}': [*at, thick] for i, at in enumerate(screws, 1)},
+           **{f'under_hole_{i}': [*at, 0] for i, at in enumerate(screws, 1)}}
     names = set(out)
     for p in [p for p in look['parts'] if CONNECTOR.match(p['name']) or CONNECTOR.match(p.get('footprint') or '')][:MOST_POINTS]:
         c = p['corners']
