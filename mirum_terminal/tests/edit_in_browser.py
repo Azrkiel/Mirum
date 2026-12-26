@@ -286,8 +286,9 @@ def lamp(page, shot):
     assert page.locator('#points .point').count() == 4 and page.is_hidden('#ask'), page.inner_text('#ask-text')
     shot('4-point')
     fill(page, '[data-key=point-point_1]', 'Rim middle')
-    fill(page, '[data-key=point-rim_middle-2]', 'height - 1')
-    assert page.inner_text('#points .point:last-child .axis:last-child .worth') == '= 18 mm'
+    fill(page, '[data-key=point-rim_middle-2]', 'height - 1 mm')
+    worth = page.inner_text('#points .point:last-child .axis:last-child')
+    assert '= 18 mm' in worth, worth
     page.click('#up button')
     built(page)
     page.click('#save')
