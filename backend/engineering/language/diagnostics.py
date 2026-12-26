@@ -185,6 +185,10 @@ CONSTRUCTION = {
     'MEL-C033': 'Selector of the wrong kind',  # Reverie 0.5 (R4): typed faces and edges
     'MEL-C034': 'Placement is not exact or does not hold',  # Reverie 0.5 (U3)
     'MEL-C035': 'Not allowed in an assembly, or an assembly where it cannot go',  # Reverie 0.5 (U3)
+    'MEL-C036': 'Not a board, or not allowed there in a board',  # Reverie 0.6
+    'MEL-C037': 'Not a name for a part',  # Reverie 0.6
+    'MEL-C038': 'A net that cannot be',  # Reverie 0.6
+    'MEL-C039': 'A check or a simulation that cannot be judged',  # Reverie 0.6
 }
 RESOURCE = {
     'MEL-R001': 'More than 2,000 steps',
@@ -206,6 +210,7 @@ EXECUTION = {
     'MEL-X003': 'Selector no longer matches the body',
     'MEL-X004': 'Result is not exactly one valid solid',
     'MEL-X005': 'Backend unavailable',
+    'MEL-X006': 'The circuit engine refused the board',  # Reverie 0.6
 }
 HINTS.update({
     'MEL-C001': 'A design either fills in a capability (field = value;) or builds a shape with steps; split it.',
@@ -250,6 +255,12 @@ HINTS.update({
                 'fillet and chamfer.',
     'MEL-C034': 'Use quarter turns with attach, seat and exports, give attach or move, and seat faces that touch.',
     'MEL-C035': 'An assembly imports, places, exports and checks; parts and designs cannot import assemblies.',
+    'MEL-C036': 'A 0.6 file holds one board: stack, outline, limits and hole first, then part, net, source, track and via, '
+                'simulate, check.',
+    'MEL-C037': 'Give it letters and then a number, like R1, U12 or V1.',
+    'MEL-C038': 'Put each pin in one net, join at least two pins, and lead a track only to pins of its own net.',
+    'MEL-C039': 'Simulate op or transient, call the net that voltages are measured from GND, and measure a current or a '
+                'power in a part with two pins.',
     'MEL-R001': 'Use at most 2,000 steps.',
     'MEL-R002': 'Use at most 256 pattern instances in total.',
     'MEL-R003': 'Point the alias at its target directly; chains are limited to depth 8.',
@@ -268,6 +279,7 @@ HINTS.update({
     'MEL-X003': 'Select a face or edge that still exists at this point of the design.',
     'MEL-X004': 'Make the design produce one connected solid.',
     'MEL-X005': 'Retry when the backend is available.',
+    'MEL-X006': 'Change what the message names; the engine could not make the board with it.',
 })
 
 _SNIPPET = 64
