@@ -291,7 +291,7 @@ def _reverie(source: bytes, name: str, out: Path, say):
     from engineering.program.adapters import _occt_construct_worker as occt
     from engineering.program.adapters.occt import _construct_result
     from engineering.program.ir_v0_2 import canonical_json_v2
-    from mirum_terminal import reverie
+    from mirum_terminal import reverie, steps
     ir = reverie.compile_design(source).ir
     say(f'Building {len(ir.construction.steps)} steps, then reading the file back and measuring it')
     occt._load_occ()
@@ -318,7 +318,7 @@ def _reverie(source: bytes, name: str, out: Path, say):
             checks.append({'name': label, 'passed': p['state'] == 'passed'})
     return {'draw': f'{name}.step', 'files': [[f'{name}.step', 'the part'], [f'{name}.mir', 'the design, which you can edit and build again'],
                       ['report.json', 'every measurement and check']],
-            'checks': checks, 'facts': _solid_facts(out / f'{name}.step'), 'notes': notes,
+            'checks': checks, 'facts': _solid_facts(out / f'{name}.step'), 'notes': notes, 'steps': steps.listed(source),
             'meshes': _step_meshes(out / f'{name}.step', name.replace('-', ' ').capitalize())}
 
 

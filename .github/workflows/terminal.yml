@@ -210,6 +210,14 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/browser"
           "$RUNNER_TEMP/browser/bin/python" -m pip install --require-hashes --only-binary=:all: --no-deps -r .github/ci-requirements/b13-step12-playwright.lock
           "$RUNNER_TEMP/browser/bin/python" mirum_terminal/tests/slice_in_browser.py shots/slice parts/*/view.html
+      - name: Change a part's steps in Chrome with the installed command, save it and open it again
+        env:
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          REPO: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+        run: |
+          python3 -m pip install --break-system-packages uv==0.11.32
+          uv tool install --python 3.12 "https://github.com/$REPO/archive/$SHA.zip"
+          "$RUNNER_TEMP/browser/bin/python" mirum_terminal/tests/edit_in_browser.py shots/edit "$(uv tool dir --bin)/mirum"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
