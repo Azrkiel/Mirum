@@ -206,7 +206,7 @@ def laptop(page, shot):
     assert page.input_value('[data-key=name]') == 'Upper half'
     shot('2-one-part')
 
-    fill(page, '#at-move-2', '10 mm')
+    fill(page, '#at-move-1', '224 mm')  # further back before it is opened, so it stands lower
     measured(page)
     assert 'take up the same space' in page.inner_text('#overlap') and page.locator('#tree .broken').count() >= 2
     shot('3-overlapping')

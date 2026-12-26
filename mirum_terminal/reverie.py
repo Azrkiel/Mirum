@@ -99,7 +99,7 @@ def compile_design(source: bytes):
     """The compiled design (ProgramIR v0.2), or ``DesignError``. Pure: no CAD kernel."""
     use_backend()
     from engineering.language.diagnostics import ReverieError
-    from engineering.language.parser import V0_2, V0_3, V0_5, parse_construction, sniff_version
+    from engineering.language.parser import V0_2, V0_3, V0_5, V0_7, parse_construction, sniff_version
     from engineering.language.semantic import compile_construction
     from engineering.program.adapters.occt import construct_supports
     if len(source) > MAX_SOURCE:
@@ -108,7 +108,7 @@ def compile_design(source: bytes):
         version = sniff_version(source)
         if version in (V0_2, V0_3):
             _check_growth(parse_construction(source).items)
-        elif version == V0_5:  # one part of an assembly, on its own
+        elif version in (V0_5, V0_7):  # one part of an assembly, on its own
             program = parse_construction(source)
             if program.unit_kind == 'assembly':
                 raise SizeError('This is an assembly of several parts, not one part')

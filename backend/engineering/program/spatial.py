@@ -147,6 +147,8 @@ class Search:
         return _Node('items', obj, t, path, (0, len(order)), box_of(t, nodes[(0, len(order))][0]))
 
     def item_node(self, asm: Assembly, it: Item, t, path) -> _Node:
+        if isinstance(it.child, Assembly) and it.child.wraps:  # an array that a joint moved
+            return self.item_node(it.child, it.child.items[0], compose(t, it.base), path)
         if it.pattern is None:
             return self.node(it.child, compose(t, it.base), path + ((it.index, None),))
         rng = _full(it)
@@ -277,6 +279,9 @@ class Collector:
         self.add(key, 1, (x, y), [pair] if self.explicit is not None else None)
 
 
+ONE_BY_ONE = 10_000  # elements of a grid at an odd angle whose pairs are listed one by one, as every pair at an odd angle is
+
+
 class LatticeSearch(Search):
     """``Search`` that takes the pairs inside a whole grid array from its lattice: element e and e + o are a
     candidate pair exactly when the element box and the same box moved by o's offset meet (all elements share
@@ -292,7 +297,8 @@ class LatticeSearch(Search):
             if what == 'self':
                 if x.kind == 'leaf':
                     continue
-                if x.kind == 'elements' and 'grid' in x.obj.pattern and x.rng == _full(x.obj):
+                if x.kind == 'elements' and 'grid' in x.obj.pattern and x.rng == _full(x.obj) and \
+                        (x.obj.count > ONE_BY_ONE or is_exact(compose(x.t, x.obj.base))):
                     self._lattice(x, d, out)
                     continue
                 cs = self.children(x)

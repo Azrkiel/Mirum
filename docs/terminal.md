@@ -209,6 +209,26 @@ and stands on the posts at once. It has no circuit yet: add its parts and nets i
 - A board has straight sides, or is a rectangle with round corners. At any other round wall it becomes short straight lines that stay inside, and
   the editor says how far.
 
+### Hinges and slides
+
+A part of an assembly can turn or slide, and Mirum checks its whole way. Add a joint after the parts, in the Reverie text of the assembly. The first
+line has to say `language mirum "0.7";` for that.
+
+```
+joint lid_hinge = hinge { moves = [lid]; axis = "X"; through = case.hinge_line; from = 0 deg; to = 110 deg; at = 30 deg; }
+joint pull = slide { moves = [drawer]; axis = "Y"; from = 0 mm; to = 60 mm; }
+check moves(lid_hinge, pull);
+```
+
+- **Where it stands.** `place` says where a part is at 0, and `at` is the position that is built and saved. Without `at` it stays at 0.
+- **What moves along.** Whatever is attached to a moving part goes with it. A joint can ride on another one: a drawer in a door says `on = door;`.
+- **What is found.** A collision is a failed check, such as `Pull: Drawer hits Stop from 20 mm to 30 mm`. Mirum measures how far the parts are apart and
+  goes on only as far as they could not meet, so that a thin part in between is found too.
+- **Parts that touch,** such as a pin in its hole, are looked at every 0.1 mm of the way. A collision smaller than that can be missed there, and Mirum says so.
+- **Several joints** in one check are also tried at all their ends together, but not on every way between. Forces, bending and play are not checked.
+
+`mirum make laptop-enclosure` has a lid that opens. [The language](plans/checked-engineering-v1/phase-3-framework-language/LANGUAGE-0.7.md) says exactly what is checked.
+
 What each thing does with an assembly:
 
 - **Drawing:** of one part at a time. Run `mirum drawing` with a file in `parts/`.
@@ -217,7 +237,7 @@ What each thing does with an assembly:
 
 What it cannot do yet:
 
-- Parts stand still. There are no hinges that turn or drawers that slide; draw one position.
+- The 3D view shows a hinge or slide only at its `at`, and the editor changes one only in its Reverie text.
 - Each circuit board is simulated on its own. Nothing is simulated from one board to another, and chips and screens that are not on
   a board are plain blocks.
 - The heat of a board does not reach the parts around it.

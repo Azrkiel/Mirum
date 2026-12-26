@@ -48,10 +48,10 @@ def patched_source(head: bytes, record, source_id: str | None = None) -> bytes:
 
 def _diagnostic(source: bytes):
     """The language Diagnostic the patched source fails with, for its repair facts (None if not a ReverieError)."""
-    from engineering.language.parser import V0_2, V0_3, V0_4, V0_5, sniff_version
+    from engineering.language.parser import CONSTRUCTION_VERSIONS, sniff_version
     from engineering.language.semantic import compile_construction, compile_source
     try:
-        if sniff_version(source) in (V0_2, V0_3, V0_4, V0_5):
+        if sniff_version(source) in CONSTRUCTION_VERSIONS:
             compile_construction(source)
         else:
             compile_source(source)

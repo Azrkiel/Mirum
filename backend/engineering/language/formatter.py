@@ -35,7 +35,7 @@ def format_program(program: Program) -> str:
 def format_source(source: bytes | str) -> str:
     """Parse then format (raises the first ReverieError of the source). "0.2" sources use the 0.2
     formatter, which keeps comments; every other source takes the frozen v0.1 path above."""
-    from .parser import V0_2, V0_3, V0_4, V0_5, V0_6, parse_v0_2, parse_v0_3, parse_v0_4, parse_v0_5, parse_v0_6, sniff_version
+    from .parser import V0_2, V0_3, V0_4, V0_5, V0_6, V0_7, parse_v0_2, parse_v0_3, parse_v0_4, parse_v0_5, parse_v0_6, parse_v0_7, sniff_version
     version = sniff_version(source)
     if version == V0_2:
         return format_program_v0_2(parse_v0_2(source))
@@ -47,6 +47,8 @@ def format_source(source: bytes | str) -> str:
         return format_program_v0_2(parse_v0_5(source))
     if version == V0_6:  # Reverie 0.6: boards, in the 0.5 layout
         return format_program_v0_2(parse_v0_6(source))
+    if version == V0_7:  # Reverie 0.7: assemblies with joints, in the 0.5 layout
+        return format_program_v0_2(parse_v0_7(source))
     return format_program(parse(source))
 
 
@@ -111,8 +113,8 @@ def _block_v2(lines: list, head: str, notes, fields, close_notes, indent: str) -
 
 
 def _items_v2(lines: list[str], items, ind: str) -> None:
-    from .syntax import (BoardDecl, CheckDecl, ExportDecl, Field, ImportDecl, LetDecl, NameDecl, PlaceDecl, RequireDecl,
-                         StepDecl, UseDecl)
+    from .syntax import (BoardDecl, CheckDecl, ExportDecl, Field, ImportDecl, JointDecl, LetDecl, NameDecl, PlaceDecl,
+                         RequireDecl, StepDecl, UseDecl)
     for item in items:
         if isinstance(item, StepDecl):
             _block_v2(lines, f'{ind}{item.kind} {item.name}', item.notes, item.fields, item.close_notes, ind)
@@ -128,6 +130,8 @@ def _items_v2(lines: list[str], items, ind: str) -> None:
             _statement(lines, item.notes, ind, ind + header_text(item))
         elif isinstance(item, CheckDecl):  # Reverie 0.5 (U3)
             _statement(lines, item.notes, ind, ind + check_text(item))
+        elif isinstance(item, JointDecl):  # Reverie 0.7
+            _block_v2(lines, f'{ind}joint {item.name} = {item.motion}', item.notes, item.fields, item.close_notes, ind)
         elif isinstance(item, BoardDecl):  # Reverie 0.6
             head = ind + ' '.join([item.item, *([item.name] if item.name else []),
                                    *(['=', item.kind] if item.name and item.kind else [item.kind] if item.kind else [])])
@@ -174,9 +178,9 @@ def header_text(h) -> str:
 
 def check_text(c) -> str:
     """Reverie 0.5 (U3): the canonical text of an assembly check (also what the interface hash covers)."""
-    if c.op is None:
-        return f'check {c.check};'
     subjects = ', '.join(r.text for r in c.subjects)
+    if c.op is None:
+        return f'check {c.check}({subjects});' if subjects else f'check {c.check};'
     return f'check {c.check}({subjects}) {c.op} {_value_v2(c.limit, "")};'
 
 
