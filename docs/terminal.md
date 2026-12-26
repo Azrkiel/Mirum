@@ -267,6 +267,9 @@ uses more of your plan than text.
 `mirum circuit my-board` simulates a KiCad schematic or a SPICE deck and opens a page with the voltages on the schematic, plots and
 sliders. See [Simulate a circuit](circuits.md).
 
+`mirum board my-board` makes a circuit board from Reverie, or opens one that KiCad saved. It checks the board, tests its voltages and
+currents, and builds its solid. See [Make a circuit board](boards.md).
+
 ## What still needs the Docker version
 
 - Mirum's older pipeline, where the model writes CadQuery code. That code must run in the Linux sandbox.

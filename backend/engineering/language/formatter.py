@@ -133,7 +133,7 @@ def _items_v2(lines: list[str], items, ind: str) -> None:
                                    *(['=', item.kind] if item.name and item.kind else [item.kind] if item.kind else [])])
             if item.item == 'net':
                 _statement(lines, item.notes, ind, f'{head} = {_value_v2(item.value, ind)};')
-            elif item.item == 'simulate' and not item.fields and not item.close_notes.leading:
+            elif item.item in ('simulate', 'automatic') and not item.fields and not item.close_notes.leading:
                 _statement(lines, item.notes, ind, f'{head};')
             else:
                 _block_v2(lines, head, item.notes, item.fields, item.close_notes, ind)
