@@ -33,8 +33,11 @@ def test_every_shape_builds_and_passes_its_checks(shape_id, tmp_path):
     drawings = {p.suffix for p in folder.glob('*-drawing.*')}
     if shape_id in ('rocket-chamber', 'glider'):  # meshes
         assert not drawings and (shape_id == 'glider' or any('no 2D drawing' in n for n in result['notes']))
-    elif shape_id == 'laptop-enclosure':  # an assembly: a drawing is of one of its parts
-        assert not drawings and any('no 2D drawing of the whole' in n for n in result['notes'])
+    elif shape_id == 'laptop-enclosure':  # an assembly: the whole, the parts list and every part in one file
+        assert not drawings and {p.suffix for p in folder.glob('*-assembly.*')} == {'.pdf', '.dxf'}
+        assert len(list((folder / 'parts').glob('*-drawing.dxf'))) == 18 and not any('drawing' in n for n in result['notes'])
+        took = (folder / 'laptop-enclosure-assembly.pdf').stat().st_mtime - (folder / 'report.json').stat().st_mtime
+        assert took < 180, f'{took:.0f} s for the drawing'
     else:
         assert drawings == {'.pdf', '.dxf'}
         assert f'{result["draw"][:-5]}-drawing.pdf' in (folder / 'view.html').read_text(encoding='utf-8')

@@ -140,7 +140,7 @@ def make(screen: Screen, shape: Shape, values: dict, *, root: Path | None, view:
     if view and any(name == 'view.html' for name, _ in result['files']):
         open_view(screen, folder)
     if result.get('draw'):
-        finish_drawing(screen, folder, folder / result['draw'], result['draw_title'], given or {}, asks, result.get('sizes', ()))
+        finish_drawing(screen, folder, folder / result['draw'], result['draw_title'], given or {}, asks, result.get('sizes', ()), result.get('parts'))
     if isinstance(spec, (bytes, assembly.Model)):
         screen.line(screen.dim(f'  mirum edit "{folder}"  to change its {"parts" if isinstance(spec, assembly.Model) else "steps"}{", or e in the menu" if asks else ""}'))
     return not failed
@@ -153,8 +153,10 @@ ASKED = (('material', 'Material (like 6061-T6 aluminum)'), ('tolerance', 'Genera
          ('threads', 'Threads, as hole=thread (like 5=M6x1 for the 5 mm holes; put a comma between two)'))
 
 
-def finish_drawing(screen: Screen, folder: Path, step: Path, title: str, given: dict, asks: bool, sizes=()) -> None:
-    """Says what the drawing leaves open, and takes it from the person when there is one to ask."""
+def finish_drawing(screen: Screen, folder: Path, step: Path, title: str, given: dict, asks: bool, sizes=(), parts=None) -> None:
+    """Says what the drawing leaves open, and takes it from the person when there is one to ask. ``parts``: of an assembly."""
+    if parts is not None:
+        return _finish_whole(screen, folder, step, title, given, asks, parts)
     missing = [name for name in ('material', 'tolerance', 'finish') if not given.get(name)]
     if missing:
         screen.line(f'\nThe drawing says NOT GIVEN for {_and(missing)}. A shop will ask, and only you can say.')
@@ -187,6 +189,47 @@ def finish_drawing(screen: Screen, folder: Path, step: Path, title: str, given: 
                 return
             screen.line('  Give the tolerances of single sizes again.')
             said = _ask_fits(screen, {**said, 'fits': []}, sizes)
+
+
+def _finish_whole(screen: Screen, folder: Path, design: Path, title: str, given: dict, asks: bool, parts: list) -> None:
+    """The same for an assembly, where every part has its own material."""
+    bare = [p for p in parts if not p['material'] and not p['board']]
+    missing = [f'the material of {len(bare)} part{"s" * (len(bare) > 1)}'] * bool(bare) + [f'the {k}' for k in ('tolerance', 'finish') if not given.get(k)]
+    if missing:
+        screen.line(f'\nThe drawing says NOT GIVEN for {_and(missing)}. A shop will ask, and only you can say.')
+    if not missing:
+        return
+    if not asks:
+        how = f' --material ... --material "{bare[0]["name"]}=..."' if bare else ''
+        how += ''.join(f' --{k} ...' for k in ('tolerance', 'finish') if not given.get(k))
+        screen.line(screen.dim(f'  mirum drawing "{folder}"{how}'))
+        return
+    if screen.ask('Enter to finish, or d to add them to the drawing: ').lower() != 'd':
+        return
+    said, last = {**given, 'own': list(given.get('own', ()))}, ''
+    for p in bare:
+        while reply := screen.ask(f'  Material of {p["number"]} {p["name"]}{", or = for the same as before" if last else " (like 6061-T6 aluminum)"}, or Enter to leave it out: '):
+            text = last if reply == '=' else reply
+            try:
+                given_checked({**build.GIVEN, 'material': text})
+            except SizeError as exc:
+                screen.line(screen.bad(f'  {exc}'))
+                continue
+            if text:
+                said['own'].append(['material', str(p['number']), text])
+                last = text
+                break
+    for key, question in ASKED[1:3]:
+        while not said.get(key) and (reply := screen.ask(f'  {question}, or Enter to leave it out: ')):
+            try:
+                said = given_checked({**said, key: reply})
+            except SizeError as exc:
+                screen.line(screen.bad(f'  {exc}'))
+    if said != {**given, 'own': list(given.get('own', ()))}:
+        try:
+            redraw(screen, design, title, said, into=folder)
+        except build.BuildError as exc:
+            screen.line(screen.bad(f'  {exc}'))
 
 
 def _ask_fits(screen: Screen, said: dict, sizes) -> dict:
@@ -227,13 +270,15 @@ def given_checked(given: dict) -> dict:
         Given(given.get('material', ''), given.get('finish', ''), given.get('tolerance', ''),
               tuple(parse(t) for t in given.get('threads', ())), tuple(given.get('notes', ())),
               tuple(fits.parse(t) for t in given.get('fits', ())))
+        for what, _, text in given.get('own', ()):
+            Given(**{what: text})
     except (CannotDraw, ThreadError, fits.FitError) as exc:
         raise SizeError(str(exc)) from None
     return given
 
 
 def redraw(screen: Screen, step: Path, title: str, given: dict, *, into: Path | None = None, root: Path | None = None,
-           sizes: bool = False) -> Path:
+           sizes: bool = False) -> tuple[Path, dict]:
     folder, result = build.draw(step, title=title, given=given, into=into, root=root, say=screen.progress)
     for note in [*result['notes'], *result.get('fitted', ())]:
         screen.line(f'  {note}')
@@ -244,17 +289,33 @@ def redraw(screen: Screen, step: Path, title: str, given: dict, *, into: Path | 
     screen.line(f'\n{screen.bold("Saved in")} {folder}')
     for name, what in result['files']:
         screen.line(f'  {name}  {screen.dim(what)}')
-    return folder
+    return folder, result
+
+
+def _assembly_in(path: Path) -> Path | None:
+    """The design of the assembly that Mirum made in this folder, or of which this is the STEP file or the design."""
+    folder = path if path.is_dir() else path.parent
+    if not assembly.parts_in(folder) or path != folder and path.suffix.lower() not in ('.step', '.stp', '.mir'):
+        return None
+    found = [p for p in (sorted(folder.glob('*.mir')) if path == folder else [path.with_suffix('.mir')]) if p.is_file() and p.with_suffix('.step').is_file()]
+    return found[0] if len(found) == 1 and assembly.is_assembly(found[0].read_bytes()) else None
 
 
 def draw_file(screen: Screen, path: Path, given: dict, *, title: str | None, root: Path | None, sizes: bool = False) -> None:
-    """``mirum drawing``: of a part Mirum made, in its own folder, or of any STEP file, in a new one."""
+    """``mirum drawing``: of a part or an assembly Mirum made, in its own folder, or of any STEP file, in a new one."""
     from . import preview
     path = path.expanduser().resolve()
     into = path if path.is_dir() else None
+    if design := _assembly_in(path):
+        page = design.parent / 'view.html'
+        title = title or page.is_file() and (preview.read_view(page) or {}).get('title') or assembly.label(design.stem.replace('-', '_'))
+        if sizes:
+            raise SizeError(f'The sizes that --fit takes are those of one part. Add the file of one in {design.parent / assembly.PARTS}')
+        _, result = redraw(screen, design, title, given, into=None if root else design.parent, root=root)
+        return finish_drawing(screen, design.parent, design, title, given, asks=False, parts=result['parts'])
     if into:
         if found := assembly.parts_in(into):
-            raise SizeError(f'{into} holds an assembly, and a drawing shows one part. Choose one of: ' + ', '.join(found))
+            raise SizeError(f'{into} holds an assembly, but not everything that Mirum made with it, so only its parts can be drawn. Choose one of: ' + ', '.join(found))
         found = sorted(p for p in into.iterdir() if p.suffix.lower() in ('.step', '.stp'))
         found = [p for p in found if p.name == 'tray.step'] or found  # the one part of an equipment bay that is machined
         if len(found) != 1:
@@ -266,7 +327,7 @@ def draw_file(screen: Screen, path: Path, given: dict, *, title: str | None, roo
     if not path.is_file() or path.suffix.lower() not in ('.step', '.stp'):
         raise SizeError(f'{path} is not a STEP file. A drawing needs exact edges, which a mesh does not have')
     title = title or path.stem.replace('-', ' ').replace('_', ' ').capitalize()
-    folder = redraw(screen, path, title, given, into=into, root=root, sizes=sizes)
+    folder, _ = redraw(screen, path, title, given, into=into, root=root, sizes=sizes)
     if into:
         finish_drawing(screen, folder, path, title, given, asks=False)
 
@@ -769,17 +830,31 @@ def _pairs(shape: Shape, given) -> dict:
     return out
 
 
+class _Said(argparse.Action):
+    """Something about the drawing, or about one part of an assembly when it starts with that part's name or number and "="."""
+
+    def __call__(self, parser, given, text, option=None):
+        part, equals, rest = text.partition('=')
+        if equals and part.strip() and rest.strip():
+            given.own = [*getattr(given, 'own', ()), [self.dest, part.strip(), rest.strip()]]
+        else:
+            setattr(given, self.dest, text)
+
+
 def _for_drawings(p: argparse.ArgumentParser) -> None:
     about = p.add_argument_group('for the 2D drawing', 'What only you can say. The drawing says NOT GIVEN for the rest.')
-    about.add_argument('--material', default='', help='like "6061-T6 aluminum"')
-    about.add_argument('--tolerance', default='', help='the general tolerance, like "+/-0.1 mm"')
-    about.add_argument('--finish', default='', help='like "as machined"')
+    for name, text in (('material', 'like "6061-T6 aluminum"'), ('tolerance', 'the general tolerance, like "+/-0.1 mm"'),
+                       ('finish', 'like "as machined"')):
+        about.add_argument(f'--{name}', action=_Said, default='', metavar=name.upper(), help=text + (
+            '. For one part of an assembly, "PART=MATERIAL" with its name or number; repeat for more, also for the two below'
+            if name == 'material' else ''))
     about.add_argument('--thread', dest='threads', action='append', default=[], metavar='HOLE=THREAD',
                        help='like 5=M6x1 or "5=M6x1 deep 12" for the 5 mm holes; repeat for more')
     about.add_argument('--fit', dest='fits', action='append', default=[], metavar='SIZE=TOLERANCE',
                        help='the tolerance of one size, like Ø20=H7, 38=±0.05 or 8=+0.02/0; repeat for more')
     about.add_argument('--note', dest='notes', action='append', default=[], help='a line for the notes; repeat for more')
     about.add_argument('--paper', choices=['letter', 'a4'], default='letter', help='letter, or a4; a bigger part gets a bigger sheet')
+    p.set_defaults(own=[])
     about.add_argument('--first-angle', action='store_true', help='fold the views out as is usual in Europe')
 
 

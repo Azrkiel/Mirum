@@ -88,8 +88,8 @@ def arrange(part: Part, views: list, dims: list, given: Given, *, title: str, mo
                     TRACE.append((name, scale, str(exc)))
                 continue
             dims = sizes_
-            _foot(sheet, part, given, dims, blocks, title=title, model=model, date=date, maker=maker, scale=scale,
-                  first_angle=first_angle, unsaid=bool(part.loose or open_sizes))
+            foot(sheet, given, notes_of(part, given, dims, blocks, model, bool(part.loose or open_sizes)), title=title,
+                 model=model, date=date, maker=maker, scale=scale_text(scale), first_angle=first_angle)
             return Placed(sheet, scale, blocks, name, shown, dims)
     raise crowded or layout.Crowded('the views')
 
@@ -254,8 +254,19 @@ def _picture(sheet: Sheet, lines: list, taken: list) -> None:
 
 # ------------------------------------------------------------------ title block and notes
 
-def _foot(sheet: Sheet, part: Part, given: Given, dims: list, blocks: list, *, title, model, date, maker, scale, first_angle,
-          unsaid: bool) -> None:
+def notes_of(part: Part, given: Given, dims: list, blocks: list, model: str, unsaid: bool) -> list:
+    notes = [f'{text}.' for d in dims if d.kind == 'note' for text in d.lines]
+    if part.centred:
+        notes.append('FEATURES SHOWN ON A CENTER LINE ARE CENTERED ON IT.')
+    if any(b.hides for b in blocks):
+        notes.append('HIDDEN EDGES LEFT OUT WHERE THEY CROWD A VIEW.')
+    if unsaid:
+        notes.append(f'WHAT HAS NO SIZE HERE: MAKE TO {printable(model)}.')
+    return notes + [printable(n) for n in given.notes]
+
+
+def foot(sheet: Sheet, given: Given, notes: list, *, title, model, date, maker, scale: str, first_angle) -> None:
+    """The border, the title block and the notes. ``number`` changes which sheet of how many it is."""
     w, h = sheet.size
     sheet.add(Stroke(np.array([(MARGIN, MARGIN), (w - MARGIN, MARGIN), (w - MARGIN, h - MARGIN), (MARGIN, h - MARGIN),
                                (MARGIN, MARGIN)], float), 'FRAME'))
@@ -297,19 +308,12 @@ def _foot(sheet: Sheet, part: Part, given: Given, dims: list, blocks: list, *, t
     for k in (1, 2):
         line((middle + third * k, y0 + 8), (middle + third * k, y0 + 16))
     line((middle + 2 * third, y0), (middle + 2 * third, y0 + 8))
-    cell(middle, y0 + 8, 'SCALE', scale_text(scale), third)
+    cell(middle, y0 + 8, 'SCALE', scale, third)
     cell(middle + third, y0 + 8, 'UNITS', 'mm', third)
     cell(middle + 2 * third, y0 + 8, 'SHEET', '1 OF 1', third)
+    sheet.number = sheet.items[-1]
     cell(middle, y0, 'DRAWN BY', f'{maker}  {date}'.strip(), 2 * third)
     _projection(sheet, middle + 2.5 * third, y0 + 4.0, first_angle)
-    notes = [f'{text}.' for d in dims if d.kind == 'note' for text in d.lines]
-    if part.centred:
-        notes.append('FEATURES SHOWN ON A CENTER LINE ARE CENTERED ON IT.')
-    if any(b.hides for b in blocks):
-        notes.append('HIDDEN EDGES LEFT OUT WHERE THEY CROWD A VIEW.')
-    if unsaid:
-        notes.append(f'WHAT HAS NO SIZE HERE: MAKE TO {printable(model)}.')
-    notes += [printable(n) for n in given.notes]
     room = x0 - MARGIN - 6
     lines = [('NOTES', True)] if notes else []
     for k, note in enumerate(notes, 1):

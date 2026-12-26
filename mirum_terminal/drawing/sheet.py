@@ -10,8 +10,9 @@ import numpy as np
 
 # name -> (line width in mm, dashes in mm). Two widths, thick and thin, as drafting practice has it.
 LAYERS = {'VISIBLE': (0.5, ()), 'SMOOTH': (0.18, ()), 'HIDDEN': (0.25, (2, 1)), 'CENTER': (0.18, (8, 1.5, 1.5, 1.5)),
-          'DIMENSION': (0.18, ()), 'HATCH': (0.13, ()), 'SECTION': (0.5, (8, 1.5, 1.5, 1.5)), 'TEXT': (0.25, ()),
-          'FRAME': (0.35, ())}
+          'DIMENSION': (0.18, ()), 'HATCH': (0.13, ()), 'SECTION': (0.5, (8, 1.5, 1.5, 1.5)),
+          'PHANTOM': (0.18, (9, 1.2, 1.2, 1.2, 1.2, 1.2)), 'TEXT': (0.25, ()), 'FRAME': (0.35, ()),
+          'PICTURE': (0.25, ())}
 SIZES = {'letter': (279.4, 215.9), 'tabloid': (431.8, 279.4), 'ansi-c': (558.8, 431.8), 'ansi-d': (863.6, 558.8),
          'a4': (297.0, 210.0), 'a3': (420.0, 297.0), 'a2': (594.0, 420.0), 'a1': (841.0, 594.0)}
 
@@ -107,6 +108,7 @@ class Sheet:
     size: tuple
     title: str = ''
     items: list = field(default_factory=list)
+    number: Text = None  # which sheet of how many this is, as it stands in the title block
 
     def add(self, *items) -> None:
         self.items += items
@@ -144,12 +146,35 @@ def _pieces(t: Text):
 
 # ------------------------------------------------------------------ PDF
 
-def pdf(sheet: Sheet) -> bytes:
-    """The sheet at its true size: printed at 100 percent, a 1:1 view can be measured with a rule."""
+def pdf(*sheets) -> bytes:
+    """The sheets at their true size: printed at 100 percent, a 1:1 view can be measured with a rule."""
+    fonts = 3 + 2 * len(sheets)
+    kids = ' '.join(f'{3 + 2 * k} 0 R' for k in range(len(sheets)))
+    title = printable(sheets[0].title).encode('cp1252', 'replace').hex()
+    font = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica{} /Encoding /WinAnsiEncoding >>'
+    objects = [b'<< /Type /Catalog /Pages 2 0 R /ViewerPreferences << /PrintScaling /None >> >>',
+               f'<< /Type /Pages /Kids [{kids}] /Count {len(sheets)} >>'.encode()]
+    for k, sheet in enumerate(sheets):
+        content, (w, h) = _content(sheet), (v * 72 / 25.4 for v in sheet.size)
+        objects += [(f'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {w:.2f} {h:.2f}] /Contents {4 + 2 * k} 0 R '
+                     f'/Resources << /Font << /F {fonts} 0 R /B {fonts + 1} 0 R >> >> >>').encode(),
+                    f'<< /Length {len(content)} /Filter /FlateDecode >>\nstream\n'.encode() + content + b'\nendstream']
+    objects += [font.format('').encode(), font.format('-Bold').encode(), f'<< /Title <{title}> /Creator (Mirum) >>'.encode()]
+    data, places = b'%PDF-1.6\n%\xe2\xe3\xcf\xd3\n', []
+    for k, body in enumerate(objects, 1):
+        places.append(len(data))
+        data += f'{k} 0 obj\n'.encode() + body + b'\nendobj\n'
+    start = len(data)
+    data += f'xref\n0 {len(objects) + 1}\n0000000000 65535 f \n'.encode()
+    data += b''.join(f'{p:010d} 00000 n \n'.encode() for p in places)
+    return data + (f'trailer\n<< /Size {len(objects) + 1} /Root 1 0 R /Info {len(objects)} 0 R >>\nstartxref\n{start}\n%%EOF\n').encode()
+
+
+def _content(sheet: Sheet) -> bytes:
     unit = 72 / 25.4
     out = [f'{unit:.6f} 0 0 {unit:.6f} 0 0 cm 1 J 1 j']
     n = '{:.3f}'.format
-    order = {name: k for k, name in enumerate(('HATCH', 'SMOOTH', 'HIDDEN', 'CENTER', 'DIMENSION', 'FRAME', 'SECTION',
+    order = {name: k for k, name in enumerate(('HATCH', 'SMOOTH', 'PHANTOM', 'HIDDEN', 'CENTER', 'DIMENSION', 'PICTURE', 'FRAME', 'SECTION',
                                                'TEXT', 'VISIBLE'))}
     current = None
     for item in sorted((i for i in sheet.items if not isinstance(i, Text)), key=lambda i: order[i.layer]):
@@ -175,25 +200,7 @@ def pdf(sheet: Sheet) -> bytes:
             safe = piece.encode('cp1252', 'replace').replace(b'\\', b'\\\\').replace(b'(', b'\\(').replace(b')', b'\\)')
             matrix = f'0 1 -1 0 {n(at[0])} {n(at[1])}' if t.turned else f'1 0 0 1 {n(at[0])} {n(at[1])}'
             out.append(f'BT /{"B" if t.bold else "F"} {size:.3f} Tf {matrix} Tm ({safe.decode("cp1252")}) Tj ET')
-    content = zlib.compress('\n'.join(out).encode('cp1252'), 9)
-    w, h = (v * unit for v in sheet.size)
-    title = printable(sheet.title).encode('cp1252', 'replace').hex()
-    font = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica{} /Encoding /WinAnsiEncoding >>'
-    objects = [b'<< /Type /Catalog /Pages 2 0 R /ViewerPreferences << /PrintScaling /None >> >>',
-               b'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-               (f'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {w:.2f} {h:.2f}] /Contents 4 0 R '
-                '/Resources << /Font << /F 5 0 R /B 6 0 R >> >> >>').encode(),
-               f'<< /Length {len(content)} /Filter /FlateDecode >>\nstream\n'.encode() + content + b'\nendstream',
-               font.format('').encode(), font.format('-Bold').encode(),
-               f'<< /Title <{title}> /Creator (Mirum) >>'.encode()]
-    data, places = b'%PDF-1.6\n%\xe2\xe3\xcf\xd3\n', []
-    for k, body in enumerate(objects, 1):
-        places.append(len(data))
-        data += f'{k} 0 obj\n'.encode() + body + b'\nendobj\n'
-    start = len(data)
-    data += f'xref\n0 {len(objects) + 1}\n0000000000 65535 f \n'.encode()
-    data += b''.join(f'{p:010d} 00000 n \n'.encode() for p in places)
-    return data + (f'trailer\n<< /Size {len(objects) + 1} /Root 1 0 R /Info 7 0 R >>\nstartxref\n{start}\n%%EOF\n').encode()
+    return zlib.compress('\n'.join(out).encode('cp1252'), 9)
 
 
 def _dashed(points, dashes) -> str:
@@ -233,9 +240,10 @@ def dxf(sheet: Sheet, scale: float, path) -> None:
     k = 1 / scale
     doc.linetypes.add('MIRUM_HIDDEN', [3 * k, 2 * k, -1 * k])
     doc.linetypes.add('MIRUM_CENTER', [12.5 * k, 8 * k, -1.5 * k, 1.5 * k, -1.5 * k])
+    doc.linetypes.add('MIRUM_PHANTOM', [15 * k, 9 * k, *[-1.2 * k, 1.2 * k] * 2, -1.2 * k])
     doc.styles.add('MIRUM', font='arial.ttf')
     for name, (thick, dashes) in LAYERS.items():
-        kind = 'MIRUM_HIDDEN' if len(dashes) == 2 else 'MIRUM_CENTER' if dashes else 'Continuous'
+        kind = {0: 'Continuous', 2: 'MIRUM_HIDDEN', 4: 'MIRUM_CENTER', 6: 'MIRUM_PHANTOM'}[len(dashes)]
         doc.layers.add(name, color=7, linetype=kind, lineweight=int(thick * 100))
     space = doc.modelspace()
     for item in sheet.items:

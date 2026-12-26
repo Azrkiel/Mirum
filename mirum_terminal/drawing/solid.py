@@ -273,14 +273,17 @@ class Line:
 class Mesh:
     """The part's surface as triangles, to tell which edges are behind it."""
     CELLS = 48
+    CLOSED = False  # whole solids: what one hides is behind the side of it that faces the eye, and the rest need not be asked
 
-    def __init__(self, shape, size: float):
+    def __init__(self, shape, size: float, cells: int | None = None):
         from OCP.BRep import BRep_Tool
         from OCP.BRepMesh import BRepMesh_IncrementalMesh
-        from OCP.TopAbs import TopAbs_FACE
+        from OCP.TopAbs import TopAbs_FACE, TopAbs_REVERSED
         from OCP.TopLoc import TopLoc_Location
         from OCP.TopoDS import TopoDS
         self.off = max(size / 4000, 0.002)
+        if cells:  # how finely the page is divided to find what is in front. It changes the time and not the answer
+            self.CELLS = cells
         BRepMesh_IncrementalMesh(shape, self.off, False, 0.1, False)
         faces = _explore(shape, TopAbs_FACE, TopoDS.Face_s)
         kinds = [_face(f).kind for f in faces]
@@ -293,7 +296,8 @@ class Mesh:
                 continue
             at = place.Transformation()
             points = np.array([_xyz(mesh.Node(i).Transformed(at)) for i in range(1, mesh.NbNodes() + 1)])
-            rows.append(points[np.array([mesh.Triangle(i).Get() for i in range(1, mesh.NbTriangles() + 1)]) - 1])
+            corners = np.array([mesh.Triangle(i).Get() for i in range(1, mesh.NbTriangles() + 1)]) - 1
+            rows.append(points[corners[:, ::-1] if face.Orientation() == TopAbs_REVERSED else corners])  # all turned outwards
         self.triangles = np.concatenate(rows) if rows else np.zeros((0, 3, 3))
 
     def seen_from(self, right, up):
@@ -302,7 +306,7 @@ class Mesh:
         t = np.stack([self.triangles @ right, self.triangles @ up, self.triangles @ toward], axis=-1)
         a, u, v = t[:, 0], t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]
         twice = u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]
-        flat = np.abs(twice) > 1e-9
+        flat = twice > 1e-9 if self.CLOSED else np.abs(twice) > 1e-9
         a, u, v, twice, t = a[flat], u[flat], v[flat], twice[flat], t[flat]
         low = t[:, :, :2].min(axis=(0, 1)) if len(t) else np.zeros(2)
         step = (np.ptp(t[:, :, :2].reshape(-1, 2), axis=0) if len(t) else np.ones(2)) / self.CELLS + 1e-9
@@ -359,13 +363,23 @@ class Mesh:
             return answer
         return robust
 
-    def rim(self, right, up) -> list:
+    @classmethod
+    def of(cls, triangles, off: float, cells: int | None = None) -> 'Mesh':
+        """One of triangles that are there already, such as those of parts put in their places."""
+        out = cls.__new__(cls)
+        out.triangles, out.off, out.plain, out.CLOSED = triangles, off, None, True
+        if cells:
+            out.CELLS = cells
+        return out
+
+    def rim(self, right, up, clear_of=None) -> list:
         """The outline of the part against the light, as chains of points on the page. For free-form skins: their
-        strips have no edge where they turn away from the eye."""
+        strips have no edge where they turn away from the eye. ``clear_of`` says which points of space nothing else hides."""
         toward = np.cross(right, up)
         corners, names = np.unique(self.triangles.reshape(-1, 3).round(5), axis=0, return_inverse=True)
         tri = names.reshape(-1, 3)
-        faces = np.cross(corners[tri[:, 1]] - corners[tri[:, 0]], corners[tri[:, 2]] - corners[tri[:, 0]]) @ toward > 0
+        normal = np.cross(corners[tri[:, 1]] - corners[tri[:, 0]], corners[tri[:, 2]] - corners[tri[:, 0]])
+        faces = normal @ toward > 1e-4 * np.linalg.norm(normal, axis=1)  # and not one seen from its side, give or take rounding
         pairs = np.concatenate([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]])
         side = np.tile(faces, 3)
         _, which, count = np.unique(np.sort(pairs, axis=1), axis=0, return_inverse=True, return_counts=True)
@@ -376,7 +390,8 @@ class Mesh:
         flat = np.stack([corners @ right, corners @ up], axis=1)
         a, b = (flat[pairs[first[turning], k]] for k in (0, 1))
         long = np.linalg.norm(b - a, axis=1)
-        a, b, long = a[long > 1e-4], b[long > 1e-4], long[long > 1e-4]
+        kept = long > 1e-4
+        a, b, long = a[kept], b[kept], long[kept]
         across = np.stack([a[:, 1] - b[:, 1], b[:, 0] - a[:, 0]], axis=1) / long[:, None] * self.off * 4
         behind = float((corners @ toward).min()) - 1
         clear = self.seen_from(right, up)
@@ -384,6 +399,8 @@ class Mesh:
         def bare(p):
             return clear(p[:, :1] * right + p[:, 1:] * up + behind * toward)
         rim = bare((a + b) / 2 + across) != bare((a + b) / 2 - across)
+        if clear_of is not None and len(rim):
+            rim &= clear_of(((corners[pairs[first[turning], 0]] + corners[pairs[first[turning], 1]]) / 2)[kept])
         return _chains(a[rim], b[rim], self.off * 8)
 
 

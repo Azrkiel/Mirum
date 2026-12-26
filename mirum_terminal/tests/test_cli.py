@@ -488,7 +488,7 @@ def drew(monkeypatch, tmp_path):
 def test_what_only_the_person_knows_is_passed_on(drew, capsys):
     assert cli.main(['make', 'motor-housing', '--material', 'Steel', '--thread', '5=M6x1', '--note', 'A', '--note', 'B']) == 0
     assert drew.seen == [{'material': 'Steel', 'tolerance': '', 'finish': '', 'threads': ['5=M6x1'], 'fits': [], 'notes': ['A', 'B'],
-                          'paper': 'letter', 'first_angle': False}]
+                          'paper': 'letter', 'first_angle': False, 'own': []}]
     out = capsys.readouterr().out
     assert 'NOT GIVEN for tolerance and finish' in out and 'mirum drawing' in out
     assert cli.main(['make', 'motor-housing', '--material', 'x', '--tolerance', 'y', '--finish', 'z']) == 0
