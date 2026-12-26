@@ -2,6 +2,7 @@
 that draws LOOK; the last tests build bodies, and with MIRUM_CIRCUIT_ENGINE set the example runs the real one."""
 import csv
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -455,3 +456,13 @@ def test_the_lamp_in_its_case_is_right(tmp_path, capsys):
     folder, = tmp_path.iterdir()
     assert 'Lamp circuit board: its 5 checks hold' in (folder / 'view.html').read_text(encoding='utf-8')
     assert adding.find(str(folder), tmp_path).boards
+
+
+@pytest.mark.parametrize('page', ['editor.html', 'view.html'])
+def test_no_two_things_on_a_page_have_the_same_id(page):
+    text = (Path(cli.__file__).parent / page).read_text(encoding='utf-8')
+    body, _, script = text.partition('<script')
+    ids = re.findall(r'\bid="([^"]+)"', body)
+    assert len(ids) == len(set(ids)), {i for i in ids if ids.count(i) > 1}
+    made = set(re.findall(r'\bid: "([^"]+)"', script))
+    assert not set(re.findall(r'\$\("([\w-]+)"\)', script)) - set(ids) - made
