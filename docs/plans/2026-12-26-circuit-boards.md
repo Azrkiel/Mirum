@@ -1,7 +1,8 @@
-# Circuit boards: KiCad files, and Morpheus does what KiCad's simulator does
+# Circuit boards: Morpheus designs, simulates and tests them, and reads and writes KiCad's files
 
-Date: 2026-12-26. Status: design. Basis: Mirum `main` at `6c25830`, Morpheus (`Azrkiel/mirum-kernel`) `main` at
-`fc31e55`, KiCad 10.0.9.
+Date: 2026-12-26. Status: design, second version (boards written in Reverie and made by Morpheus, and the voltage test,
+are new).
+Basis: Mirum `main` at `6c25830`, Morpheus (`Azrkiel/mirum-kernel`) `main` at `fc31e55`, KiCad 10.0.9.
 
 What Kevin asked for on 26 December 2026, in Kevin's words:
 
@@ -12,8 +13,14 @@ What Kevin asked for on 26 December 2026, in Kevin's words:
 
 > and not just voltage and current but everything else like it too
 
-Kevin then left the design choices to the lead ("you are the team lead so you got these two tasks, take them to
-completion"). Section 2 records each choice, so that any of them can still be changed.
+Asked whether Mirum should also design a circuit from a description, Kevin answered:
+
+> yes, be able to produce the same results as kicad and be able to write with it. that should be a feature within morpheus:
+> capable of doing pcb. it can test wether certain voltages will work on certain board types. with reverie, the
+> engineering language, it should be able to code for morpheus' electrical boards. mirum should own the entire stack
+
+Kevin left the design choices to the lead ("you are the team lead so you got these two tasks, take them to completion").
+Section 2 records each choice, so that any of them can still be changed.
 
 ## 1. In short
 
@@ -21,24 +28,28 @@ completion"). Section 2 records each choice, so that any of them can still be ch
   it, from KiCad's manual, with the stage that brings each item.
 - **Morpheus reads and writes KiCad's files itself.** Mirum never needs KiCad or ngspice installed. Both serve as outside
   checks in the tests, the way OCCT is the outside check for the geometry kernel.
-- **KiCad's file stays the board.** Kevin draws in KiCad, and Mirum opens, simulates and builds around that same file.
+- **Boards can start in either place.** Written in Reverie, Morpheus makes the board and saves it as KiCad files. Drawn in
+  KiCad, Mirum opens that file. Section 5 says which file is the source.
+- **Morpheus tests whether a voltage and a current will work on a board**, says where it fails and which rule says so.
 - **A board becomes a part in an assembly**, with its outline, holes and components.
-- **Current through the copper itself** is a later stage. KiCad has nothing like it.
+- **Current spreading through copper planes** is a later stage. KiCad has nothing like it.
 
 ## 2. Choices taken, and why
 
 | # | Choice | Why | What it costs |
 |---|---|---|---|
-| 1 | Circuit simulation first, copper later | Kevin's second and third message | Hot traces are not shown at first |
+| 1 | Order: simulate, open KiCad's files, test voltages, check rules, make boards, route them | Each step is used by the next. The voltage test needs the simulated currents, and a router needs the rule check | Automatic routing comes late |
 | 2 | The engine is a new crate, `circuit/`, in the Morpheus repository | It shares nothing with the geometry code. The geometry binary that Mirum pins stays byte for byte the same, and its long gates do not rerun for circuit work | Two programs in one repository |
 | 3 | It reaches Mirum as one WebAssembly file | The app runs on Windows, macOS and Linux and ships no Morpheus binary today. One file serves all three, runs in the page too, and cannot open files or the network by itself. An unsigned `.exe` can be stopped by Windows | About half native speed, to be measured. Needs the `wasmtime` package |
 | 4 | The circuit comes from the schematic (`.kicad_sch`), the shape from the board (`.kicad_pcb`) | That is where KiCad keeps the simulation models. The two are compared by reference and net name, and a mismatch is reported | A board without a schematic can be placed but not simulated |
 | 5 | KiCad 6 to 10 are read. An edited file keeps its own version. A new board is written in the KiCad 9 form (`20241229`) | KiCad 10.0.3 is reported to refuse the stamp that 10.0.4 writes, and 9 and 10 both open the KiCad 9 form ([report](https://github.com/2AMLogic/kicad-tools/issues/4378)) | New KiCad 10 items cannot be written in a new board |
 | 6 | Newer files are refused with a reason, not guessed | KiCad 11's development format changes how footprint coordinates are stored (`20260616`), so an old reader would place parts wrongly without noticing | KiCad 11 needs its own small stage |
-| 7 | Reverie does not get a language for drawing circuits. An assembly imports a board by content hash, like any other part | Two sources for one board would drift apart | Circuits are drawn in KiCad |
+| 7 | One board has one source: a Reverie file or a KiCad file, never both. Section 5 has the rule | Two sources for one board would drift apart without anyone noticing | After an edit in KiCad, a Reverie board has to be handed over to KiCad or the edit is lost, and Mirum asks which |
 | 8 | Transistor models for designing chips (BSIM, SOI, HiSIM, HICUM, VBIC) are left out | They describe transistors inside a chip and come with a chip maker's data, not with a part you solder on a board. Each is a large project | A circuit that uses one is refused by name |
+| 9 | Morpheus draws its own footprints from a package's dimensions, and also reads `.kicad_mod` files | KiCad's libraries carry a share-alike licence as a collection, and Kevin wants the whole stack owned | Common packages first. A rare one needs its dimensions or a file |
+| 10 | The router is Morpheus's own | KiCad has no automatic router inside, people use a separate program for it | Simple boards only. Section 8 says how far it goes |
 
-Choices 7 and 8 narrow what Kevin asked for, so the summary to Kevin names both.
+Choice 8 narrows what Kevin asked for, and the summary to Kevin named it.
 
 ## 3. What exists today
 
@@ -127,6 +138,41 @@ name KiCad gives it. The check is KiCad's own netlist export of the same file.
 **Board.** Outline (`Edge.Cuts`), holes, stack-up, footprints with their pads, tracks, arcs, vias and filled zones. Zones are
 used as KiCad filled them. Mirum does not refill them, and it says so when a board has unfilled zones.
 
+### Which file is the source
+
+| The board starts in | Source | What Mirum writes | What happens after an edit in KiCad |
+|---|---|---|---|
+| Reverie | The `.mir` file | The KiCad files, marked with the hash of the `.mir` they came from | Mirum sees that the KiCad file is no longer the one it wrote. It never overwrites it. It asks: take the KiCad file as the source from now on, or make it new from Reverie |
+| KiCad | The KiCad files | Only what the person asks to change | Nothing special. Reverie imports the board by content hash, as it does every other part |
+
+### A board in Reverie
+
+A new unit beside `design`, `part` and `assembly`, in the next language version. Its spec is written and checked against how
+assemblies left the language before any code, as every Reverie version was. This is a sketch, not the grammar:
+
+```
+board blinker {
+  let supply = 9 V;
+  stack = { layers = 2; material = "FR-4"; thickness = 1.6 mm; copper = 35 um; }
+  outline = { size = [50 mm, 30 mm]; corner = 3 mm; holes = [[4 mm, 4 mm, 3.2 mm], [46 mm, 26 mm, 3.2 mm]]; }
+  part J1 = connector { pins = 2; package = "header-2.54"; at = [4 mm, 15 mm]; }
+  part R1 = resistor { value = 330 ohm; package = "0805"; }
+  part D1 = led { model = "red.lib"; package = "0805"; }
+  net vin = [J1.1, R1.1];
+  net led = [R1.2, D1.anode];
+  net gnd = [J1.2, D1.cathode];
+  source J1 = { supply = [vin, gnd, supply]; }
+  route auto { width = 0.3 mm; clearance = 0.2 mm; }
+  check current(D1) <= 20 mA;
+  check voltage_spacing;
+  check heating <= 10 K;
+}
+```
+
+The Reverie front end stays in Mirum, as for shapes: it checks names, units and limits. Morpheus gets a plain board
+description, and does the circuit, the footprints, placement, tracks, rule checks and KiCad files. ChatGPT can write such a
+file from a description the way it writes parts today. Trying that with a live model needs Kevin's own yes first.
+
 ## 6. The engine
 
 ```
@@ -154,15 +200,33 @@ the checks.
 KiCad's symbol and footprint libraries are CC-BY-SA 4.0 with an exception for designs made with them
 ([licence](https://www.kicad.org/libraries/license/)): a board may hold them, and Mirum does not ship them as a collection.
 
+### Will this voltage work on this board?
+
+Input: the board's material, thickness and copper, its tracks and gaps, and the voltages and currents of each net, taken from the
+simulation or typed in. Output for each net: works, fails (where, by how much, and what would fix it) or cannot be told.
+
+| Question | Rests on | How sure |
+|---|---|---|
+| Is the gap between two nets wide enough? | The spacing table of IPC-2221 (Table 6-1), the one KiCad's calculator uses: inner, outer bare, outer coated, above 3050 m | A design rule. Not a safety standard |
+| Does a track get too hot? | IPC-2221: I = k dT^0.44 A^0.725, with k = 0.048 outside and 0.024 inside. [KiCad's calculator](https://docs.kicad.org/10.0/en/pcb_calculator/pcb_calculator.html) uses the same source | An estimate. Later measurements (IPC-2152) found it [too careful for inner tracks](https://resources.altium.com/p/ipc-2221-vs-2152-truth-about-pcb-trace-current-ratings), and it was tested to about 20 A |
+| How much voltage is lost on the way? | Resistance of the copper at its temperature, from its length, width and thickness, vias included | Good for tracks. Planes come with B2 |
+| Does the voltage go through the board? | Thickness times the electric strength on the laminate's data sheet, with a margin | An estimate. Age and damp lower it |
+| Does the board take the heat? | The laminate's temperature limit on its data sheet: FR-4, high-temperature FR-4, aluminium core, polyimide | A comparison with the sheet |
+| Does each part take it? | Voltage, current and power from the simulation against the limits given for the part | Only as good as the limits given |
+
+Above 50 V AC or 120 V DC, or when a net is marked as mains, the answer is never a plain "works". It says that a safety standard
+(IEC 62368-1, IEC 60664-1 or the product's own) asks for more than this table, and that someone qualified has to check it.
+
 ## 7. Where Kevin sees it
 
 - `mirum circuit <project folder | .kicad_sch | .cir>` runs the analysis that the schematic asks for, prints the main values and
   saves a folder with a page. The page is offline like `view.html`: the schematic with voltages and currents on it, plots,
   sliders. The engine runs in the page, so a slider answers at once.
-- `mirum board <.kicad_pcb>` makes the board's 3D shape, a STEP file and a 3D view.
+- `mirum board <.mir | .kicad_pcb>` makes or opens a board: the KiCad files, the rule check, the voltage test, the 3D shape as a
+  STEP file and a page to look at.
 - In an assembly, a board is one more part. Its mounting holes and connector positions are named points, so a case can be
   fitted to them. How exactly it is added follows the assemblies pull request, which is still being written.
-- Mirum can also start a board from a case: outline and mounting holes as a new `.kicad_pcb`, for the circuit to be drawn in KiCad.
+- Mirum can also start a board from a case: outline and mounting holes as a new board, in Reverie or as a `.kicad_pcb`.
 
 **Component bodies.** KiCad stores only a link to each component's 3D model. If the file is on the computer it is used. If not,
 the component is a plain box from its outline in the footprint, and the height is asked for or marked as assumed.
@@ -174,14 +238,24 @@ Each gate's cases are frozen, with their SHA-256, before its first scored run. "
 
 | Stage | Where | Delivers | Gate |
 |---|---|---|---|
-| **C1** | K | `circuit/`: SPICE deck reader, OP, DC, AC, transient, the C1 parts of section 4 | See below |
-| **C2** | K | Transistors, formulas, model files | Six circuits from KiCad's demos match ngspice. At least 40 single-device curves within 0.1% of ngspice |
-| **C3** | K | KiCad files, schematic to circuit | Same SHA-256 after a round trip on at least 100 files, with at least 10 saved by each of KiCad 7 to 10. Same nets as KiCad's own netlist on every demo schematic. 10,000 damaged files: no crash |
-| **C4** | M | `mirum circuit`, the page | Runs on Windows, macOS and Linux in the app's checks, same results on all three. A slider answers within 200 ms on the demo circuits |
-| **C5** | K, M | The remaining analyses and parts | Closed forms, and ngspice where it has the same analysis |
-| **B1** | K, M | The board's 3D shape, boards in assemblies, a new board from a case. **After assemblies are merged** | Volume within 1e-9 of the closed form. Hole positions within 1e-6 mm. Same bounding box as KiCad's own STEP export within 0.01 mm. KiCad opens a board that Mirum wrote |
-| **B2** | K, M | Copper: voltage drop, current density and an estimate of heating in tracks, planes and vias | Closed forms within 1% (strip, ring, via). Halving the mesh changes the answer by less than 2% |
-| **C6** | K, M | Digital XSPICE parts, IBIS | Written when C5 is done |
+| **1. C1** | K | `circuit/`: SPICE deck reader, OP, DC, AC, transient, the C1 parts of section 4 | See below |
+| **2. C2** | K | Transistors, formulas, model files | Six circuits from KiCad's demos match ngspice. At least 40 single-device curves within 0.1% of ngspice |
+| **3. C3** | K | KiCad files, schematic to circuit | Same SHA-256 after a round trip on at least 100 files, with at least 10 saved by each of KiCad 7 to 10. Same nets as KiCad's own netlist on every demo schematic. 10,000 damaged files: no crash |
+| **4. C4** | M | `mirum circuit`, the page | Runs on Windows, macOS and Linux in the app's checks, same results on all three. A slider answers within 200 ms on the demo circuits |
+| **5. V1** | K, M | The voltage test of section 6 | Every cell of the spacing table and at least 50 track sizes equal the formulas worked out by separate code. Voltage drop within 0.1% of closed forms. At least 30 boards with one planted fault each: all found, and named at the right place. No fault reported on their 30 repaired twins |
+| **6. D1** | K | Rule check: clearance, track width, holes and rings, board edge, overlapping parts, unconnected and shorted nets. Circuit check: unconnected pins, outputs tied together, nets without a supply | On KiCad's demo boards and at least 60 boards with planted faults: every error of those kinds that KiCad 10's own check reports is reported, and nothing it does not, or the difference is explained case by case and frozen |
+| **7. D2** | K | Makes a board from a description with places and tracks given: footprints, schematic, board, all as KiCad files | KiCad 10 opens and saves every file. Its rule check (`kicad-cli pcb drc`, with the schematic compared) and circuit check report no error. Footprints within 0.05 mm of the maker's or KiCad's own for at least 20 packages |
+| **8. R1** | M | Circuits and boards in Reverie. After its spec | At least 10 right and 10 wrong examples for each new word. Older versions stay byte for byte the same. The blinker above goes from `.mir` to a KiCad board that passes KiCad's checks |
+| **9. D3** | K | Places parts and routes tracks by itself, on one or two layers | On 30 frozen boards of 5 to 40 parts: at least 90% fully routed within the work budget, and every board it calls finished passes KiCad's rule check. A board it cannot finish is handed back with its open connections listed, never as finished |
+| **10. B1** | K, M | The board's 3D shape, boards in assemblies, a new board from a case. **After assemblies are merged** | Volume within 1e-9 of the closed form. Hole positions within 1e-6 mm. Same bounding box as KiCad's own STEP export within 0.01 mm |
+| **11. C5** | K, M | The remaining analyses and parts | Closed forms, and ngspice where it has the same analysis |
+| **12. B2** | K, M | Copper planes: voltage drop, current density and an estimate of heating | Closed forms within 1% (strip, ring, via). Halving the mesh changes the answer by less than 2% |
+| **13. C6** | K, M | Digital XSPICE parts, IBIS | Written when C5 is done |
+
+**What the router can and cannot do.** It is meant for boards like a sensor, a small motor driver or a blinker: up to about 40
+parts on two layers. It does not do chips with pins in a grid (BGA), matched lengths, controlled impedance, or quiet layouts for
+radio and sensitive analogue parts. Its tracks pass the rules but are not what an experienced designer would draw. The places and
+tracks that a person gives are kept as they are, and the result opens in KiCad to be improved by hand.
 
 **C1's gate**
 
@@ -206,8 +280,10 @@ that is frozen with the cases: a node on which ngspice disagrees with itself by 
 - **What a chip does inside.** A chip is only as good as the model its maker gives. Without one it cannot be simulated.
 - **Firmware.** No code runs on a simulated microcontroller. A computer's CPU, GPU or memory is out of reach for any circuit
   simulator of this kind, KiCad's included.
-- **High-frequency effects of the layout:** crosstalk, antennas, impedance of real traces. B2 is direct current.
-- **Drawing or routing.** Mirum does not place parts, route tracks or check design rules. KiCad does.
+- **High-frequency effects of the layout:** crosstalk, antennas, impedance of real traces. V1 and B2 are direct current.
+- **A drawing window.** Mirum writes boards from text and shows them. Moving things with the mouse stays in KiCad.
+- **Buying and making.** Mirum does not check stock or prices, and makes no order. KiCad exports the files a factory needs.
+- **A good schematic drawing.** Schematics that Mirum writes join their parts by net names. They are right but plain.
 - **Encrypted models.** KiCad cannot read them either.
 - **Safety.** A simulated circuit has not been tested. Mains voltage, batteries and anything a person depends on need a real
   check by someone who knows how.
@@ -220,5 +296,7 @@ that is frozen with the cases: a node on which ngspice disagrees with itself by 
 | A circuit does not converge | Typed refusal that names the place, and KiCad's own advice (options in section 4) |
 | Net names differ from KiCad's in odd cases | C3 compares with KiCad's export, which also catches the next KiCad version |
 | KiCad 11 is near | Its files are refused with a reason until a small stage reads them |
+| A board passes every rule and still does not work | The rules check that it can be made. Only the simulation and a real board show that it works, and the report says so |
+| Someone trusts the voltage test with mains | Section 6: never a plain "works" there |
 | The page and the terminal give different results | Both run the same WebAssembly file |
 | The compiled engine has to be public for the app to install it | Asked of Kevin before C4 merges. The source stays private |
