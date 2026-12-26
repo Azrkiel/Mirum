@@ -46,7 +46,7 @@ def measured(page, name):
 def amplifier(browser, view, pictures, trouble, asked):
     page = opened(browser, view, trouble, asked)
     page.screenshot(path=pictures / 'amplifier.png')
-    tags = page.locator('.tag.volts').all_inner_texts()
+    tags = page.locator('.tag.volts').all_text_contents()
     assert {'2.07 V', '1.42 V', '5.35 V', '12 V'} <= set(tags), tags
     low, high, swing, *_ = measured(page, 'V(/out)')
     assert abs(swing - (high - low)) < 0.01 and 4 < swing < 4.3
@@ -117,7 +117,7 @@ def amplifier(browser, view, pictures, trouble, asked):
     page.fill('#analysis', '.ac dec 10 10 10meg')
     page.press('#analysis', 'Enter')
     done(page)
-    assert page.locator('.axis-title').all_inner_texts()[:2] == ['Size (dB)', 'Angle (°)']
+    assert page.locator('.axis-title').all_text_contents()[:2] == ['Size (dB)', 'Angle (°)']
     page.screenshot(path=pictures / 'amplifier-frequency.png')
     page.fill('#analysis', 'tran 1u')
     page.press('#analysis', 'Enter')
