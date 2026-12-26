@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Mirum board</title>
+<style>
+:root { color-scheme: dark; --bg: #0b0f14; --panel: #111820; --line: #243040; --text: #dbe5ee; --dim: #8b9bab; --ok: #7ddc9a; --bad: #ff8a7a; --unsure: #f2d06b; --accent: #f2b56b; --top: #e76624; --bottom: #338ced; --inner1: #00a888; --inner2: #d28e05; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { display: grid; grid-template-columns: minmax(300px, 400px) 1fr; background: var(--bg); color: var(--text); font: 14px/1.5 ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace; }
+aside { overflow: auto; padding: 24px; background: var(--panel); }
+h1 { margin: 0 0 8px; font-size: 18px; line-height: 1.3; text-wrap: balance; overflow-wrap: anywhere; }
+h2 { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: var(--accent); }
+section { margin-top: 32px; }
+p { margin: 8px 0; color: var(--dim); overflow-wrap: anywhere; }
+#verdict { margin: 0; font-weight: 600; color: var(--ok); }
+#verdict.bad { color: var(--bad); }
+#facts { margin: 4px 0 0; }
+ul { margin: 0; padding: 0; list-style: none; }
+#checks li { display: grid; grid-template-columns: 24px 1fr auto; gap: 0 8px; padding: 4px 0; }
+#checks .says { color: var(--dim); text-align: right; font-variant-numeric: tabular-nums; }
+#checks li.long .says { grid-column: 2 / -1; text-align: left; }
+.passed { color: var(--ok); } .failed { color: var(--bad); } .undecided { color: var(--unsure); }
+button { font: inherit; color: var(--text); background: var(--bg); border: 1px solid #5d6f82; border-radius: 4px; padding: 4px 12px; min-height: 32px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button[aria-pressed=true] { border-color: var(--accent); background: #2a2113; }
+button:focus-visible, input:focus-visible, a:focus-visible, tr:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#faults button { width: 100%; margin: 4px 0; padding: 8px 12px; text-align: left; border-color: transparent; border-left: 3px solid var(--bad); border-radius: 0 4px 4px 0; }
+#faults button:hover, #faults button[aria-pressed=true] { background: #2a1b1b; }
+#faults p { margin: 4px 0; padding: 8px 12px; border-left: 3px solid var(--bad); color: var(--text); }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; white-space: nowrap; width: 100%; }
+thead th { color: var(--dim); }
+th { padding: 4px 12px 4px 0; font-weight: 400; text-align: left; }
+td { padding: 4px 12px 4px 0; text-align: right; font-variant-numeric: tabular-nums; }
+td:last-child, thead th:last-child { padding-right: 0; }
+thead th:not(:first-child) { text-align: right; }
+tbody tr:hover, tbody tr:focus-visible { background: #1a232e; }
+main { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+#board { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#controls { position: absolute; left: 16px; right: 16px; top: 16px; display: flex; flex-wrap: wrap; gap: 8px; pointer-events: none; }
+#controls > * { pointer-events: auto; }
+#controls label, #controls a { display: flex; gap: 8px; align-items: center; padding: 0 12px; min-height: 32px; background: var(--panel); border-radius: 4px; color: var(--text); cursor: pointer; }
+#controls a { text-decoration: underline; text-underline-offset: 3px; }
+#controls i { width: 12px; height: 12px; border-radius: 2px; }
+input[type=checkbox] { accent-color: var(--accent); }
+#tip { position: fixed; z-index: 3; pointer-events: none; max-width: 360px; padding: 8px 12px; background: var(--panel); border-radius: 4px; box-shadow: 0 1px 2px #000a, 0 4px 16px #000a; }
+#tip strong { display: block; } #tip span { color: var(--dim); }
+[hidden] { display: none !important; }
+/* the board */
+.plate { fill: #17251f; stroke: #7d93a6; stroke-width: .15; fill-rule: evenodd; }
+.copper { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.top .copper { stroke: var(--top); } .top .filled { fill: var(--top); }
+.bottom .copper { stroke: var(--bottom); } .bottom .filled { fill: var(--bottom); }
+.inner1 .copper { stroke: var(--inner1); } .inner1 .filled { fill: var(--inner1); }
+.inner .copper { stroke: var(--inner2); } .inner .filled { fill: var(--inner2); }
+.inner1.inner .copper { stroke: var(--inner1); } .inner1.inner .filled { fill: var(--inner1); }
+.copper.track { opacity: .8; } .copper.fill { opacity: .3; }
+.hole { fill: none; stroke: var(--bg); stroke-linecap: round; }
+.body { fill: #0b0f14; fill-opacity: .4; stroke: #dbe5ee; stroke-width: .12; }
+#board text { fill: var(--text); text-anchor: middle; dominant-baseline: central; font-family: inherit; paint-order: stroke; stroke: #0b0f14cc; stroke-width: .25; pointer-events: none; }
+.lighting .copper { opacity: .22; } .lighting .copper.lit { opacity: 1; }
+.spot { fill: none; stroke: var(--bad); stroke-width: 2; vector-effect: non-scaling-stroke; }
+@media (max-width: 860px) { body { display: flex; flex-direction: column-reverse; justify-content: flex-end; height: auto; } main { height: 65vh; } button, #controls label, #controls a { min-height: 44px; } }
+@media (prefers-reduced-motion: no-preference) { button { transition: border-color .15s; } }
+</style>
+</head>
+<body>
+<aside>
+  <h1 id="title"></h1>
+  <p id="verdict"></p>
+  <p id="facts"></p>
+  <section id="checks-box"><h2>Checks</h2><ul id="checks"></ul></section>
+  <section id="faults-box"><h2>Faults</h2><div id="faults"></div></section>
+  <section id="nets-box"><h2>Nets</h2><div class="scroll"><table><thead><tr><th scope="col">Net</th><th scope="col">Voltage</th><th scope="col">Current</th><th scope="col">Warmer</th><th scope="col">Answer</th></tr></thead><tbody id="nets"></tbody></table></div></section>
+  <section id="notes-box"><h2>Notes</h2><div id="notes"></div></section>
+</aside>
+<main>
+  <svg id="board" xmlns="http://www.w3.org/2000/svg" role="img"></svg>
+  <div id="controls"><button id="side" aria-pressed="false">From below</button><span id="layers" style="display: contents"></span><label><input type="checkbox" id="names" checked>Parts</label><button id="fit">Fit</button><a id="view" href="view.html" hidden>Open in 3D</a></div>
+</main>
+<div id="tip" hidden></div>
+<script>
+/*MIRUM_CIRCUIT_LOGIC*/
+</script>
+<script>
+/*MIRUM_BOARD_LOGIC*/
+</script>
+<script>
+"use strict";
+const data = "MIRUM_BOARD_DATA";
+const L = circuitLogic, B = boardLogic, $ = (id) => document.getElementById(id), look = data.look;
+const make = (tag, attributes = {}, ...inner) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attributes)) e.setAttribute(k, v); e.append(...inner); return e; };
+const grow = (into, tree) => { for (const [tag, attributes, inner] of tree) { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [k, v] of Object.entries(attributes)) e.setAttribute(k, v); if (Array.isArray(inner)) grow(e, inner); else if (inner !== undefined) e.textContent = inner; into.append(e); } return into; };
+const seen = { back: false, layers: look.copper.map(() => true), box: null, spot: null };
+const svg = $("board");
+
+// ---------------------------------------------------------------- what stands beside the board
+
+document.title = data.title;
+$("title").textContent = data.title;
+const says = B.verdict(data);
+$("verdict").textContent = says.text;
+$("verdict").classList.toggle("bad", !says.good);
+$("facts").textContent = `${+look.size[0].toFixed(2)} × ${+look.size[1].toFixed(2)} mm, ${look.copper.length} ${look.copper.length === 1 ? "layer" : "layers"}, ${look.parts.length} parts`;
+const MARKS = { passed: "ok", failed: "no", undecided: "?" };
+$("checks").replaceChildren(...data.checks.map((c) => make("li", c.text.length + c.says.length > 34 ? { class: "long" } : {}, make("span", { class: c.verdict }, MARKS[c.verdict]), make("span", {}, c.text), make("span", { class: "says" }, c.says))));
+$("checks-box").hidden = !data.checks.length;
+$("faults").replaceChildren(...data.faults.map((f) => { if (!f.at) return make("p", {}, f.text); const b = make("button", { "aria-pressed": "false" }, f.text); b.addEventListener("click", () => goTo(f, b)); return b; }));
+$("faults-box").hidden = !data.faults.length;
+const number = new Map(look.nets.map((n, i) => [n, i]));
+$("nets").replaceChildren(...B.rows(data.nets, L.show).map((n) => {
+  const row = make("tr", { tabindex: "0", ...(n.why ? { title: n.why } : {}) }, make("th", { scope: "row" }, n.name), make("td", {}, n.volts), make("td", {}, n.amps), make("td", {}, n.warmer), make("td", n.bad ? { class: "failed" } : {}, n.answer));
+  for (const on of ["pointerenter", "focus"]) row.addEventListener(on, () => light(number.get(n.name)));
+  for (const off of ["pointerleave", "blur"]) row.addEventListener(off, () => light(null));
+  return row;
+}));
+$("nets-box").hidden = !data.nets.length;
+$("notes").replaceChildren(...[...data.notes, ...data.rests_on].map((n) => make("p", {}, n)));
+$("notes-box").hidden = !data.notes.length && !data.rests_on.length;
+$("view").hidden = !data.view;
+
+// ---------------------------------------------------------------- the board
+
+const NAMES = (i) => look.copper.length === 1 ? "Copper" : i === 0 ? "Top" : i === look.copper.length - 1 ? "Bottom" : `Inner ${i}`;
+$("layers").replaceChildren(...look.copper.map((_, i) => {
+  const box = make("input", { type: "checkbox" }), key = make("i");
+  box.checked = true;
+  key.style.background = `var(--${i === 0 ? "top" : i === look.copper.length - 1 ? "bottom" : i === 1 ? "inner1" : "inner2"})`;
+  box.addEventListener("change", () => { seen.layers[i] = box.checked; draw(); });
+  return make("label", {}, box, key, NAMES(i));
+}));
+function draw() {
+  const { tree, box } = B.picture(look, { back: seen.back, layers: seen.layers, names: $("names").checked, bodies: $("names").checked });
+  svg.replaceChildren();
+  grow(svg, tree);
+  seen.whole = box;
+  seen.box ??= fitted(box);
+  svg.setAttribute("aria-label", `The board seen from ${seen.back ? "below" : "the top"}. Its nets and its faults are in the lists beside it.`);
+  marked();
+  frame();
+}
+const fitted = ([x, y, w, h]) => { const top = 56 * h / Math.max(svg.clientHeight - 56, 1); return [x, y - top, w, h + top]; };
+const frame = () => svg.setAttribute("viewBox", seen.box.join(" "));
+function marked() {
+  svg.querySelector(".spot")?.remove();
+  if (!seen.spot) return;
+  const [x, y] = place(seen.spot.at);
+  grow(svg, [["circle", { class: "spot", cx: x, cy: y, r: 1.2 }]]);
+}
+const place = ([x, y]) => [seen.back ? look.size[0] - x : x, look.size[1] - y];
+function goTo(fault, button) {
+  const again = seen.spot === fault;
+  for (const b of $("faults").querySelectorAll("button")) b.setAttribute("aria-pressed", String(b === button && !again));
+  seen.spot = again ? null : fault;
+  if (again) seen.box = fitted(seen.whole);
+  else { const [x, y] = place(fault.at), w = Math.max(12, look.size[0] / 6), h = w * svg.clientHeight / Math.max(svg.clientWidth, 1); seen.box = [x - w / 2, y - h / 2, w, h]; }
+  marked();
+  frame();
+}
+$("side").addEventListener("click", () => { seen.back = !seen.back; $("side").setAttribute("aria-pressed", String(seen.back)); draw(); });
+$("names").addEventListener("change", draw);
+$("fit").addEventListener("click", () => { seen.box = fitted(seen.whole); frame(); });
+
+function light(net) {
+  svg.classList.toggle("lighting", net !== null && net !== undefined);
+  for (const p of svg.querySelectorAll(".copper")) p.classList.toggle("lit", net !== null && +p.dataset.net === net);
+}
+const spot = (e) => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse()); return [p.x, p.y]; };
+svg.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const by = e.deltaY > 0 ? 1.15 : 1 / 1.15, [x, y] = spot(e), [a, b, w, h] = seen.box;
+  if (w * by > 8 * seen.whole[2] || w * by < 0.5) return;
+  seen.box = [x - (x - a) * by, y - (y - b) * by, w * by, h * by];
+  frame();
+}, { passive: false });
+let pulled = null;
+svg.addEventListener("pointerdown", (e) => { pulled = { from: spot(e) }; svg.setPointerCapture(e.pointerId); $("tip").hidden = true; });
+svg.addEventListener("pointermove", (e) => {
+  if (!pulled) return over(e);
+  const [x, y] = spot(e);
+  seen.box[0] += pulled.from[0] - x; seen.box[1] += pulled.from[1] - y;
+  frame();
+});
+for (const end of ["pointerup", "pointercancel"]) svg.addEventListener(end, () => { pulled = null; });
+svg.addEventListener("pointerleave", () => { $("tip").hidden = true; light(null); });
+const byName = new Map(data.nets.map((n) => [n.name, n])), parts = new Map(look.parts.map((p) => [p.name, p]));
+function over(e) {
+  const net = e.target.closest?.(".copper")?.dataset.net, part = parts.get(e.target.closest?.("[data-part]")?.dataset.part);
+  light(net === undefined || +net === 0 ? null : +net);
+  let title = "", more = "";
+  if (part) { title = part.name; more = [part.value, part.footprint.replace(/^.*:/, ""), part.height === null ? "" : `${part.height} mm high`].filter(Boolean).join(", "); }
+  else if (net !== undefined) { title = look.nets[net] || "No net"; const n = byName.get(title), row = n && B.rows([n], L.show)[0]; more = row ? [row.volts, row.amps, row.answer].filter(Boolean).join(", ") : ""; }
+  $("tip").hidden = !title;
+  if (!title) return;
+  $("tip").replaceChildren(make("strong", {}, title), make("span", {}, more));
+  const { offsetWidth: w, offsetHeight: h } = $("tip");
+  $("tip").style.left = `${e.clientX + 16 + w > innerWidth ? e.clientX - 16 - w : e.clientX + 16}px`;
+  $("tip").style.top = `${Math.min(e.clientY + 16, innerHeight - h - 8)}px`;
+}
+draw();
+document.body.dataset.ready = "yes";
+</script>
+</body>
+</html>

@@ -115,6 +115,8 @@ def compile_design(source: bytes):
             from .assembly import _one_part
             _one_part(program, program.design)
             _check_growth(program.items, program.header)
+        elif version == '0.6':
+            raise SizeError('This is a circuit board. `mirum board` with the same file makes it')
         elif source.lstrip().startswith(b'language mirum'):
             raise SizeError('Mirum in the terminal builds Reverie 0.2, 0.3 and 0.5 designs')
         compiled = compile_construction(source)

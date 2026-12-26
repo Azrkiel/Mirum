@@ -1,4 +1,4 @@
-"""The page of a circuit: one HTML file with the drawing, the circuit and the engine in it. It needs no server and no network."""
+"""The pages of a circuit and of a board: one HTML file each, with all its data in it. They need no server and no network."""
 from __future__ import annotations
 
 import base64
@@ -19,4 +19,18 @@ def write(path: Path, data: dict, engine: bytes) -> None:
     data = {**data, 'engine': base64.b64encode(zlib.compress(engine, 9)).decode('ascii')}
     # The circuit's own text goes in last, so that nothing in it is taken for a mark.
     before, after = page.replace(LOGIC_MARK, logic).split(MARK)
+    path.write_text(before + preview.safe(data) + after, encoding='utf-8')
+
+
+def write_board(path: Path, data: dict) -> None:
+    folder = TEMPLATE.parent
+    page = (folder / 'board.html').read_text(encoding='utf-8')
+    for mark, name in ((LOGIC_MARK, 'logic.js'), ('/*MIRUM_BOARD_LOGIC*/', 'board_logic.js')):
+        script = (folder / name).read_text(encoding='utf-8')
+        if page.count(mark) != 1 or '</script' in script:
+            raise RuntimeError(f'board.html has no single mark for {name}')
+        page = page.replace(mark, script)
+    if page.count('"MIRUM_BOARD_DATA"') != 1:
+        raise RuntimeError('board.html has no single mark for its data')
+    before, after = page.split('"MIRUM_BOARD_DATA"')
     path.write_text(before + preview.safe(data) + after, encoding='utf-8')
