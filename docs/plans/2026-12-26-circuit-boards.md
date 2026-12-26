@@ -190,7 +190,8 @@ steps in time). What a user and a reviewer can rely on:
   the MIT licence and the engine is not.
 - The app pins the version and the SHA-256, and uses no other file.
 - The file has its own licence, which does not allow copying or reuse. Names, debug information and source paths are stripped.
-- Nothing is published before Kevin has seen the licence and exactly what would be public, and where.
+- It is out since 26 December 2026, at [Azrkiel/morpheus-circuit](https://github.com/Azrkiel/morpheus-circuit). Kevin saw the
+  licence before it, and made the switch. A new version is shown to Kevin the same way.
 
 **Original code.** KiCad is under the GPL, version 3 or later ([licences](https://www.kicad.org/about/licenses/)). Copying its
 code would put Morpheus under the GPL. So Morpheus is written from KiCad's format pages, its manual and files it saved, and from
