@@ -20,6 +20,8 @@ MEMORY_LIMIT = 3 * 1024**3
 
 def read(job: dict, say) -> dict:
     use_backend()
+    if 'solid' in job:
+        return solid(job, say)
     from reference_inputs import worker as shared
     from reference_inputs.formats import ReferenceError
     shared.limit_files()
@@ -32,6 +34,16 @@ def read(job: dict, say) -> dict:
         pages = [shared.save_picture(picture, out, n, photo=True) for n, (_, picture) in enumerate(found, 1)]
         return {'pages': pages, 'page_count': len(pages), 'times': [round(at, 2) for at, _ in found], 'seconds': seconds}
     except (ReferenceError, video.VideoError) as exc:
+        raise worker.BuildFailed(str(exc)) from None
+
+
+def solid(job: dict, say) -> dict:
+    """What is in the STEP file of a bought part."""
+    from engineering.program import solid_build
+    say('Reading the file')
+    try:
+        return solid_build.read(Path(job['solid']), job['sha256'])[1]
+    except solid_build.Refused as exc:
         raise worker.BuildFailed(str(exc)) from None
 
 

@@ -46,6 +46,8 @@ def default_root() -> Path:
 
 def _environment() -> dict:
     env = {k: v for k, v in os.environ.items() if k.upper() in _PASS_ON}
+    from .solids import folder
+    env['MIRUM_SOLIDS'] = str(folder())  # where the files of bought parts are
     env.update(OPENBLAS_NUM_THREADS='2', OMP_NUM_THREADS='2', PYTHONDONTWRITEBYTECODE='1', PYTHONUTF8='1')
     return env
 

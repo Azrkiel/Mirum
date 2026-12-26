@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import math
+import re
 from pathlib import Path
 
 SOLID_CERTIFICATE_VERSION = 'mirum_solid_certificate_v0_1'
@@ -17,6 +18,7 @@ MOST_BODIES = 500
 MOST_FACES = 50_000
 FARTHEST = 100_000.0  # mm from the file's own origin, and the largest size
 VOLUME_EPS = 1e-9
+_ENDLESS = re.compile(rb'[(,]\s*[-+]?\d*\.\d*E\+?\d{3,}\s*[,)]')
 
 
 class Refused(Exception):
@@ -36,6 +38,8 @@ def data_of(path: Path, digest: str | None = None) -> bytes:
         raise Refused('It is not a STEP file')
     if b'DATA' not in data or b'END-ISO-10303-21' not in data[-4096:]:
         raise Refused('The end of the file is missing')
+    if _ENDLESS.search(data):  # the kernel would go on with it for ever
+        raise Refused('It is damaged: it has numbers without end')
     return data
 
 
