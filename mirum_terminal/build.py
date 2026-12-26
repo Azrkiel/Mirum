@@ -17,6 +17,7 @@ from .shapes import plain, slug
 
 WORKER = Path(__file__).with_name('worker.py')
 DRAWING_S = 240  # a drawing takes seconds; one that is still not done by then is given up
+WHOLE_S = 900  # of an assembly, with every part of it
 # All the worker is told about this computer. Everything else, secrets included, stays out.
 _PASS_ON = {'PATH', 'HOME', 'LANG', 'LC_ALL', 'LC_CTYPE', 'TMPDIR', 'TMP', 'TEMP', 'SYSTEMROOT', 'SYSTEMDRIVE', 'WINDIR',
             'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'PROGRAMDATA', 'COMSPEC', 'PATHEXT', 'NUMBER_OF_PROCESSORS',
@@ -146,9 +147,9 @@ def run(job: dict, *, name: str, timeout_s: int, root: Path | None = None, say=l
         if result['draw']:
             try:
                 drawn = _draw(out / result['draw'], out, result['draw_title'], given, stage=stage, root=root, say=say)
-                result['files'] += drawn['files']
+                result['files'] = preview.with_files(result['files'], drawn['files'])
                 result['notes'] += [*drawn['notes'], *drawn['fitted']]
-                result['sizes'] = drawn['sizes']
+                result['sizes'], result['parts'] = drawn['sizes'], drawn.get('parts')
             except BuildError as exc:  # the part is good without it
                 result['draw'] = None
                 result['notes'].append(f'There is no 2D drawing: {exc}')
@@ -159,16 +160,21 @@ def run(job: dict, *, name: str, timeout_s: int, root: Path | None = None, say=l
         shutil.rmtree(stage, ignore_errors=True)
 
 
-GIVEN = {'material': '', 'tolerance': '', 'finish': '', 'threads': [], 'fits': [], 'notes': [], 'paper': 'letter', 'first_angle': False}
+GIVEN = {'material': '', 'tolerance': '', 'finish': '', 'threads': [], 'fits': [], 'notes': [], 'paper': 'letter', 'first_angle': False,
+         'own': []}  # of an assembly: [what, part, text] for what was said about one part, by its number or name
 
 
 def _draw(step: Path, into: Path, title: str, given: dict | None, *, stage: Path, root: Path, say) -> dict:
+    """``step`` is the STEP file of one part, or the design (.mir) of an assembly in the folder that Mirum made for it."""
     made = stage / 'drawing'
     made.mkdir()
     result = _work({'draw': str(step), 'out': str(made), 'title': title, 'date': f'{datetime.now():%Y-%m-%d}',
-                    'given': {**GIVEN, **(given or {})}}, stage=stage, root=root, timeout_s=DRAWING_S, say=say, what='drawing')
-    for path in made.iterdir():
-        os.replace(path, into / path.name)
+                    'given': {**GIVEN, **(given or {})}}, stage=stage, root=root,
+                   timeout_s=DRAWING_S if step.suffix.lower() != '.mir' else WHOLE_S, say=say, what='drawing')
+    for path in [p for p in made.rglob('*') if p.is_file()]:
+        to = into / path.relative_to(made)
+        to.parent.mkdir(exist_ok=True)
+        os.replace(path, to)
     if (into / 'view.html').is_file():
         preview.add_files(into / 'view.html', result['files'])
     return result

@@ -69,8 +69,11 @@ def test_a_saved_assembly_builds_again_and_its_parts_do_too(built, tmp_path, cap
     assert (again / 'mirum.lock').read_bytes() == (folder / 'mirum.lock').read_bytes()
     assert cli.main(['drawing', str(folder / 'parts' / 'lid.step'), '--out', str(tmp_path / 'drawn')]) == 0  # a drawing is of one part
     assert len(list((tmp_path / 'drawn').glob('*/lid-drawing.pdf'))) == 1
-    assert cli.main(['drawing', str(folder / 'box-with-lid.step'), '--out', str(tmp_path / 'whole')]) == 1
-    assert 'holds 6 parts' in capsys.readouterr().err and not list((tmp_path / 'whole').glob('*/*.pdf'))
+    assert cli.main(['drawing', str(folder / 'box-with-lid.step'), '--out', str(tmp_path / 'whole')]) == 0  # and one of the whole
+    assert [p.name for p in (tmp_path / 'whole').glob('*/*.pdf')] == ['box-with-lid-assembly.pdf']
+    (tmp_path / 'alone.step').write_bytes((folder / 'box-with-lid.step').read_bytes())  # without the designs nobody knows its parts
+    assert cli.main(['drawing', str(tmp_path / 'alone.step'), '--out', str(tmp_path / 'none')]) == 1
+    assert 'holds 6 parts' in capsys.readouterr().err and not list((tmp_path / 'none').glob('*/*.pdf'))
 
 
 def test_the_view_draws_each_part_once_and_places_it(built):

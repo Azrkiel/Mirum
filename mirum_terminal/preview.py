@@ -80,9 +80,14 @@ def add_files(path: Path, files) -> None:
     if data is None:
         return
     start, end = _template().split(MARK)
-    names = {name for name, _ in files}
-    data['files'] = [*(f for f in data['files'] if f[0] not in names), *files]
+    data['files'] = with_files(data['files'], files)
     path.write_text(start + safe(data) + end, encoding='utf-8')
+
+
+def with_files(there: list, files) -> list:
+    """``there`` and ``files``, where a name that both have says what ``files`` says of it."""
+    new = {name: what for name, what in files}
+    return [[name, new.pop(name, what)] for name, what in there] + [[name, what] for name, what in new.items()]
 
 
 def safe(data: dict) -> str:

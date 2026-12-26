@@ -431,8 +431,7 @@ def _assembly(model, name: str, out: Path, say, *, strict: bool = False):
         for p in placed:
             if top.items[p['group']].name in j['moves']:
                 p['joint'] = j['name']
-    notes.append(f'There is no 2D drawing of the whole. "mirum drawing" with one of the files in {assembly.PARTS} draws that part.')
-    return {'files': [[f'{name}.step', 'all the parts in place, as one assembly'], [f'{name}.mir', 'the design, which you can edit and build again'],
+    return {'draw': f'{name}.mir', 'files': [[f'{name}.step', 'all the parts in place, as one assembly'], [f'{name}.mir', 'the design, which you can edit and build again'],
                       [f'{assembly.PARTS}{os.sep}', f'the design and a STEP file of each of the {len(listed)} parts'],
                       *([[f'{assembly.BOARDS}{os.sep}', 'the design of each circuit board and what Mirum found out about it']] if boards else []),
                       ['parts-list.csv', 'parts, quantities and sizes'], [assembly.LOCK, 'keeps the designs together'],
@@ -483,7 +482,7 @@ def _and(said: list) -> str:
 def _joints(record: dict, measured: list, between) -> list:
     """The joints of an assembly for a picture that moves: each after the one that it rides on, with what it hits and where."""
     from mirum_terminal.assembly import label
-    names, hits, nth = between.names(), {}, {leaf.name: k for k, leaf in enumerate(between.leaves)}
+    names, hits, nth = (between.names(), {}, {leaf.name: k for k, leaf in enumerate(between.leaves)}) if measured else ({}, {}, {})
     for check in (c for c in measured if c['kind'] == 'moves'):
         for j in check['joints']:
             hits[j['name']] = [{'parts': [names[p] for p in reversed(h['pair'])], 'leaves': [nth[names[p]] for p in h['pair']], 'from': h['from'], 'to': h['to']} for h in j['hits']]
@@ -726,12 +725,71 @@ def _script(job: dict, say) -> dict:
             'tips': list(made.tips)}
 
 
+def _things(node, compiled, boards, path=(), base=None):
+    """(name, where it is, which copies it was made with) of everything that is placed, a circuit board as one thing."""
+    from engineering.program import assembly_tree
+    base = assembly_tree.IDENTITY if base is None else base
+    for it in node.items:
+        if getattr(it.child, 'wraps', False):
+            yield from _things(it.child, compiled, boards, path, assembly_tree.compose(base, it.base))
+            continue
+        name = compiled.names[it.child.content_sha256]
+        whole = isinstance(it.child, assembly_tree.Part) or name in boards
+        for e in assembly_tree._elements(it):
+            t = assembly_tree.compose(base, it.element(e))
+            if whole:
+                yield name, [[*map(float, t[0][i]), float(t[1][i])] for i in range(3)], (*path, it.index)
+            else:
+                yield from _things(it.child, compiled, boards, (*path, it.index, e), t)
+
+
+def _whole_drawing(model, folder: Path, *, title: str, name: str, given: dict, own: dict, date: str, paper: str, first_angle: bool,
+                   say, more=lambda: True):
+    """The drawing of an assembly from the STEP files of its parts. ``own``: what was said for single parts, by design."""
+    import numpy as np
+    from engineering.program import assembly_tree
+    from mirum_terminal import assembly
+    from mirum_terminal.drawing import Given, solid, whole
+    compiled, boards = assembly.compile_model(model), dict(model.boards)
+    listed, record = [(part, n) for part, n in assembly.parts_list(compiled) if n], compiled.unit(model.root).record
+    index, kinds = {part: k for k, (part, _) in enumerate(listed)}, []
+    for part, n in listed:
+        board, file = part in boards, assembly.file_name(part)
+        kinds.append(whole.Kind(assembly.label(part), n, f'{assembly.BOARDS}/{file}' if board else f'{assembly.PARTS}/{file}.step',
+                                solid.load(folder / assembly.PARTS / f'{file}.step'), board, Given(**{**given, **own.get(part, {}), 'notes': ()}),
+                                'CIRCUIT BOARD' if board else ''))
+    loose, _ = assembly_tree.load(compiled.graph, loose=compiled.graph.root)
+
+    def at(values=None):
+        return [whole.Placed(index[part], np.array(place), group)
+                for part, place, group in _things(assembly_tree.with_joints(loose, record, values), compiled, boards)]
+    joints = _joints(record, [], None)
+    placed, moves = at(), []
+    for j in joints:
+        rides = {j['name']}
+        while more_ := {o['name'] for o in joints if o['on'] in rides} - rides:
+            rides |= more_
+        items = {it.index for it in loose.items if any(it.name in o['moves'] for o in joints if o['name'] in rides)}
+        ends = {}
+        for end in (j['from'], j['to']):
+            there = at({**{o['name']: Fraction(o['at']) for o in joints}, j['name']: Fraction(end)})
+            ends[end] = {k: p.place for k, p in enumerate(there) if p.group[0] in items}
+        moves.append(whole.Move(j['label'], j['kind'] == 'slide', j['axis'], j['from'], j['to'], j['at'], ends))
+    shut = at({j['name']: Fraction(0 if j['from'] <= 0 <= j['to'] else j['at']) for j in joints})
+    return whole.draw(kinds, placed, shut, moves, title=title, model=f'{name}.step', date=date, given=Given(**given), paper=paper,
+                      first_angle=first_angle, say=say, more=more), kinds
+
+
 def _draw(job: dict, say) -> dict:
     """The 2D drawing of a STEP file. A job of its own, so that a drawing that goes wrong never costs the part."""
     from mirum_terminal import drawing
     from mirum_terminal.drawing import fits, solid, threads
     say('Drawing it for the workshop')
     path, given = Path(job['draw']), job['given']
+    if path.suffix.lower() == '.mir':
+        return _draw_whole(job, path, given, say)
+    if given['own']:
+        raise BuildFailed(f'{given["own"][0][1]}= names one part of an assembly, and this is a single part. Leave it out')
     try:
         made = drawing.draw(solid.load(path), title=job['title'], model=path.name, date=job['date'],
                             given=drawing.Given(given['material'], given['finish'], given['tolerance'],
@@ -746,6 +804,42 @@ def _draw(job: dict, say) -> dict:
     return {'files': drawing.write(made, Path(job['out']), f'{path.stem}-drawing'), 'notes': notes,
             'sizes': [s.record() for s in made.sizes],
             'fitted': [f'{s.name} has {held.text}' + (f': {s.where}' if s.where else '') for s, held in made.fitted]}
+
+
+DRAWING_PARTS_S = 540  # after this no more parts are begun, so that what is drawn by then is kept
+
+
+def _draw_whole(job: dict, path: Path, given: dict, say) -> dict:
+    """The drawing of an assembly that Mirum made, from its design and the STEP files beside it."""
+    from mirum_terminal import assembly, drawing
+    from mirum_terminal.drawing import whole
+    if given['threads'] or given['fits']:
+        raise BuildFailed(f'A thread or the tolerance of one size belongs to one part. Give it with that part\'s file in {assembly.PARTS}')
+    began, name = time.monotonic(), path.stem
+    model, _ = assembly.load(path)
+    if not assembly.as_made(model, path.parent):
+        raise BuildFailed(f'{path.name} or a design beside it was changed after its parts were made. Make it again, and the drawing comes with it')
+    listed, own = [part for part, n in assembly.parts_list(assembly.compile_model(model)) if n], {}
+    called = {key: part for k, part in reversed([*enumerate(listed, 1)]) for key in (str(k), part, assembly.label(part).lower(), assembly.file_name(part))}
+    for what, part, text in given['own']:
+        if part.strip().lower() not in called:
+            raise BuildFailed(f'No part is called {part.strip()}. The parts are ' + ', '.join(f'{k} {assembly.label(p)}' for k, p in enumerate(listed, 1)))
+        own.setdefault(called[part.strip().lower()], {})[what] = text
+    try:
+        made, kinds = _whole_drawing(model, path.parent, title=job['title'], name=name, own=own, date=job['date'], paper=given['paper'],
+                                     given={k: given[k] for k in ('material', 'tolerance', 'finish')} | {'notes': tuple(given['notes'])},
+                                     first_angle=given['first_angle'], say=say, more=lambda: time.monotonic() - began < DRAWING_PARTS_S)
+    except drawing.CannotDraw as exc:
+        raise BuildFailed(str(exc)) from None
+    notes = [f'{kinds[k].name} has no drawing of its own: {why}. Send {kinds[k].file} for it.' for k, why in made.left_out]
+    if rough := [kinds[k].name for k, d in made.drawn.items() if not d.complete]:
+        notes.append(f'The drawing does not give every size of {_and(rough)}, such as those of curved surfaces. Send {"its file" if len(rough) == 1 else "their files"} in {assembly.PARTS} with it.')
+    stems = {k: f'{assembly.PARTS}/{assembly.file_name(listed[k])}-drawing' for k in made.drawn}
+    files = whole.write(made, Path(job['out']), f'{name}-assembly', stems)
+    if made.drawn:
+        files.append((f'{assembly.PARTS}{os.sep}', 'the design, a STEP file and a drawing (DXF) of each part'))
+    return {'files': files, 'notes': notes, 'sizes': [], 'fitted': [],
+            'parts': [{'number': n, 'name': k.name, 'board': k.board, 'material': k.given.material} for n, k in enumerate(kinds, 1)]}
 
 
 def _compare(wanted: dict, result: dict, out: Path) -> None:
