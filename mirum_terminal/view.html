@@ -22,6 +22,7 @@ li.ok::before { content: "ok  "; color: var(--ok); }
 li.bad::before { content: "no  "; color: var(--bad); }
 p { margin: 6px 0; color: var(--dim); }
 label.part { display: flex; gap: 8px; align-items: center; }
+.count { margin-left: auto; color: var(--dim); }
 main { position: relative; min-width: 0; }
 canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -110,7 +111,7 @@ canvas.picking { cursor: crosshair; }
   <div id="panel-part" role="tabpanel" aria-labelledby="tab-part">
   <dl id="facts"></dl>
   <section id="checks-box"><h2>Checks</h2><ul id="checks"></ul></section>
-  <section id="parts-box"><h2>Parts</h2><div id="parts"></div></section>
+  <section id="parts-box"><h2>Parts</h2><div id="parts"></div><p id="parts-how" hidden>To move them or change one, run <code id="parts-edit"></code></p></section>
   <section id="steps-box"><h2>Steps</h2><ul id="steps"></ul><p>To change them, run <code id="steps-edit"></code></p></section>
   <section id="sizes-box"><h2>Sizes</h2><dl id="sizes"></dl></section>
   <section id="files-box"><h2>Files</h2><dl id="files"></dl></section>
@@ -184,6 +185,8 @@ canvas.picking { cursor: crosshair; }
     <label for="axis">Cut through</label>
     <select id="axis"><option value="">off</option><option value="0">X</option><option value="1">Y</option><option value="2">Z</option></select>
     <input id="depth" type="range" min="0" max="1000" value="500" aria-label="Where to cut">
+    <label for="apart" data-only-assembly hidden>Pull apart</label>
+    <input id="apart" type="range" min="0" max="1000" value="0" data-only-assembly hidden>
     <button id="reset" type="button">Reset view</button>
   </div>
 </main>
@@ -226,7 +229,9 @@ for (const [depth, name, what, size] of data.steps) {
 // a saved page has no CAD kernel, so the steps are changed in the editor that Mirum opens
 $("steps-edit").textContent = `mirum edit "${decodeURIComponent(location.pathname.split("/").at(-2) || "the part's folder")}"`;
 for (const name of ["checks", "steps", "sizes", "files"]) $(name + "-box").hidden = !data[name].length;
-$("parts-box").hidden = data.parts.length < 2;
+$("parts-edit").textContent = $("steps-edit").textContent;
+$("parts-box").hidden = (data.placed ?? data.parts).length < 2; $("parts-how").hidden = !data.placed;
+if (data.placed) $("tab-part").textContent = "Assembly";
 
 // ---- the 3D view
 const canvas = $("view");
@@ -235,9 +240,9 @@ function trouble(text) { $("trouble").textContent = text; $("trouble").hidden = 
 
 const COLORS = [[.72,.78,.84],[.95,.71,.42],[.49,.80,.72],[.62,.68,.93],[.90,.55,.52],[.72,.84,.50],[.80,.62,.86],[.55,.78,.93]];
 const VERTEX = `#version 300 es
-in vec3 p; in vec3 n; uniform mat3 turn; uniform vec3 centre; uniform vec2 scale; uniform vec2 shift; uniform float far;
+in vec3 p; in vec3 n; uniform mat3 turn; uniform mat4 place; uniform vec3 away; uniform vec3 centre; uniform vec2 scale; uniform vec2 shift; uniform float far;
 out vec3 at; out vec3 normal; out vec3 seen;
-void main() { at = p; normal = turn * n; vec3 q = turn * (p - centre); seen = q;
+void main() { at = (place * vec4(p, 1.)).xyz; normal = turn * (mat3(place) * n); vec3 q = turn * (at + away - centre); seen = q;
   gl_Position = vec4(q.xy * scale + shift, -q.z / far, 1.); }`;
 const FRAGMENT = `#version 300 es
 precision highp float; in vec3 at; in vec3 normal; in vec3 seen; uniform vec3 color; uniform vec3 inside; uniform vec4 cut; out vec4 shade;
@@ -292,7 +297,7 @@ async function start() {
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
     return { program, ...Object.fromEntries(names.map((name) => [name, gl.getUniformLocation(program, name)])) };
   };
-  const solidPaint = build([VERTEX, FRAGMENT], ["turn", "centre", "scale", "shift", "far", "color", "cut", "inside"]);
+  const solidPaint = build([VERTEX, FRAGMENT], ["turn", "place", "away", "centre", "scale", "shift", "far", "color", "cut", "inside"]);
   const flatPaint = build([FLAT_VERTEX, FLAT_FRAGMENT], ["turn", "centre", "scale", "shift", "far", "lift", "cut"]);
   const program = solidPaint.program;
   // a list of coloured triangles, drawn over the part; ``lift`` brings it that much nearer
@@ -324,25 +329,48 @@ async function start() {
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, faces, gl.STATIC_DRAW);
     return shape;
   };
-  const parts = [];
+  const parts = []; // the different parts, each in its own place; the Slice tab takes one of them
   for (const [i, part] of data.parts.entries()) {
     const grid = await unpack(part.points, Uint16Array), faces = await unpack(part.faces, Uint32Array);
     const points = new Float32Array(grid.length);
-    for (let k = 0; k < grid.length; k++) points[k] = data.low[k % 3] + grid[k] / 65535 * data.span[k % 3];
-    const entry = { name: part.name, shape: upload(points, faces), points, faces, count: faces.length, color: COLORS[i % COLORS.length], on: true };
-    parts.push(entry);
-    const label = document.createElement("label"), box = document.createElement("input"), dot = document.createElement("span");
+    for (let k = 0; k < grid.length; k++) points[k] = part.low[k % 3] + grid[k] / 65535 * part.span[k % 3];
+    parts.push({ name: part.name, low: part.low, span: part.span, shape: upload(points, faces), points, faces, count: faces.length, color: COLORS[i % COLORS.length] });
+  }
+  // Where each of them is drawn: an assembly can hold one part many times. A group is shown, hidden and pulled away as one
+  const groups = new Map(), placed = (data.placed ?? parts.map((p, i) => ({ name: p.name, mesh: i, group: i, place: null }))).map(({ name, mesh, group, place }) => {
+    const m = place ?? [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], part = parts[mesh], to = (p) => [0, 1, 2].map((r) => m[4 * r] * p[0] + m[4 * r + 1] * p[1] + m[4 * r + 2] * p[2] + m[4 * r + 3]);
+    if (!groups.has(group)) groups.set(group, { name, parts: new Set(), count: 0, on: true, low: [Infinity, Infinity, Infinity], high: [-Infinity, -Infinity, -Infinity], away: [0, 0, 0] });
+    const g = groups.get(group);
+    g.count++; g.parts.add(part);
+    for (let c = 0; c < 8; c++) to(part.low.map((v, k) => v + (c >> k & 1) * part.span[k])).forEach((v, k) => { g.low[k] = Math.min(g.low[k], v); g.high[k] = Math.max(g.high[k], v); });
+    return { part, group: g, place: new Float32Array([m[0], m[4], m[8], 0, m[1], m[5], m[9], 0, m[2], m[6], m[10], 0, m[3], m[7], m[11], 1]) };
+  });
+  for (const g of groups.values()) {
+    const label = document.createElement("label"), box = document.createElement("input"), dot = document.createElement("span"), more = document.createElement("span");
     label.className = "part"; box.type = "checkbox"; box.checked = true;
-    dot.textContent = part.name; dot.style.color = "rgb(" + entry.color.map((c) => Math.round(c * 255)).join(",") + ")";
-    box.addEventListener("change", () => { entry.on = box.checked; draw(); });
-    label.append(box, dot); $("parts").append(label);
+    dot.textContent = g.name; if (g.parts.size === 1) dot.style.color = "rgb(" + [...g.parts][0].color.map((c) => Math.round(c * 255)).join(",") + ")";
+    more.className = "count"; more.textContent = g.parts.size > 1 ? `${g.count} parts` : g.count > 1 ? `${g.count} times` : "";
+    box.addEventListener("change", () => { g.on = box.checked; draw(); });
+    label.append(box, dot, more); $("parts").append(label);
+  }
+  let spread = 1; // how much further the parts reach when they are pulled apart
+  // Pulled apart along each direction by where a group lies in it, so that a flat stack opens up as far as a tall one
+  function pullApart() {
+    const by = $("apart").value / 1000, all = [...groups.values()], middle = (g, k) => (g.low[k] + g.high[k]) / 2, most = Math.max(...data.span);
+    for (let k = 0; k < 3; k++) {
+      const at = all.map((g) => middle(g, k)), low = Math.min(...at), high = Math.max(...at), wide = Math.max(high - low, .35 * data.span[k]);
+      for (const g of all) g.away[k] = by * most * (middle(g, k) - (low + high) / 2) / wide;
+    }
+    const reach = Math.max(...all.map((g) => Math.hypot(...[0, 1, 2].map((k) => Math.max(Math.abs(g.low[k] + g.away[k] - whole.centre[k]), Math.abs(g.high[k] + g.away[k] - whole.centre[k]))))));
+    spread = by ? Math.max(1, reach / whole.radius) : 1;
   }
 
   const whole = { centre: data.low.map((v, i) => v + data.span[i] / 2), radius: Math.hypot(...data.span) / 2 };
   let { centre, radius } = whole;
   // look at something else than the part, such as a test bar, from the starting view; with nothing, at the part again
-  const focus = (size) => { ({ centre, radius } = size ? { centre: size.map((v) => v / 2), radius: Math.hypot(...size) / 2 } : whole); eye = { ...home }; };
+  const focus = (size, low = [0, 0, 0]) => { ({ centre, radius } = size ? { centre: size.map((v, k) => low[k] + v / 2), radius: Math.hypot(...size) / 2 } : whole); eye = { ...home }; };
   const home = { yaw: -.7, pitch: .45, zoom: 1, x: 0, y: 0 };
+  const ASIS = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
   let eye = { ...home }, waiting = false, slicer = null, view = null;
   function draw() { if (!waiting) { waiting = true; requestAnimationFrame(paint); } }
   function paint() {
@@ -352,15 +380,15 @@ async function start() {
     gl.viewport(0, 0, w, h); gl.clearColor(.043, .059, .078, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
     const cy = Math.cos(eye.yaw), sy = Math.sin(eye.yaw), cp = Math.cos(eye.pitch), sp = Math.sin(eye.pitch);
     // Z up. Columns of the rotation from part axes to view axes (right, up, toward the viewer).
-    const fit = .88 * eye.zoom / radius * Math.min(1, w / h);
+    const slicing = slicer && slicer.on, reach = radius * (slicing ? 1 : spread), fit = .88 * eye.zoom / reach * Math.min(1, w / h);
     view = { turn: [cy, sp * sy, -cp * sy, -sy, sp * cy, -cp * cy, 0, cp, sp], scale: [fit * h / w, fit], cut: null };
     const look = (spot) => {
       gl.useProgram(spot.program);
       gl.uniformMatrix3fv(spot.turn, false, view.turn); gl.uniform3fv(spot.centre, centre);
-      gl.uniform2f(spot.scale, ...view.scale); gl.uniform2f(spot.shift, eye.x, eye.y); gl.uniform1f(spot.far, radius * 1.3);
+      gl.uniform2f(spot.scale, ...view.scale); gl.uniform2f(spot.shift, eye.x, eye.y); gl.uniform1f(spot.far, reach * 1.3);
     };
     look(solidPaint);
-    const spot = solidPaint, axis = $("axis").value, normal = [0, 0, 0], slicing = slicer && slicer.on, layer = slicing ? slicer.layer() : null;
+    const spot = solidPaint, axis = $("axis").value, normal = [0, 0, 0], layer = slicing ? slicer.layer() : null;
     let limit = 1e9;
     if (slicing) { if (layer) { normal.splice(0, 3, ...layer.up); limit = layer.at; } }
     else if (axis !== "") { // take away the side that faces the viewer in the starting view
@@ -369,8 +397,9 @@ async function start() {
     }
     gl.uniform4f(spot.cut, ...normal, limit); view.cut = [...normal, limit];
     gl.uniform3f(spot.inside, ...(layer ? [.075, .1, .135] : [.93, .45, .27]));
-    for (const part of slicing ? [slicer.part] : parts) {
-      if (!slicing && !part.on) continue;
+    for (const { part, group, place } of slicing ? [{ part: slicer.part, group: null, place: ASIS }] : placed) {
+      if (group && !group.on) continue;
+      gl.uniformMatrix4fv(spot.place, false, place); gl.uniform3fv(spot.away, group ? group.away : [0, 0, 0]);
       gl.bindVertexArray(part.shape); gl.uniform3fv(spot.color, part.color);
       gl.drawElements(gl.TRIANGLES, part.count, gl.UNSIGNED_INT, 0);
     }
@@ -435,6 +464,8 @@ async function start() {
   });
   $("axis").addEventListener("input", () => { $("depth").disabled = $("axis").value === ""; draw(); });
   $("depth").addEventListener("input", draw);
+  for (const e of document.querySelectorAll("[data-only-assembly]")) e.hidden = !data.placed || groups.size < 2;
+  $("apart").addEventListener("input", () => { pullApart(); draw(); });
   for (const id of ["reset", "reset-2"]) $(id).addEventListener("click", () => { eye = { ...home }; draw(); });
   $("axis").value = data.cut === null ? "" : String(data.cut[0]);
   if (data.cut !== null) $("depth").value = data.cut[1] * 1000;
@@ -537,6 +568,7 @@ function slicePanel({ parts, draw, paintFlat, toScreen, pick, canvas, upload, fo
   function newPart() {
     if (me.mode === "test") return newBar();
     me.part = parts[+$("which").value || 0];
+    if (data.placed) focus(me.part.span, me.part.low); // a part is sliced on its own, the way it was drawn
     if (!me.part.mesh) me.part.mesh = S.makeMesh(me.part.points, me.part.faces);
     if (!me.part.edges) me.part.edges = S.neighbours(me.part.mesh);
     const start = S.startingLoad(me.part.mesh), name = "XYZ"[start.axis];
@@ -952,11 +984,11 @@ function slicePanel({ parts, draw, paintFlat, toScreen, pick, canvas, upload, fo
     for (const box of document.querySelectorAll("[data-only]")) box.hidden = box.dataset.only !== name;
     $("which-box").hidden = parts.length < 2 || name === "test";
     $("cutting").hidden = me.on; $("layers").hidden = true; $("mark").hidden = true; ask(null);
-    if (me.part && Object.values(bars).includes(me.part)) focus();
+    if (me.part && (data.placed || Object.values(bars).includes(me.part))) focus();
     solid = null;
     if (!me.on) return draw();
     recall(); materialChosen(); $("own-said").textContent = "";
-    if (name === "slice" && stage.slice) { me.part = stage.slice.part; load = stage.slice.load; changed({ fresh: true }); } else changed({ part: true, fresh: true });
+    if (name === "slice" && stage.slice) { me.part = stage.slice.part; load = stage.slice.load; if (data.placed) focus(me.part.span, me.part.low); changed({ fresh: true }); } else changed({ part: true, fresh: true });
   };
   for (const t of tabs) {
     $("tab-" + t).addEventListener("click", () => show(t));

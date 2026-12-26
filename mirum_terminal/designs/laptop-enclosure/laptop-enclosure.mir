@@ -1,0 +1,122 @@
+language mirum "0.5";
+// A laptop as shapes: every part in its place, nothing that runs. Change lid_angle to open and close it.
+assembly laptop_enclosure {
+  use part base = base;
+  use part rubber_foot = rubber_foot;
+  use part battery = battery;
+  use part board = board;
+  use part screw = screw;
+  use part processor = processor;
+  use part cooler = cooler;
+  use part memory = memory;
+  use part fan = fan;
+  use part frame = frame;
+  use part deck = deck;
+  use part key = key;
+  use part space_bar = space_bar;
+  use part touchpad = touchpad;
+  use part hinge = hinge;
+  use assembly lid = lid;
+  let width = 320 mm;
+  let depth = 220 mm;
+  let base_height = 14 mm;
+  let deck_thickness = 2 mm;
+  let frame_thickness = 1.5 mm;
+  let wall = 2 mm;
+  let board_width = 180 mm;
+  let board_depth = 90 mm;
+  let board_thickness = 1.6 mm;
+  let hole_inset = 5 mm;
+  let post_height = 3 mm;
+  let board_x = 20 mm;
+  let board_y = 100 mm;
+  let keys_width = 268 mm;
+  let keys_from_front = 96 mm;
+  let pad_width = 110 mm;
+  let pad_from_front = 16 mm;
+  let barrel_radius = 4 mm;
+  let hinge_from_back = 6 mm;
+  let hinge_length = 44 mm;
+  let lid_angle = 110 deg;
+  let board_top = wall + post_height + board_thickness;
+  let deck_top = base_height + deck_thickness;
+  let first_key = width / 2 - keys_width / 2 + 1.5 mm;
+  place tray = base;
+  array feet = rubber_foot {
+    at = [
+      [25 mm, 25 mm, 0 mm],
+      [width - 25 mm, 25 mm, 0 mm],
+      [25 mm, depth - 25 mm, 0 mm],
+      [width - 25 mm, depth - 25 mm, 0 mm]
+    ];
+  }
+  place battery_pack = battery {
+    move = [width / 2, 12 mm, wall];
+  }
+  place main_board = board {
+    attach = [corner, tray.post];
+  }
+  array screws = screw {
+    move = [board_x + hole_inset, board_y + hole_inset, board_top];
+    grid = [
+      [board_width - 2 * hole_inset, 0 mm, 0 mm, 2],
+      [0 mm, board_depth - 2 * hole_inset, 0 mm, 2]
+    ];
+  }
+  place cpu = processor {
+    move = [board_x + 45 mm, board_y + 45 mm, board_top];
+  }
+  place heat_sink = cooler {
+    attach = [under, cpu.top];
+  }
+  array memory_modules = memory {
+    move = [board_x + 95 mm, board_y + 12 mm, board_top];
+    grid = [[0 mm, 36 mm, 0 mm, 2]];
+  }
+  place blower = fan {
+    move = [width - 65 mm, board_y + 50 mm, wall];
+  }
+  place key_frame = frame {
+    move = [0 mm, 0 mm, base_height - frame_thickness];
+  }
+  place top_deck = deck {
+    attach = [under, tray.rim];
+  }
+  array keys = key {
+    move = [first_key, keys_from_front + 20.5 mm, base_height];
+    grid = [
+      [19 mm, 0 mm, 0 mm, 14],
+      [0 mm, 19 mm, 0 mm, 4]
+    ];
+  }
+  array bottom_keys = key {
+    move = [first_key, keys_from_front + 1.5 mm, base_height];
+    at = [
+      [0 mm, 0 mm, 0 mm],
+      [19 mm, 0 mm, 0 mm],
+      [38 mm, 0 mm, 0 mm],
+      [57 mm, 0 mm, 0 mm],
+      [190 mm, 0 mm, 0 mm],
+      [209 mm, 0 mm, 0 mm],
+      [228 mm, 0 mm, 0 mm],
+      [247 mm, 0 mm, 0 mm]
+    ];
+  }
+  place space = space_bar {
+    move = [first_key + 76 mm, keys_from_front + 1.5 mm, base_height];
+  }
+  place pad = touchpad {
+    move = [width / 2 - pad_width / 2, pad_from_front, base_height];
+  }
+  array hinges = hinge {
+    move = [30 mm, depth - hinge_from_back, deck_top + barrel_radius];
+    grid = [[width - 60 mm - hinge_length, 0 mm, 0 mm, 2]];
+  }
+  place upper_half = lid {
+    turn = [["X", 0 deg - lid_angle]];
+    move = [0 mm, depth - hinge_from_back, deck_top + barrel_radius];
+  }
+  check clearance(battery_pack, main_board) >= 2 mm;
+  check clearance(heat_sink, key_frame) >= 0.5 mm;
+  check no_interference;
+}

@@ -1,0 +1,16 @@
+language mirum "0.5";
+// A foot under the base.
+part rubber_foot
+  export top = disc.end_cap;
+{
+  let foot_height = 1.5 mm;
+  sketch outline {
+    plane = "XY";
+    offset = 0 mm - foot_height;
+    profile = [["circle", 0 mm, 0 mm, 6 mm]];
+  }
+  extrude disc {
+    profile = outline;
+    distance = foot_height;
+  }
+}

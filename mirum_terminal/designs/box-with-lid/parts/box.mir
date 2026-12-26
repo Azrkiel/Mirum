@@ -1,0 +1,119 @@
+language mirum "0.5";
+part box
+  export rim = [0 mm, 0 mm, height];
+{
+  let length = 100 mm;
+  let width = 70 mm;
+  let height = 40 mm;
+  let wall = 2.5 mm;
+  let screw_inset = 7 mm;
+  sketch outline {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 0 mm, 0 mm],
+      ["line", "u", length, "horizontal"],
+      ["line", "vertical", "v", width],
+      ["line", "u", 0 mm, "horizontal"],
+      ["close"]
+    ];
+  }
+  extrude blank {
+    profile = outline;
+    distance = height;
+  }
+  fillet corners {
+    target = blank;
+    edges = blank.side_edges;
+    radius = 5 mm;
+  }
+  shell tray {
+    target = corners;
+    remove = blank.end_cap;
+    thickness = wall;
+  }
+  sketch post_front_outline {
+    plane = "XY";
+    offset = wall / 2;
+    profile = [["circle", screw_inset, screw_inset, 5 mm]];
+  }
+  extrude post_front {
+    profile = post_front_outline;
+    distance = height - wall / 2;
+  }
+  pattern posts_front {
+    target = post_front;
+    arrangement = "linear";
+    count = 2;
+    direction = "X";
+    spacing = length - 2 * screw_inset;
+  }
+  boolean half_posts {
+    operation = "union";
+    target = tray;
+    tool = posts_front;
+  }
+  sketch post_back_outline {
+    plane = "XY";
+    offset = wall / 2;
+    profile = [["circle", screw_inset, width - screw_inset, 5 mm]];
+  }
+  extrude post_back {
+    profile = post_back_outline;
+    distance = height - wall / 2;
+  }
+  pattern posts_back {
+    target = post_back;
+    arrangement = "linear";
+    count = 2;
+    direction = "X";
+    spacing = length - 2 * screw_inset;
+  }
+  boolean with_posts {
+    operation = "union";
+    target = half_posts;
+    tool = posts_back;
+  }
+  sketch hole_front_outline {
+    plane = "XY";
+    offset = height - 12 mm;
+    profile = [["circle", screw_inset, screw_inset, 1.25 mm]];
+  }
+  extrude hole_front {
+    profile = hole_front_outline;
+    distance = 13 mm;
+  }
+  pattern holes_front {
+    target = hole_front;
+    arrangement = "linear";
+    count = 2;
+    direction = "X";
+    spacing = length - 2 * screw_inset;
+  }
+  boolean half_drilled {
+    operation = "subtract";
+    target = with_posts;
+    tool = holes_front;
+  }
+  sketch hole_back_outline {
+    plane = "XY";
+    offset = height - 12 mm;
+    profile = [["circle", screw_inset, width - screw_inset, 1.25 mm]];
+  }
+  extrude hole_back {
+    profile = hole_back_outline;
+    distance = 13 mm;
+  }
+  pattern holes_back {
+    target = hole_back;
+    arrangement = "linear";
+    count = 2;
+    direction = "X";
+    spacing = length - 2 * screw_inset;
+  }
+  boolean drilled {
+    operation = "subtract";
+    target = half_drilled;
+    tool = holes_back;
+  }
+}

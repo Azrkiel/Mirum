@@ -36,8 +36,17 @@ def _real(x) -> str:
     return text if '.' in text else text + '.'
 
 
-def _xcaf(root, shapes: dict):
-    """(document, the marker of each (assembly hash, item index)) with one component per item."""
+def product_name(node, names: dict | None = None) -> str:
+    """What the file calls a part or an assembly: its hash, or what ``names`` (content hash -> name) has for it."""
+    if names is not None:
+        return names[node.content_sha256]
+    key = node.content_sha256[:12]
+    return f'part {key}' if isinstance(node, Part) else f'assembly {node.name} {key}'
+
+
+def _xcaf(root, shapes: dict, names: dict | None = None):
+    """(document, the marker of each (assembly hash, item index)) with one component per item. With ``names`` every
+    instance is also called what its item is called."""
     from OCP.TCollection import TCollection_ExtendedString
     from OCP.TDataStd import TDataStd_Name
     from OCP.TDocStd import TDocStd_Document
@@ -59,17 +68,19 @@ def _xcaf(root, shapes: dict):
             return labels[key]
         if isinstance(node, Part):
             lab = tool.AddShape(shapes[key], False)
-            TDataStd_Name.Set_s(lab, TCollection_ExtendedString('part ' + key[:12]))
+            TDataStd_Name.Set_s(lab, TCollection_ExtendedString(product_name(node, names)))
         else:
             lab = tool.NewShape()
-            TDataStd_Name.Set_s(lab, TCollection_ExtendedString('assembly ' + node.name + ' ' + key[:12]))
+            TDataStd_Name.Set_s(lab, TCollection_ExtendedString(product_name(node, names)))
             for it in node.items:
                 child = label(it.child)
                 counter[0] += 1
                 mark = (MARK_X + counter[0], 0.0, 0.0)
                 trsf = gp_Trsf()
                 trsf.SetTranslation(gp_Vec(*mark))
-                tool.AddComponent(lab, child, TopLoc_Location(trsf))
+                instance = tool.AddComponent(lab, child, TopLoc_Location(trsf))
+                if names is not None:
+                    TDataStd_Name.Set_s(instance, TCollection_ExtendedString(it.name))
                 markers[mark[0]] = (node, it)
         labels[key] = lab
         return lab
@@ -105,12 +116,15 @@ def _point_of(entities, a2p: int) -> tuple:
     return tuple(float(x) for x in nums.split(','))
 
 
-def write(root, shapes: dict, path: Path) -> dict:
-    """Write the STEP file; returns {'products', 'instances', 'bytes'}."""
+def write(root, shapes: dict, path: Path, names: dict | None = None) -> dict:
+    """Write the STEP file; returns {'products', 'instances', 'bytes'}. ``names``: content hash -> the name of that
+    product, one of its own for each."""
     from OCP.STEPCAFControl import STEPCAFControl_Writer
     from OCP.STEPControl import STEPControl_AsIs
     from OCP.IFSelect import IFSelect_RetDone
-    doc, markers = _xcaf(root, shapes)
+    if names is not None and len(set(names.values())) != len(names):
+        raise ValueError('two products have the same name')
+    doc, markers = _xcaf(root, shapes, names)
     template = path.with_suffix('.template.step')
     writer = STEPCAFControl_Writer()
     writer.Transfer(doc, STEPControl_AsIs)

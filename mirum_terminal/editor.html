@@ -51,6 +51,11 @@ aside { border-left: 1px solid var(--line); padding: 16px; }
 .size .worth { color: var(--dim); }
 .size.formula > input { grid-column: 1 / -1; }
 ul { list-style: none; margin: 0; padding: 0; }
+#up { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 16px; }
+#up p { flex: 1 1 100%; }
+#up button { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 8px; }
+#designs .step > .put { min-height: 24px; padding: 0 8px; margin-right: 4px; font-size: 12px; }
+.threes { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; align-items: start; }
 #tree ul { margin-left: 28px; border-left: 1px solid var(--line); }
 .step { display: flex; align-items: center; border-radius: 4px; border-top: 2px solid transparent; }
 .step > .fold { min-height: 28px; width: 20px; padding: 0; border-color: transparent; background: none; color: var(--dim); }
@@ -156,6 +161,11 @@ dialog .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
         <button type="button" data-add="loft" data-icon="loft" title="Join two outlines at different heights"><span class="word">Taper (loft)</span></button>
       </div></div>
   </div>
+  <div class="group words" role="group" aria-label="Add a part" id="add-part" hidden>
+    <button type="button" id="new-part" data-icon="part" title="Add a new part, a plain block to change into what you need"><span class="word">New part</span></button>
+    <button type="button" id="again" data-icon="copy" title="Place the chosen part once more"><span class="word">Copy</span></button>
+    <button type="button" id="repeat" data-icon="pattern" title="Repeat the chosen part in rows"><span class="word">Repeat</span></button>
+  </div>
   <span id="state" role="status"></span>
   <button type="button" id="save" class="main">Save part</button>
 </header>
@@ -164,22 +174,26 @@ dialog .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
     <button role="tab" type="button" id="tab-steps" aria-selected="true" aria-controls="panel-steps">Steps</button>
     <button role="tab" type="button" id="tab-code" aria-selected="false" aria-controls="panel-code" tabindex="-1">Reverie code</button>
   </div>
+  <div id="up" hidden></div>
   <div id="panel-steps" role="tabpanel" aria-labelledby="tab-steps">
-    <h2>Steps</h2>
+    <h2 id="tree-title">Steps</h2>
     <ul id="tree"></ul>
+    <div id="different" hidden><h2>Different parts</h2><ul id="designs"></ul></div>
     <h2>Sizes <button type="button" id="new-size">Add</button></h2>
     <div id="sizes"></div>
   </div>
   <div id="panel-code" role="tabpanel" aria-labelledby="tab-code" hidden>
-    <label for="code">The same steps, as Reverie. Change anything and apply it.</label>
+    <label for="code">The same thing, as Reverie. Change anything and apply it.</label>
     <textarea id="code" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
     <p id="code-said" class="bad" role="alert"></p>
     <button type="button" id="code-apply">Apply</button>
+    <button type="button" id="code-back" hidden>Drop what I typed</button>
   </div>
 </nav>
 <main>
   <canvas id="view" tabindex="0" aria-label="3D view of the part. Drag to turn it, scroll to zoom, arrow keys also turn it. Click a face to open the step that made it."></canvas>
   <div class="note wrong" id="wrong" role="alert" hidden><span id="wrong-text"></span><button type="button" id="wrong-open">Open it</button><button type="button" id="wrong-undo">Undo</button></div>
+  <div class="note wrong" id="overlap" role="status" hidden><span id="overlap-text"></span><button type="button" id="overlap-next">Show it</button></div>
   <div class="note" id="back" hidden><span id="back-text"></span><button type="button" id="back-end">Show all steps</button></div>
   <div class="note asks" id="ask" role="status" hidden><span id="ask-text"></span><select id="ask-group" aria-label="Pick several at once"></select><button type="button" id="ask-done" class="main">Done</button><button type="button" id="ask-stop">Cancel</button></div>
   <div id="views" role="group" aria-label="Look from">
@@ -212,7 +226,8 @@ const ICONS = {
   subtract: "M2 4h3v5h6V4h3v10H2z", intersect: "M2 2h8v8H2z M6 6h8v8H6z", hole: "M2 4h12v10H2z M6 4v10 M10 4v10", revolve: "M8 1v14 M4 4c0-1.4 8-1.4 8 0v7c0 1.8-8 1.8-8 0z",
   fillet: "M2 14V8a6 6 0 0 1 6-6h6", chamfer: "M2 14V8l6-6h6", shell: "M2 3v11h12V3h-3v8H5V3z", pattern: "M2 2h4v4H2z M10 2h4v4h-4z M2 10h4v4H2z M10 10h4v4h-4z",
   sweep: "M3 14V9a5 5 0 0 1 5-5h6 M6 14V9a2 2 0 0 1 2-2h6", loft: "M2 14h12 M5 3h6 M2 14L5 3 M14 14L11 3", fold: "M5 2l6 6-6 6", copy: "M2 2h8v8H2z M6 12v2h8V6h-2",
-  undo: "M6 3L2 7l4 4 M2 7h7a4 4 0 0 1 0 8H7", redo: "M10 3l4 4-4 4 M14 7H7a4 4 0 0 0 0 8h2", back: "M2 8h12 M5 5L2 8l3 3 M14 3v10" };
+  undo: "M6 3L2 7l4 4 M2 7h7a4 4 0 0 1 0 8H7", redo: "M10 3l4 4-4 4 M14 7H7a4 4 0 0 0 0 8h2", back: "M2 8h12 M5 5L2 8l3 3 M14 3v10",
+  part: "M8 2l6 3v6l-6 3-6-3V5z M2 5l6 3 6-3 M8 8v6", assembly: "M2 9l3-1.5L8 9v4l-3 1.5L2 13z M8 9l3-1.5L14 9v4l-3 1.5L8 13z M5 3l3-1.5L11 3v4L8 8.5 5 7z", up: "M10 3L5 8l5 5" };
 function icon(name) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), path = document.createElementNS("http://www.w3.org/2000/svg", "path");
   svg.setAttribute("class", "icon"); svg.setAttribute("viewBox", "0 0 16 16"); svg.setAttribute("aria-hidden", "true"); path.setAttribute("d", ICONS[name] ?? ICONS.extrude); svg.append(path);
@@ -222,6 +237,7 @@ for (const b of document.querySelectorAll("[data-icon]")) { b.prepend(icon(b.dat
 
 // ---- talking to Mirum
 let state = null, model = null, look = { at: null }, chosen = null, near = null, wrong = null, picking = null;
+let fits = null, fitsAt = 0, trail = []; // which parts overlap, which of those to show next, and the assemblies that were opened on the way
 class Gone extends Error {}
 async function ask(what, body) {
   let reply;
@@ -243,13 +259,25 @@ function edit(what) {
     const reply = await ask("edit", { ...what, number: state.number });
     if (reply.state) take(reply.state);
     if (reply.refused) return reply.refused;
+    if (reply.state?.also?.length) say(`The same size changed in ${spelled(reply.state.also)} too.`);
     return "";
   });
 }
+const spelled = (list) => list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`;
 const tried = async (what) => { const why = await edit(what); if (why) say(why); return why; };
 function take(next) {
   const before = state;
   state = next;
+  if (state.assembly) { // what is placed takes the place of the steps
+    state.design.tree = state.assembly.placed.map((p) => [p.name, []]);
+    state.design.steps = Object.fromEntries(state.assembly.placed.map((p) => [p.name, { label: p.label, kind: p.assembly ? "assembly" : "part", does: p.design_label, about: p.count > 1 ? `x ${p.count}` : "", note: p.note, fields: [], solid: false }]));
+  }
+  if (before && before.model?.open !== state.model?.open) { // another part: nothing that was chosen or shown is about it
+    chosen = near = look.at = wrong = picking = hover = model = null;
+    delete $("code").dataset.changed; $("code-said").textContent = "";
+    $("code").value = state.design.source;
+  }
+  if (!before || before.number !== state.number) { fits = null; delete document.body.dataset.measured; }
   const steps = state.design.steps;
   if (state.show && steps[state.show]) { near = null; chosen = state.show; unfolded.add(mainOf(chosen)); }
   if (chosen && !steps[chosen]) { chosen = null; near = null; }
@@ -280,7 +308,18 @@ async function rebuild() {
       if (picking) picked();
       draw();
     }
+    measure(state.number);
   } finally { making = false; ended(); clearTimeout(slow); $("busy").hidden = $("busy-stop").hidden = true; }
+}
+async function measure(number) { // which parts overlap: it can take a while, so it comes after the picture, a bit with every answer
+  if (!state.assembly || wrong) return;
+  for (let reply; ;) {
+    reply = await ask("measure", { number });
+    if (number !== state.number || making || !reply.measured) return;
+    if (reply.measured.done) { fits = reply.measured; fitsAt = 0; break; }
+  }
+  document.body.dataset.measured = "yes";
+  draw();
 }
 $("busy-stop").addEventListener("click", () => ask("stop", {}));
 
@@ -298,15 +337,54 @@ function family(name) { // the steps whose faces light up with this one
 }
 function choose(name, part = null) { chosen = name; near = part; if (name) unfolded.add(mainOf(name)); draw(); if (chosen) document.querySelector(".step.on")?.scrollIntoView({ block: "nearest" }); }
 
-function draw() { drawBar(); drawSizes(); drawTree(); drawPanel(); drawNotes(); paintFaces(); scene.sketches = sketchLines(); repaint(); }
+function draw() { drawBar(); drawUp(); drawSizes(); drawTree(); drawDesigns(); drawPanel(); drawNotes(); paintFaces(); scene.sketches = sketchLines(); repaint(); }
 function drawBar() {
   document.title = `${state.unsaved ? "* " : ""}${state.title} | Mirum`;
   $("title").textContent = state.title; $("title").title = state.title;
   $("undo").disabled = state.undo === null; $("redo").disabled = state.redo === null;
   $("undo").title = state.undo ? `Undo: ${state.undo}` : "Nothing to undo"; $("redo").title = state.redo ? `Redo: ${state.redo}` : "Nothing to redo";
-  if (!$("save").dataset.busy) { $("state").textContent = state.unsaved ? "Not saved" : ""; $("save").disabled = !!wrong; $("save").title = wrong ? "Fix the step that is marked first" : "Make the CAD file and the drawing"; }
+  $("add").hidden = !!state.assembly; $("add-part").hidden = !state.assembly;
+  $("again").disabled = $("repeat").disabled = !chosen; $("code-back").hidden = !$("code").dataset.changed;
+  $("tab-steps").textContent = $("tree-title").textContent = state.assembly ? "Parts" : "Steps";
+  if (!$("save").dataset.busy) { $("save").textContent = saveText(); $("state").textContent = state.unsaved ? "Not saved" : ""; $("save").disabled = !!wrong; $("save").title = wrong ? "Fix the step that is marked first" : "Make the CAD file and the drawing"; }
   if (document.activeElement !== $("code") && !$("code").dataset.changed) $("code").value = state.design.source;
 }
+
+const saveText = () => state.model ? "Save assembly" : "Save part";
+const designOf = (name) => state.model.designs.find((d) => d.name === name);
+function drawUp() { // the way back from a part to the assembly it is in
+  $("up").hidden = !state.model || state.model.open === state.model.root;
+  if ($("up").hidden) { trail = []; return; }
+  const here = designOf(state.model.open), over = [state.model.root, ...trail.filter((t) => t !== state.model.root && t !== here.name && designOf(t))];
+  $("up").replaceChildren(...over.map((t) => make("button", { type: "button", onclick: () => openDesign(t) }, icon("up"), designOf(t).label)), make("p", {}, `${here.label}${here.count > 1 ? `: a change here changes all ${here.count} of them` : ""}`));
+}
+async function openDesign(name) {
+  if ($("code").dataset.changed) return say("What you typed in the code is not applied yet. Apply it or drop it first.");
+  const from = state.model.open;
+  if (await tried({ do: "open", design: name })) return;
+  if (trail.includes(name)) trail = trail.slice(0, trail.indexOf(name)); else if (name !== state.model.root) trail.push(from);
+  drawUp();
+}
+function drawDesigns() {
+  $("different").hidden = !state.assembly;
+  if (!state.assembly) return;
+  keeping($("designs"), () => $("designs").replaceChildren(...state.model.designs.filter((d) => d.name !== state.model.open && d.name !== state.model.root).map((d) => {
+    const open = make("button", { type: "button", className: "open", title: `Change ${d.label}`, onclick: () => openDesign(d.name) }, icon(d.assembly ? "assembly" : "part"), make("span", { className: "name" }, d.label), make("span", { className: "about" }, d.count ? `x ${d.count}` : ""));
+    open.dataset.key = `design-${d.name}`; open.dataset.design = d.name;
+    return make("li", {}, make("div", { className: "step" }, open, make("button", { type: "button", className: "put", title: `Place one more ${d.label}`, onclick: () => tried({ do: "place", design: d.name, spot: above() }) }, "Place")));
+  })));
+}
+const above = () => model ? [(model.low[0] + model.high[0]) / 2, (model.low[1] + model.high[1]) / 2, model.high[2]] : [0, 0, 0];
+const across = () => model ? Math.hypot(...model.high.map((v, k) => v - model.low[k])) : 100;
+const around = (name) => { // the largest extent of what a placement places, for steps between copies
+  const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity], first = model?.made_by.findIndex((m) => m[0] === name) ?? -1;
+  if (first < 0) return 20;
+  for (let k = 0; k < model.owner.length; k++) if (model.owner[k] === first) for (let a = 0; a < 3; a++) { low[a] = Math.min(low[a], model.points[3 * k + a]); high[a] = Math.max(high[a], model.points[3 * k + a]); }
+  return Math.max(.5, ...high.map((v, k) => v - low[k])) * .6;
+};
+$("new-part").addEventListener("click", () => tried({ do: "new part", size: across(), spot: above() }));
+$("again").addEventListener("click", () => tried({ do: "again", name: chosen, size: around(chosen) }));
+$("repeat").addEventListener("click", () => { if (placement(chosen).pattern) say("It repeats already. Change how in the panel on the right."); else tried({ do: "pattern", name: chosen, layout: "grid", size: around(chosen) }); });
 
 // A box for a number or a formula. It sends what was typed on Enter or when it is left, and says under it what is wrong.
 function amountBox(text, send, more = {}) {
@@ -341,7 +419,7 @@ function drawSizes() {
   keeping($("sizes"), () => $("sizes").replaceChildren(...state.design.sizes.map((s) => {
     const id = `size-${s.name}`, [box, why] = amountBox(s.text, (text) => edit({ do: "size", name: s.name, text }), { id });
     box.dataset.key = id;
-    return make("div", { className: `size${s.plain ? "" : " formula"}`, title: `${s.label}: used in ${s.uses} place${s.uses === 1 ? "" : "s"}` }, make("label", { htmlFor: id }, s.label), box, s.plain ? null : make("span", { className: "worth" }, `= ${s.worth}`), why);
+    return make("div", { className: `size${s.plain ? "" : " formula"}`, title: `${s.label}: used in ${s.uses} place${s.uses === 1 ? "" : "s"}${state.model?.shared[s.name] ? `. The same size is in ${spelled(state.model.shared[s.name])}, and changes there too` : ""}` }, make("label", { htmlFor: id }, s.label), box, s.plain ? null : make("span", { className: "worth" }, `= ${s.worth}`), why);
   }), ...state.design.sizes.length ? [] : [make("p", {}, "No named sizes. Add one to use it in several steps.")]));
 }
 
@@ -350,20 +428,21 @@ const unfolded = new Set(); // the steps whose own steps are shown
 function drawTree() {
   const line = state.design.tree, order = line.map((n) => n[0]), stop = look.at ? order.indexOf(mainOf(look.at)) : -1;
   const row = ([name, inside], depth, place) => {
-    const s = step(name), main = depth === 0, key = `step-${name}`;
-    const open = make("button", { type: "button", className: "open", onclick: () => choose(name) }, icon(iconOf(s)), make("span", { className: "name" }, s.label), make("span", { className: "about" }, wrong && (wrong.step === name || main && mainOf(wrong.step) === name) ? "! not built" : s.about || s.does));
+    const s = step(name), clash = fits?.overlaps.some((o) => o.placed.includes(name)), main = depth === 0, key = `step-${name}`;
+    const open = make("button", { type: "button", className: "open", onclick: () => choose(name) }, icon(iconOf(s)), make("span", { className: "name" }, s.label), make("span", { className: "about" }, wrong && (wrong.step === name || main && mainOf(wrong.step) === name) ? "! not built" : clash ? "! overlaps" : s.about || s.does));
     open.dataset.key = key; open.dataset.step = name; open.title = `${s.does}: ${s.label}${s.note ? `. ${s.note}` : ""}`;
     if (chosen === name) open.setAttribute("aria-current", "true");
     open.addEventListener("keydown", (e) => {
       const rows = [...$("tree").querySelectorAll(".open")], by = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-      if (by && !e.altKey) { e.preventDefault(); rows[rows.indexOf(open) + by]?.focus(); } else if (by && main) { e.preventDefault(); nudge(name, by); } else if (e.key === "Delete") tried({ do: "delete", name });
+      if (by && !e.altKey) { e.preventDefault(); rows[rows.indexOf(open) + by]?.focus(); } else if (by && main && !state.assembly) { e.preventDefault(); nudge(name, by); } else if (e.key === "Delete") tried({ do: "delete", name });
     });
     const back = main && s.solid ? make("button", { type: "button", className: "back", title: `Show the part right after ${s.label}`, onclick: () => rollTo(look.at === name ? null : name) }, icon("back")) : null;
     if (back) { back.setAttribute("aria-label", `Show the part right after ${s.label}`); back.setAttribute("aria-pressed", look.at === name); }
     const fold = make("button", { type: "button", className: `fold${inside.length ? "" : " none"}`, onclick: () => { if (!unfolded.delete(name)) unfolded.add(name); drawTree(); } }, icon("fold")), shown = !main || unfolded.has(name);
     fold.setAttribute("aria-expanded", shown); fold.setAttribute("aria-label", `The steps inside ${s.label}`); fold.dataset.key = `fold-${name}`;
-    const div = make("div", { className: `step${chosen === name ? " on" : ""}${wrong && mainOf(wrong.step) === name || wrong?.step === name ? " broken" : ""}` }, main ? fold : null, open, back);
-    if (main && place > 0) {
+    const div = make("div", { className: `step${chosen === name ? " on" : ""}${wrong && mainOf(wrong.step) === name || wrong?.step === name || clash ? " broken" : ""}` }, main ? fold : null, open, back);
+    if (state.assembly) open.addEventListener("dblclick", () => openDesign(placement(name).design));
+    if (main && place > 0 && !state.assembly) {
       div.draggable = true;
       div.addEventListener("dragstart", (e) => { dragged = name; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", s.label); });
       div.addEventListener("dragend", () => { dragged = null; for (const d of $("tree").querySelectorAll(".drop, .drop-end")) d.classList.remove("drop", "drop-end"); });
@@ -390,6 +469,7 @@ const labelOf = (size) => state.design.sizes.find((s) => s.name === size)?.label
 function drawPanel() {
   keeping($("panel"), () => {
     if (!chosen) return $("panel").replaceChildren(...idle());
+    if (state.assembly) return $("panel").replaceChildren(...placed(placement(chosen)));
     const s = step(chosen), node = under(state.design.tree, chosen) ?? [chosen, []], order = state.design.tree.map((n) => n[0]), place = order.indexOf(chosen);
     const [name, why] = amountBox(s.label, (to) => edit({ do: "rename", name: chosen, to }), { ariaLabel: "Name of the step" });
     name.dataset.key = "name";
@@ -404,10 +484,56 @@ function idle() {
   const facts = make("dl", {});
   if (model) {
     const size = model.high.map((v, k) => v - model.low[k]);
-    for (const [k, v] of [["Size", `${size.map((x) => x.toFixed(1)).join(" x ")} mm`], ["Volume", `${(model.volume / 1000).toFixed(1)} cm3`], ["Steps", String(Object.keys(state.design.steps).length)]]) facts.append(make("dt", {}, k), make("dd", {}, v));
+    for (const [k, v] of [["Size", `${size.map((x) => x.toFixed(1)).join(" x ")} mm`], ["Volume", `${(model.volume / 1000).toFixed(1)} cm3`], ...(state.assembly ? together() : [["Steps", String(Object.keys(state.design.steps).length)]])]) facts.append(make("dt", {}, k), make("dd", {}, v));
   }
+  if (state.assembly) return [make("h2", {}, "Pick a part to move it"), make("p", {}, "Click a part in the picture or in the list. Double-click it to change the part itself."), facts,
+    fits?.loose.length ? make("p", {}, `Not touching the rest: ${fits.loose.join(", ")}.`) : null, ...state.assembly.checks.map((c) => make("p", {}, `Checked when you save: ${c}.`))].filter(Boolean);
   return [make("h2", {}, "Pick a step to change it"), make("p", {}, "Click a step in the list, or a face of the part. Drag a step in the list to do it earlier or later."), facts];
 }
+const together = () => [["Parts", String(state.assembly.placed.length && model.made_by.length)], ["Different parts", String(state.model.designs.filter((d) => !d.assembly).length)], ["Overlaps", wrong ? "" : fits ? String(fits.count || "none") : "looking..."]];
+
+// ---- one placed part: where it is, how it is turned, and how it repeats
+const placement = (name) => state.assembly.placed.find((p) => p.name === name);
+function placed(p) {
+  const name = p.name, [title, why] = amountBox(p.label, (to) => edit({ do: "rename", name, to }), { ariaLabel: "Name of the part here" }), size = () => around(name);
+  title.dataset.key = "name";
+  const number = (label, key, f, what) => { // one number of it, with what it is written as
+    const [box, said] = amountBox(f.text, (text) => edit({ ...what, name, text }), { id: `at-${key}` });
+    box.dataset.key = `at-${key}`;
+    return make("div", { className: "field" }, make("label", { htmlFor: `at-${key}` }, label), box, notesOn(f, () => tried({ ...what, name, text: f.worth, own: true })), said);
+  };
+  const choice = (label, key, options, now, send) => {
+    const pick = make("select", { id: `at-${key}`, ariaLabel: label, onchange: async () => { if (await tried(send(pick.value))) pick.value = now; } }, ...options.map(([v, t]) => make("option", { value: v, selected: v === now }, t)));
+    pick.dataset.key = `at-${key}`;
+    return make("div", { className: "field" }, make("label", { htmlFor: `at-${key}` }, label), pick);
+  };
+  const button = (text, what) => make("button", { type: "button", onclick: () => tried({ ...what, name }) }, text), AXES = [["X", "about X"], ["Y", "about Y"], ["Z", "about Z"]];
+  const card = (text, ...inside) => make("section", { className: "card" }, make("h3", {}, text), ...inside);
+  const point = (ref) => { const [part, what] = ref.split("."); return `${nameOf(part)}: ${what.replace(/_/g, " ")}`; };
+
+  const clash = fits?.overlaps.filter((o) => o.placed.includes(name)) ?? [];
+  const at = p.attach
+    ? card("Attached", ...(p.anchors.length ? [choice("This point of it", "mine", p.points.map((n) => [n, n.replace(/_/g, " ")]), p.attach[0], (mine) => ({ do: "attach", name, mine, to: p.attach[1] })), choice("sits on", "to", p.anchors.map((n) => [n, point(n)]), p.attach[1], (to) => ({ do: "attach", name, mine: p.attach[0], to }))] : [make("p", {}, `Its ${p.attach[0].replace(/_/g, " ")} sits on ${point(p.attach[1])}`)]),
+      make("p", {}, `At ${p.at.join(", ")} mm`), button("Let it go, and move it freely", { do: "attach", to: null }))
+    : card("Position", make("div", { className: "threes" }, ...["X", "Y", "Z"].map((a, k) => number(a, `move-${k}`, p.move[k], { do: "move", along: k }))),
+      p.kind === "place" && p.points.length && p.anchors.length ? button("Attach it to another part", { do: "attach", mine: p.points[0], to: p.anchors.at(-1) }) : null);
+  const turns = card("Turned", ...p.turn.map((t, k) => make("div", { className: "threes" }, choice(k ? "then" : "First", `axis-${k}`, AXES, t.axis, (axis) => ({ do: "turn", name, k, axis })), number("by", `turn-${k}`, t, { do: "turn", k }), button("Remove", { do: "turn", k, drop: true }))),
+    p.turn.length < 3 ? button(p.turn.length ? "Turn it again" : "Turn it", { do: "turn", k: p.turn.length, axis: "Z" }) : null);
+  const q = p.pattern, rows = q ? q.rows.map((row, k) => {
+    const cell = (label, n) => number(label, `row-${k}-${n}`, row[n], { do: "pattern", row: k, at: n });
+    const less = q.rows.length > 1 && q.kind !== "ring" ? button("Remove", { do: "pattern", drop: k }) : null;
+    if (q.kind === "ring") return make("div", { className: "threes" }, choice("Around", "ring", AXES.map(([v]) => [v, v]), row[0].axis, (text) => ({ do: "pattern", name, row: 0, at: 0, text })), cell("Angle between", 1), cell("How many", 2));
+    return make("div", { className: "threes" }, ...["X", "Y", "Z"].map((a, n) => cell(q.kind === "grid" ? `${a} step` : a, n)), q.kind === "grid" ? cell("How many", 3) : null, less);
+  }) : [];
+  const repeats = card("How often", choice("It is there", "layout", [["single", "once"], ["grid", "in rows"], ["ring", "in a ring"], ["at", "at places you give"]], q?.kind ?? "single", (layout) => ({ do: "pattern", name, layout, size: size() })), ...rows,
+    q && q.more ? make("p", {}, `And ${q.more} more, in the code.`) : null,
+    q && (q.kind === "at" || q.kind === "grid" && q.rows.length < 3) ? make("button", { type: "button", onclick: () => tried({ do: "pattern", name, add: true, size: size() }) }, q.kind === "grid" ? "Repeat the rows too" : "Another place") : null);
+  return [make("div", { className: "head" }, icon(p.assembly ? "assembly" : "part"), title), why,
+    make("div", { className: "does" }, make("span", {}, `${p.design_label}${p.count > 1 ? ` x ${p.count}` : ""}`), make("button", { type: "button", id: "open-part", onclick: () => openDesign(p.design) }, "Change the part"), button("Delete", { do: "delete" })),
+    p.note ? make("p", {}, p.note) : null, ...clash.slice(0, 5).map((o) => make("p", { className: "bad" }, overlapText(o))), at, turns, repeats].filter(Boolean);
+}
+const overlapText = (o) => `${o.parts[0]} and ${o.parts[1]} take up the same space (${o.volume < .1 ? "less than 0.1" : o.volume.toFixed(1)} mm3).`;
+
 function card(name, titled) {
   const s = step(name), box = make("section", { className: `card${near === name ? " near" : ""}` });
   if (titled) box.append(make("h3", {}, icon(iconOf(s)), s.label));
@@ -522,13 +648,16 @@ function outline(name, f) {
 // ---- notes over the part
 function drawNotes() {
   $("wrong").hidden = !wrong || !!picking;
-  if (wrong) { $("wrong-text").textContent = wrong.step ? `${nameOf(wrong.step)} could not be built. ${wrong.why} The part is shown as it is before that step.` : `The part could not be built: ${wrong.why}`; $("wrong-open").hidden = !wrong.step || !step(wrong.step); $("wrong-undo").hidden = state.undo === null; }
+  if (wrong) { $("wrong-open").textContent = wrong.design ? `Open ${designOf(wrong.design)?.label ?? "it"}` : "Open it"; $("wrong-text").textContent = wrong.step ? `${nameOf(wrong.step)} could not be built. ${wrong.why} The part is shown as it is before that step.` : `${state.assembly ? "The assembly" : "The part"} could not be built. ${wrong.why}`; $("wrong-open").hidden = !wrong.design && (!wrong.step || !step(wrong.step)); $("wrong-undo").hidden = state.undo === null; }
+  $("overlap").hidden = !fits?.count || !!wrong || !state.assembly;
+  if (!$("overlap").hidden) { const o = fits.overlaps[Math.max(0, fitsAt - 1)]; $("overlap-text").textContent = `${overlapText(o)}${fits.count > 1 ? ` ${fits.count - 1} more place${fits.count > 2 ? "s" : ""} like this.` : ""}`; $("overlap-next").textContent = fitsAt && fits.count > 1 ? "Next" : "Show it"; }
   $("back").hidden = !look.at || !!wrong || !!picking;
   if (look.at) $("back-text").textContent = `The part right after ${nameOf(look.at)}. New steps go in here.`;
   $("ask").hidden = !picking; canvas.classList.toggle("picking", !!picking);
   for (const b of document.querySelectorAll("[data-add]")) b.setAttribute("aria-pressed", picking?.kind === b.dataset.add);
 }
-$("wrong-open").addEventListener("click", () => choose(mainOf(wrong.step), wrong.step));
+$("overlap-next").addEventListener("click", () => { const o = fits.overlaps[fitsAt % fits.overlaps.length]; fitsAt = fitsAt % fits.overlaps.length + 1; choose(o.placed[1] ?? o.placed[0]); });
+$("wrong-open").addEventListener("click", () => wrong.design ? openDesign(wrong.design) : choose(mainOf(wrong.step), wrong.step));
 $("wrong-undo").addEventListener("click", () => tried({ do: "undo" }));
 $("back-end").addEventListener("click", () => rollTo(null));
 $("undo").addEventListener("click", () => tried({ do: "undo" }));
@@ -609,7 +738,8 @@ function toCode() { // to the chosen step
   const n = state.design.source.split("\n").findIndex((l) => new RegExp(`^\\s*\\w+ ${chosen} \\{`).test(l));
   if (n >= 0) toLine(n + 1);
 }
-$("code").addEventListener("input", () => { $("code").dataset.changed = "yes"; $("code-said").textContent = ""; });
+$("code").addEventListener("input", () => { $("code").dataset.changed = "yes"; $("code-back").hidden = false; $("code-said").textContent = ""; });
+$("code-back").addEventListener("click", () => { delete $("code").dataset.changed; $("code-said").textContent = ""; $("code").value = state.design.source; $("code-back").hidden = true; });
 $("code-apply").addEventListener("click", async () => {
   $("code-said").textContent = "";
   const reply = await inTurn(() => ask("edit", { do: "code", text: $("code").value, number: state.number }));
@@ -627,25 +757,25 @@ async function save() {
   try {
     const reply = await ask("save", {});
     if (reply.refused) return say(`It was not saved. ${reply.refused}`);
-    $("saved-title").textContent = reply.wrong.length ? "Saved, but a check did not pass" : "Saved as a new part";
-    $("saved-text").replaceChildren(...[...reply.wrong.map((w) => make("p", { className: "bad" }, w)), make("p", {}, reply.folder), make("p", {}, `In it: ${reply.files.join(", ")}.`), ...solidWorks(reply.files), make("p", {}, "The part you started from has not changed.")]);
+    $("saved-title").textContent = reply.wrong.length ? "Saved, but a check did not pass" : state.model ? "Saved as a new assembly" : "Saved as a new part";
+    $("saved-text").replaceChildren(...[...reply.wrong.map((w) => make("p", { className: "bad" }, w)), make("p", {}, reply.folder), make("p", {}, `In it: ${reply.files.join(", ")}.`), ...solidWorks(reply.files), make("p", {}, `The ${state.model ? "assembly" : "part"} you started from has not changed.`)]);
     $("saved").showModal();
     state.unsaved = reply.state.unsaved;
-  } finally { clearInterval(watch); delete $("save").dataset.busy; $("save").textContent = "Save part"; drawBar(); }
+  } finally { clearInterval(watch); delete $("save").dataset.busy; drawBar(); }
 }
 $("save").addEventListener("click", save);
 $("saved-close").addEventListener("click", () => $("saved").close());
 $("saved-view").addEventListener("click", async () => { const reply = await ask("open", {}); if (reply.refused) say(reply.refused); $("saved").close(); });
-$("gone-keep").addEventListener("click", () => { const link = make("a", { download: `${state.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "part"}.mir`, href: URL.createObjectURL(new Blob([state.design.source], { type: "text/plain" })) }); link.click(); });
+$("gone-keep").addEventListener("click", () => { const link = make("a", { download: `${state.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "part"}.mir`, href: URL.createObjectURL(new Blob([state.model?.whole ?? state.design.source], { type: "text/plain" })) }); link.click(); });
 
 // ---- the 3D view. Straight-on (no perspective), as in other CAD programs, with Z up
 const canvas = $("view"), gl = canvas.getContext("webgl2", { antialias: true, alpha: false });
 const SOLID = [`#version 300 es
 in vec3 p; in vec3 n; in float lit; uniform mat3 turn; uniform vec3 centre; uniform vec2 scale, shift; uniform float far; out vec3 normal; flat out float on;
 void main() { normal = turn * n; on = lit; vec3 q = turn * (p - centre); gl_Position = vec4(q.xy * scale + shift, -q.z / far, 1.); }`, `#version 300 es
-precision highp float; in vec3 normal; flat in float on; out vec4 shade;
+precision highp float; in vec3 normal; flat in float on; uniform vec3 tints[6]; out vec4 shade;
 void main() { vec3 n = normalize(normal); if (n.z < 0.) n = -n; // by the normal: a sliver of a triangle can seem to face away
-  vec3 color = on > 1.5 ? vec3(.44, .69, 1.) : on > .5 ? vec3(.95, .71, .42) : vec3(.66, .72, .78);
+  vec3 color = on > 1.5 ? vec3(.44, .69, 1.) : on > .5 ? vec3(.95, .71, .42) : tints[int(-on + .5)];
   float key = max(dot(n, normalize(vec3(.35, .55, .75))), 0.), fill = max(dot(n, normalize(vec3(-.7, .1, .4))), 0.), edge = pow(1. - max(n.z, 0.), 3.);
   shade = vec4(color * (.24 + .62 * key + .22 * fill) + vec3(.08, .11, .15) * edge, 1.); }`];
 // a line as a thin upright strip: ``p`` is this end, ``o`` the other, ``side`` which edge of the strip
@@ -654,6 +784,8 @@ in vec3 p; in vec3 o; in float side; uniform mat3 turn; uniform vec3 centre; uni
 void main() { vec3 a = turn * (p - centre), b = turn * (o - centre); vec2 s = a.xy * scale, d = (b.xy * scale - s) / pixel; float l = length(d);
   vec2 across = l > 1e-6 ? vec2(-d.y, d.x) / l : vec2(0.); gl_Position = vec4(s + shift + across * side * wide * pixel, -a.z / far - lift, 1.); }`, `#version 300 es
 precision highp float; uniform vec4 color; out vec4 shade; void main() { shade = color; }`];
+// a part on its own is the first color; in an assembly each different part has one, and orange stays for what is chosen
+const TINTS = [.66, .72, .78, .42, .66, .60, .54, .60, .82, .62, .72, .44, .70, .55, .76, .48, .68, .80];
 let paintSolid, paintLine, hover = null;
 const scene = { shape: null, count: 0, lines: {}, sketches: null }, home = { yaw: -.7, pitch: .45, zoom: 1, x: 0, y: 0 };
 let eye = { ...home }, centre = [0, 0, 0], radius = 1, view = null, waiting = false;
@@ -711,7 +843,8 @@ function paintFaces() {
   if (mine) model.made_by.forEach((steps, k) => { if (steps.some((s) => mine.has(s))) on[k] = 1; });
   if (picking?.what === "faces") for (let k = 0; k < on.length; k++) if (refsTo(k).length) on[k] = 1;
   if (hover?.face !== undefined) on[hover.face] = 2;
-  for (let k = 0; k < lit.length; k++) lit[k] = on[model.owner[k]];
+  const tint = state.assembly ? model.made_by.map(([name]) => { const at = state.model.designs.findIndex((d) => d.name === placement(name)?.design); return -(at % 6); }) : [];
+  for (let k = 0; k < lit.length; k++) lit[k] = on[model.owner[k]] || tint[model.owner[k]] || 0;
   gl.bindBuffer(gl.ARRAY_BUFFER, scene.solid.made.lit); gl.bufferSubData(gl.ARRAY_BUFFER, 0, lit);
 }
 const PLANES = { XY: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], YZ: [[0, 1, 0], [0, 0, 1], [1, 0, 0]], XZ: [[1, 0, 0], [0, 0, 1], [0, -1, 0]] };
@@ -736,7 +869,7 @@ function paint() {
   const cy = Math.cos(eye.yaw), sy = Math.sin(eye.yaw), cp = Math.cos(eye.pitch), sp = Math.sin(eye.pitch), size = .8 * eye.zoom / radius * Math.min(1, w / h);
   view = { turn: [cy, sp * sy, -cp * sy, -sy, sp * cy, -cp * cy, 0, cp, sp], scale: [size * h / w, size] };
   const use = (paint) => { gl.useProgram(paint.program); gl.uniformMatrix3fv(paint.turn, false, view.turn); gl.uniform3fv(paint.centre, centre); gl.uniform2f(paint.scale, ...view.scale); gl.uniform2f(paint.shift, eye.x, eye.y); gl.uniform1f(paint.far, model.far); };
-  use(paintSolid); gl.bindVertexArray(scene.solid.shape); gl.drawElements(gl.TRIANGLES, model.triangles.length, gl.UNSIGNED_INT, 0);
+  use(paintSolid); gl.uniform3fv(paintSolid.tints, TINTS); gl.bindVertexArray(scene.solid.shape); gl.drawElements(gl.TRIANGLES, model.triangles.length, gl.UNSIGNED_INT, 0);
   use(paintLine); gl.uniform2f(paintLine.pixel, 2 / w, 2 / h);
   const lines = (what, color, wide, lift) => { if (!what) return; gl.uniform4f(paintLine.color, ...color, 1); gl.uniform1f(paintLine.wide, wide * ratio); gl.uniform1f(paintLine.lift, lift); gl.bindVertexArray(what.shape); gl.drawArrays(gl.TRIANGLES, 0, what.count); };
   lines(scene.edges, [.07, .1, .14], .7, .0015);
@@ -808,6 +941,7 @@ async function clicked(px, py) {
   const made = model.made_by[hit.face].at(-1);
   if (step(made)) choose(mainOf(made), made);
 }
+canvas.addEventListener("dblclick", () => { if (state.assembly && chosen) openDesign(placement(chosen).design); });
 const fingers = new Map();
 let pressed = null;
 canvas.addEventListener("pointerdown", (e) => { pressed = [e.clientX, e.clientY]; fingers.set(e.pointerId, pressed); canvas.setPointerCapture(e.pointerId); });
@@ -835,7 +969,7 @@ $("fit").addEventListener("click", fit);
 new ResizeObserver(repaint).observe(canvas);
 
 (async () => {
-  if (gl) { paintSolid = compile(SOLID, ["turn", "centre", "scale", "shift", "far"]); paintLine = compile(LINE, ["turn", "centre", "scale", "shift", "far", "pixel", "wide", "lift", "color"]); }
+  if (gl) { paintSolid = compile(SOLID, ["turn", "centre", "scale", "shift", "far", "tints"]); paintLine = compile(LINE, ["turn", "centre", "scale", "shift", "far", "pixel", "wide", "lift", "color"]); }
   else say("This browser cannot show 3D. The steps can still be changed.");
   take(await ask("state"));
 })().catch((error) => { if (!(error instanceof Gone)) say(`The editor could not start: ${error.message}`); });

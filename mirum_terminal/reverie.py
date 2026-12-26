@@ -31,10 +31,10 @@ def _lets(source: bytes):
     return [i for i in parse_construction(source).items if isinstance(i, LetDecl) and isinstance(i.value, Quantity)]
 
 
-def _check_growth(items) -> None:
+def _check_growth(items, header=(), unit: str = '') -> None:
     """Refuses numbers that would take minutes to work out. The compiler's arithmetic is exact, so squaring a value
     a few times over can make a number with millions of digits before its own deadline is looked at. This bounds the
-    size of every value from the text alone."""
+    size of every value from the text alone. ``header`` is what a part exports, and ``unit`` whose text it is."""
     from engineering.language.syntax import BinOp, LetDecl, ListV2, Neg, Paren, Quantity, Ref, RequireDecl, Sqrt
     known: dict = {}
 
@@ -55,7 +55,7 @@ def _check_growth(items) -> None:
         else:
             size = 0
         if size > MAX_BITS:
-            raise SizeError(f'The arithmetic on line {node.span.start.line} makes a number that is too long to work '
+            raise SizeError(f'{unit and unit + ": "}The arithmetic on line {node.span.start.line} makes a number that is too long to work '
                             'out exactly. Use fewer multiplications, or write the number.')
         return size
     for item in items:
@@ -66,6 +66,10 @@ def _check_growth(items) -> None:
             size = bits(f.value)
             if isinstance(item, RequireDecl):
                 known[('require', f.name)] = size
+        if limit := getattr(item, 'limit', None):  # of an assembly's check
+            bits(limit)
+    for item in header:
+        bits(getattr(item, 'value', None) or getattr(item, 'limit', None))
 
 
 def sizes(source: bytes) -> tuple:
@@ -95,17 +99,24 @@ def compile_design(source: bytes):
     """The compiled design (ProgramIR v0.2), or ``DesignError``. Pure: no CAD kernel."""
     use_backend()
     from engineering.language.diagnostics import ReverieError
-    from engineering.language.parser import V0_2, V0_3, parse_construction, sniff_version
+    from engineering.language.parser import V0_2, V0_3, V0_5, parse_construction, sniff_version
     from engineering.language.semantic import compile_construction
     from engineering.program.adapters.occt import construct_supports
     if len(source) > MAX_SOURCE:
         raise SizeError('The design file is larger than 64 KB')
     try:
-        # 0.4 and later add components and imports, which this app does not handle.
-        if sniff_version(source) in (V0_2, V0_3):
+        version = sniff_version(source)
+        if version in (V0_2, V0_3):
             _check_growth(parse_construction(source).items)
+        elif version == V0_5:  # one part of an assembly, on its own
+            program = parse_construction(source)
+            if program.unit_kind == 'assembly':
+                raise SizeError('This is an assembly of several parts, not one part')
+            from .assembly import _one_part
+            _one_part(program, program.design)
+            _check_growth(program.items, program.header)
         elif source.lstrip().startswith(b'language mirum'):
-            raise SizeError('Mirum in the terminal builds Reverie 0.2 and 0.3 designs')
+            raise SizeError('Mirum in the terminal builds Reverie 0.2, 0.3 and 0.5 designs')
         compiled = compile_construction(source)
     except ReverieError as exc:
         d = exc.diagnostic
@@ -134,10 +145,10 @@ def shape(source: bytes, *, id: str, title: str, about: str = '') -> Shape:
 
 
 def from_file(path: Path) -> Shape:
-    try:
-        with open(path, 'rb') as handle:
-            source = handle.read(MAX_SOURCE + 1)
-    except OSError as exc:
-        raise SizeError(f'Cannot read {plain(path, 200)}: {exc.strerror}') from None
+    """The design in a file: one part, or an assembly with the designs beside it or in the same file."""
+    from . import assembly
+    source = assembly._read(path)
+    if len(assembly.split(source)) > 1 or assembly.is_assembly(source):
+        return assembly.from_file(path)
     title = plain(path.stem.replace('-', ' ').replace('_', ' '), 60).capitalize() or 'Part'
     return shape(source, id=slug(path.stem), title=title)

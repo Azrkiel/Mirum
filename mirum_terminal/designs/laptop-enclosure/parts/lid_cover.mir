@@ -1,0 +1,55 @@
+language mirum "0.5";
+// The outside of the lid, a shallow tray that holds the screen. Drawn closed, with the hinge line along X through zero.
+part lid_cover
+  export inside = [0 mm, 0 mm, lid_thickness / 2 - lid_wall];
+{
+  let width = 320 mm;
+  let depth = 220 mm;
+  let corner_radius = 12 mm;
+  let barrel_radius = 4 mm;
+  let hinge_from_back = 6 mm;
+  let lid_thickness = 7 mm;
+  let lid_wall = 2 mm;
+  let lid_rim = 5 mm;
+  let front = hinge_from_back - depth;
+  sketch outline {
+    plane = "XY";
+    offset = 0 mm - lid_thickness / 2;
+    profile = [
+      ["start", 0 mm, front],
+      ["line", "u", width, "horizontal"],
+      ["line", "vertical", "v", 0 mm - barrel_radius],
+      ["line", "u", 0 mm, "horizontal"],
+      ["close"]
+    ];
+  }
+  extrude blank {
+    profile = outline;
+    distance = lid_thickness;
+  }
+  fillet corners {
+    target = blank;
+    edges = [blank.side_edge_1, blank.side_edge_2];
+    radius = corner_radius;
+  }
+  sketch pocket_outline {
+    plane = "XY";
+    offset = 0 mm - lid_thickness;
+    profile = [
+      ["start", lid_rim, front + lid_rim],
+      ["line", "u", width - lid_rim, "horizontal"],
+      ["line", "vertical", "v", 0 mm - barrel_radius - lid_rim],
+      ["line", "u", lid_rim, "horizontal"],
+      ["close"]
+    ];
+  }
+  extrude pocket {
+    profile = pocket_outline;
+    distance = 1.5 * lid_thickness - lid_wall;
+  }
+  boolean hollow {
+    operation = "subtract";
+    target = corners;
+    tool = pocket;
+  }
+}

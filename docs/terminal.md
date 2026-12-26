@@ -81,6 +81,7 @@ design is saved with the failed check marked, and the command reports failure.
 | `glider` | The best glider of a search, STL parts and full-size cutting templates | Balance, trim, stability, stall, your size and mass limits (predictions) |
 | `motor-housing` | Finned motor housing, STEP | One valid solid, same volume when read back |
 | `valve-manifold` | Hydraulic valve block with crossing galleries, STEP | One valid solid, same volume when read back |
+| `laptop-enclosure` | A laptop case of 89 parts with a board, battery, cooler, keys and screen as plain blocks, STEP assembly and parts list | Every part valid, no two overlap, gaps around the battery and the cooler |
 | `equipment-bay` | Tray with 8 to 12 modules, STEP assembly and parts list | Fits the bay, every hole lines up |
 | `dragster-*` | Three CO2 dragster bodies, STEP | Size, volume, wall around the cartridge and axles |
 
@@ -139,6 +140,53 @@ What it cannot do yet:
 The page is served by the `mirum` you started, to your own computer only, under a new secret address each time, and goes away
 when you press Enter there. Nothing is sent anywhere.
 
+## Assemblies: things made of several parts
+
+```bash
+mirum make laptop-enclosure                 # a ready-made one, to look at and change
+mirum edit laptop-enclosure                 # move its parts, or start your own from it
+mirum describe "an open box 100 x 70 x 40 mm with a screwed-on lid"
+```
+
+An assembly is one design that places others. Mirum builds each different part once, puts every copy in its place, and
+measures between all of them. You get:
+
+| File | What it is |
+|---|---|
+| `NAME.step` | All the parts in place, as one assembly with named parts, for any CAD program |
+| `parts/` | The design and a STEP file of each different part |
+| `parts-list.csv` | Every part with its quantity, size and volume |
+| `NAME.mir`, `mirum.lock` | The design that places the parts. Keep the folder together: it names the ones in `parts/` |
+| `report.json` | Which parts touch and which overlap, and every measurement |
+
+**Parts that overlap** are named, with how much, as a failed check. Parts that touch nothing are only mentioned, because a
+gap can be meant. A design can also ask for a smallest gap, such as `check clearance(battery, board) >= 2 mm;`.
+
+**In the 3D view**, **Pull apart** moves the parts away from each other to look inside, and **Slice** prints one part at a time.
+
+**In the editor** the list on the left has the parts instead of steps:
+
+- Click a part to move it, turn it, repeat it in rows or in a ring, or attach a point of it to a point of another part.
+  What is attached moves along.
+- **New part** adds a block to change into what you need. **Place** adds one more of a part you have.
+- Double-click a part to change its own steps. All copies of it change.
+- A size with the same name and value in several parts is one size: make the box longer and its lid follows.
+- Parts that overlap are marked as soon as they do.
+
+What each thing does with an assembly:
+
+- **Drawing:** of one part at a time. Run `mirum drawing` with a file in `parts/`.
+- **SolidWorks:** open `NAME.step` there as an assembly. `mirum solidworks` makes the step-by-step script of one part, from its
+  file in `parts/`.
+
+What it cannot do yet:
+
+- Parts stand still. There are no hinges that turn or drawers that slide; draw one position.
+- Circuit boards, chips and screens are plain blocks of the right size. Mirum cannot open a board from an electronics
+  program, and nothing in an assembly works electrically.
+- The points that parts are attached by are written in the part's Reverie code, with `export`.
+- An assembly takes up to 100 different parts and 2,000 placed ones.
+
 ## Describe a part, with your ChatGPT plan
 
 ```bash
@@ -149,7 +197,8 @@ mirum describe "a 90 degree bracket, 60 x 40 x 5 mm, two M6 holes on each side, 
 `mirum login` opens your browser at OpenAI, where you sign in and allow Mirum to use your plan. The plan has to
 include that; OpenAI decides which do. Mirum never sees your password.
 
-ChatGPT answers with sizes for a ready-made shape, or with a design in Reverie, Mirum's design language. Reverie is data:
+ChatGPT answers with sizes for a ready-made shape, or with a design in Reverie, Mirum's design language: one part, or an
+assembly of several. When parts of an assembly overlap, Mirum tells ChatGPT which, as part of the same two repairs. Reverie is data:
 the compiler checks it and the CAD kernel builds it. **Mirum does not run code that a model wrote here**, which is
 why this needs no sandbox. If the compiler or the kernel refuses a design, Mirum sends the reason back at most twice,
 so each time you describe a part or answer a question uses one to three requests. You see the sizes and what was assumed before anything is built.

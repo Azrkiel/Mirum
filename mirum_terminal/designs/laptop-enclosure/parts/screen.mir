@@ -1,0 +1,29 @@
+language mirum "0.5";
+// The display as a plain panel. It shows nothing.
+part screen
+  export back = [0 mm, 0 mm, 0 mm];
+  export front = [0 mm, 0 mm, 0 mm - screen_thickness];
+{
+  let width = 320 mm;
+  let depth = 220 mm;
+  let barrel_radius = 4 mm;
+  let hinge_from_back = 6 mm;
+  let lid_rim = 5 mm;
+  let screen_thickness = 3 mm;
+  let edge = lid_rim + 0.3 mm;
+  sketch outline {
+    plane = "XY";
+    offset = 0 mm - screen_thickness;
+    profile = [
+      ["start", edge, hinge_from_back - depth + edge],
+      ["line", "u", width - edge, "horizontal"],
+      ["line", "vertical", "v", 0 mm - barrel_radius - edge],
+      ["line", "u", edge, "horizontal"],
+      ["close"]
+    ];
+  }
+  extrude panel {
+    profile = outline;
+    distance = screen_thickness;
+  }
+}

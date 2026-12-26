@@ -1,0 +1,69 @@
+language mirum "0.5";
+// The main board as a plain plate with its screw holes. It has no circuits.
+part board
+  export corner = [0 mm, 0 mm, 0 mm];
+  export top = [0 mm, 0 mm, board_thickness];
+  export hole = [hole_inset, hole_inset, board_thickness];
+{
+  let board_width = 180 mm;
+  let board_depth = 90 mm;
+  let board_thickness = 1.6 mm;
+  let hole_inset = 5 mm;
+  sketch outline {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 0 mm, 0 mm],
+      ["line", "u", board_width, "horizontal"],
+      ["line", "vertical", "v", board_depth],
+      ["line", "u", 0 mm, "horizontal"],
+      ["close"]
+    ];
+  }
+  extrude plate {
+    profile = outline;
+    distance = board_thickness;
+  }
+  sketch hole_front_outline {
+    plane = "XY";
+    offset = 0 mm - 1 mm;
+    profile = [["circle", hole_inset, hole_inset, 1.6 mm]];
+  }
+  extrude hole_front {
+    profile = hole_front_outline;
+    distance = board_thickness + 2 mm;
+  }
+  pattern holes_front {
+    target = hole_front;
+    arrangement = "linear";
+    count = 2;
+    direction = "X";
+    spacing = board_width - 2 * hole_inset;
+  }
+  boolean holes_front_done {
+    operation = "subtract";
+    target = plate;
+    tool = holes_front;
+  }
+  sketch hole_back_outline {
+    plane = "XY";
+    offset = 0 mm - 1 mm;
+    profile = [["circle", hole_inset, board_depth - hole_inset, 1.6 mm]];
+  }
+  extrude hole_back {
+    profile = hole_back_outline;
+    distance = board_thickness + 2 mm;
+  }
+  pattern holes_back {
+    target = hole_back;
+    arrangement = "linear";
+    count = 2;
+    direction = "X";
+    spacing = board_width - 2 * hole_inset;
+  }
+  boolean drilled {
+    operation = "subtract";
+    target = holes_front_done;
+    tool = holes_back;
+  }
+}

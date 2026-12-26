@@ -1,0 +1,27 @@
+language mirum "0.5";
+part screw {
+  let screw_length = 12 mm;
+  sketch shank_outline {
+    plane = "XY";
+    offset = 0 mm - screw_length;
+    profile = [["circle", 0 mm, 0 mm, 1.2 mm]];
+  }
+  extrude shank {
+    profile = shank_outline;
+    distance = screw_length;
+  }
+  sketch head_outline {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [["circle", 0 mm, 0 mm, 2.8 mm]];
+  }
+  extrude head {
+    profile = head_outline;
+    distance = 2 mm;
+  }
+  boolean whole {
+    operation = "union";
+    target = head;
+    tool = shank;
+  }
+}
