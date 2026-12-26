@@ -14,6 +14,7 @@ import re
 import sys
 import threading
 import time
+from fractions import Fraction
 from pathlib import Path
 
 if __package__ in (None, ''):  # run as a script: -I keeps this folder and the current one off sys.path
@@ -383,7 +384,7 @@ def _assembly(model, name: str, out: Path, say, *, strict: bool = False):
     between = Between(top, compiled, shapes, assembly_build, found[root]['checks'])
     if strict and between.overlaps:
         raise BuildFailed(f'{assembly.OVERLAP}: ' + '; '.join([c['name'] for c in between.checks()] + between.notes()))
-    listed, notes_on_ways = assembly.parts_list(compiled), []
+    listed, notes_on_ways, joints = assembly.parts_list(compiled), [], []
     checks = [{'name': f'{len(listed)} different parts, each one closed, valid solid', 'passed': all(
                    abs(b.measured['volume'] - b.reread['volume']) <= 1e-6 * abs(b.measured['volume']) for b in built.values())},
               {'name': f'All {compiled.things} parts are in the file, each where the design puts it', 'passed': True},
@@ -392,6 +393,12 @@ def _assembly(model, name: str, out: Path, say, *, strict: bool = False):
         rows, said = _ways(measured['checks'], between if h == root else Between.placed(nodes[h], compiled))
         checks += rows
         notes_on_ways += said
+        if h == root:
+            joints = _joints(compiled.unit(model.root).record, measured['checks'], between)
+        if strict and (hit := [r['name'] for r in rows if not r['passed']]):
+            raise BuildFailed(f'{assembly.OVERLAP}: on the way of what moves, ' + '; '.join(hit))
+    if joints:
+        notes_on_ways.append(f'{name}.step has {_and([_position(j) for j in joints])}. A STEP file does not carry the movement; the 3D view does.')
     notes = between.notes() + notes_on_ways + [f'{assembly.board_title(n)}: {text}' for n, b in model.boards for text in b.record().get('notes', ())]
     for part, made in built.items():
         for p in made.predicates:
@@ -420,13 +427,17 @@ def _assembly(model, name: str, out: Path, say, *, strict: bool = False):
     diagonal = max(cq.Shape(s).BoundingBox().DiagonalLength for s in shapes.values())
     meshes = [_solid_mesh(cq.Shape(shapes[h]), label(names[h]), diagonal) for h in index]
     placed = [{'name': label(top.items[leaf.item].name), 'mesh': index[leaf.part], 'group': leaf.item, 'place': leaf.matrix, **({'board': True} if leaf.board else {})} for leaf in between.leaves]
+    for j in joints:
+        for p in placed:
+            if top.items[p['group']].name in j['moves']:
+                p['joint'] = j['name']
     notes.append(f'There is no 2D drawing of the whole. "mirum drawing" with one of the files in {assembly.PARTS} draws that part.')
     return {'files': [[f'{name}.step', 'all the parts in place, as one assembly'], [f'{name}.mir', 'the design, which you can edit and build again'],
                       [f'{assembly.PARTS}{os.sep}', f'the design and a STEP file of each of the {len(listed)} parts'],
                       *([[f'{assembly.BOARDS}{os.sep}', 'the design of each circuit board and what Mirum found out about it']] if boards else []),
                       ['parts-list.csv', 'parts, quantities and sizes'], [assembly.LOCK, 'keeps the designs together'],
                       ['report.json', 'every measurement and check']],
-            'checks': checks, 'notes': notes, 'meshes': meshes, 'placed': placed,
+            'checks': checks, 'notes': notes, 'meshes': meshes, 'placed': placed, 'joints': joints,
             'facts': [['Size', ' x '.join(_f(b - a) for a, b in zip(low, high)) + ' mm'], ['Parts', str(compiled.things)],
                       ['Different parts', str(len(listed))], ['Volume', f'{_f(volume / 1000)} cm3']]}
 
@@ -458,6 +469,31 @@ def _asked(compiled, found: dict) -> list:
             least = check['min_distance']
             text = f'At least {float(asked["limit"]):g} mm between {between}' + ('' if least is None else f' ({least:.3g} mm)')
             out.append({'name': text, 'passed': check['state'] == 'passed'})
+    return out
+
+
+def _position(joint: dict) -> str:
+    return f'{joint["label"].lower()} at {round(joint["at"], 3):g} {"deg" if joint["kind"] == "hinge" else "mm"}'
+
+
+def _and(said: list) -> str:
+    return said[0] if len(said) == 1 else f'{", ".join(said[:-1])} and {said[-1]}'
+
+
+def _joints(record: dict, measured: list, between) -> list:
+    """The joints of an assembly for a picture that moves: each after the one that it rides on, with what it hits and where."""
+    from mirum_terminal.assembly import label
+    names, hits, nth = between.names(), {}, {leaf.name: k for k, leaf in enumerate(between.leaves)}
+    for check in (c for c in measured if c['kind'] == 'moves'):
+        for j in check['joints']:
+            hits[j['name']] = [{'parts': [names[p] for p in reversed(h['pair'])], 'leaves': [nth[names[p]] for p in h['pair']], 'from': h['from'], 'to': h['to']} for h in j['hits']]
+    out, left = [], list(record.get('joints', ()))
+    while left:
+        j = next(j for j in left if j['on'] is None or j['on'] in {o['name'] for o in out})
+        left.remove(j)
+        out.append({'name': j['name'], 'label': label(j['name']), 'kind': j['kind'], 'axis': 'XYZ'.index(j['axis']), 'on': j['on'], 'moves': j['moves'],
+                    'through': [float(Fraction(x)) for x in j.get('through', '000')], 'from': float(Fraction(j['from'])), 'to': float(Fraction(j['to'])),
+                    'at': float(Fraction(j['at'])), 'hits': hits.get(j['name'])})  # None: nobody asked for a check of it
     return out
 
 
@@ -769,11 +805,13 @@ def run(job: dict, say) -> dict:
     drawn = [len(faces) for _, _, faces in meshes]
     if max(sum(drawn), sum(drawn[p['mesh']] for p in result.get('placed', ()))) > MOST_TRIANGLES:
         result.pop('placed', None)
+        result.pop('joints', None)
         result['notes'].append('This part has too much surface detail for the 3D view. The CAD file is complete.')
         return {**result, **draw}
     preview.write_view(out / 'view.html', title, meshes, sizes=sizes, cut=CUT.get(job.get('shape')),
                        simplified=simplified, **result)
     result.pop('placed', None)
+    result.pop('joints', None)
     result['files'].append(['view.html', 'the 3D view'])
     return {**result, **draw}
 

@@ -322,6 +322,67 @@ def lamp(page, shot):
     return Path(page.locator('#saved-text p').first.inner_text())
 
 
+CHEST = '''language mirum "0.7";
+assembly chest {
+  use part block_shape = block;
+  place base = block_shape;
+  place cover = block_shape { attach = [bottom, base.top]; }
+  place drawer = block_shape { move = [40 mm, 0 mm, 0 mm]; }
+  place stop = block_shape { move = [70 mm, 0 mm, 0 mm]; }
+  joint pull = slide { moves = [drawer]; axis = "X"; from = 0 mm; to = 30 mm; }
+  check no_interference;
+  check moves(pull);
+}
+
+language mirum "0.5";
+part block
+  export top = [0 mm, 5 mm, 10 mm];
+  export bottom = [0 mm, 5 mm, 0 mm];
+{
+  sketch outline { plane = "XY"; offset = 0 mm; profile = [["start", -5 mm, -5 mm], ["line", "u", 5 mm, "horizontal"], ["line", "vertical", "v", 5 mm], ["line", "u", -5 mm, "horizontal"], ["close"]]; }
+  extrude body { profile = outline; distance = 10 mm; }
+}
+'''
+
+
+def chest(page, shot):
+    """A drawer that runs into something, seen and put right, and a cover that becomes a hinge."""
+    def looked():
+        page.wait_for_selector('body[data-ways=yes]')
+        page.wait_for_timeout(120)
+
+    def low(name, axis):
+        return page.evaluate('''([name, axis]) => { let low = Infinity; const face = model.made_by.findIndex((m) => m[0] === name);
+          for (let k = 0; k < model.owner.length; k++) if (model.owner[k] === face) low = Math.min(low, model.points[3 * k + axis]);
+          return low; }''', [name, axis])
+    looked()
+    page.click('[data-step=drawer]')
+    assert page.inner_text('.way') == 'Drawer hits Stop from 20 mm to 30 mm' and page.locator('#panel .strip > div').count() == 1
+    shot('1-in-the-way')
+    assert abs(low('drawer', 0) - 35) < 1e-3
+    page.locator('#joint-slider').focus()
+    page.keyboard.press('End')
+    built(page)
+    assert abs(low('drawer', 0) - 65) < 1e-3 and page.inner_text('.card output') == '30 mm'
+    page.click('#undo')
+    built(page)
+    fill(page, '#joint-to', '18')
+    looked()
+    assert page.inner_text('.way') == 'Nothing is in its way.' and page.locator('#panel .strip > div').count() == 0
+
+    page.click('[data-step=cover]')
+    page.click('#panel button:has-text("Make it a hinge")')
+    built(page)
+    assert page.input_value('[data-key=joint-name]') == 'Cover hinge' and page.input_value('#at-joint-through') == 'base.top'
+    fill(page, '#joint-from', '-90')
+    fill(page, '#joint-to', '0')
+    looked()
+    shot('2-a-hinge')
+    page.click('#save')
+    page.wait_for_selector('#saved[open]', timeout=300_000)
+    return Path(page.locator('#saved-text p').first.inner_text())
+
+
 def main():
     pictures, mirum = Path(sys.argv[1]), sys.argv[2]
     pictures.mkdir(parents=True, exist_ok=True)
@@ -363,6 +424,11 @@ def main():
         with editing(mirum, case, out, chrome, trouble) as page:  # and it opens again
             assert page.evaluate('state.model.designs.find((d) => d.name === "lamp").board.good')
 
+        moving = Path(out) / 'chest.mir'
+        moving.write_text(CHEST)
+        with editing(mirum, moving, out, chrome, trouble) as page:
+            opened = chest(page, shots(page, 'chest'))
+
         page = chrome.new_page()  # the steps are also listed in the saved 3D view
         page.goto((folder / 'view.html').as_uri())
         page.wait_for_selector('body[data-ready=yes]')
@@ -375,6 +441,20 @@ def main():
         page.fill('#apart', page.get_attribute('#apart', 'max'))
         page.wait_for_timeout(500)
         page.screenshot(path=pictures / 'laptop-view-apart.png')
+        page.fill('#apart', '0')
+        page.fill('#move-lid_hinge', '0')  # closed
+        assert page.inner_text('#move-lid_hinge-out') == '0 deg' and page.locator('#moves .strip:visible').count() == 0
+        page.wait_for_timeout(500)
+        page.screenshot(path=pictures / 'laptop-view-closed.png')
+
+        page.goto((opened / 'view.html').as_uri())  # both joints have a slider
+        page.wait_for_selector('body[data-ready=yes]')
+        assert page.locator('#moves input').count() == 2 and page.inner_text('#move-pull-out') == '0 mm'
+        page.fill('#move-pull', '18')
+        page.fill('#move-cover_hinge', '-90')
+        assert page.inner_text('#move-cover_hinge-out') == '-90 deg'
+        page.wait_for_timeout(500)
+        page.screenshot(path=pictures / 'chest-view-open.png')
 
         page.goto((case / 'view.html').as_uri())  # nobody slices what lies on a circuit board
         page.wait_for_selector('body[data-ready=yes]')
