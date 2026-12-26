@@ -63,7 +63,7 @@ def find(say=lambda text: None) -> bytes:
 
 def _download() -> bytes:
     import httpx
-    for wait in (1, 4, None):  # a server that is busy for a moment is asked again
+    for k, wait in enumerate((1, 4, 15, 30, None)):  # a server that is busy for a moment is asked again
         try:
             with httpx.stream('GET', ADDRESS, follow_redirects=True, timeout=30) as answer:
                 answer.raise_for_status()
@@ -75,7 +75,7 @@ def _download() -> bytes:
                 return bytes(out)
         except httpx.HTTPError as exc:
             code = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
-            if wait is None or code is not None and code != 429 and code < 500:
+            if wait is None or (k > 0 if code is None else code != 429 and code < 500):  # without a connection the person hears it soon
                 what = f'the server answered {code}' if code else type(exc).__name__
                 raise CircuitError(f'The circuit engine could not be fetched ({what}). Check the connection and try again') from None
             time.sleep(wait)
