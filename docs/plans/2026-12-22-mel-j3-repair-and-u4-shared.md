@@ -1,7 +1,8 @@
 # J3 repair rates on Codex, and U4's shared store on Oracle's free tier
 
 Date: 2026-12-22. Status: merged (PR #229, `b1cc8a7`) with every gate item passing in CI. J3's live run was made by the owner on
-2026-12-23: 71 of 90 repairs compile within two attempts ([J3R.md](checked-engineering-v1/phase-3-framework-language/evidence/mel-roadmap/J3R.md)). The Oracle shared store's live steps are still the owner's choice.
+2026-12-23: 71 of 90 repairs compile within two attempts ([J3R.md](checked-engineering-v1/phase-3-framework-language/evidence/mel-roadmap/J3R.md)). The Oracle shared store's live steps are still the owner's choice. A control run (no diagnostics in the prompt) was added on
+2026-12-23 at Kevin's request, to show whether the diagnostics help; it waits on the owner's run.
 Source: Kevin's answer of 2026-12-22 to the question of which stage comes next: "for 1, can you use my codex
 subscription, and for 2, can you use oracle cloud's always free tier". Stage 1 is the MEL roadmap's line under M4,
 "Measuring live repair rates is J3 and needs Kevin's yes"; stage 2 is the MEL scale plan's U4 distributed half
