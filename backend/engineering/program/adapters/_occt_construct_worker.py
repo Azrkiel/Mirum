@@ -36,7 +36,7 @@ def _occ():
     from OCP.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Surface
     from OCP.BRepBndLib import BRepBndLib
     from OCP.BRepCheck import BRepCheck_Analyzer
-    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+    from OCP.BRepExtrema import BRepExtrema_DistShapeShape, BRepExtrema_IsVertex
     from OCP.BRepGProp import BRepGProp
     from OCP.Bnd import Bnd_Box
     from OCP.GC import GC_MakeArcOfCircle, GC_MakeSegment
@@ -160,7 +160,10 @@ def match(shape, signature):
             if not ext.IsDone() or ext.NbSolution() < 1:
                 continue
             try:
-                param = ext.ParOnEdgeS2(1)
+                if ext.SupportTypeShape2(1) == O['BRepExtrema_IsVertex']:  # a full circle starts and ends at its point
+                    param = O['BRep_Tool'].Parameter_s(O['TopoDS'].Vertex_s(ext.SupportOnShape2(1)), edge)
+                else:
+                    param = ext.ParOnEdgeS2(1)
                 param = float(param[0] if isinstance(param, tuple) else param)
             except Exception:
                 continue

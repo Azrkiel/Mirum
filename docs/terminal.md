@@ -93,11 +93,48 @@ mirum build my-part.mir
 Every STEP part comes with a 2D drawing to machine it from, as PDF and DXF. See [Drawings](drawings.md).
 
 Parts are saved in a new folder in `Mirum` in your home folder, or where `--out` says. `view.html` in that folder is
-the 3D view. It has the mesh inside it and works offline. **Cut through** shows the inside.
+the 3D view. It has the mesh inside it and works offline. **Cut through** shows the inside, and **Steps** lists how it was made.
 
 Its **Slice** tab turns the part into a print: choose the material, infill and wall thickness, see the weight and about how
 much force breaks it, compare settings, and save a 3MF for Bambu Studio. **Test bar** breaks
 a bar of the material, and takes the result of one that you broke yourself. See [Slice a part](slicing.md).
+
+## Change the steps of a part
+
+```bash
+mirum edit                        # pick one of your parts
+mirum edit "C:\Users\me\Mirum\bracket-20261226-101500"
+mirum edit motor-housing          # or start from a ready-made design, or a .mir file
+```
+
+This opens an editor in your browser, on your own computer, with the steps on the left as in Inventor or SolidWorks:
+each sketch inside the extrude that uses it, and each tool inside the cut or join that uses it. The steps are the part's
+Reverie design. Everything you describe to ChatGPT has them, and so do `motor-housing` and `valve-manifold`.
+
+- **Change a step:** click it, or click a face of the part to open the step that made it. Type a number, a unit such as
+  `0.5 in`, or a formula such as `width / 2`. The part is built again from that step on.
+- **Sizes** are shared by the steps that use them. A step's panel says so, and can use its own value instead.
+- **Sketches:** change every point, line, arc and circle by its numbers, split a line, or change the plane.
+- **Add** a boss, cut, hole, fillet, chamfer, shell, pattern, or under **More** a taper, tube or turned shape. It starts at
+  a size that fits, and you change it from there.
+- **Order:** drag a step up or down, or use Earlier and Later. The arrow beside a step shows the part as it was after it,
+  and new steps then go there.
+- **Rename**, **delete**, **undo** and **redo** work on every step, and **Reverie code** has the same design as text.
+
+A change that cannot be built is marked on its step, with the part shown as it is before it. **Save part** builds and checks the
+part as `mirum build` does and puts it in a new folder, with its STEP file and drawing. The part you opened stays as it was. If you
+stop without saving, the design is kept as a `.mir` file.
+
+What it cannot do yet:
+
+- The rocket chamber, glider, equipment bay and dragsters are made by fixed code, so they have no steps. Change their sizes instead.
+- Sketches change by their numbers, not by dragging points.
+- New features go on flat faces that look straight along X, Y or Z.
+- Edges can be picked where an extrude made them, and faces also on turned, swept and lofted steps. In a pattern only the first copy has them.
+- A step cannot be switched off for a while. Delete it and undo.
+
+The page is served by the `mirum` you started, to your own computer only, under a new secret address each time, and goes away
+when you press Enter there. Nothing is sent anywhere.
 
 ## Describe a part, with your ChatGPT plan
 
