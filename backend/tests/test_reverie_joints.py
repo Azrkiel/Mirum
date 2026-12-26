@@ -6,7 +6,7 @@ from fractions import Fraction
 
 import pytest
 from hypothesis import given, settings, strategies as st
-from hypothesis_profiles import examples
+from tests.hypothesis_profiles import examples
 
 import mirum_recheck
 from engineering.language.diagnostics import ReverieError
@@ -19,8 +19,8 @@ from engineering.program import spatial as S
 from engineering.program.source_map import source_map
 from mirum_recheck.motion import recheck_moves
 from mirum_recheck.sweep import candidates, leaves, pose_json
-from reverie_joint_cases import BLOCK, HASH, cases, hinge, slide, source
-from test_reverie_motion import Balls, model
+from tests.reverie_joint_cases import BLOCK, HASH, cases, hinge, slide, source
+from tests.test_reverie_motion import Balls, model
 
 CASES = cases()
 
