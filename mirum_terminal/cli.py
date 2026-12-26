@@ -5,8 +5,10 @@ import argparse
 import contextlib
 import os
 import sys
+import threading
 import webbrowser
 from collections import Counter
+from itertools import count
 from pathlib import Path
 
 from . import __version__, build, reverie, shapes, update
@@ -135,6 +137,8 @@ def make(screen: Screen, shape: Shape, values: dict, *, root: Path | None, view:
         open_view(screen, folder)
     if result.get('draw'):
         finish_drawing(screen, folder, folder / result['draw'], result['draw_title'], given or {}, asks, result.get('sizes', ()))
+    if isinstance(spec, bytes):
+        screen.line(screen.dim(f'  mirum edit "{folder}"  to change its steps{", or e in the menu" if asks else ""}'))
     return not failed
 
 
@@ -287,6 +291,63 @@ def open_view(screen: Screen, folder: Path) -> None:
         raise SizeError(f'There is no 3D view in {folder}')
     if not webbrowser.open(page.as_uri()):
         screen.line(f'Open {page} in a browser to see it in 3D.')
+
+
+# ------------------------------------------------------------------ the steps
+
+def edit_steps(screen: Screen, what: str | None, *, root: Path | None = None, given: dict | None = None, view: bool = True) -> None:
+    """Opens a part's steps in the browser, until the person is finished with them."""
+    from . import editor
+    root = (root or build.default_root()).expanduser().resolve()
+    if what is None and (what := _pick_part(screen, editor.recent(root))) is None:
+        return
+    session = editor.Session(editor.open_design(what, root), root, given)
+    with editor.serving(session, lambda folder: open_view(screen, folder)) as page:
+        screen.line(f'\n{screen.bold(session.opened.title)} is open in your browser. Leave this window open while you change it.')
+        if not view or not webbrowser.open(page.address):
+            screen.line(f'Open this address in a browser on this computer: {page.address}')
+        try:
+            if sys.stdin.isatty():
+                screen.ask('Press Enter here when you are finished: ')
+                if session.unsaved and screen.ask('Your changes are not saved. s to save them as a new part, or Enter to drop them: ').lower() == 's':
+                    screen.progress('Saving')
+                    saved = session.save()
+                    screen.line(screen.bad(saved['refused']) if 'refused' in saved else '')
+                elif session.unsaved:
+                    session.saved = session.source  # dropped, as asked
+            else:
+                threading.Event().wait()
+        finally:
+            if session.folder:
+                screen.line(f'{screen.bold("Saved in")} {session.folder}')
+            if session.unsaved:  # stopped, or it could not be saved: the work is not lost
+                screen.line(f'Your changes were not saved as a part. The design is kept in {_keep_unsaved(session, root)}')
+
+
+def _keep_unsaved(session, root: Path) -> Path:
+    root.mkdir(parents=True, exist_ok=True)
+    for n in count(1):
+        kept = root / f'{session.opened.name}-unsaved{f"-{n}" if n > 1 else ""}.mir'
+        with contextlib.suppress(FileExistsError), open(kept, 'xb') as handle:  # never over earlier work or through a link
+            handle.write(session.source)
+            return kept
+
+
+def _pick_part(screen: Screen, folders: list) -> str | None:
+    if not folders:
+        raise SizeError('You have no parts with steps yet. Make one, or try "mirum edit motor-housing"')
+    if not sys.stdin.isatty():
+        raise SizeError('Say which part: a folder that Mirum made, a .mir file or a ready-made shape')
+    screen.line()
+    for n, folder in enumerate(folders, 1):
+        screen.line(f'  {n}  {folder.name}')
+    while reply := screen.ask('\nWhich part? Type its number, or Enter to go back: '):
+        if reply.lower() in ('b', 'q'):
+            break
+        if reply.isdecimal() and 1 <= int(reply) <= len(folders):
+            return str(folders[int(reply) - 1])
+        screen.line(screen.bad(f'  Type a number from 1 to {len(folders)}'))
+    return None
 
 
 # ------------------------------------------------------------------ ChatGPT
@@ -602,6 +663,7 @@ def menu(screen: Screen, store: Store) -> int:
             screen.line(f'     {screen.dim(f"{s.about}. {s.gives}, {s.minutes}.")}')
         screen.line('\n  d  Describe a part in your own words, or add a drawing, picture, 3D file or video of it.')
         screen.line(f'     {screen.dim("Uses your ChatGPT plan. You can also drag the file in here now.")}')
+        screen.line('  e  Edit the steps of a part you made: its sketches, holes, fillets and the rest')
         screen.line('  s  Sign in with ChatGPT   o  Sign out   q  Quit')
         typed = screen.ask('\nWhat do you want to make? ')
         reply = typed.lower()
@@ -612,6 +674,8 @@ def menu(screen: Screen, store: Store) -> int:
                 login(screen, store)
             elif reply == 'o':
                 logout(screen, store)
+            elif reply == 'e':
+                edit_steps(screen, None)
             elif reply == 'd' or not reply.isdecimal() and attach.find([typed])[1]:
                 held = store.load()
                 if held is None or held.reauth_required:
@@ -700,6 +764,8 @@ def parser() -> argparse.ArgumentParser:
     told.add_argument('--yes', action='store_true', help='build at once, without showing the sizes first')
     file = sub.add_parser('build', parents=[building, sized], help='build a Reverie design file (.mir)')
     file.add_argument('file', type=Path)
+    steps = sub.add_parser('edit', parents=[building], help='change the steps of a part in your browser: sketches, extrudes, holes, fillets')
+    steps.add_argument('part', nargs='?', help='the folder of a part that Mirum made, a .mir file, or a ready-made shape; leave it out to pick one')
     paper = sub.add_parser('drawing', help='a 2D drawing to machine from, of a finished part or a STEP file')
     paper.add_argument('path', type=Path, help='the folder of a part that Mirum made, or a STEP file')
     paper.add_argument('--sizes', action='store_true', help='also list the sizes on it, with what --fit calls them')
@@ -755,6 +821,8 @@ def run(args, screen: Screen, store: Store) -> int:
         good = describe(screen, store, args.text, model=args.model, sure=args.yes, root=args.out,
                         view=not args.no_view, roles=args.roles or (), units=args.units, given=given)
         return EXIT_OK if good else EXIT_FAILED
+    elif command == 'edit':
+        edit_steps(screen, args.part, root=args.out, given=given, view=not args.no_view)
     elif command == 'drawing':
         draw_file(screen, args.path, given, title=args.title, root=args.out, sizes=args.sizes)
     elif command == 'solidworks':

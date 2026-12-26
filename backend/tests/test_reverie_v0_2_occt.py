@@ -88,6 +88,22 @@ def test_fillet_and_chamfer_loss(r, which, tmp_path_factory):
         assert res.measured['volume'] == pytest.approx(40 * 20 * 10 - n * loss * 10, rel=1e-9)
 
 
+@settings(max_examples=examples(8))
+@given(r=st.integers(min_value=2, max_value=15), c=st.sampled_from(['0.5', '1']))
+def test_the_rim_of_a_round_hole_can_be_chamfered(r, c, tmp_path_factory):
+    """A full circle is one edge that starts and ends at the point its selector names. The ring that goes has the
+    triangle c^2 / 2 as its section, with its centroid c / 3 outside the hole (Pappus)."""
+    hole = (f'  sketch o {{\n    plane = "XY";\n    offset = 0 mm;\n    profile = [["circle", 20 mm, 20 mm, {r} mm]];\n  }}\n'
+            '  extrude hole {\n    profile = o;\n    distance = 10 mm;\n  }\n'
+            '  boolean drilled {\n    operation = "subtract";\n    target = block;\n    tool = hole;\n  }\n')
+    rim = f'  chamfer rim {{\n    target = drilled;\n    edges = hole.end_edge_1;\n    distance = {c} mm;\n  }}\n'
+    built = build(_box(40, 40, 10, hole + rim), tmp_path_factory.mktemp('rim'))
+    assert built.ok, built.diagnostics
+    w = float(c)
+    ring = math.pi * w * w * (r + w / 3)
+    assert built.measured['volume'] == pytest.approx(16000 - math.pi * r * r * 10 - ring, rel=1e-9)
+
+
 @settings(max_examples=examples(10))
 @given(t=st.sampled_from([0.5, 1, 1.5, 2, 3, 4]))
 def test_shell_volume(t, tmp_path_factory):

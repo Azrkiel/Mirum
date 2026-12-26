@@ -1,0 +1,230 @@
+"""Changes the steps of a part in the editor, in Chrome, as a person would. CI runs it on the installed command.
+
+    python edit_in_browser.py <folder for pictures> <the mirum command>
+
+pytest does not collect it: it needs Playwright and a browser. MIRUM_CHROME is a browser to use instead of Chrome.
+"""
+import os
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+from contextlib import contextmanager
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+
+@contextmanager
+def editing(mirum, part, out, chrome, trouble, size=(1440, 900)):
+    process = subprocess.Popen([mirum, 'edit', str(part), '--no-view', '--out', str(out)], stdin=subprocess.DEVNULL,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    try:
+        said = ''
+        while not (found := re.search(r'http://\S+', said)):
+            line = process.stdout.readline()
+            assert line, said
+            said += line
+        page = chrome.new_page(viewport={'width': size[0], 'height': size[1]})
+        page.set_default_timeout(30_000)
+        home = found[0]
+        page.on('pageerror', lambda e: trouble.append(str(e)))
+        page.on('console', lambda m: trouble.append(m.text) if m.type == 'error' else None)
+        page.on('request', lambda r: trouble.append(r.url) if not r.url.startswith((home, 'blob:', 'data:')) else None)
+        page.goto(home)
+        built(page)
+        yield page
+        page.close()
+    finally:
+        process.send_signal(signal.SIGINT)
+        editing.said = process.communicate(timeout=60)[0]
+
+
+def built(page):
+    page.wait_for_timeout(120)  # the change is on its way
+    page.wait_for_selector('body[data-ready=yes]')
+    page.wait_for_timeout(120)  # and drawn
+
+
+def volume(page):
+    return page.evaluate('model.volume')
+
+
+def click_at(page, x, y, z):
+    """Clicks a point of the part, given in its own millimetres."""
+    px, py, _ = page.evaluate('(p) => toScreen(p)', [x, y, z])
+    box = page.locator('#view').bounding_box()
+    page.mouse.move(box['x'] + px, box['y'] + py)
+    page.mouse.click(box['x'] + px, box['y'] + py)
+
+
+def fill(page, box, text):
+    page.fill(box, text)
+    page.press(box, 'Enter')
+    built(page)
+
+
+def manifold(page, shot):
+    whole = volume(page)
+    assert page.locator('#tree > li').count() == 9 and page.locator('#sizes .size').count() == 15
+    shot('1-steps')
+
+    # A face opens the step that made it, and a size in the panel changes every step that uses it.
+    click_at(page, 24.6, 29.7, 57)
+    assert page.input_value('[data-key=name]') == 'Seated'
+    shot('2-a-step')
+    fill(page, '[id="seat.distance"]', '20')
+    assert page.input_value('#size-port_seat_depth') == '20 mm' and volume(page) < whole
+    page.keyboard.press('Escape')
+
+    # A change that cannot be built is marked, and undone.
+    page.click('[data-step=block]')
+    fill(page, '[id="block.radius"]', '60')
+    assert 'could not be built' in page.inner_text('#wrong') and page.is_disabled('#save')
+    shot('3-not-built')
+    page.click('#wrong-undo')
+    built(page)
+    assert page.is_hidden('#wrong') and page.input_value('[id="block.radius"]') == '6 mm'
+    page.fill('[id="block.radius"]', '6 kg')  # and one that makes no sense is refused where it was typed
+    page.press('[id="block.radius"]', 'Enter')
+    page.wait_for_selector('.card [role=alert]:has-text("length")')
+    page.press('[id="block.radius"]', 'Escape')
+
+    # A hole where it was clicked, straight through, then repeated.
+    before = volume(page)
+    page.click('[data-add=hole]')
+    click_at(page, 126, 0, 45)
+    built(page)
+    assert page.input_value('[data-key=name]') == 'Hole 1' and volume(page) < before
+    assert page.input_value('[data-key="hole_1_sketch.0.u"]') == '126 mm'
+    fill(page, '#size-hole_1_diameter', '8')
+    one = volume(page)
+    page.click('[data-add=pattern]')
+    built(page)
+    assert volume(page) < one
+    fill(page, '[id="hole_1_pattern.count"]', '4')
+    fill(page, '[id="hole_1_pattern.spacing"]', '15 mm')
+    shot('4-a-new-hole')
+
+    # Edges are picked on the part.
+    before = volume(page)
+    page.click('[data-add=chamfer]')
+    built(page)
+    page.wait_for_function('picking && picking.single && picking.single.size > 0')
+    click_at(page, 126, 0, 60)
+    page.wait_for_selector('#ask-text:has-text("1 picked")')
+    shot('5-picking-edges')
+    page.click('#ask-done')
+    built(page)
+    assert page.input_value('[data-key=name]') == 'Chamfer 1' and volume(page) < before and page.is_hidden('#wrong')
+
+    # Back in time, and forward again; then a step is dragged to another place, which gives the same part.
+    page.hover('[data-step=block]')
+    page.click('.step:has([data-step=block]) .back')
+    built(page)
+    assert abs(volume(page) - (252 * 80 * 60 - (4 - 3.141592653589793) * 36 * 60)) < 1
+    shot('6-earlier')
+    page.click('#back-end')
+    built(page)
+    now = volume(page)
+    page.drag_and_drop('.step:has([data-step=manifold])', '.step:has([data-step=with_pressure])', target_position={'x': 60, 'y': 3})
+    built(page)
+    order = [e.get_attribute('data-step') for e in page.locator('#tree > li > .step > .open').all()]
+    assert order[2] == 'manifold' and abs(volume(page) - now) < 1e-3 * now, order
+
+    # The outline of a sketch, by its numbers.
+    page.click('[data-step=raw_block]')
+    page.locator('.point button:has-text("Split")').nth(2).click()
+    built(page)
+    assert page.locator('.point').count() == 6
+    shot('7-a-sketch')
+    page.click('#undo')
+    built(page)
+
+    # The same design as code, both ways.
+    page.click('#tab-code')
+    code = page.input_value('#code')
+    assert 'chamfer chamfer_1 {' in code
+    page.fill('#code', code.replace('let block_height = 60 mm;', 'let block_height = oops;'))
+    page.click('#code-apply')
+    page.wait_for_selector('#code-said:has-text("line")')
+    page.fill('#code', code.replace('let block_height = 60 mm;', 'let block_height = 70 mm;'))
+    shot('8-the-code')
+    page.click('#code-apply')
+    built(page)
+    page.click('#tab-steps')
+    assert page.input_value('#size-block_height') == '70 mm'
+
+    page.click('#save')
+    page.wait_for_selector('#saved[open]', timeout=180_000)
+    shot('9-saved')
+    folder = Path(page.locator('#saved-text p').first.inner_text())
+    script, = folder.glob('*-solidworks.swb')
+    assert f'open Tools > Macro > Run there and choose {script.name}.' in page.inner_text('#saved-text')
+    page.click('#saved-close')
+    assert page.inner_text('#state') == '' and page.is_disabled('#redo')
+    return folder, volume(page)
+
+
+def housing(page, shot):
+    """Fewer fins, by the pattern's own number, then steps that go around an axis."""
+    before = volume(page)
+    page.click('.step:has([data-step=finned]) .fold')
+    page.click('[data-step=fins]')
+    shot('1-steps')
+    fill(page, '[id="fins.count"]', '18')
+    assert volume(page) < before and page.input_value('#size-fin_count') == '18'
+    shot('2-fewer-fins')
+    fewer = volume(page)
+    page.click('[data-step=body]')
+    fill(page, '[id="body.angle"]', '180')
+    assert volume(page) < fewer
+    page.click('#undo')
+    built(page)
+    assert abs(volume(page) - fewer) < 1e-6 * fewer
+
+
+def main():
+    pictures, mirum = Path(sys.argv[1]), sys.argv[2]
+    pictures.mkdir(parents=True, exist_ok=True)
+    own, trouble = os.environ.get('MIRUM_CHROME'), []
+    with sync_playwright() as p, tempfile.TemporaryDirectory() as out:
+        chrome = p.chromium.launch(**({'executable_path': own} if own else {'channel': 'chrome'}),
+                                   args=['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+
+        def shots(page, name):
+            return lambda what: page.screenshot(path=pictures / f'{name}-{what}.png')
+        with editing(mirum, 'valve-manifold', out, chrome, trouble) as page:
+            folder, size = manifold(page, shots(page, 'edit'))
+        assert 'not saved' not in editing.said and str(folder) in editing.said, editing.said
+        assert {'valve-manifold.step', 'valve-manifold.mir', 'valve-manifold-drawing.pdf', 'view.html'} <= {f.name for f in folder.iterdir()}
+        assert 'chamfer chamfer_1' in (folder / 'valve-manifold.mir').read_text()
+
+        # The saved part opens again with everything in it, also in a narrow window. What is not saved is kept.
+        with editing(mirum, folder, out, chrome, trouble, size=(420, 900)) as page:
+            assert abs(volume(page) - size) < 1e-6 * size and page.inner_text('#title') == 'Hydraulic valve manifold'
+            assert page.evaluate('document.documentElement.scrollWidth') <= 420
+            page.screenshot(path=pictures / 'edit-narrow.png', full_page=True)
+            page.click('[data-step=chamfer_1]')
+            page.click('#panel button:has-text("Delete")')
+            built(page)
+            assert volume(page) > size
+        kept = Path(out) / 'valve-manifold-unsaved.mir'
+        assert str(kept) in editing.said and 'chamfer_1' not in kept.read_text()
+
+        with editing(mirum, 'motor-housing', out, chrome, trouble) as page:
+            housing(page, shots(page, 'housing'))
+
+        page = chrome.new_page()  # the steps are also listed in the saved 3D view
+        page.goto((folder / 'view.html').as_uri())
+        page.wait_for_selector('body[data-ready=yes]')
+        assert 'Chamfer 1' in page.inner_text('#steps')
+        chrome.close()
+    refused = [t for t in trouble if 'status of 4' not in t]
+    assert not refused, refused
+    print('The editor works.')
+
+
+if __name__ == '__main__':
+    main()
