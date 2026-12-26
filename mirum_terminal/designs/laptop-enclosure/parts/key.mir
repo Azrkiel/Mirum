@@ -1,0 +1,33 @@
+language mirum "0.5";
+// One key cap.
+part key
+  export under = [0 mm, 0 mm, 0 mm];
+{
+  let key_size = 16 mm;
+  let key_height = 2.2 mm;
+  sketch outline {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 0 mm, 0 mm],
+      ["line", "u", key_size, "horizontal"],
+      ["line", "vertical", "v", key_size],
+      ["line", "u", 0 mm, "horizontal"],
+      ["close"]
+    ];
+  }
+  extrude cap {
+    profile = outline;
+    distance = key_height;
+  }
+  fillet corners {
+    target = cap;
+    edges = cap.side_edges;
+    radius = 2 mm;
+  }
+  chamfer rim {
+    target = corners;
+    edges = cap.end_edge_1;
+    distance = 0.4 mm;
+  }
+}

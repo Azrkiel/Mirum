@@ -1,0 +1,24 @@
+language mirum "0.5";
+// The touchpad as a plain plate.
+part touchpad
+  export under = [0 mm, 0 mm, 0 mm];
+{
+  let pad_width = 110 mm;
+  let pad_depth = 66 mm;
+  let deck_thickness = 2 mm;
+  sketch outline {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 0.5 mm, 0.5 mm],
+      ["line", "u", pad_width - 0.5 mm, "horizontal"],
+      ["line", "vertical", "v", pad_depth - 0.5 mm],
+      ["line", "u", 0.5 mm, "horizontal"],
+      ["close"]
+    ];
+  }
+  extrude pad {
+    profile = outline;
+    distance = deck_thickness - 0.2 mm;
+  }
+}

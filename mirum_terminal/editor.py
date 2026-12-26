@@ -20,7 +20,8 @@ from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import build, preview, reverie, shapes, steps, use_backend
+from . import assembly, build, placing, preview, reverie, shapes, steps, use_backend
+from .assembly import Model
 from .shapes import SizeError, plain, slug
 
 PAGE = Path(__file__).with_name('editor.html')
@@ -51,6 +52,13 @@ class Engine:
 
     def picture(self, ir: dict, *, choices: bool = False, timeout_s: int = LOOK_S) -> dict:
         """{'model': ...} or {'failed': {'step', 'message', 'code'}}."""
+        return self.ask({'ir': ir, 'choices': choices}, timeout_s)
+
+    def assembly(self, model: Model, unit: str, *, measure: bool = False) -> dict:
+        """The same for one assembly of ``model``, or with ``measure`` {'measured': ...}: which parts overlap."""
+        return self.ask({'model': model.record(), 'unit': unit, 'measure': measure}, LOOK_S)
+
+    def ask(self, job: dict, timeout_s: int) -> dict:
         with self._lock:
             self._stopped = False
             self._start()
@@ -63,7 +71,7 @@ class Engine:
             timer.start()
             answer = b''
             try:
-                process.stdin.write(json.dumps({'ir': ir, 'choices': choices, 'timeout_s': timeout_s}).encode() + b'\n')
+                process.stdin.write(json.dumps({**job, 'timeout_s': timeout_s}).encode() + b'\n')
                 process.stdin.flush()
                 answer = process.stdout.readline()
             except OSError:
@@ -99,19 +107,17 @@ class Engine:
 
 @dataclass(frozen=True)
 class Opened:
-    source: bytes
+    source: bytes | Model
     title: str
     name: str  # of the files it is saved as
     notes: tuple = ()
     shape: str | None = None  # the ready-made shape it started as
 
 
-def _read(path: Path) -> bytes:
-    try:
-        with open(path, 'rb') as handle:
-            return handle.read(reverie.MAX_SOURCE + 1)
-    except OSError as exc:
-        raise SizeError(f'Cannot read {plain(path, 200)}: {exc.strerror}') from None
+def _read(path: Path) -> tuple:
+    """(the design in a file, or the model when it is an assembly; what to say about it)."""
+    source = assembly._read(path)
+    return assembly.load(path) if len(assembly.split(source)) > 1 or assembly.is_assembly(source) else (source, ())
 
 
 def recent(root: Path, most: int = 9) -> list:
@@ -133,7 +139,8 @@ def _folder(folder: Path) -> Opened:
     name = slug(found[0].stem)
     notes = tuple(n for n in about.get('notes', ()) if isinstance(n, str) and n.startswith(('ChatGPT wrote this design', 'Assumed: ')))
     title = plain(about.get('title') or '', 60) or found[0].stem.replace('-', ' ').capitalize()
-    return Opened(_read(found[0]), title, name, notes, name if name in {s.id for s in shapes.catalog()} else None)
+    source, more = _read(found[0])
+    return Opened(source, title, name, (*notes, *more), name if name in {s.id for s in shapes.catalog()} else None)
 
 
 def open_design(what: str, root: Path) -> Opened:
@@ -144,10 +151,11 @@ def open_design(what: str, root: Path) -> Opened:
     elif path.is_file():
         if path.suffix.lower() != '.mir':
             raise SizeError(f'{plain(path.name, 80)} has no steps. Give the folder of a part that Mirum made, or its .mir file')
-        opened = Opened(_read(path), plain(path.stem.replace('-', ' ').replace('_', ' '), 60).capitalize() or 'Part', slug(path.stem))
+        source, notes = _read(path)
+        opened = Opened(source, plain(path.stem.replace('-', ' ').replace('_', ' '), 60).capitalize() or 'Part', slug(path.stem), notes)
     elif shape := next((s for s in shapes.catalog() if s.id == what), None):
         spec = shape.spec({})
-        if not isinstance(spec, bytes):
+        if not isinstance(spec, (bytes, Model)):
             raise SizeError(f'{shape.title} is shaped by fixed code from its sizes, so it has no steps to edit. '
                             f'Change its sizes instead: mirum make {shape.id} --set NAME=VALUE')
         opened = Opened(spec, shape.title, shape.id, shape=shape.id)
@@ -156,6 +164,9 @@ def open_design(what: str, root: Path) -> Opened:
     else:
         raise SizeError(f'There is no part, .mir file or ready-made shape called "{plain(what, 80)}". '
                         'Run "mirum edit" alone to pick one of your parts')
+    if isinstance(opened.source, Model):
+        assembly.compile_model(opened.source)
+        return opened
     source = steps.newest(opened.source)
     steps.Design(source)  # says what is wrong with it before a window opens
     return Opened(source, opened.title, opened.name, opened.notes, opened.shape)
@@ -187,7 +198,8 @@ class Session:
     engine: Engine = field(default_factory=Engine)
 
     def __post_init__(self):
-        self.past = [(self.opened.source, '')]  # every version, with what was done to get it
+        self.unit = self.opened.source.root if isinstance(self.opened.source, Model) else None  # what of a model is open
+        self.past = [(self.opened.source, '', self.unit)]  # every version, with what was done to get it, and where
         self.at = 0
         self.saved = self.opened.source
         self.number = 0  # goes up with every change, so that an answer about an older design is known as one
@@ -197,8 +209,13 @@ class Session:
         self._saving = threading.Lock()
 
     @property
-    def source(self) -> bytes:
+    def source(self) -> bytes | Model:
         return self.past[self.at][0]
+
+    @property
+    def kept(self) -> bytes:
+        """Everything there is to lose, as one file that Mirum opens again."""
+        return assembly.one_file(self.source) if isinstance(self.source, Model) else self.source
 
     @property
     def unsaved(self) -> bool:
@@ -211,44 +228,94 @@ class Session:
             kept.unlink(missing_ok=True)  # a link with that name is replaced, not written through
             kept.write_text(text, encoding='utf-8')
 
-    def state(self, show: str | None = None) -> dict:
+    def state(self, show: str | None = None, also: tuple = ()) -> dict:
         with self._lock:
-            return {'title': self.opened.title, 'number': self.number, 'unsaved': self.unsaved, 'show': show,
-                    'undo': self.past[self.at][1] if self.at else None,
-                    'redo': self.past[self.at + 1][1] if self.at + 1 < len(self.past) else None,
-                    'design': steps.Design(self.source).record()}
+            out = {'title': self.opened.title, 'number': self.number, 'unsaved': self.unsaved, 'show': show,
+                   'undo': self.past[self.at][1] if self.at else None,
+                   'redo': self.past[self.at + 1][1] if self.at + 1 < len(self.past) else None,
+                   'also': [assembly.label(n) for n in also], 'model': None, 'assembly': None}
+            if not isinstance(self.source, Model):
+                return {**out, 'design': steps.Design(self.source).record()}
+            model, unit = self.source, self.unit
+            out['model'] = {**self._model(model, unit), 'whole': self.kept.decode('utf-8')}
+            if model.kind(unit) == 'assembly':
+                out['assembly'] = placing.Placing(model, unit).record()
+                return {**out, 'design': {'sizes': out['assembly']['sizes'], 'source': out['assembly']['source'], 'tree': [], 'unused': [], 'steps': {}}}
+            return {**out, 'design': steps.Design(model.sources[unit]).record()}
+
+    @staticmethod
+    def _model(model: Model, unit: str) -> dict:
+        """The designs of the model, which one is open, and which sizes it shares with the others."""
+        compiled = assembly.compile_model(model)
+        count = dict(assembly.parts_list(compiled))
+        same, own = assembly._shared(model)
+        return {'root': model.root, 'open': unit, 'designs': [
+                    {'name': n, 'label': assembly.label(n), 'count': count.get(n), 'assembly': n not in count} for n, _ in model.units],
+                'shared': {key: [assembly.label(n) for n in at if n != unit] for key, at in same.items() if unit in at and len(at) > 1}}
 
     def edit(self, asked: dict) -> dict:
         """The state after an edit, or {'refused': why}, which changes nothing."""
         with self._lock:
             if asked.get('number') != self.number:  # another window changed it first
                 return {'refused': 'The design changed in another window. Look at it again, then repeat this.', 'state': self.state()}
-            do, show = asked.get('do'), None
-            if do in ('undo', 'redo'):
+            do, show, also = asked.get('do'), None, ()
+            if do == 'open':
+                if not isinstance(self.source, Model) or asked.get('design') not in self.source.sources:
+                    return {'refused': 'That part is not in the assembly any more'}
+                self.unit = asked['design']
+            elif do in ('undo', 'redo'):
                 to = self.at + (1 if do == 'redo' else -1)
                 if not 0 <= to < len(self.past):
                     return {'state': self.state()}
+                where = self.past[max(self.at, to)][2]
                 self.at = to
+                if self.unit is not None:  # shows what was changed, where that is still there
+                    self.unit = where if where in self.source.sources else self.source.root
             else:
                 try:
-                    change = steps.change(self.source, asked)
+                    if isinstance(self.source, Model):
+                        change = placing.change(self.source, self.unit, asked)
+                        new, also = change.model, change.also
+                    else:
+                        change = steps.change(self.source, asked)
+                        new = change.source
                 except steps.EditError as exc:
                     return {'refused': str(exc), 'at': exc.at}
                 show = change.show
-                if change.source == self.source:
+                if new == self.source:
                     return {'state': self.state(show)}
-                self.past[self.at + 1:] = [(change.source, change.what)]
+                self.past[self.at + 1:] = [(new, change.what, self.unit)]
                 del self.past[:-HISTORY]
                 self.at = len(self.past) - 1
             self.number += 1
-            return {'state': self.state(show)}
+            return {'state': self.state(show, also)}
+
+    def measure(self, asked: dict) -> dict:
+        """Which parts of the open assembly overlap. Not done yet: ask again."""
+        with self._lock:
+            number, model, unit = self.number, self.source, self.unit
+        if asked.get('number') != number or not isinstance(model, Model) or model.kind(unit) != 'assembly':
+            return {'number': number, 'measured': None}
+        return {'number': number, 'measured': self.engine.assembly(model, unit, measure=True).get('measured')}
 
     def look(self, asked: dict) -> dict:
         """A picture of the part, or of its body right after the step ``at``. When a step cannot be built, the body
         before that step, with what is wrong."""
         from engineering.program.ir_v0_2 import canonical_json_v2
         with self._lock:
-            number, design = self.number, steps.Design(self.source)
+            number, source = self.number, self.source
+            if isinstance(source, Model):
+                if source.kind(self.unit) == 'assembly':
+                    model, unit = source, self.unit
+                    source = None
+                else:
+                    source = source.sources[self.unit]
+        if source is None:
+            answer = self.engine.assembly(model, unit)
+            failed = answer.get('failed')
+            return {'number': number, 'at': None, 'model': answer.get('model'),
+                    'failed': failed and {'step': None, 'design': failed.get('design'), 'why': _reason(failed, None)}}
+        design = steps.Design(source)
         at = asked.get('at')
         if not isinstance(at, str) or at not in design.steps or design.steps[at].kind == 'sketch':
             at = None
@@ -280,9 +347,11 @@ class Session:
         try:
             with self._lock:
                 source = self.source
-            record = steps.Design(source).record()
-            job = {'title': self.opened.title, 'notes': list(self.opened.notes), 'source': source.decode('utf-8'), 'name': self.opened.name,
-                   'shape': self.opened.shape, 'sizes': [[s['label'], s['worth']] for s in record['sizes'] if s['plain']]}
+            job = {'title': self.opened.title, 'notes': list(self.opened.notes), 'name': self.opened.name, 'shape': self.opened.shape}
+            if isinstance(source, Model):
+                job.update(model=source.record(), sizes=[[s.label, f'{steps.number(s.default)} {s.unit}'.strip()] for s in assembly.sizes(source)])
+            else:
+                job.update(source=source.decode('utf-8'), sizes=[[s['label'], s['worth']] for s in steps.Design(source).record()['sizes'] if s['plain']])
             try:
                 folder, result = build.run(job, name=self.opened.name, timeout_s=SAVE_S, root=self.root, given=self.given,
                                            say=lambda text: setattr(self, 'progress', text))
@@ -365,7 +434,7 @@ class _Handler(BaseHTTPRequestHandler):
         except (ValueError, RecursionError):
             return self._json({'refused': 'Mirum could not read that'}, 400)
         session = self.server.session
-        does = {'edit': session.edit, 'look': session.look, 'save': lambda _: session.save(),
+        does = {'edit': session.edit, 'look': session.look, 'measure': session.measure, 'save': lambda _: session.save(),
                 'stop': lambda _: session.engine.stop() or {}, 'open': lambda _: self.server.show(session.folder)}.get(asked)
         if does is None:
             return self._json({'refused': 'Mirum does not know that'}, 404)

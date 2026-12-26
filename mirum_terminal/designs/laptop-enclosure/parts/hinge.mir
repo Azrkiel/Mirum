@@ -1,0 +1,37 @@
+language mirum "0.5";
+// A hinge barrel along X with a flat foot. The lid turns around the middle of the barrel.
+part hinge
+  export foot = [0 mm, 0 mm, 0 mm - barrel_radius];
+{
+  let barrel_radius = 4 mm;
+  let hinge_length = 44 mm;
+  sketch round {
+    plane = "YZ";
+    offset = 0 mm;
+    profile = [["circle", 0 mm, 0 mm, barrel_radius]];
+  }
+  extrude barrel {
+    profile = round;
+    distance = hinge_length;
+  }
+  sketch foot_outline {
+    plane = "YZ";
+    offset = 0 mm;
+    profile = [
+      ["start", 0 mm - barrel_radius, 0 mm - barrel_radius],
+      ["line", "u", barrel_radius, "horizontal"],
+      ["line", "vertical", "v", 0 mm],
+      ["line", "u", 0 mm - barrel_radius, "horizontal"],
+      ["close"]
+    ];
+  }
+  extrude foot {
+    profile = foot_outline;
+    distance = hinge_length;
+  }
+  boolean hinge_body {
+    operation = "union";
+    target = barrel;
+    tool = foot;
+  }
+}

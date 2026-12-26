@@ -199,6 +199,23 @@ def test_certify_and_reread_a_small_assembly(tmp_path):
     assert all(r['agree'] for r in res.values())
 
 
+@pytest.mark.skipif(not _have_ocp(), reason='needs OCP (the gate image)')
+def test_the_step_file_can_call_parts_by_name(tmp_path):
+    """Only what things are called differs: the same parts are in the same places."""
+    from engineering.program import assembly_build as B
+    case = next(c for c in M.fixtures() if c['id'] == 'array.pos.7')
+    g = _compile(case)
+    names = {h: f'design_{k}' for k, h in enumerate(g.units)}
+    plain = B.run(g, step_path=tmp_path / 'plain.step')['step']
+    named = B.run(g, step_path=tmp_path / 'named.step', names=names)['step']
+    assert named['matches'] and named['brep']['solids'] == plain['brep']['solids'] == 17
+    text = (tmp_path / 'named.step').read_text()
+    assert all(f"PRODUCT('{n}'" in text for n in names.values()) and "PRODUCT('part " not in text
+    assert "PRODUCT('design_" not in (tmp_path / 'plain.step').read_text()
+    with pytest.raises(ValueError, match='same name'):
+        B.run(g, step_path=tmp_path / 'twice.step', names={h: 'one' for h in g.units})
+
+
 def test_grid_element_offsets_cover_every_neighbour():
     """The lattice's offset bound keeps every offset whose moved box meets the box."""
     from engineering.program.spatial import _offset_bounds

@@ -1,0 +1,15 @@
+language mirum "0.5";
+// The upper half: cover, screen and frame, drawn closed with the hinge line along X through zero.
+assembly lid {
+  use part lid_cover = lid_cover;
+  use part screen = screen;
+  use part bezel = bezel;
+  place cover = lid_cover;
+  place display = screen {
+    attach = [back, cover.inside];
+  }
+  place surround = bezel {
+    attach = [back, display.front];
+  }
+  check no_interference;
+}

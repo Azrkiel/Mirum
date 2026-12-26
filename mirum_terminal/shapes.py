@@ -72,6 +72,7 @@ class Shape:
     sizes: tuple
     make_spec: Callable[[dict], Any] = field(repr=False)
     timeout_s: int = 300
+    notes: tuple = ()  # what to say about where it came from
 
     def defaults(self) -> dict:
         return {s.key: s.default for s in self.sizes}
@@ -203,6 +204,13 @@ def _design(name: str, title: str, about: str) -> Shape:
     return reverie.shape((reverie.DESIGNS / f'{name}.mir').read_bytes(), id=name, title=title, about=about)
 
 
+def _laptop() -> Shape:
+    from . import assembly
+    model, _ = assembly.ready_made('laptop-enclosure')
+    return assembly.shape(model, id='laptop-enclosure', title='Laptop enclosure',
+                          about='A laptop as 89 separate parts in place: case, board, keys, hinges and lid. Shapes only, nothing runs')
+
+
 def _all() -> tuple:
     use_backend()
     return (  # the most involved parts first
@@ -211,7 +219,7 @@ def _all() -> tuple:
                 'Turned housing with cooling fins, bearing seat, bolt flange, seal groove and cable entry'),
         _design('valve-manifold', 'Hydraulic valve manifold',
                 'Block with two long galleries crossed by a row of stepped valve ports and side outlets'),
-        _bay(),
+        _laptop(), _bay(),
         _dragster('narrow_waist', 'CO2 dragster, narrow waist', 'Race car body with a pinched waist and raised rear'),
         _dragster('teardrop', 'CO2 dragster, teardrop', 'Race car body with one smooth teardrop curve'),
         _dragster('wedge', 'CO2 dragster, wedge', 'Low straight-sided race car body, the simplest to cut'),

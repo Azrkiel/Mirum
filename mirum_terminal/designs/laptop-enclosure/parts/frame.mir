@@ -1,0 +1,32 @@
+language mirum "0.5";
+// The plate under the deck that the keys and the touchpad sit on.
+part frame
+  export top = [0 mm, 0 mm, frame_thickness];
+{
+  let width = 320 mm;
+  let depth = 220 mm;
+  let wall = 2 mm;
+  let corner_radius = 12 mm;
+  let frame_thickness = 1.5 mm;
+  let gap = wall + 0.5 mm;
+  sketch outline {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", gap, gap],
+      ["line", "u", width - gap, "horizontal"],
+      ["line", "vertical", "v", depth - gap],
+      ["line", "u", gap, "horizontal"],
+      ["close"]
+    ];
+  }
+  extrude plate {
+    profile = outline;
+    distance = frame_thickness;
+  }
+  fillet corners {
+    target = plate;
+    edges = plate.side_edges;
+    radius = corner_radius;
+  }
+}

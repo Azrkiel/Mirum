@@ -1,0 +1,50 @@
+language mirum "0.5";
+// The frame around the display.
+part bezel
+  export back = [0 mm, 0 mm, 0 mm];
+{
+  let width = 320 mm;
+  let depth = 220 mm;
+  let barrel_radius = 4 mm;
+  let hinge_from_back = 6 mm;
+  let lid_rim = 5 mm;
+  let bezel_width = 7 mm;
+  let bezel_thickness = 1.8 mm;
+  let edge = lid_rim + 0.3 mm;
+  let inner = edge + bezel_width;
+  sketch outline {
+    plane = "XY";
+    offset = 0 mm - bezel_thickness;
+    profile = [
+      ["start", edge, hinge_from_back - depth + edge],
+      ["line", "u", width - edge, "horizontal"],
+      ["line", "vertical", "v", 0 mm - barrel_radius - edge],
+      ["line", "u", edge, "horizontal"],
+      ["close"]
+    ];
+  }
+  extrude plate {
+    profile = outline;
+    distance = bezel_thickness;
+  }
+  sketch window_outline {
+    plane = "XY";
+    offset = 0 mm - 2 * bezel_thickness;
+    profile = [
+      ["start", inner, hinge_from_back - depth + inner],
+      ["line", "u", width - inner, "horizontal"],
+      ["line", "vertical", "v", 0 mm - barrel_radius - inner],
+      ["line", "u", inner, "horizontal"],
+      ["close"]
+    ];
+  }
+  extrude window {
+    profile = window_outline;
+    distance = 3 * bezel_thickness;
+  }
+  boolean ring {
+    operation = "subtract";
+    target = plate;
+    tool = window;
+  }
+}
