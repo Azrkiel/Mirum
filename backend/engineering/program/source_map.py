@@ -14,8 +14,8 @@ import hashlib
 from engineering.language.diagnostics import Span
 from engineering.language.parser import (CONSTRUCTION_VERSIONS, V0_3, V0_4, V0_5, V0_7, parse_v0_2, parse_v0_3, parse_v0_4,
                                          parse_v0_5, parse_v0_7, sniff_version)
-from engineering.language.syntax import (BinOp, Field, LetDecl, ListV2, NameDecl, Neg, Paren, ProgramV2, Quantity,
-                                         Ref, RequireDecl, Sqrt, StepDecl, String, UseDecl)
+from engineering.language.syntax import (BinOp, ContentHash, Field, LetDecl, ListV2, NameDecl, Neg, Paren, ProgramV2,
+                                         Quantity, Ref, RequireDecl, Sqrt, StepDecl, String, UseDecl)
 from engineering.language.syntax import CheckDecl, ExportDecl, ImportDecl, JointDecl, PlaceDecl
 
 __all__ = ['SOURCE_MAP_VERSION', 'source_map', 'program_source_map']
@@ -35,6 +35,8 @@ def _value(value) -> dict:
         return {'kind': 'string', 'value': value.value, 'span': _span(value.span)}
     if isinstance(value, ListV2):
         return {'kind': 'list', 'items': [_value(v) for v in value.items], 'span': _span(value.span)}
+    if isinstance(value, ContentHash):  # Reverie 0.7
+        return {'kind': 'hash', 'value': value.text, 'span': _span(value.span)}
     if isinstance(value, Ref):
         return {'kind': 'ref', 'parts': list(value.parts), 'span': _span(value.span)}
     # Reverie 0.3 expressions (Reverie R1)
@@ -134,8 +136,8 @@ def program_source_map(program: ProgramV2, source: bytes, *, source_id: str | No
         out['components'] = [_component(c) for c in program.components]
     if program.unit_kind == 'assembly':  # Reverie 0.5 (U3)
         out['unit_kind'] = 'assembly'
-    if program.unit_kind == 'part':  # Reverie 0.4 (U2)
-        out['unit_kind'] = 'part'
+    if program.unit_kind in ('part', 'solid'):  # Reverie 0.4 (U2), 0.7
+        out['unit_kind'] = program.unit_kind
         out['header'] = [_clause(h) if h.kind != 'export' else
                          {'kind': 'export', 'name': h.name, 'value': _value(h.value), 'span': _span(h.span),
                           'name_span': _span(h.name_span)} for h in program.header]

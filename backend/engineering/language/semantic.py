@@ -581,7 +581,7 @@ def compile_construction(source: bytes | str, *, source_id: str | None = None,
         raise make('MEL-P003', _ZERO, 'construction designs need language mirum "0.2"')
     start = clock()
     program = {V0_3: parse_v0_3, V0_4: parse_v0_4, V0_5: parse_v0_5, V0_7: parse_v0_7}.get(version, parse_v0_2)(data)
-    if program.items and all(isinstance(i, Field) for i in program.items):
+    if program.unit_kind != 'solid' and program.items and all(isinstance(i, Field) for i in program.items):
         raise make('MEL-C001', program.items[0].span, 'this is a capability design; compile it with '
                    'compile_source')
     remaining = limit - (clock() - start)

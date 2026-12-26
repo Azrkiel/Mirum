@@ -200,7 +200,7 @@ class UnitModel:
         if f['kind'] == 'assembly':  # Reverie 0.5 (U3): the assembly record names its children by content hash
             for child, h in zip(ir['children'], contents):
                 child['content_sha256'] = h
-        else:
+        elif f['kind'] != 'solid':  # Reverie 0.7: a solid imports nothing
             k = 0
             for step in ir['construction']['steps']:
                 if step['operation'] == 'part.import':

@@ -74,7 +74,7 @@ def check_import(item: ImportDecl, kind: str, height: int, digest: str, max_dept
         raise make('MEL-C032', item.target_span, f'sha256:{digest[:12]}... is {"an assembly" if kind == "assembly" else "a design"}, '
                    'not a part; ' + ('import it with use assembly' if kind == 'assembly' else 'only a part can be '
                                      'imported'))
-    if kind == 'part' and unit == 'assembly':
+    if kind in ('part', 'solid') and unit == 'assembly':
         raise make('MEL-C035', item.target_span, f'sha256:{digest[:12]}... is a part, not an assembly; import it '
                    'with use part')
     if height + 1 > max_depth:

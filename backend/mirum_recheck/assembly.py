@@ -154,7 +154,7 @@ class AssemblyDerivation:
         if child is None:
             raise _no('MEL-C028', it['target_span'], 'no store entry')
         want = it.get('unit', 'part')
-        if child['kind'] != want:
+        if (child['kind'] == 'assembly') != (want == 'assembly') or child['kind'] == 'design':
             raise _no('MEL-C032' if want == 'part' else 'MEL-C035', it['target_span'], 'wrong unit kind')
         if child['height'] + 1 > 64:
             raise _no('MEL-R009', it['target_span'], 'too deep')
