@@ -11,6 +11,7 @@ import json
 import os
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 from ..build import BuildError
@@ -62,17 +63,22 @@ def find(say=lambda text: None) -> bytes:
 
 def _download() -> bytes:
     import httpx
-    try:
-        with httpx.stream('GET', ADDRESS, follow_redirects=True, timeout=30) as answer:
-            answer.raise_for_status()
-            out = bytearray()
-            for piece in answer.iter_bytes():
-                out += piece
-                if len(out) > MOST_BYTES:
-                    raise CircuitError('The circuit engine that arrived is far too large. Nothing was run')
-            return bytes(out)
-    except httpx.HTTPError as exc:
-        raise CircuitError(f'The circuit engine could not be fetched ({type(exc).__name__}). Check the connection and try again') from None
+    for wait in (1, 4, None):  # a server that is busy for a moment is asked again
+        try:
+            with httpx.stream('GET', ADDRESS, follow_redirects=True, timeout=30) as answer:
+                answer.raise_for_status()
+                out = bytearray()
+                for piece in answer.iter_bytes():
+                    out += piece
+                    if len(out) > MOST_BYTES:
+                        raise CircuitError('The circuit engine that arrived is far too large. Nothing was run')
+                return bytes(out)
+        except httpx.HTTPError as exc:
+            code = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
+            if wait is None or code is not None and code != 429 and code < 500:
+                what = f'the server answered {code}' if code else type(exc).__name__
+                raise CircuitError(f'The circuit engine could not be fetched ({what}). Check the connection and try again') from None
+            time.sleep(wait)
 
 
 class Engine:
