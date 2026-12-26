@@ -28,7 +28,7 @@ def _pack(array) -> str:
 
 
 def view_data(title: str, meshes, *, sizes=(), checks=(), facts=(), notes=(), files=(), cut=None,
-              simplified=False) -> dict:
+              simplified=False, steps=()) -> dict:
     import numpy as np
     low = np.min([p.min(axis=0) for _, p, _ in meshes], axis=0).astype(np.float64)
     high = np.max([p.max(axis=0) for _, p, _ in meshes], axis=0).astype(np.float64)
@@ -39,7 +39,7 @@ def view_data(title: str, meshes, *, sizes=(), checks=(), facts=(), notes=(), fi
         parts.append({'name': name, 'points': _pack(grid), 'faces': _pack(faces.astype('<u4'))})
     return {'title': title, 'low': low.tolist(), 'span': span.tolist(), 'parts': parts, 'sizes': list(sizes),
             'checks': list(checks), 'facts': list(facts), 'notes': list(notes), 'files': list(files), 'cut': cut,
-            'simplified': simplified}
+            'simplified': simplified, 'steps': list(steps)}
 
 
 def read_view(path: Path) -> dict | None:
@@ -49,6 +49,16 @@ def read_view(path: Path) -> dict | None:
     if not (page.startswith(start) and page.endswith(end)):
         return None
     return json.loads(page[len(start):len(page) - len(end)])
+
+
+def about(path: Path) -> dict:
+    """The data of a view that any version of Mirum wrote, for its title and notes. Empty when it cannot be read."""
+    try:
+        page = path.read_text(encoding='utf-8')
+        data = json.JSONDecoder().raw_decode(page, page.index('const data = ') + len('const data = '))[0]
+    except (OSError, ValueError, RecursionError):
+        return {}
+    return data if isinstance(data, dict) else {}
 
 
 def add_files(path: Path, files) -> None:
