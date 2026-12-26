@@ -105,7 +105,16 @@ class Solids:
         return s.chamfer(size, None, self._again(s.Edges(), marks))
 
     def shell(self, s, marks, size):
-        return s.hollow(self._again(s.Faces(), marks), size, kind='intersection')
+        from OCP.BRepOffsetAPI import BRepOffsetAPI_MakeThickSolid
+        from OCP.TopTools import TopTools_ListOfShape
+        gone = TopTools_ListOfShape()
+        for face in self._again(s.Faces(), marks):
+            gone.Append(face.wrapped)
+        maker = BRepOffsetAPI_MakeThickSolid()
+        maker.MakeThickSolidByJoin(s.wrapped, gone, size, 1e-6)
+        maker.Build()
+        assert maker.IsDone()
+        return cq.Shape.cast(maker.Shape()).Solids()[0]
 
 
 def rebuilt(source, **pretend):
