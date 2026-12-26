@@ -198,7 +198,16 @@ Mirum makes the board, simulates and checks it as `mirum board` does, and then b
 - **Its checks count.** A board that breaks a rule, or that does not stand its voltages and currents, fails the assembly.
 - **It is kept with the assembly.** Opening or building the saved folder again needs neither the circuit engine nor a network. After you change the
   board's file, select the board and choose **Make it again**. What is attached to it stays attached. Mirum also makes it again when you
-  change the copy of its source in `boards/`.
+  change the copy of its source in `boards/`. **Change its Reverie text** does the same inside the editor.
+
+**A new board for a case.** Give the case a point on top of each post, select it in the assembly and choose **Make a board for it**. Say how much
+gap you want and how thick the board is. The new board has the outline of the inside less the gap and a screw hole over each post,
+and stands on the posts at once. It has no circuit yet: add its parts and nets in its Reverie text.
+
+- The posts have to point up in the case's own design, and their tops have to be at one height.
+- The case has to be closed all round at that height, with nothing standing up through the board.
+- A board has straight sides, or is a rectangle with round corners. At any other round wall it becomes short straight lines that stay inside, and
+  the editor says how far.
 
 What each thing does with an assembly:
 
