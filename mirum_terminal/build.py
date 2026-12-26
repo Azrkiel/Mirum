@@ -191,3 +191,18 @@ def draw(step: Path, *, title: str, given: dict | None = None, into: Path | None
         raise BuildError(f'Cannot write the drawing: {exc.strerror}') from None
     finally:
         shutil.rmtree(stage, ignore_errors=True)
+
+
+def script(source: bytes, *, name: str, into: Path, timeout_s: int = 900, say=lambda text: None) -> tuple[Path, dict]:
+    """(file, result record) of the SolidWorks script of a design, put in ``into``."""
+    into = into.expanduser().resolve()
+    stage = _stage(into)
+    try:
+        made = _work({'script': source.decode('utf-8'), 'name': name, 'out': str(stage)}, stage=stage, root=into,
+                     timeout_s=timeout_s, say=say)
+        os.replace(stage / made['file'], into / made['file'])
+        return into / made['file'], made
+    except OSError as exc:  # such as a script that is open in another program
+        raise BuildError(f'Cannot write the script: {exc.strerror}') from None
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)

@@ -265,6 +265,26 @@ def draw_file(screen: Screen, path: Path, given: dict, *, title: str | None, roo
         finish_drawing(screen, folder, path, title, given, asks=False)
 
 
+def solidworks_file(screen: Screen, path: Path, *, root: Path | None) -> None:
+    """``mirum solidworks``: the script for a part Mirum made from a Reverie design, in its own folder, or of a design file."""
+    from . import solidworks
+    path = path.expanduser().resolve()
+    if path.is_dir():
+        found = sorted(path.glob('*.mir'))
+        if len(found) != 1:
+            raise SizeError(f'There are {len(found)} design files (.mir) in {path}. Give the file itself' if found else
+                            f'There is no design file (.mir) in {path}. Only parts made from a Reverie design have steps')
+        path = found[0]
+    shape = reverie.from_file(path)
+    file, made = build.script(shape.spec({}), name=shape.id, into=root or path.parent, say=screen.progress)
+    for line in made['left_out']:
+        screen.line(screen.bad(f'  {line}'))
+    for line in made['tips']:
+        screen.line(f'  {line}')
+    screen.line(f'\n{screen.bold("Saved")} {file}')
+    screen.line(f'In {solidworks.OLDEST} or newer, open Tools > Macro > Run and choose it.')
+
+
 def open_view(screen: Screen, folder: Path) -> None:
     page = folder / 'view.html'
     if not page.is_file():
@@ -752,6 +772,9 @@ def parser() -> argparse.ArgumentParser:
     paper.add_argument('--title', help='the name on the drawing')
     paper.add_argument('--out', type=Path, metavar='FOLDER', help='where to save the drawing of a STEP file')
     _for_drawings(paper)
+    steps = sub.add_parser('solidworks', help='a script that rebuilds a part in SolidWorks, with steps you can edit')
+    steps.add_argument('path', type=Path, help='the folder of a part that Mirum made, or a Reverie design file (.mir)')
+    steps.add_argument('--out', type=Path, metavar='FOLDER', help='where to save it, instead of beside the design')
     seen = sub.add_parser('view', help='open the 3D view of a finished part')
     seen.add_argument('folder', type=Path)
     signed = sub.add_parser('login', help='sign in with ChatGPT')
@@ -802,6 +825,8 @@ def run(args, screen: Screen, store: Store) -> int:
         edit_steps(screen, args.part, root=args.out, given=given, view=not args.no_view)
     elif command == 'drawing':
         draw_file(screen, args.path, given, title=args.title, root=args.out, sizes=args.sizes)
+    elif command == 'solidworks':
+        solidworks_file(screen, args.path, root=args.out)
     elif command == 'view':
         open_view(screen, args.folder.resolve())
     elif command == 'login':

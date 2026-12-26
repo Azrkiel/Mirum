@@ -24,6 +24,7 @@ VIEW_TRIANGLES = 450_000
 MOST_TRIANGLES = 3_000_000  # past this a browser struggles, so the part comes without a 3D view
 MEMORY_LIMIT = 6 * 1024**3  # the chamber peaks near 2 GB; a runaway design stops here, not the computer
 FILE_LIMIT = 2 * 1024**3
+SCRIPT_S = 60  # the SolidWorks script needs the part built once more, so a part that took longer comes without it
 # Shapes whose inside is the point open cut across Y, this far along: the manifold through its pressure gallery.
 CUT = {'rocket-chamber': (1, .5), 'motor-housing': (1, .5), 'valve-manifold': (1, .275)}
 
@@ -322,6 +323,42 @@ def _reverie(source: bytes, name: str, out: Path, say):
             'meshes': _step_meshes(out / f'{name}.step', name.replace('-', ' ').capitalize())}
 
 
+def _with_solidworks(result: dict, source: bytes, name: str, out: Path, say, *, took: float) -> dict:
+    """``result`` with the script that rebuilds the part in SolidWorks. The part never fails because of it."""
+    from mirum_terminal import reverie, solidworks
+    if took > SCRIPT_S:
+        result['notes'].append('There is no SolidWorks script, because this part takes long to build. '
+                               f'"mirum solidworks" on {name}.mir makes it.')
+        return result
+    say('Writing the steps for SolidWorks')
+    try:
+        made = solidworks.make(reverie.compile_design(source), source, name, out)
+    except Exception as exc:  # noqa: BLE001 - the part is good without it
+        import traceback
+        traceback.print_exc()
+        result['notes'].append(f'There is no SolidWorks script: {str(exc)[:200] or type(exc).__name__}')
+        return result
+    result['files'].insert(2, [f'{name}{solidworks.SUFFIX}', 'rebuilds the part in SolidWorks, with steps you can edit'])
+    result['notes'] += [f'In SolidWorks: {line}' for line in made.left_out]
+    return result
+
+
+def _script(job: dict, say) -> dict:
+    """Only the SolidWorks script, for ``mirum solidworks``."""
+    from mirum_terminal import reverie, solidworks
+    from mirum_terminal.shapes import SizeError
+    from engineering.program.adapters._occt_construct_worker import StepFailure
+    source = job['script'].encode()
+    try:
+        compiled = reverie.compile_design(source)
+        say(f'Building {len(compiled.ir.construction.steps)} steps, to measure each of them')
+        made = solidworks.make(compiled, source, job['name'], Path(job['out']))
+    except (SizeError, StepFailure) as exc:
+        raise BuildFailed(str(exc)) from None
+    return {'file': f'{job["name"]}{solidworks.SUFFIX}', 'steps': made.steps, 'left_out': list(made.left_out),
+            'tips': list(made.tips)}
+
+
 def _draw(job: dict, say) -> dict:
     """The 2D drawing of a STEP file. A job of its own, so that a drawing that goes wrong never costs the part."""
     from mirum_terminal import drawing
@@ -364,11 +401,16 @@ def run(job: dict, say) -> dict:
     use_backend()
     if 'draw' in job:
         return _draw(job, say)
+    if 'script' in job:
+        return _script(job, say)
     from mirum_terminal import preview, shapes
     out = Path(job['out'])
     title = job['title']
+    began = time.monotonic()
     if 'source' in job:
-        result = _reverie(job['source'].encode(), job['name'], out, say)
+        source = job['source'].encode()
+        result = _with_solidworks(_reverie(source, job['name'], out, say), source, job['name'], out, say,
+                                  took=time.monotonic() - began)
         sizes = job.get('sizes', [])
     else:
         shape = shapes.get(job['shape'])
@@ -376,7 +418,8 @@ def run(job: dict, say) -> dict:
         values = {**shape.defaults(), **job['values']}
         sizes = [[s.label, f'{values[s.key]} {s.unit}'.strip()] for s in shape.sizes]
         if isinstance(spec, bytes):
-            result = _reverie(spec, shape.id, out, say)
+            result = _with_solidworks(_reverie(spec, shape.id, out, say), spec, shape.id, out, say,
+                                      took=time.monotonic() - began)
         else:
             build = {'rocket-chamber': _chamber, 'glider': _glider, 'equipment-bay': _bay}.get(shape.id, _dragster)
             result = build(spec, out, say)

@@ -618,6 +618,9 @@ $("code-apply").addEventListener("click", async () => {
 });
 
 // ---- saving
+function solidWorks(files) {
+  return files.filter((f) => f.endsWith(".swb")).map((f) => make("p", {}, `To edit these steps in SolidWorks, open Tools > Macro > Run there and choose ${f}.`));
+}
 async function save() {
   $("save").dataset.busy = "yes"; $("save").disabled = true; $("save").textContent = "Saving...";
   const watch = setInterval(async () => { try { $("state").textContent = (await ask("progress")).progress; } catch { clearInterval(watch); } }, 500);
@@ -625,7 +628,7 @@ async function save() {
     const reply = await ask("save", {});
     if (reply.refused) return say(`It was not saved. ${reply.refused}`);
     $("saved-title").textContent = reply.wrong.length ? "Saved, but a check did not pass" : "Saved as a new part";
-    $("saved-text").replaceChildren(...[...reply.wrong.map((w) => make("p", { className: "bad" }, w)), make("p", {}, reply.folder), make("p", {}, `In it: ${reply.files.join(", ")}.`), make("p", {}, "The part you started from has not changed.")]);
+    $("saved-text").replaceChildren(...[...reply.wrong.map((w) => make("p", { className: "bad" }, w)), make("p", {}, reply.folder), make("p", {}, `In it: ${reply.files.join(", ")}.`), ...solidWorks(reply.files), make("p", {}, "The part you started from has not changed.")]);
     $("saved").showModal();
     state.unsaved = reply.state.unsaved;
   } finally { clearInterval(watch); delete $("save").dataset.busy; $("save").textContent = "Save part"; drawBar(); }
