@@ -262,6 +262,11 @@ its environment; it is not a sandbox, so add only files you would also open your
 one more request (two if the first answer is unusable), and its pictures go along with every request for the design, so it
 uses more of your plan than text.
 
+## Simulate a circuit
+
+`mirum circuit my-board` simulates a KiCad schematic or a SPICE deck and opens a page with the voltages on the schematic, plots and
+sliders. See [Simulate a circuit](circuits.md).
+
 ## What still needs the Docker version
 
 - Mirum's older pipeline, where the model writes CadQuery code. That code must run in the Linux sandbox.
