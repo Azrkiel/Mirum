@@ -19,14 +19,14 @@ from engineering.language.formatter import format_source  # noqa: E402
 from engineering.language.parser import parse_v0_6  # noqa: E402
 
 BOARDS = sorted((Path(__file__).parent / 'fixtures' / 'boards').glob('*.mir'))
-FROZEN = '1bde036432e020bfdaa6b7d7251ea65f11aec145e36ebc421002c041b97d56fd'
+FROZEN = '923b325fba50af5694513b7e114c25d1f984280e34e844c11888266dc05976e2'
 RIGHT = [(word, text) for word, texts in C.right().items() for text in texts]
 WRONG = [(word, *case) for word, cases in C.wrong().items() for case in cases]
 
 
 def test_the_cases_are_the_frozen_ones():
     assert C.digest() == FROZEN
-    assert set(C.right()) - {'_'} == set(C.wrong()) and len(C.wrong()) == 16
+    assert set(C.right()) - {'_'} == set(C.wrong()) and len(C.wrong()) == 17
     assert all(len(v) >= 10 for k, v in [*C.right().items(), *C.wrong().items()] if k != '_')
 
 

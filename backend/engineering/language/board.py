@@ -75,17 +75,18 @@ FIELDS = {
     'outline': ({'size': 'size', 'corner': 'length', 'points': 'places'}, ()),
     'hole': ({'at': 'place', 'drill': 'above'}, ('at', 'drill')),
     'part': ({'package': 'text', 'at': 'place', 'turn': 'angle', 'side': 'side', 'value': 'value', 'model': 'model', 'pins': 'pins'},
-             ('package', 'at')),
+             ('package',)),
     'dc': ({'plus': 'net', 'minus': 'net', 'voltage': 'voltage'}, ('plus', 'minus', 'voltage')),
     'sine': ({'plus': 'net', 'minus': 'net', 'peak': 'voltage', 'frequency': 'frequency', 'offset': 'voltage'},
              ('plus', 'minus', 'peak', 'frequency')),
     'track': ({'width': 'above', 'points': 'way', 'layer': 'layer', 'bend': 'bend'}, ('width', 'points')),
     'via': ({'at': 'place', 'size': 'above', 'drill': 'above'}, ('at', 'size', 'drill')),
+    'automatic': ({'width': 'above', 'widths': 'widths', 'via': 'bore'}, ()),
     'op': ({}, ()),
     'transient': ({'step': 'time', 'stop': 'time'}, ('step', 'stop')),
     'ac': ({'from': 'frequency', 'to': 'frequency', 'points': 'points'}, ('from', 'to', 'points')),
 }
-ORDER = {'stack': 0, 'outline': 0, 'limits': 0, 'hole': 0, 'part': 1, 'net': 2, 'source': 3, 'track': 4, 'via': 4, 'simulate': 5}
+ORDER = {'stack': 0, 'outline': 0, 'limits': 0, 'hole': 0, 'part': 1, 'net': 2, 'source': 3, 'track': 4, 'via': 4, 'automatic': 4, 'simulate': 5}
 CHECKS = {'voltage': 'voltage', 'current': 'current', 'power': 'power', 'rules': None, 'works': None}
 _UNIT_NAME = re.compile(r'[a-z][a-z0-9_]{0,63}')
 _PART_NAME = re.compile(r'[A-Za-z][A-Za-z_0-9]{0,27}[0-9]')
@@ -169,6 +170,7 @@ class _Board:
         self.layers = 2
         self.holes: dict = {}
         self.parts: dict = {}  # name -> kind
+        self.homeless: list = []  # parts without a place
         self.nets: dict = {}  # name -> the pins as written
         self.of: dict = {}  # pin as written -> net
         self.sources: dict = {}
@@ -274,7 +276,16 @@ class _Board:
             if not isinstance(node, ListV2) or len(node.items) < 2:
                 raise self.err('MEL-C009', span, 'points is a list of at least two places or pins', what)
             return [self.end(n, item) for n in node.items]
+        if how == 'widths':
+            return self.widths(node, span)
         value = self.value(node)
+        if how == 'bore':
+            if not isinstance(value, list) or len(value) != 2:
+                raise self.err('MEL-C009', span, 'via is the size and the drill, [0.6 mm, 0.3 mm]', what)
+            size, drill = (self.length(v, s, what, 0, open_low=True) for v, s in value)
+            if drill >= size:
+                raise self.err('MEL-C012', span, 'the drill of a via is smaller than its size', what)
+            return [size, drill]
         if how in ('length', 'above'):
             return self.length(value, span, what, 0, open_low=how == 'above')
         if how == 'place':
@@ -325,6 +336,17 @@ class _Board:
         if how in ('time', 'frequency') and not x > 0:
             raise self.err('MEL-C012', span, f'{what} is above zero', what)
         return x
+
+    def widths(self, node, span) -> dict:
+        out = {}
+        for row in node.items if isinstance(node, ListV2) else [node]:
+            if not isinstance(row, ListV2) or len(row.items) != 2 or not isinstance(row.items[0], Ref) or len(row.items[0].parts) != 1:
+                raise self.err('MEL-C009', row.span, 'widths is a list of nets with their widths, [[GND, 0.5 mm]]', 'widths')
+            name = self.net(row.items[0].text, row.items[0].span)
+            if name in out:
+                raise self.err('MEL-C005', row.items[0].span, f'the width of {name} stands twice', 'widths')
+            out[name] = self.length(self.value(row.items[1]), row.items[1].span, f'the width of {name}', 0, open_low=True)
+        return out
 
     def pins(self, value, span) -> list:
         out, met = [], set()
@@ -379,7 +401,7 @@ class _Board:
 
     def item(self, item: BoardDecl) -> None:
         word = item.item
-        if word in ('stack', 'outline', 'limits'):
+        if word in ('stack', 'outline', 'limits', 'automatic'):
             if word in self.once:
                 raise self.err('MEL-C036', item.name_span, f'{word} stands twice')
             self.once[word] = got = self.fields(item, word)
@@ -388,6 +410,8 @@ class _Board:
                 copper = 2 * (got.get('copper', 0.035) + (got.get('inner_copper', 0.0175) if self.layers == 4 else 0))
                 if got.get('thickness', 1.6) <= copper + 0.02:
                     raise self.err('MEL-C012', item.span, 'the copper is thicker than the whole board')
+            if word == 'automatic' and 'via' in got and self.layers == 1:
+                raise self.err('MEL-C038', self.places[('automatic', None, 'via')], 'a board with one layer of copper has no vias', 'via')
             if word == 'outline':
                 if ('size' in got) == ('points' in got):
                     raise self.err('MEL-C004' if not got else 'MEL-C003', item.name_span, 'an outline has a size or points')
@@ -401,7 +425,12 @@ class _Board:
             if item.kind not in KINDS:
                 raise self.err('MEL-C002', item.kind_span, f'{snippet(item.kind)!r} is not a kind of part. Known are ' + ', '.join(KINDS))
             self.named(item, self.parts)
-            self.parts[item.name] = item.kind, self.fields(item, 'part')
+            self.parts[item.name] = item.kind, (got := self.fields(item, 'part'))
+            if 'at' not in got:
+                if 'turn' in got:
+                    raise self.err('MEL-C003', self.places[('part', item.name, 'turn')], 'a part without a place is turned as it fits: '
+                                   'turn goes with at', 'turn')
+                self.homeless.append(item)
         elif word == 'net':
             self.fresh(item)
             self.connect(item)
@@ -513,7 +542,7 @@ class _Board:
             rank = 6 if isinstance(item, CheckDecl) else ORDER[item.item]
             if rank < phase:
                 raise self.err('MEL-C036', item.span, 'in a board, stack, outline, limits and holes come first, then parts, nets, '
-                               'sources, tracks and vias, simulations, and checks last')
+                               'sources, tracks, vias and automatic, simulations, and checks last')
             phase = rank
             if isinstance(item, CheckDecl):
                 self.check(item)
@@ -523,6 +552,10 @@ class _Board:
                     self.places.setdefault((item.item, item.name), item.span)
         if 'outline' not in self.once:
             raise self.err('MEL-C004', p.design_span, 'a board needs an outline', 'outline')
+        if self.homeless and 'automatic' not in self.once:
+            part = self.homeless[0]
+            raise self.err('MEL-C004', part.name_span, f'part {part.name} needs at, its place. With automatic; in the board the engine '
+                           'finds one', 'at')
         fed = {n for s in self.sources.values() for n in (s['plus'], s['minus'])}
         for name, pins in self.nets.items():
             if len(pins) < 2 and name not in fed:
