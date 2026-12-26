@@ -278,6 +278,29 @@ def test_a_case_can_be_built_around_a_board():
     assert placed(held, 'leg') == [14, 14, Fraction('1.6')]  # its seat is 5 mm up, and the board 1.6 mm thick
     whole = around('use assembly pcb = x;', 'place leg = post; place board = pcb { move = [10 mm, 10 mm, 5 mm]; }', *(s for _, s in model.units))
     assert placed(whole, 'board') == [10, 10, 5]
+    # The whole board has the same points, so it can be held by a hole with all its parts on it.
+    whole = around('use assembly pcb = x;', 'place leg = post; place board = pcb { attach = [hole_1, leg.seat]; }', *(s for _, s in model.units))
+    seat = Fraction(5)
+    assert placed(whole, 'board') == [-4, -4, seat - Fraction('1.6')]
+
+
+def test_the_points_of_a_board_name_its_holes_and_connectors():
+    part = lambda name, x, back=False, footprint='': {'name': name, 'footprint': footprint, 'corners': [[x - 1, 4], [x + 1, 4], [x + 1, 6], [x - 1, 6]], 'round': False, 'back': back, 'height': 3}
+    look = {**LOOK, 'holes': [{'at': [1, 1], 'width': 1, 'plated': True, 'via': False}, {'at': [2, 2], 'width': 2, 'plated': False, 'via': False}, {'at': [8, 2], 'width': 3.2, 'plated': False, 'via': False}],
+            'parts': [part('R1', 2), part('J1', 5), part('J2', 9, True), part('K1', 14, footprint='Connector_JST:JST_PH')]}
+    assert solid.points(look) == {'corner': [0, 0, 0], 'hole_1': [8, 2, 1.6], 'hole_2': [2, 2, 1.6], 'at_j1': [5, 5, 1.6], 'at_j2': [9, 5, 0], 'at_k1': [14, 5, 1.6]}
+    model, _ = solid.model('x', look)
+    held = make_model([b'language mirum "0.5";\nassembly case { use part post = post; use assembly pcb = x; place board = pcb; place plug = post { attach = [seat, board.at_j1]; } }',
+                       POST, *(s for _, s in model.units)])
+    assert placed(held, 'plug') == [5, 5, Fraction('1.6') - 5]
+
+
+def test_a_board_of_many_connectors_names_some_of_them():
+    parts = [{'name': f'J{i}', 'footprint': '', 'corners': [[i / 10, 4], [i / 10 + 0.05, 4], [i / 10 + 0.05, 6], [i / 10, 6]], 'round': False, 'back': False, 'height': 3} for i in range(60)]
+    holes = [{'at': [i / 4, 1], 'width': 0.1, 'plated': False, 'via': False} for i in range(1, 60)]
+    look = {**LOOK, 'parts': parts, 'holes': holes}
+    assert len(solid.points(look)) == 65
+    solid.model('x', look)
 
 
 def test_a_board_that_has_no_solid_says_why():
