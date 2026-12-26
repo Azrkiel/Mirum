@@ -1,0 +1,30 @@
+language mirum "0.5";
+// A 2.5 mm screw that cuts its own thread in the post.
+part screw
+  export under_head = [0 mm, 0 mm, 0 mm];
+{
+  let screw_length = 6 mm;
+  sketch shank_outline {
+    plane = "XY";
+    offset = 0 mm - screw_length;
+    profile = [["circle", 0 mm, 0 mm, 1.2 mm]];
+  }
+  extrude shank {
+    profile = shank_outline;
+    distance = screw_length;
+  }
+  sketch head_outline {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [["circle", 0 mm, 0 mm, 2.8 mm]];
+  }
+  extrude head {
+    profile = head_outline;
+    distance = 2 mm;
+  }
+  boolean whole {
+    operation = "union";
+    target = head;
+    tool = shank;
+  }
+}

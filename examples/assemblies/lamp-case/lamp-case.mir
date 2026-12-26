@@ -1,0 +1,23 @@
+language mirum "0.5";
+// The lamp board of lamp.mir in a printed case. The board stands on two posts, and a screw holds it on each.
+// Mirum makes the board's solid from lamp.mir and checks the board together with the case.
+assembly lamp_case {
+  use part case = case;
+  use assembly lamp = lamp;
+  use part screw = screw;
+  use part cover = cover;
+  place case_body = case;
+  place lamp_board = lamp {
+    attach = [under_hole_1, case_body.post_1];
+  }
+  place screw_1 = screw {
+    attach = [under_head, lamp_board.hole_1];
+  }
+  place screw_2 = screw {
+    attach = [under_head, lamp_board.hole_2];
+  }
+  place window = cover {
+    attach = [corner, case_body.rim];
+  }
+  check no_interference;
+}

@@ -134,6 +134,18 @@ dialog { max-width: 560px; padding: 24px; color: var(--text); background: var(--
 dialog::backdrop { background: rgba(0, 0, 0, .6); }
 dialog h2 { font-size: 18px; margin-bottom: 8px; }
 dialog p { margin: 8px 0; overflow-wrap: anywhere; }
+#ask-file { width: 560px; }
+#file-list { display: grid; gap: 4px; max-height: 280px; margin: 12px 0; overflow: auto; }
+#file-list button { display: grid; grid-template-columns: 16px 1fr auto; gap: 8px; align-items: center; width: 100%; text-align: left; border-color: var(--line); }
+#file-list .about { color: var(--dim); font-size: 12px; }
+#points { padding: 0 8px; }
+#points .point { background: var(--bg); }
+#points .point input { background: var(--panel); }
+#points .point > input { font-weight: 600; }
+.verdicts { display: grid; gap: 4px; }
+.verdicts li { display: grid; grid-template-columns: 16px 1fr; gap: 8px; color: var(--dim); }
+.verdicts .icon { margin-top: 3px; color: var(--ok); }
+.verdicts .no { color: var(--bad); } .verdicts .no .icon { color: var(--bad); }
 dialog .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 @media (max-width: 1500px) { header .group .word { display: none; } header .group button { min-width: 32px; justify-content: center; } header .group.words .word { display: inline; } }
 @media (max-width: 1000px) { body { display: flex; flex-direction: column; height: auto; } main { order: -1; height: 60vh; flex: none; } header { order: -2; position: sticky; top: 0; z-index: 4; } nav, aside { border: 0; border-top: 1px solid var(--line); overflow: visible; } button, input, select { min-height: 44px; } header .group .word { display: none !important; } }
@@ -163,6 +175,7 @@ dialog .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
   </div>
   <div class="group words" role="group" aria-label="Add a part" id="add-part" hidden>
     <button type="button" id="new-part" data-icon="part" title="Add a new part, a plain block to change into what you need"><span class="word">New part</span></button>
+    <button type="button" id="add-file" data-icon="open" title="Add a part, an assembly or a circuit board that you have already"><span class="word">From a file</span></button>
     <button type="button" id="again" data-icon="copy" title="Place the chosen part once more"><span class="word">Copy</span></button>
     <button type="button" id="repeat" data-icon="pattern" title="Repeat the chosen part in rows"><span class="word">Repeat</span></button>
   </div>
@@ -181,6 +194,7 @@ dialog .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
     <div id="different" hidden><h2>Different parts</h2><ul id="designs"></ul></div>
     <h2>Sizes <button type="button" id="new-size">Add</button></h2>
     <div id="sizes"></div>
+    <div id="points-box" hidden><h2>Points <button type="button" id="new-point">Add</button></h2><div id="points" class="points"></div></div>
   </div>
   <div id="panel-code" role="tabpanel" aria-labelledby="tab-code" hidden>
     <label for="code">The same thing, as Reverie. Change anything and apply it.</label>
@@ -205,6 +219,11 @@ dialog .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 <aside id="panel" aria-label="The chosen step"></aside>
 <dialog id="saved"><h2 id="saved-title"></h2><div id="saved-text"></div><div class="row"><button type="button" id="saved-view" class="main">Open the 3D view</button><button type="button" id="saved-close">Keep editing</button></div></dialog>
 <dialog id="gone"><h2>Mirum has stopped</h2><p>The terminal window that runs it was closed or finished. Your design is still in this window.</p><div class="row"><button type="button" id="gone-keep" class="main">Download the design</button></div><p>To go on, run <strong>mirum edit</strong> with that file.</p></dialog>
+<dialog id="ask-file" aria-labelledby="file-title"><form method="dialog"><h2 id="file-title">Add from a file</h2><p>A part or an assembly that Mirum made, or a circuit board from Mirum or KiCad.</p>
+  <ul id="file-list" aria-label="What you made lately"></ul>
+  <div class="field"><label for="file-path">Or the place of a file or folder on this computer</label><input id="file-path" autocomplete="off" spellcheck="false" placeholder="~/boards/lamp.mir or ~/boards/lamp.kicad_pcb"></div>
+  <p id="file-said" role="status"></p>
+  <div class="row"><button type="button" id="file-add" class="main">Add</button><button type="button" id="file-stop">Cancel</button></div></form></dialog>
 <dialog id="ask-size"><form method="dialog"><h2>Add a size</h2><p>A size has a name, so several steps can use it.</p>
   <div class="field"><label for="size-name">Name</label><input id="size-name" autocomplete="off"></div>
   <div class="field"><label for="size-text">Value, such as 12 mm or 8</label><input id="size-text" autocomplete="off"></div>
@@ -227,7 +246,7 @@ const ICONS = {
   fillet: "M2 14V8a6 6 0 0 1 6-6h6", chamfer: "M2 14V8l6-6h6", shell: "M2 3v11h12V3h-3v8H5V3z", pattern: "M2 2h4v4H2z M10 2h4v4h-4z M2 10h4v4H2z M10 10h4v4h-4z",
   sweep: "M3 14V9a5 5 0 0 1 5-5h6 M6 14V9a2 2 0 0 1 2-2h6", loft: "M2 14h12 M5 3h6 M2 14L5 3 M14 14L11 3", fold: "M5 2l6 6-6 6", copy: "M2 2h8v8H2z M6 12v2h8V6h-2",
   undo: "M6 3L2 7l4 4 M2 7h7a4 4 0 0 1 0 8H7", redo: "M10 3l4 4-4 4 M14 7H7a4 4 0 0 0 0 8h2", back: "M2 8h12 M5 5L2 8l3 3 M14 3v10",
-  part: "M8 2l6 3v6l-6 3-6-3V5z M2 5l6 3 6-3 M8 8v6", assembly: "M2 9l3-1.5L8 9v4l-3 1.5L2 13z M8 9l3-1.5L14 9v4l-3 1.5L8 13z M5 3l3-1.5L11 3v4L8 8.5 5 7z", up: "M10 3L5 8l5 5" };
+  part: "M8 2l6 3v6l-6 3-6-3V5z M2 5l6 3 6-3 M8 8v6", board: "M2 3h12v10H2z M5 6h3v3H5z M8 7.5h2.5v3 M12 5.5v0 M4.5 11.5v0", open: "M2 13V3.5h4l1.5 2H14V13z", yes: "M3 8.5l3.5 3.5L13 4.5", no: "M4 4l8 8M12 4l-8 8", assembly: "M2 9l3-1.5L8 9v4l-3 1.5L2 13z M8 9l3-1.5L14 9v4l-3 1.5L8 13z M5 3l3-1.5L11 3v4L8 8.5 5 7z", up: "M10 3L5 8l5 5" };
 function icon(name) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), path = document.createElementNS("http://www.w3.org/2000/svg", "path");
   svg.setAttribute("class", "icon"); svg.setAttribute("viewBox", "0 0 16 16"); svg.setAttribute("aria-hidden", "true"); path.setAttribute("d", ICONS[name] ?? ICONS.extrude); svg.append(path);
@@ -270,7 +289,7 @@ function take(next) {
   state = next;
   if (state.assembly) { // what is placed takes the place of the steps
     state.design.tree = state.assembly.placed.map((p) => [p.name, []]);
-    state.design.steps = Object.fromEntries(state.assembly.placed.map((p) => [p.name, { label: p.label, kind: p.assembly ? "assembly" : "part", does: p.design_label, about: p.count > 1 ? `x ${p.count}` : "", note: p.note, fields: [], solid: false }]));
+    state.design.steps = Object.fromEntries(state.assembly.placed.map((p) => [p.name, { label: p.label, kind: iconFor(designOf(p.design)), does: p.design_label, about: p.count > 1 ? `x ${p.count}` : "", note: p.note, fields: [], solid: false }]));
   }
   if (before && before.model?.open !== state.model?.open) { // another part: nothing that was chosen or shown is about it
     chosen = near = look.at = wrong = picking = hover = model = null;
@@ -337,7 +356,7 @@ function family(name) { // the steps whose faces light up with this one
 }
 function choose(name, part = null) { chosen = name; near = part; if (name) unfolded.add(mainOf(name)); draw(); if (chosen) document.querySelector(".step.on")?.scrollIntoView({ block: "nearest" }); }
 
-function draw() { drawBar(); drawUp(); drawSizes(); drawTree(); drawDesigns(); drawPanel(); drawNotes(); paintFaces(); scene.sketches = sketchLines(); repaint(); }
+function draw() { drawBar(); drawUp(); drawSizes(); drawPoints(); drawTree(); drawDesigns(); drawPanel(); drawNotes(); paintFaces(); scene.sketches = sketchLines(); repaint(); }
 function drawBar() {
   document.title = `${state.unsaved ? "* " : ""}${state.title} | Mirum`;
   $("title").textContent = state.title; $("title").title = state.title;
@@ -352,6 +371,7 @@ function drawBar() {
 
 const saveText = () => state.model ? "Save assembly" : "Save part";
 const designOf = (name) => state.model.designs.find((d) => d.name === name);
+const iconFor = (d) => d?.board ? "board" : d?.assembly ? "assembly" : "part";
 function drawUp() { // the way back from a part to the assembly it is in
   $("up").hidden = !state.model || state.model.open === state.model.root;
   if ($("up").hidden) { trail = []; return; }
@@ -359,6 +379,7 @@ function drawUp() { // the way back from a part to the assembly it is in
   $("up").replaceChildren(...over.map((t) => make("button", { type: "button", onclick: () => openDesign(t) }, icon("up"), designOf(t).label)), make("p", {}, `${here.label}${here.count > 1 ? `: a change here changes all ${here.count} of them` : ""}`));
 }
 async function openDesign(name) {
+  if (designOf(name)?.board) return say("A circuit board is made from its own file. Change that file, then choose Make it again.");
   if ($("code").dataset.changed) return say("What you typed in the code is not applied yet. Apply it or drop it first.");
   const from = state.model.open;
   if (await tried({ do: "open", design: name })) return;
@@ -369,7 +390,7 @@ function drawDesigns() {
   $("different").hidden = !state.assembly;
   if (!state.assembly) return;
   keeping($("designs"), () => $("designs").replaceChildren(...state.model.designs.filter((d) => d.name !== state.model.open && d.name !== state.model.root).map((d) => {
-    const open = make("button", { type: "button", className: "open", title: `Change ${d.label}`, onclick: () => openDesign(d.name) }, icon(d.assembly ? "assembly" : "part"), make("span", { className: "name" }, d.label), make("span", { className: "about" }, d.count ? `x ${d.count}` : ""));
+    const open = make("button", { type: "button", className: "open", title: d.board ? `${d.label}, a circuit board` : `Change ${d.label}`, onclick: () => d.board ? choose(state.assembly.placed.find((p) => p.design === d.name)?.name ?? null) : openDesign(d.name) }, icon(iconFor(d)), make("span", { className: "name" }, d.label), make("span", { className: "about" }, d.count ? `x ${d.count}` : ""));
     open.dataset.key = `design-${d.name}`; open.dataset.design = d.name;
     return make("li", {}, make("div", { className: "step" }, open, make("button", { type: "button", className: "put", title: `Place one more ${d.label}`, onclick: () => tried({ do: "place", design: d.name, spot: above() }) }, "Place")));
   })));
@@ -383,6 +404,38 @@ const around = (name) => { // the largest extent of what a placement places, for
   return Math.max(.5, ...high.map((v, k) => v - low[k])) * .6;
 };
 $("new-part").addEventListener("click", () => tried({ do: "new part", size: across(), spot: above() }));
+
+// ---- something that is there already: a part, an assembly or a board from a file
+async function added(what, tell = say) { // gives "" when it is in. A board can take the circuit engine a while.
+  tell("Reading it...");
+  const looking = setInterval(async () => { const { progress } = await ask("progress"); if (progress) tell(`${progress}...`); }, 700);
+  try {
+    return await inTurn(async () => {
+      const before = state.number, reply = await ask("add", { ...what, spot: above(), number: state.number });
+      clearInterval(looking);
+      if (reply.state) take(reply.state);
+      tell(reply.refused ?? (what.board ? state.number !== before ? "Made again from its file" : "Nothing changed in its file" : ""), !!reply.refused);
+      return reply.refused ?? "";
+    });
+  } finally { clearInterval(looking); }
+}
+const fileSays = (text, bad = false) => { $("file-said").textContent = text; $("file-said").className = bad ? "bad" : ""; };
+async function addFile(path) {
+  if (!path.trim()) return fileSays("Pick one, or type where the file is", true);
+  for (const b of $("ask-file").querySelectorAll("button:not(#file-stop)")) b.disabled = true;
+  try { if (!await added({ path }, fileSays)) $("ask-file").close(); }
+  finally { for (const b of $("ask-file").querySelectorAll("button")) b.disabled = false; }
+}
+$("add-file").addEventListener("click", async () => {
+  fileSays(""); $("file-path").value = "";
+  const { offers } = await ask("offers");
+  $("file-list").replaceChildren(...offers.map((o) => make("li", {}, make("button", { type: "button", title: o.path, onclick: () => addFile(o.path) },
+    icon({ "circuit board": "board" }[o.kind] ?? o.kind), make("span", {}, o.title), make("span", { className: "about" }, `${o.kind}, ${o.when ? new Date(o.when * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "ready-made"}`)))));
+  $("ask-file").showModal(); $("file-path").focus();
+});
+$("file-add").addEventListener("click", () => addFile($("file-path").value));
+$("file-stop").addEventListener("click", () => $("ask-file").close());
+$("file-path").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addFile($("file-path").value); } });
 $("again").addEventListener("click", () => tried({ do: "again", name: chosen, size: around(chosen) }));
 $("repeat").addEventListener("click", () => { if (placement(chosen).pattern) say("It repeats already. Change how in the panel on the right."); else tried({ do: "pattern", name: chosen, layout: "grid", size: around(chosen) }); });
 
@@ -422,6 +475,26 @@ function drawSizes() {
     return make("div", { className: `size${s.plain ? "" : " formula"}`, title: `${s.label}: used in ${s.uses} place${s.uses === 1 ? "" : "s"}${state.model?.shared[s.name] ? `. The same size is in ${spelled(state.model.shared[s.name])}, and changes there too` : ""}` }, make("label", { htmlFor: id }, s.label), box, s.plain ? null : make("span", { className: "worth" }, `= ${s.worth}`), why);
   }), ...state.design.sizes.length ? [] : [make("p", {}, "No named sizes. Add one to use it in several steps.")]));
 }
+
+function drawPoints() { // where an assembly attaches other parts to this one
+  const points = state.assembly ? null : state.design.points;
+  $("points-box").hidden = !points;
+  if (!points) return;
+  keeping($("points"), () => $("points").replaceChildren(...points.map((p) => {
+    const send = (more) => edit({ do: "point", name: p.name, ...more }), [name, why] = amountBox(p.label, (to) => send({ to }), { ariaLabel: "Name of the point" });
+    name.dataset.key = `point-${p.name}`;
+    return make("div", { className: "point" }, name, make("div", { className: "tools" }, make("button", { type: "button", title: `Delete ${p.label}`, onclick: async () => { const no = await send({ drop: true }); if (no) say(no); } }, "Delete")), why,
+      ...p.at.map((f, along) => {
+        const [box, said] = amountBox(f.text, (text) => send({ along, text }), { ariaLabel: `${"XYZ"[along]} of ${p.label}` });
+        box.dataset.key = `point-${p.name}-${along}`;
+        return make("div", { className: "axis plain" }, make("span", {}, "XYZ"[along]), box, f.let ? make("span", { className: "worth" }, `Size "${labelOf(f.let)}"`) : f.reads.length ? make("span", { className: "worth" }, `= ${f.worth}`) : null, said);
+      }));
+  }), ...points.length ? [] : [make("p", {}, "Other parts attach to a part at its points. Add one on a flat face or at a hole.")]));
+}
+$("new-point").addEventListener("click", () => {
+  if (picking) return stopPicking();
+  pickOn("point", null, [], (at) => edit({ do: "point", at }), { text: "Click a flat face for its middle, or the round edge of a hole." });
+});
 
 let dragged = null;
 const unfolded = new Set(); // the steps whose own steps are shown
@@ -490,7 +563,7 @@ function idle() {
     fits?.loose.length ? make("p", {}, `Not touching the rest: ${fits.loose.join(", ")}.`) : null, ...state.assembly.checks.map((c) => make("p", {}, `Checked when you save: ${c}.`))].filter(Boolean);
   return [make("h2", {}, "Pick a step to change it"), make("p", {}, "Click a step in the list, or a face of the part. Drag a step in the list to do it earlier or later."), facts];
 }
-const together = () => [["Parts", String(state.assembly.placed.length && model.made_by.length)], ["Different parts", String(state.model.designs.filter((d) => !d.assembly).length)], ["Overlaps", wrong ? "" : fits ? String(fits.count || "none") : "looking..."]];
+const together = () => [["Parts", String(state.model.things)], ["Different parts", String(state.model.designs.filter((d) => !d.assembly).length)], ["Overlaps", wrong ? "" : fits ? String(fits.count || "none") : "looking..."]];
 
 // ---- one placed part: where it is, how it is turned, and how it repeats
 const placement = (name) => state.assembly.placed.find((p) => p.name === name);
@@ -511,7 +584,7 @@ function placed(p) {
   const card = (text, ...inside) => make("section", { className: "card" }, make("h3", {}, text), ...inside);
   const point = (ref) => { const [part, what] = ref.split("."); return `${nameOf(part)}: ${what.replace(/_/g, " ")}`; };
 
-  const clash = fits?.overlaps.filter((o) => o.placed.includes(name)) ?? [];
+  const board = designOf(p.design).board, clash = fits?.overlaps.filter((o) => o.placed.includes(name)) ?? [];
   const at = p.attach
     ? card("Attached", ...(p.anchors.length ? [choice("This point of it", "mine", p.points.map((n) => [n, n.replace(/_/g, " ")]), p.attach[0], (mine) => ({ do: "attach", name, mine, to: p.attach[1] })), choice("sits on", "to", p.anchors.map((n) => [n, point(n)]), p.attach[1], (to) => ({ do: "attach", name, mine: p.attach[0], to }))] : [make("p", {}, `Its ${p.attach[0].replace(/_/g, " ")} sits on ${point(p.attach[1])}`)]),
       make("p", {}, `At ${p.at.join(", ")} mm`), button("Let it go, and move it freely", { do: "attach", to: null }))
@@ -528,9 +601,17 @@ function placed(p) {
   const repeats = card("How often", choice("It is there", "layout", [["single", "once"], ["grid", "in rows"], ["ring", "in a ring"], ["at", "at places you give"]], q?.kind ?? "single", (layout) => ({ do: "pattern", name, layout, size: size() })), ...rows,
     q && q.more ? make("p", {}, `And ${q.more} more, in the code.`) : null,
     q && (q.kind === "at" || q.kind === "grid" && q.rows.length < 3) ? make("button", { type: "button", onclick: () => tried({ do: "pattern", name, add: true, size: size() }) }, q.kind === "grid" ? "Repeat the rows too" : "Another place") : null);
-  return [make("div", { className: "head" }, icon(p.assembly ? "assembly" : "part"), title), why,
-    make("div", { className: "does" }, make("span", {}, `${p.design_label}${p.count > 1 ? ` x ${p.count}` : ""}`), make("button", { type: "button", id: "open-part", onclick: () => openDesign(p.design) }, "Change the part"), button("Delete", { do: "delete" })),
-    p.note ? make("p", {}, p.note) : null, ...clash.slice(0, 5).map((o) => make("p", { className: "bad" }, overlapText(o))), at, turns, repeats].filter(Boolean);
+  return [make("div", { className: "head" }, icon(iconFor(designOf(p.design))), title), why,
+    make("div", { className: "does" }, make("span", {}, `${p.design_label}${p.count > 1 ? ` x ${p.count}` : ""}`), board ? null : make("button", { type: "button", id: "open-part", onclick: () => openDesign(p.design) }, "Change the part"), button("Delete", { do: "delete" })),
+    p.note ? make("p", {}, p.note) : null, ...clash.slice(0, 5).map((o) => make("p", { className: "bad" }, overlapText(o))), board ? boardCard(p.design, board) : null, at, turns, repeats].filter(Boolean);
+}
+function boardCard(name, b) { // what Mirum found out about a circuit board when it made its solid
+  const facts = make("dl", {});
+  for (const [k, v] of [["Size", `${b.size.map((x) => +x.toFixed(2)).join(" x ")} mm`], ["Parts on it", String(b.parts)]]) facts.append(make("dt", {}, k), make("dd", {}, v));
+  return make("section", { className: "card", id: "board" }, make("h3", {}, icon("board"), b.good ? "This board holds" : "This board does not hold yet"), facts,
+    make("ul", { className: "verdicts" }, ...b.checks.map((c) => make("li", { className: c.verdict === "passed" ? "" : "no" }, icon(c.verdict === "passed" ? "yes" : "no"), make("span", {}, `${c.text}: ${c.says}`)))),
+    b.file ? make("p", { className: "file" }, `Made from ${b.file}`) : null,
+    b.file ? make("button", { type: "button", id: "board-again", onclick: () => added({ board: name }) }, "Make it again from that file") : make("p", {}, "To change it, change its text in the saved folder, or add it again from its file."));
 }
 const overlapText = (o) => `${o.parts[0]} and ${o.parts[1]} take up the same space (${o.volume < .1 ? "less than 0.1" : o.volume.toFixed(1)} mm3).`;
 
@@ -665,16 +746,17 @@ $("redo").addEventListener("click", () => tried({ do: "redo" }));
 
 // ---- picking on the part. ``what`` is "edges", "faces" or "spot"
 function pickOn(what, at, already, done, more = {}) {
-  picking = { what, at: what === "spot" ? undefined : at, refs: new Set(already), done, ...more };
-  $("ask-done").hidden = $("ask-group").hidden = what === "spot";
-  $("ask-text").textContent = what === "spot" ? more.text : "Looking for them...";
+  const one = what === "spot" || what === "point"; // a single click ends it
+  picking = { what, at: one ? undefined : at, refs: new Set(already), done, ...more };
+  $("ask-done").hidden = $("ask-group").hidden = one;
+  $("ask-text").textContent = one ? more.text : "Looking for them...";
   draw();
-  if (what !== "spot") rebuild();
+  if (!one) rebuild();
   canvas.focus({ preventScroll: true });
 }
 function stopPicking() { const again = picking && picking.at !== undefined; picking = null; hover = null; draw(); if (again) rebuild(); }
 function picked() { // the choices came, or one was clicked
-  if (picking.what === "spot" || !model?.choices) return;
+  if (picking.what === "spot" || picking.what === "point" || !model?.choices) return;
   const named = model.choices[picking.what], single = Object.entries(named).filter(([r]) => !/(edges)$/.test(r)), groups = Object.entries(named).filter(([r, list]) => /(edges)$/.test(r) && list.length > 1);
   picking.named = named; picking.single = new Map();
   for (const [ref, list] of single) for (const n of list) if (!picking.single.has(n)) picking.single.set(n, ref);
@@ -876,6 +958,12 @@ function paint() {
   if (picking?.what === "edges" && picking.single) {
     for (const [list, color, wide] of [[[...picking.single.keys()].filter((n) => !refsTo(n).length && n !== hover?.edge), [.44, .69, 1], 1.3], [[...model.edges.keys()].filter((n) => refsTo(n).length), [.95, .71, .42], 2.6], [hover?.edge === undefined ? [] : [hover.edge], [1, 1, 1], 2.6]]) if (list.length) { const s = strip(list.map((n) => model.edges[n])); lines(s, color, wide, .003); drop(s); }
   }
+  if (picking?.what === "point" && hover?.edge !== undefined) { const s = strip([model.edges[hover.edge]]); lines(s, [1, 1, 1], 2.6, .003); drop(s); }
+  const marks = state?.assembly ? [] : [...(state?.design.points ?? []).map((p) => p.at.map((f) => parseFloat(f.worth))), ...(picking?.what === "point" && hover?.middle ? [hover.middle] : [])].filter((p) => p.every(Number.isFinite));
+  if (marks.length) { // a cross at each point, as large on the screen however far away
+    const reach = 7 / (view.scale[1] * canvas.clientHeight / 2), t = view.turn, s = strip(marks.flatMap((p) => [[1, 1], [1, -1]].map(([a, b]) => [-1, 1].map((d) => p.map((v, k) => v + d * reach * (a * t[3 * k] + b * t[3 * k + 1]) / Math.SQRT2)))));
+    gl.disable(gl.DEPTH_TEST); lines(s, [.49, .86, .6], 1.6, 0); gl.enable(gl.DEPTH_TEST); drop(s);
+  }
   if (scene.sketches) { gl.disable(gl.DEPTH_TEST); lines(scene.sketches, [.44, .69, 1], 1.1, 0); gl.enable(gl.DEPTH_TEST); }
 }
 const toScreen = (p) => { const q = p.map((v, k) => v - centre[k]), t = view.turn; return [((t[0] * q[0] + t[3] * q[1] + t[6] * q[2]) * view.scale[0] + eye.x + 1) / 2 * canvas.clientWidth, (1 - (t[1] * q[0] + t[4] * q[1] + t[7] * q[2]) * view.scale[1] - eye.y) / 2 * canvas.clientHeight, t[2] * q[0] + t[5] * q[1] + t[8] * q[2]]; };
@@ -899,7 +987,7 @@ function faceUnder(px, py) { // {face, at, near} of the surface under a pixel
 function edgeUnder(px, py) { // the nearest edge that can be picked, within a finger's width; one in front beats one behind
   let best = null;
   const ground = faceUnder(px, py), behind = ground ? ground.near - radius * .02 : -Infinity;
-  for (const n of picking.single?.keys() ?? []) {
+  for (const n of picking.what === "point" ? [...model.edges.keys()].filter((n) => model.round[n]) : picking.single?.keys() ?? []) {
     const line = model.edges[n].map(toScreen);
     for (let k = 1; k < line.length; k++) {
       const [ax, ay, az] = line[k - 1], [bx, by, bz] = line[k], l = (bx - ax) ** 2 + (by - ay) ** 2, s = l ? Math.max(0, Math.min(1, ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / l)) : 0;
@@ -913,6 +1001,7 @@ const straight = (face) => { const n = model.flat[face]; return n && n.some((v) 
 function aim(px, py) { // what a click there would take
   if (!model) return null;
   if (picking?.what === "edges") return edgeUnder(px, py);
+  if (picking?.what === "point") { const edge = edgeUnder(px, py), face = edge ? null : faceUnder(px, py)?.face; return edge ? { ...edge, middle: model.round[edge.edge] } : model.middle[face] ? { face, middle: model.middle[face] } : null; }
   const hit = faceUnder(px, py);
   if (!hit) return null;
   if (picking?.what === "faces") return picking.single?.has(hit.face) ? { face: hit.face } : null;
@@ -926,6 +1015,11 @@ async function clicked(px, py) {
     if (!hit) return void ($("ask-text").textContent = "That missed the part. Click on the part itself.");
     if (!straight(hit.face)) return void ($("ask-text").textContent = "That face is round or slanted. Click a flat one that looks straight along X, Y or Z.");
     const why = await picking.done(hit.at, straight(hit.face));
+    if (why) $("ask-text").textContent = why; else stopPicking();
+    return;
+  }
+  if (picking?.what === "point") {
+    const hit = aim(px, py), why = hit ? await picking.done(hit.middle) : "Click a flat face, or the round edge of a hole.";
     if (why) $("ask-text").textContent = why; else stopPicking();
     return;
   }

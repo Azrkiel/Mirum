@@ -1,7 +1,8 @@
 """``mirum edit``: a design's steps in a browser window, where each one can be opened, changed and moved.
 
 The page is served to this computer only: on 127.0.0.1, under an address that nobody can guess, to requests that come
-from the page itself. An edit is data that ``steps.py`` checks and compiles. It never becomes code or a path. The
+from the page itself. An edit is data that ``steps.py`` checks and compiles. It never becomes code or a path. Only
+``Session.add`` takes the place of a file, which the person at the page picks or types, and reads a design from it. The
 changed part is built by ``edit_worker.py`` to look at, and by the ordinary build when it is saved.
 """
 from __future__ import annotations
@@ -20,7 +21,7 @@ from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import assembly, build, placing, preview, reverie, shapes, steps, use_backend
+from . import adding, assembly, build, placing, preview, reverie, shapes, steps, use_backend
 from .assembly import Model
 from .shapes import SizeError, plain, slug
 
@@ -117,13 +118,17 @@ class Opened:
 def _read(path: Path) -> tuple:
     """(the design in a file, or the model when it is an assembly; what to say about it)."""
     source = assembly._read(path)
+    if assembly.is_board(source):
+        raise SizeError(f'{plain(path.name, 80)} is a circuit board, which is changed in its text. Run "mirum board" with it to see it, '
+                        'or open an assembly and add the board to it')
     return assembly.load(path) if len(assembly.split(source)) > 1 or assembly.is_assembly(source) else (source, ())
 
 
 def recent(root: Path, most: int = 9) -> list:
     """The folders of the parts made last that have steps."""
     try:
-        found = {p.parent: p.stat().st_mtime for p in root.glob('*/*.mir') if not p.parent.name.startswith('.')}
+        found = {p.parent: p.stat().st_mtime for p in root.glob('*/*.mir')
+                 if not p.parent.name.startswith('.') and not (p.parent / 'board.html').is_file()}
     except OSError:
         return []
     return sorted(found, key=found.get, reverse=True)[:most]
@@ -131,6 +136,8 @@ def recent(root: Path, most: int = 9) -> list:
 
 def _folder(folder: Path) -> Opened:
     found = sorted(folder.glob('*.mir'))
+    if board := next((p for p in found if assembly.is_board(assembly._read(p))), None):
+        found = [board]  # its solid is made from it
     if len(found) != 1:
         raise SizeError(f'There are {len(found)} designs in {folder}. Give the .mir file itself' if found else
                         f'The part in {folder} has no steps to edit. Parts that you describe have them, and so do the motor '
@@ -249,8 +256,11 @@ class Session:
         compiled = assembly.compile_model(model)
         count = dict(assembly.parts_list(compiled))
         same, own = assembly._shared(model)
-        return {'root': model.root, 'open': unit, 'designs': [
-                    {'name': n, 'label': assembly.label(n), 'count': count.get(n), 'assembly': n not in count} for n, _ in model.units],
+        boards = {n: b.record() for n, b in model.boards}
+        shown = [n for n, _ in model.units if n in boards or n not in model.on_board]
+        return {'root': model.root, 'open': unit, 'things': sum(n for _, n in assembly.parts_list(compiled, unit)), 'designs': [
+                    {'name': n, 'label': assembly.label(n), 'count': count.get(n), 'assembly': n not in count,
+                     'board': boards[n] | {'source': None, 'good': dict(model.boards)[n].good} if n in boards else None} for n in shown],
                 'shared': {key: [assembly.label(n) for n in at if n != unit] for key, at in same.items() if unit in at and len(at) > 1}}
 
     def edit(self, asked: dict) -> dict:
@@ -262,6 +272,8 @@ class Session:
             if do == 'open':
                 if not isinstance(self.source, Model) or asked.get('design') not in self.source.sources:
                     return {'refused': 'That part is not in the assembly any more'}
+                if asked['design'] in self.source.on_board:
+                    return {'refused': 'A circuit board is made from its own file. Change that, and make the board again'}
                 self.unit = asked['design']
             elif do in ('undo', 'redo'):
                 to = self.at + (1 if do == 'redo' else -1)
@@ -289,6 +301,28 @@ class Session:
                 self.at = len(self.past) - 1
             self.number += 1
             return {'state': self.state(show, also)}
+
+    def add(self, asked: dict) -> dict:
+        """Places what is in a file or a folder: another part, an assembly or a circuit board. With ``board`` instead, that board
+        is made once more from its file. A board can take the circuit engine a while, so the design stays open meanwhile."""
+        with self._lock:
+            number, model = self.number, self.source
+        if asked.get('number') != number:
+            return self.edit(asked)  # which says why not
+        if not isinstance(model, Model):
+            return {'refused': 'Only an assembly takes other parts'}
+        try:
+            say = lambda text: setattr(self, 'progress', text)  # noqa: E731
+            if (board := asked.get('board')) is not None:
+                if board not in dict(model.boards):
+                    return {'refused': 'That board is not in the assembly any more'}
+                from .circuits import mount
+                edit = {'do': 'make again', 'board': board, 'found': mount.again(dict(model.boards)[board], say)}
+            else:
+                edit = {'do': 'add', 'spot': asked.get('spot'), 'found': adding.find(asked.get('path'), self.root, say)}
+        finally:
+            self.progress = ''
+        return self.edit({**edit, 'number': number})
 
     def measure(self, asked: dict) -> dict:
         """Which parts of the open assembly overlap. Not done yet: ask again."""
@@ -416,6 +450,8 @@ class _Handler(BaseHTTPRequestHandler):
             self._json(session.state())
         elif asked == 'progress':
             self._json({'progress': session.progress})
+        elif asked == 'offers':
+            self._json({'offers': adding.offers(session.root), 'folder': str(session.root)})
         else:
             self._send(404, b'Not here', 'text/plain')
 
@@ -434,7 +470,7 @@ class _Handler(BaseHTTPRequestHandler):
         except (ValueError, RecursionError):
             return self._json({'refused': 'Mirum could not read that'}, 400)
         session = self.server.session
-        does = {'edit': session.edit, 'look': session.look, 'measure': session.measure, 'save': lambda _: session.save(),
+        does = {'edit': session.edit, 'add': session.add, 'look': session.look, 'measure': session.measure, 'save': lambda _: session.save(),
                 'stop': lambda _: session.engine.stop() or {}, 'open': lambda _: self.server.show(session.folder)}.get(asked)
         if does is None:
             return self._json({'refused': 'Mirum does not know that'}, 404)
