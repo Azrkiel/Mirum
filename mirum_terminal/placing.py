@@ -313,20 +313,20 @@ def _spot(edit: dict) -> str:
     return f'[{mm(round(spot[0]))}, {mm(round(spot[1]))}, {mm(spot[2])}]'
 
 
-def _use(placing: Placing, unit: str, source: bytes | None = None) -> tuple[Placing, str]:
-    """(the assembly with ``unit`` among its imports, the name it has there)."""
+def _use(placing: Placing, unit: str, within: Model | None = None) -> tuple[Placing, str]:
+    """(the assembly with ``unit`` among its imports, the name it has there). ``within``: the model with a new one in it."""
     from engineering.language.syntax import ImportDecl
     for name, target in placing.imports.items():
         if target == unit:
             return placing, name
-    kind = placing.model.kind(unit) if source is None else 'part'
-    name = _new_name(placing, unit if source is None else f'{unit}_design')  # a new part keeps its own name for where it is placed
+    kind = (within or placing.model).kind(unit)
+    name = _new_name(placing, unit if within is None else f'{unit}_design')  # a new part keeps its own name for where it is placed
     new = _parsed(f'use {kind} {name} = {unit};')[0]
     items = list(placing.program.items)
     at = next((k for k, i in enumerate(items) if not isinstance(i, ImportDecl)), len(items))
     model = placing.model.changed(placing.unit, steps._write(placing.program, [*items[:at], new, *items[at:]]))
-    if source is not None:
-        model = Model((*model.units, (unit, source)))
+    if within is not None:
+        model = within.changed(placing.unit, model.sources[placing.unit])
     return Placing(model, placing.unit), name
 
 
@@ -335,9 +335,36 @@ def _place(placing: Placing, edit: dict) -> Change:
     unit = edit['design']
     if unit not in placing.model.sources or unit == placing.model.root:
         raise EditError('That part is not in the assembly any more')
+    if unit in placing.model.on_board and unit not in dict(placing.model.boards):
+        raise EditError('That belongs to a circuit board. Place the board')
     placing, child = _use(placing, unit)
     name = _new_name(placing, f'{unit}_1' if unit in placing.names else unit)
     return Change(_written(placing, _with_placed(placing, _item('place', name, child, {'move': _spot(edit)}))), f'Placed {label(unit)}', name)
+
+
+def _add(placing: Placing, edit: dict) -> Change:
+    """Something from a file, which ``adding.py`` has read into a model of its own."""
+    other = edit.get('found')
+    if not isinstance(other, Model):
+        raise EditError('Mirum does not know that change')
+    model, unit = assembly.joined(placing.model, other)
+    if unit in placing.model.sources:  # it is there already, and is placed once more
+        return _place(placing, {'design': unit, 'spot': edit.get('spot')})
+    placing, child = _use(placing, unit, model)
+    name = _new_name(placing, unit)
+    return Change(_written(placing, _with_placed(placing, _item('place', name, child, {'move': _spot(edit)}))), f'Added {label(unit)}', name)
+
+
+def _make_again(placing: Placing, edit: dict) -> Change:
+    """A circuit board as its file says by now, in the place of the one that is there."""
+    name, other = edit.get('board'), edit.get('found')
+    if not isinstance(other, Model) or name not in dict(placing.model.boards):
+        raise EditError('That board is not in the assembly any more')
+    rest = without_unused(placing.model.only({n for n in placing.model.sources if n != name}))
+    model, _ = assembly.joined(rest, other, root=name)
+    if sorted(model.units) == sorted(placing.model.units) and model.boards == placing.model.boards:
+        return Change(placing.model, '')
+    return Change(model, f'Made {label(name)} again')
 
 
 def _new_part(placing: Placing, edit: dict) -> Change:
@@ -360,7 +387,7 @@ part {unit}
 '''
     from engineering.language.formatter import format_source
     source = format_source(source.encode()).encode()
-    placing, child = _use(placing, unit, source)
+    placing, child = _use(placing, unit, replace(placing.model, units=(*placing.model.units, (unit, source))))
     name = _new_name(placing, unit)
     return Change(_written(placing, _with_placed(placing, _item('place', name, child, {'move': _spot(edit)}))), f'Added {label(unit)}', name)
 
@@ -391,7 +418,7 @@ def without_unused(model: Model) -> Model:
         if (name := todo.pop()) not in keep and name in model.sources:
             keep.add(name)
             todo += [i.target for i in assembly._imports(assembly._parse(model.sources[name]))]
-    return Model(tuple(u for u in model.units if u[0] in keep))
+    return model.only(keep)
 
 
 def _rename(placing: Placing, edit: dict) -> Change:
@@ -424,7 +451,7 @@ def _code(placing: Placing, edit: dict) -> Change:
     return Change(without_unused(placing.model.changed(placing.unit, made.source)), made.what)
 
 
-_EDITS = {'move': _move, 'turn': _turn, 'pattern': _pattern, 'attach': _attach, 'again': _again, 'place': _place,
+_EDITS = {'move': _move, 'turn': _turn, 'pattern': _pattern, 'attach': _attach, 'again': _again, 'place': _place, 'add': _add, 'make again': _make_again,
           'new part': _new_part, 'delete': _delete, 'rename': _rename, 'size': _size, 'new size': _new_size, 'code': _code}
 
 
@@ -459,6 +486,8 @@ def _and(names: list) -> str:
 def change(model: Model, unit: str, edit: dict) -> Change:
     """The model after one edit of ``unit``, which is one of its parts or assemblies. Compiled, or ``EditError``."""
     try:
+        if unit in model.on_board:
+            raise EditError('A circuit board is made from its own file. Change that, and make the board again')
         if model.kind(unit) == 'part':
             made = steps.change(model.sources[unit], edit)
             done = Change(model.changed(unit, made.source), made.what, made.show)

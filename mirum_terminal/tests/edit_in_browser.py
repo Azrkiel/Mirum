@@ -249,6 +249,53 @@ def laptop(page, shot):
     return Path(page.locator('#saved-text p').first.inner_text())
 
 
+def lamp(page, shot):
+    """A circuit board in a case: what is known about it, another board from a file, and a new point on the case."""
+    measured(page)
+    assert page.locator('#designs > li').count() == 4 and page.is_hidden('#overlap')
+    page.click('[data-design=lamp]')
+    assert page.inner_text('#board h3') == 'This board holds' and page.locator('#board .verdicts li:not(.no)').count() == 5
+    shot('1-board')
+    page.click('#board-again')
+    built(page)
+    assert page.inner_text('#said') == 'Nothing changed in its file' and page.is_disabled('#undo')
+
+    page.click('#add-file')
+    page.wait_for_selector('#ask-file[open]')
+    assert page.locator('#file-list button').count() >= 3
+    page.fill('#file-path', 'nowhere.mir')
+    page.press('#file-path', 'Enter')
+    page.wait_for_selector('#file-said.bad')
+    assert 'no file or folder' in page.inner_text('#file-said')
+    shot('2-add')
+    page.fill('#file-path', str(Path('examples/boards/plane/plane.kicad_pcb').resolve()))
+    page.click('#file-add')
+    page.wait_for_function('!document.getElementById("ask-file").open')
+    built(page)
+    assert page.evaluate('chosen') == 'plane' and page.locator('#designs > li').count() == 5 and page.is_visible('#board')
+    shot('3-two-boards')
+    page.click('#undo')
+    built(page)
+
+    page.click('[data-design=case]')
+    built(page)
+    assert page.locator('#points .point').count() == 3
+    page.click('#new-point')
+    click_at(page, 1, 15, 19)  # the rim of the case, whose middle is over its floor
+    built(page)
+    assert page.locator('#points .point').count() == 4 and page.is_hidden('#ask'), page.inner_text('#ask-text')
+    shot('4-point')
+    fill(page, '[data-key=point-point_1]', 'Rim middle')
+    fill(page, '[data-key=point-rim_middle-2]', 'height - 1')
+    assert page.inner_text('#points .point:last-child .worth') == '= 18 mm'
+    page.click('#up button')
+    built(page)
+    page.click('#save')
+    page.wait_for_selector('#saved[open]', timeout=300_000)
+    assert page.inner_text('#saved-title') == 'Saved as a new assembly', page.inner_text('#saved-text')
+    return Path(page.locator('#saved-text p').first.inner_text())
+
+
 def main():
     pictures, mirum = Path(sys.argv[1]), sys.argv[2]
     pictures.mkdir(parents=True, exist_ok=True)
@@ -284,6 +331,12 @@ def main():
             whole = laptop(page, shots(page, 'laptop'))
         assert (whole / 'parts' / 'key.step').is_file() and 'fillet_1' in (whole / 'parts' / 'key.mir').read_text()
 
+        with editing(mirum, 'examples/assemblies/lamp-case/lamp-case.mir', out, chrome, trouble) as page:
+            case = lamp(page, shots(page, 'lamp'))
+        assert (case / 'boards' / 'lamp' / 'board.json').is_file() and 'rim_middle' in (case / 'parts' / 'case.mir').read_text()
+        with editing(mirum, case, out, chrome, trouble) as page:  # and it opens again
+            assert page.evaluate('state.model.designs.find((d) => d.name === "lamp").board.good')
+
         page = chrome.new_page()  # the steps are also listed in the saved 3D view
         page.goto((folder / 'view.html').as_uri())
         page.wait_for_selector('body[data-ready=yes]')
@@ -296,6 +349,11 @@ def main():
         page.fill('#apart', page.get_attribute('#apart', 'max'))
         page.wait_for_timeout(500)
         page.screenshot(path=pictures / 'laptop-view-apart.png')
+
+        page.goto((case / 'view.html').as_uri())  # nobody slices what lies on a circuit board
+        page.wait_for_selector('body[data-ready=yes]')
+        assert 'circuit board' in page.inner_text('#parts') and page.locator('#which option').count() == 3
+        page.screenshot(path=pictures / 'lamp-view.png')
         chrome.close()
     refused = [t for t in trouble if 'status of 4' not in t]
     assert not refused, refused

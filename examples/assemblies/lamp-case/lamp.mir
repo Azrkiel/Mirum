@@ -1,0 +1,42 @@
+language mirum "0.6";
+
+// Three lights in a row on 12 V. Two transistors hold their current near 20 mA, however good or bad the lights are.
+// No part has a place here: Mirum finds the places and lays the tracks.
+board lamp {
+  let red = ".model red D (IS=1e-18 N=1.6 RS=2)";
+  let small = ".model small NPN (IS=2e-14 BF=250 VAF=80 RB=10 RC=1)";
+
+  stack { layers = 2; thickness = 1.6 mm; copper = 35 um; }
+  outline { size = [40 mm, 24 mm]; corner = 3 mm; }
+  hole H1 { at = [4 mm, 4 mm]; drill = 3.2 mm; }
+  hole H2 { at = [36 mm, 20 mm]; drill = 3.2 mm; }
+
+  part J1 = connector { package = "header-2"; }
+  part D1 = led { package = "0805"; model = red; }
+  part D2 = led { package = "0805"; model = red; }
+  part D3 = led { package = "0805"; model = red; }
+  part Q1 = npn { package = "SOT-23"; pins = [["1", "B"], ["2", "E"], ["3", "C"]]; model = small; }
+  part Q2 = npn { package = "SOT-23"; pins = [["1", "B"], ["2", "E"], ["3", "C"]]; model = small; }
+  part R1 = resistor { package = "0805"; value = 10 kohm; }
+  part R2 = resistor { package = "0805"; value = 33 ohm; }
+
+  net VCC = [J1.1, D1.anode, R1.1];
+  net FIRST = [D1.cathode, D2.anode];
+  net SECOND = [D2.cathode, D3.anode];
+  net LOW = [D3.cathode, Q1.C];
+  net DRIVE = [R1.2, Q1.B, Q2.C];
+  net SENSE = [Q1.E, Q2.B, R2.1];
+  net GND = [J1.2, Q2.E, R2.2];
+
+  source V1 = dc { plus = VCC; minus = GND; voltage = 12 V; }
+
+  automatic { width = 0.3 mm; widths = [[VCC, 0.5 mm], [GND, 0.5 mm]]; }
+
+  simulate op;
+
+  check current(D1) >= 15 mA;
+  check current(D1) <= 25 mA;
+  check power(R2) <= 50 mW;
+  check rules;
+  check works;
+}
