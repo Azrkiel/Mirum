@@ -95,12 +95,15 @@ def test_the_engine_is_fetched_once_and_only_the_pinned_file_is_kept(monkeypatch
 
 
 @pytest.mark.parametrize(('answers', 'asked', 'said'), [
-    ([503, 200], 2, None), ([429, 502, 200], 3, None), ([503, 503, 503], 3, 'the server answered 503'), ([404], 1, 'the server answered 404')])
+    ([503, 200], 2, None), ([429, 502, 200], 3, None), ([503] * 5, 5, 'the server answered 503'), ([None, None], 2, 'ConnectError'), ([None, 200], 2, None), ([404], 1, 'the server answered 404')])
 def test_a_server_that_is_busy_for_a_moment_is_asked_again_for_the_engine(monkeypatch, answers, asked, said):
     httpx, left, waits = pytest.importorskip('httpx'), list(answers), []
 
     def answer(request):
-        return httpx.Response(left.pop(0), content=b'the engine')
+        code = left.pop(0)
+        if code is None:
+            raise httpx.ConnectError('no network')
+        return httpx.Response(code, content=b'the engine')
 
     def stream(method, address, **more):
         return httpx.Client(transport=httpx.MockTransport(answer)).stream(method, address)
