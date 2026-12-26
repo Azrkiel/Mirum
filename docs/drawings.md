@@ -69,7 +69,7 @@ An assembly comes with one PDF for all of it, `NAME-assembly.pdf`:
 2. **Pulled apart**, with a number on every different part and the parts list: number, name, quantity, material and file. A tall
    stack goes on in a second column. A long list gets sheets of its own.
 3. **Each part** that is made, drawn like a single part, under its number from the list. A circuit board is not drawn: it is made
-   from the files in the folder that the list names.
+   from the files in the folder that the list names. A bought part is not drawn either: the list says BOUGHT and its part number.
 
 `NAME-assembly.dxf` holds the first sheet at true size, and `parts/PART-drawing.dxf` the drawing of each part.
 

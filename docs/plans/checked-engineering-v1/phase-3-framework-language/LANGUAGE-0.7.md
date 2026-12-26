@@ -1,6 +1,6 @@
 # Reverie 0.7 specification: joints and bought parts
 
-Status: 2026-12-26, written before any code. Joints are built. Solids (section 6) are not yet, and a file with one is refused with MEL-C040. Design: [2026-12-26-finish-assemblies.md](../../2026-12-26-finish-assemblies.md), stages B
+Status: 2026-12-26, written before any code. Joints and solids are built. Design: [2026-12-26-finish-assemblies.md](../../2026-12-26-finish-assemblies.md), stages B
 and E. Numbers marked **proposed** can move until the gates of section 9 have run. Extension: .mir.
 
 Reverie 0.7 adds two things to [0.5](LANGUAGE-0.5.md): **joints**, so that parts of an assembly turn and slide and their whole way is
@@ -112,12 +112,19 @@ solid motor
 
 - `file` is required and names a STEP file by its content hash, as imports do. `maker` and `number` are optional text of at most 200 characters.
   Lets of plain values are allowed. Nothing else is: a solid has no steps (MEL-C042, **proposed**).
+- `file` takes a content hash and nothing else (MEL-C042): no path and no URL, as for imports. A solid imports nothing, and a part or a design cannot import one
+  (MEL-C032), because a shape from a file has no steps to go on from.
 - Its exports are points. Faces and edges of a file have no names that stay, so they cannot be exported (MEL-C042).
 - An assembly imports it with `use part`. It is placed, attached and repeated like a part, and is one leaf whatever number of bodies the file has. What
   those bodies do to each other is not judged.
 - The record `mirum_solid_ir_v0_1` (**proposed**) holds the name, the file's hash, the points, maker and number. Its certificate says what was measured in the file (bodies, box, volume,
   whether every body is closed and valid) and has at most level L1, because nothing states what the part should be.
 - A file without a solid body, with an open or a broken one, or over the limits of the reader is refused by the worker with **MEL-X007** (**proposed**).
+  A surface beside the bodies that closes none is a refusal too, because leaving it out would change the shape without a word. Curves and points are left out.
+  The limits (**proposed**): 50 MB, 500 bodies, 50,000 faces, 100 m from the origin of the file.
+- Its certificate is `mirum_solid_certificate_v0_1` (**proposed**). The rechecker derives the record again and compares the certificate with it and with what the worker
+  measured. The worker compares the hash of the file before it opens it.
+- The distance and the shared volume of a solid with several bodies are taken body by body: the smallest distance, and the sum of the shared volumes.
 
 ## 7. Caps
 
@@ -129,7 +136,7 @@ The caps of 0.5 hold.
 |---|---|
 | MEL-C040 | A 0.7 file that is no assembly and no solid |
 | MEL-C041 | A joint that cannot be: neither hinge nor slide, a range the wrong way round, `at` outside it, an item in two joints, joints that ride on each other in a ring, something attached that would be pulled apart, an export of a moving item; or a `check moves` that names something else than 1 to 6 different joints |
-| MEL-C042 | A solid with steps, without a file, or with an export that is no point |
+| MEL-C042 | A solid with steps, without a file, with something else than a hash as its file, or with an export that is no point |
 | MEL-X007 | The STEP file of a solid cannot be used |
 
 Names that are not known, values of the wrong dimension, unknown, missing and doubled fields, and numbers out of range keep their codes
