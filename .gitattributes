@@ -12,3 +12,6 @@ backend/engineering/fixtures/** text eol=lf
 
 # GitHub fills in the commit when it packs the zip that people install, so Mirum can tell its build (mirum update).
 mirum_terminal/build-id.txt text eol=lf export-subst
+
+# KiCad writes its files with plain line ends on every system.
+examples/circuits/** text eol=lf

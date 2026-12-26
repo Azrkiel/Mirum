@@ -296,10 +296,12 @@ def solidworks_file(screen: Screen, path: Path, *, root: Path | None) -> None:
 
 def open_view(screen: Screen, folder: Path) -> None:
     page = folder / 'view.html'
+    if not page.is_file() and (folder / 'circuit.html').is_file():
+        page = folder / 'circuit.html'
     if not page.is_file():
         raise SizeError(f'There is no 3D view in {folder}')
     if not webbrowser.open(page.as_uri()):
-        screen.line(f'Open {page} in a browser to see it in 3D.')
+        screen.line(f'Open {page} in a browser to see it{" in 3D" if page.name == "view.html" else ""}.')
 
 
 # ------------------------------------------------------------------ the steps
@@ -792,7 +794,15 @@ def parser() -> argparse.ArgumentParser:
     steps = sub.add_parser('solidworks', help='a script that rebuilds a part in SolidWorks, with steps you can edit')
     steps.add_argument('path', type=Path, help='the folder of a part that Mirum made, or a Reverie design file (.mir)')
     steps.add_argument('--out', type=Path, metavar='FOLDER', help='where to save it, instead of beside the design')
-    seen = sub.add_parser('view', help='open the 3D view of a finished part')
+    wired = sub.add_parser('circuit', help='simulate a circuit: a KiCad project, a schematic (.kicad_sch) or a SPICE deck (.cir)')
+    wired.add_argument('path', type=Path, help='the folder of a KiCad project, or the file')
+    wired.add_argument('--run', metavar='ANALYSIS', help='like ".tran 1u 10m", ".ac dec 20 10 1meg", ".dc V1 0 5 0.1" or ".op", '
+                                                         'instead of the one that the circuit asks for')
+    wired.add_argument('--models', type=Path, action='append', default=[], metavar='FOLDER',
+                       help='another folder that model files may come from; repeat for more')
+    wired.add_argument('--out', type=Path, metavar='FOLDER', help='where to save (a new folder is made inside it)')
+    wired.add_argument('--no-view', action='store_true', help='do not open the page')
+    seen = sub.add_parser('view', help='open the 3D view of a finished part, or the page of a circuit')
     seen.add_argument('folder', type=Path)
     signed = sub.add_parser('login', help='sign in with ChatGPT')
     signed.add_argument('--other-account', action='store_true', help='use a different ChatGPT account than last time')
@@ -844,6 +854,12 @@ def run(args, screen: Screen, store: Store) -> int:
         draw_file(screen, args.path, given, title=args.title, root=args.out, sizes=args.sizes)
     elif command == 'solidworks':
         solidworks_file(screen, args.path, root=args.out)
+    elif command == 'circuit':
+        from .circuits.simulate import simulate
+        folder, good = simulate(args.path, analysis=args.run, models=args.models, root=args.out, screen=screen)
+        if not args.no_view:
+            open_view(screen, folder)
+        return EXIT_OK if good else EXIT_FAILED
     elif command == 'view':
         open_view(screen, args.folder.resolve())
     elif command == 'login':

@@ -1,0 +1,68 @@
+# Simulate a circuit
+
+```bash
+mirum circuit my-board
+```
+
+`my-board` is the folder of a KiCad project, a schematic (`.kicad_sch`, KiCad 6 to 10) or a SPICE deck (`.cir`). Mirum works out
+the voltage of every net and the current and power of every part, prints the main ones, and saves a folder with a page. You need
+neither KiCad nor ngspice.
+
+Try the amplifier that comes with the source: `mirum circuit examples/circuits/amplifier`.
+
+## What it runs
+
+The first of these that is there:
+
+1. `--run ".tran 1u 10m"`, what you say now
+2. the setup that you saved on the page
+3. the analysis that stands as text on the schematic, or in the deck
+4. the analysis and the signals of KiCad's own simulator (its `.wbk` workbook)
+5. the voltages at rest
+
+| Analysis | What it does |
+|---|---|
+| `.op` | The voltages and currents at rest |
+| `.tran 1u 10m` | 10 ms over time, with a point at least every 1 µs |
+| `.ac dec 20 10 1meg` | Small signals from 10 Hz to 1 MHz, 20 points for every factor of ten |
+| `.dc V1 0 12 0.1` | V1 from 0 to 12 V in steps of 0.1 V |
+
+## On the page
+
+The page is one file. It holds the schematic, the circuit and the engine, works offline and can be sent to somebody.
+
+- **The schematic** shows the voltages at rest, and the currents if you tick them. Click a wire to plot its voltage, or a part for its
+  currents and its power.
+- **Signals** takes formulas too: `V(out) * I(R1)`, `V(a, b)`, `max(V(a), 0)`.
+- **Values** gives a part a slider. It moves through E6 to E192 values or freely, and the plot follows. Type several values to compare
+  them in one plot.
+- **Plots:** click to put cursor A, or B with Shift. Drag to look closer. **Measured** gives the lowest, highest, mean and RMS value and
+  the area of what you see.
+- **Save** writes the points as CSV, a picture, or the setup. Put the setup file beside the circuit, and Mirum starts from it next time.
+
+A slider shows a quick look while it moves: about 400 points, within 2% of the full height. The full run follows when you let go. A run
+that took more than five seconds does not start by itself. Press **Run** for it.
+
+## Models
+
+Each part needs a model, as in KiCad's simulator: the simple ones from their value, the others from the part's simulation settings or a
+model file. Model files may be in the circuit's folder or come with an installed KiCad. A schematic from somebody else could name any
+file on your computer, and what it names ends up in the page, so other folders are closed until you open them:
+
+```bash
+mirum circuit my-board --models ~/spice-models
+```
+
+Not simulated yet, and refused by name: noise, XSPICE and IBIS parts, transmission lines, and MOSFET levels other than 1, 3 and VDMOS.
+
+## The engine
+
+The numbers come from Morpheus's circuit engine, a [single WebAssembly file](https://github.com/Azrkiel/morpheus-circuit) that Mirum
+fetches on first use, checks against the hash in its own source, and keeps. The engine is not open source and has a license of its own,
+which comes with it. It gets no access to your files or the network. A page that you saved carries the engine along, and you may share
+such pages.
+
+It gives the same digits on Windows, macOS and Linux. It is checked against ngspice and KiCad: every net of 133 decks within a millionth
+at rest and a thousandth over time, and the same connections as KiCad 10 in 120 of its example designs.
+
+`MIRUM_CIRCUIT_ENGINE` can name another engine file, for those who build it themselves.
