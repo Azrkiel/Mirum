@@ -1,0 +1,36 @@
+language mirum "0.5";
+// The housing of a fan with its hub, without blades.
+part fan
+  export under = [0 mm, 0 mm, 0 mm];
+{
+  let fan_diameter = 56 mm;
+  let fan_height = 7 mm;
+  sketch outline {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [["circle", 0 mm, 0 mm, fan_diameter / 2]];
+  }
+  extrude disc {
+    profile = outline;
+    distance = fan_height;
+  }
+  shell cup {
+    target = disc;
+    remove = disc.end_cap;
+    thickness = 1.2 mm;
+  }
+  sketch hub_outline {
+    plane = "XY";
+    offset = 0.6 mm;
+    profile = [["circle", 0 mm, 0 mm, 9 mm]];
+  }
+  extrude hub {
+    profile = hub_outline;
+    distance = fan_height - 1.6 mm;
+  }
+  boolean housing {
+    operation = "union";
+    target = cup;
+    tool = hub;
+  }
+}

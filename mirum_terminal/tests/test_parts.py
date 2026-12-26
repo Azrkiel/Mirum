@@ -4,7 +4,7 @@ import math
 
 import pytest
 
-from mirum_terminal import build, reverie, shapes
+from mirum_terminal import assembly, build, reverie, shapes
 
 cq = pytest.importorskip('cadquery')
 
@@ -18,7 +18,8 @@ def make(shape, tmp_path, values=None, **job):
     values = values or {}
     spec = shape.spec(values)
     job = {'title': shape.title, 'shape': shape.id, **job}
-    job.update({'source': spec.decode(), 'name': shape.id} if isinstance(spec, bytes) else {'values': values})
+    job.update({'source': spec.decode(), 'name': shape.id} if isinstance(spec, bytes) else
+               {'model': spec.record(), 'name': shape.id} if isinstance(spec, assembly.Model) else {'values': values})
     return build.run(job, name=shape.id, timeout_s=900, root=tmp_path)
 
 
@@ -26,12 +27,14 @@ def make(shape, tmp_path, values=None, **job):
 def test_every_shape_builds_and_passes_its_checks(shape_id, tmp_path):
     folder, result = make(shapes.get(shape_id), tmp_path, QUICK.get(shape_id))
     assert result['checks'] and all(c['passed'] for c in result['checks'])
-    assert {f[0] for f in result['files']} | {'sizes.csv'} == {p.name for p in folder.iterdir()}
-    assert all((folder / f[0]).stat().st_size > 100 for f in result['files'])
+    assert {f[0].rstrip('/\\') for f in result['files']} | {'sizes.csv'} == {p.name for p in folder.iterdir()}
+    assert all(p.stat().st_size > 100 for p in folder.rglob('*') if p.is_file() and p.name != 'sizes.csv')
     assert [p for p in tmp_path.iterdir()] == [folder]  # nothing left behind
     drawings = {p.suffix for p in folder.glob('*-drawing.*')}
     if shape_id in ('rocket-chamber', 'glider'):  # meshes
         assert not drawings and (shape_id == 'glider' or any('no 2D drawing' in n for n in result['notes']))
+    elif shape_id == 'laptop-enclosure':  # an assembly: a drawing is of one of its parts
+        assert not drawings and any('no 2D drawing of the whole' in n for n in result['notes'])
     else:
         assert drawings == {'.pdf', '.dxf'}
         assert f'{result["draw"][:-5]}-drawing.pdf' in (folder / 'view.html').read_text(encoding='utf-8')

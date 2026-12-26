@@ -1,0 +1,77 @@
+language mirum "0.5";
+// The top of the lower half, with openings for the keys and the touchpad.
+part deck
+  export under = [0 mm, 0 mm, 0 mm];
+  export top = [0 mm, 0 mm, deck_thickness];
+{
+  let width = 320 mm;
+  let depth = 220 mm;
+  let corner_radius = 12 mm;
+  let deck_thickness = 2 mm;
+  let keys_width = 268 mm;
+  let keys_depth = 97 mm;
+  let keys_from_front = 96 mm;
+  let pad_width = 110 mm;
+  let pad_depth = 66 mm;
+  let pad_from_front = 16 mm;
+  sketch outline {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 0 mm, 0 mm],
+      ["line", "u", width, "horizontal"],
+      ["line", "vertical", "v", depth],
+      ["line", "u", 0 mm, "horizontal"],
+      ["close"]
+    ];
+  }
+  extrude blank {
+    profile = outline;
+    distance = deck_thickness;
+  }
+  fillet corners {
+    target = blank;
+    edges = blank.side_edges;
+    radius = corner_radius;
+  }
+  sketch keys_outline {
+    plane = "XY";
+    offset = 0 mm - 1 mm;
+    profile = [
+      ["start", width / 2 - keys_width / 2, keys_from_front],
+      ["line", "u", width / 2 + keys_width / 2, "horizontal"],
+      ["line", "vertical", "v", keys_from_front + keys_depth],
+      ["line", "u", width / 2 - keys_width / 2, "horizontal"],
+      ["close"]
+    ];
+  }
+  extrude keys_opening {
+    profile = keys_outline;
+    distance = deck_thickness + 2 mm;
+  }
+  boolean with_keys {
+    operation = "subtract";
+    target = corners;
+    tool = keys_opening;
+  }
+  sketch pad_outline {
+    plane = "XY";
+    offset = 0 mm - 1 mm;
+    profile = [
+      ["start", width / 2 - pad_width / 2, pad_from_front],
+      ["line", "u", width / 2 + pad_width / 2, "horizontal"],
+      ["line", "vertical", "v", pad_from_front + pad_depth],
+      ["line", "u", width / 2 - pad_width / 2, "horizontal"],
+      ["close"]
+    ];
+  }
+  extrude pad_opening {
+    profile = pad_outline;
+    distance = deck_thickness + 2 mm;
+  }
+  boolean finished {
+    operation = "subtract";
+    target = with_keys;
+    tool = pad_opening;
+  }
+}

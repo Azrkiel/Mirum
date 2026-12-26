@@ -1,0 +1,183 @@
+language mirum "0.5";
+// The tray that everything sits in: open at the top, with posts for the main board, ports and air slots.
+part base
+  export floor = [0 mm, 0 mm, wall];
+  export rim = [0 mm, 0 mm, base_height];
+  export under = blank.start_cap;
+  export post = [board_x, board_y, wall + post_height];
+{
+  let width = 320 mm;
+  let depth = 220 mm;
+  let base_height = 14 mm;
+  let wall = 2 mm;
+  let corner_radius = 12 mm;
+  let post_height = 3 mm;
+  let board_width = 180 mm;
+  let board_depth = 90 mm;
+  let hole_inset = 5 mm;
+  let board_x = 20 mm;
+  let board_y = 100 mm;
+  sketch outline {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 0 mm, 0 mm],
+      ["line", "u", width, "horizontal"],
+      ["line", "vertical", "v", depth],
+      ["line", "u", 0 mm, "horizontal"],
+      ["close"]
+    ];
+  }
+  extrude blank {
+    profile = outline;
+    distance = base_height;
+  }
+  fillet corners {
+    target = blank;
+    edges = blank.side_edges;
+    radius = corner_radius;
+  }
+  shell tray {
+    target = corners;
+    remove = blank.end_cap;
+    thickness = wall;
+  }
+  sketch post_front_outline {
+    plane = "XY";
+    offset = wall / 2;
+    profile = [["circle", board_x + hole_inset, board_y + hole_inset, 3 mm]];
+  }
+  extrude post_front {
+    profile = post_front_outline;
+    distance = post_height + wall / 2;
+  }
+  pattern posts_front {
+    target = post_front;
+    arrangement = "linear";
+    count = 2;
+    direction = "X";
+    spacing = board_width - 2 * hole_inset;
+  }
+  boolean posts_front_done {
+    operation = "union";
+    target = tray;
+    tool = posts_front;
+  }
+  sketch post_back_outline {
+    plane = "XY";
+    offset = wall / 2;
+    profile = [["circle", board_x + hole_inset, board_y + board_depth - hole_inset, 3 mm]];
+  }
+  extrude post_back {
+    profile = post_back_outline;
+    distance = post_height + wall / 2;
+  }
+  pattern posts_back {
+    target = post_back;
+    arrangement = "linear";
+    count = 2;
+    direction = "X";
+    spacing = board_width - 2 * hole_inset;
+  }
+  boolean with_posts {
+    operation = "union";
+    target = posts_front_done;
+    tool = posts_back;
+  }
+  sketch bore_front_outline {
+    plane = "XY";
+    offset = wall;
+    profile = [["circle", board_x + hole_inset, board_y + hole_inset, 1.25 mm]];
+  }
+  extrude bore_front {
+    profile = bore_front_outline;
+    distance = post_height + 1 mm;
+  }
+  pattern bores_front {
+    target = bore_front;
+    arrangement = "linear";
+    count = 2;
+    direction = "X";
+    spacing = board_width - 2 * hole_inset;
+  }
+  boolean bores_front_done {
+    operation = "subtract";
+    target = with_posts;
+    tool = bores_front;
+  }
+  sketch bore_back_outline {
+    plane = "XY";
+    offset = wall;
+    profile = [["circle", board_x + hole_inset, board_y + board_depth - hole_inset, 1.25 mm]];
+  }
+  extrude bore_back {
+    profile = bore_back_outline;
+    distance = post_height + 1 mm;
+  }
+  pattern bores_back {
+    target = bore_back;
+    arrangement = "linear";
+    count = 2;
+    direction = "X";
+    spacing = board_width - 2 * hole_inset;
+  }
+  boolean drilled {
+    operation = "subtract";
+    target = bores_front_done;
+    tool = bores_back;
+  }
+  sketch port_outline {
+    plane = "YZ";
+    offset = 0 mm - 1 mm;
+    profile = [
+      ["start", board_y + 12 mm, wall + 4 mm],
+      ["line", "u", board_y + 26 mm, "horizontal"],
+      ["line", "vertical", "v", wall + 9 mm],
+      ["line", "u", board_y + 12 mm, "horizontal"],
+      ["close"]
+    ];
+  }
+  extrude port {
+    profile = port_outline;
+    distance = wall + 2 mm;
+  }
+  pattern ports {
+    target = port;
+    arrangement = "linear";
+    count = 3;
+    direction = "Y";
+    spacing = 22 mm;
+  }
+  boolean with_ports {
+    operation = "subtract";
+    target = drilled;
+    tool = ports;
+  }
+  sketch slot_outline {
+    plane = "XY";
+    offset = 0 mm - 1 mm;
+    profile = [
+      ["start", width - 92 mm, board_y + 30 mm],
+      ["line", "u", width - 89 mm, "horizontal"],
+      ["line", "vertical", "v", board_y + 70 mm],
+      ["line", "u", width - 92 mm, "horizontal"],
+      ["close"]
+    ];
+  }
+  extrude slot {
+    profile = slot_outline;
+    distance = wall + 2 mm;
+  }
+  pattern slots {
+    target = slot;
+    arrangement = "linear";
+    count = 9;
+    direction = "X";
+    spacing = 6 mm;
+  }
+  boolean finished {
+    operation = "subtract";
+    target = with_ports;
+    tool = slots;
+  }
+}

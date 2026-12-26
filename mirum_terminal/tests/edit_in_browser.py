@@ -185,6 +185,70 @@ def housing(page, shot):
     assert abs(volume(page) - fewer) < 1e-6 * fewer
 
 
+def measured(page):
+    page.wait_for_selector('body[data-measured=yes]')
+    page.wait_for_timeout(120)
+
+
+def laptop(page, shot):
+    """An assembly: move a part into another, see it said, take it back, change one part and find it changed everywhere."""
+    measured(page)
+    parts = page.evaluate('model.made_by.length')
+    assert parts == 89 and page.inner_text('#save') == 'Save assembly' and page.is_hidden('#add') and page.is_hidden('#overlap')
+    assert page.locator('#tree > li').count() == 17 and page.locator('#designs > li').count() == 19
+    shot('1-parts')
+    where = page.evaluate("""() => { let best = null; // a pixel that shows the upper half
+      for (let x = 40; x < canvas.clientWidth && !best; x += 12) for (let y = 40; y < canvas.clientHeight; y += 12) {
+        const hit = faceUnder(x, y); if (hit && model.made_by[hit.face][0] === "upper_half") { best = [x, y]; break; } }
+      return best; }""")
+    box = page.locator('#view').bounding_box()
+    page.mouse.click(box['x'] + where[0], box['y'] + where[1])
+    assert page.input_value('[data-key=name]') == 'Upper half'
+    shot('2-one-part')
+
+    fill(page, '#at-move-2', '10 mm')
+    measured(page)
+    assert 'take up the same space' in page.inner_text('#overlap') and page.locator('#tree .broken').count() >= 2
+    shot('3-overlapping')
+    page.click('#undo')
+    built(page)
+    measured(page)
+    assert page.is_hidden('#overlap')
+
+    # One more part, repeated, then taken away again.
+    page.click('#new-part')
+    built(page)
+    assert page.input_value('[data-key=name]') == 'Part 1'
+    page.click('#repeat')
+    built(page)
+    fill(page, '#at-row-0-3', '3')
+    assert page.evaluate('model.made_by.length') == parts + 3
+    page.click('#panel button:has-text("Delete")')
+    built(page)
+    assert page.evaluate('model.made_by.length') == parts and page.locator('#designs > li').count() == 19
+
+    # A key is one design placed 64 times. It opens with its own steps.
+    page.click('[data-design=key]')
+    built(page)
+    assert 'changes all 64 of them' in page.inner_text('#up') and page.is_visible('#add') and page.locator('#tree > li').count() > 0
+    page.click('[data-add=fillet]')
+    built(page)
+    page.wait_for_function('picking && picking.single && picking.single.size > 0')
+    page.select_option('#ask-group', index=1)
+    page.click('#ask-done')
+    built(page)
+    shot('4-a-key')
+    page.click('#up button')
+    built(page)
+    measured(page)
+    assert page.evaluate('model.made_by.length') == parts and page.is_hidden('#wrong')
+    page.click('#save')
+    page.wait_for_selector('#saved[open]', timeout=300_000)
+    shot('5-saved')
+    assert page.inner_text('#saved-title') == 'Saved as a new assembly', page.inner_text('#saved-text')
+    return Path(page.locator('#saved-text p').first.inner_text())
+
+
 def main():
     pictures, mirum = Path(sys.argv[1]), sys.argv[2]
     pictures.mkdir(parents=True, exist_ok=True)
@@ -216,10 +280,22 @@ def main():
         with editing(mirum, 'motor-housing', out, chrome, trouble) as page:
             housing(page, shots(page, 'housing'))
 
+        with editing(mirum, 'laptop-enclosure', out, chrome, trouble) as page:
+            whole = laptop(page, shots(page, 'laptop'))
+        assert (whole / 'parts' / 'key.step').is_file() and 'fillet_1' in (whole / 'parts' / 'key.mir').read_text()
+
         page = chrome.new_page()  # the steps are also listed in the saved 3D view
         page.goto((folder / 'view.html').as_uri())
         page.wait_for_selector('body[data-ready=yes]')
         assert 'Chamfer 1' in page.inner_text('#steps')
+
+        page.goto((whole / 'view.html').as_uri())  # an assembly in the saved view, closed and pulled apart
+        page.wait_for_selector('body[data-ready=yes]')
+        assert page.inner_text('#tab-part') == 'Assembly'
+        page.screenshot(path=pictures / 'laptop-view.png')
+        page.fill('#apart', page.get_attribute('#apart', 'max'))
+        page.wait_for_timeout(500)
+        page.screenshot(path=pictures / 'laptop-view-apart.png')
         chrome.close()
     refused = [t for t in trouble if 'status of 4' not in t]
     assert not refused, refused

@@ -242,8 +242,9 @@ def _pose_text(key) -> str:
 
 
 def run(graph, *, unit: str | None = None, step_path: Path | None = None, brep_limit: int = 10_000,
-        built: dict | None = None, shapes: dict | None = None) -> dict:
-    """The build, checks and STEP of one assembly unit of a graph (the root by default)."""
+        built: dict | None = None, shapes: dict | None = None, names: dict | None = None) -> dict:
+    """The build, checks and STEP of one assembly unit of a graph (the root by default). ``names``: content hash ->
+    what the STEP file calls that part or assembly, instead of its hash."""
     t0 = time.perf_counter()
     h = graph.root if unit is None else unit
     _, nodes = T.load(graph)
@@ -264,19 +265,19 @@ def run(graph, *, unit: str | None = None, step_path: Path | None = None, brep_l
               'boxes': {ph: list(p.box) for ph, p in sorted(parts.items())},
               'checks': checks, 'seconds': {'build': round(t1 - t0, 3), 'checks': round(t2 - t1, 3)}}
     if step_path is not None:
-        result['step'] = step_check(root, shapes, step_path, brep_limit=brep_limit)
+        result['step'] = step_check(root, shapes, step_path, brep_limit=brep_limit, names=names)
     return result
 
 
-def step_check(root, shapes: dict, step_path: Path, *, brep_limit: int = 10_000) -> dict:
+def step_check(root, shapes: dict, step_path: Path, *, brep_limit: int = 10_000, names: dict | None = None) -> dict:
     """Write the STEP, re-read it in OCCT and compare every placed part with the tree, within 1e-6 mm."""
     from . import assembly_step
     t0 = time.perf_counter()
-    written = assembly_step.write(root, shapes, step_path)
+    written = assembly_step.write(root, shapes, step_path, names)
     t1 = time.perf_counter()
     back = assembly_step.reread_model(step_path)
     t2 = time.perf_counter()
-    exp_names, exp_mats = _expected(root)
+    exp_names, exp_mats = _expected(root, names)
     worst, count_ok = None, False
     if back['ok']:
         got_ids = back['leaf_names']
@@ -302,18 +303,19 @@ def step_check(root, shapes: dict, step_path: Path, *, brep_limit: int = 10_000)
     return out
 
 
-def _expected(root):
+def _expected(root, names: dict | None = None):
     """(part names, (n, 3, 4) matrices) of every leaf of the tree, as the STEP names its parts."""
     n = root.leaves if isinstance(root, T.Assembly) else 1
-    names = np.empty(n, dtype=object)
+    from .assembly_step import product_name
+    called = np.empty(n, dtype=object)
     mats = np.empty((n, 3, 4))
     k = 0
     for _, p, (r, v) in T.leaves(root):
-        names[k] = 'part ' + p.content_sha256[:12]
+        called[k] = product_name(p, names)
         for i in range(3):
             mats[k, i] = (float(r[i][0]), float(r[i][1]), float(r[i][2]), float(v[i]))
         k += 1
-    return names[:k], mats[:k]
+    return called[:k], mats[:k]
 
 
 def _match(en, em, gn, gm) -> float | None:

@@ -1,0 +1,22 @@
+language mirum "0.5";
+// A block the size of a memory module.
+part memory
+  export under = [0 mm, 0 mm, 0 mm];
+{
+  let memory_length = 68 mm;
+  sketch outline {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 0 mm, 0 mm],
+      ["line", "u", memory_length, "horizontal"],
+      ["line", "vertical", "v", 30 mm],
+      ["line", "u", 0 mm, "horizontal"],
+      ["close"]
+    ];
+  }
+  extrude module {
+    profile = outline;
+    distance = 3 mm;
+  }
+}

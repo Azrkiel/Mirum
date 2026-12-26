@@ -289,15 +289,10 @@ def _solid_facts(path: Path):
 
 
 def _reverie(source: bytes, name: str, out: Path, say):
-    from engineering.program.adapters import _occt_construct_worker as occt
-    from engineering.program.adapters.occt import _construct_result
-    from engineering.program.ir_v0_2 import canonical_json_v2
     from mirum_terminal import reverie, steps
-    ir = reverie.compile_design(source).ir
-    say(f'Building {len(ir.construction.steps)} steps, then reading the file back and measuring it')
-    occt._load_occ()
-    report = occt.run_request({'ir': json.loads(canonical_json_v2(ir)), 'out_dir': str(out)})
-    built = _construct_result(report, ir, out, 'occt', 0)
+    compiled = reverie.compile_design(source)
+    say(f'Building {len(compiled.ir.construction.steps)} steps, then reading the file back and measuring it')
+    built = _part(compiled, out)
     if not built.ok:
         d = built.diagnostics[0]
         raise BuildFailed(f'{d.message} ({d.code})')
@@ -321,6 +316,220 @@ def _reverie(source: bytes, name: str, out: Path, say):
                       ['report.json', 'every measurement and check']],
             'checks': checks, 'facts': _solid_facts(out / f'{name}.step'), 'notes': notes, 'steps': steps.listed(source),
             'meshes': _step_meshes(out / f'{name}.step', name.replace('-', ' ').capitalize())}
+
+
+def _part(compiled, folder: Path):
+    """One Reverie part built, saved as ``model.step`` in ``folder``, read back and measured."""
+    from engineering.program.adapters import _occt_construct_worker as occt
+    from engineering.program.adapters.occt import _construct_result
+    from engineering.program.ir_v0_2 import canonical_json_v2
+    occt._load_occ()
+    report = occt.run_request({'ir': json.loads(canonical_json_v2(compiled.ir)), 'out_dir': str(folder)})
+    return _construct_result(report, compiled.ir, folder, 'occt', 0)
+
+
+def _assembly(model, name: str, out: Path, say, *, strict: bool = False):
+    """Every part built once, placed, checked against all the others, and written as one STEP file."""
+    import cadquery as cq
+    from engineering.program import assembly_build, assembly_tree
+    from engineering.program.assembly_certificate import certificate
+    from engineering.program.certificate import certificate as part_certificate
+    from engineering.program.source_map import source_map
+    from mirum_terminal import assembly
+    compiled = assembly.compile_model(model)
+    label, names = assembly.label, compiled.names
+    parts, work = out / assembly.PARTS, out.parent / f'{out.name}-parts'
+    parts.mkdir()
+    shapes, certificates, built = {}, {}, {}
+    for n, part in enumerate(compiled.parts, 1):
+        say(f'Building {label(part)}, part {n} of {len(compiled.parts)}')
+        folder, unit, h = work / part, compiled.unit(part), compiled.hashes[part]
+        folder.mkdir(parents=True)
+        made = built[part] = _part(unit, folder)
+        if not made.ok:
+            d = made.diagnostics[0]
+            raise BuildFailed(f'{label(part)}: {d.message} ({d.code})')
+        file = parts / f'{assembly.file_name(part)}.step'
+        made.step_path.replace(file)
+        shapes[h] = assembly_build.part_shape(file)
+        certificates[h] = part_certificate(unit, source_map(compiled.linked[part]), measurement={
+            'ok': True, 'measured': dict(made.measured), 'reread': dict(made.reread),
+            'predicates': [dict(p) for p in made.predicates], 'step_sha256': made.step_sha256})
+    for path, text in assembly.files(compiled, name).items():
+        (out / path).write_bytes(text)
+    say(f'Putting {compiled.placed} parts together and measuring between them')
+    found, root = {}, compiled.hashes[model.root]
+    for h, unit in compiled.graph.units.items():  # every assembly after the ones inside it
+        if unit.compiled.unit_kind != 'assembly':
+            continue
+        measured = found[h] = assembly_build.run(
+            compiled.graph, unit=h, shapes=shapes, names=names, step_path=out / f'{name}.step' if h == root else None)
+        measured['parts_built'] = len(compiled.parts)
+        certificates[h] = certificate(unit.compiled, measurement=measured, children=certificates)
+    step = found[root]['step']
+    if not step['matches'] or step['brep']['solids'] != compiled.placed or not step['brep']['max_placement_error_mm'] <= 1e-6:
+        raise BuildFailed('The finished file does not hold every part where the design puts it')
+    top = assembly_tree.load(compiled.graph)[0]
+    for h, part in assembly_tree.parts_of(top).items():
+        part.box = tuple(found[root]['boxes'][h])
+    between = Between(top, compiled, shapes, assembly_build, found[root]['checks'])
+    if strict and between.overlaps:
+        raise BuildFailed(f'{assembly.OVERLAP}: ' + '; '.join([c['name'] for c in between.checks()] + between.notes()))
+    checks = [{'name': f'{len(built)} different parts, each one closed, valid solid', 'passed': all(
+                   abs(b.measured['volume'] - b.reread['volume']) <= 1e-6 * abs(b.measured['volume']) for b in built.values())},
+              {'name': f'All {compiled.placed} parts are in the file, each where the design puts it', 'passed': True},
+              *between.checks(), *_asked(compiled, found)]
+    notes = between.notes()
+    for part, made in built.items():
+        for p in made.predicates:
+            if p['state'] == 'not_evaluated':
+                notes.append(f'{label(part)}: {p["id"]} was asked for, but Mirum cannot measure it here.')
+            else:
+                checks.append({'name': f'{label(part)}: {p["kind"].replace("_", " ")}', 'passed': p['state'] == 'passed'})
+    sizes = {part: made.measured['bbox'] for part, made in built.items()}
+    with open(out / 'parts-list.csv', 'w', encoding='utf-8', newline='') as handle:
+        rows = csv.writer(handle)
+        rows.writerow(['part', 'quantity', 'length x (mm)', 'width y (mm)', 'height z (mm)', 'volume of one (cm3)', 'file'])
+        for part, count in assembly.parts_list(compiled):
+            b = sizes[part]
+            rows.writerow([label(part), count, *(f'{b[k + 3] - b[k]:.2f}' for k in range(3)),
+                           f'{built[part].measured["volume"] / 1000:.3f}', f'{assembly.PARTS}/{assembly.file_name(part)}.step'])
+    _write_json(out / 'report.json', {'touching': between.record(), 'certificates': {names[h]: c for h, c in certificates.items()}})
+    low, high = between.box
+    volume = sum(built[p].measured['volume'] * n for p, n in assembly.parts_list(compiled))
+    say('Preparing the 3D view')
+    index = {compiled.hashes[p]: k for k, p in enumerate(compiled.parts)}
+    diagonal = max(cq.Shape(s).BoundingBox().DiagonalLength for s in shapes.values())
+    meshes = [_solid_mesh(cq.Shape(shapes[h]), label(names[h]), diagonal) for h in index]
+    placed = [{'name': label(top.items[leaf.item].name), 'mesh': index[leaf.part], 'group': leaf.item, 'place': leaf.matrix} for leaf in between.leaves]
+    notes.append(f'There is no 2D drawing of the whole. "mirum drawing" with one of the files in {assembly.PARTS} draws that part.')
+    return {'files': [[f'{name}.step', 'all the parts in place, as one assembly'], [f'{name}.mir', 'the design, which you can edit and build again'],
+                      [f'{assembly.PARTS}{os.sep}', f'the design and a STEP file of each of the {len(built)} parts'],
+                      ['parts-list.csv', 'parts, quantities and sizes'], [assembly.LOCK, 'keeps the designs together'],
+                      ['report.json', 'every measurement and check']],
+            'checks': checks, 'notes': notes, 'meshes': meshes, 'placed': placed,
+            'facts': [['Size', ' x '.join(_f(b - a) for a, b in zip(low, high)) + ' mm'], ['Parts', str(compiled.placed)],
+                      ['Different parts', str(len(built))], ['Volume', f'{_f(volume / 1000)} cm3']]}
+
+
+def _asked(compiled, found: dict) -> list:
+    """The gaps that the design itself asks for, as they were measured."""
+    from mirum_terminal.assembly import label
+    out = []
+    for h, measured in found.items():
+        record = {c['id']: c for c in compiled.graph.units[h].compiled.record['checks']}
+        for check in measured['checks']:
+            if check['kind'] != 'clearance':
+                continue
+            asked = record[check['id']]
+            between = ' and '.join(label(s).lower() for s in asked['subjects']) if len(asked['subjects']) > 1 else f'the parts of {label(asked["subjects"][0]).lower()}'
+            least = check['min_distance']
+            text = f'At least {float(asked["limit"]):g} mm between {between}' + ('' if least is None else f' ({least:.3g} mm)')
+            out.append({'name': text, 'passed': check['state'] == 'passed'})
+    return out
+
+
+class Between:
+    """How the placed parts lie to each other: which overlap, and which hold on to nothing."""
+    TOUCH = 0.01  # mm
+
+    def __init__(self, top, compiled, shapes: dict, build, measured=()):
+        """``measured``: what the design's own checks measured, so that no pair is measured twice."""
+        self.place(top, compiled)
+        known = {row['key']: (row['distance'], row['overlap']) for check in measured if check['kind'] == 'no_interference' for row in check['classes']}
+        for _ in self.measure(shapes, build, known):
+            pass
+
+    def place(self, top, compiled) -> None:
+        from collections import namedtuple
+        from engineering.program import assembly_tree
+        from mirum_terminal.assembly import label
+        Leaf = namedtuple('Leaf', 'path part item matrix box name t')
+        self.leaves, counts, self.called = [], {}, [item.name for item in top.items]
+        for path, part, t in assembly_tree.leaves(top):
+            r, v = t
+            item = top.items[path[0][0]]
+            called = label(item.name)
+            if len(path) > 1:
+                called += f': {label(compiled.names[part.content_sha256])}'
+            counts[called] = counts.get(called, 0) + 1
+            self.leaves.append(Leaf(path, part.content_sha256, path[0][0], [float(x) for i in range(3) for x in (*r[i], v[i])],
+                                    assembly_tree.box_of(t, part.box), (called, counts[called]), t))
+        self.leaves = [leaf._replace(name=f'{leaf.name[0]} {leaf.name[1]}' if counts[leaf.name[0]] > 1 else leaf.name[0]) for leaf in self.leaves]
+        self.box = ([min(leaf.box[k] for leaf in self.leaves) for k in range(3)], [max(leaf.box[k + 3] for leaf in self.leaves) for k in range(3)])
+        self.overlaps, self.touching = [], []
+
+    def measure(self, shapes: dict, build, known: dict):
+        """Measures every pair of neighbours and stops after each. ``known`` keeps what was measured, by the two parts and
+        how one lies to the other, so that the same pair is never measured again."""
+        from engineering.program import assembly_tree, spatial
+        for a, b in self._near(self.leaves):
+            key = spatial.pose_of(a.part, a.t, b.part, b.t) or ('single', *sorted((spatial.path_text(a.path), spatial.path_text(b.path))))
+            if key not in known:
+                rel = assembly_tree.compose(assembly_tree.inverse(a.t), b.t)
+                apart = build.distance(shapes[a.part], shapes[b.part], rel)
+                known[key] = apart, build.overlap(shapes[a.part], shapes[b.part], rel) if apart <= build.TOL else 0.0
+            apart, shared = known[key]
+            if shared > build.OVERLAP:
+                self.overlaps.append((a.name, b.name, shared))
+            if apart <= self.TOUCH:
+                self.touching.append((a, b))
+            yield
+
+    def _near(self, leaves):
+        """The pairs whose boxes meet, by a sweep along the longest side."""
+        low, high = self.box
+        along = max(range(3), key=lambda k: high[k] - low[k])
+        open_, near = [], self.TOUCH
+        for leaf in sorted(leaves, key=lambda x: x.box[along]):
+            open_ = [o for o in open_ if o.box[along + 3] + near >= leaf.box[along]]
+            for o in open_:
+                if all(o.box[k + 3] + near >= leaf.box[k] and leaf.box[k + 3] + near >= o.box[k] for k in range(3)):
+                    yield o, leaf
+            open_.append(leaf)
+
+    def items(self, *names) -> list:
+        """What the design calls the placements that parts of these names belong to."""
+        return [next(self.called[leaf.item] for leaf in self.leaves if leaf.name == name) for name in names]
+
+    def checks(self) -> list:
+        if not self.overlaps:
+            return [{'name': 'No two parts overlap', 'passed': True}]
+        worst = sorted(self.overlaps, key=lambda o: -o[2])
+        rows = [{'name': f'{a} and {b} overlap by {shared:,.3g} mm3', 'passed': False} for a, b, shared in worst[:6]]
+        if len(worst) > 6:
+            rows.append({'name': f'{len(worst) - 6} more pairs overlap; report.json has them', 'passed': False})
+        return rows
+
+    def loose(self) -> list:
+        """The parts that no chain of touching parts joins to the largest group, as groups of names."""
+        at = {id(leaf): k for k, leaf in enumerate(self.leaves)}
+        parent = list(range(len(self.leaves)))
+
+        def top(k):
+            while parent[k] != k:
+                parent[k] = k = parent[parent[k]]
+            return k
+        for a, b in self.touching:
+            parent[top(at[id(a)])] = top(at[id(b)])
+        groups: dict = {}
+        for k, leaf in enumerate(self.leaves):
+            groups.setdefault(top(k), []).append(leaf.name)
+        return sorted(groups.values(), key=len, reverse=True)[1:]
+
+    def adrift(self, most: int = 5) -> list:
+        """``loose`` in words, for a person."""
+        loose = self.loose()
+        names = [' with '.join(g[:3]) + (f' and {len(g) - 3} more' if len(g) > 3 else '') for g in loose[:most]]
+        return [*names, f'{len(loose) - most} more'] if len(loose) > most else names
+
+    def notes(self) -> list:
+        adrift = self.adrift()
+        return [f'Not touching the rest: {", ".join(adrift)}. Check that something holds them.'] if adrift else []
+
+    def record(self) -> dict:
+        return {'overlaps': [{'parts': [a, b], 'volume_mm3': shared} for a, b, shared in self.overlaps],
+                'touching': [[a.name, b.name] for a, b in self.touching], 'not_touching_the_rest': self.loose()}
 
 
 def _with_solidworks(result: dict, source: bytes, name: str, out: Path, say, *, took: float) -> dict:
@@ -403,11 +612,14 @@ def run(job: dict, say) -> dict:
         return _draw(job, say)
     if 'script' in job:
         return _script(job, say)
-    from mirum_terminal import preview, shapes
+    from mirum_terminal import assembly, preview, shapes
     out = Path(job['out'])
     title = job['title']
     began = time.monotonic()
-    if 'source' in job:
+    if 'model' in job:
+        result = _assembly(assembly.Model.of(job['model']), job['name'], out, say, strict=job.get('strict') is True)
+        sizes = job.get('sizes', [])
+    elif 'source' in job:
         source = job['source'].encode()
         result = _with_solidworks(_reverie(source, job['name'], out, say), source, job['name'], out, say,
                                   took=time.monotonic() - began)
@@ -417,7 +629,9 @@ def run(job: dict, say) -> dict:
         spec = shape.spec(job['values'])
         values = {**shape.defaults(), **job['values']}
         sizes = [[s.label, f'{values[s.key]} {s.unit}'.strip()] for s in shape.sizes]
-        if isinstance(spec, bytes):
+        if isinstance(spec, assembly.Model):
+            result = _assembly(spec, shape.id, out, say)
+        elif isinstance(spec, bytes):
             result = _with_solidworks(_reverie(spec, shape.id, out, say), spec, shape.id, out, say,
                                       took=time.monotonic() - began)
         else:
@@ -430,11 +644,14 @@ def run(job: dict, say) -> dict:
     draw = {'draw': result.pop('draw', None), 'draw_title': result.pop('draw_title', title)}
     with open(out / 'sizes.csv', 'w', encoding='utf-8', newline='') as handle:
         csv.writer(handle).writerows([['size', 'value'], *sizes])
-    if sum(len(faces) for _, _, faces in meshes) > MOST_TRIANGLES:
+    drawn = [len(faces) for _, _, faces in meshes]
+    if max(sum(drawn), sum(drawn[p['mesh']] for p in result.get('placed', ()))) > MOST_TRIANGLES:
+        result.pop('placed', None)
         result['notes'].append('This part has too much surface detail for the 3D view. The CAD file is complete.')
         return {**result, **draw}
     preview.write_view(out / 'view.html', title, meshes, sizes=sizes, cut=CUT.get(job.get('shape')),
                        simplified=simplified, **result)
+    result.pop('placed', None)
     result['files'].append(['view.html', 'the 3D view'])
     return {**result, **draw}
 

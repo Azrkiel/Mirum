@@ -28,16 +28,28 @@ def _pack(array) -> str:
 
 
 def view_data(title: str, meshes, *, sizes=(), checks=(), facts=(), notes=(), files=(), cut=None,
-              simplified=False, steps=()) -> dict:
+              simplified=False, steps=(), placed=None) -> dict:
+    """``meshes`` are the different parts, each in its own place. ``placed`` says where each of them goes in an assembly:
+    {name, mesh (its number), group (what is shown and hidden together), place (3 rows of 4: turn and move)}."""
     import numpy as np
-    low = np.min([p.min(axis=0) for _, p, _ in meshes], axis=0).astype(np.float64)
-    high = np.max([p.max(axis=0) for _, p, _ in meshes], axis=0).astype(np.float64)
-    span = np.maximum(high - low, 1e-6)
     parts = []
     for name, points, faces in meshes:
+        low, high = points.min(axis=0).astype(np.float64), points.max(axis=0).astype(np.float64)
+        span = np.maximum(high - low, 1e-6)
         grid = np.rint((points - low) / span * 65535).astype('<u2')
-        parts.append({'name': name, 'points': _pack(grid), 'faces': _pack(faces.astype('<u4'))})
-    return {'title': title, 'low': low.tolist(), 'span': span.tolist(), 'parts': parts, 'sizes': list(sizes),
+        parts.append({'name': name, 'low': low.tolist(), 'span': span.tolist(), 'points': _pack(grid), 'faces': _pack(faces.astype('<u4'))})
+    lows, highs = [], []
+    for name, points, _ in meshes if placed is None else ():
+        lows.append(points.min(axis=0))
+        highs.append(points.max(axis=0))
+    for p in placed or ():
+        m = np.array(p['place']).reshape(3, 4)
+        at = meshes[p['mesh']][1] @ m[:, :3].T + m[:, 3]
+        lows.append(at.min(axis=0))
+        highs.append(at.max(axis=0))
+    low = np.min(lows, axis=0).astype(np.float64)
+    span = np.maximum(np.max(highs, axis=0) - low, 1e-6)
+    return {'title': title, 'low': low.tolist(), 'span': span.tolist(), 'parts': parts, 'placed': placed, 'sizes': list(sizes),
             'checks': list(checks), 'facts': list(facts), 'notes': list(notes), 'files': list(files), 'cut': cut,
             'simplified': simplified, 'steps': list(steps)}
 

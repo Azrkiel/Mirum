@@ -1,0 +1,29 @@
+language mirum "0.5";
+// A block the size of the battery.
+part battery
+  export under = [0 mm, 0 mm, 0 mm];
+{
+  let battery_width = 270 mm;
+  let battery_depth = 78 mm;
+  let battery_height = 8 mm;
+  sketch outline {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 0 mm - battery_width / 2, 0 mm],
+      ["line", "u", battery_width / 2, "horizontal"],
+      ["line", "vertical", "v", battery_depth],
+      ["line", "u", 0 mm - battery_width / 2, "horizontal"],
+      ["close"]
+    ];
+  }
+  extrude pack {
+    profile = outline;
+    distance = battery_height;
+  }
+  fillet corners {
+    target = pack;
+    edges = pack.side_edges;
+    radius = 3 mm;
+  }
+}

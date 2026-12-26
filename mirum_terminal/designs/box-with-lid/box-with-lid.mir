@@ -1,0 +1,24 @@
+language mirum "0.5";
+// An open box, its lid and the four screws that hold it.
+assembly box_with_lid {
+  use part box = box;
+  use part lid = lid;
+  use part screw = screw;
+  let length = 100 mm;
+  let width = 70 mm;
+  let height = 40 mm;
+  let lid_thickness = 3 mm;
+  let screw_inset = 7 mm;
+  place body = box;
+  place cover = lid {
+    attach = [under, body.rim];
+  }
+  array screws = screw {
+    move = [screw_inset, screw_inset, height + lid_thickness];
+    grid = [
+      [length - 2 * screw_inset, 0 mm, 0 mm, 2],
+      [0 mm, width - 2 * screw_inset, 0 mm, 2]
+    ];
+  }
+  check no_interference;
+}

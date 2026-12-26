@@ -123,6 +123,30 @@ def test_describe_repairs_after_a_kernel_failure(monkeypatch, tmp_path, capsys):
     assert 'step fillet failed' in capsys.readouterr().err
 
 
+def _box_reply():
+    folder = reverie.DESIGNS / 'box-with-lid'
+    return json.dumps({'kind': 'assembly', 'title': 'Box', 'assembly': (folder / 'box-with-lid.mir').read_text(encoding='utf-8'),
+                       'parts': [(folder / 'parts' / f'{n}.mir').read_text(encoding='utf-8') for n in ('box', 'lid', 'screw')]})
+
+
+def test_described_parts_that_overlap_go_back_and_are_saved_with_the_mark_at_the_end(monkeypatch, tmp_path, capsys):
+    """Twice ChatGPT hears which parts overlap. After that the person still gets the assembly, with the check failed."""
+    monkeypatch.setenv('MIRUM_HOME', str(tmp_path))
+    account = _chatgpt(monkeypatch, *[_box_reply()] * 9)
+    jobs, monkeyed = [], 'Parts take up the same space: Lid and Screw overlap by 5 mm3'
+
+    def run(job, *, name, timeout_s, root=None, say=print, given=None):
+        jobs.append(job)
+        if job.get('strict'):
+            raise build.BuildError(monkeyed)
+        return tmp_path / name, {'files': [], 'notes': [], 'facts': [], 'checks': [{'name': 'Lid and Screw overlap by 5 mm3', 'passed': False}]}
+    monkeypatch.setattr(build, 'run', run)
+    assert cli.main(['describe', 'a box', '--yes', '--no-view']) == 1  # a failed check is a failed command
+    assert [bool(j.get('strict')) for j in jobs] == [True, True, False] and all(len(j['model']) == 4 for j in jobs)
+    assert len(account.asked) == 3 and monkeyed in account.asked[1][1]
+    assert 'Lid and Screw overlap' in capsys.readouterr().out
+
+
 # ------------------------------------------------------------------ added files
 
 @pytest.fixture

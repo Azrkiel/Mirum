@@ -1,0 +1,30 @@
+language mirum "0.5";
+// M2.5 screw as plain cylinders, without its thread.
+part screw
+  export seat = [0 mm, 0 mm, 0 mm];
+{
+  let shank_length = 4 mm;
+  sketch shank_outline {
+    plane = "XY";
+    offset = 0 mm - shank_length;
+    profile = [["circle", 0 mm, 0 mm, 1.2 mm]];
+  }
+  extrude shank {
+    profile = shank_outline;
+    distance = shank_length;
+  }
+  sketch head_outline {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [["circle", 0 mm, 0 mm, 2.5 mm]];
+  }
+  extrude head {
+    profile = head_outline;
+    distance = 1.4 mm;
+  }
+  boolean screw_body {
+    operation = "union";
+    target = head;
+    tool = shank;
+  }
+}
