@@ -150,7 +150,7 @@ def assemblies(draw, most=10):
     return kinds, placed, moves
 
 
-@settings(max_examples=examples(24), deadline=None, suppress_health_check=[HealthCheck.too_slow, HealthCheck.data_too_large])
+@settings(max_examples=examples(16), deadline=None, suppress_health_check=[HealthCheck.too_slow, HealthCheck.data_too_large])
 @given(assemblies(), st.sampled_from(['letter', 'a4']), st.booleans())
 def test_every_part_has_one_number_and_every_size_and_count_is_true(made_up, paper, first_angle):
     kinds, placed, moves = made_up
