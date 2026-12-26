@@ -12,7 +12,8 @@ ends, records and diagnostics byte for byte.
 
 `language mirum "0.6";` selects the 0.6 front end. A 0.6 file is a `board`, and nothing else: nothing changed for a `design`, a
 `part` or an `assembly`, so those stay at 0.5 (**MEL-C036**, **proposed**). Keywords: the 0.5 keywords plus `board`, `net`,
-`source`, `track`, `via`, `hole` and `simulate`.
+`source`, `track`, `via`, `hole` and `simulate`. `stack`, `outline`, `limits` and `automatic` are only
+read as items where an item of a board starts, so they stay free as names.
 
 ```
 language mirum "0.6";
@@ -92,7 +93,7 @@ top. Turns go against the clock. This is how a drawing on paper is read, and it 
 | Field | Value |
 |---|---|
 | `package` | the name of a package, as text: `"0805"`, `"SOIC-8"`, `"header-2x5"` |
-| `at` | the place of its middle |
+| `at` | the place of its middle. With `automatic` it can be left out, and `turn` with it |
 | `turn` | an angle; 0 deg |
 | `side` | `"top"` or `"bottom"`; `"top"` |
 | `value` | a resistance for a resistor, a capacitance for a capacitor, an inductance for an inductor, text for every other kind |
@@ -118,8 +119,11 @@ top. Turns go against the clock. This is how a drawing on paper is read, and it 
   default), `"bottom"`, `"inner1"` or `"inner2"`. `bend` says how a track gets from one point to the next: `"none"` (straight, the
   default), `"x_first"`, `"y_first"`, or `"diagonal"` (straight, then at 45 degrees).
 - `via <net> { at; size; drill; }`.
-- Copper is never made up. A net whose pins no copper joins is a fault of `check rules`, not something that is quietly mended.
-  Tracks that the engine lays by itself come with stage D3 and a word of their own.
+- `automatic;` lets the engine do the rest: it finds a place for each part without `at`, and lays tracks for the pins that no copper
+  joins yet. What the source says itself stays. `automatic { width; widths; via; }` sets the width of its tracks, that of single
+  nets as `[[GND, 0.5 mm]]`, and the size and drill of its vias. It stands at most once, among the tracks and vias.
+- Without `automatic`, copper is never made up. A net whose pins no copper joins is a fault of `check rules`, not something that is
+  quietly mended, and a part without `at` is MEL-C004.
 
 ## 6. Simulations
 
@@ -152,7 +156,7 @@ Each kind stands at most once.
 
 ## 8. Order, record and output
 
-- **Order.** `stack`, `outline`, `limits` and `hole` first, then parts, nets, sources, copper (`track` and `via`), simulations, checks. Lets
+- **Order.** `stack`, `outline`, `limits` and `hole` first, then parts, nets, sources, copper (`track`, `via` and `automatic`), simulations, checks. Lets
   stand anywhere before their use. So every name is known before it is used, and one board has one way to be written.
   Another order is MEL-C036.
 - **Record** `mirum_board_ir_v0_1` (**proposed**): the board description of the engine's protocol `morpheus_make_v1` in the engine's
@@ -189,7 +193,7 @@ their 0.2 to 0.5 codes (MEL-C006, C010, C003, C004, C005, C012).
 ## 11. Gate
 
 - At least 10 right and 10 wrong examples for each new word (`board`, `stack`, `outline`, `limits`, `hole`, `part`, `net`, `source`, `track`,
-  `via`, `simulate`, and each check), frozen with their SHA-256 before the first scored run. Every wrong one is refused with the
+  `via`, `automatic`, `simulate`, and each check), frozen with their SHA-256 before the first scored run. Every wrong one is refused with the
   code and the place that it was written for, and with no partial record.
 - The record of every right example passes through the engine's own reader. A package or a pin that the engine does not know is
   the one thing that it may refuse there (section 4). The board above, and three more with 1, 2 and 4

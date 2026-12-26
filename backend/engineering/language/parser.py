@@ -855,7 +855,7 @@ class _ParserV6(_ParserV5):
     """Reverie 0.6: one board (LANGUAGE-0.6.md). Its words are the 0.5 words; its items are its own:
 
         board    = "board" name "{" {let | item | check} "}"
-        item     = ("stack" | "outline" | "limits") block
+        item     = ("stack" | "outline" | "limits") block | "automatic" (";" | block)
                  | "hole" name block | ("track" | "via") name block
                  | ("part" | "source") name "=" name block
                  | "net" name "=" list ";"
@@ -866,7 +866,7 @@ class _ParserV6(_ParserV5):
     """
 
     VERSION = V0_6
-    BARE = ('stack', 'outline', 'limits')
+    BARE = ('stack', 'outline', 'limits', 'automatic')
 
     def _components(self) -> tuple:
         return ()
@@ -915,6 +915,10 @@ class _ParserV6(_ParserV5):
             return self._check(lead)
         if tok.kind == 'ident' and word in self.BARE:
             self._advance()
+            if word == 'automatic' and self._is(';'):
+                end = self._advance()
+                return BoardDecl(word, None, None, (), None, Span(tok.span.start, end.span.end), tok.span, tok.span,
+                                 Notes(lead, self._take_trailing(end.span.end.line)))
             fields, close, notes, close_notes = self._fields(lead)
             return BoardDecl(word, None, None, fields, None, Span(tok.span.start, close.span.end), tok.span, tok.span,
                              notes, close_notes)
@@ -922,7 +926,7 @@ class _ParserV6(_ParserV5):
             if tok.kind == 'eof' or tok.kind == 'punct':
                 raise self._unexpected('an item of a board')
             raise make('MEL-C036', tok.span, f'A board cannot hold {snippet(tok.text)!r}. It holds let, stack, outline, '
-                       'limits, hole, part, net, source, track, via, simulate and check')
+                       'limits, hole, part, net, source, track, via, automatic, simulate and check')
         self._advance()
         name = self._name()
         kind = None

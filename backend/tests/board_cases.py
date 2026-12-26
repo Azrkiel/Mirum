@@ -96,6 +96,11 @@ def right() -> dict:
             ('GND', '[wide, 5 mm]', '2 * wide', 'wide'), ('GND', '[10 mm, 5 mm]', '600 um', '300 um'), ('GND', '[1 in, 5 mm]', '0.8 mm', '0.4 mm'),
             ('GND', '[10 mm, 19 mm]', '0.45 mm', '0.2 mm'), ('IN', '[20 mm, 5 mm]', '3 mm', '1 mm'), ('OUT', '[10 mm, 6 mm]', '0.7 mm', '0.35 mm'))] + [
             one('via', 'via GND { at = [9 mm, 5 mm]; size = 0.6 mm; drill = 0.3 mm; }', **four)],
+        'automatic': [text(part=[p.replace(' at = [14 mm, 14 mm];', '') for p in BASE['part']], track=['automatic' + a], **more) for a, more in (
+            (';', {}), (' { }', {}), (' { width = 0.3 mm; }', {}), (' { widths = [[GND, 0.5 mm]]; }', {}), (' { widths = [[GND, wide], [IN, 2 * wide]]; width = wide / 2; }', {}),
+            (' { via = [0.6 mm, 0.3 mm]; }', {}), (' { via = [2 * wide, wide]; width = 0.2 mm; }', four), ('; // the engine does the rest', {}), (' { width = 300 um; }', single),
+            (' { widths = []; }', {}))] + [text(part=[f'part {n} = {k} {{ package = "0603"; }}' for n, k in (('J1', 'chip'), ('R1', 'resistor'), ('R2', 'resistor'))],
+                                                 track=['track IN { width = wide; points = [J1.1, R1.1]; }', 'automatic;', 'via GND { at = [9 mm, 5 mm]; size = 0.6 mm; drill = 0.3 mm; }'])],
         'simulate': [instead('simulate', *s) for s in (
             ['simulate op;'], ['simulate transient { step = 1 us; stop = 10 ms; }'], ['simulate ac { from = 10 Hz; to = 1 MHz; points = 20; }'],
             ['simulate op;', 'simulate transient { step = 1 ms; stop = 1 s; }'], ['simulate transient { stop = 3 us; step = 10 ns; }', 'simulate op;'],
@@ -185,6 +190,13 @@ def wrong() -> dict:
                    ('via GND { at = [1 mm, 1 mm]; size = 0.6 mm; drill = 0 mm; }', 'MEL-C012', '0 mm; }'), ('via GND { at = [1 mm, 1 mm]; size = 0.6 mm; drill = 0.3 mm; layer = "top"; }', 'MEL-C003', 'layer'),
                    ('via { at = [1 mm, 1 mm]; size = 0.6 mm; drill = 0.3 mm; }', 'MEL-P004', '{ at = [1 mm, 1 mm]; size')) + [
                 (one('via', 'via GND { at = [1 mm, 1 mm]; size = 0.6 mm; drill = 0.3 mm; }', stack=['stack { layers = 1; }']), 'MEL-C038', 'via GND')],
+        'automatic': row('track', ('automatic { width = 0 mm; }', 'MEL-C012', '0 mm; }'), ('automatic { width = 0.3; }', 'MEL-C010', '0.3; }'), ('automatic { widths = [[LOW, 1 mm]]; }', 'MEL-C006', 'LOW'),
+                         ('automatic { widths = [[GND, 1 mm], [GND, 2 mm]]; }', 'MEL-C005', 'GND, 2 mm'), ('automatic { widths = [GND, 1 mm]; }', 'MEL-C009', 'GND, 1 mm'), ('automatic { widths = [[GND, 1 V]]; }', 'MEL-C010', '1 V'),
+                         ('automatic { via = 0.6 mm; }', 'MEL-C009', '0.6 mm'), ('automatic { via = [0.3 mm, 0.6 mm]; }', 'MEL-C012', '[0.3 mm'), ('automatic { layers = 2; }', 'MEL-C003', 'layers'),
+                         ('automatic; automatic;', 'MEL-C036', 'automatic;\n'), ('automatic GND;', 'MEL-P004', 'GND;'), ('automatic { widths = [[R1.1, 1 mm]]; }', 'MEL-C009', '[R1.1, 1 mm')) + [
+                     (text(part=[*BASE['part'], 'part X1 = resistor { package = "0603"; turn = 90 deg; }'], track=['automatic;']), 'MEL-C003', '90 deg; }'),
+                     (text(track=['automatic { via = [0.6 mm, 0.3 mm]; }'], stack=['stack { layers = 1; }']), 'MEL-C038', '[0.6 mm'),
+                     (text(simulate=['simulate op;', 'automatic;']), 'MEL-C036', 'automatic')],
         'simulate': alone('simulate', ('simulate noise;', 'MEL-C002', 'noise'), ('simulate transient;', 'MEL-C004', 'transient'), ('simulate transient { step = 1 ms; }', 'MEL-C004', 'transient'),
                           ('simulate transient { step = 2 ms; stop = 1 ms; }', 'MEL-C012', 'simulate'), ('simulate transient { step = 1 mm; stop = 1 ms; }', 'MEL-C010', '1 mm; stop'),
                           ('simulate transient { step = 0 s; stop = 1 ms; }', 'MEL-C012', '0 s'), ('simulate ac { from = 1 kHz; to = 1 Hz; points = 10; }', 'MEL-C012', 'simulate'),
