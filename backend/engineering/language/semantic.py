@@ -565,7 +565,7 @@ def compile_construction(source: bytes | str, *, source_id: str | None = None,
     Raises ReverieError with one diagnostic; never returns partial IR."""
     from .lexer import decode
     from .lower_construct import compile_construction_program
-    from .parser import V0_2, V0_3, V0_4, V0_5, parse_v0_2, parse_v0_3, parse_v0_4, parse_v0_5, sniff_version
+    from .parser import V0_2, V0_3, V0_4, V0_5, V0_6, parse_v0_2, parse_v0_3, parse_v0_4, parse_v0_5, sniff_version
     from .syntax import Field
     limit = _check_deadline_arg(deadline_s)
     if source_id is not None and not _valid_source_id(source_id):
@@ -574,6 +574,8 @@ def compile_construction(source: bytes | str, *, source_id: str | None = None,
     decode(source)
     data = source.encode('utf-8') if isinstance(source, str) else bytes(source)
     version = sniff_version(data)
+    if version == V0_6:
+        raise make('MEL-X001', _ZERO, 'a board is made by the circuit engine, not by a backend for shapes')
     if version not in (V0_2, V0_3, V0_4, V0_5):
         parse(data)  # reports the v0.1 frontend's own error first (header, lexical, syntax)
         raise make('MEL-P003', _ZERO, 'construction designs need language mirum "0.2"')

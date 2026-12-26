@@ -230,7 +230,23 @@ class CheckDecl:
     notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
 
 
-ItemV2 = Union[Field, LetDecl, NameDecl, StepDecl, RequireDecl, UseDecl, ImportDecl, PlaceDecl, CheckDecl]
+@dataclass(frozen=True)
+class BoardDecl:
+    """Reverie 0.6: one item of a board (LANGUAGE-0.6.md): ``stack { }``, ``hole H1 { }``, ``part R1 = resistor { }``,
+    ``net VCC = [..];``, ``track VCC { }``, ``simulate op;``. A name or a kind that the form does not have is None."""
+    item: str  # 'stack' | 'outline' | 'limits' | 'hole' | 'part' | 'net' | 'source' | 'track' | 'via' | 'simulate'
+    name: str | None
+    kind: str | None  # of a part, a source or a simulation
+    fields: tuple[Field, ...]
+    value: object  # the pins of a net
+    span: Span = field(compare=False, repr=False)
+    name_span: Span = field(compare=False, repr=False)
+    kind_span: Span = field(compare=False, repr=False)
+    notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
+    close_notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
+
+
+ItemV2 = Union[Field, LetDecl, NameDecl, StepDecl, RequireDecl, UseDecl, ImportDecl, PlaceDecl, CheckDecl, BoardDecl]
 
 
 @dataclass(frozen=True)
@@ -314,5 +330,5 @@ class ProgramV2:
     close_notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
     end_comments: tuple[str, ...] = field(default=(), compare=False, repr=False)
     components: tuple[ComponentDecl, ...] = ()  # Reverie 0.4: in source order, before the design
-    unit_kind: str = 'design'  # Reverie 0.4 (U2): 'design' or 'part'; Reverie 0.5 (U3): or 'assembly'
+    unit_kind: str = 'design'  # Reverie 0.4 (U2): 'design' or 'part'; 0.5 (U3): or 'assembly'; 0.6: 'board'
     header: tuple = ()  # Reverie 0.4 (U2): a part's ExportDecl and Measured clauses, in source order

@@ -1,0 +1,32 @@
+language mirum "0.6";
+
+// A light on a 9 V battery.
+board light {
+  let supply = 9 V;
+  let wide = 0.4 mm;
+
+  stack { layers = 2; thickness = 1.6 mm; copper = 35 um; }
+  outline { size = [30 mm, 20 mm]; corner = 2 mm; }
+  hole H1 { at = [3 mm, 17 mm]; drill = 2.2 mm; }
+
+  part J1 = connector { package = "header-2"; at = [5 mm, 10 mm]; }
+  part R1 = resistor { package = "0603"; at = [14 mm, 14 mm]; value = 680 ohm; }
+  part D1 = led { package = "0805"; at = [22 mm, 10 mm]; turn = 90 deg; model = ".model red D (IS=1e-18 N=1.6 RS=2)"; }
+
+  net VCC = [J1.1, R1.1];
+  net A = [R1.2, D1.anode];
+  net GND = [J1.2, D1.cathode];
+
+  source V1 = dc { plus = VCC; minus = GND; voltage = supply; }
+
+  track VCC { width = wide; points = [J1.1, R1.1]; bend = "y_first"; }
+  track A { width = wide; points = [R1.2, D1.anode]; bend = "x_first"; }
+  track GND { width = wide; points = [J1.2, [5 mm, 4 mm], [22 mm, 4 mm], D1.cathode]; }
+
+  simulate op;
+
+  check current(D1) <= 20 mA;
+  check voltage(A, GND) <= 3 V;
+  check rules;
+  check works;
+}
