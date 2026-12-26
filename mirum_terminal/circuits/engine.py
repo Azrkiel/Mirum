@@ -17,9 +17,10 @@ from ..build import BuildError
 
 PROTOCOL = 'morpheus_circuit_v1'
 VERSION = '0.1.0'
-# The file of this version and nothing else. None until the engine is published.
-SHA256: str | None = None
-ADDRESS: str | None = None
+# The file of this version and nothing else.
+SHA256 = '8fd59fb98eeae3c1b8aae7b5d8f68b6ab732e38f2d24c4066950ba0dfb90d7f1'
+ADDRESS = ('https://raw.githubusercontent.com/Azrkiel/morpheus-circuit/78e66632b7c844ef26f71601786f05dbf6f5e1b2/'
+           'morpheus_circuit.wasm')
 MOST_BYTES = 8 << 20
 MOST_MEMORY = 2 << 30
 
@@ -40,8 +41,6 @@ def find(say=lambda text: None) -> bytes:
             return Path(own).read_bytes()
         except OSError as exc:
             raise CircuitError(f'MIRUM_CIRCUIT_ENGINE names {own}, which cannot be read: {exc.strerror}') from None
-    if SHA256 is None or ADDRESS is None:
-        raise CircuitError('Mirum\'s circuit engine is not out yet')
     kept = _folder() / f'circuit-{VERSION}.wasm'
     with contextlib.suppress(OSError):
         found = kept.read_bytes()
