@@ -19,6 +19,8 @@ You need SolidWorks 2017 or newer, on Windows.
 If SolidWorks will not open the file, choose **Tools > Macro > New**, give any name, delete what is there, paste the whole
 text of the file and press F5.
 
+A part you save in the step editor (`mirum edit`) comes with its script too.
+
 For a part you made before this existed, or a design file:
 
 ```bash

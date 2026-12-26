@@ -112,7 +112,8 @@ uv tool install --python 3.12 https://github.com/Azrkiel/Mirum/archive/refs/head
 mirum
 ```
 
-`mirum update` installs the newest version. See [the terminal guide](docs/terminal.md) for what it can make and
+`mirum edit` opens a part's steps (sketches, extrudes, holes, fillets) in an editor in your browser, where you change them
+and the part rebuilds. `mirum update` installs the newest version. See [the terminal guide](docs/terminal.md) for what it can make and
 what still needs Docker. The rest of this section is the Docker version.
 
 For the deterministic **PicoGK regen chamber browser app**, see
