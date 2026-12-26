@@ -1,0 +1,55 @@
+language mirum "0.6";
+
+// Four layers: a chip with its supply on the inside, and capacitors on both sides.
+board regulator {
+  let wide = 0.5 mm;
+  let ring = 0.8 mm;
+  let bore = 0.4 mm;
+  let x_in = 13 mm;
+  let x_out = 27 mm;
+
+  stack { layers = 4; thickness = 1.6 mm; copper = 35 um; inner_copper = 35 um; }
+  outline { points = [[0 mm, 0 mm], [40 mm, 0 mm], [40 mm, 20 mm], [35 mm, 25 mm], [0 mm, 25 mm]]; }
+  limits { clearance = 0.2 mm; edge = 0.4 mm; }
+  hole H1 { at = [3.5 mm, 21.5 mm]; drill = 3.2 mm; }
+  hole H2 { at = [36.5 mm, 3.5 mm]; drill = 3.2 mm; }
+
+  part J1 = connector { package = "header-2"; at = [4 mm, 10 mm]; }
+  part C1 = capacitor { package = "1206"; at = [x_in, 10 mm]; turn = 270 deg; value = 10 uF; }
+  part U1 = chip {
+    package = "SOT-223";
+    at = [20 mm, 10 mm];
+    pins = [["1", "GND", "power_in"], ["2", "OUT", "power_out"], ["3", "IN", "power_in"]];
+  }
+  part C2 = capacitor { package = "1206"; at = [x_out, 10 mm]; turn = 270 deg; side = "bottom"; value = 22 uF; }
+  part J2 = connector { package = "header-2"; at = [34 mm, 12 mm]; }
+
+  net VIN = [J1.1, C1.1, U1.IN];
+  net VOUT = [U1.OUT, C2.1, J2.1];
+  net GND = [J1.2, C1.2, U1.GND, C2.2, J2.2];
+
+  source V1 = dc { plus = VIN; minus = GND; voltage = 5 V; }
+
+  track VIN { width = wide; points = [J1.1, C1.1]; bend = "diagonal"; }
+  track VIN { width = wide; points = [C1.1, [x_in, 14 mm]]; }
+  via VIN { at = [x_in, 14 mm]; size = ring; drill = bore; }
+  track VIN { width = 1 mm; points = [[x_in, 14 mm], [15 mm, 14 mm], [15 mm, 4 mm], [16.8 mm, 4 mm]]; layer = "inner1"; }
+  via VIN { at = [16.8 mm, 4 mm]; size = ring; drill = bore; }
+  track VIN { width = wide; points = [[16.8 mm, 4 mm], U1.IN]; }
+
+  track GND { width = 1 mm; points = [J1.2, [4 mm, 2 mm], [34 mm, 2 mm], J2.2]; layer = "inner2"; }
+  track GND { width = wide; points = [C1.2, [x_in, 2 mm]]; }
+  via GND { at = [x_in, 2 mm]; size = ring; drill = bore; }
+  track GND { width = wide; points = [U1.GND, [16.8 mm, 17 mm]]; }
+  via GND { at = [16.8 mm, 17 mm]; size = ring; drill = bore; }
+  track GND { width = 1 mm; points = [[16.8 mm, 17 mm], [22 mm, 17 mm], [22 mm, 2 mm]]; layer = "inner2"; }
+  track GND { width = wide; points = [C2.2, [x_out, 2 mm]]; layer = "bottom"; }
+  via GND { at = [x_out, 2 mm]; size = ring; drill = bore; }
+
+  track VOUT { width = wide; points = [U1.2, [23.1 mm, 10 mm], [x_out, 14 mm]]; bend = "x_first"; }
+  via VOUT { at = [x_out, 14 mm]; size = ring; drill = bore; }
+  track VOUT { width = wide; points = [[x_out, 14 mm], C2.1]; layer = "bottom"; }
+  track VOUT { width = wide; points = [[x_out, 14 mm], J2.1]; bend = "x_first"; }
+
+  check rules;
+}

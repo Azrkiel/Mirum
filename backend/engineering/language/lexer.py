@@ -535,3 +535,39 @@ def tokenize_v0_5(source: bytes | str) -> tuple[list[Token], list[Comment]]:
 
 class _ScannerV0_5(_ScannerV0_4):
     WORDS = KEYWORDS_V0_5
+
+
+# ---------------------------------------------------------------- Reverie 0.6 (LANGUAGE-0.6.md)
+
+KEYWORDS_V0_6 = KEYWORDS_V0_5 | {'board', 'net', 'source', 'track', 'via', 'hole', 'simulate'}
+
+
+def tokenize_v0_6(source: bytes | str) -> tuple[list[Token], list[Comment]]:
+    """Reverie 0.6 tokens: 0.5 plus the keywords of a board. A pin may be a number: ``J1.1`` is a name, a dot and the
+    name ``1``."""
+    holder: list = []
+
+    def factory(src):
+        scanner = _ScannerV0_6(src)
+        holder.append(scanner)
+        return scanner
+    tokens = _tokenize(source, factory)
+    return tokens, holder[0].comments
+
+
+class _ScannerV0_6(_ScannerV0_5):
+    WORDS = KEYWORDS_V0_6
+
+    def _identifier(self, i: int) -> int:
+        text, n = self.text, self.n
+        i = super()._identifier(i)
+        if self.tokens[-1].kind == 'ident' and i + 1 < n and text[i] == '.' and text[i + 1] in _DIGITS:
+            j = i + 1
+            while j < n and text[j] in _ID_CHAR:
+                j += 1
+            if j - i > MAX_IDENTIFIER:
+                raise _ScanError('MEL-L007', i + 1, j - 1)
+            self._add('punct', '.', i, i)
+            self._add('ident', text[i + 1:j], i + 1, j - 1)
+            return j
+        return i
