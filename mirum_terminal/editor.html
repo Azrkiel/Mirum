@@ -134,7 +134,14 @@ dialog { max-width: 560px; padding: 24px; color: var(--text); background: var(--
 dialog::backdrop { background: rgba(0, 0, 0, .6); }
 dialog h2 { font-size: 18px; margin-bottom: 8px; }
 dialog p { margin: 8px 0; overflow-wrap: anywhere; }
-#ask-file { width: 560px; }
+#ask-file, #ask-board { width: 560px; }
+#ask-board form { display: grid; gap: 12px; }
+#board-points { display: grid; gap: 4px; margin: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; }
+#board-points label { display: flex; gap: 8px; align-items: center; }
+#board-points input { width: 16px; min-height: 16px; accent-color: var(--accent); }
+#ask-text { width: min(860px, 92vw); max-width: none; }
+#text-code { width: 100%; height: 52vh; padding: 8px; font-size: 12px; line-height: 1.5; white-space: pre; }
+#file-said, #board-said, #text-said { min-height: 21px; }
 #file-list { display: grid; gap: 4px; max-height: 280px; margin: 12px 0; overflow: auto; }
 #file-list button { display: grid; grid-template-columns: 16px 1fr auto; gap: 8px; align-items: center; width: 100%; text-align: left; border-color: var(--line); }
 #file-list .about { color: var(--dim); font-size: 12px; }
@@ -224,6 +231,19 @@ dialog .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
   <div class="field"><label for="file-path">Or the place of a file or folder on this computer</label><input id="file-path" autocomplete="off" spellcheck="false" placeholder="~/boards/lamp.mir or ~/boards/lamp.kicad_pcb"></div>
   <p id="file-said" role="status"></p>
   <div class="row"><button type="button" id="file-add" class="main">Add</button><button type="button" id="file-stop">Cancel</button></div></form></dialog>
+<dialog id="ask-board" aria-labelledby="board-title"><form method="dialog"><h2 id="board-title">Make a board for it</h2>
+  <p>A new circuit board with the outline of the inside, less a gap all round, and a screw hole over each point that it lies on.</p>
+  <fieldset id="board-points"><legend>It lies on</legend></fieldset>
+  <div class="threes"><div class="field"><label for="board-gap">Gap to the walls</label><input id="board-gap" autocomplete="off" value="1 mm"></div>
+    <div class="field"><label for="board-thickness">Thickness</label><input id="board-thickness" autocomplete="off" value="1.6 mm"></div>
+    <div class="field"><label for="board-drill">Screw holes</label><input id="board-drill" autocomplete="off" value="3.2 mm"></div></div>
+  <div class="field"><label for="board-name">Name</label><input id="board-name" autocomplete="off"></div>
+  <p id="board-said" role="status"></p>
+  <div class="row"><button type="button" id="board-make" class="main">Make it</button><button type="button" id="board-stop">Cancel</button></div></form></dialog>
+<dialog id="ask-text"><form method="dialog"><h2 id="text-title"></h2><p>The board in Reverie. Mirum places the parts, lays the tracks and checks it when you apply it.</p>
+  <textarea id="text-code" spellcheck="false" autocomplete="off" autocapitalize="off" aria-labelledby="text-title"></textarea>
+  <p id="text-said" role="status"></p>
+  <div class="row"><button type="button" id="text-apply" class="main">Apply</button><button type="button" id="text-stop">Cancel</button></div></form></dialog>
 <dialog id="ask-size"><form method="dialog"><h2>Add a size</h2><p>A size has a name, so several steps can use it.</p>
   <div class="field"><label for="size-name">Name</label><input id="size-name" autocomplete="off"></div>
   <div class="field"><label for="size-text">Value, such as 12 mm or 8</label><input id="size-text" autocomplete="off"></div>
@@ -406,26 +426,47 @@ const around = (name) => { // the largest extent of what a placement places, for
 $("new-part").addEventListener("click", () => tried({ do: "new part", size: across(), spot: above() }));
 
 // ---- something that is there already: a part, an assembly or a board from a file
-async function added(what, tell = say) { // gives "" when it is in. A board can take the circuit engine a while.
+async function added(what, tell = say, how = "add") { // gives "" when it is in. A board can take the circuit engine a while.
   tell("Reading it...");
   const looking = setInterval(async () => { const { progress } = await ask("progress"); if (progress) tell(`${progress}...`); }, 700);
   try {
     return await inTurn(async () => {
-      const before = state.number, reply = await ask("add", { ...what, spot: above(), number: state.number });
+      const before = state.number, reply = await ask(how, { ...what, spot: above(), number: state.number });
       clearInterval(looking);
       if (reply.state) take(reply.state);
-      tell(reply.refused ?? (what.board ? state.number !== before ? "Made again from its file" : "Nothing changed in its file" : ""), !!reply.refused);
+      tell(reply.refused ?? (what.text !== undefined ? "" : what.board ? state.number !== before ? "Made again from its file" : "Nothing changed in its file" : ""), !!reply.refused);
+      if (reply.said) say(reply.said);
       return reply.refused ?? "";
     });
   } finally { clearInterval(looking); }
 }
 const fileSays = (text, bad = false) => { $("file-said").textContent = text; $("file-said").className = bad ? "bad" : ""; };
+async function whileClosed(dialog, work) { // the dialog stays until it worked, and nothing is asked twice
+  for (const b of $(dialog).querySelectorAll("button")) b.disabled = true;
+  try { if (!await work()) $(dialog).close(); }
+  finally { for (const b of $(dialog).querySelectorAll("button")) b.disabled = false; }
+}
 async function addFile(path) {
   if (!path.trim()) return fileSays("Pick one, or type where the file is", true);
-  for (const b of $("ask-file").querySelectorAll("button:not(#file-stop)")) b.disabled = true;
-  try { if (!await added({ path }, fileSays)) $("ask-file").close(); }
-  finally { for (const b of $("ask-file").querySelectorAll("button")) b.disabled = false; }
+  await whileClosed("ask-file", () => added({ path }, fileSays));
 }
+// a new board for the inside of a part, and the text of a board
+const sayIn = (id) => (text, bad = false) => { $(id).textContent = text; $(id).className = bad ? "bad" : ""; };
+let boardFor = null;
+function askBoard(p) {
+  const high = Object.entries(p.heights), count = (z) => high.filter((h) => h[1] === z).length, most = high.map((h) => h[1]).sort((a, b) => count(b) - count(a))[0];
+  boardFor = p.name;
+  $("board-points").replaceChildren(make("legend", {}, "It lies on"), ...high.map(([name, z]) => make("label", {}, make("input", { type: "checkbox", value: name, checked: z === most }), `${name.replace(/_/g, " ")}, ${z} mm high`)));
+  $("board-name").value = `${p.design_label} board`; sayIn("board-said")("");
+  $("ask-board").showModal(); $("board-gap").focus();
+}
+$("board-stop").addEventListener("click", () => $("ask-board").close());
+$("board-make").addEventListener("click", () => whileClosed("ask-board", () => added({ name: boardFor, points: [...$("board-points").querySelectorAll("input")].filter((b) => b.checked).map((b) => b.value),
+  ...Object.fromEntries(["gap", "thickness", "drill"].map((k) => [k, $(`board-${k}`).value.trim().replace(/\s*mm$/, "")])), called: $("board-name").value }, sayIn("board-said"), "fit")));
+let textOf = null;
+function boardText(name, b) { textOf = name; $("text-title").textContent = b.title; $("text-code").value = b.source; sayIn("text-said")(""); $("ask-text").showModal(); $("text-code").focus(); }
+$("text-stop").addEventListener("click", () => $("ask-text").close());
+$("text-apply").addEventListener("click", () => whileClosed("ask-text", () => added({ board: textOf, text: $("text-code").value }, sayIn("text-said"))));
 $("add-file").addEventListener("click", async () => {
   fileSays(""); $("file-path").value = "";
   const { offers } = await ask("offers");
@@ -603,15 +644,17 @@ function placed(p) {
     q && (q.kind === "at" || q.kind === "grid" && q.rows.length < 3) ? make("button", { type: "button", onclick: () => tried({ do: "pattern", name, add: true, size: size() }) }, q.kind === "grid" ? "Repeat the rows too" : "Another place") : null);
   return [make("div", { className: "head" }, icon(iconFor(designOf(p.design))), title), why,
     make("div", { className: "does" }, make("span", {}, `${p.design_label}${p.count > 1 ? ` x ${p.count}` : ""}`), board ? null : make("button", { type: "button", id: "open-part", onclick: () => openDesign(p.design) }, "Change the part"), button("Delete", { do: "delete" })),
-    p.note ? make("p", {}, p.note) : null, ...clash.slice(0, 5).map((o) => make("p", { className: "bad" }, overlapText(o))), board ? boardCard(p.design, board) : null, at, turns, repeats].filter(Boolean);
+    p.note ? make("p", {}, p.note) : null, ...clash.slice(0, 5).map((o) => make("p", { className: "bad" }, overlapText(o))), board ? boardCard(p.design, board) : null, at, turns, repeats, level(p) ? card("Circuit board", make("p", {}, "Make a new board that fits inside this part and lies on its posts."), make("button", { type: "button", id: "make-board", onclick: () => askBoard(p) }, "Make a board for it")) : null].filter(Boolean);
 }
+const level = (p) => { const z = Object.values(p.heights ?? {}); return new Set(z).size < z.length; }; // two points at one height, as on two posts
 function boardCard(name, b) { // what Mirum found out about a circuit board when it made its solid
   const facts = make("dl", {});
   for (const [k, v] of [["Size", `${b.size.map((x) => +x.toFixed(2)).join(" x ")} mm`], ["Parts on it", String(b.parts)]]) facts.append(make("dt", {}, k), make("dd", {}, v));
   return make("section", { className: "card", id: "board" }, make("h3", {}, icon("board"), b.good ? "This board holds" : "This board does not hold yet"), facts,
     make("ul", { className: "verdicts" }, ...b.checks.map((c) => make("li", { className: c.verdict === "passed" ? "" : "no" }, icon(c.verdict === "passed" ? "yes" : "no"), make("span", {}, `${c.text}: ${c.says}`)))),
     b.file ? make("p", { className: "file" }, `Made from ${b.file}`) : null,
-    b.file ? make("button", { type: "button", id: "board-again", onclick: () => added({ board: name }) }, "Make it again from that file") : make("p", {}, "To change it, change its text in the saved folder, or add it again from its file."));
+    b.file ? make("button", { type: "button", id: "board-again", onclick: () => added({ board: name }) }, "Make it again from that file") : null,
+    b.source ? make("button", { type: "button", id: "board-text", onclick: () => boardText(name, b) }, "Change its Reverie text") : null);
 }
 const overlapText = (o) => `${o.parts[0]} and ${o.parts[1]} take up the same space (${o.volume < .1 ? "less than 0.1" : o.volume.toFixed(1)} mm3).`;
 

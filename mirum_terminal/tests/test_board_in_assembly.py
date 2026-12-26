@@ -240,7 +240,7 @@ def test_the_editor_shows_a_board_as_one_thing_with_its_checks(session):
     state = session.state()
     light = {d['name']: d for d in state['model']['designs']}
     assert list(light) == ['stack', 'light', 'block'] and light['light']['count'] == 1 and light['block']['board'] is None
-    assert light['light']['board']['good'] and light['light']['board']['source'] is None and state['model']['things'] == 2
+    assert light['light']['board']['good'] and light['light']['board']['source'] == LIGHT and state['model']['things'] == 2
     refused = session.edit({'number': session.number, 'do': 'open', 'design': 'light'})
     assert 'made from its own file' in refused['refused'] and session.unit == 'stack'
     with pytest.raises(EditError, match='made from its own file'):

@@ -54,6 +54,10 @@ class Placing(Values):
     def points(self, unit: str) -> list:
         return [e['name'] for e in self.compiled.unit(unit).interface['exports'] if e['kind'] == 'point']
 
+    def heights(self, unit: str) -> dict:
+        """{point: how high it is in the part}, for choosing the ones that a flat board lies on."""
+        return {e['name']: number(float(Fraction(e['point'][2]))) for e in self.compiled.unit(unit).interface['exports'] if e['kind'] == 'point'}
+
     def anchors(self, name: str) -> list:
         """The points that ``name`` can be attached to: those of the single placements above it, turned by whole
         quarter turns."""
@@ -76,6 +80,7 @@ class Placing(Values):
         out = {'name': item.name, 'label': label(item.name), 'kind': item.kind, 'design': unit, 'design_label': label(unit),
                'assembly': self.model.kind(unit) == 'assembly', 'count': found.get('count', 1), 'note': ' '.join(t.strip() for t in item.notes.leading)[:300],
                'at': [number(float(Fraction(v))) for v in found['transform']['move']], 'points': self.points(unit),
+               'heights': self.heights(unit) if self.model.kind(unit) == 'part' and item.kind == 'place' else None,
                'anchors': self.anchors(item.name) if item.kind == 'place' else [], 'attach': None, 'move': None, 'turn': [], 'pattern': None}
         zero = {'text': '0 mm', 'worth': '0 mm', 'let': None, 'reads': []}
         if attach := item.get('attach'):
@@ -348,11 +353,21 @@ def _add(placing: Placing, edit: dict) -> Change:
     if not isinstance(other, Model):
         raise EditError('Mirum does not know that change')
     model, unit = assembly.joined(placing.model, other)
+    fields = {'move': _spot(edit)}
+    if stands := edit.get('stands'):  # a board made to fit something stands on it, turned as that is
+        on = placing.placed[stands['on']]
+        if f'{on.name}.{stands["to"]}' not in placing.anchors(None):
+            raise EditError(f'{label(on.name)} is turned by an odd angle or repeats, so nothing can be attached to it')
+        turned = _fields(on).get('turn')
+        fields = {**({'turn': turned} if turned else {}), 'attach': f'[{stands["mine"]}, {on.name}.{stands["to"]}]'}
     if unit in placing.model.sources:  # it is there already, and is placed once more
-        return _place(placing, {'design': unit, 'spot': edit.get('spot')})
-    placing, child = _use(placing, unit, model)
+        if stands is None:
+            return _place(placing, {'design': unit, 'spot': edit.get('spot')})
+        placing, child = _use(placing, unit)
+    else:
+        placing, child = _use(placing, unit, model)
     name = _new_name(placing, unit)
-    return Change(_written(placing, _with_placed(placing, _item('place', name, child, {'move': _spot(edit)}))), f'Added {label(unit)}', name)
+    return Change(_written(placing, _with_placed(placing, _item('place', name, child, fields))), f'Added {label(unit)}', name)
 
 
 def _make_again(placing: Placing, edit: dict) -> Change:

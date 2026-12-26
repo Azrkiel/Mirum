@@ -83,6 +83,6 @@ assembly in Reverie, so a case can be built around it. The board, and its plate 
 
 So `place board = pcb { attach = [under_hole_1, post.top]; }` stands the whole board on a post.
 [Circuit boards in an assembly](terminal.md#circuit-boards-in-an-assembly) says how to put one in a case, with its checks. For an example, see
-`examples/assemblies/lamp-case`.
+`examples/assemblies/lamp-case`. The editor can also start a new board from a case, with its outline and screw holes already right.
 
 An outline of more than 45 lines and bows has no solid yet, and a solid takes the 120 widest holes.
