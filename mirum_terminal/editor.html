@@ -1,0 +1,841 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Mirum</title>
+<style>
+:root { color-scheme: dark; --bg: #0b0f14; --panel: #111820; --raised: #1a2430; --line: #243040; --edge: #66788c; --text: #dbe5ee; --dim: #94a4b4; --ok: #7ddc9a; --bad: #ff8a7a; --accent: #f2b56b; --pick: #6fb1ff; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { display: grid; grid-template: auto 1fr / minmax(260px, 320px) minmax(0, 1fr) minmax(300px, 360px); background: var(--bg); color: var(--text); font: 14px/1.5 ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace; }
+[hidden] { display: none !important; }
+button, input, select, textarea { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--edge); border-radius: 4px; }
+button { min-height: 32px; padding: 4px 12px; cursor: pointer; }
+button:hover:not(:disabled), select:hover { border-color: var(--accent); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+input, select { min-height: 32px; padding: 4px 8px; min-width: 0; width: 100%; }
+svg.icon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; }
+h1, h2, h3 { margin: 0; font-size: 14px; font-weight: 600; }
+p { margin: 0; color: var(--dim); }
+.bad { color: var(--bad); }
+
+/* the bar at the top */
+header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+header h1 { font-size: 18px; max-width: 30ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+header .group { display: flex; gap: 4px; }
+header .group button { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-color: transparent; background: none; }
+header .group button:hover:not(:disabled), header .group button[aria-pressed=true] { background: var(--raised); }
+#state { margin-left: auto; color: var(--dim); }
+.main { background: var(--accent); border-color: var(--accent); color: #1a1206; font-weight: 600; }
+.main:hover:not(:disabled) { filter: brightness(1.08); }
+#more { position: relative; }
+#more-list { position: absolute; z-index: 5; top: 100%; left: 0; display: grid; min-width: 220px; margin-top: 4px; padding: 4px; background: var(--raised); border: 1px solid var(--edge); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, .5); }
+
+/* the tree */
+nav, aside { overflow: auto; background: var(--panel); }
+nav { border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+aside { border-left: 1px solid var(--line); padding: 16px; }
+[role=tablist] { display: flex; gap: 4px; margin: 12px 16px; padding: 4px; background: var(--bg); border-radius: 8px; }
+[role=tab] { flex: 1; border-color: transparent; background: none; color: var(--dim); }
+[role=tab][aria-selected=true] { background: var(--line); color: var(--text); }
+#panel-steps { padding: 0 8px 24px; }
+#panel-steps h2 { display: flex; align-items: center; justify-content: space-between; padding: 12px 8px 4px; color: var(--accent); }
+#panel-steps h2 button { min-height: 24px; padding: 0 8px; color: var(--text); font-weight: 400; }
+#sizes { display: grid; gap: 4px; padding: 0 8px; }
+.size { display: grid; grid-template-columns: minmax(0, 1fr) 112px; gap: 0 8px; align-items: center; }
+.size > label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); }
+.size > .bad, .size > .worth { grid-column: 1 / -1; font-size: 12px; text-align: right; }
+.size .worth { color: var(--dim); }
+.size.formula > input { grid-column: 1 / -1; }
+ul { list-style: none; margin: 0; padding: 0; }
+#tree ul { margin-left: 28px; border-left: 1px solid var(--line); }
+.step { display: flex; align-items: center; border-radius: 4px; border-top: 2px solid transparent; }
+.step > .fold { min-height: 28px; width: 20px; padding: 0; border-color: transparent; background: none; color: var(--dim); }
+.step > .fold .icon { width: 12px; height: 12px; }
+.step > .fold[aria-expanded=true] .icon { transform: rotate(90deg); }
+.step > .fold.none { visibility: hidden; }
+.step > .open { padding-left: 4px !important; }
+.step.drop { border-top-color: var(--accent); }
+.step.drop-end { border-bottom: 2px solid var(--accent); }
+.step > .open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; border-color: transparent; background: none; text-align: left; padding: 4px 8px; }
+.step > .open .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.step > .open .about { margin-left: auto; color: var(--dim); white-space: nowrap; font-size: 12px; }
+.step:hover { background: var(--raised); }
+.step.on { background: var(--line); }
+.step.on > .open { color: var(--accent); }
+li.later { opacity: .5; }
+.step.broken > .open { color: var(--bad); }
+.step > .back { border-color: transparent; background: none; min-height: 28px; padding: 0 8px; color: var(--dim); opacity: 0; }
+.step:hover > .back, .step > .back:focus-visible, .step > .back[aria-pressed=true] { opacity: 1; }
+.step > .back[aria-pressed=true] { color: var(--accent); }
+@media (hover: none) { .step > .back { opacity: 1; } }
+#panel-code { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 0 16px 16px; min-height: 320px; }
+#code { flex: 1; width: 100%; resize: none; padding: 8px; font-size: 12px; line-height: 1.5; white-space: pre; tab-size: 2; }
+
+/* one step */
+aside > * + * { margin-top: 16px; }
+.head { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; }
+.head .icon { width: 20px; height: 20px; color: var(--accent); }
+.head input { font-size: 18px; font-weight: 600; border-color: transparent; background: none; }
+.head input:hover { border-color: var(--edge); }
+.does { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.does span { flex: 1; color: var(--dim); }
+.card { display: grid; gap: 12px; padding: 12px; background: var(--bg); border-radius: 8px; }
+.card h3 { display: flex; gap: 8px; align-items: center; color: var(--accent); }
+.card.near { box-shadow: inset 3px 0 0 var(--pick); }
+.field { display: grid; gap: 4px; }
+.field > label, .field > .label { color: var(--dim); }
+.field .under { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-size: 12px; color: var(--dim); }
+.field .under button, .chip { min-height: 24px; padding: 0 8px; font-size: 12px; }
+.card input, .card select, .card button { background: var(--panel); }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 4px; }
+.outline { width: 100%; height: 180px; background: var(--panel); border-radius: 4px; }
+.outline path { fill: none; stroke: var(--pick); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+.outline path.fill { fill: rgba(111, 177, 255, .12); stroke: none; }
+.outline path.now { stroke: var(--accent); stroke-width: 3; }
+.outline text { fill: var(--dim); }
+.outline circle { fill: var(--text); }
+.points { display: grid; gap: 4px; }
+.point { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; padding: 8px; border-radius: 4px; background: var(--panel); }
+.point:focus-within { background: var(--raised); }
+.point .axis { grid-column: 1 / -1; display: grid; grid-template-columns: 16px 92px minmax(0, 1fr); gap: 4px; align-items: center; }
+.point .axis.plain { grid-template-columns: 112px minmax(0, 1fr); }
+.point .axis .worth { grid-column: 3; font-size: 12px; color: var(--dim); }
+.point .axis.plain .worth { grid-column: 2; }
+.point input, .point select { background: var(--bg); }
+.point .tools button { min-height: 24px; padding: 0 8px; font-size: 12px; }
+dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; }
+dl:first-child { margin-top: 0; }
+dt { color: var(--dim); } dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* the part */
+main { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+canvas.picking { cursor: crosshair; }
+.note { position: absolute; z-index: 2; left: 16px; right: 16px; top: 16px; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 8px 12px; background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; box-shadow: 0 4px 16px rgba(0, 0, 0, .4); }
+.note > span { flex: 1 1 240px; }
+.note.wrong { border-color: var(--bad); }
+.note.asks { border-color: var(--pick); }
+.note select { width: auto; max-width: 260px; }
+#views { position: absolute; left: 16px; bottom: 16px; display: flex; flex-wrap: wrap; gap: 4px; }
+#views button { background: var(--panel); }
+#busy { position: absolute; right: 16px; bottom: 16px; display: flex; gap: 8px; align-items: center; padding: 4px 12px; min-height: 32px; background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; }
+#said { position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); padding: 8px 16px; background: var(--raised); border: 1px solid var(--edge); border-radius: 8px; box-shadow: 0 4px 16px rgba(0, 0, 0, .4); }
+dialog { max-width: 560px; padding: 24px; color: var(--text); background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; }
+dialog::backdrop { background: rgba(0, 0, 0, .6); }
+dialog h2 { font-size: 18px; margin-bottom: 8px; }
+dialog p { margin: 8px 0; overflow-wrap: anywhere; }
+dialog .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+@media (max-width: 1500px) { header .group .word { display: none; } header .group button { min-width: 32px; justify-content: center; } header .group.words .word { display: inline; } }
+@media (max-width: 1000px) { body { display: flex; flex-direction: column; height: auto; } main { order: -1; height: 60vh; flex: none; } header { order: -2; position: sticky; top: 0; z-index: 4; } nav, aside { border: 0; border-top: 1px solid var(--line); overflow: visible; } button, input, select { min-height: 44px; } header .group .word { display: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title"></h1>
+  <div class="group" role="group" aria-label="Undo">
+    <button type="button" id="undo" data-icon="undo"><span class="word">Undo</span></button>
+    <button type="button" id="redo" data-icon="redo"><span class="word">Redo</span></button>
+  </div>
+  <div class="group words" role="group" aria-label="Add a step" id="add">
+    <button type="button" data-add="extrude" data-icon="extrude" title="Add material: draw a shape on a face and pull it out"><span class="word">Boss</span></button>
+    <button type="button" data-add="cut" data-icon="subtract" title="Take material away: draw a shape on a face and push it in"><span class="word">Cut</span></button>
+    <button type="button" data-add="hole" data-icon="hole" title="Drill a round hole into a face"><span class="word">Hole</span></button>
+    <button type="button" data-add="fillet" data-icon="fillet" title="Round edges"><span class="word">Fillet</span></button>
+    <button type="button" data-add="chamfer" data-icon="chamfer" title="Cut edges off at an angle"><span class="word">Chamfer</span></button>
+    <button type="button" data-add="shell" data-icon="shell" title="Hollow the part out"><span class="word">Shell</span></button>
+    <button type="button" data-add="pattern" data-icon="pattern" title="Repeat the chosen hole, cut or boss"><span class="word">Pattern</span></button>
+    <div id="more"><button type="button" id="more-open" aria-expanded="false" aria-controls="more-list">More</button>
+      <div id="more-list" hidden>
+        <button type="button" data-add="revolve" data-icon="revolve" title="Turn a shape around an axis"><span class="word">Revolve</span></button>
+        <button type="button" data-add="sweep" data-icon="sweep" title="Pull a round shape along a path"><span class="word">Tube along a path</span></button>
+        <button type="button" data-add="loft" data-icon="loft" title="Join two outlines at different heights"><span class="word">Taper (loft)</span></button>
+      </div></div>
+  </div>
+  <span id="state" role="status"></span>
+  <button type="button" id="save" class="main">Save part</button>
+</header>
+<nav aria-label="Steps of the part">
+  <div role="tablist" aria-label="How to edit">
+    <button role="tab" type="button" id="tab-steps" aria-selected="true" aria-controls="panel-steps">Steps</button>
+    <button role="tab" type="button" id="tab-code" aria-selected="false" aria-controls="panel-code" tabindex="-1">Reverie code</button>
+  </div>
+  <div id="panel-steps" role="tabpanel" aria-labelledby="tab-steps">
+    <h2>Steps</h2>
+    <ul id="tree"></ul>
+    <h2>Sizes <button type="button" id="new-size">Add</button></h2>
+    <div id="sizes"></div>
+  </div>
+  <div id="panel-code" role="tabpanel" aria-labelledby="tab-code" hidden>
+    <label for="code">The same steps, as Reverie. Change anything and apply it.</label>
+    <textarea id="code" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+    <p id="code-said" class="bad" role="alert"></p>
+    <button type="button" id="code-apply">Apply</button>
+  </div>
+</nav>
+<main>
+  <canvas id="view" tabindex="0" aria-label="3D view of the part. Drag to turn it, scroll to zoom, arrow keys also turn it. Click a face to open the step that made it."></canvas>
+  <div class="note wrong" id="wrong" role="alert" hidden><span id="wrong-text"></span><button type="button" id="wrong-open">Open it</button><button type="button" id="wrong-undo">Undo</button></div>
+  <div class="note" id="back" hidden><span id="back-text"></span><button type="button" id="back-end">Show all steps</button></div>
+  <div class="note asks" id="ask" role="status" hidden><span id="ask-text"></span><select id="ask-group" aria-label="Pick several at once"></select><button type="button" id="ask-done" class="main">Done</button><button type="button" id="ask-stop">Cancel</button></div>
+  <div id="views" role="group" aria-label="Look from">
+    <button type="button" data-look="corner">Corner</button><button type="button" data-look="front">Front</button><button type="button" data-look="top">Top</button><button type="button" data-look="right">Right</button><button type="button" id="fit">Fit</button>
+  </div>
+  <div id="busy" role="status" hidden><span id="busy-text">Rebuilding...</span><button type="button" id="busy-stop" hidden>Stop</button></div>
+  <div id="said" role="status" hidden></div>
+</main>
+<aside id="panel" aria-label="The chosen step"></aside>
+<dialog id="saved"><h2 id="saved-title"></h2><div id="saved-text"></div><div class="row"><button type="button" id="saved-view" class="main">Open the 3D view</button><button type="button" id="saved-close">Keep editing</button></div></dialog>
+<dialog id="gone"><h2>Mirum has stopped</h2><p>The terminal window that runs it was closed or finished. Your design is still in this window.</p><div class="row"><button type="button" id="gone-keep" class="main">Download the design</button></div><p>To go on, run <strong>mirum edit</strong> with that file.</p></dialog>
+<dialog id="ask-size"><form method="dialog"><h2>Add a size</h2><p>A size has a name, so several steps can use it.</p>
+  <div class="field"><label for="size-name">Name</label><input id="size-name" autocomplete="off"></div>
+  <div class="field"><label for="size-text">Value, such as 12 mm or 8</label><input id="size-text" autocomplete="off"></div>
+  <p id="size-said" class="bad" role="alert"></p>
+  <div class="row"><button type="button" id="size-add" class="main">Add</button><button type="button" id="size-stop">Cancel</button></div></form></dialog>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+function make(tag, more = {}, ...inside) { // everything goes in as text, never as HTML
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(more)) {
+    if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else if (k in e && k !== "list") e[k] = v; else e.setAttribute(k, v);
+  }
+  e.append(...inside.filter((i) => i !== null && i !== undefined));
+  return e;
+}
+const ICONS = {
+  sketch: "M2 13V5l7-3 5 4v7z M2 13h12", extrude: "M2 6l6-3 6 3-6 3z M2 6v5l6 3 6-3V6 M8 9v5", union: "M2 9h12v5H2z M6 9V3h4v6",
+  subtract: "M2 4h3v5h6V4h3v10H2z", intersect: "M2 2h8v8H2z M6 6h8v8H6z", hole: "M2 4h12v10H2z M6 4v10 M10 4v10", revolve: "M8 1v14 M4 4c0-1.4 8-1.4 8 0v7c0 1.8-8 1.8-8 0z",
+  fillet: "M2 14V8a6 6 0 0 1 6-6h6", chamfer: "M2 14V8l6-6h6", shell: "M2 3v11h12V3h-3v8H5V3z", pattern: "M2 2h4v4H2z M10 2h4v4h-4z M2 10h4v4H2z M10 10h4v4h-4z",
+  sweep: "M3 14V9a5 5 0 0 1 5-5h6 M6 14V9a2 2 0 0 1 2-2h6", loft: "M2 14h12 M5 3h6 M2 14L5 3 M14 14L11 3", fold: "M5 2l6 6-6 6", copy: "M2 2h8v8H2z M6 12v2h8V6h-2",
+  undo: "M6 3L2 7l4 4 M2 7h7a4 4 0 0 1 0 8H7", redo: "M10 3l4 4-4 4 M14 7H7a4 4 0 0 0 0 8h2", back: "M2 8h12 M5 5L2 8l3 3 M14 3v10" };
+function icon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  svg.setAttribute("class", "icon"); svg.setAttribute("viewBox", "0 0 16 16"); svg.setAttribute("aria-hidden", "true"); path.setAttribute("d", ICONS[name] ?? ICONS.extrude); svg.append(path);
+  return svg;
+}
+for (const b of document.querySelectorAll("[data-icon]")) { b.prepend(icon(b.dataset.icon)); b.setAttribute("aria-label", b.textContent.trim()); if (!b.title) b.title = b.textContent.trim(); }
+
+// ---- talking to Mirum
+let state = null, model = null, look = { at: null }, chosen = null, near = null, wrong = null, picking = null;
+class Gone extends Error {}
+async function ask(what, body) {
+  let reply;
+  try { reply = await fetch(what, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json", "X-Mirum": "edit" }, body: JSON.stringify(body) }); }
+  catch { if (!$("gone").open) $("gone").showModal(); throw new Gone(); }
+  return reply.json();
+}
+let turn = Promise.resolve();
+let going = 0; // edits and pictures under way
+const began = () => { going++; delete document.body.dataset.ready; }, ended = () => { if (!--going) document.body.dataset.ready = "yes"; };
+function inTurn(work) { // edits go one after the other, each about the design it was made on
+  began();
+  return (turn = turn.then(work, work)).finally(ended);
+}
+
+// One edit. Gives "" when it was made, or why not.
+function edit(what) {
+  return inTurn(async () => {
+    const reply = await ask("edit", { ...what, number: state.number });
+    if (reply.state) take(reply.state);
+    if (reply.refused) return reply.refused;
+    return "";
+  });
+}
+const tried = async (what) => { const why = await edit(what); if (why) say(why); return why; };
+function take(next) {
+  const before = state;
+  state = next;
+  const steps = state.design.steps;
+  if (state.show && steps[state.show]) { near = null; chosen = state.show; unfolded.add(mainOf(chosen)); }
+  if (chosen && !steps[chosen]) { chosen = null; near = null; }
+  if (look.at && !steps[look.at]) look.at = null;
+  draw(); // the panels
+  if (!before || before.number !== state.number) rebuild();
+}
+
+let saidFor = 0;
+function say(text) { $("said").textContent = text; $("said").hidden = !text; clearTimeout(saidFor); saidFor = setTimeout(() => { $("said").hidden = true; }, 7000); }
+
+// ---- the picture of the part, made anew after every change
+let wants = 0, making = false;
+async function rebuild() {
+  wants++;
+  if (making) return;
+  making = true;
+  const slow = setTimeout(() => { $("busy-stop").hidden = false; }, 4000);
+  $("busy").hidden = false; began();
+  try {
+    for (let done = 0; done !== wants;) {
+      done = wants;
+      const reply = await ask("look", picking && picking.at !== undefined ? { at: picking.at, choices: true } : { at: look.at });
+      if (done !== wants) continue;
+      if (reply.refused) { say(reply.refused); continue; }
+      wrong = picking ? wrong : reply.failed;
+      if (reply.model) show(reply.model); else if (!model && reply.failed) say("There is nothing to show yet");
+      if (picking) picked();
+      draw();
+    }
+  } finally { making = false; ended(); clearTimeout(slow); $("busy").hidden = $("busy-stop").hidden = true; }
+}
+$("busy-stop").addEventListener("click", () => ask("stop", {}));
+
+// ---- the tree
+const step = (name) => state.design.steps[name];
+const nameOf = (name) => step(name)?.label ?? name;
+const iconOf = (s) => s.kind === "boolean" ? s.fields.find((f) => f.name === "operation").value : s.kind;
+function under(nodes, name) { for (const [n, inside] of nodes) { if (n === name) return [n, inside]; const found = under(inside, name); if (found) return found; } return null; }
+const all = ([name, inside]) => [name, ...inside.flatMap(all)];
+const mainOf = (name) => state.design.tree.find((n) => all(n).includes(name))?.[0] ?? name; // the step of the part itself that a step belongs to
+function family(name) { // the steps whose faces light up with this one
+  const node = under(state.design.tree, name) ?? [name, []], out = new Set(all(node));
+  if (step(name).kind === "pattern") for (const f of step(name).fields) if (f.name === "target") for (const r of f.refs) for (const n of all(under(state.design.tree, r) ?? [r, []])) out.add(n);
+  return out;
+}
+function choose(name, part = null) { chosen = name; near = part; if (name) unfolded.add(mainOf(name)); draw(); if (chosen) document.querySelector(".step.on")?.scrollIntoView({ block: "nearest" }); }
+
+function draw() { drawBar(); drawSizes(); drawTree(); drawPanel(); drawNotes(); paintFaces(); scene.sketches = sketchLines(); repaint(); }
+function drawBar() {
+  document.title = `${state.unsaved ? "* " : ""}${state.title} | Mirum`;
+  $("title").textContent = state.title; $("title").title = state.title;
+  $("undo").disabled = state.undo === null; $("redo").disabled = state.redo === null;
+  $("undo").title = state.undo ? `Undo: ${state.undo}` : "Nothing to undo"; $("redo").title = state.redo ? `Redo: ${state.redo}` : "Nothing to redo";
+  if (!$("save").dataset.busy) { $("state").textContent = state.unsaved ? "Not saved" : ""; $("save").disabled = !!wrong; $("save").title = wrong ? "Fix the step that is marked first" : "Make the CAD file and the drawing"; }
+  if (document.activeElement !== $("code") && !$("code").dataset.changed) $("code").value = state.design.source;
+}
+
+// A box for a number or a formula. It sends what was typed on Enter or when it is left, and says under it what is wrong.
+function amountBox(text, send, more = {}) {
+  const box = make("input", { value: text, autocomplete: "off", spellcheck: false, ...more }), why = make("span", { className: "bad" });
+  why.setAttribute("role", "alert");
+  let sending = false;
+  const go = async () => {
+    if (sending || box.value.trim() === text) { if (box.value.trim() === text) why.textContent = ""; return; }
+    sending = true;
+    const said = await send(box.value);
+    sending = false;
+    why.textContent = said; box.setAttribute("aria-invalid", !!said);
+  };
+  box.addEventListener("change", go);
+  box.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { box.value = text; why.textContent = ""; }
+    const by = { ArrowUp: 1, ArrowDown: -1 }[e.key], found = by && /^(-?\d+(?:\.\d+)?)(.*)$/.exec(box.value);
+    if (found) { e.preventDefault(); const places = (found[1].split(".")[1] ?? "").length, size = e.shiftKey ? 10 : e.altKey ? .1 : 1; box.value = `${(+found[1] + by * size).toFixed(Math.max(places, e.altKey ? 1 : 0))}${found[2]}`; clearTimeout(box.later); box.later = setTimeout(go, 400); }
+  });
+  return [box, why];
+}
+// drawing the panels anew must not take the keyboard away from what is being typed
+function keeping(root, work) {
+  const at = document.activeElement, key = root.contains(at) ? at.dataset.key : null, from = key && at.selectionStart;
+  work();
+  if (!key) return;
+  const again = [...root.querySelectorAll("[data-key]")].find((e) => e.dataset.key === key);
+  if (again) { again.focus({ preventScroll: true }); try { again.setSelectionRange(from, from); } catch { /* not a text box */ } }
+}
+
+function drawSizes() {
+  keeping($("sizes"), () => $("sizes").replaceChildren(...state.design.sizes.map((s) => {
+    const id = `size-${s.name}`, [box, why] = amountBox(s.text, (text) => edit({ do: "size", name: s.name, text }), { id });
+    box.dataset.key = id;
+    return make("div", { className: `size${s.plain ? "" : " formula"}`, title: `${s.label}: used in ${s.uses} place${s.uses === 1 ? "" : "s"}` }, make("label", { htmlFor: id }, s.label), box, s.plain ? null : make("span", { className: "worth" }, `= ${s.worth}`), why);
+  }), ...state.design.sizes.length ? [] : [make("p", {}, "No named sizes. Add one to use it in several steps.")]));
+}
+
+let dragged = null;
+const unfolded = new Set(); // the steps whose own steps are shown
+function drawTree() {
+  const line = state.design.tree, order = line.map((n) => n[0]), stop = look.at ? order.indexOf(mainOf(look.at)) : -1;
+  const row = ([name, inside], depth, place) => {
+    const s = step(name), main = depth === 0, key = `step-${name}`;
+    const open = make("button", { type: "button", className: "open", onclick: () => choose(name) }, icon(iconOf(s)), make("span", { className: "name" }, s.label), make("span", { className: "about" }, wrong && (wrong.step === name || main && mainOf(wrong.step) === name) ? "! not built" : s.about || s.does));
+    open.dataset.key = key; open.dataset.step = name; open.title = `${s.does}: ${s.label}${s.note ? `. ${s.note}` : ""}`;
+    if (chosen === name) open.setAttribute("aria-current", "true");
+    open.addEventListener("keydown", (e) => {
+      const rows = [...$("tree").querySelectorAll(".open")], by = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (by && !e.altKey) { e.preventDefault(); rows[rows.indexOf(open) + by]?.focus(); } else if (by && main) { e.preventDefault(); nudge(name, by); } else if (e.key === "Delete") tried({ do: "delete", name });
+    });
+    const back = main && s.solid ? make("button", { type: "button", className: "back", title: `Show the part right after ${s.label}`, onclick: () => rollTo(look.at === name ? null : name) }, icon("back")) : null;
+    if (back) { back.setAttribute("aria-label", `Show the part right after ${s.label}`); back.setAttribute("aria-pressed", look.at === name); }
+    const fold = make("button", { type: "button", className: `fold${inside.length ? "" : " none"}`, onclick: () => { if (!unfolded.delete(name)) unfolded.add(name); drawTree(); } }, icon("fold")), shown = !main || unfolded.has(name);
+    fold.setAttribute("aria-expanded", shown); fold.setAttribute("aria-label", `The steps inside ${s.label}`); fold.dataset.key = `fold-${name}`;
+    const div = make("div", { className: `step${chosen === name ? " on" : ""}${wrong && mainOf(wrong.step) === name || wrong?.step === name ? " broken" : ""}` }, main ? fold : null, open, back);
+    if (main && place > 0) {
+      div.draggable = true;
+      div.addEventListener("dragstart", (e) => { dragged = name; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", s.label); });
+      div.addEventListener("dragend", () => { dragged = null; for (const d of $("tree").querySelectorAll(".drop, .drop-end")) d.classList.remove("drop", "drop-end"); });
+    }
+    if (main) {
+      const below = (e) => { const box = div.getBoundingClientRect(); return place === 0 || e.clientY > box.top + box.height / 2; };
+      div.addEventListener("dragover", (e) => { if (!dragged) return; e.preventDefault(); div.classList.toggle("drop-end", below(e)); div.classList.toggle("drop", !below(e)); });
+      div.addEventListener("dragleave", () => div.classList.remove("drop", "drop-end"));
+      div.addEventListener("drop", (e) => { e.preventDefault(); const after = below(e) ? name : order[place - 1], what = dragged; if (what && what !== after) tried({ do: "move", name: what, after }); });
+    }
+    return make("li", { className: main && stop >= 0 && place > stop ? "later" : "" }, div, inside.length && shown ? make("ul", {}, ...inside.map((n) => row(n, depth + 1, -1))) : null);
+  };
+  keeping($("tree"), () => $("tree").replaceChildren(...line.map((n, k) => row(n, 0, k)), ...state.design.unused.map((n) => row([n, []], 1, -1))));
+}
+function nudge(name, by) {
+  const order = state.design.tree.map((n) => n[0]), k = order.indexOf(name), after = by < 0 ? order[k - 2] : order[k + 1];
+  if (k > 0 && after) tried({ do: "move", name, after }); else say(k === 0 ? `Every other step builds on ${nameOf(name)}, so it stays first.` : "It is there already.");
+}
+function rollTo(name) { look.at = name; draw(); rebuild(); }
+
+// ---- the chosen step
+const placesOf = (name) => state.design.sizes.find((s) => s.name === name)?.uses ?? 0;
+const labelOf = (size) => state.design.sizes.find((s) => s.name === size)?.label ?? size;
+function drawPanel() {
+  keeping($("panel"), () => {
+    if (!chosen) return $("panel").replaceChildren(...idle());
+    const s = step(chosen), node = under(state.design.tree, chosen) ?? [chosen, []], order = state.design.tree.map((n) => n[0]), place = order.indexOf(chosen);
+    const [name, why] = amountBox(s.label, (to) => edit({ do: "rename", name: chosen, to }), { ariaLabel: "Name of the step" });
+    name.dataset.key = "name";
+    const move = (by, text) => make("button", { type: "button", disabled: place < 1 || place + by < 1 || place + by >= order.length, onclick: () => nudge(chosen, by) }, text);
+    const does = make("div", { className: "does" }, make("span", {}, s.does), ...(place >= 0 ? [move(-1, "Earlier"), move(1, "Later")] : []), make("button", { type: "button", onclick: () => tried({ do: "delete", name: chosen }) }, "Delete"));
+    const parts = [make("div", { className: "head" }, icon(iconOf(s)), name), why, does, s.note ? make("p", {}, s.note) : null, wrong?.step === chosen ? make("p", { className: "bad" }, wrong.why) : null];
+    const cards = [chosen, ...node[1].flatMap(all)].filter((n, k, list) => list.indexOf(n) === k).map((n) => card(n, n !== chosen));
+    $("panel").replaceChildren(...[...parts, ...cards].filter(Boolean));
+  });
+}
+function idle() {
+  const facts = make("dl", {});
+  if (model) {
+    const size = model.high.map((v, k) => v - model.low[k]);
+    for (const [k, v] of [["Size", `${size.map((x) => x.toFixed(1)).join(" x ")} mm`], ["Volume", `${(model.volume / 1000).toFixed(1)} cm3`], ["Steps", String(Object.keys(state.design.steps).length)]]) facts.append(make("dt", {}, k), make("dd", {}, v));
+  }
+  return [make("h2", {}, "Pick a step to change it"), make("p", {}, "Click a step in the list, or a face of the part. Drag a step in the list to do it earlier or later."), facts];
+}
+function card(name, titled) {
+  const s = step(name), box = make("section", { className: `card${near === name ? " near" : ""}` });
+  if (titled) box.append(make("h3", {}, icon(iconOf(s)), s.label));
+  for (const f of s.fields) {
+    const key = `${name}.${f.name}`, set = (text, more = {}) => edit({ do: "set", step: name, field: f.name, text, ...more });
+    if (f.type === "choice") {
+      const pick = make("select", { id: key, onchange: async () => { const why = await set(pick.value); if (why) { say(why); pick.value = f.value; } } }, ...f.choices.map(([v, t]) => make("option", { value: v, selected: v === f.value }, t)));
+      pick.dataset.key = key;
+      box.append(make("div", { className: "field" }, make("label", { htmlFor: key }, f.label), pick));
+    } else if (f.type === "amount") {
+      const [input, why] = amountBox(f.text, set, { id: key });
+      input.dataset.key = key;
+      box.append(make("div", { className: "field" }, make("label", { htmlFor: key }, f.label), input, notesOn(f, () => tried({ do: "set", step: name, field: f.name, text: f.worth, own: true })), why));
+    } else if (f.type === "outline") box.append(...outline(name, f));
+    else if (f.type === "edges" || f.type === "faces") {
+      box.append(make("div", { className: "field" }, make("span", { className: "label" }, `${f.label} (${f.refs.length})`), make("div", { className: "chips" }, ...f.refs.slice(0, 24).map((r) => make("span", { className: "chip" }, spoken(r)))),
+        make("button", { type: "button", onclick: () => pickOn(f.type, s.fields.find((x) => x.name === "target").refs[0], f.refs, (refs) => set(refs)) }, `Pick ${f.type} on the part`)));
+    } else if (s.kind === "copy") box.append(make("p", {}, `A second ${nameOf(f.refs[0])}`));
+  }
+  if (!box.childElementCount || box.childElementCount === 1 && titled) box.append(make("p", {}, "Nothing to set here."));
+  return box;
+}
+function notesOn(f, own) { // what a formula or a shared size comes to
+  if (f.let) return make("div", { className: "under" }, `Size "${labelOf(f.let)}"${placesOf(f.let) > 1 ? `, used in ${placesOf(f.let)} places` : ""}`, placesOf(f.let) > 1 && own ? make("button", { type: "button", onclick: own }, "Change only here") : null);
+  return f.text === f.worth || !f.reads.length && !/[-+*/(]/.test(f.text.slice(1)) ? null : make("div", { className: "under" }, `= ${f.worth}`);
+}
+const spoken = (ref) => { const [s, what] = ref.split("."); return `${nameOf(s)}: ${what.replace(/_/g, " ").replace("start cap", "first end").replace("end cap", "far end").replace("start edge", "first-end edge").replace("end edge", "far-end edge")}`; };
+
+// ---- the outline of a sketch: a picture, and its points as numbers
+const NS = "http://www.w3.org/2000/svg";
+const svg = (tag, more) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(more)) e.setAttribute(k, v); return e; };
+function arcPoints([, x0, y0, xv, yv, x1, y1], n = 32) {
+  const d = 2 * (x0 * (yv - y1) + xv * (y1 - y0) + x1 * (y0 - yv)), a = x0 * x0 + y0 * y0, b = xv * xv + yv * yv, c = x1 * x1 + y1 * y1;
+  const cx = (a * (yv - y1) + b * (y1 - y0) + c * (y0 - yv)) / d, cy = (a * (x1 - xv) + b * (x0 - x1) + c * (xv - x0)) / d, r = Math.hypot(x0 - cx, y0 - cy), turn = 2 * Math.PI;
+  const from = Math.atan2(y0 - cy, x0 - cx), part = (t) => ((t - from) % turn + turn) % turn;
+  let sweep = part(Math.atan2(y1 - cy, x1 - cx));
+  if (part(Math.atan2(yv - cy, xv - cx)) > sweep) sweep -= turn;
+  return Array.from({ length: n + 1 }, (_, k) => [cx + r * Math.cos(from + sweep * k / n), cy + r * Math.sin(from + sweep * k / n)]);
+}
+const pointsOf = (l) => l[0] === "circle" ? Array.from({ length: 65 }, (_, k) => [l[1] + l[3] * Math.cos(k * Math.PI / 32), l[2] + l[3] * Math.sin(k * Math.PI / 32)]) : l[0] === "arc" ? arcPoints(l) : [[l[1], l[2]], [l[3], l[4]]];
+const endOf = (l) => l.slice(-2);
+const tidy = (v) => `${+v.toFixed(4)} mm`;
+function outline(name, f) {
+  const drawn = f.lines.map(pointsOf), flat = drawn.flat(), xs = flat.map((p) => p[0]), ys = flat.map((p) => -p[1]), low = [Math.min(...xs), Math.min(...ys)], size = Math.max(Math.max(...xs) - low[0], Math.max(...ys) - low[1], 1e-3), pad = size * .14;
+  const wide = Math.max(...xs) - low[0] + 2 * pad, high = Math.max(...ys) - low[1] + 2 * pad;
+  const picture = svg("svg", { class: "outline", viewBox: `${low[0] - pad} ${low[1] - pad} ${wide} ${high}`, role: "img", "aria-label": `Outline of ${nameOf(name)}` });
+  const path = (points) => points.map((p, k) => `${k ? "L" : "M"}${p[0]} ${-p[1]}`).join("");
+  if (f.closed) picture.append(svg("path", { class: "fill", d: `${path(flat)}Z` }));
+  const lines = drawn.map((p) => svg("path", { d: path(p) }));
+  picture.append(...lines);
+  const unit = Math.max(wide / 320, high / 180); // of a pixel, about
+  if (f.lines[0][0] !== "circle") f.lines.forEach((l, k) => { picture.append(svg("circle", { cx: l[1], cy: -l[2], r: 2.4 * unit })); const t = svg("text", { x: l[1] + 5 * unit, y: -l[2] - 5 * unit, "font-size": 11 * unit }); t.textContent = k + 1; picture.append(t); });
+  if (!f.rows.length) return [picture, make("p", {}, "This outline is written as a formula. Change it in the Reverie code.")];
+
+  const send = (rows) => edit({ do: "outline", step: name, rows }), copy = () => structuredClone(f.rows);
+  const change = (work) => { const rows = copy(); work(rows); return send(rows); };
+  const now = (k, on) => { lines[k - 1]?.classList.toggle("now", on); };
+  const how = (k, key, label) => { // whether a coordinate is a place, a distance from the point before, or the same as there
+    const was = f.rows[k][key].how, n = key === "u" ? 0 : 1, pick = make("select", { ariaLabel: `How ${label} of point ${k + 1} is given` }, ...[["to", "at"], ["by", "moves by"], ["same", "stays"]].map(([v, t]) => make("option", { value: v, selected: v === was }, t)));
+    pick.dataset.key = `${name}.${k}.${key}.how`;
+    pick.addEventListener("change", async () => {
+      const end = endOf(f.lines[k - 1])[n], start = f.lines[k - 1][1 + n];
+      const why = await change((rows) => { rows[k][key] = pick.value === "same" ? { how: "same" } : { how: pick.value, text: tidy(pick.value === "to" ? end : end - start) }; });
+      if (why) { say(why); pick.value = was; }
+    });
+    return pick;
+  };
+  const axis = (k, key, label, plain) => {
+    const value = f.rows[k][key], div = make("div", { className: `axis${plain ? " plain" : ""}` }, make("span", {}, label), plain ? null : how(k, key, label));
+    if (value.how === "same") return div;
+    const [box, why] = amountBox(value.text, (text) => change((rows) => { rows[k][key].text = text; }), { ariaLabel: `${label} of point ${k + 1}` });
+    box.dataset.key = `${name}.${k}.${key}`;
+    const note = value.let ? `size "${labelOf(value.let)}"` : value.text === value.worth ? "" : `= ${value.worth}`;
+    div.append(box, ...(note ? [make("span", { className: "worth" }, note)] : []), why);
+    return div;
+  };
+  const [U, V] = f.axes, rows = f.rows.map((r, k) => {
+    const tools = make("span", { className: "tools" });
+    const row = make("div", { className: "point", onfocusin: () => now(k, true), onfocusout: () => now(k, false), onmouseenter: () => now(k, true), onmouseleave: () => now(k, false) });
+    if (r.kind === "circle") row.append(make("strong", {}, "Circle"), tools, axis(k, "u", `Centre ${U}`, true), axis(k, "v", `Centre ${V}`, true), axis(k, "r", "Radius", true));
+    else if (r.kind === "start") row.append(make("strong", {}, "1  Start"), tools, axis(k, "u", U, true), axis(k, "v", V, true));
+    else if (r.kind === "close") row.append(make("strong", {}, "Back to the start"), tools);
+    else {
+      row.append(make("strong", {}, `${k + 1}  ${r.kind === "arc" ? "Arc to" : "Line to"}`), tools);
+      if (r.kind === "arc") row.append(axis(k, "du", `Through, ${U} by`, true), axis(k, "dv", `Through, ${V} by`, true));
+      for (const [key, label] of [["u", U], ["v", V]]) row.append(axis(k, key, label));
+    }
+    if (r.kind === "line" || r.kind === "close") tools.append(make("button", { type: "button", title: "Put a new point in the middle of this line", onclick: () => split(k) }, "Split"), " ");
+    if (r.kind === "line" || r.kind === "arc") tools.append(make("button", { type: "button", onclick: async () => { const why = await change((all) => { settle(all, k + 1); all.splice(k, 1); }); if (why) say(why); } }, "Remove"));
+    return row;
+  });
+  function settle(all, k) { // a point that was given from the one before it, as its own place
+    const next = all[k];
+    if (!next || next.kind === "close" || !f.lines[k - 1]) return;
+    const end = endOf(f.lines[k - 1]);
+    for (const [key, n] of [["u", 0], ["v", 1]]) if (next[key].how !== "to") next[key] = { how: "to", text: tidy(end[n]) };
+  }
+  async function split(k) {
+    const l = f.lines[k - 1];
+    if (!l) return say("That line has no length to split.");
+    const why = await change((all) => { if (all[k].kind !== "close") settle(all, k); all.splice(k, 0, { kind: "line", u: { how: "to", text: tidy((l[1] + l[3]) / 2) }, v: { how: "to", text: tidy((l[2] + l[4]) / 2) } }); });
+    if (why) say(why);
+  }
+  const middle = [(Math.min(...xs) + Math.max(...xs)) / 2, -(Math.min(...ys) + Math.max(...ys)) / 2], half = Math.max(1, Math.round(size / 2));
+  const swap = async (rows) => { const why = await send(rows); if (why) say(why); }, to = (v) => ({ how: "to", text: tidy(v) }), by = (v) => ({ how: "by", text: tidy(v) }), same = { how: "same" };
+  const other = f.rows[0].kind === "circle"
+    ? make("button", { type: "button", onclick: () => swap([{ kind: "start", u: to(middle[0] - half), v: to(middle[1] - half) }, { kind: "line", u: by(2 * half), v: same }, { kind: "line", u: same, v: by(2 * half) }, { kind: "line", u: by(-2 * half), v: same }, { kind: "close" }]) }, "Make it a rectangle")
+    : f.closed ? make("button", { type: "button", onclick: () => swap([{ kind: "circle", u: to(middle[0]), v: to(middle[1]), r: { text: tidy(half) } }]) }, "Make it a circle") : null;
+  return [picture, make("div", { className: "points" }, ...rows), other].filter(Boolean);
+}
+
+// ---- notes over the part
+function drawNotes() {
+  $("wrong").hidden = !wrong || !!picking;
+  if (wrong) { $("wrong-text").textContent = wrong.step ? `${nameOf(wrong.step)} could not be built. ${wrong.why} The part is shown as it is before that step.` : `The part could not be built: ${wrong.why}`; $("wrong-open").hidden = !wrong.step || !step(wrong.step); $("wrong-undo").hidden = state.undo === null; }
+  $("back").hidden = !look.at || !!wrong || !!picking;
+  if (look.at) $("back-text").textContent = `The part right after ${nameOf(look.at)}. New steps go in here.`;
+  $("ask").hidden = !picking; canvas.classList.toggle("picking", !!picking);
+  for (const b of document.querySelectorAll("[data-add]")) b.setAttribute("aria-pressed", picking?.kind === b.dataset.add);
+}
+$("wrong-open").addEventListener("click", () => choose(mainOf(wrong.step), wrong.step));
+$("wrong-undo").addEventListener("click", () => tried({ do: "undo" }));
+$("back-end").addEventListener("click", () => rollTo(null));
+$("undo").addEventListener("click", () => tried({ do: "undo" }));
+$("redo").addEventListener("click", () => tried({ do: "redo" }));
+
+// ---- picking on the part. ``what`` is "edges", "faces" or "spot"
+function pickOn(what, at, already, done, more = {}) {
+  picking = { what, at: what === "spot" ? undefined : at, refs: new Set(already), done, ...more };
+  $("ask-done").hidden = $("ask-group").hidden = what === "spot";
+  $("ask-text").textContent = what === "spot" ? more.text : "Looking for them...";
+  draw();
+  if (what !== "spot") rebuild();
+  canvas.focus({ preventScroll: true });
+}
+function stopPicking() { const again = picking && picking.at !== undefined; picking = null; hover = null; draw(); if (again) rebuild(); }
+function picked() { // the choices came, or one was clicked
+  if (picking.what === "spot" || !model?.choices) return;
+  const named = model.choices[picking.what], single = Object.entries(named).filter(([r]) => !/(edges)$/.test(r)), groups = Object.entries(named).filter(([r, list]) => /(edges)$/.test(r) && list.length > 1);
+  picking.named = named; picking.single = new Map();
+  for (const [ref, list] of single) for (const n of list) if (!picking.single.has(n)) picking.single.set(n, ref);
+  $("ask-group").hidden = !groups.length;
+  $("ask-group").replaceChildren(make("option", { value: "" }, "Pick several..."), ...groups.map(([r]) => make("option", { value: r }, `All ${spoken(r).split(": ")[1]} of ${nameOf(r.split(".")[0])}`)));
+  countPicked();
+}
+function countPicked() {
+  const n = picking.refs.size, word = picking.what === "edges" ? "edge" : "face";
+  $("ask-text").textContent = !picking.single?.size ? `No ${word}s of this body can be picked. Only the ones that an extrude made have names yet.` : `Click the ${word}s ${picking.use ?? "to use"}. ${n ? `${n} picked.` : "None picked yet."}`;
+  $("ask-done").disabled = !n;
+  paintFaces(); repaint();
+}
+const refsTo = (n) => [...picking.refs].filter((r) => picking.named?.[r]?.includes(n));
+$("ask-group").addEventListener("change", () => { if ($("ask-group").value) picking.refs.add($("ask-group").value); $("ask-group").value = ""; countPicked(); });
+$("ask-stop").addEventListener("click", stopPicking);
+$("ask-done").addEventListener("click", async () => {
+  const { refs, done } = picking, why = await done([...refs]);
+  if (why) return say(why);
+  stopPicking();
+});
+addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && picking) stopPicking();
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? "");
+  if ((e.ctrlKey || e.metaKey) && !typing && e.key.toLowerCase() === "z") { e.preventDefault(); tried({ do: e.shiftKey ? "redo" : "undo" }); }
+  if ((e.ctrlKey || e.metaKey) && !typing && e.key.toLowerCase() === "y") { e.preventDefault(); tried({ do: "redo" }); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); if (!$("save").disabled) save(); }
+});
+
+// ---- new steps
+for (const b of document.querySelectorAll("[data-add]")) b.addEventListener("click", () => {
+  const kind = b.dataset.add, size = model ? Math.hypot(...model.high.map((v, k) => v - model.low[k])) : 100, after = look.at ? mainOf(look.at) : undefined, end = after ?? state.design.tree.at(-1)[0];
+  moreOpen(false);
+  if (picking) { const same = picking.kind === kind; stopPicking(); if (same) return; }
+  if (kind === "pattern") return chosen ? tried({ do: "add", kind, of: chosen, size }) : say("Pick what to repeat first: a hole, a cut or a boss.");
+  if (kind === "revolve") return tried({ do: "add", kind, after, size, top: model?.high[2] ?? 0 });
+  if (kind === "fillet" || kind === "chamfer") return pickOn("edges", end, [], (edges) => edit({ do: "add", kind, after, size, edges }), { kind, use: kind === "fillet" ? "to round" : "to cut off" });
+  if (kind === "shell") return pickOn("faces", end, [], (faces) => edit({ do: "add", kind, after, size, faces }), { kind, use: "to leave open" });
+  const name = { extrude: "the boss", cut: "the cut", hole: "the hole", sweep: "the tube", loft: "the taper" }[kind];
+  pickOn("spot", null, [], async (at, normal) => {
+    const axis = normal.findIndex((v) => Math.abs(v) > .9);
+    return edit({ do: "add", kind, after, size, at, normal, through: model.high[axis] - model.low[axis] });
+  }, { kind, text: `Click a flat face where ${name} goes.` });
+});
+function moreOpen(on) { $("more-list").hidden = !on; $("more-open").setAttribute("aria-expanded", on); }
+$("more-open").addEventListener("click", () => moreOpen($("more-list").hidden));
+addEventListener("pointerdown", (e) => { if (!$("more").contains(e.target)) moreOpen(false); });
+
+$("new-size").addEventListener("click", () => { $("size-name").value = $("size-text").value = $("size-said").textContent = ""; $("ask-size").showModal(); $("size-name").focus(); });
+$("size-stop").addEventListener("click", () => $("ask-size").close());
+const addSize = async () => { const why = await edit({ do: "new size", name: $("size-name").value, text: $("size-text").value }); $("size-said").textContent = why; if (!why) $("ask-size").close(); };
+$("size-add").addEventListener("click", addSize);
+for (const id of ["size-name", "size-text"]) $(id).addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addSize(); } });
+
+// ---- the code
+const tab = (name) => { for (const t of ["steps", "code"]) { const on = t === name; $(`tab-${t}`).setAttribute("aria-selected", on); $(`tab-${t}`).tabIndex = on ? 0 : -1; $(`panel-${t}`).hidden = !on; } if (name === "code") toCode(); };
+for (const [t, other] of [["steps", "code"], ["code", "steps"]]) { $(`tab-${t}`).addEventListener("click", () => tab(t)); $(`tab-${t}`).addEventListener("keydown", (e) => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { tab(other); $(`tab-${other}`).focus(); } }); }
+function toLine(n) { const lines = $("code").value.split("\n"), start = lines.slice(0, n - 1).join("\n").length + (n > 1 ? 1 : 0); $("code").focus(); $("code").setSelectionRange(start, start + (lines[n - 1]?.length ?? 0)); $("code").scrollTop = Math.max(0, (n - 4) * 18); }
+function toCode() { // to the chosen step
+  if (!chosen || $("code").dataset.changed) return;
+  const n = state.design.source.split("\n").findIndex((l) => new RegExp(`^\\s*\\w+ ${chosen} \\{`).test(l));
+  if (n >= 0) toLine(n + 1);
+}
+$("code").addEventListener("input", () => { $("code").dataset.changed = "yes"; $("code-said").textContent = ""; });
+$("code-apply").addEventListener("click", async () => {
+  $("code-said").textContent = "";
+  const reply = await inTurn(() => ask("edit", { do: "code", text: $("code").value, number: state.number }));
+  if (reply.refused) { $("code-said").textContent = reply.refused; if (reply.at) toLine(+reply.at); if (reply.state) take(reply.state); return; }
+  delete $("code").dataset.changed; $("code").value = reply.state.design.source; take(reply.state);
+});
+
+// ---- saving
+async function save() {
+  $("save").dataset.busy = "yes"; $("save").disabled = true; $("save").textContent = "Saving...";
+  const watch = setInterval(async () => { try { $("state").textContent = (await ask("progress")).progress; } catch { clearInterval(watch); } }, 500);
+  try {
+    const reply = await ask("save", {});
+    if (reply.refused) return say(`It was not saved. ${reply.refused}`);
+    $("saved-title").textContent = reply.wrong.length ? "Saved, but a check did not pass" : "Saved as a new part";
+    $("saved-text").replaceChildren(...[...reply.wrong.map((w) => make("p", { className: "bad" }, w)), make("p", {}, reply.folder), make("p", {}, `In it: ${reply.files.join(", ")}.`), make("p", {}, "The part you started from has not changed.")]);
+    $("saved").showModal();
+    state.unsaved = reply.state.unsaved;
+  } finally { clearInterval(watch); delete $("save").dataset.busy; $("save").textContent = "Save part"; drawBar(); }
+}
+$("save").addEventListener("click", save);
+$("saved-close").addEventListener("click", () => $("saved").close());
+$("saved-view").addEventListener("click", async () => { const reply = await ask("open", {}); if (reply.refused) say(reply.refused); $("saved").close(); });
+$("gone-keep").addEventListener("click", () => { const link = make("a", { download: `${state.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "part"}.mir`, href: URL.createObjectURL(new Blob([state.design.source], { type: "text/plain" })) }); link.click(); });
+
+// ---- the 3D view. Straight-on (no perspective), as in other CAD programs, with Z up
+const canvas = $("view"), gl = canvas.getContext("webgl2", { antialias: true, alpha: false });
+const SOLID = [`#version 300 es
+in vec3 p; in vec3 n; in float lit; uniform mat3 turn; uniform vec3 centre; uniform vec2 scale, shift; uniform float far; out vec3 normal; flat out float on;
+void main() { normal = turn * n; on = lit; vec3 q = turn * (p - centre); gl_Position = vec4(q.xy * scale + shift, -q.z / far, 1.); }`, `#version 300 es
+precision highp float; in vec3 normal; flat in float on; out vec4 shade;
+void main() { vec3 n = normalize(normal); if (n.z < 0.) n = -n; // by the normal: a sliver of a triangle can seem to face away
+  vec3 color = on > 1.5 ? vec3(.44, .69, 1.) : on > .5 ? vec3(.95, .71, .42) : vec3(.66, .72, .78);
+  float key = max(dot(n, normalize(vec3(.35, .55, .75))), 0.), fill = max(dot(n, normalize(vec3(-.7, .1, .4))), 0.), edge = pow(1. - max(n.z, 0.), 3.);
+  shade = vec4(color * (.24 + .62 * key + .22 * fill) + vec3(.08, .11, .15) * edge, 1.); }`];
+// a line as a thin upright strip: ``p`` is this end, ``o`` the other, ``side`` which edge of the strip
+const LINE = [`#version 300 es
+in vec3 p; in vec3 o; in float side; uniform mat3 turn; uniform vec3 centre; uniform vec2 scale, shift, pixel; uniform float far, wide, lift;
+void main() { vec3 a = turn * (p - centre), b = turn * (o - centre); vec2 s = a.xy * scale, d = (b.xy * scale - s) / pixel; float l = length(d);
+  vec2 across = l > 1e-6 ? vec2(-d.y, d.x) / l : vec2(0.); gl_Position = vec4(s + shift + across * side * wide * pixel, -a.z / far - lift, 1.); }`, `#version 300 es
+precision highp float; uniform vec4 color; out vec4 shade; void main() { shade = color; }`];
+let paintSolid, paintLine, hover = null;
+const scene = { shape: null, count: 0, lines: {}, sketches: null }, home = { yaw: -.7, pitch: .45, zoom: 1, x: 0, y: 0 };
+let eye = { ...home }, centre = [0, 0, 0], radius = 1, view = null, waiting = false;
+function compile([vertex, fragment], names) {
+  const program = gl.createProgram();
+  for (const [kind, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) { const s = gl.createShader(kind); gl.shaderSource(s, source); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); gl.attachShader(program, s); }
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+  return { program, ...Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(program, n)])) };
+}
+function buffers(program, list) { // {shape, buffers} of vertex data: [name, numbers, how many each]
+  const shape = gl.createVertexArray(), made = {};
+  gl.bindVertexArray(shape);
+  for (const [name, values, size] of list) { const b = made[name] = gl.createBuffer(), at = gl.getAttribLocation(program, name); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, values, name === "lit" ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, gl.FLOAT, false, 0, 0); }
+  return { shape, made };
+}
+function drop(old) { if (!old) return; gl.deleteVertexArray(old.shape); for (const b of Object.values(old.made)) gl.deleteBuffer(b); }
+const unpack = (text, Kind) => new Kind(Uint8Array.from(atob(text), (c) => c.charCodeAt(0)).buffer);
+function strip(lines) { // lines: arrays of [x, y, z]
+  const p = [], o = [], side = [];
+  for (const line of lines) for (let k = 1; k < line.length; k++) {
+    const a = line[k - 1], b = line[k];
+    for (const [here, there, s] of [[a, b, 1], [a, b, -1], [b, a, -1], [b, a, -1], [a, b, -1], [b, a, 1]]) { p.push(...here); o.push(...there); side.push(s); }
+  }
+  return { count: side.length, ...buffers(paintLine.program, [["p", new Float32Array(p), 3], ["o", new Float32Array(o), 3], ["side", new Float32Array(side), 1]]) };
+}
+function show(next) {
+  const first = !model;
+  model = next;
+  model.points = unpack(model.points, Float32Array); model.triangles = unpack(model.triangles, Uint32Array); model.face = unpack(model.face, Uint32Array);
+  const p = model.points, t = model.triangles, n = new Float32Array(p.length), of = model.owner = new Uint32Array(p.length / 3), line = unpack(model.edge_points, Float32Array);
+  for (let i = 0; i < t.length; i += 3) {
+    const [a, b, c] = [3 * t[i], 3 * t[i + 1], 3 * t[i + 2]], ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2];
+    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+    for (const k of [a, b, c]) { n[k] += x; n[k + 1] += y; n[k + 2] += z; of[k / 3] = model.face[i / 3]; }
+  }
+  model.edges = [];
+  for (let k = 0, at = 0; k < model.edge_counts.length; k++) { const list = []; for (let i = 0; i < model.edge_counts[k]; i++, at += 3) list.push([line[at], line[at + 1], line[at + 2]]); model.edges.push(list); }
+  if (!gl) return;
+  drop(scene.solid);
+  scene.solid = buffers(paintSolid.program, [["p", p, 3], ["n", n, 3], ["lit", new Float32Array(of.length), 1]]);
+  scene.solid.made.index = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, scene.solid.made.index); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, t, gl.STATIC_DRAW);
+  drop(scene.edges); scene.edges = strip(model.edges);
+  const size = Math.hypot(...model.high.map((v, k) => v - model.low[k])) / 2;
+  if (first || size > 2 * radius || size < radius / 3) fit(); // otherwise the view stays where the person put it
+  model.far = 1.15 * Math.max(...[0, 1, 2, 3, 4, 5, 6, 7].map((c) => Math.hypot(...[0, 1, 2].map((k) => (c >> k & 1 ? model.high : model.low)[k] - centre[k])))) || 1;
+}
+function fit() { if (!model) return; centre = model.low.map((v, k) => (v + model.high[k]) / 2); radius = Math.hypot(...model.high.map((v, k) => v - model.low[k])) / 2 || 1; Object.assign(eye, { zoom: 1, x: 0, y: 0 }); model.far = radius * 1.15; repaint(); }
+
+// which faces are lit: 1 the chosen step's, 2 the one that a click would take
+function paintFaces() {
+  if (!model || !gl || !scene.solid) return;
+  const lit = new Float32Array(model.owner.length), mine = chosen && !picking ? family(chosen) : null, on = new Uint8Array(model.flat.length);
+  if (mine) model.made_by.forEach((steps, k) => { if (steps.some((s) => mine.has(s))) on[k] = 1; });
+  if (picking?.what === "faces") for (let k = 0; k < on.length; k++) if (refsTo(k).length) on[k] = 1;
+  if (hover?.face !== undefined) on[hover.face] = 2;
+  for (let k = 0; k < lit.length; k++) lit[k] = on[model.owner[k]];
+  gl.bindBuffer(gl.ARRAY_BUFFER, scene.solid.made.lit); gl.bufferSubData(gl.ARRAY_BUFFER, 0, lit);
+}
+const PLANES = { XY: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], YZ: [[0, 1, 0], [0, 0, 1], [1, 0, 0]], XZ: [[1, 0, 0], [0, 0, 1], [0, -1, 0]] };
+function sketchLines() { // the outlines behind the chosen step, where they lie in the part
+  drop(scene.sketches);
+  if (!chosen || picking || !gl || !paintLine) return null;
+  const lines = [];
+  for (const n of all(under(state.design.tree, chosen) ?? [chosen, []])) for (const f of step(n)?.fields ?? []) if (f.type === "outline") {
+    const [u, v, w] = PLANES[f.plane];
+    for (const l of f.lines) lines.push(pointsOf(l).map(([a, b]) => [0, 1, 2].map((k) => a * u[k] + b * v[k] + f.offset * w[k])));
+  }
+  return lines.length ? strip(lines) : null;
+}
+function repaint() { if (!waiting) { waiting = true; requestAnimationFrame(paint); } }
+function paint() {
+  waiting = false;
+  if (!gl) return;
+  const ratio = Math.min(devicePixelRatio || 1, 2), w = Math.max(1, Math.round(canvas.clientWidth * ratio)), h = Math.max(1, Math.round(canvas.clientHeight * ratio));
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  gl.viewport(0, 0, w, h); gl.clearColor(.043, .059, .078, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
+  if (!model || !scene.solid) return;
+  const cy = Math.cos(eye.yaw), sy = Math.sin(eye.yaw), cp = Math.cos(eye.pitch), sp = Math.sin(eye.pitch), size = .8 * eye.zoom / radius * Math.min(1, w / h);
+  view = { turn: [cy, sp * sy, -cp * sy, -sy, sp * cy, -cp * cy, 0, cp, sp], scale: [size * h / w, size] };
+  const use = (paint) => { gl.useProgram(paint.program); gl.uniformMatrix3fv(paint.turn, false, view.turn); gl.uniform3fv(paint.centre, centre); gl.uniform2f(paint.scale, ...view.scale); gl.uniform2f(paint.shift, eye.x, eye.y); gl.uniform1f(paint.far, model.far); };
+  use(paintSolid); gl.bindVertexArray(scene.solid.shape); gl.drawElements(gl.TRIANGLES, model.triangles.length, gl.UNSIGNED_INT, 0);
+  use(paintLine); gl.uniform2f(paintLine.pixel, 2 / w, 2 / h);
+  const lines = (what, color, wide, lift) => { if (!what) return; gl.uniform4f(paintLine.color, ...color, 1); gl.uniform1f(paintLine.wide, wide * ratio); gl.uniform1f(paintLine.lift, lift); gl.bindVertexArray(what.shape); gl.drawArrays(gl.TRIANGLES, 0, what.count); };
+  lines(scene.edges, [.07, .1, .14], .7, .0015);
+  if (picking?.what === "edges" && picking.single) {
+    for (const [list, color, wide] of [[[...picking.single.keys()].filter((n) => !refsTo(n).length && n !== hover?.edge), [.44, .69, 1], 1.3], [[...model.edges.keys()].filter((n) => refsTo(n).length), [.95, .71, .42], 2.6], [hover?.edge === undefined ? [] : [hover.edge], [1, 1, 1], 2.6]]) if (list.length) { const s = strip(list.map((n) => model.edges[n])); lines(s, color, wide, .003); drop(s); }
+  }
+  if (scene.sketches) { gl.disable(gl.DEPTH_TEST); lines(scene.sketches, [.44, .69, 1], 1.1, 0); gl.enable(gl.DEPTH_TEST); }
+}
+const toScreen = (p) => { const q = p.map((v, k) => v - centre[k]), t = view.turn; return [((t[0] * q[0] + t[3] * q[1] + t[6] * q[2]) * view.scale[0] + eye.x + 1) / 2 * canvas.clientWidth, (1 - (t[1] * q[0] + t[4] * q[1] + t[7] * q[2]) * view.scale[1] - eye.y) / 2 * canvas.clientHeight, t[2] * q[0] + t[5] * q[1] + t[8] * q[2]]; };
+function faceUnder(px, py) { // {face, at, near} of the surface under a pixel
+  if (!view || !model) return null;
+  const t = view.turn, x = (px / canvas.clientWidth * 2 - 1 - eye.x) / view.scale[0], y = (1 - py / canvas.clientHeight * 2 - eye.y) / view.scale[1], from = [0, 1, 2].map((k) => centre[k] + t[3 * k] * x + t[3 * k + 1] * y), d = [t[2], t[5], t[8]], p = model.points, f = model.triangles;
+  let best = null;
+  for (let i = 0; i < f.length; i += 3) {
+    const a = 3 * f[i], b = 3 * f[i + 1], c = 3 * f[i + 2], ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2];
+    const nx = d[1] * vz - d[2] * vy, ny = d[2] * vx - d[0] * vz, nz = d[0] * vy - d[1] * vx, det = ux * nx + uy * ny + uz * nz;
+    if (det === 0) continue;
+    const sx = from[0] - p[a], sy = from[1] - p[a + 1], sz = from[2] - p[a + 2], u = (sx * nx + sy * ny + sz * nz) / det;
+    if (u < 0 || u > 1) continue;
+    const qx = sy * uz - sz * uy, qy = sz * ux - sx * uz, qz = sx * uy - sy * ux, v = (d[0] * qx + d[1] * qy + d[2] * qz) / det;
+    if (v < 0 || u + v > 1) continue;
+    const near = (vx * qx + vy * qy + vz * qz) / det;
+    if (!best || near > best.near) best = { face: model.face[i / 3], at: from.map((s, k) => s + near * d[k]), near };
+  }
+  return best;
+}
+function edgeUnder(px, py) { // the nearest edge that can be picked, within a finger's width; one in front beats one behind
+  let best = null;
+  const ground = faceUnder(px, py), behind = ground ? ground.near - radius * .02 : -Infinity;
+  for (const n of picking.single?.keys() ?? []) {
+    const line = model.edges[n].map(toScreen);
+    for (let k = 1; k < line.length; k++) {
+      const [ax, ay, az] = line[k - 1], [bx, by, bz] = line[k], l = (bx - ax) ** 2 + (by - ay) ** 2, s = l ? Math.max(0, Math.min(1, ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / l)) : 0;
+      const away = Math.hypot(px - ax - s * (bx - ax), py - ay - s * (by - ay)), score = away + (az + s * (bz - az) < behind ? 100 : 0);
+      if (away < 10 && (!best || score < best.score)) best = { edge: n, score };
+    }
+  }
+  return best && { edge: best.edge };
+}
+const straight = (face) => { const n = model.flat[face]; return n && n.some((v) => Math.abs(v) > .9999) ? n : null; };
+function aim(px, py) { // what a click there would take
+  if (!model) return null;
+  if (picking?.what === "edges") return edgeUnder(px, py);
+  const hit = faceUnder(px, py);
+  if (!hit) return null;
+  if (picking?.what === "faces") return picking.single?.has(hit.face) ? { face: hit.face } : null;
+  if (picking?.what === "spot") return straight(hit.face) ? hit : null;
+  return null;
+}
+async function clicked(px, py) {
+  if (!model) return;
+  if (picking?.what === "spot") {
+    const hit = faceUnder(px, py);
+    if (!hit) return void ($("ask-text").textContent = "That missed the part. Click on the part itself.");
+    if (!straight(hit.face)) return void ($("ask-text").textContent = "That face is round or slanted. Click a flat one that looks straight along X, Y or Z.");
+    const why = await picking.done(hit.at, straight(hit.face));
+    if (why) $("ask-text").textContent = why; else stopPicking();
+    return;
+  }
+  if (picking) {
+    const hit = aim(px, py), n = hit?.edge ?? hit?.face;
+    if (n === undefined) return;
+    const have = refsTo(n);
+    if (have.length) for (const r of have) picking.refs.delete(r); else picking.refs.add(picking.single.get(n));
+    return countPicked();
+  }
+  const hit = faceUnder(px, py);
+  if (!hit) return choose(null);
+  const made = model.made_by[hit.face].at(-1);
+  if (step(made)) choose(mainOf(made), made);
+}
+const fingers = new Map();
+let pressed = null;
+canvas.addEventListener("pointerdown", (e) => { pressed = [e.clientX, e.clientY]; fingers.set(e.pointerId, pressed); canvas.setPointerCapture(e.pointerId); });
+for (const end of ["pointerup", "pointercancel"]) canvas.addEventListener(end, (e) => fingers.delete(e.pointerId));
+canvas.addEventListener("click", (e) => { if (pressed && Math.hypot(e.clientX - pressed[0], e.clientY - pressed[1]) < 5) clicked(e.offsetX, e.offsetY); });
+canvas.addEventListener("pointermove", (e) => {
+  const last = fingers.get(e.pointerId);
+  if (!last) { if (picking) { const next = aim(e.offsetX, e.offsetY); if (next?.edge !== hover?.edge || next?.face !== hover?.face) { hover = next; paintFaces(); repaint(); } } return; }
+  const dx = e.clientX - last[0], dy = e.clientY - last[1];
+  if (fingers.size === 2) { const other = [...fingers].find(([id]) => id !== e.pointerId)[1], before = Math.hypot(last[0] - other[0], last[1] - other[1]); if (before > 0) zoom(Math.hypot(e.clientX - other[0], e.clientY - other[1]) / before); }
+  else if (e.shiftKey || e.buttons & 6) { eye.x += 2 * dx / canvas.clientWidth; eye.y -= 2 * dy / canvas.clientHeight; } else spin(dx * .008, dy * .008);
+  fingers.set(e.pointerId, [e.clientX, e.clientY]); repaint();
+});
+function spin(yaw, pitch) { eye.yaw += yaw; eye.pitch = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, eye.pitch + pitch)); repaint(); }
+function zoom(by, px = canvas.clientWidth / 2, py = canvas.clientHeight / 2) { // about the pointer
+  const next = Math.max(.2, Math.min(60, eye.zoom * by)), real = next / eye.zoom, x = px / canvas.clientWidth * 2 - 1, y = 1 - py / canvas.clientHeight * 2;
+  Object.assign(eye, { zoom: next, x: x - (x - eye.x) * real, y: y - (y - eye.y) * real }); repaint();
+}
+canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+canvas.addEventListener("wheel", (e) => { e.preventDefault(); zoom(Math.exp(-e.deltaY * .0012), e.offsetX, e.offsetY); }, { passive: false });
+canvas.addEventListener("keydown", (e) => { const move = { ArrowLeft: [-.1, 0], ArrowRight: [.1, 0], ArrowUp: [0, -.1], ArrowDown: [0, .1] }[e.key]; if (move) spin(...move); else if (e.key === "+" || e.key === "=") zoom(1.15); else if (e.key === "-") zoom(1 / 1.15); else return; e.preventDefault(); });
+const LOOKS = { corner: [-.7, .45], front: [0, 0], top: [0, Math.PI / 2], right: [-Math.PI / 2, 0] };
+for (const b of document.querySelectorAll("[data-look]")) b.addEventListener("click", () => { [eye.yaw, eye.pitch] = LOOKS[b.dataset.look]; fit(); });
+$("fit").addEventListener("click", fit);
+new ResizeObserver(repaint).observe(canvas);
+
+(async () => {
+  if (gl) { paintSolid = compile(SOLID, ["turn", "centre", "scale", "shift", "far"]); paintLine = compile(LINE, ["turn", "centre", "scale", "shift", "far", "pixel", "wide", "lift", "color"]); }
+  else say("This browser cannot show 3D. The steps can still be changed.");
+  take(await ask("state"));
+})().catch((error) => { if (!(error instanceof Gone)) say(`The editor could not start: ${error.message}`); });
+</script>
+</body>
+</html>

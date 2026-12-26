@@ -55,6 +55,9 @@ input[type=number] { font: inherit; color: var(--text); background: var(--bg); b
 .wide { width: 100%; min-height: 36px; margin-top: 12px; }
 ol { margin: 6px 0; padding-left: 24px; color: var(--dim); }
 li + li { margin-top: 4px; }
+#steps span { color: var(--dim); }
+#steps li + li { margin-top: 0; }
+code { font: inherit; color: var(--text); overflow-wrap: anywhere; }
 .tests { display: grid; gap: 4px; }
 .tests button { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; min-height: 44px; align-items: center; text-align: left; }
 .tests button[aria-pressed=true] { border-color: var(--accent); }
@@ -108,6 +111,7 @@ canvas.picking { cursor: crosshair; }
   <dl id="facts"></dl>
   <section id="checks-box"><h2>Checks</h2><ul id="checks"></ul></section>
   <section id="parts-box"><h2>Parts</h2><div id="parts"></div></section>
+  <section id="steps-box"><h2>Steps</h2><ul id="steps"></ul><p>To change them, run <code id="steps-edit"></code></p></section>
   <section id="sizes-box"><h2>Sizes</h2><dl id="sizes"></dl></section>
   <section id="files-box"><h2>Files</h2><dl id="files"></dl></section>
   <div id="notes"></div>
@@ -214,7 +218,14 @@ for (const note of data.notes) {
   const p = document.createElement("p");
   p.textContent = note; $("notes").append(p);
 }
-for (const name of ["checks", "sizes", "files"]) $(name + "-box").hidden = !data[name].length;
+for (const [depth, name, what, size] of data.steps) {
+  const li = document.createElement("li"), more = document.createElement("span");
+  li.style.paddingLeft = `${depth * 16}px`; li.textContent = name; more.textContent = `  ${what}${size ? ` ${size}` : ""}`;
+  li.append(more); $("steps").append(li);
+}
+// a saved page has no CAD kernel, so the steps are changed in the editor that Mirum opens
+$("steps-edit").textContent = `mirum edit "${decodeURIComponent(location.pathname.split("/").at(-2) || "the part's folder")}"`;
+for (const name of ["checks", "steps", "sizes", "files"]) $(name + "-box").hidden = !data[name].length;
 $("parts-box").hidden = data.parts.length < 2;
 
 // ---- the 3D view
