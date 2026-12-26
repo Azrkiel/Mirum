@@ -70,6 +70,8 @@ def keep(data: bytes) -> str:
         try:
             _put(_at(digest), data)
         except OSError as exc:
+            if _at(digest).is_file():  # somebody else just did
+                return digest
             raise SizeError(f'Mirum cannot keep a copy of the file in {folder()}: {exc.strerror}') from None
         _tidy()
     return digest
