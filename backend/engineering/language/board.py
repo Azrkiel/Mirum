@@ -20,7 +20,7 @@ from .expressions import Interval, Val, _Evaluator
 from .parser import V0_6, parse_v0_6, sniff_version
 from .syntax import BoardDecl, CheckDecl, LetDecl, ListV2, Quantity, Ref, String
 
-__all__ = ['BOARD_RECORD_VERSION', 'COMPILER_VERSION', 'CompiledBoard', 'compile_board']
+__all__ = ['BOARD_RECORD_VERSION', 'COMPILER_VERSION', 'CompiledBoard', 'compile_board', 'engine_refusal']
 
 BOARD_RECORD_VERSION = 'mirum_board_ir_v0_1'
 COMPILER_VERSION = 'mirum_mel_compiler_v0_6'
@@ -601,3 +601,15 @@ def compile_board(source: bytes | str, *, source_id: str | None = None, deadline
         from .semantic import _ZERO
         raise make('MEL-P003', _ZERO, 'a board needs language mirum "0.6"')
     return _Board(parse_v0_6(data), data, source_id, deadline_s, clock).run()
+
+
+def engine_refusal(board: CompiledBoard, message: str):
+    """MEL-X006: what the engine says against a board that compiles, at the place in the source that it is about."""
+    fields = [('part', 'package', 'package'), ('part', 'pins', 'pin'), ('part', 'value', 'value'), ('part', 'model', 'model'), ('part', 'at', 'place')]
+    for word in re.findall(r'[A-Za-z_]\w*', message):
+        for kind in ('part', 'source', 'net', 'track', 'via'):
+            if (kind, word) in board.places:
+                field = next((f for k, f, said in fields if k == kind and said in message and (kind, word, f) in board.places), None)
+                return make('MEL-X006', board.places[(kind, word, field) if field else (kind, word)], message, field_name=field).diagnostic
+    whole = next(iter(board.places.values()))
+    return make('MEL-X006', whole, message).diagnostic
