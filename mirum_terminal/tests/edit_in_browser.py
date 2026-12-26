@@ -295,7 +295,7 @@ def lamp(page, shot):
     page.click('#board-text')
     page.fill('#text-code', page.input_value('#text-code').replace('thickness = 1.6 mm', 'thickness = 1.2 mm'))
     page.click('#text-apply')
-    page.wait_for_selector('#ask-text', state='hidden')
+    page.wait_for_selector('#ask-source', state='hidden')
     built(page)
     assert '40 x 24 x 1.2 mm' in page.inner_text('#board')
     shot('5-new-board')
