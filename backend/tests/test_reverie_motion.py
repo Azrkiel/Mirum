@@ -4,7 +4,7 @@ from fractions import Fraction
 
 import pytest
 from hypothesis import assume, given, settings, strategies as st
-from hypothesis_profiles import examples
+from tests.hypothesis_profiles import examples
 
 from engineering.program import assembly_tree as T
 from engineering.program import motion
