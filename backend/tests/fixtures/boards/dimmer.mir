@@ -1,0 +1,39 @@
+language mirum "0.6";
+
+// Copper on one side: a transistor turns a lamp on.
+board dimmer {
+  let wide = 0.6 mm;
+
+  stack { layers = 1; copper = 70 um; }
+  outline { size = [40 mm, 30 mm]; }
+  limits { clearance = 0.2 mm; track_width = 0.4 mm; }
+
+  part J1 = connector { package = "screw-2"; at = [8 mm, 15 mm]; turn = 270 deg; }
+  part R1 = resistor { package = "axial-10.16"; at = [20 mm, 24 mm]; value = 10 kohm; }
+  part Q1 = npn {
+    package = "TO-92";
+    at = [32 mm, 15 mm];
+    pins = [["1", "E"], ["2", "B"], ["3", "C"]];
+    model = ".model BC547 NPN (IS=2e-14 BF=300 VAF=60 RB=10 RC=1)";
+  }
+  part R2 = resistor { package = "axial-10.16"; at = [20 mm, 6 mm]; value = 470 ohm; }
+
+  net VCC = [J1.1, R1.1, R2.1];
+  net BASE = [R1.2, Q1.B];
+  net LOW = [R2.2, Q1.C];
+  net GND = [J1.2, Q1.E];
+
+  source V1 = dc { plus = VCC; minus = GND; voltage = 12 V; }
+
+  track VCC { width = wide; points = [R1.1, J1.1]; bend = "y_first"; }
+  track VCC { width = wide; points = [J1.1, [4 mm, 6 mm], R2.1]; bend = "x_first"; }
+  track BASE { width = wide; points = [R1.2, Q1.B]; bend = "x_first"; }
+  track LOW { width = wide; points = [R2.2, Q1.C]; bend = "x_first"; }
+  track GND { width = wide; points = [J1.2, Q1.E]; }
+
+  simulate op;
+
+  check current(R2) >= 20 mA;
+  check voltage(LOW) <= 300 mV;
+  check rules;
+}

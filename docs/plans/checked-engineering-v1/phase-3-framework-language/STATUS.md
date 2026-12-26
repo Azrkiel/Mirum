@@ -75,6 +75,14 @@ Plan: Kevin's doc "MEL scale plan: U1 to U4"; U1 plan [2026-12-22-mel-u1-query.m
 | U4 local half (parallel local builds, build store keyed by the kernel binary, composed recheck, query memo on disk) | merged (PR #221, `2ca3666`); every item passes in CI (jobs `mel-u4-local` in the gate image, `mel-u4-ten-million`) and locally after a recorded rerun (first runs missed items 4 and 5; causes fixed, actuals kept): the 1,000-part slice byte-identical in parallel and in one process (2.4x on 4 cores), 1,000/1,000 warm-store checks equal with none used, 5/5 poisoned entries refused, 3 units rechecked after a one-part edit, the 10,000,000-step model's 20 edits within 127 ms with a restart rerunning 0 queries, peak 3.2 GB; Kevin chose to keep rebuilding parts (no stored build stands in for one, 2026-12-22); the distributed half waits on his yes to a shared store | [U4.md](evidence/mel-scale/U4.md), [U4-local-ci.json](evidence/mel-scale/U4-local-ci.json), [U4-ten-million-ci.json](evidence/mel-scale/U4-ten-million-ci.json), plan [2026-12-22-mel-u4-local.md](../../2026-12-22-mel-u4-local.md) |
 | U4 distributed half, shared store client (packs, hash-checked fetch, cross-machine build checks, free-tier request budget) | merged (PR #229, `b1cc8a7`); items 1 to 7 pass in CI (jobs `mel-u4-shared`, `mel-u4-shared-builds` in the gate image) and locally: AWS signature examples equal, round trips byte-identical through a directory and an S3 stand-in, every poisoned case refused, the budget never exceeded, two local machines agree on 40 of 40 parts with nothing taken, the 10,000-part model sized at about 193 MB and 7 requests a machine; the real bucket and remote workers wait on the owner (Oracle's free ARM machines cannot run the pinned kernel) | [U4-shared.md](evidence/mel-scale/U4-shared.md), [U4-shared-pure-local.json](evidence/mel-scale/U4-shared-pure-local.json), [U4-shared-builds-local.json](evidence/mel-scale/U4-shared-builds-local.json), [U4-shared-pure-ci.json](evidence/mel-scale/U4-shared-pure-ci.json), [U4-shared-builds-ci.json](evidence/mel-scale/U4-shared-builds-ci.json) |
 
+## Reverie 0.6 (circuit boards)
+
+Plan: [2026-12-26-circuit-boards.md](../../2026-12-26-circuit-boards.md). Spec: [LANGUAGE-0.6.md](LANGUAGE-0.6.md).
+
+| Phase | State | Evidence |
+|---|---|---|
+| R1 `board` units, electric dimensions and checks | in review; the frozen cases pass locally and in the CI job `reverie-boards` | `backend/tests/test_reverie_boards.py`, `backend/tests/board_cases.py` |
+
 ## MEL roadmap (M4)
 
 Plan: [2026-12-22-mel-m4-patches.md](../../2026-12-22-mel-m4-patches.md). Source: Kevin's doc "MEL roadmap: KCL's power, still checkable".

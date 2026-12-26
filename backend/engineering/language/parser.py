@@ -500,12 +500,13 @@ class _ParserV3(_ParserV2):
 
 # ---------------------------------------------------------------- Reverie 0.4 (LANGUAGE-0.4.md)
 
-from .lexer import tokenize_v0_4, tokenize_v0_5  # noqa: E402
-from .syntax import (CheckDecl, Clause, Compare, ComponentDecl, ExportDecl, ImportDecl, Measured,  # noqa: E402
+from .lexer import tokenize_v0_4, tokenize_v0_5, tokenize_v0_6  # noqa: E402
+from .syntax import (BoardDecl, CheckDecl, Clause, Compare, ComponentDecl, ExportDecl, ImportDecl, Measured,  # noqa: E402
                      Param, PlaceDecl, Ref, UseDecl)
 
 V0_4 = '0.4'
 V0_5 = '0.5'  # Reverie 0.5 (LANGUAGE-0.5.md): 0.4 plus typed faces and edges (R4)
+V0_6 = '0.6'  # Reverie 0.6 (LANGUAGE-0.6.md): boards. Not a construction version: a circuit engine makes them
 CONSTRUCTION_VERSIONS = (V0_2, V0_3, V0_4, V0_5)
 
 
@@ -517,6 +518,11 @@ def parse_v0_4(source: bytes | str) -> ProgramV2:
 def parse_v0_5(source: bytes | str) -> ProgramV2:
     tokens, comments = tokenize_v0_5(source)
     return _ParserV5(tokens, comments).program()
+
+
+def parse_v0_6(source: bytes | str) -> ProgramV2:
+    tokens, comments = tokenize_v0_6(source)
+    return _ParserV6(tokens, comments).program()
 
 
 def parse_construction(source: bytes | str) -> ProgramV2:  # noqa: F811 - 0.4 joins the 0.2 and 0.3 frontends
@@ -842,4 +848,132 @@ class _ParserV5(_ParserV4):
         limit = self._value(1)
         end = self._punct(';', "';'")
         return CheckDecl('clearance', tuple(subjects), op.text, limit, Span(tok.span.start, end.span.end), what.span,
+                         Notes(lead, self._take_trailing(end.span.end.line)))
+
+
+class _ParserV6(_ParserV5):
+    """Reverie 0.6: one board (LANGUAGE-0.6.md). Its words are the 0.5 words; its items are its own:
+
+        board    = "board" name "{" {let | item | check} "}"
+        item     = ("stack" | "outline" | "limits") block
+                 | "hole" name block | ("track" | "via") name block
+                 | ("part" | "source") name "=" name block
+                 | "net" name "=" list ";"
+                 | "simulate" name (";" | block)
+        check    = "check" name ["(" ref {"," ref} ")" comparison value] ";"
+        block    = "{" {name "=" value ";"} "}"
+        ref      = name {"." (name | digits)}
+    """
+
+    VERSION = V0_6
+    BARE = ('stack', 'outline', 'limits')
+
+    def _components(self) -> tuple:
+        return ()
+
+    def _block_keyword(self) -> Token:
+        if self.tok.kind == 'keyword' and self.tok.text == 'board':
+            self.unit_kind = 'board'
+            return self._advance()
+        if self.tok.kind == 'keyword' and self.tok.text in ('design', 'part', 'assembly', 'component'):
+            raise make('MEL-C036', self.tok.span, f'A 0.6 file is a board. A {self.tok.text} is written in 0.5')
+        return self._keyword('board')
+
+    def _name(self) -> Token:
+        # Inside a block and as the name of a pin, a word such as via or hole is only a name.
+        if self.in_block and self.tok.kind == 'keyword':
+            return self._advance()
+        return super()._name()
+
+    in_block: bool = False
+
+    def _fields(self, lead):
+        brace = self._punct('{', "'{'")
+        notes = Notes(lead, self._take_trailing(brace.span.end.line))
+        self.in_block = True
+        fields, close, close_notes = self._block()
+        self.in_block = False
+        return fields, close, notes, close_notes
+
+    def _field(self, lead):
+        name = self._name()
+        self.in_block = False  # a value reads names as everywhere
+        self._punct('=', "'='")
+        value = self._value(3)
+        mid = self._take_before(self.tok.span.start.offset)
+        end = self._punct(';')
+        self.in_block = True
+        return Field(name.text, value, Span(name.span.start, end.span.end), name.span,
+                     Notes(lead + mid, self._take_trailing(end.span.end.line)))
+
+    def _item(self, lead: tuple[str, ...]):
+        tok = self.tok
+        word = tok.text if tok.kind in ('ident', 'keyword') else ''
+        if tok.kind == 'keyword' and word == 'let':
+            return super()._item(lead)
+        if tok.kind == 'keyword' and word == 'check':
+            return self._check(lead)
+        if tok.kind == 'ident' and word in self.BARE:
+            self._advance()
+            fields, close, notes, close_notes = self._fields(lead)
+            return BoardDecl(word, None, None, fields, None, Span(tok.span.start, close.span.end), tok.span, tok.span,
+                             notes, close_notes)
+        if tok.kind != 'keyword' or word not in ('hole', 'part', 'net', 'source', 'track', 'via', 'simulate'):
+            if tok.kind == 'eof' or tok.kind == 'punct':
+                raise self._unexpected('an item of a board')
+            raise make('MEL-C036', tok.span, f'A board cannot hold {snippet(tok.text)!r}. It holds let, stack, outline, '
+                       'limits, hole, part, net, source, track, via, simulate and check')
+        self._advance()
+        name = self._name()
+        kind = None
+        if word in ('part', 'net', 'source'):
+            self._punct('=', "'='")
+            if word == 'net':
+                value = self._value(3)
+                end = self._punct(';', "';'")
+                return BoardDecl(word, name.text, None, (), value, Span(tok.span.start, end.span.end), name.span,
+                                 name.span, Notes(lead, self._take_trailing(end.span.end.line)))
+            kind = self._name()
+        elif word == 'simulate':
+            kind = name
+            if self._is(';'):
+                end = self._advance()
+                return BoardDecl(word, None, kind.text, (), None, Span(tok.span.start, end.span.end), kind.span,
+                                 kind.span, Notes(lead, self._take_trailing(end.span.end.line)))
+        fields, close, notes, close_notes = self._fields(lead)
+        return BoardDecl(word, None if word == 'simulate' else name.text, kind.text if kind else None, fields, None,
+                         Span(tok.span.start, close.span.end), name.span, (kind or name).span, notes, close_notes)
+
+    def _ref(self) -> Ref:
+        first = self._advance()
+        parts, end = [first.text], first.span.end
+        while self._is('.'):
+            self._advance()
+            if self.tok.kind not in ('ident', 'keyword'):
+                raise self._unexpected('a name after .')
+            part = self._advance()
+            parts.append(part.text)
+            end = part.span.end
+        return Ref(tuple(parts), Span(first.span.start, end))
+
+    def _check(self, lead):
+        tok = self._advance()
+        what = self._name()
+        subjects, op, limit = [], None, None
+        if self._is('('):
+            self._advance()
+            while True:
+                if self.tok.kind != 'ident':
+                    raise self._unexpected('a name')
+                subjects.append(self._ref())
+                if not self._is(','):
+                    break
+                self._advance()
+            self._punct(')', "')'")
+            if not (self.tok.kind == 'punct' and self.tok.text in self.COMPARISONS):
+                raise self._unexpected('a comparison (<= or >=)')
+            op = self._advance().text
+            limit = self._value(3)
+        end = self._punct(';', "';'")
+        return CheckDecl(what.text, tuple(subjects), op, limit, Span(tok.span.start, end.span.end), what.span,
                          Notes(lead, self._take_trailing(end.span.end.line)))
