@@ -93,7 +93,7 @@ class Placing(Values):
         from engineering.language.syntax import String
         found, unit = self.found[item.name], self.design_of(item.name)
         out = {'name': item.name, 'label': label(item.name), 'kind': item.kind, 'design': unit, 'design_label': label(unit),
-               'assembly': self.model.kind(unit) == 'assembly', 'count': found.get('count', 1), 'note': ' '.join(t.strip() for t in item.notes.leading)[:300],
+               'assembly': self.model.kind(unit) == 'assembly', 'bought': self.model.kind(unit) == 'solid', 'count': found.get('count', 1), 'note': ' '.join(t.strip() for t in item.notes.leading)[:300],
                'at': [number(float(Fraction(v))) for v in found['transform']['move']], 'points': self.points(unit),
                'heights': self.heights(unit) if self.model.kind(unit) == 'part' and item.kind == 'place' else None,
                'anchors': self.anchors(item.name) if item.kind == 'place' else [], 'attach': None, 'move': None, 'turn': [], 'pattern': None}
@@ -341,7 +341,7 @@ def _use(placing: Placing, unit: str, within: Model | None = None) -> tuple[Plac
     for name, target in placing.imports.items():
         if target == unit:
             return placing, name
-    kind = (within or placing.model).kind(unit)
+    kind = 'assembly' if (within or placing.model).kind(unit) == 'assembly' else 'part'
     name = _new_name(placing, unit if within is None else f'{unit}_design')  # a new part keeps its own name for where it is placed
     new = _parsed(f'use {kind} {name} = {unit};')[0]
     items = list(placing.program.items)
@@ -599,7 +599,7 @@ def _in_step(before: Model, unit: str, after: Model) -> tuple[Model, tuple]:
     also = []
     from engineering.language.syntax import LetDecl
     still = {i.name for i in assembly._parse(after.sources[unit]).items if isinstance(i, LetDecl)}
-    for key, old in own[unit].items():
+    for key, old in own.get(unit, {}).items():  # a bought part shares no sizes
         others = [n for n in same.get(key, ()) if n != unit and n in after.sources]
         if not others or key in now and (now[key].default, now[key].unit) == (old.default, old.unit) or key not in still:
             continue
@@ -623,8 +623,8 @@ def change(model: Model, unit: str, edit: dict) -> Change:
     try:
         if unit in model.on_board:
             raise EditError('A circuit board is made from its own file. Change that, and make the board again')
-        if model.kind(unit) == 'part':
-            made = steps.change(model.sources[unit], edit)
+        if (kind := model.kind(unit)) in ('part', 'solid'):
+            made = steps.change(model.sources[unit], edit, bought=kind == 'solid')
             done = Change(model.changed(unit, made.source), made.what, made.show)
         else:
             make = _EDITS.get(edit.get('do')) if isinstance(edit.get('do'), str) else None

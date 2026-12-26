@@ -112,6 +112,8 @@ def compile_design(source: bytes):
             program = parse_construction(source)
             if program.unit_kind == 'assembly':
                 raise SizeError('This is an assembly of several parts, not one part')
+            if program.unit_kind == 'solid':
+                raise SizeError('This is a bought part, the STEP file of its maker. Place it in an assembly')
             from .assembly import _one_part
             _one_part(program, program.design)
             _check_growth(program.items, program.header)
@@ -121,15 +123,35 @@ def compile_design(source: bytes):
             raise SizeError('Mirum in the terminal builds Reverie 0.2, 0.3 and 0.5 designs')
         compiled = compile_construction(source)
     except ReverieError as exc:
-        d = exc.diagnostic
-        raise DesignError(f'{plain(d.message, 300)} (line {d.span.start.line}, {d.code})', {
-            'code': d.code, 'message': d.message, 'hint': d.hint, 'line': d.span.start.line,
-            'column': d.span.start.column}) from None
+        raise _error(exc.diagnostic) from None
     support = construct_supports(compiled.ir, 'occt')
     if not support.supported:
         d = support.diagnostics[0]
         raise DesignError(f'{plain(d.message, 300)} ({d.code})', {'code': d.code, 'message': d.message, 'hint': d.hint})
     return compiled
+
+
+def compile_solid(source: bytes):
+    """The compiled source of a bought part (``CompiledSolid``), or ``DesignError``. Pure: no CAD kernel."""
+    use_backend()
+    from engineering.language.diagnostics import ReverieError
+    from engineering.language.parser import parse_construction
+    from engineering.language.semantic import compile_construction
+    if len(source) > MAX_SOURCE:
+        raise SizeError('The design file is larger than 64 KB')
+    try:
+        program = parse_construction(source)
+        if program.unit_kind != 'solid':
+            raise SizeError('A bought part stays one: solid, a name, its points and its file')
+        _check_growth(program.items, program.header)
+        return compile_construction(source)
+    except ReverieError as exc:
+        raise _error(exc.diagnostic) from None
+
+
+def _error(d) -> DesignError:
+    return DesignError(f'{plain(d.message, 300)} (line {d.span.start.line}, {d.code})', {
+        'code': d.code, 'message': d.message, 'hint': d.hint, 'line': d.span.start.line, 'column': d.span.start.column})
 
 
 def shape(source: bytes, *, id: str, title: str, about: str = '') -> Shape:

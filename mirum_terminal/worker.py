@@ -322,6 +322,26 @@ def _reverie(source: bytes, name: str, out: Path, say):
             'meshes': _step_meshes(out / f'{name}.step', name.replace('-', ' ').capitalize())}
 
 
+def _solid(compiled, part: str) -> tuple:
+    """(the shape, what was measured) of a bought part, from the STEP file that its maker gives."""
+    from engineering.program import solid_build
+    from mirum_terminal import solids
+    from mirum_terminal.assembly import label
+    digest = compiled.unit(part).file_sha256
+    path = solids.file(digest)
+    if path is None:
+        raise BuildFailed(f'{label(part)}: its STEP file is not there any more. Add it again from its file')
+    try:
+        return solid_build.read(path, digest)
+    except solid_build.Refused as exc:
+        raise BuildFailed(f'{label(part)} cannot be used. {exc} ({solid_build.CODE})') from None
+
+
+def _cell(text: str | None) -> str:
+    """Text from a design in a table: never the start of a formula."""
+    return '' if text is None else f"'{text}" if text[:1] in '=+-@\t' else text
+
+
 def _part(compiled, folder: Path):
     """One Reverie part built, saved as ``model.step`` in ``folder``, read back and measured."""
     from engineering.program.adapters import _occt_construct_worker as occt
@@ -335,7 +355,7 @@ def _part(compiled, folder: Path):
 def _assembly(model, name: str, out: Path, say, *, strict: bool = False):
     """Every part built once, placed, checked against all the others, and written as one STEP file."""
     import cadquery as cq
-    from engineering.program import assembly_build, assembly_tree
+    from engineering.program import assembly_build, assembly_tree, solid_build
     from engineering.program.assembly_certificate import certificate
     from engineering.program.certificate import certificate as part_certificate
     from engineering.program.source_map import source_map
@@ -344,9 +364,14 @@ def _assembly(model, name: str, out: Path, say, *, strict: bool = False):
     label, names = assembly.label, compiled.names
     parts, work = out / assembly.PARTS, out.parent / f'{out.name}-parts'
     parts.mkdir()
-    shapes, certificates, built = {}, {}, {}
+    shapes, certificates, built, bought = {}, {}, {}, {}
     on, boards = model.on_board, dict(model.boards)
     for n, part in enumerate(compiled.parts, 1):
+        if part in compiled.bought:
+            say(f'Reading and measuring {label(part)}, part {n} of {len(compiled.parts)}')
+            shapes[compiled.hashes[part]], bought[part] = _solid(compiled, part)
+            certificates[compiled.hashes[part]] = solid_build.certificate(compiled.unit(part), bought[part])
+            continue
         what = f'what lies on the {assembly.board_title(on[part])}' if part in on else label(part)
         say(f'Building {what}, part {n} of {len(compiled.parts)}')
         folder, unit, h = work / part, compiled.unit(part), compiled.hashes[part]
@@ -373,19 +398,19 @@ def _assembly(model, name: str, out: Path, say, *, strict: bool = False):
         measured = found[h] = assembly_build.run(
             compiled.graph, unit=h, shapes=shapes, names=names, step_path=out / f'{name}.step' if h == root else
             parts / f'{assembly.file_name(names[h])}.step' if names[h] in boards else None, going=going)
-        measured['parts_built'] = len(compiled.parts)
+        measured['parts_built'] = len(built)
         certificates[h] = certificate(unit.compiled, measurement=measured, children=certificates)
-    step = found[root]['step']
-    if not step['matches'] or step['brep']['solids'] != compiled.placed or not step['brep']['max_placement_error_mm'] <= 1e-6:
+    step, (top, nodes) = found[root]['step'], assembly_tree.load(compiled.graph)
+    in_file = sum(bought[p]['bodies'] if (p := names[leaf.content_sha256]) in bought else 1 for _, leaf, _ in assembly_tree.leaves(top))
+    if not step['matches'] or step['brep']['solids'] != in_file or not step['brep']['max_placement_error_mm'] <= 1e-6:
         raise BuildFailed('The finished file does not hold every part where the design puts it')
-    top, nodes = assembly_tree.load(compiled.graph)
     for h, part in assembly_tree.parts_of(top).items():
         part.box = tuple(found[root]['boxes'][h])
     between = Between(top, compiled, shapes, assembly_build, found[root]['checks'])
     if strict and between.overlaps:
         raise BuildFailed(f'{assembly.OVERLAP}: ' + '; '.join([c['name'] for c in between.checks()] + between.notes()))
     listed, notes_on_ways, joints = assembly.parts_list(compiled), [], []
-    checks = [{'name': f'{len(listed)} different parts, each one closed, valid solid', 'passed': all(
+    checks = [{'name': f'{len(listed)} different parts, each {"made of closed, valid solids" if any(b["bodies"] > 1 for b in bought.values()) else "one closed, valid solid"}', 'passed': all(
                    abs(b.measured['volume'] - b.reread['volume']) <= 1e-6 * abs(b.measured['volume']) for b in built.values())},
               {'name': f'All {compiled.things} parts are in the file, each where the design puts it', 'passed': True},
               *between.checks(), *_asked(compiled, found), *_boards(model)]
@@ -406,19 +431,23 @@ def _assembly(model, name: str, out: Path, say, *, strict: bool = False):
                 notes.append(f'{label(part)}: {p["id"]} was asked for, but Mirum cannot measure it here.')
             else:
                 checks.append({'name': f'{label(part)}: {p["kind"].replace("_", " ")}', 'passed': p['state'] == 'passed'})
-    sizes = {part: made.measured['bbox'] for part, made in built.items()}
-    volumes = {part: made.measured['volume'] for part, made in built.items()}
+    sizes = {part: made.measured['bbox'] for part, made in built.items()} | {part: m['bbox'] for part, m in bought.items()}
+    volumes = {part: made.measured['volume'] for part, made in built.items()} | {part: m['volume'] for part, m in bought.items()}
     for board in boards:
         inside = [(assembly_tree.box_of(t, part.box), volumes[names[part.content_sha256]]) for _, part, t in assembly_tree.leaves(nodes[compiled.hashes[board]])]
         sizes[board] = [*(min(b[k] for b, _ in inside) for k in range(3)), *(max(b[k + 3] for b, _ in inside) for k in range(3))]
         volumes[board] = sum(v for _, v in inside)
     with open(out / 'parts-list.csv', 'w', encoding='utf-8', newline='') as handle:
         rows = csv.writer(handle)
-        rows.writerow(['part', 'quantity', 'length x (mm)', 'width y (mm)', 'height z (mm)', 'volume of one (cm3)', 'file'])
+        rows.writerow(['part', 'quantity', 'length x (mm)', 'width y (mm)', 'height z (mm)', 'volume of one (cm3)', 'file', *(['bought', 'maker', 'number'] if bought else [])])
         for part, count in listed:
             b = sizes[part]
             rows.writerow([assembly.board_title(part) if part in boards else label(part), count, *(f'{b[k + 3] - b[k]:.2f}' for k in range(3)),
-                           f'{volumes[part] / 1000:.3f}', f'{assembly.PARTS}/{assembly.file_name(part)}.step'])
+                           f'{volumes[part] / 1000:.3f}', f'{assembly.PARTS}/{assembly.file_name(part)}.step',
+                           *(['yes' if part in bought else 'no', _cell(compiled.unit(part).maker), _cell(compiled.unit(part).number)] if part in bought else ['no', '', ''] if bought else [])])
+    if bought:
+        notes.append(f'Bought, not made: {_and([label(p) for p in bought])}. Mirum measured {"its file" if len(bought) == 1 else "their files"} and knows nothing else about '
+                     f'{"it" if len(bought) == 1 else "them"}.')
     _write_json(out / 'report.json', {'touching': between.record(), 'certificates': {names[h]: c for h, c in certificates.items()}})
     low, high = between.box
     volume = sum(volumes[p] * n for p, n in listed)
@@ -757,7 +786,8 @@ def _whole_drawing(model, folder: Path, *, title: str, name: str, given: dict, o
         board, file = part in boards, assembly.file_name(part)
         kinds.append(whole.Kind(assembly.label(part), n, f'{assembly.BOARDS}/{file}' if board else f'{assembly.PARTS}/{file}.step',
                                 solid.load(folder / assembly.PARTS / f'{file}.step'), board, Given(**{**given, **own.get(part, {}), 'notes': ()}),
-                                'CIRCUIT BOARD' if board else ''))
+                                'CIRCUIT BOARD' if board else f'BOUGHT {compiled.bought[part].number or compiled.bought[part].maker or ""}'.strip() if part in compiled.bought else '',
+                                part in compiled.bought))
     loose, _ = assembly_tree.load(compiled.graph, loose=compiled.graph.root)
 
     def at(values=None):
@@ -839,7 +869,7 @@ def _draw_whole(job: dict, path: Path, given: dict, say) -> dict:
     if made.drawn:
         files.append((f'{assembly.PARTS}{os.sep}', 'the design, a STEP file and a drawing (DXF) of each part'))
     return {'files': files, 'notes': notes, 'sizes': [], 'fitted': [],
-            'parts': [{'number': n, 'name': k.name, 'board': k.board, 'material': k.given.material} for n, k in enumerate(kinds, 1)]}
+            'parts': [{'number': n, 'name': k.name, 'board': k.board or k.bought, 'material': k.given.material} for n, k in enumerate(kinds, 1)]}
 
 
 def _compare(wanted: dict, result: dict, out: Path) -> None:
