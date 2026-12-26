@@ -42,15 +42,19 @@ board light {
 wrote it. When a connection finds no way, the page and the command say which one, and the board does not pass.
 [The language](plans/checked-engineering-v1/phase-3-framework-language/LANGUAGE-0.6.md) lists everything that a board can say.
 
+The example with planes shows where the voltage goes in filled copper: `mirum board examples/boards/plane`. A board in Reverie has tracks
+only. Draw filled areas in KiCad.
+
 ## What is checked
 
 | Check | What it does |
 |---|---|
 | `rules` | The rule check of the board and of its drawing, with the limits and the names that KiCad uses |
 | `works` | Whether each net stands its voltage and current: how warm its tracks get, and whether the gaps are wide enough |
+| Filled copper | How much voltage each filled area loses, where its current is the densest, and how warm it gets. The page can color it by the voltage lost or by the current |
 | `voltage`, `current`, `power` | What you ask for, at the hardest moment of the simulation |
 
-A board of KiCad gets the first two. The second needs a drawing beside the board, and a simulation model for every part
+A board of KiCad gets the first three. The second and third need a drawing beside the board, and a simulation model for every part
 ([Models](circuits.md#models)). A check that could not be decided does not count as passed.
 
 A board that works by these numbers can still fail: heat from other parts, damp, dust and radio noise are not in them. Have mains voltage

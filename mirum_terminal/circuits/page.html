@@ -94,6 +94,8 @@ polyline.grab { fill: none; }
 .curve { fill: none; stroke-width: 2; stroke-linejoin: round; }
 .cursor { stroke: var(--text); stroke-width: 1; }
 .cursor.b { stroke-dasharray: 6 4; }
+.unknown { fill: none; stroke: var(--bad); stroke-dasharray: 4 3; }
+.busy { opacity: .55; }
 .hair { stroke: var(--dim); stroke-width: 1; }
 .pull { fill: #f2b56b33; }
 @media (max-width: 860px) { body { display: flex; flex-direction: column-reverse; justify-content: flex-end; height: auto; } main { grid-template-rows: 60vh auto auto; } main.no-plot { grid-template-rows: 60vh auto; } main.no-drawing { grid-template-rows: auto auto; } button, select, input[type=text] { min-height: 44px; } }
@@ -117,6 +119,9 @@ polyline.grab { fill: none; }
     <p id="several-says" role="status"></p>
   </section>
   <section id="measured"><h2>Measured</h2><div class="scroll"><table id="measures"></table></div><p>Over the part of the plot that you see.</p></section>
+  <section id="harmonics" hidden><h2>Harmonics</h2><div class="scroll"><table id="overtones"></table></div></section>
+  <section id="roots" hidden><h2>Poles and zeros</h2><div class="scroll"><table id="places"></table></div><p>Every pole left of zero fades away. One at zero or above makes the circuit unstable.</p></section>
+  <section id="noise" hidden><h2>Noise over the whole range</h2><div class="scroll"><table id="noises"></table></div></section>
   <section id="rest"><h2>At rest</h2><div class="scroll"><table id="resting"></table></div></section>
   <section><h2>Save</h2><div class="row"><button id="save-csv">CSV</button><button id="save-png">Picture</button><button id="save-setup">Setup</button></div><p id="setup-how"></p></section>
   <section id="notes-box"><h2>Notes</h2><div id="notes"></div></section>
@@ -127,6 +132,7 @@ polyline.grab { fill: none; }
   </div>
   <div id="bar">
     <span class="row" id="cursor-box"><button id="cursor-a" aria-pressed="true">Cursor A</button><button id="cursor-b" aria-pressed="false">Cursor B</button><button id="whole">Whole range</button></span>
+    <select id="face" aria-label="What the plot shows" hidden><option value="time">Over time</option><option value="spectrum">Spectrum</option></select>
     <output id="between"></output>
     <span id="state" role="status"></span><button id="stop" hidden>Stop</button>
   </div>
@@ -148,7 +154,7 @@ const grow = (into, tree) => { for (const [tag, attributes, inner] of tree) { co
 
 // What the person set. It is what "Setup" saves.
 const setup = { analysis: data.setup.analysis, signals: data.setup.signals.map((name, i) => ({ name, slot: i })), values: { ...data.setup.values }, knobs: Object.keys(data.setup.values), series: data.setup.series, several: null };
-const seen = { rest: null, main: null, several: [], view: null, cursors: { a: null, b: null }, putting: "a", sheet: 0, box: null, tunable: [], signals: new Map() };
+const seen = { rest: null, main: null, several: [], view: null, cursors: { a: null, b: null }, putting: "a", sheet: 0, box: null, tunable: [], signals: new Map(), digital: new Map(), spectrum: false };
 
 // ---------------------------------------------------------------- the engine, in a worker
 
@@ -203,12 +209,12 @@ async function run(quick = false) {
     if (rest.status !== "pass") throw rest.refusal;
     resting(rest);
     const plotted = !/^\.op\b/i.test(setup.analysis), watch = setup.signals.map((s) => s.name);
-    let main = null; const several = [];
-    if (plotted && watch.length) {
-      main = await engine.ask(L.request(data.request, [setup.analysis], { tune, watch, ...more }));
+    let main = null; const several = [], self = /^\.(noise|pz|sp)\b/i.test(setup.analysis); // these say themselves what they show
+    if (plotted && (watch.length || self || seen.digital.size)) {
+      main = await engine.ask(L.request(data.request, [setup.analysis], { tune, ...(self ? {} : { watch }), ...more }));
       if (main.status !== "pass") throw main.refusal;
       for (const value of setup.several?.values ?? []) {
-        const one = await engine.ask(L.request(data.request, [setup.analysis], { tune: { ...tune, [setup.several.part]: value }, watch, ...more }));
+        const one = await engine.ask(L.request(data.request, [setup.analysis], { tune: { ...tune, [setup.several.part]: value }, ...(self ? {} : { watch }), ...more }));
         if (one.status !== "pass") { one.refusal.message = `With ${setup.several.part} at ${L.show(value, setup.several.unit)}: ${one.refusal.message}`; throw one.refusal; }
         several.push({ value, result: one.results[0] });
       }
@@ -253,9 +259,10 @@ function resting(report) {
     if (kind === "v") byNet.set(name, signal);
     else byPart.set(name, [...(byPart.get(name) ?? []), signal]);
   }
-  Object.assign(seen, { signals: own, byNet, byPart, rest: report.results[0] });
+  const digital = new Map((report.results[0].digital ?? []).map((d) => [L.shown(nets[d.name] ?? d.name), L.levelAt(d.changes, Infinity)]));
+  Object.assign(seen, { signals: own, byNet, byPart, digital, rest: report.results[0] });
   $("known").replaceChildren(...[...own.keys()].map((v) => make("option", { value: v })));
-  $("resting").replaceChildren(make("tbody", {}, ...[...byNet.values()].map((s) => make("tr", {}, make("th", { scope: "row" }, s.of), make("td", {}, L.show(s.value, "V"))))));
+  $("resting").replaceChildren(make("tbody", {}, ...[...byNet.values()].map((s) => make("tr", {}, make("th", { scope: "row" }, s.of), make("td", {}, L.show(s.value, "V")))), ...[...digital].filter(([name]) => !byNet.has(name)).map(([name, level]) => make("tr", {}, make("th", { scope: "row" }, name), make("td", {}, level)))));
   tunables(report.values);
   write();
 }
@@ -269,7 +276,7 @@ $("sheet").prepend(svg);
 function write() {
   if (!data.picture) return;
   const sheet = data.picture.sheets[seen.sheet], nets = new Map(), parts = new Map();
-  if ($("volts").checked) data.picture.nets.forEach((name, k) => { const s = seen.byNet?.get(name); if (s && name !== "GND") nets.set(k, L.show(s.value, "V", 3)); });
+  if ($("volts").checked) data.picture.nets.forEach((name, k) => { const s = seen.byNet?.get(name); if (s && name !== "GND") nets.set(k, L.show(s.value, "V", 3)); else if (seen.digital.has(name)) nets.set(k, seen.digital.get(name)); });
   // Where one number says it: a part with two pins.
   if ($("amps").checked) for (const p of sheet.parts) { const list = seen.byPart?.get(p.reference)?.filter((s) => s.unit === "A"); if (p.pins.length === 2 && list?.length === 1) parts.set(p.reference, L.show(Math.abs(list[0].value), "A", 3)); }
   const { tree, box } = L.drawing(sheet, { nets, parts });
@@ -305,12 +312,17 @@ function over(e) {
   const { net, part } = under(e);
   light(net ?? null);
   const list = net !== undefined ? [seen.byNet?.get(data.picture.nets[net])] : seen.byPart?.get(part) ?? [];
-  tip(e, net !== undefined ? data.picture.nets[net] : part, list.filter(Boolean).map((s) => [null, L.show(s.value, s.unit), s.name]));
+  const name = net !== undefined ? data.picture.nets[net] : part, rows = list.filter(Boolean).map((s) => [null, L.show(s.value, s.unit), s.name]);
+  tip(e, name, rows.length || !seen.digital.has(name) ? rows : [[null, seen.digital.get(name), "digital net"]]);
 }
 function pick(e) {
   const { net, part, sheet } = under(e);
   if (sheet !== undefined) { seen.sheet = +sheet; $("sheets").value = sheet; seen.box = null; return write(); }
-  if (net !== undefined) return add(`V(${data.picture.nets[net]})`);
+  if (net !== undefined) {
+    const name = data.picture.nets[net];
+    if (!seen.byNet?.has(name) && seen.digital.has(name)) return refuse({ message: `${name} is a digital net and has no voltage. Run an analysis over time, and its level is under the plot` });
+    return add(`V(${name})`);
+  }
   const list = seen.byPart?.get(part);
   if (!list?.length) return;
   const value = seen.tunable.find((v) => v.part === part);
@@ -363,7 +375,7 @@ function listed() {
 const color = (name) => COLORS[setup.signals.find((s) => s.name === name)?.slot ?? 0];
 /** The value of a signal at cursor A, or at rest. */
 function reading(name) {
-  const s = seen.main?.signals.find((q) => q.name === name), t = seen.cursors.a;
+  const s = seen.main?.signals?.find((q) => q.name === name), t = seen.cursors.a;
   if (!s || t === null) return "";
   return s.imaginary?.length ? L.show(Math.hypot(L.at(seen.main.x.values, s.values, t), L.at(seen.main.x.values, s.imaginary, t)), s.unit) : L.show(L.at(seen.main.x.values, s.values, t), s.unit);
 }
@@ -372,7 +384,7 @@ $("analysis-form").addEventListener("submit", (e) => {
   e.preventDefault();
   const wish = $("analysis").value.trim(), known = L.analysesOf(`\n${wish}`);
   $("analysis").setAttribute("aria-invalid", String(!known.length));
-  if (!known.length) return refuse({ message: "Write an analysis like .tran 1u 10m, .ac dec 20 10 1meg, .dc V1 0 5 0.1 or .op" });
+  if (!known.length) return refuse({ message: "Write an analysis like .tran 1u 10m, .ac dec 20 10 1meg, .dc V1 0 5 0.1, .noise V(out) V1 dec 10 10 100k or .op" });
   setup.analysis = wish;
   seen.view = null; seen.cursors = { a: null, b: null };
   run();
@@ -431,27 +443,35 @@ $("several-form").addEventListener("submit", (e) => {
 let shown = [];
 function draw() {
   listed();
-  const result = seen.main, box = $("plots"), plotted = Boolean(result);
+  const result = seen.main, box = $("plots"), plotted = Boolean(result?.x);
+  tables(result);
+  $("face").hidden = !result?.spectrum;
+  const spectrum = Boolean(result?.spectrum) && seen.spectrum;
   document.querySelector("main").classList.toggle("no-plot", !plotted);
   for (const id of ["plots", "cursor-box", "measured"]) $(id).hidden = !plotted;
   shown = [];
   box.replaceChildren();
   $("between").textContent = "";
   if (!plotted) return;
-  const { x, panels } = L.curves(result), ends = [x.values[0], x.values.at(-1)];
+  const { x, panels } = L.curves(result, spectrum), ends = [x.values[0], x.values.at(-1)];
+  const wave = !spectrum && result.digital?.length && x.unit === "s" ? result.digital.slice(0, MOST_LANES) : [];
   if (x.log && !(ends[0] > 0)) x.log = false;
   if (!seen.view || seen.view[0] >= ends[1] || seen.view[1] <= ends[0]) seen.view = ends;
-  for (const p of panels) for (const c of p.curves) c.color = color(c.name);
+  // Noise and the numbers between ports have names of their own, which take the colors in order.
+  const known = new Map(panels.flatMap((p) => p.curves).filter((c) => !setup.signals.some((s) => s.name === c.name)).map((c) => c.name).filter((v, i, all) => all.indexOf(v) === i).map((v, i) => [v, COLORS[i % COLORS.length]]));
+  const paint = (name) => known.get(name) ?? color(name);
+  for (const p of panels) for (const c of p.curves) c.color = paint(c.name);
   seen.several.forEach(({ result: one, value }, i) => {
-    const other = L.curves(one);
-    other.panels.forEach((p) => { const into = panels.find((q) => q.title === p.title); for (const c of p.curves) into?.curves.push({ ...c, x: other.x.values, color: color(c.name), value, faint: 0.35 + 0.65 * i / Math.max(seen.several.length - 1, 1) }); });
+    const other = L.curves(one, spectrum);
+    other.panels.forEach((p) => { const into = panels.find((q) => q.title === p.title); for (const c of p.curves) into?.curves.push({ ...c, x: other.x.values, color: paint(c.name), value, faint: 0.35 + 0.65 * i / Math.max(seen.several.length - 1, 1) }); });
     if (i === 0) for (const p of panels) p.curves = p.curves.filter((c) => c.value !== undefined);  // the compared ones stand alone
   });
-  const height = Math.max(150, Math.floor((box.clientHeight - 8) / panels.length));
+  const below = wave.length ? L.lanes(wave, x, seen.view, { width: 400 }).height : 0;
+  const height = Math.max(150, Math.floor((box.clientHeight - 8 - below) / Math.max(panels.length, 1)));
   const cursors = Object.entries(seen.cursors).filter(([, at]) => at !== null).map(([name, at]) => ({ name, at }));
   panels.forEach((panel, i) => {
     const e = document.createElementNS("http://www.w3.org/2000/svg", "svg"), width = box.clientWidth - 32;
-    const p = L.plot(panel, x, seen.view, { width, height, last: i === panels.length - 1, cursors });
+    const p = L.plot(panel, x, seen.view, { width, height, last: i === panels.length - 1 && !wave.length, cursors });
     e.setAttribute("viewBox", `0 0 ${width} ${height}`);
     e.setAttribute("height", height);
     e.setAttribute("tabindex", "0");
@@ -463,8 +483,34 @@ function draw() {
     shown.push({ e, p, panel, x });
     hover(e, p, panel, x);
   });
+  if (wave.length) {
+    const nets = data.picture ? seen.report.drawing?.nets ?? {} : {}, named = wave.map((d) => ({ name: L.shown(nets[d.name] ?? d.name), changes: d.changes, color: "#a9bccd" }));
+    const e = document.createElementNS("http://www.w3.org/2000/svg", "svg"), width = box.clientWidth - 32, p = L.lanes(named, x, seen.view, { width, cursors });
+    e.setAttribute("viewBox", `0 0 ${width} ${p.height}`);
+    e.setAttribute("height", p.height);
+    e.setAttribute("tabindex", "0");
+    e.setAttribute("role", "img");
+    e.setAttribute("aria-label", `Digital nets: ${named.map((d) => `${d.name} ends ${L.levelAt(d.changes, Infinity)}`).join(", ")}.`);
+    grow(e, p.tree);
+    box.append(e);
+    const panel = { title: "Digital nets", unit: "", curves: [], lanes: named };
+    shown.push({ e, p, panel, x });
+    hover(e, p, panel, x);
+    if (result.digital.length > MOST_LANES) box.append(make("p", {}, `The first ${MOST_LANES} of ${result.digital.length} digital nets. All are in digital.csv, beside this page.`));
+  }
   readings(x);
 }
+const MOST_LANES = 24;
+/** What is no curve: harmonics, poles and zeros, and what noise adds up to. */
+function tables(result) {
+  const fill = (box, table, head, rows) => { $(box).hidden = !rows.length; $(table).replaceChildren(make("thead", {}, make("tr", {}, ...head.map((t) => make("th", { scope: "col" }, t)))), make("tbody", {}, ...rows.map(([first, ...rest]) => make("tr", {}, make("th", { scope: "row" }, first), ...rest.map((t) => make("td", {}, t)))))); };
+  const tone = result?.fourier ?? [], long = tone.length > 1;
+  fill("harmonics", "overtones", ["", "Size", "Phase"], tone.flatMap((f) => [[`${long ? `${f.name} ` : ""}distortion`, `${+(100 * f.thd).toPrecision(3)} %`, ""], ...f.harmonics.map((h) => [`${long ? `${f.name} ` : ""}${h.frequency ? L.show(h.frequency, "Hz") : "steady"}`, L.show(h.size, f.unit), h.frequency ? `${h.phase.toFixed(1)}°` : ""])]));
+  fill("roots", "places", ["", "Frequency", "Place", ""], result?.poles ? L.roots(result).map((r) => [r.what, r.frequency, r.place, r.means]) : []);
+  const sums = [...(result?.totals ?? [])].map((t) => [({ onoise: "at the output", inoise: "as if at the source" })[t.name] ?? `from ${/\((.*)\)/.exec(t.name)?.[1]}`, t.value, t.unit]);
+  fill("noise", "noises", ["", "RMS"], [...sums.slice(0, 2), ...sums.slice(2).sort((a, b) => b[1] - a[1]).slice(0, 12)].map(([n, v, u]) => [n, L.show(v, u)]));
+}
+$("face").addEventListener("change", () => { seen.spectrum = $("face").value === "spectrum"; seen.view = null; seen.cursors = { a: null, b: null }; draw(); });
 function hover(e, p, panel, x) {
   const hair = document.createElementNS("http://www.w3.org/2000/svg", "line"), pull = document.createElementNS("http://www.w3.org/2000/svg", "rect");
   hair.setAttribute("class", "hair"); pull.setAttribute("class", "pull");
@@ -478,7 +524,7 @@ function hover(e, p, panel, x) {
     if (from !== null && Math.abs(px(ev) - from) > 5) { const [a, b] = [Math.min(from, px(ev)), Math.max(from, px(ev))]; pull.setAttribute("x", a); pull.setAttribute("width", b - a); if (!pull.isConnected) e.append(pull); }
     hair.setAttribute("x1", p.X(at)); hair.setAttribute("x2", p.X(at));
     if (!hair.isConnected) e.append(hair);
-    tip(ev, `${x.name} ${L.show(at, x.unit)}`, panel.curves.map((c) => [c.color, L.show(L.at(c.x ?? x.values, c.y, at), panel.unit), c.value === undefined ? c.name : `${c.name}, ${setup.several?.part} ${L.show(c.value, setup.several?.unit)}`]));
+    tip(ev, `${x.name} ${L.show(at, x.unit)}`, panel.lanes ? panel.lanes.map((d) => [d.color, L.levelAt(d.changes, at), d.name]) : panel.curves.map((c) => [c.color, L.show(L.at(c.x ?? x.values, c.y, at), panel.unit), c.value === undefined ? c.name : `${c.name}, ${setup.several?.part} ${L.show(c.value, setup.several?.unit)}`]));
   });
   e.addEventListener("pointerleave", () => { hair.remove(); $("tip").hidden = true; });
   e.addEventListener("pointercancel", () => { from = null; pull.remove(); });
@@ -507,6 +553,7 @@ function readings(x) {
   if (b !== null) words.push(`B ${L.show(b, x.unit)}`);
   if (a !== null && b !== null && a !== b) { words.push(`apart ${L.show(Math.abs(b - a), x.unit)}`); if (x.unit === "s") words.push(`that is ${L.show(1 / Math.abs(b - a), "Hz")}`); }
   $("between").textContent = words.join("   ");
+  $("measured").hidden = !shown.some(({ panel }) => panel.curves.length);
   const rows = [], titles = x.unit === "s" ? ["lowest", "highest", "swing", "mean", "RMS", "area"] : ["lowest", "highest", "swing"];
   for (const { panel } of shown) for (const c of panel.curves) {
     const m = L.measure(c.x ?? x.values, c.y, ...seen.view), unit = panel.unit;

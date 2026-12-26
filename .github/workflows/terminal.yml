@@ -240,13 +240,15 @@ jobs:
           mirum="$(uv tool dir --bin)/mirum"
           "$mirum" circuit examples/circuits/amplifier --no-view --out drawn
           "$mirum" circuit "$(ls drawn/*/circuit.cir)" --no-view --out deck
-          "$RUNNER_TEMP/browser/bin/python" mirum_terminal/tests/circuit_in_browser.py shots/circuit drawn/*/circuit.html deck/*/circuit.html
+          "$mirum" circuit examples/circuits/counter.cir --no-view --out counter
+          "$RUNNER_TEMP/browser/bin/python" mirum_terminal/tests/circuit_in_browser.py shots/circuit drawn/*/circuit.html counter/*/circuit.html deck/*/circuit.html
       - name: Make a board, open its KiCad files again and use both pages in Chrome
         run: |
           mirum="$(uv tool dir --bin)/mirum"
           "$mirum" board examples/boards/lamp.mir --no-view --out made
           "$mirum" board made/*/kicad --no-view --out again
-          "$RUNNER_TEMP/browser/bin/python" mirum_terminal/tests/board_in_browser.py shots/board made/*/board.html again/*/board.html
+          "$mirum" board examples/boards/plane --no-view --out planes
+          "$RUNNER_TEMP/browser/bin/python" mirum_terminal/tests/board_in_browser.py shots/board made/*/board.html again/*/board.html planes/*/board.html
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

@@ -150,9 +150,9 @@ def test_signals_of_different_kinds_get_their_own_axis():
 def test_the_page_and_the_terminal_write_the_same_table(tmp_path):
     result = {'x': {'name': 'frequency', 'unit': 'Hz', 'values': [1.0, 10.5]}, 'signals': [
         {'name': 'V(a, "b")', 'unit': 'V', 'values': [0.1, 1e-300], 'imaginary': [0.5, -2.0]}, {'name': 'V(a)/2', 'unit': '', 'values': [3.0, 4.0]}]}
-    simulate.table(tmp_path / 't.csv', result)
+    simulate.tables(tmp_path, result, {})
     [text] = ask(['csv', [result]])
-    ours = list(csv.reader((tmp_path / 't.csv').open(encoding='utf-8', newline='')))
+    ours = list(csv.reader((tmp_path / 'signals.csv').open(encoding='utf-8', newline='')))
     page = list(csv.reader(io.StringIO(text)))
     assert ours[0] == page[0] == ['frequency (Hz)', 'V(a, "b") real (V)', 'V(a, "b") imaginary (V)', 'V(a)/2']
     assert [[float(c) for c in r] for r in ours[1:]] == [[float(c) for c in r] for r in page[1:]] == [[1.0, 0.1, 0.5, 3.0], [10.5, 1e-300, -2.0, 4.0]]
@@ -160,14 +160,93 @@ def test_the_page_and_the_terminal_write_the_same_table(tmp_path):
 
 # ------------------------------------------------------------------ decks
 
-line = st.sampled_from(['R1 a 0 1k', '.tran 1u 1m', '+ 0 1u', '.AC dec 10 1 1k', '  .op', '* .tran in a comment', '.end', '.model d D', '+ IS=1f', '', '.options reltol=1e-4'])
+def test_poles_and_zeros_are_one_table_too(tmp_path):
+    result = {'analysis': 'pz', 'poles': [[-100.0, 0.0], [-5.0, 300.0], [-5.0, -300.0], [2.0, 0.0]], 'zeros': [[0.0, 0.0]]}
+    simulate.tables(tmp_path, result, {})
+    [text], [rows] = ask(['csv', [result]]), ask(['roots', [result]])
+    page = list(csv.reader(io.StringIO(text)))
+    ours = list(csv.reader((tmp_path / 'poles.csv').open(encoding='utf-8', newline='')))
+    assert page[0] == ours[0] and [[r[0], *map(float, r[1:])] for r in page[1:]] == [[r[0], *map(float, r[1:])] for r in ours[1:]] and len(page) == 6
+    # A pair is one row, and what grows is named.
+    assert [(r['what'], r['means'].partition(':')[0].partition(',')[0]) for r in rows] == [('Pole', 'grows'), ('Pole', 'fades in 10 ms'), ('Pole', 'swings'), ('Zero', '')]
+    assert rows[1]['frequency'] == '15.92 Hz'
+
+
+def test_noise_shows_the_parts_that_give_the_most():
+    names = ['onoise', 'inoise', *(f'onoise(R{i})' for i in range(9))]
+    result = {'analysis': 'noise', 'x': {'name': 'frequency', 'unit': 'Hz', 'values': [1, 10]}, 'signals': [{'name': n, 'unit': 'V/√Hz', 'values': [1e-9, 1e-10]} for n in names],
+              'totals': [{'name': n, 'unit': 'V', 'value': 1.0 if n[0] == 'i' or n == 'onoise' else float(n[8])} for n in names]}
+    [got] = ask(['curves', [result]])
+    out, back = got['panels']
+    assert [c['name'] for c in out['curves']] == ['all parts', 'R8', 'R7', 'R6', 'R5', 'R4'] and [c['name'] for c in back['curves']] == ['all parts']
+    assert got['x']['log'] and out['log'] and out['unit'] == 'V/√Hz'
+
+
+def test_a_spectrum_leaves_out_what_stands_still():
+    result = {'analysis': 'tran', 'x': {'name': 'time', 'unit': 's', 'values': [0, 1]}, 'signals': [],
+              'spectrum': {'x': {'name': 'frequency', 'unit': 'Hz', 'values': [0, 1, 2]}, 'signals': [{'name': 'v(a)', 'unit': 'V', 'values': [5, 0.6, 0], 'imaginary': [0, 0.8, 0.1]}]}}
+    [got] = ask(['curves', [result, True]])
+    assert got['x']['values'] == [1, 2] and got['panels'][0]['curves'][0]['y'] == pytest.approx([0, -20])
+
+
+# ------------------------------------------------------------------ digital nets
+
+STATES = [f'{level}{hold}' for level in '01U' for hold in 'sruz']
+
+
+def test_the_page_and_the_terminal_call_a_level_the_same():
+    assert ask(*(['level', [s]] for s in STATES)) == [simulate.level(s) for s in STATES]
+    assert [simulate.level(s) for s in ('0s', '1r', 'Us', '1z')] == ['low', 'high', 'unknown', 'not driven']
+
+
+@settings(max_examples=examples(40), deadline=None)
+@given(st.lists(st.lists(st.tuples(st.floats(0.01, 1), st.sampled_from(STATES)), min_size=1, max_size=30), min_size=6, max_size=6), st.floats(0, 0.4), st.floats(0.6, 1))
+def test_a_lane_shows_the_level_of_every_moment(nets, low, high):
+    x = {'name': 'time', 'unit': 's', 'values': [0, 1]}
+    calls, all_changes = [], []
+    for steps in nets:
+        whole, now, changes = sum(s for s, _ in steps), 0.0, [[0.0, '0s']]
+        for wait, state in steps:
+            now += wait / whole
+            changes.append([now, state])
+        all_changes.append(changes)
+        calls.append(['lanes', [[{'name': 'q', 'changes': changes, 'color': '#fff'}], x, [low, high], {'width': 100_000}]])
+    for changes, p in zip(all_changes, ask(*calls)):
+        left, wide, top = p['edge']['left'], p['w'], p['edge']['top']
+        boxes = [(t[1]['x'], t[1]['x'] + t[1]['width']) for t in p['tree'] if t[1].get('class') == 'unknown']
+        d = ''.join(t[1]['d'] for t in p['tree'] if t[0] == 'path')
+        lines = [[tuple(map(float, q.split())) for q in piece.split('L')] for piece in d.split('M')[1:]]
+        ends = [max(low, a[0]) for a in changes] + [high]
+        for (_, state), a, b in zip(changes, ends, [min(e, high) for e in ends[1:]]):
+            if b - a < 3e-5:
+                continue  # narrower than three points of this wide screen
+            at = left + ((a + b) / 2 - low) / (high - low) * wide
+            level = simulate.level(state)
+            if level == 'unknown':
+                assert any(s <= at <= e for s, e in boxes)
+                continue
+            heights = {p[1] for line in lines for p, q in zip(line, line[1:]) if p[0] <= at <= q[0] and p[1] == q[1]}
+            assert heights == {top + 26 * {'high': 0.2, 'low': 0.8, 'not driven': 0.5}[level]}, (level, heights)
+
+
+def test_changes_that_are_too_near_become_a_block():
+    changes = [[i / 10_000, '01'[i % 2] + 's'] for i in range(5000)] + [[0.6, '0s']]
+    [p] = ask(['lanes', [[{'name': 'q', 'changes': changes, 'color': '#fff'}], {'name': 'time', 'unit': 's', 'values': [0, 1]}, [0, 1], {'width': 608}]])
+    [block] = [t[1] for t in p['tree'] if t[1].get('class') == 'busy']
+    assert block['x'] == pytest.approx(p['edge']['left'], abs=1.5) and block['width'] == pytest.approx(0.5 * p['w'], abs=1.5)
+    assert len(json.dumps(p['tree'])) < 6000
+
+
+# ------------------------------------------------------------------ decks
+
+line = st.sampled_from(['R1 a 0 1k', '.four 1k V(a)', '.FFT V(a)', '.noise V(a) V1 dec 5 1 1k', '.pz a 0 b 0 vol pz', '.tran 1u 1m', '+ 0 1u', '.AC dec 10 1 1k', '  .op', '* .tran in a comment', '.end', '.model d D', '+ IS=1f', '', '.options reltol=1e-4'])
 
 
 @settings(max_examples=examples(50))
 @given(st.lists(st.lists(line, max_size=12), min_size=8, max_size=8), st.sampled_from(['\n', '\r\n']))
 def test_other_analyses_take_the_place_of_those_in_a_deck(bodies, newline):
     decks = [newline.join(['.tran is only the title', *b]) for b in bodies]
-    wanted = ['.op', '.dc V1 0 5 0.1']
+    wanted = ['.op', '.dc V1 0 5 0.1', '.tran 1u 1m .four 1k V(a) .fft V(b)', '.sp dec 5 1 1k']
     for deck, page in zip(decks, ask(*(['withAnalyses', [d, wanted]] for d in decks))):
         assert page == project.with_analyses(deck, wanted)
         assert page.split('\n')[0] == '.tran is only the title' and project.analyses_in(page) == wanted
@@ -191,6 +270,16 @@ def test_the_drawing_can_be_clicked_and_carries_its_text_as_text():
     assert shown.count('data-net="0"') == 4 and shown.count('data-part="R1"') == 1 and 'data-part="J1"' not in shown
     assert '&lt;b&gt;&amp;' in shown and '<b>' not in shown and 'text-decoration="overline">RST<' in shown
     assert plain['box'] == [-6, -6, 52, 32]
+
+
+def test_a_plot_of_powers_of_ten_gives_each_the_same_height():
+    x = {'name': 'frequency', 'unit': 'Hz', 'values': [1.0, 10.0, 100.0], 'log': True}
+    panel = {'title': 'Noise', 'unit': 'V/√Hz', 'log': True, 'named': True, 'curves': [{'name': 'all parts', 'y': [1e-6, 1e-8, 1e-10], 'color': '#fff'}]}
+    [p] = ask(['plot', [panel, x, [1, 100], {'width': 600, 'height': 300}]])
+    heights = [float(q.split(',')[1]) for q in next(t for t in p['tree'] if t[0] == 'g')[2][0][2][0][1]['points'].split()]
+    assert heights[1] - heights[0] == pytest.approx(heights[2] - heights[1], abs=0.2) and heights[2] > heights[0]
+    words = [t[2] for t in p['tree'] if t[0] == 'text']
+    assert {'1 µ', '10 n', '100 p', 'all parts', 'Noise (V/√Hz)'} <= set(words)
 
 
 def test_a_plot_keeps_its_curve_inside_and_finds_the_place_under_the_pointer():

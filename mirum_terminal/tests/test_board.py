@@ -290,6 +290,30 @@ def test_a_board_that_has_no_solid_says_why():
 # ------------------------------------------------------------------ with the real engine
 
 @real
+def test_the_example_with_planes_shows_where_the_voltage_goes(tmp_path, capsys):
+    plane = BOARDS.parents[3] / 'examples' / 'boards' / 'plane'
+    assert cli.main(['board', str(plane), '--no-view', '--no-solid', '--out', str(tmp_path)]) == 0
+    said = capsys.readouterr().out
+    assert 'Filled copper:' in said and 'GND on B.Cu' in said and 'VCC on F.Cu' in said
+    text = next(tmp_path.glob('*/board.html')).read_text(encoding='utf-8')
+    data = data_of_text(text)
+    ground = next(f for f in data['fills'] if f['net'] == 'GND')
+    # 7.5 A come out of two resistors at the right and leave at the left, through a neck 8 mm wide at x = 25.5 mm.
+    assert data['look']['copper'][ground['layer']]['name'] == 'B.Cu'
+    map_ = ground['map']
+    x = lambda i: map_['from'][0] + (i + 0.5) * map_['step']
+    y = lambda j: map_['from'][1] - (j + 0.5) * map_['step']
+    rows = [map_['below'][k:k + map_['columns']] for k in range(0, len(map_['below']), map_['columns'])]
+    at = lambda px, py: rows[min(range(len(rows)), key=lambda j: abs(y(j) - py))][min(range(map_['columns']), key=lambda i: abs(x(i) - px))]
+    assert at(25.5, 20) is None and at(25.5, 5) is not None
+    assert at(54, 12) < at(30, 5) < at(20, 5) < at(6, 10)
+    through = [map_['amps_per_mm'][j * map_['columns'] + min(range(map_['columns']), key=lambda i: abs(x(i) - 25.5))] for j in range(len(rows))]
+    # The picture has the size of the current, and some of it flows round the end of the slot.
+    assert 7.4 < sum(v for v in through if v) * map_['step'] < 8.6
+    assert 0 < data['warmest']['kelvin'] < 10 and data['warmest']['watts'] < 0.5
+
+
+@real
 def test_the_example_lamp_finds_its_own_places(tmp_path, capsys):
     lamp = BOARDS.parents[3] / 'examples' / 'boards' / 'lamp.mir'
     assert cli.main(['board', str(lamp), '--no-solid', '--no-view', '--out', str(tmp_path)]) == 0

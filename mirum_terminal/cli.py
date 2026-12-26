@@ -798,7 +798,7 @@ def parser() -> argparse.ArgumentParser:
     steps.add_argument('--out', type=Path, metavar='FOLDER', help='where to save it, instead of beside the design')
     wired = sub.add_parser('circuit', help='simulate a circuit: a KiCad project, a schematic (.kicad_sch) or a SPICE deck (.cir)')
     wired.add_argument('path', type=Path, help='the folder of a KiCad project, or the file')
-    wired.add_argument('--run', metavar='ANALYSIS', help='like ".tran 1u 10m", ".ac dec 20 10 1meg", ".dc V1 0 5 0.1" or ".op", '
+    wired.add_argument('--run', metavar='ANALYSIS', help='like ".tran 1u 10m", ".ac dec 20 10 1meg", ".dc V1 0 5 0.1", ".noise V(out) V1 dec 10 10 100k" or ".op", '
                                                          'instead of the one that the circuit asks for')
     wired.add_argument('--models', type=Path, action='append', default=[], metavar='FOLDER',
                        help='another folder that model files may come from; repeat for more')
