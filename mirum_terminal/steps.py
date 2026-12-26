@@ -249,9 +249,15 @@ class Design(Values):
     def record(self) -> dict:
         tree, unused = self.tree()
         solid = {s.id: s.produces for s in self.ir.construction.steps}
-        return {'sizes': self._sizes(), 'tree': tree, 'unused': unused, 'source': _lines(self.source),
+        return {'points': self.points(), 'sizes': self._sizes(), 'tree': tree, 'unused': unused, 'source': _lines(self.source),
                 'steps': {name: {**self._step(step), 'solid': solid.get(name, 'solid') == 'solid'}
                           for name, step in self.steps.items()}}
+
+    def points(self) -> list | None:
+        """The points that an assembly attaches things to. None for a design that is no part, which cannot have any."""
+        if self.program.unit_kind != 'part':
+            return None
+        return [{'name': e.name, 'label': label(e.name), 'at': [self._amount(v) for v in e.value.items]} for e in _points(self.program)]
 
     def _step(self, step) -> dict:
         chosen = {f.name: f.value for f in step.fields}
@@ -345,6 +351,11 @@ class Design(Values):
                  and not (isinstance(i, StepDecl) and i.name not in keep)
                  and not (isinstance(i, NameDecl) and self.resolve(i.target)[0] not in keep)]
         return _write(replace(self.program, header=()), items)  # what a part exports may be on a later step
+
+
+def _points(program) -> list:
+    from engineering.language.syntax import ExportDecl, ListV2
+    return [e for e in program.header if isinstance(e, ExportDecl) and isinstance(e.value, ListV2)]
 
 
 def listed(source: bytes) -> list:
@@ -640,6 +651,58 @@ def _rename(design: Design, edit: dict) -> Change:
         return Change(design.source, '', old)
     return Change(_patched(design.source, {'op': 'rename', 'from': old, 'to': new}),
                   f'Renamed {label(old)} to {label(new)}', new if old in design.steps else None)
+
+
+def _point(design: Design, edit: dict) -> Change:
+    """One point of a part for an assembly to attach things to: a new one ``at`` three numbers, or another place or name for one."""
+    from engineering.language.syntax import ExportDecl
+    if design.program.unit_kind != 'part':
+        raise EditError('Only a part of an assembly has points')
+    header, at = list(design.program.header), {e.name: e for e in _points(design.program)}
+    taken = design.names | {e.name for e in header if isinstance(e, ExportDecl)}
+    if (name := edit.get('name')) is None:
+        spot = edit['at']
+        if not isinstance(spot, list) or len(spot) != 3 or not all(isinstance(v, (int, float)) and abs(v) < 1e6 for v in spot):
+            raise EditError('Mirum could not read that place')
+        n = 1
+        while (name := f'point_{n}') in taken:
+            n += 1
+        new, what = [_as_written(design, float(v)) for v in spot], f'Added {label(name)}'
+        k = len(header)
+    else:
+        if name not in at:
+            raise EditError('That point is not in the part any more')
+        k = header.index(at[name])
+        if edit.get('drop') is True:
+            return Change(_write(replace(design.program, header=(*header[:k], *header[k + 1:])), design.program.items), f'Deleted {label(name)}')
+        new, what = [_text(v) for v in at[name].value.items], f'Changed {label(name)}'
+        if 'to' in edit:
+            old, name = name, _name_text(edit['to'], taken - {name})
+            what = f'Renamed {label(old)} to {label(name)}'
+        else:
+            along = edit['along']
+            if along not in (0, 1, 2) or isinstance(along, bool):
+                raise EditError('Mirum could not read that change')
+            new[along] = _amount_text(design, edit['text'], 'mm')
+    from engineering.language.parser import parse_construction
+    made = _points(parse_construction(f'language mirum "0.5";\npart a\n  export {name} = [{", ".join(new)}];\n{{ let x = 1 mm; }}\n'.encode()))[0]
+    if k < len(header):
+        made = replace(made, notes=header[k].notes)
+    return Change(_write(replace(design.program, header=(*header[:k], made, *header[k + 1:])), design.program.items), what)
+
+
+def _as_written(design: Design, value: float) -> str:
+    """A coordinate that was pointed at, as the one size it is, or half of it, so that it moves with the size. A number when no
+    size fits, or several do."""
+    from engineering.language.syntax import Quantity
+    if abs(value) < 1e-6:
+        return '0 mm'
+    known = {n: found[0] for n, let in design.lets.items() if isinstance(let.value, Quantity) and (found := design._value(let.value)) and found[1] == 'mm'}
+    for part, text in ((1, '{}'), (2, '{} / 2')):
+        fits = [n for n, v in known.items() if abs(v / part - value) < 1e-6]
+        if fits:
+            return text.format(fits[0]) if len(fits) == 1 else mm(round(value, 6))
+    return mm(round(value, 6))
 
 
 def _code(design: Design, edit: dict) -> Change:
@@ -951,5 +1014,5 @@ def _add_pattern(design: Design, edit: dict) -> Change:
     return Change(_write(design.program, items), f'Repeated {label(name)}', made)
 
 
-_EDITS = {'set': _set, 'outline': _outline, 'size': _size, 'new size': _new_size, 'rename': _rename, 'code': _code,
+_EDITS = {'set': _set, 'outline': _outline, 'size': _size, 'new size': _new_size, 'rename': _rename, 'point': _point, 'code': _code,
           'delete': _delete, 'move': _move, 'add': _add}

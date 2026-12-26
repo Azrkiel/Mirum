@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .. import build, reverie, use_backend
+from .. import assembly, build, reverie, use_backend
 from ..shapes import SizeError, plain, slug
 from . import page, project, solid
 from .engine import CircuitError, Engine
@@ -95,7 +95,7 @@ def find(path: Path) -> Path:
 def is_board(path: Path) -> bool:
     try:
         with open(path, 'rb') as f:
-            return bool(re.search(rb'^\s*(?://[^\n]*\n\s*)*language\s+mirum\s+"0\.6"', f.read(4096)))
+            return assembly.is_board(f.read(4096))
     except OSError:
         return False
 
@@ -215,6 +215,8 @@ def board(path: Path, *, models=(), root: Path | None = None, with_solid: bool =
             job = {'title': title, 'notes': said, 'model': model.record(), 'name': f'{stem}-solid', 'shape': f'{stem}-solid', 'sizes': []}
             folder, built = build.run(job, name=stem, timeout_s=900, root=root, say=screen.progress)
             solids, notes = built['files'], [*notes, *said]
+            from . import mount  # which needs this module
+            (folder / 'board.json').write_bytes(assembly.kept_board(model, model.root, mount.record_of(it, report, checks, notes, path=path)))
         except (CircuitError, SizeError, build.BuildError) as exc:
             notes.append(f'There is no solid of this board: {str(exc).rstrip(".")}.')
     if folder is None:
@@ -255,6 +257,8 @@ def save(folder: Path, it: Board, solids: list) -> list:
             found = {k: it.automatic[k] for k in ('parts', 'tracks', 'vias')}
             (folder / 'automatic.json').write_text(json.dumps(found, indent=1) + '\n', encoding='utf-8')
             files.append(('automatic.json', 'the places and tracks that were found'))
+    if solids:
+        files.append(('board.json', 'what an assembly needs to know about it'))
     return files + [tuple(f) for f in solids]
 
 
@@ -308,9 +312,7 @@ def tell(screen, it: Board, report: dict, checks: list, notes: list) -> bool:
             screen.line(f'  {net} is narrower than you asked for {long:g} mm of its way.')
     marks = {'passed': screen.good('ok'), 'failed': screen.bad('no'), 'undecided': screen.bad('? ')}
     screen.line()
-    rows = checks or [
-        {'verdict': 'passed' if _count(report) == 'no fault' else 'failed', 'text': 'rules', 'says': _count(report)},
-        *([{'verdict': {'works': 'passed', 'fails': 'failed'}.get(report['answer'], 'undecided'), 'text': 'works', 'says': report['text']}] if report['tested'] else [])]
+    rows = verdicts(report, checks)
     for c in rows:
         screen.line(f'  {marks[c["verdict"]]}  {c["text"]}  {screen.dim(c["says"])}')
     planes = sorted(fills(report), key=lambda f: -f['lost'])
@@ -327,6 +329,18 @@ def tell(screen, it: Board, report: dict, checks: list, notes: list) -> bool:
             screen.line(screen.dim(f'  and {len(found) - MOST_LINES} more on the page'))
     for note in notes:
         screen.line(f'  {note}')
+    return stands(it, rows)
+
+
+def verdicts(report: dict, checks: list) -> list:
+    """The checks of the source. A board that has none, as one of KiCad, is still checked for its rules and its voltages."""
+    return checks or [
+        {'verdict': 'passed' if _count(report) == 'no fault' else 'failed', 'text': 'rules', 'says': _count(report)},
+        *([{'verdict': {'works': 'passed', 'fails': 'failed'}.get(report['answer'], 'undecided'), 'text': 'works', 'says': report['text']}] if report['tested'] else [])]
+
+
+def stands(it: Board, rows: list) -> bool:
+    """Whether nothing speaks against the board."""
     return all(c['verdict'] == 'passed' for c in rows) and not (it.automatic and it.automatic['open'])
 
 

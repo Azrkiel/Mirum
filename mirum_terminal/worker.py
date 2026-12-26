@@ -341,21 +341,25 @@ def _assembly(model, name: str, out: Path, say, *, strict: bool = False):
     parts, work = out / assembly.PARTS, out.parent / f'{out.name}-parts'
     parts.mkdir()
     shapes, certificates, built = {}, {}, {}
+    on, boards = model.on_board, dict(model.boards)
     for n, part in enumerate(compiled.parts, 1):
-        say(f'Building {label(part)}, part {n} of {len(compiled.parts)}')
+        what = f'what lies on the {assembly.board_title(on[part])}' if part in on else label(part)
+        say(f'Building {what}, part {n} of {len(compiled.parts)}')
         folder, unit, h = work / part, compiled.unit(part), compiled.hashes[part]
         folder.mkdir(parents=True)
         made = built[part] = _part(unit, folder)
         if not made.ok:
             d = made.diagnostics[0]
             raise BuildFailed(f'{label(part)}: {d.message} ({d.code})')
-        file = parts / f'{assembly.file_name(part)}.step'
-        made.step_path.replace(file)
+        file = made.step_path
+        if part not in on:  # what lies on a board is a block that stands for it, and nobody makes that
+            file = made.step_path.replace(parts / f'{assembly.file_name(part)}.step')
         shapes[h] = assembly_build.part_shape(file)
         certificates[h] = part_certificate(unit, source_map(compiled.linked[part]), measurement={
             'ok': True, 'measured': dict(made.measured), 'reread': dict(made.reread),
             'predicates': [dict(p) for p in made.predicates], 'step_sha256': made.step_sha256})
     for path, text in assembly.files(compiled, name).items():
+        (out / path).parent.mkdir(parents=True, exist_ok=True)
         (out / path).write_bytes(text)
     say(f'Putting {compiled.placed} parts together and measuring between them')
     found, root = {}, compiled.hashes[model.root]
@@ -363,23 +367,25 @@ def _assembly(model, name: str, out: Path, say, *, strict: bool = False):
         if unit.compiled.unit_kind != 'assembly':
             continue
         measured = found[h] = assembly_build.run(
-            compiled.graph, unit=h, shapes=shapes, names=names, step_path=out / f'{name}.step' if h == root else None)
+            compiled.graph, unit=h, shapes=shapes, names=names, step_path=out / f'{name}.step' if h == root else
+            parts / f'{assembly.file_name(names[h])}.step' if names[h] in boards else None)
         measured['parts_built'] = len(compiled.parts)
         certificates[h] = certificate(unit.compiled, measurement=measured, children=certificates)
     step = found[root]['step']
     if not step['matches'] or step['brep']['solids'] != compiled.placed or not step['brep']['max_placement_error_mm'] <= 1e-6:
         raise BuildFailed('The finished file does not hold every part where the design puts it')
-    top = assembly_tree.load(compiled.graph)[0]
+    top, nodes = assembly_tree.load(compiled.graph)
     for h, part in assembly_tree.parts_of(top).items():
         part.box = tuple(found[root]['boxes'][h])
     between = Between(top, compiled, shapes, assembly_build, found[root]['checks'])
     if strict and between.overlaps:
         raise BuildFailed(f'{assembly.OVERLAP}: ' + '; '.join([c['name'] for c in between.checks()] + between.notes()))
-    checks = [{'name': f'{len(built)} different parts, each one closed, valid solid', 'passed': all(
+    listed = assembly.parts_list(compiled)
+    checks = [{'name': f'{len(listed)} different parts, each one closed, valid solid', 'passed': all(
                    abs(b.measured['volume'] - b.reread['volume']) <= 1e-6 * abs(b.measured['volume']) for b in built.values())},
-              {'name': f'All {compiled.placed} parts are in the file, each where the design puts it', 'passed': True},
-              *between.checks(), *_asked(compiled, found)]
-    notes = between.notes()
+              {'name': f'All {compiled.things} parts are in the file, each where the design puts it', 'passed': True},
+              *between.checks(), *_asked(compiled, found), *_boards(model)]
+    notes = between.notes() + [f'{assembly.board_title(n)}: {text}' for n, b in model.boards for text in b.record().get('notes', ())]
     for part, made in built.items():
         for p in made.predicates:
             if p['state'] == 'not_evaluated':
@@ -387,29 +393,48 @@ def _assembly(model, name: str, out: Path, say, *, strict: bool = False):
             else:
                 checks.append({'name': f'{label(part)}: {p["kind"].replace("_", " ")}', 'passed': p['state'] == 'passed'})
     sizes = {part: made.measured['bbox'] for part, made in built.items()}
+    volumes = {part: made.measured['volume'] for part, made in built.items()}
+    for board in boards:
+        inside = [(assembly_tree.box_of(t, part.box), volumes[names[part.content_sha256]]) for _, part, t in assembly_tree.leaves(nodes[compiled.hashes[board]])]
+        sizes[board] = [*(min(b[k] for b, _ in inside) for k in range(3)), *(max(b[k + 3] for b, _ in inside) for k in range(3))]
+        volumes[board] = sum(v for _, v in inside)
     with open(out / 'parts-list.csv', 'w', encoding='utf-8', newline='') as handle:
         rows = csv.writer(handle)
         rows.writerow(['part', 'quantity', 'length x (mm)', 'width y (mm)', 'height z (mm)', 'volume of one (cm3)', 'file'])
-        for part, count in assembly.parts_list(compiled):
+        for part, count in listed:
             b = sizes[part]
-            rows.writerow([label(part), count, *(f'{b[k + 3] - b[k]:.2f}' for k in range(3)),
-                           f'{built[part].measured["volume"] / 1000:.3f}', f'{assembly.PARTS}/{assembly.file_name(part)}.step'])
+            rows.writerow([assembly.board_title(part) if part in boards else label(part), count, *(f'{b[k + 3] - b[k]:.2f}' for k in range(3)),
+                           f'{volumes[part] / 1000:.3f}', f'{assembly.PARTS}/{assembly.file_name(part)}.step'])
     _write_json(out / 'report.json', {'touching': between.record(), 'certificates': {names[h]: c for h, c in certificates.items()}})
     low, high = between.box
-    volume = sum(built[p].measured['volume'] * n for p, n in assembly.parts_list(compiled))
+    volume = sum(volumes[p] * n for p, n in listed)
     say('Preparing the 3D view')
     index = {compiled.hashes[p]: k for k, p in enumerate(compiled.parts)}
     diagonal = max(cq.Shape(s).BoundingBox().DiagonalLength for s in shapes.values())
     meshes = [_solid_mesh(cq.Shape(shapes[h]), label(names[h]), diagonal) for h in index]
-    placed = [{'name': label(top.items[leaf.item].name), 'mesh': index[leaf.part], 'group': leaf.item, 'place': leaf.matrix} for leaf in between.leaves]
+    placed = [{'name': label(top.items[leaf.item].name), 'mesh': index[leaf.part], 'group': leaf.item, 'place': leaf.matrix, **({'board': True} if leaf.board else {})} for leaf in between.leaves]
     notes.append(f'There is no 2D drawing of the whole. "mirum drawing" with one of the files in {assembly.PARTS} draws that part.')
     return {'files': [[f'{name}.step', 'all the parts in place, as one assembly'], [f'{name}.mir', 'the design, which you can edit and build again'],
-                      [f'{assembly.PARTS}{os.sep}', f'the design and a STEP file of each of the {len(built)} parts'],
+                      [f'{assembly.PARTS}{os.sep}', f'the design and a STEP file of each of the {len(listed)} parts'],
+                      *([[f'{assembly.BOARDS}{os.sep}', 'the design of each circuit board and what Mirum found out about it']] if boards else []),
                       ['parts-list.csv', 'parts, quantities and sizes'], [assembly.LOCK, 'keeps the designs together'],
                       ['report.json', 'every measurement and check']],
             'checks': checks, 'notes': notes, 'meshes': meshes, 'placed': placed,
-            'facts': [['Size', ' x '.join(_f(b - a) for a, b in zip(low, high)) + ' mm'], ['Parts', str(compiled.placed)],
-                      ['Different parts', str(len(built))], ['Volume', f'{_f(volume / 1000)} cm3']]}
+            'facts': [['Size', ' x '.join(_f(b - a) for a, b in zip(low, high)) + ' mm'], ['Parts', str(compiled.things)],
+                      ['Different parts', str(len(listed))], ['Volume', f'{_f(volume / 1000)} cm3']]}
+
+
+def _boards(model) -> list:
+    """What the circuit engine found when it made the boards. A board that does not hold is no good in its case either."""
+    from mirum_terminal.assembly import board_title
+    out = []
+    for name, board in model.boards:
+        rows, title = board.record()['checks'], board_title(name)
+        if board.good:
+            out.append({'name': f'{title}: its {len(rows)} checks hold' if len(rows) > 1 else f'{title}: {rows[0]["says"]}', 'passed': True})
+        out += [{'name': f'{title}: {r["text"]} {"does not hold" if r["verdict"] == "failed" else "could not be decided"} ({r["says"]})', 'passed': False}
+                for r in rows if r['verdict'] != 'passed']
+    return out
 
 
 def _asked(compiled, found: dict) -> list:
@@ -436,6 +461,7 @@ class Between:
     def __init__(self, top, compiled, shapes: dict, build, measured=()):
         """``measured``: what the design's own checks measured, so that no pair is measured twice."""
         self.place(top, compiled)
+        self.strictly = any(check['kind'] == 'no_interference' for check in measured)
         known = {row['key']: (row['distance'], row['overlap']) for check in measured if check['kind'] == 'no_interference' for row in check['classes']}
         for _ in self.measure(shapes, build, known):
             pass
@@ -444,20 +470,33 @@ class Between:
         from collections import namedtuple
         from engineering.program import assembly_tree
         from mirum_terminal.assembly import label
-        Leaf = namedtuple('Leaf', 'path part item matrix box name t')
-        self.leaves, counts, self.called = [], {}, [item.name for item in top.items]
+        Leaf = namedtuple('Leaf', 'path part item matrix box name t board')
+        self.leaves, counts, self.called, self.strictly = [], {}, [item.name for item in top.items], False
+        boards = dict(compiled.model.boards)
+
+        def on_board(path):
+            """(the way to the circuit board that this lies on, what the board calls it), or nothing."""
+            node = top
+            for k, (i, _) in enumerate(path):
+                if compiled.names.get(node.content_sha256) in boards:
+                    return path[:k] or ((0, 0),), node.items[i].name
+                node = node.items[i].child
+            return None, None
         for path, part, t in assembly_tree.leaves(top):
             r, v = t
             item = top.items[path[0][0]]
             called = label(item.name)
-            if len(path) > 1:
+            board, there = on_board(path)
+            if board and there != item.name:
+                called += f': {label(there)}'
+            elif len(path) > 1:
                 called += f': {label(compiled.names[part.content_sha256])}'
             counts[called] = counts.get(called, 0) + 1
             self.leaves.append(Leaf(path, part.content_sha256, path[0][0], [float(x) for i in range(3) for x in (*r[i], v[i])],
-                                    assembly_tree.box_of(t, part.box), (called, counts[called]), t))
+                                    assembly_tree.box_of(t, part.box), (called, counts[called]), t, board))
         self.leaves = [leaf._replace(name=f'{leaf.name[0]} {leaf.name[1]}' if counts[leaf.name[0]] > 1 else leaf.name[0]) for leaf in self.leaves]
         self.box = ([min(leaf.box[k] for leaf in self.leaves) for k in range(3)], [max(leaf.box[k + 3] for leaf in self.leaves) for k in range(3)])
-        self.overlaps, self.touching = [], []
+        self.overlaps, self.inside, self.touching = [], [], []  # inside: of two parts on the same circuit board
 
     def measure(self, shapes: dict, build, known: dict):
         """Measures every pair of neighbours and stops after each. ``known`` keeps what was measured, by the two parts and
@@ -471,7 +510,7 @@ class Between:
                 known[key] = apart, build.overlap(shapes[a.part], shapes[b.part], rel) if apart <= build.TOL else 0.0
             apart, shared = known[key]
             if shared > build.OVERLAP:
-                self.overlaps.append((a.name, b.name, shared))
+                (self.inside if a.board and a.board == b.board else self.overlaps).append((a.name, b.name, shared))
             if apart <= self.TOUCH:
                 self.touching.append((a, b))
             yield
@@ -493,9 +532,10 @@ class Between:
         return [next(self.called[leaf.item] for leaf in self.leaves if leaf.name == name) for name in names]
 
     def checks(self) -> list:
-        if not self.overlaps:
+        overlaps = self.overlaps + self.inside if self.strictly else self.overlaps
+        if not overlaps:
             return [{'name': 'No two parts overlap', 'passed': True}]
-        worst = sorted(self.overlaps, key=lambda o: -o[2])
+        worst = sorted(overlaps, key=lambda o: -o[2])
         rows = [{'name': f'{a} and {b} overlap by {shared:,.3g} mm3', 'passed': False} for a, b, shared in worst[:6]]
         if len(worst) > 6:
             rows.append({'name': f'{len(worst) - 6} more pairs overlap; report.json has them', 'passed': False})
@@ -512,10 +552,16 @@ class Between:
             return k
         for a, b in self.touching:
             parent[top(at[id(a)])] = top(at[id(b)])
+        first: dict = {}
+        for k, leaf in enumerate(self.leaves):  # what is on a board is soldered to it
+            if leaf.board:
+                parent[top(k)] = top(first.setdefault(leaf.board, k))
         groups: dict = {}
         for k, leaf in enumerate(self.leaves):
-            groups.setdefault(top(k), []).append(leaf.name)
-        return sorted(groups.values(), key=len, reverse=True)[1:]
+            groups.setdefault(top(k), []).append(leaf)
+        names = [list(dict.fromkeys(leaf.name.partition(': ')[0] if leaf.board else leaf.name for leaf in g))
+                 for g in sorted(groups.values(), key=len, reverse=True)[1:]]
+        return names
 
     def adrift(self, most: int = 5) -> list:
         """``loose`` in words, for a person."""
@@ -525,10 +571,14 @@ class Between:
 
     def notes(self) -> list:
         adrift = self.adrift()
-        return [f'Not touching the rest: {", ".join(adrift)}. Check that something holds them.'] if adrift else []
+        out = [f'Not touching the rest: {", ".join(adrift)}. Check that something holds them.'] if adrift else []
+        if self.inside and not self.strictly:
+            few = '; '.join(f'{a} and {b}' for a, b, _ in self.inside[:4]) + (f' and {len(self.inside) - 4} more pairs' if len(self.inside) > 4 else '')
+            out.append(f'On a circuit board the blocks that stand for parts overlap: {few}. They are as large as the room each part keeps free.')
+        return out
 
     def record(self) -> dict:
-        return {'overlaps': [{'parts': [a, b], 'volume_mm3': shared} for a, b, shared in self.overlaps],
+        return {'overlaps': [{'parts': [a, b], 'volume_mm3': shared} for a, b, shared in self.overlaps + self.inside],
                 'touching': [[a.name, b.name] for a, b in self.touching], 'not_touching_the_rest': self.loose()}
 
 

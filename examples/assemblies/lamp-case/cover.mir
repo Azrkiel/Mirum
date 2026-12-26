@@ -1,0 +1,43 @@
+language mirum "0.5";
+// A flat cover with a window over the three lights.
+part cover
+  export corner = [0 mm, 0 mm, 0 mm];
+{
+  let length = 46 mm;
+  let width = 30 mm;
+  let cover_thickness = 2 mm;
+  sketch outline {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 0 mm, 0 mm],
+      ["line", "u", length, "horizontal"],
+      ["line", "vertical", "v", width],
+      ["line", "u", 0 mm, "horizontal"],
+      ["close"]
+    ];
+  }
+  extrude blank {
+    profile = outline;
+    distance = cover_thickness;
+  }
+  fillet corners {
+    target = blank;
+    edges = blank.side_edges;
+    radius = 5 mm;
+  }
+  sketch window_outline {
+    plane = "XY";
+    offset = 0 mm - 1 mm;
+    profile = [["circle", length / 2 - 2 mm, width / 2 - 4 mm, 7 mm]];
+  }
+  extrude window {
+    profile = window_outline;
+    distance = cover_thickness + 2 mm;
+  }
+  boolean opened {
+    operation = "subtract";
+    target = corners;
+    tool = window;
+  }
+}

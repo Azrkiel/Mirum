@@ -11,6 +11,7 @@ on:
       - "docs/slicing.md"
       - "docs/circuits.md"
       - "docs/boards.md"
+      - "examples/assemblies/**"
       - "examples/boards/**"
       - "examples/circuits/**"
       - "chatgpt_connection/provider.py"
@@ -205,6 +206,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             .github/ci-requirements
+            examples/assemblies
             examples/boards
             examples/circuits
             mirum_terminal/tests

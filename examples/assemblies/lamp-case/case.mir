@@ -1,0 +1,115 @@
+language mirum "0.5";
+// An open case with two posts at the screw holes of the board, and a slot for the wires.
+part case
+  export post_1 = [wall + gap + 4 mm, wall + gap + 4 mm, wall + post_height];
+  export post_2 = [wall + gap + 36 mm, wall + gap + 20 mm, wall + post_height];
+  export rim = [0 mm, 0 mm, height];
+{
+  let length = 46 mm;
+  let width = 30 mm;
+  let height = 19 mm;
+  let wall = 2 mm;
+  let gap = 1 mm;
+  let post_height = 5 mm;
+  sketch outline {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 0 mm, 0 mm],
+      ["line", "u", length, "horizontal"],
+      ["line", "vertical", "v", width],
+      ["line", "u", 0 mm, "horizontal"],
+      ["close"]
+    ];
+  }
+  extrude blank {
+    profile = outline;
+    distance = height;
+  }
+  fillet corners {
+    target = blank;
+    edges = blank.side_edges;
+    radius = 5 mm;
+  }
+  shell tray {
+    target = corners;
+    remove = blank.end_cap;
+    thickness = wall;
+  }
+  sketch post_1_outline {
+    plane = "XY";
+    offset = wall / 2;
+    profile = [["circle", wall + gap + 4 mm, wall + gap + 4 mm, 2.75 mm]];
+  }
+  extrude post_1 {
+    profile = post_1_outline;
+    distance = wall / 2 + post_height;
+  }
+  boolean with_post_1 {
+    operation = "union";
+    target = tray;
+    tool = post_1;
+  }
+  sketch post_2_outline {
+    plane = "XY";
+    offset = wall / 2;
+    profile = [["circle", wall + gap + 36 mm, wall + gap + 20 mm, 2.75 mm]];
+  }
+  extrude post_2 {
+    profile = post_2_outline;
+    distance = wall / 2 + post_height;
+  }
+  boolean with_posts {
+    operation = "union";
+    target = with_post_1;
+    tool = post_2;
+  }
+  sketch hole_1_outline {
+    plane = "XY";
+    offset = wall;
+    profile = [["circle", wall + gap + 4 mm, wall + gap + 4 mm, 1.25 mm]];
+  }
+  extrude hole_1 {
+    profile = hole_1_outline;
+    distance = post_height + 1 mm;
+  }
+  boolean with_hole_1 {
+    operation = "subtract";
+    target = with_posts;
+    tool = hole_1;
+  }
+  sketch hole_2_outline {
+    plane = "XY";
+    offset = wall;
+    profile = [["circle", wall + gap + 36 mm, wall + gap + 20 mm, 1.25 mm]];
+  }
+  extrude hole_2 {
+    profile = hole_2_outline;
+    distance = post_height + 1 mm;
+  }
+  boolean with_holes {
+    operation = "subtract";
+    target = with_hole_1;
+    tool = hole_2;
+  }
+  sketch slot_outline {
+    plane = "XY";
+    offset = height - 6 mm;
+    profile = [
+      ["start", length / 2 - 4 mm, 0 mm - 1 mm],
+      ["line", "u", length / 2 + 4 mm, "horizontal"],
+      ["line", "vertical", "v", wall + 0.5 mm],
+      ["line", "u", length / 2 - 4 mm, "horizontal"],
+      ["close"]
+    ];
+  }
+  extrude slot {
+    profile = slot_outline;
+    distance = 7 mm;
+  }
+  boolean case_body {
+    operation = "subtract";
+    target = with_holes;
+    tool = slot;
+  }
+}
