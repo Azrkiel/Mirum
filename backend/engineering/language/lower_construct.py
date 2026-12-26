@@ -1855,11 +1855,9 @@ def _decimal_text(exact, span: Span) -> str:
         raise _err('MEL-C012', span, 'a point export coordinate must be an exact decimal length')
     num, den = exact.numerator, exact.denominator
     k = 0
-    while den % 10 and (den % 2 == 0 or den % 5 == 0):
-        num, den, k = num * (10 // (2 if den % 2 == 0 else 5)), den // (2 if den % 2 == 0 else 5), k + 1
-    while den % 10 == 0:
-        den //= 10
-        k += 1
+    while den % 2 == 0 or den % 5 == 0:
+        by = 10 if den % 10 == 0 else 2 if den % 2 == 0 else 5
+        num, den, k = num * (10 // by), den // by, k + 1
     if den != 1:
         raise _err('MEL-C012', span, 'a point export coordinate must be an exact decimal length')
     sign = '-' if num < 0 else ''
