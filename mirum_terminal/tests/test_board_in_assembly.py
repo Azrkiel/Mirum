@@ -58,8 +58,8 @@ def holder(*more) -> str:
 @pytest.fixture
 def folder(tmp_path):
     """An assembly written by hand, with a part and the source of its board beside it."""
-    (tmp_path / 'stack.mir').write_text(holder())
-    (tmp_path / 'block.mir').write_text(block('block'))
+    (tmp_path / 'stack.mir').write_bytes(holder().encode())
+    (tmp_path / 'block.mir').write_bytes(block('block').encode())
     (tmp_path / 'light.mir').write_bytes(LIGHT.encode())
     return tmp_path
 
@@ -125,6 +125,18 @@ def test_a_saved_assembly_keeps_its_boards_and_needs_no_engine_again(engine, fol
     one.write_bytes(assembly.one_file(model))
     kept, notes = assembly.load(one)
     assert engine.looks() == 1 and not notes and kept.boards == model.boards and sorted(kept.units) == sorted(again.units)
+
+
+def test_line_ends_of_windows_change_nothing_about_a_board(engine, folder, tmp_path):
+    for name in ('stack', 'block', 'light'):
+        file = folder / f'{name}.mir'
+        file.write_bytes(file.read_bytes().replace(b'\n', b'\r\n'))
+    model, _ = assembly.load(folder / 'stack.mir')
+    one = tmp_path / 'kept.mir'
+    one.write_bytes(assembly.one_file(model))
+    kept, notes = assembly.load(one)
+    assert engine.looks() == 1 and not notes and kept.boards == model.boards and assembly.compile_model(kept).placed == assembly.compile_model(model).placed
+    assert [(n, s.split()) for n, s in sorted(kept.units)] == [(n, s.split()) for n, s in sorted(model.units)]
 
 
 def test_a_board_is_made_again_when_its_saved_source_was_changed(engine, folder, tmp_path_factory):

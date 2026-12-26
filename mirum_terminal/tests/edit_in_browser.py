@@ -270,7 +270,7 @@ def lamp(page, shot):
     shot('2-add')
     page.fill('#file-path', str(Path('examples/boards/plane/plane.kicad_pcb').resolve()))
     page.click('#file-add')
-    page.wait_for_function('!document.getElementById("ask-file").open')
+    page.wait_for_selector('#ask-file', state='hidden')
     built(page)
     assert page.evaluate('chosen') == 'plane' and page.locator('#designs > li').count() == 5 and page.is_visible('#board')
     shot('3-two-boards')
