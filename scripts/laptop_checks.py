@@ -259,7 +259,7 @@ class Checks:
             try:
                 for line in child.stdout:
                     out.write(line)
-                    if not self.args.quiet or line.startswith(('---', 'FAILED')):
+                    if not self.args.quiet or line.startswith(('--- ', 'FAILED')):
                         sys.stdout.write(line)
                         sys.stdout.flush()
                     if time.monotonic() > until:

@@ -501,8 +501,8 @@ class _ParserV3(_ParserV2):
 # ---------------------------------------------------------------- Reverie 0.4 (LANGUAGE-0.4.md)
 
 from .lexer import tokenize_v0_4, tokenize_v0_5, tokenize_v0_6, tokenize_v0_7  # noqa: E402
-from .syntax import (BoardDecl, CheckDecl, Clause, Compare, ComponentDecl, ExportDecl, ImportDecl, JointDecl,  # noqa: E402
-                     Measured, Param, PlaceDecl, Ref, UseDecl)
+from .syntax import (BoardDecl, CheckDecl, Clause, Compare, ComponentDecl, ContentHash, ExportDecl, ImportDecl,  # noqa: E402
+                     JointDecl, Measured, Param, PlaceDecl, Ref, UseDecl)
 
 V0_4 = '0.4'
 V0_5 = '0.5'  # Reverie 0.5 (LANGUAGE-0.5.md): 0.4 plus typed faces and edges (R4)
@@ -689,7 +689,7 @@ class _ParserV4(_ParserV3):
         return self._keyword('design')
 
     def _unit_open(self, lead, name):
-        if self.unit_kind != 'part':
+        if self.unit_kind not in ('part', 'solid'):
             return super()._unit_open(lead, name)
         trailing = self._take_trailing(name.span.end.line)
         header = []
@@ -998,19 +998,33 @@ class _ParserV6(_ParserV5):
 
 
 class _ParserV7(_ParserV5):
-    """An assembly of 0.5 with joints (LANGUAGE-0.7.md):
+    """An assembly of 0.5 with joints, or a solid (LANGUAGE-0.7.md):
 
         joint = "joint" name "=" name "{" {name "=" value ";"} "}"
         check = ... | "check" "moves" "(" name {"," name} ")" ";"
+        solid = "solid" name {"export" name "=" value ";"} "{" {let | name "=" (hash | value) ";"} "}"
     """
 
     VERSION = V0_7
 
     def _block_keyword(self) -> Token:
         tok = self.tok
+        if tok.kind == 'keyword' and tok.text == 'solid':
+            self.unit_kind = 'solid'
+            return self._advance()
         if not (tok.kind == 'keyword' and tok.text == 'assembly'):
-            raise make('MEL-C040', tok.span, 'a 0.7 file is an assembly; designs and parts are 0.5, and boards are 0.6')
+            raise make('MEL-C040', tok.span, 'a 0.7 file is an assembly or a solid; designs and parts are 0.5, and boards are 0.6')
         return super()._block_keyword()
+
+    def _field(self, lead):
+        if self.unit_kind != 'solid' or self.tok.kind != 'ident' or self.tokens[min(self.i + 2, len(self.tokens) - 1)].kind != 'hash':
+            return super()._field(lead)
+        name = self._name()
+        self._punct('=', "'='")
+        value = self._advance()
+        end = self._punct(';')
+        return Field(name.text, ContentHash(value.text, value.span), Span(name.span.start, end.span.end), name.span,
+                     Notes(lead, self._take_trailing(end.span.end.line)))
 
     def _item(self, lead: tuple[str, ...]):
         tok = self.tok

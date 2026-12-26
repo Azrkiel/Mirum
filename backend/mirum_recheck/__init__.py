@@ -55,6 +55,9 @@ def recheck(source_map: dict, *, ir_bytes: bytes | None = None, compiler_code: s
     if source_map.get('unit_kind') == 'assembly':  # Reverie 0.5 (U3)
         return recheck_assembly(source_map, ir_bytes=ir_bytes, compiler_code=compiler_code, source=source,
                                 imports=imports)
+    if source_map.get('unit_kind') == 'solid':  # Reverie 0.7
+        return recheck_solid(source_map, ir_bytes=ir_bytes, compiler_code=compiler_code, source=source,
+                             certificate=certificate, measurement=measurement)
     problems: list[dict] = []
     if source is not None and sha256(source) != source_map.get('source_sha256'):
         problems.append({'path': 'source_sha256', 'rechecker': sha256(source),
@@ -174,6 +177,45 @@ def recheck(source_map: dict, *, ir_bytes: bytes | None = None, compiler_code: s
         reported = None  # a level counts only if compiler and rechecker agree
     result.update(agree=not problems, differences=problems,
                   level={'reported': reported, 'rechecker': own_level, 'gates': False})
+    return result
+
+
+def recheck_solid(source_map: dict, *, ir_bytes: bytes | None = None, compiler_code: str | None = None,
+                  source: bytes | None = None, certificate: dict | None = None, measurement: dict | None = None) -> dict:
+    """Reverie 0.7: recheck one solid from its source map: the record, the interface and its hash, and the certificate against
+    what the worker measured in the file. Its level is L1 at most, because nothing states what the shape should be."""
+    from .solid import certificate_differences, derive_solid, solid_level
+    problems: list[dict] = []
+    if source is not None and sha256(source) != source_map.get('source_sha256'):
+        problems.append({'path': 'source_sha256', 'rechecker': sha256(source), 'compiler': source_map.get('source_sha256')})
+    refused = record = unit = None
+    try:
+        record, work, unit = derive_solid(source_map)
+    except Refusal as r:
+        refused = r
+    accepts = ir_bytes is not None
+    result: dict = {'schema_version': RESULT_VERSION, 'design': source_map.get('design'), 'kind': 'solid',
+                    'decision': {'compiler': 'accepted' if accepts else 'refused', 'rechecker': 'refused' if refused else 'accepted'}}
+    if refused:
+        result['decision'].update(rechecker_code=refused.code, rechecker_span=refused.span)
+    else:
+        result['unit_full'] = unit
+    if not accepts:
+        result['decision']['compiler_code'] = compiler_code
+    if bool(refused) == accepts:
+        problems.append({'path': 'decision', 'rechecker': result['decision']['rechecker'], 'compiler': result['decision']['compiler']})
+    if refused or not accepts:
+        result.update(agree=not problems, differences=problems, level={'reported': None, 'gates': False})
+        return result
+    own = canonical(record)
+    if own != ir_bytes:
+        problems += differences(record, json.loads(ir_bytes.decode('ascii')), 'record') or \
+            [{'path': 'record.<bytes>', 'rechecker': sha256(own), 'compiler': sha256(ir_bytes)}]
+    if certificate is not None:
+        problems += certificate_differences(record, sha256(own), certificate, measurement)
+    result['unit'] = {k: unit[k] for k in ('kind', 'interface_sha256', 'imports', 'height')}
+    result.update(record=record, record_sha256=sha256(own), obligations=[], work_units=work, agree=not problems, differences=problems,
+                  level={'reported': None if problems else solid_level(measurement), 'gates': False})
     return result
 
 
