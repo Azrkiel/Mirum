@@ -76,9 +76,10 @@ assembly in Reverie, so a case can be built around it. The board, and its plate 
 | Point | Where it is |
 |---|---|
 | `corner` | The lower left corner, on the lower side |
-| `hole_1`, `hole_2`, ... | The middle of each screw hole on the upper side, the widest first |
+| `hole_1`, `hole_2`, ... | The middle of each screw hole on the upper side, the widest first. The head of a screw goes here |
+| `under_hole_1`, `under_hole_2`, ... | The same holes on the lower side. The board stands on a post here |
 | `at_j1`, `at_j2`, ... | The middle of each connector, by its name, on the side of the board where it stands |
 
-So `place board = pcb { attach = [hole_1, post.top]; }` sets the whole board on a post.
+So `place board = pcb { attach = [under_hole_1, post.top]; }` stands the whole board on a post.
 
 An outline of more than 45 lines and bows has no solid yet, and a solid takes the 120 widest holes.

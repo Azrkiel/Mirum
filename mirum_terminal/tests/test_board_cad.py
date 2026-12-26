@@ -7,6 +7,7 @@ from hypothesis import HealthCheck, given, settings, strategies as st
 from hypothesis_profiles import examples
 
 from mirum_terminal import build
+from mirum_terminal.assembly import make_model
 from mirum_terminal.circuits import solid
 
 cq = pytest.importorskip('cadquery')
@@ -92,3 +93,39 @@ def test_the_solid_has_the_volume_and_the_places_that_the_board_says(given_, tmp
         assert len(found) == 8
         for corner in ((*q, k) for q in c for k in z):
             assert min(math.dist(corner, v) for v in found) < 2e-5, (p, corner)
+
+
+def test_a_board_stands_on_posts_and_overlaps_none(tmp_path):
+    """Four posts under the screw holes, set by the points of the board, touch its lower side and go no further. By the points of the
+    upper side they would go through it, and the build has to find that."""
+    w, h = 40, 30
+    holes = [{'at': [x, y], 'width': 3.2, 'plated': False, 'via': False} for x, y in ((4, 4), (36, 4), (36, 26), (4, 26))]
+    part = {'name': 'U1', 'corners': [[15, 10], [25, 10], [25, 20], [15, 20]], 'round': False, 'back': False, 'height': 2}
+    board, _ = solid.model('pcb', {'size': [w, h], 'thickness': 1.6, 'outline': [{'opening': False, 'pieces': rounded(w, h, 0)}], 'holes': holes, 'parts': [part]})
+    post = b'''language mirum "0.5";
+part post export top = [0 mm, 0 mm, 6 mm]; {
+  sketch outline { plane = "XY"; offset = 0 mm; profile = [["circle", 0 mm, 0 mm, 3 mm]]; }
+  extrude body { profile = outline; distance = 6 mm; }
+}
+'''
+
+    def built(point, name):
+        posts = ' '.join(f'place leg_{i} = post {{ attach = [top, board.{point}_{i}]; }}' for i in range(1, 5))
+        case = make_model([f'language mirum "0.5";\nassembly stand {{ use part post = post; use assembly pcb = pcb; place board = pcb; {posts} }}'.encode(), post, *(s for _, s in board.units)])
+        folder, said = build.run({'title': name, 'notes': [], 'model': case.record(), 'name': name, 'shape': name, 'sizes': []}, name=name, timeout_s=600, root=tmp_path)
+        return folder, [c['name'] for c in said['checks'] if not c['passed']]
+    folder, bad = built('under_hole', 'stand')
+    assert not bad, bad
+    solids = cq.importers.importStep(str(folder / 'stand.step')).solids().vals()
+    legs = [s for s in solids if s.Volume() == pytest.approx(math.pi * 9 * 6, rel=1e-9)]
+    assert len(solids) == 6 and len(legs) == 4
+    for leg in legs:
+        box = leg.BoundingBox()
+        assert (box.zmin, box.zmax) == pytest.approx((-6, 0), abs=1e-6)
+        assert sum(leg.intersect(s).Volume() for s in solids if s is not leg) == pytest.approx(0, abs=1e-9)
+    # The control: with the points of the upper side the same posts go through the plate, 1.6 mm deep, all four of them.
+    folder, bad = built('hole', 'through')
+    solids = cq.importers.importStep(str(folder / 'through.step')).solids().vals()
+    legs = [s for s in solids if s.Volume() == pytest.approx(math.pi * 9 * 6, rel=1e-9)]
+    assert len(legs) == 4 and max(s.BoundingBox().zmax for s in legs) == pytest.approx(1.6, abs=1e-6)
+    assert len(bad) == 4 and all('overlap by 32.4 mm3' in said for said in bad)  # pi (3² - 1.6²) 1.6
