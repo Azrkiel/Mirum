@@ -346,8 +346,36 @@ part block
 '''
 
 
-def chest(page, shot):
-    """A drawer that runs into something, seen and put right, and a cover that becomes a hinge."""
+def bought(page, shot, file):
+    """A STEP file as a bought part: added, given a point, a maker and a number, and put aside."""
+    page.click('#add-file')
+    page.wait_for_selector('#ask-file[open]')
+    page.fill('#file-path', str(file))
+    page.click('#file-add')
+    page.wait_for_selector('#ask-file', state='hidden')
+    built(page)
+    name = page.evaluate('chosen')
+    assert page.inner_text('#open-part') == 'Its points'
+    fill(page, '#at-move-0', '200 mm')
+    page.click('#open-part')
+    built(page)
+    assert page.is_hidden('#add') and page.inner_text('#tree-title') == 'Bought part' and page.locator('#points .point').count() == 0
+    page.click('#new-point')
+    x, y, z = page.evaluate('[(model.low[0] + model.high[0]) / 2, (model.low[1] + model.high[1]) / 2, model.high[2]]')
+    click_at(page, x, y, z)
+    built(page)
+    assert page.locator('#points .point').count() == 1 and page.is_hidden('#ask'), page.inner_text('#ask-text')
+    fill(page, '#bought-maker', 'Some maker')
+    fill(page, '#bought-number', '17HS4401')
+    assert 'number = "17HS4401";' in page.input_value('#code')
+    shot('3-bought')
+    page.click('#up button')
+    built(page)
+    return name
+
+
+def chest(page, shot, file):
+    """A drawer that runs into something, seen and put right, a cover that becomes a hinge, and a part from a STEP file."""
     def looked():
         page.wait_for_selector('body[data-ways=yes]')
         page.wait_for_timeout(120)
@@ -379,6 +407,7 @@ def chest(page, shot):
     fill(page, '#joint-to', '0')
     looked()
     shot('2-a-hinge')
+    bought(page, shot, file)
     page.click('#save')
     page.wait_for_selector('#saved[open]', timeout=300_000)
     return Path(page.locator('#saved-text p').first.inner_text())
@@ -428,7 +457,9 @@ def main():
         moving = Path(out) / 'chest.mir'
         moving.write_text(CHEST)
         with editing(mirum, moving, out, chrome, trouble) as page:
-            opened = chest(page, shots(page, 'chest'))
+            opened = chest(page, shots(page, 'chest'), whole / 'parts' / 'key.step')
+        assert (opened / 'parts' / 'key.step').read_bytes() == (whole / 'parts' / 'key.step').read_bytes()
+        assert 'yes,Some maker,17HS4401' in (opened / 'parts-list.csv').read_text()
 
         page = chrome.new_page()  # the steps are also listed in the saved 3D view
         page.goto((folder / 'view.html').as_uri())
