@@ -7,6 +7,7 @@ limits are the same as there: time, memory, and an environment without secrets. 
 from __future__ import annotations
 
 import os
+import signal
 import sys
 from pathlib import Path
 
@@ -16,6 +17,7 @@ if __package__ in (None, ''):  # run as a script: -I keeps this folder and the c
 from mirum_terminal import use_backend, video, worker  # noqa: E402
 
 MEMORY_LIMIT = 3 * 1024**3
+MOST_S = 240  # longer than Mirum itself waits
 
 
 def read(job: dict, say) -> dict:
@@ -48,6 +50,8 @@ def solid(job: dict, say) -> dict:
 
 
 if __name__ == '__main__':
+    if hasattr(signal, 'alarm'):  # the kernel can go on for ever over a bad file, and hears nothing meanwhile when Mirum itself is gone
+        signal.alarm(MOST_S)
     code = worker.serve(read, memory=MEMORY_LIMIT, too_big='The file needs too much memory to read. Add a simpler one.')
     sys.stderr.flush()
     os._exit(code)

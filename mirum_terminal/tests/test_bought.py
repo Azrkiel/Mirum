@@ -342,3 +342,45 @@ def test_the_distance_and_overlap_of_many_bodies_are_those_of_each(shapes, move)
     apart = min(math.dist((0, 0, 0), [max(0, v - m - t, m - v - s) for v, s, m, t in zip(b[:3], b[3:], move, (9, 7, 5))]) for b in boxes)
     assert assembly_build.distance(many, other, rel) == pytest.approx(apart, abs=1e-6)
     assert assembly_build.overlap(many, other, rel) == pytest.approx(shared, abs=1e-6)
+
+
+# ------------------------------------------------------------------ in words
+
+BRACKET = b'''language mirum "0.5";
+assembly bracket {
+  use part bought_1 = bought_1;
+  use part plate = plate;
+  place mount = plate { move = [0 mm, 0 mm, 40 mm]; }
+  place drive = bought_1;
+  check no_interference;
+}
+'''
+
+
+def test_chatgpt_places_the_file_as_it_is_and_gets_its_sizes_only(files, tmp_path, monkeypatch, capsys):
+    from mirum_terminal import cli
+    from mirum_terminal.tests.test_cli import _chatgpt
+    monkeypatch.setenv('MIRUM_HOME', str(tmp_path / 'home'))
+    monkeypatch.setattr(cli, 'login', lambda screen, store: None)
+    drawn = json.dumps({'kind': 'assembly', 'title': 'Bracket', 'parts': [PLATE.decode(), solids.source('bought_1', 'ab' * 32).decode()], 'assembly': BRACKET.decode()})
+    good = json.dumps({'kind': 'assembly', 'title': 'Bracket', 'parts': [PLATE.decode()], 'assembly': BRACKET.decode()})
+    account = _chatgpt(monkeypatch, drawn, good)
+    assert cli.main(['describe', 'a plate for', str(files / 'NEMA 17 stepper.step'), '--as', 'fit', '--yes', '--no-view', '--out', str(tmp_path / 'made')]) == 0
+    first, second = (asked for _, asked in account.asked)
+    assert 'use part bought_1 = bought_1;' in first and '42.3 x 42.3 x 64 mm' in first and 'NEMA' not in str(account.asked) and 'sha256' not in first
+    assert 'a solid cannot be written here' in second
+    assert 'Bought 1 is NEMA 17 stepper.step, placed as it is' in capsys.readouterr().out
+    made, = (tmp_path / 'made').iterdir()
+    assert (made / 'parts/bought-1.step').read_bytes() == (files / 'NEMA 17 stepper.step').read_bytes()
+
+
+def test_a_file_that_is_no_part_is_only_read(tmp_path):
+    from types import SimpleNamespace as Some
+    from mirum_terminal.files import ROLES, Brief
+    path = step_files.damaged(tmp_path)['a surface beside a body']
+
+    def brief(role, format='step'):
+        return Brief([Some(role=ROLES[role], index=1, name='x', read=Some(opened=Some(format=format, data=path.read_bytes())))])
+    assert brief('fit').bought() == brief('make').bought() == brief('fit', 'stl').bought() == {}
+    path = step_files.write(step_files.box(), tmp_path / 'good.step')
+    assert list(brief('fit').bought()) == ['bought_1'] and brief('change').bought() == {}

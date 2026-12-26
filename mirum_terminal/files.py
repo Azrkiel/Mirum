@@ -117,6 +117,21 @@ class Brief:
                       for d in required]
         return '\n'.join(lines)
 
+    def bought(self, say=lambda text: None) -> dict:
+        """{what ChatGPT calls it: its source} of the STEP files that the new part has to fit and that can be placed as they are."""
+        from . import solids
+        out = {}
+        for f in self.files:
+            if f.role == ROLES['fit'] and f.read.opened.format == 'step':
+                name = f'bought_{f.index}'
+                try:
+                    digest = solids.keep(f.read.opened.data)
+                    solids.look(digest, f.name, say)
+                except SizeError:
+                    continue  # its sizes still count
+                out[name] = solids.source(name, digest)
+        return out
+
     def pictures(self) -> tuple:
         return tuple(p for f in self.files for p in f.read.pictures())
 
