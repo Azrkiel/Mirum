@@ -336,6 +336,23 @@ def test_gains_weights_and_distortion(tmp_path, capsys):
 
 
 @real
+def test_transistors_inside_chips(tmp_path):
+    # A made-up process whose cards say nothing of short channels and strong fields, so that the textbook holds at 100 um.
+    plain = ('tox=10n k1=0.5 k2=0 k3=0 nlx=0 u0=400 ua=0 ub=0 uc=0 vsat=1e9 a0=0 keta=0 rdsw=0 lint=0 wint=0 pclm=1',
+             'toxe=10n k1=0.5 k2=0 k3=0 lpe0=0 u0=0.04 ua=0 ub=0 uc=0 ud=0 vsat=1e9 a0=0 keta=0 rdsw=0 lint=0 wint=0 minv=0 ados=0 dtox=0')
+    (tmp_path / 'process.lib').write_text('.lib tt\n' + '\n'.join(
+        f'.model {name}.{k} nmos level={level} vth0={0.4 + 0.1 * k} lmin={low}u lmax={high}u wmin=0.1u wmax=1m\n+ {values}'
+        for name, level, values in (('old', 49, plain[0]), ('new', 54, plain[1])) for k, low, high in ((1, 0.1, 10), (2, 10, 1000))) + '\n.endl\n')
+    for name in 'old', 'new':
+        (tmp_path / 'chip.cir').write_text(f't\n.lib process.lib tt\nVD d 0 0.2\nVG g 0 2.6\nM1 d g 0 0 {name} l=100u w=100u\n.op\n.end')
+        assert cli.main(['circuit', str(tmp_path / 'chip.cir'), '--no-view', '--out', str(tmp_path / name)]) == 0
+        table = next((tmp_path / name).rglob('signals.csv')).read_text().splitlines()
+        current = float(table[1].split(',')[table[0].split(',').index('id(M1) (A)')])
+        # The size belongs to the second range, whose threshold is 0.6 V: u Cox ((2.6 - 0.6) 0.2 - 0.2^2 / 2)
+        assert current == pytest.approx(0.04 * 3.9 * 8.854e-12 / 10e-9 * 0.38, rel=0.02)
+
+
+@real
 def test_every_computer_gives_the_same_digits():
     ran = Engine(engine.find())
     circuit = project.find(AMPLIFIER)

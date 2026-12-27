@@ -74,8 +74,12 @@ share a net, Mirum puts a bridge between them, for 3.3 V unless the circuit has 
 **Pins of chips** work from the IBIS file of the maker, with KiCad's symbols for IBIS: a pin that listens, or one that is high, low,
 switches or sends bits that look like chance. A pair of opposite pins works too.
 
-Not simulated, and refused by name: MOSFETs of the BSIM kind (levels 8, 14 and 54), code models that run other programs, and encrypted
-model files.
+**Transistors inside chips** work from the files that chip makers give to designers, with the BSIM3 and BSIM4 models of the University of
+California, Berkeley (levels 8, 49, 14 and 54). A file with a model for each range of sizes (`NCH.1`, `NCH.2`) and `.option scale=1u` are
+read as ngspice reads them. Mirum brings no such file with it: a maker's data stays the maker's.
+
+Not simulated, and refused by name: other transistor models for chips (BSIM-SOI, HiSIM, HICUM, VBIC), a BSIM channel that takes time to
+fill (`TRNQSMOD`, `NQSMOD`), code models that run other programs, and encrypted model files.
 
 ## The engine
 
