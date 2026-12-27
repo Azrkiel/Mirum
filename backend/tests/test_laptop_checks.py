@@ -14,14 +14,15 @@ _spec.loader.exec_module(checks)
 
 
 @pytest.fixture(params=['ubuntu-latest', 'windows-latest', 'macos-latest'])
-def done(request, tmp_path, monkeypatch):
-    """[(title, in Docker?, {file: its text})] of everything that would run on one kind of computer."""
+def computer(request, tmp_path, monkeypatch):
+    """One kind of computer, where each job is only written down: (its system, [(title, in Docker?, {file: its text})], the checks)."""
     system, ran = request.param, []
     monkeypatch.setattr(checks, 'SYSTEM', system)
     monkeypatch.setattr(checks, 'WINDOWS', system == 'windows-latest')
     monkeypatch.setattr(checks, 'MAC', system == 'macos-latest')
     monkeypatch.setattr(checks, 'bash', lambda: 'bash')
     monkeypatch.setattr(checks, 'docker', lambda: True)
+    monkeypatch.setattr(checks, 'node', lambda: 'node')
     monkeypatch.setattr(checks, 'chrome', lambda: 'C:\\Chrome\\chrome.exe')
     monkeypatch.setattr(checks.Checks, 'workflow', lambda self, name: yaml.safe_load((ROOT / '.github/workflows' / name).read_text(encoding='utf-8')))
     inside = []
@@ -45,6 +46,13 @@ def done(request, tmp_path, monkeypatch):
     it.head = it.tested = 'a' * 40
     it.here, it.state, it.done = tmp_path / 'aaa', tmp_path / 'aaa/results.json', {}
     it.here.mkdir()
+    return system, ran, it
+
+
+@pytest.fixture
+def done(computer):
+    """The same after everything ran, with a line for each check."""
+    system, ran, it = computer
     for name in checks.GROUPS:
         getattr(it, name)()
     return system, ran, it.rows
@@ -73,6 +81,22 @@ def test_linux_checks_run_in_docker_elsewhere_and_nothing_is_left_to_fill_in(don
     gate = next(files for title, _, files in ran if title.startswith('native-cad'))
     shards = yaml.safe_load((ROOT / '.github/workflows/ci.yml').read_text(encoding='utf-8'))['jobs']['native-shard']['strategy']['matrix']['shard']
     assert all(any(f'--shard {n}' in t or f'shard-{n}' in t for t in gate.values()) for n in shards)
+
+
+def test_without_node_the_tests_of_the_app_here_are_left_out_by_name(computer, monkeypatch):
+    """They run the scripts of the pages in Node, so without it they would fail and say nothing about the code."""
+    system, ran, it = computer
+    monkeypatch.setattr(checks, 'node', lambda: None)
+    it.app()
+    assert it.rows[0] == (f'Tests ({system})', 'left out: Node.js is not installed', 0)
+    assert [inside for _, inside, _ in ran] == ([] if system == 'ubuntu-latest' else [True])  # the one in Docker has its own
+
+
+def test_linux_in_docker_gets_the_node_that_the_tests_ask_for(tmp_path):
+    asked = [p for p in (ROOT / 'mirum_terminal/tests').glob('test_*.py') if "which('node')" in p.read_text(encoding='utf-8')]
+    assert asked and re.search(r'apt-get install [^&]*\bnodejs\b', checks.LIBRARIES)
+    guide = (ROOT / 'docs/laptop-checks.md').read_text(encoding='utf-8')
+    assert 'OpenJS.NodeJS.LTS' in guide and 'https://nodejs.org/' in guide
 
 
 def test_a_word_of_github_that_is_not_known_stops_the_job():
