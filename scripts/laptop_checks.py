@@ -26,7 +26,7 @@ NAMES = {'windows-latest': 'Windows', 'macos-latest': 'macOS', 'ubuntu-latest': 
 GROUPS = {'quick': 'the quick checks of the engine', 'app': 'the tests of the app', 'shapes': 'installing Mirum and building every shape',
           'browser': 'the pages in Chrome', 'gate': 'the full CAD gate'}
 QUICK_LEFT_OUT = {'changes', 'quick-checks', 'native-image', 'native-shard', 'native-integration-sum'}
-LIBRARIES = 'apt-get update -qq && apt-get install -y -qq libgl1 libglu1-mesa libxrender1 >/dev/null'  # what GitHub's Linux has and python's image lacks
+LIBRARIES = 'apt-get update -qq && apt-get install -y -qq libgl1 libglu1-mesa libxrender1 nodejs >/dev/null'  # what GitHub's Linux has and python's image lacks
 
 
 class Stop(Exception):
@@ -60,6 +60,11 @@ def chrome() -> str | None:
     places = [Path('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')] if MAC else [
         Path(os.environ[k]) / 'Google/Chrome/Application/chrome.exe' for k in ('PROGRAMFILES', 'PROGRAMFILES(X86)', 'LOCALAPPDATA') if k in os.environ]
     return next((str(p) for p in places if p.is_file()), None)
+
+
+def node() -> str | None:
+    """GitHub's computers have it. The tests of the app run the scripts of the pages in it."""
+    return shutil.which('node')
 
 
 def docker() -> bool:
@@ -286,7 +291,10 @@ class Checks:
 
     def app(self) -> None:
         job = self.workflow('terminal.yml')['jobs']['tests']
-        self.job(f'Tests ({SYSTEM})', job['steps'], python='3.12', crlf=True, minutes=job['timeout-minutes'])
+        if node():
+            self.job(f'Tests ({SYSTEM})', job['steps'], python='3.12', crlf=True, minutes=job['timeout-minutes'])
+        else:
+            self.rows.append((f'Tests ({SYSTEM})', 'left out: Node.js is not installed', 0))
         if SYSTEM != 'ubuntu-latest' and not self.args.no_docker:
             self.job('Tests (ubuntu-latest)', job['steps'], python='3.12', linux=True, libraries=True, minutes=job['timeout-minutes'])
 
