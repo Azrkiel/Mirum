@@ -47,7 +47,7 @@ Section 2 records each choice, so that any of them can still be changed.
 | 5 | KiCad 6 to 10 are read. An edited file keeps its own version. A new board is written in the KiCad 9 form (`20241229`) | KiCad 10.0.3 is reported to refuse the stamp that 10.0.4 writes, and 9 and 10 both open the KiCad 9 form ([report](https://github.com/2AMLogic/kicad-tools/issues/4378)) | New KiCad 10 items cannot be written in a new board |
 | 6 | Newer files are refused with a reason, not guessed | KiCad 11's development format changes how footprint coordinates are stored (`20260616`), so an old reader would place parts wrongly without noticing | KiCad 11 needs its own small stage |
 | 7 | One board has one source: a Reverie file or a KiCad file, never both. Section 5 has the rule | Two sources for one board would drift apart without anyone noticing | After an edit in KiCad, a Reverie board has to be handed over to KiCad or the edit is lost, and Mirum asks which |
-| 8 | Transistor models for designing chips (BSIM, SOI, HiSIM, HICUM, VBIC) are left out | They describe transistors inside a chip and come with a chip maker's data, not with a part you solder on a board. Each is a large project | A circuit that uses one is refused by name |
+| 8 | Transistor models for designing chips (BSIM, SOI, HiSIM, HICUM, VBIC) are left out. BSIM3 and BSIM4 came later, on request | They describe transistors inside a chip and come with a chip maker's data, not with a part you solder on a board. Each is a large project | A circuit that uses one is refused by name |
 | 9 | Morpheus draws its own footprints from a package's dimensions, and also reads `.kicad_mod` files | KiCad's libraries carry a share-alike licence as a collection, and Kevin wants the whole stack owned | Common packages first. A rare one needs its dimensions or a file |
 | 10 | The router is Morpheus's own | KiCad has no automatic router inside, people use a separate program for it | Simple boards only. Section 8 says how far it goes |
 
@@ -93,7 +93,8 @@ calculation to ngspice.
 | Behavioural R, C, L, V and I (formulas) | C2 |
 | Random and noise sources | C5, from a fixed seed so that a run can be repeated |
 | Transmission lines, without and with loss | C5 |
-| BSIM 1 to 4, SOI, HiSIM, HICUM, VBIC | Left out (choice 8) |
+| BSIM3 and BSIM4 (levels 8, 49, 14 and 54) | Yes, without a channel that takes time to fill |
+| BSIM1, BSIM2, SOI, HiSIM, HICUM, VBIC | Left out (choice 8) |
 | Model files: `.model`, `.subckt`, `.param`, `.include`, `.lib` | C1: `.model`, `.subckt`, `.param`. C2: files and the LTspice and PSpice spellings |
 | XSPICE code models and digital events | C6. Left out: `d_process` and `d_cosim`, which start other programs, nets of the kinds `real` and `int`, and a dozen rare analog blocks. Each is refused by name |
 | IBIS pins: device, DC, rectangular wave and PRBS driver | C6 |
