@@ -31,6 +31,9 @@ uv run --no-project --python 3.12 --with pyyaml==6.0.2 laptop_checks.py --branch
 It fetches the branch from GitHub, runs everything one after the other and ends with a list of what passed. You can stop it with Ctrl+C and run the same
 line again: what passed for this version of the branch is not run twice.
 
+If something failed, the last lines name one file, `what-failed.txt`, that has the list and the reasons. After a fix, add `--failed`: it runs only
+what did not pass the last time, on the new version of the branch.
+
 | To run only | Add |
 |---|---|
 | The engine and the language | `--only quick` |
@@ -39,7 +42,7 @@ line again: what passed for this version of the branch is not run twice.
 | The pages in Chrome, after `shapes` | `--only browser` |
 | The full CAD gate, the longest one | `--only gate` |
 
-`--again` also runs what passed before. When something fails, its line names a log file. `--quiet` shows only the steps; the log has everything.
+`--again` also runs what passed before. When something fails, its line also names its whole log. `--quiet` shows only the steps; the log has everything.
 
 To clean up afterwards, delete the folder `mirum-checks`. Docker keeps the images that it made until you run `docker system prune`.
 

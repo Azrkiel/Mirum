@@ -4,7 +4,8 @@
 
 It reads the steps from the workflow files of the branch itself, so it runs what GitHub would run, and says what it left out.
 Each job gets a fresh copy of the code and its own Python in the folder ~/mirum-checks. Nothing else on the computer changes.
-Jobs that passed for this commit are not run again. Python standard library and PyYAML only.
+Jobs that passed for this commit are not run again, and with --failed none that passed for an earlier one. What failed is also
+put together in one file, whose name comes last. Python standard library and PyYAML only.
 """
 from __future__ import annotations
 
@@ -106,6 +107,31 @@ def without_installs(text: str) -> str:
     return '\n'.join(keep)
 
 
+def what_failed(log: Path, most: int = 600) -> list:
+    """The lines of a log that say what went wrong: pytest's own report where there is one, and always the end."""
+    lines = re.sub(r'\x1b\[[0-9;]*m', '', log.read_text(encoding='utf-8', errors='replace')).splitlines() if log.is_file() else ['there is no log']
+    keep, on = set(range(max(0, len(lines) - 80), len(lines))), False
+    for n, line in enumerate(lines):
+        if re.match(r'=+ (FAILURES|ERRORS|short test summary info) =+$', line):
+            on = True
+        elif re.match(r'=+ .*(passed|failed|error).* in .*=+$|=+ (warnings summary|slowest .*|PASSES) =+$|--- ', line):
+            if on or line.startswith('--- '):
+                keep.add(n)
+            on = False
+        if on or re.match(r'\s*FAILED\b|ERROR\b|Failed:|== |Traceback ', line) or re.search(r'\bFAILED\b +\[', line):
+            keep.add(n)
+    chosen = sorted(keep)
+    if len(chosen) > most:  # the first failures say most, and the end says how it stopped
+        chosen = chosen[:most - 100] + chosen[-100:]
+    out, before = [], -1
+    for n in chosen:
+        if n != before + 1:
+            out.append('[...]')
+        out.append(lines[n][:4000])
+        before = n
+    return out
+
+
 # ------------------------------------------------------------------ running
 
 class Checks:
@@ -115,6 +141,8 @@ class Checks:
         self.bash, self.source, self.python = bash(), self.home / 'code.git', sys.executable
         self.has_docker = not args.no_docker and docker()
         self.rows: list = []
+        self.failed: list = []  # [(title, log)]
+        self.earlier: dict = {}
 
     def fetch(self) -> None:
         """The branch as GitHub tests it: put together with main."""
@@ -139,6 +167,14 @@ class Checks:
         self.here.mkdir(exist_ok=True)
         self.state = self.here / 'results.json'
         self.done = json.loads(self.state.read_text()) if self.state.is_file() and not self.args.again else {}
+        self.earlier = self._earlier() if self.args.failed else {}
+
+    def _earlier(self) -> dict:
+        """{a job: (the commit before this one that it was last run for, its result)}."""
+        states = sorted((p for p in self.home.glob('*/results.json') if p != self.state), key=lambda p: p.stat().st_mtime)
+        if not states:
+            raise Stop('--failed needs a run before this one, and there is none in this folder. Leave --failed out')
+        return {title: (p.parent.name, found) for p in states for title, found in json.loads(p.read_text(encoding='utf-8')).items()}
 
     @staticmethod
     def clear(folder: Path) -> None:
@@ -158,6 +194,9 @@ class Checks:
         if self.done.get(title, {}).get('passed') is True:
             self.rows.append((title, 'passed before', self.done[title]['seconds']))
             return True
+        if self.earlier.get(title, ('', {}))[1].get('passed') is True:
+            self.rows.append((title, f'passed for {self.earlier[title][0]}, not run again', 0))
+            return True
         inside = linux and not (SYSTEM == 'ubuntu-latest' or self.args.no_docker)
         if inside and not self.has_docker:
             self.rows.append((title, 'left out: Docker is not running', 0))
@@ -173,7 +212,7 @@ class Checks:
         began = time.monotonic()
         print(f'\n=== {title}{" (in Docker)" if inside else ""}', flush=True)
         try:
-            lines = ['set -u']
+            lines = ['set -u', 'failed=0']
             for n, step in enumerate(s for s in steps if 'run' in s):
                 extra = {k: filled(v, known) for k, v in (step.get('env') or {}).items()}
                 text = filled(step['run'], known)
@@ -187,7 +226,8 @@ class Checks:
                 exports = ''.join(f'export {k}={_quoted(v)}\n' for k, v in extra.items())
                 (scripts / f'{n:02}.sh').write_text(exports + text + '\n', encoding='utf-8', newline='\n')
                 name = _quoted(str(step.get('name') or step['run'].strip().splitlines()[0])[:90])
-                lines += [f'echo; echo "--- "{name}', f'bash --noprofile --norc -eo pipefail "$STEPS/{n:02}.sh" || {{ echo "FAILED: "{name}; exit 1; }}']
+                lines += [f'echo; echo "--- "{name}', f'bash --noprofile --norc -eo pipefail "$STEPS/{n:02}.sh" || {{ echo "FAILED: "{name}; {"failed=1" if step.get("go on") else "exit 1"}; }}']
+            lines += ['exit $failed']
             (scripts / 'all.sh').write_text('\n'.join(lines) + '\n', encoding='utf-8', newline='\n')
             shared = {'CI': 'true', 'PYTHONUTF8': '1', 'PYTHONIOENCODING': 'utf-8', **{k: filled(v, known) for k, v in (env or {}).items()}}
             if inside:
@@ -202,11 +242,15 @@ class Checks:
                 after(code)
         except Stop as exc:
             print(f'FAILED: {exc}')
+            with open(folder / 'log.txt', 'a', encoding='utf-8') as log:
+                log.write(f'\nFAILED: {exc}\n')
             passed = False
         seconds = round(time.monotonic() - began)
         self.done[title] = {'passed': passed, 'seconds': seconds}
         self.state.write_text(json.dumps(self.done, indent=1), encoding='utf-8')
         self.rows.append((title, 'passed' if passed else f'FAILED, see {folder / "log.txt"}', seconds))
+        if not passed:
+            self.failed.append((title, folder / 'log.txt'))
         if passed and not keep:
             self.clear(code)
             self.clear(folder / 'python')
@@ -338,8 +382,8 @@ class Checks:
         todo = steps('native-image', ('Build the native', 'Collect the full'))
         [shard] = steps('native-shard', ('Run this shard',))
         for n in jobs['native-shard']['strategy']['matrix']['shard']:
-            todo.append({'name': f'Part {n + 1} of the gate', 'run': shard['run'].replace('${{ matrix.shard }}', str(n)), 'env': {'COV': ''}})
-        todo.append({'name': 'Bring the reports together', 'run': 'mkdir -p reports && cp out/collected.txt out/shard-*.json reports/'})
+            todo.append({'name': f'Part {n + 1} of the gate', 'run': shard['run'].replace('${{ matrix.shard }}', str(n)), 'env': {'COV': ''}, 'go on': True})
+        todo.append({'name': 'Bring the reports together', 'go on': True, 'run': 'mkdir -p reports && cp out/collected.txt out/shard-*.json reports/'})
         todo += steps('native-integration-sum', ('Union of executed',))
         self.job(title, todo, python='3.11', linux=SYSTEM == 'ubuntu-latest', minutes=180)
 
@@ -348,14 +392,18 @@ class Checks:
         print(f'Checking {self.args.branch} at {self.head[:12]}{"" if self.tested == self.head else " together with main"}, in {self.here}')
         for name in self.args.only:
             getattr(self, name)()
-        print(f'\n{"=" * 78}\n{self.args.branch} at {self.head[:12]} on {NAMES[SYSTEM]} ({platform.machine()})\n')
-        for title, said, seconds in self.rows:
-            print(f'  {title:<72} {said}{f", {seconds // 60} min {seconds % 60} s" if seconds else ""}')
+        said = [f'{self.args.branch} at {self.head[:12]} on {NAMES[SYSTEM]} ({platform.machine()}, {os.cpu_count()} processors)', '',
+                *(f'  {title:<72} {what}{f", {seconds // 60} min {seconds % 60} s" if seconds else ""}' for title, what, seconds in self.rows)]
+        print(f'\n{"=" * 78}\n' + '\n'.join(said))
         others = [n for s, n in NAMES.items() if s != SYSTEM and s != 'ubuntu-latest']
         print(f'\nNot covered by this computer: the app on {" and ".join(others)}' + ('' if SYSTEM == 'ubuntu-latest' or self.has_docker else ', and everything on Linux')
               + '. GitHub also measures coverage, which decides nothing.')
         good = all(said.startswith('passed') for _, said, _ in self.rows)
         whole = set(self.args.only) == set(GROUPS)
+        if self.failed:
+            report = self.home / 'what-failed.txt'
+            report.write_text('\n'.join([*said, *(line for title, log in self.failed for line in ('', '#' * 78, title, '', *what_failed(log)))]) + '\n', encoding='utf-8')
+            print(f'\nWhat failed, in one file to send: {report}')
         print('\nEverything that ran passed.' if good and whole else '\nEverything passed, but only a part of the checks was asked for.' if good else
               '\nNot everything passed or ran. The lines above say what.')
         return good
@@ -371,6 +419,7 @@ def main(argv=None) -> int:
     p.add_argument('--only', default=','.join(GROUPS), help='some of them, with commas: ' + '; '.join(f'{k} ({v})' for k, v in GROUPS.items()))
     p.add_argument('--folder', type=Path, default=Path.home() / 'mirum-checks', help='where the copies, logs and results go')
     p.add_argument('--again', action='store_true', help='also run what passed before for this commit')
+    p.add_argument('--failed', action='store_true', help='run only what did not pass the last time, also when that was for an older commit')
     p.add_argument('--quiet', action='store_true', help='show only the steps; the logs have everything')
     p.add_argument('--no-docker', action='store_true', help='run the Linux checks on this system instead, and leave the CAD gate out')
     p.add_argument('--here', action='store_true', help='use the packages of the Python that runs this, and install none')
