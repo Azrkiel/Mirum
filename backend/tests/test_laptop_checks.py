@@ -1,12 +1,22 @@
-"""``scripts/laptop_checks.py``: that it runs what the workflow files say. Nothing is built, fetched or installed here."""
+"""``scripts/laptop_checks.py``: that it runs what the workflow files say. Nothing is built, fetched or installed here.
+
+It reads the workflow files, which the native gate image does not have, so it is skipped there and runs in ci.yml's schema-tests job.
+"""
 import importlib.util
+import json
+import os
 import re
+import sys
 from argparse import Namespace
 from pathlib import Path
 
 import pytest
 
-yaml = pytest.importorskip('yaml')
+if os.environ.get('MIRUM_NATIVE_GATE_IMAGE') == '1':
+    pytest.skip('native gate image has no repo-level workflow files', allow_module_level=True)
+
+import yaml  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 _spec = importlib.util.spec_from_file_location('laptop_checks', ROOT / 'scripts/laptop_checks.py')
 checks = importlib.util.module_from_spec(_spec)
@@ -42,7 +52,7 @@ def computer(request, tmp_path, monkeypatch):
     monkeypatch.setattr(checks.Checks, '_natively', natively)
     monkeypatch.setattr(checks.Checks, '_in_docker', lambda *_, **__: inside.append(True) or [])
     monkeypatch.setattr(checks.Checks, '_follow', follow)
-    it = checks.Checks(Namespace(folder=tmp_path, no_docker=False, here=False, again=False, quiet=True, only=list(checks.GROUPS), branch='b', repository=''))
+    it = checks.Checks(Namespace(folder=tmp_path, no_docker=False, here=False, again=False, failed=False, quiet=True, only=list(checks.GROUPS), branch='b', repository=''))
     it.head = it.tested = 'a' * 40
     it.here, it.state, it.done = tmp_path / 'aaa', tmp_path / 'aaa/results.json', {}
     it.here.mkdir()
@@ -103,6 +113,74 @@ def test_a_word_of_github_that_is_not_known_stops_the_job():
     assert checks.filled('a ${{ github.sha }} b', {'github.sha': 'f'}) == 'a f b'
     with pytest.raises(checks.Stop, match='secrets.KEY'):
         checks.filled('${{ secrets.KEY }}', {})
+
+
+def test_the_file_of_what_failed_has_the_reasons_and_not_the_rest(tmp_path):
+    log = tmp_path / 'log.txt'
+    test = '\n'.join(['def test_bad():', '>       assert 1 == 2', 'E       assert 1 == 2'])
+    log.write_text('--- Build it\nCollecting cadquery\n' + 'noise\n' * 5000 + f"""tests/test_a.py::test_good PASSED [ 1%]
+tests/test_a.py::test_bad FAILED [ 2%]
+{'noise' * 3}
+=================================== FAILURES ===================================
+{test}
+=============================== warnings summary ===============================
+a warning
+=========================== short test summary info ============================
+FAILED tests/test_a.py::test_bad - assert 1 == 2
+========================= 1 failed, 1 passed in 3.21s ==========================
+""" + 'more noise\n' * 200 + 'FAILED: Build it\n', encoding='utf-8')
+    kept = checks.what_failed(log)
+    assert all(line in kept for line in (*test.splitlines(), 'tests/test_a.py::test_bad FAILED [ 2%]', '--- Build it',
+                                         'FAILED tests/test_a.py::test_bad - assert 1 == 2', 'FAILED: Build it'))
+    assert 'a warning' not in kept and kept.count('noise') == 0 and len(kept) < 120
+    assert checks.what_failed(tmp_path / 'none.txt') == ['there is no log']
+
+
+def _steps(tmp_path, monkeypatch, steps, **more):
+    """One job of ``steps`` that runs for real in bash, without Git, Python or Docker around it."""
+    monkeypatch.setattr(checks, 'docker', lambda: False)
+
+    def natively(self, folder, code, *_):
+        code.mkdir()
+        self.around = {**os.environ, 'STEPS': str(folder / 'steps')}
+        return ['bash', str(folder / 'steps' / 'all.sh')]
+    monkeypatch.setattr(checks.Checks, '_natively', natively)
+    it = checks.Checks(Namespace(folder=tmp_path, no_docker=True, here=False, again=False, quiet=True, **{'failed': False, **more}))
+    it.head = it.tested = 'b' * 40
+    it.here, it.state, it.done = tmp_path / 'bbb', tmp_path / 'bbb/results.json', {}
+    it.here.mkdir()
+    it.earlier = it._earlier() if it.args.failed else {}
+    return it, it.job('A job', steps)
+
+
+@pytest.mark.skipif(sys.platform == 'win32', reason='needs a bash on the path')
+def test_the_parts_of_the_gate_all_run_and_one_that_failed_still_counts(tmp_path, monkeypatch):
+    go = {'go on': True}
+    it, passed = _steps(tmp_path, monkeypatch, [{'run': 'echo one; false', **go}, {'run': 'echo two', **go}, {'run': 'exit 3'}, {'run': 'echo never'}])
+    log = (tmp_path / 'bbb/a-job/log.txt').read_text(encoding='utf-8')
+    assert not passed and it.failed and 'one' in log.split() and 'two' in log.split() and '\nnever' not in log
+    (tmp_path / 'more').mkdir()
+    assert not _steps(tmp_path / 'more', monkeypatch, [{'run': 'false', **go}, {'run': 'true', **go}])[1]
+    (tmp_path / 'good').mkdir()
+    assert _steps(tmp_path / 'good', monkeypatch, [{'run': 'true', **go}, {'run': 'true'}])[1]
+
+
+@pytest.mark.skipif(sys.platform == 'win32', reason='needs a bash on the path')
+def test_failed_leaves_out_what_passed_the_last_time_only(tmp_path, monkeypatch):
+    def before(name, at, **found):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / 'results.json').write_text(json.dumps({k.replace('_', ' '): {'passed': v, 'seconds': 1} for k, v in found.items()}))
+        os.utime(tmp_path / name / 'results.json', (at, at))
+    before('old', 1000, A_job=True)
+    before('new', 2000, A_job=False)
+    it, _ = _steps(tmp_path, monkeypatch, [{'run': 'true'}], failed=True)
+    assert [said for _, said, _ in it.rows] == ['passed']  # it failed the last time, so it ran
+    before('newest', 3000, A_job=True)
+    checks.Checks.clear(tmp_path / 'bbb')
+    it, passed = _steps(tmp_path, monkeypatch, [{'run': 'false'}], failed=True)
+    assert passed and [said for _, said, _ in it.rows] == ['passed for newest, not run again']
+    with pytest.raises(checks.Stop, match='needs a run before'):
+        _steps(tmp_path / 'empty', monkeypatch, [], failed=True)
 
 
 def test_with_here_nothing_is_installed():
