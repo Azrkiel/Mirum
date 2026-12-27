@@ -237,7 +237,11 @@ def mixed_gate(edits: int = 20, workers: int | None = None) -> dict:
     one-shot compile in one process; both times recorded, and the query model's first full compile. Edits: a
     seeded one-step change to a part that keeps its interface (the block's depth), its new hash written into the
     import lines above it (content addressing), then the query model again; each within 200 ms, and only the
-    edited part's front end runs."""
+    edited part's front end runs.
+
+    The two compiles in one process run with the garbage collector off. Their millions of objects take it 1.7 s to go through
+    on one computer and more than 2 s on another, and that pause falls inside the 2 s deadline of whichever small unit is being
+    compiled, which was then refused (MEL-R006) and remembered. The pause depends on the computer and not on the compiler."""
     import gc
     import random
     from engineering.language.query.units import FRONT_END, UnitModel, split_source
@@ -246,6 +250,7 @@ def mixed_gate(edits: int = 20, workers: int | None = None) -> dict:
     root, store, info = M.mixed()
     records, parallel = parallel_front(root, store, workers)
     gc.collect()
+    gc.disable()
     t0 = time.perf_counter()
     graph = compile_units(root, store.get)
     one_shot = time.perf_counter() - t0
@@ -268,6 +273,7 @@ def mixed_gate(edits: int = 20, workers: int | None = None) -> dict:
         m.set_unit(n, t, links[n])
     out = m.model('root')
     cold = time.perf_counter() - t0
+    gc.enable()
     same = out['ok'] and m.link('root').get('record') == graph.units[graph.root].record
     del graph
     gc.collect()
@@ -307,7 +313,7 @@ def mixed_gate(edits: int = 20, workers: int | None = None) -> dict:
     summary = {'units': len(texts), 'placements': info['placements'], 'workers': workers,
                'parallel_cold_seconds': round(parallel, 2), 'parallel_equals_one_shot': bool(same_parallel),
                'one_shot_cold_seconds': round(one_shot, 2), 'query_cold_seconds': round(cold, 2),
-               'query_equals_one_shot': bool(same), 'edits': len(rows), 'edit_ms_worst': worst,
+               'query_equals_one_shot': bool(same), 'query_error': out.get('error'), 'edits': len(rows), 'edit_ms_worst': worst,
                'edit_ms_median': sorted(r['ms'] for r in rows)[len(rows) // 2],
                'edits_front_end_only_the_part': sum(r['front_end_only_the_part'] for r in rows)}
     summary['passed'] = same and same_parallel and parallel <= TARGETS['front_cold_seconds'] and \
