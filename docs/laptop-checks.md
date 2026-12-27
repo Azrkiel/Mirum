@@ -9,16 +9,16 @@ that you have installed, your sign-in and your parts stay as they are.
 **Windows** (in PowerShell):
 
 ```powershell
-winget install Git.Git astral-sh.uv Google.Chrome Docker.DockerDesktop
+winget install Git.Git astral-sh.uv OpenJS.NodeJS.LTS Google.Chrome Docker.DockerDesktop
 ```
 
-**macOS:** run `xcode-select --install` for git, then install [uv](https://docs.astral.sh/uv/getting-started/installation/),
+**macOS:** run `xcode-select --install` for git, then install [uv](https://docs.astral.sh/uv/getting-started/installation/), [Node.js](https://nodejs.org/en/download),
 [Google Chrome](https://www.google.com/chrome/) and [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/).
 
-On both, open Docker Desktop once and leave it running, and open a new terminal window so that it finds `uv`. On Windows, Docker may ask to turn on
+On both, open Docker Desktop once and leave it running, and open a new terminal window so that it finds `uv` and `node`. On Windows, Docker may ask to turn on
 WSL 2 and to restart. Leave Docker at least 8 GB of memory and 40 GB of disk. A Mac with an Apple chip runs the Linux checks more slowly, because they are made for Intel.
 
-Without Docker the script still runs what belongs to your own system, and says what it left out.
+Without Docker the script still runs what belongs to your own system, and without Node.js or Chrome all but the checks that need them. It says what it left out.
 
 ## Run them
 
