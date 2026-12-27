@@ -33,6 +33,12 @@ def _minimal_env() -> dict:
     return out
 
 
+# The memory limit of a child counts reserved address space, and libraries reserve some for every processor: OpenBLAS about 40 MB
+# a thread, glibc up to 128 MB for each of 8 arenas a processor. Without these, the same child that fits on a computer with
+# 4 processors cannot even import NumPy, or stops for ever in OCCT's thread pool, on one with 32. What a caller sets stays, and a
+# program that is not Python gets exactly the environment that it is given.
+_PER_PROCESSOR = {'OPENBLAS_NUM_THREADS': '1', 'OMP_NUM_THREADS': '1', 'MALLOC_ARENA_MAX': '2'}
+
 process_owner = ContextVar('mirum_process_owner', default=None)
 
 
@@ -180,6 +186,8 @@ class ProcessRunner:
         self._tasks.add(task)
         token = secrets.token_hex(16)
         child_env = dict(_minimal_env() if env is None else env, MIRUM_PROCESS_TOKEN=token)
+        if os.path.basename(command[0]).startswith('python'):
+            child_env = {**_PER_PROCESSOR, **child_env}
         if process_owner.get():
             child_env['MIRUM_ENGINEERING_OWNER'] = process_owner.get()
         try:

@@ -9,7 +9,7 @@ that you have installed, your sign-in and your parts stay as they are.
 **Windows** (in PowerShell):
 
 ```powershell
-winget install Git.Git astral-sh.uv OpenJS.NodeJS.LTS Google.Chrome Docker.DockerDesktop
+winget install Git.Git astral-sh.uv OpenJS.NodeJS.LTS Docker.DockerDesktop
 ```
 
 **macOS:** run `xcode-select --install` for git, then install [uv](https://docs.astral.sh/uv/getting-started/installation/), [Node.js](https://nodejs.org/en/download),
@@ -18,7 +18,9 @@ winget install Git.Git astral-sh.uv OpenJS.NodeJS.LTS Google.Chrome Docker.Docke
 On both, open Docker Desktop once and leave it running, and open a new terminal window so that it finds `uv` and `node`. On Windows, Docker may ask to turn on
 WSL 2 and to restart. Leave Docker at least 8 GB of memory and 40 GB of disk. A Mac with an Apple chip runs the Linux checks more slowly, because they are made for Intel.
 
-Without Docker the script still runs what belongs to your own system, and without Node.js or Chrome all but the checks that need them. It says what it left out.
+On Windows the pages are opened in Docker too, in a Chrome that the script puts there, so none has to be installed.
+
+Without Docker the script still runs what belongs to your own system, and without Node.js (or Chrome, on a Mac) all but the checks that need them. It says what it left out.
 
 ## Run them
 
@@ -31,6 +33,9 @@ uv run --no-project --python 3.12 --with pyyaml==6.0.2 laptop_checks.py --branch
 It fetches the branch from GitHub, runs everything one after the other and ends with a list of what passed. You can stop it with Ctrl+C and run the same
 line again: what passed for this version of the branch is not run twice.
 
+If something failed, the last lines name one file, `what-failed.txt`, that has the list and the reasons. After a fix, add `--failed`: it runs only
+what did not pass the last time, on the new version of the branch.
+
 | To run only | Add |
 |---|---|
 | The engine and the language | `--only quick` |
@@ -39,7 +44,7 @@ line again: what passed for this version of the branch is not run twice.
 | The pages in Chrome, after `shapes` | `--only browser` |
 | The full CAD gate, the longest one | `--only gate` |
 
-`--again` also runs what passed before. When something fails, its line names a log file. `--quiet` shows only the steps; the log has everything.
+`--again` also runs what passed before. When something fails, its line also names its whole log. `--quiet` shows only the steps; the log has everything.
 
 To clean up afterwards, delete the folder `mirum-checks`. Docker keeps the images that it made until you run `docker system prune`.
 

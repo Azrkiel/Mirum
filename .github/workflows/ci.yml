@@ -94,6 +94,11 @@ jobs:
           pip install --require-hashes --only-binary=:all: -r picogk-builder/requirements-test.txt
           python -m pytest -q --tb=short -p no:cacheprovider backend/tests/test_picogk_dockerfiles.py backend/tests/test_quick_checks_config.py backend/tests/test_nightly_property_workflow.py backend/tests/test_b13_step12_workflow.py backend/tests/test_no_gemini.py backend/tests/test_run_release_md.py
 
+      - name: The script that runs these checks on a laptop still knows every one of them
+        run: |
+          pip install pyyaml==6.0.2
+          python -m pytest -q --tb=short -p no:cacheprovider backend/tests/test_laptop_checks.py
+
   chatgpt-stage-1:
     name: ChatGPT Stage 1 offline
     runs-on: ubuntu-latest

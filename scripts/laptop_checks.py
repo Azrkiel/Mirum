@@ -4,7 +4,8 @@
 
 It reads the steps from the workflow files of the branch itself, so it runs what GitHub would run, and says what it left out.
 Each job gets a fresh copy of the code and its own Python in the folder ~/mirum-checks. Nothing else on the computer changes.
-Jobs that passed for this commit are not run again. Python standard library and PyYAML only.
+Jobs that passed for this commit are not run again, and with --failed none that passed for an earlier one. What failed is also
+put together in one file, whose name comes last. Python standard library and PyYAML only.
 """
 from __future__ import annotations
 
@@ -27,6 +28,8 @@ GROUPS = {'quick': 'the quick checks of the engine', 'app': 'the tests of the ap
           'browser': 'the pages in Chrome', 'gate': 'the full CAD gate'}
 QUICK_LEFT_OUT = {'changes', 'quick-checks', 'native-image', 'native-shard', 'native-integration-sum'}
 LIBRARIES = 'apt-get update -qq && apt-get install -y -qq libgl1 libglu1-mesa libxrender1 nodejs >/dev/null'  # what GitHub's Linux has and python's image lacks
+CHROME = (LIBRARIES + ' && curl -fsSL -o /tmp/chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb'
+          ' && apt-get install -y -qq /tmp/chrome.deb >/dev/null && cp -r /parts parts')
 
 
 class Stop(Exception):
@@ -57,9 +60,8 @@ def bash() -> str:
 def chrome() -> str | None:
     if found := shutil.which('google-chrome') or shutil.which('google-chrome-stable'):
         return found
-    places = [Path('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')] if MAC else [
-        Path(os.environ[k]) / 'Google/Chrome/Application/chrome.exe' for k in ('PROGRAMFILES', 'PROGRAMFILES(X86)', 'LOCALAPPDATA') if k in os.environ]
-    return next((str(p) for p in places if p.is_file()), None)
+    there = Path('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
+    return str(there) if MAC and there.is_file() else None
 
 
 def node() -> str | None:
@@ -106,6 +108,31 @@ def without_installs(text: str) -> str:
     return '\n'.join(keep)
 
 
+def what_failed(log: Path, most: int = 600) -> list:
+    """The lines of a log that say what went wrong: pytest's own report where there is one, and always the end."""
+    lines = re.sub(r'\x1b\[[0-9;]*m', '', log.read_text(encoding='utf-8', errors='replace')).splitlines() if log.is_file() else ['there is no log']
+    keep, on = set(range(max(0, len(lines) - 80), len(lines))), False
+    for n, line in enumerate(lines):
+        if re.match(r'=+ (FAILURES|ERRORS|short test summary info) =+$', line):
+            on = True
+        elif re.match(r'=+ .*(passed|failed|error).* in .*=+$|=+ (warnings summary|slowest .*|PASSES) =+$|--- ', line):
+            if on or line.startswith('--- '):
+                keep.add(n)
+            on = False
+        if on or re.match(r'\s*FAILED\b|ERROR\b|Failed:|== |Traceback ', line) or re.search(r'\bFAILED\b +\[', line):
+            keep.add(n)
+    chosen = sorted(keep)
+    if len(chosen) > most:  # the first failures say most, and the end says how it stopped
+        chosen = chosen[:most - 100] + chosen[-100:]
+    out, before = [], -1
+    for n in chosen:
+        if n != before + 1:
+            out.append('[...]')
+        out.append(lines[n][:4000])
+        before = n
+    return out
+
+
 # ------------------------------------------------------------------ running
 
 class Checks:
@@ -115,6 +142,8 @@ class Checks:
         self.bash, self.source, self.python = bash(), self.home / 'code.git', sys.executable
         self.has_docker = not args.no_docker and docker()
         self.rows: list = []
+        self.failed: list = []  # [(title, log)]
+        self.earlier: dict = {}
 
     def fetch(self) -> None:
         """The branch as GitHub tests it: put together with main."""
@@ -139,6 +168,14 @@ class Checks:
         self.here.mkdir(exist_ok=True)
         self.state = self.here / 'results.json'
         self.done = json.loads(self.state.read_text()) if self.state.is_file() and not self.args.again else {}
+        self.earlier = self._earlier() if self.args.failed else {}
+
+    def _earlier(self) -> dict:
+        """{a job: (the commit before this one that it was last run for, its result)}."""
+        states = sorted((p for p in self.home.glob('*/results.json') if p != self.state), key=lambda p: p.stat().st_mtime)
+        if not states:
+            raise Stop('--failed needs a run before this one, and there is none in this folder. Leave --failed out')
+        return {title: (p.parent.name, found) for p in states for title, found in json.loads(p.read_text(encoding='utf-8')).items()}
 
     @staticmethod
     def clear(folder: Path) -> None:
@@ -153,10 +190,14 @@ class Checks:
         return yaml.safe_load(ran('git', 'show', f'{self.tested}:.github/workflows/{name}', cwd=self.source))
 
     def job(self, title: str, steps: list, *, python: str = '3.11', linux: bool = False, known: dict | None = None, env: dict | None = None,
-            minutes: int = 60, crlf: bool = False, before=None, after=None, libraries: bool = False, keep: str | None = None) -> bool:
-        """Runs the steps of one job, in Docker when it is a Linux job and this is not Linux. ``before`` and ``after`` get its folder."""
+            minutes: int = 60, crlf: bool = False, before=None, after=None, first: str = '', mount: Path | None = None, keep: str | None = None) -> bool:
+        """Runs the steps of one job, in Docker when it is a Linux job and this is not Linux. ``before`` and ``after`` get its folder;
+        ``first`` is what the container has to install, and ``mount`` a folder that it sees as /parts."""
         if self.done.get(title, {}).get('passed') is True:
             self.rows.append((title, 'passed before', self.done[title]['seconds']))
+            return True
+        if self.earlier.get(title, ('', {}))[1].get('passed') is True:
+            self.rows.append((title, f'passed for {self.earlier[title][0]}, not run again', 0))
             return True
         inside = linux and not (SYSTEM == 'ubuntu-latest' or self.args.no_docker)
         if inside and not self.has_docker:
@@ -166,6 +207,7 @@ class Checks:
         self.clear(folder)
         code, scripts = folder / 'code', folder / 'steps'
         scripts.mkdir(parents=True)
+        wants_code = any('actions/checkout' in str(s.get('uses')) for s in steps)  # GitHub starts the others in an empty folder
         workspace = '/work/code' if inside else str(code).replace('\\', '/')
         known = {'github.workspace': workspace, 'matrix.os': 'ubuntu-latest' if linux else SYSTEM, 'github.sha': self.tested, 'github.run_id': 'laptop',
                  'github.event.pull_request.head.sha || github.sha': self.head,
@@ -173,7 +215,7 @@ class Checks:
         began = time.monotonic()
         print(f'\n=== {title}{" (in Docker)" if inside else ""}', flush=True)
         try:
-            lines = ['set -u']
+            lines = ['set -u', 'failed=0']
             for n, step in enumerate(s for s in steps if 'run' in s):
                 extra = {k: filled(v, known) for k, v in (step.get('env') or {}).items()}
                 text = filled(step['run'], known)
@@ -187,13 +229,14 @@ class Checks:
                 exports = ''.join(f'export {k}={_quoted(v)}\n' for k, v in extra.items())
                 (scripts / f'{n:02}.sh').write_text(exports + text + '\n', encoding='utf-8', newline='\n')
                 name = _quoted(str(step.get('name') or step['run'].strip().splitlines()[0])[:90])
-                lines += [f'echo; echo "--- "{name}', f'bash --noprofile --norc -eo pipefail "$STEPS/{n:02}.sh" || {{ echo "FAILED: "{name}; exit 1; }}']
+                lines += [f'echo; echo "--- "{name}', f'bash --noprofile --norc -eo pipefail "$STEPS/{n:02}.sh" || {{ echo "FAILED: "{name}; {"failed=1" if step.get("go on") else "exit 1"}; }}']
+            lines += ['exit $failed']
             (scripts / 'all.sh').write_text('\n'.join(lines) + '\n', encoding='utf-8', newline='\n')
             shared = {'CI': 'true', 'PYTHONUTF8': '1', 'PYTHONIOENCODING': 'utf-8', **{k: filled(v, known) for k, v in (env or {}).items()}}
             if inside:
-                command, where, around = self._in_docker(folder, python, shared, libraries), folder, None
+                command, where, around = self._in_docker(folder, python, shared, first, mount, wants_code), folder, None
             else:
-                command, where, around = self._natively(folder, code, python, shared, crlf, linux), code, None
+                command, where, around = self._natively(folder, code, python, shared, crlf, linux, wants_code), code, None
                 around = self.around
                 if before:
                     before(code)
@@ -202,29 +245,37 @@ class Checks:
                 after(code)
         except Stop as exc:
             print(f'FAILED: {exc}')
+            with open(folder / 'log.txt', 'a', encoding='utf-8') as log:
+                log.write(f'\nFAILED: {exc}\n')
             passed = False
         seconds = round(time.monotonic() - began)
         self.done[title] = {'passed': passed, 'seconds': seconds}
         self.state.write_text(json.dumps(self.done, indent=1), encoding='utf-8')
         self.rows.append((title, 'passed' if passed else f'FAILED, see {folder / "log.txt"}', seconds))
+        if not passed:
+            self.failed.append((title, folder / 'log.txt'))
         if passed and not keep:
             self.clear(code)
             self.clear(folder / 'python')
         return passed
 
-    def _in_docker(self, folder: Path, python: str, env: dict, libraries: bool) -> list:
-        first = ('git clone -q /source /work/code && cd /work/code && git -c advice.detachedHead=false checkout -q "$TESTED" && '
-                 + (LIBRARIES + ' && ' if libraries else '') + 'STEPS=/steps bash /steps/all.sh')
+    def _in_docker(self, folder: Path, python: str, env: dict, first: str, mount: Path | None, wants_code: bool) -> list:
+        script = (('git clone -q /source /work/code && cd /work/code && git -c advice.detachedHead=false checkout -q "$TESTED" && ' if wants_code else
+                  'mkdir -p /work/code && cd /work/code && ')
+                  + (first + ' && ' if first else '') + 'STEPS=/steps bash /steps/all.sh')
         flags = [x for k, v in {**env, 'TESTED': self.tested, 'GIT_CONFIG_COUNT': '1', 'GIT_CONFIG_KEY_0': 'safe.directory',
                                 'GIT_CONFIG_VALUE_0': '*', 'RUNNER_OS': 'Linux', 'RUNNER_TEMP': '/tmp'}.items() for x in ('-e', f'{k}={v}')]
         return ['docker', 'run', '--rm', '--init', '--platform', 'linux/amd64', '-v', f'{self.source.as_posix()}:/source:ro',
-                '-v', f'{(folder / "steps").as_posix()}:/steps:ro', *flags, f'python:{python}', 'bash', '-c', first]
+                '-v', f'{(folder / "steps").as_posix()}:/steps:ro', *(['-v', f'{mount.as_posix()}:/parts:ro', '--shm-size', '1g'] if mount else []),
+                *flags, f'python:{python}', 'bash', '-c', script]
 
-    def _natively(self, folder: Path, code: Path, python: str, env: dict, crlf: bool, linux: bool) -> list:
-        ran('git', '-c', f'core.autocrlf={"true" if crlf and WINDOWS else "false"}', 'clone', '-q', '--no-checkout', self.source, code)
-        ran('git', 'config', 'core.autocrlf', 'true' if crlf and WINDOWS else 'false', cwd=code)
-        ran('git', 'config', 'core.longpaths', 'true', cwd=code)
-        ran('git', 'checkout', '-q', '--detach', self.tested, cwd=code)
+    def _natively(self, folder: Path, code: Path, python: str, env: dict, crlf: bool, linux: bool, wants_code: bool) -> list:
+        code.mkdir()
+        if wants_code:
+            ran('git', '-c', f'core.autocrlf={"true" if crlf and WINDOWS else "false"}', 'clone', '-q', '--no-checkout', self.source, code)
+            ran('git', 'config', 'core.autocrlf', 'true' if crlf and WINDOWS else 'false', cwd=code)
+            ran('git', 'config', 'core.longpaths', 'true', cwd=code)
+            ran('git', 'checkout', '-q', '--detach', self.tested, cwd=code)
         around = {**os.environ, **env}
         for name in ('VIRTUAL_ENV', 'PYTHONHOME', 'PYTHONPATH', 'UV_PROJECT_ENVIRONMENT', 'MIRUM_CIRCUIT_ENGINE'):
             if not self.args.here:
@@ -251,9 +302,15 @@ class Checks:
             'MIRUM_HOME': folder / 'mirum-home'}.items()}  # its own, so that nobody's sign-in or parts are touched
         tools_dir = {'UV_TOOL_DIR': folder / 'tools', 'UV_TOOL_BIN_DIR': folder / 'tools-bin'}  # and not the Mirum that is installed here
         self.around = {**{k: str(v) for k, v in tools_dir.items()}, **around, **slash, 'RUNNER_OS': NAMES['ubuntu-latest' if linux else SYSTEM],
-                       'MSYS_NO_PATHCONV': '1', 'DOCKER_DEFAULT_PLATFORM': 'linux/amd64', 'UV_PYTHON_PREFERENCE': 'only-managed',
+                       **({'MSYS_NO_PATHCONV': '1'} if self._uses_docker(folder) else {}), 'DOCKER_DEFAULT_PLATFORM': 'linux/amd64', 'UV_PYTHON_PREFERENCE': 'only-managed',
                        'PATH': os.pathsep.join([str(helpers), str(where), around['PATH']])}
         return [self.bash, '--noprofile', '--norc', str(folder / 'steps' / 'all.sh').replace('\\', '/')]
+
+    @staticmethod
+    def _uses_docker(folder: Path) -> bool:
+        """Its paths belong to the container, so Git's bash on Windows must leave them. In every other job it has to turn the paths
+        that it writes as /c/... into C:/... for the programs of Windows, as it does on GitHub."""
+        return any(re.search(r'^\s*docker run ', p.read_text(encoding='utf-8'), re.M) for p in (folder / 'steps').glob('[0-9]*.sh'))
 
     def _follow(self, command: list, where: Path, env, log: Path, minutes: int) -> bool:
         """Shows what the job says and keeps it. A job that takes three times what GitHub gives it is ended."""
@@ -296,7 +353,7 @@ class Checks:
         else:
             self.rows.append((f'Tests ({SYSTEM})', 'left out: Node.js is not installed', 0))
         if SYSTEM != 'ubuntu-latest' and not self.args.no_docker:
-            self.job('Tests (ubuntu-latest)', job['steps'], python='3.12', linux=True, libraries=True, minutes=job['timeout-minutes'])
+            self.job('Tests (ubuntu-latest)', job['steps'], python='3.12', linux=True, first=LIBRARIES, minutes=job['timeout-minutes'])
 
     @property
     def parts(self) -> Path:
@@ -311,19 +368,18 @@ class Checks:
         self.job(f'Install and build every shape ({SYSTEM})', job['steps'], python='3.12', env=job['env'], minutes=job['timeout-minutes'], after=keep)
 
     def browser(self) -> None:
+        """GitHub runs it on Linux, and one of its scripts stops programs in a way that Windows does not have. So on Windows it runs in Docker,
+        with a Chrome of its own."""
         job = self.workflow('terminal.yml')['jobs']['view']
-        if not chrome():
+        if WINDOWS and not self.has_docker:
+            self.rows.append((job['name'], 'left out: Docker is not running', 0))
+        elif not WINDOWS and not chrome():
             self.rows.append((job['name'], 'left out: Google Chrome is not installed', 0))
         elif not self.parts.is_dir():
             self.rows.append((job['name'], 'left out: it opens what "shapes" builds, so run that first', 0))
         else:
-            steps = [{**s, 'run': s['run'].replace('browser/bin/python', 'browser/Scripts/python.exe')} if WINDOWS and 'run' in s else s for s in job['steps']]
-            if WINDOWS:  # Chrome wants file:///C:/...
-                steps = [{**s, 'run': s['run'].replace('file://$PWD/', f'file:///{self._view_folder()}/')} if 'run' in s else s for s in steps]
-            self.job(job['name'], steps, python='3.12', minutes=job['timeout-minutes'], before=lambda code: shutil.copytree(self.parts, code / 'parts'), keep='pictures')
-
-    def _view_folder(self) -> str:
-        return str(self.here / '3d-view-in-a-browser' / 'code').replace('\\', '/')
+            self.job(job['name'], job['steps'], python='3.12', linux=WINDOWS, first=CHROME, mount=self.parts, minutes=job['timeout-minutes'],
+                     before=lambda code: shutil.copytree(self.parts, code / 'parts'), keep='pictures')
 
     def gate(self) -> None:
         """The image is built once, its four parts run one after the other, and the last step counts that no test was missed."""
@@ -335,11 +391,11 @@ class Checks:
 
         def steps(name, words):
             return [s for s in jobs[name]['steps'] if any(w in str(s.get('name')) for w in words)]
-        todo = steps('native-image', ('Build the native', 'Collect the full'))
+        todo = [{'uses': 'actions/checkout@v4'}, *steps('native-image', ('Build the native', 'Collect the full'))]
         [shard] = steps('native-shard', ('Run this shard',))
         for n in jobs['native-shard']['strategy']['matrix']['shard']:
-            todo.append({'name': f'Part {n + 1} of the gate', 'run': shard['run'].replace('${{ matrix.shard }}', str(n)), 'env': {'COV': ''}})
-        todo.append({'name': 'Bring the reports together', 'run': 'mkdir -p reports && cp out/collected.txt out/shard-*.json reports/'})
+            todo.append({'name': f'Part {n + 1} of the gate', 'run': shard['run'].replace('${{ matrix.shard }}', str(n)), 'env': {'COV': ''}, 'go on': True})
+        todo.append({'name': 'Bring the reports together', 'go on': True, 'run': 'mkdir -p reports && cp out/collected.txt out/shard-*.json reports/'})
         todo += steps('native-integration-sum', ('Union of executed',))
         self.job(title, todo, python='3.11', linux=SYSTEM == 'ubuntu-latest', minutes=180)
 
@@ -348,14 +404,18 @@ class Checks:
         print(f'Checking {self.args.branch} at {self.head[:12]}{"" if self.tested == self.head else " together with main"}, in {self.here}')
         for name in self.args.only:
             getattr(self, name)()
-        print(f'\n{"=" * 78}\n{self.args.branch} at {self.head[:12]} on {NAMES[SYSTEM]} ({platform.machine()})\n')
-        for title, said, seconds in self.rows:
-            print(f'  {title:<72} {said}{f", {seconds // 60} min {seconds % 60} s" if seconds else ""}')
+        said = [f'{self.args.branch} at {self.head[:12]} on {NAMES[SYSTEM]} ({platform.machine()}, {os.cpu_count()} processors)', '',
+                *(f'  {title:<72} {what}{f", {seconds // 60} min {seconds % 60} s" if seconds else ""}' for title, what, seconds in self.rows)]
+        print(f'\n{"=" * 78}\n' + '\n'.join(said))
         others = [n for s, n in NAMES.items() if s != SYSTEM and s != 'ubuntu-latest']
         print(f'\nNot covered by this computer: the app on {" and ".join(others)}' + ('' if SYSTEM == 'ubuntu-latest' or self.has_docker else ', and everything on Linux')
               + '. GitHub also measures coverage, which decides nothing.')
         good = all(said.startswith('passed') for _, said, _ in self.rows)
         whole = set(self.args.only) == set(GROUPS)
+        if self.failed:
+            report = self.home / 'what-failed.txt'
+            report.write_text('\n'.join([*said, *(line for title, log in self.failed for line in ('', '#' * 78, title, '', *what_failed(log)))]) + '\n', encoding='utf-8')
+            print(f'\nWhat failed, in one file to send: {report}')
         print('\nEverything that ran passed.' if good and whole else '\nEverything passed, but only a part of the checks was asked for.' if good else
               '\nNot everything passed or ran. The lines above say what.')
         return good
@@ -371,6 +431,7 @@ def main(argv=None) -> int:
     p.add_argument('--only', default=','.join(GROUPS), help='some of them, with commas: ' + '; '.join(f'{k} ({v})' for k, v in GROUPS.items()))
     p.add_argument('--folder', type=Path, default=Path.home() / 'mirum-checks', help='where the copies, logs and results go')
     p.add_argument('--again', action='store_true', help='also run what passed before for this commit')
+    p.add_argument('--failed', action='store_true', help='run only what did not pass the last time, also when that was for an older commit')
     p.add_argument('--quiet', action='store_true', help='show only the steps; the logs have everything')
     p.add_argument('--no-docker', action='store_true', help='run the Linux checks on this system instead, and leave the CAD gate out')
     p.add_argument('--here', action='store_true', help='use the packages of the Python that runs this, and install none')
