@@ -37,11 +37,14 @@ def computer(request, tmp_path, monkeypatch):
     monkeypatch.setattr(checks.Checks, 'workflow', lambda self, name: yaml.safe_load((ROOT / '.github/workflows' / name).read_text(encoding='utf-8')))
     inside = []
 
-    def natively(self, folder, code, *_):
+    real, commands = checks.Checks._in_docker, {}
+
+    def natively(self, folder, code, *more):
         code.mkdir()
         if folder.name.startswith('install'):  # what the browser opens later
             (code / 'parts').mkdir()
         self.around = {}
+        commands[folder.name] = ('here', more[-1], self._uses_docker(folder))  # does it have the code, does it start containers
         inside.append(False)
         return []
 
@@ -50,12 +53,18 @@ def computer(request, tmp_path, monkeypatch):
         ran.append((folder.name, inside.pop(), {p.name: p.read_text(encoding='utf-8') for p in (folder / 'steps').iterdir()}))
         return True
     monkeypatch.setattr(checks.Checks, '_natively', natively)
-    monkeypatch.setattr(checks.Checks, '_in_docker', lambda *_, **__: inside.append(True) or [])
+
+    def in_docker(self, folder, *more):
+        inside.append(True)
+        commands[folder.name] = ('in Docker', more[-1], real(self, folder, *more))
+        return []
+    monkeypatch.setattr(checks.Checks, '_in_docker', in_docker)
     monkeypatch.setattr(checks.Checks, '_follow', follow)
     it = checks.Checks(Namespace(folder=tmp_path, no_docker=False, here=False, again=False, failed=False, quiet=True, only=list(checks.GROUPS), branch='b', repository=''))
     it.head = it.tested = 'a' * 40
     it.here, it.state, it.done = tmp_path / 'aaa', tmp_path / 'aaa/results.json', {}
     it.here.mkdir()
+    it.source, it.commands = tmp_path / 'code.git', commands
     return system, ran, it
 
 
@@ -107,6 +116,39 @@ def test_linux_in_docker_gets_the_node_that_the_tests_ask_for(tmp_path):
     assert asked and re.search(r'apt-get install [^&]*\bnodejs\b', checks.LIBRARIES)
     guide = (ROOT / 'docs/laptop-checks.md').read_text(encoding='utf-8')
     assert 'OpenJS.NodeJS.LTS' in guide and 'https://nodejs.org/' in guide
+
+
+def test_a_job_has_the_code_only_where_github_gives_it(computer):
+    """Python looks for a script's imports beside the script first, so with the code there the installed Mirum was not the one tried."""
+    system, _, it = computer
+    for name in checks.GROUPS:
+        getattr(it, name)()
+    without = [name for name, (_, code, _) in it.commands.items() if not code]
+    assert [name.startswith('install-and-build') for name in without] == [True]
+    for name, (where, code, how) in it.commands.items():
+        assert where == 'here' or ('git clone' in how[-1]) is code, name
+
+
+def test_only_what_starts_containers_keeps_gits_bash_from_turning_paths_round(computer):
+    """Elsewhere a path such as "$PWD/engine.wasm" has to reach the programs of Windows as C:/..., and not as /c/..."""
+    _, _, it = computer
+    for name in checks.GROUPS:
+        getattr(it, name)()
+    assert [name for name, (where, _, starts) in it.commands.items() if where == 'here' and starts] == [
+        name for name in it.commands if name.startswith('native-cad')]
+
+
+def test_the_pages_are_opened_on_linux_or_a_mac_and_on_windows_in_docker(computer):
+    system, _, it = computer
+    it.shapes(), it.browser()
+    where, _, how = it.commands['3d-view-in-a-browser']
+    assert (where == 'in Docker') is (system == 'windows-latest')
+    if where == 'in Docker':
+        assert 'google-chrome-stable' in how[-1] and f'{it.parts.as_posix()}:/parts:ro' in how and 'python:3.12' in how
+    it.rows.clear(), it.done.clear()
+    it.has_docker = False
+    it.browser()
+    assert it.rows[0][1] == ('left out: Docker is not running' if system == 'windows-latest' else 'passed')
 
 
 def test_a_word_of_github_that_is_not_known_stops_the_job():

@@ -28,6 +28,8 @@ GROUPS = {'quick': 'the quick checks of the engine', 'app': 'the tests of the ap
           'browser': 'the pages in Chrome', 'gate': 'the full CAD gate'}
 QUICK_LEFT_OUT = {'changes', 'quick-checks', 'native-image', 'native-shard', 'native-integration-sum'}
 LIBRARIES = 'apt-get update -qq && apt-get install -y -qq libgl1 libglu1-mesa libxrender1 nodejs >/dev/null'  # what GitHub's Linux has and python's image lacks
+CHROME = (LIBRARIES + ' && curl -fsSL -o /tmp/chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb'
+          ' && apt-get install -y -qq /tmp/chrome.deb >/dev/null && cp -r /parts parts')
 
 
 class Stop(Exception):
@@ -58,9 +60,8 @@ def bash() -> str:
 def chrome() -> str | None:
     if found := shutil.which('google-chrome') or shutil.which('google-chrome-stable'):
         return found
-    places = [Path('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')] if MAC else [
-        Path(os.environ[k]) / 'Google/Chrome/Application/chrome.exe' for k in ('PROGRAMFILES', 'PROGRAMFILES(X86)', 'LOCALAPPDATA') if k in os.environ]
-    return next((str(p) for p in places if p.is_file()), None)
+    there = Path('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
+    return str(there) if MAC and there.is_file() else None
 
 
 def node() -> str | None:
@@ -189,8 +190,9 @@ class Checks:
         return yaml.safe_load(ran('git', 'show', f'{self.tested}:.github/workflows/{name}', cwd=self.source))
 
     def job(self, title: str, steps: list, *, python: str = '3.11', linux: bool = False, known: dict | None = None, env: dict | None = None,
-            minutes: int = 60, crlf: bool = False, before=None, after=None, libraries: bool = False, keep: str | None = None) -> bool:
-        """Runs the steps of one job, in Docker when it is a Linux job and this is not Linux. ``before`` and ``after`` get its folder."""
+            minutes: int = 60, crlf: bool = False, before=None, after=None, first: str = '', mount: Path | None = None, keep: str | None = None) -> bool:
+        """Runs the steps of one job, in Docker when it is a Linux job and this is not Linux. ``before`` and ``after`` get its folder;
+        ``first`` is what the container has to install, and ``mount`` a folder that it sees as /parts."""
         if self.done.get(title, {}).get('passed') is True:
             self.rows.append((title, 'passed before', self.done[title]['seconds']))
             return True
@@ -205,6 +207,7 @@ class Checks:
         self.clear(folder)
         code, scripts = folder / 'code', folder / 'steps'
         scripts.mkdir(parents=True)
+        wants_code = any('actions/checkout' in str(s.get('uses')) for s in steps)  # GitHub starts the others in an empty folder
         workspace = '/work/code' if inside else str(code).replace('\\', '/')
         known = {'github.workspace': workspace, 'matrix.os': 'ubuntu-latest' if linux else SYSTEM, 'github.sha': self.tested, 'github.run_id': 'laptop',
                  'github.event.pull_request.head.sha || github.sha': self.head,
@@ -231,9 +234,9 @@ class Checks:
             (scripts / 'all.sh').write_text('\n'.join(lines) + '\n', encoding='utf-8', newline='\n')
             shared = {'CI': 'true', 'PYTHONUTF8': '1', 'PYTHONIOENCODING': 'utf-8', **{k: filled(v, known) for k, v in (env or {}).items()}}
             if inside:
-                command, where, around = self._in_docker(folder, python, shared, libraries), folder, None
+                command, where, around = self._in_docker(folder, python, shared, first, mount, wants_code), folder, None
             else:
-                command, where, around = self._natively(folder, code, python, shared, crlf, linux), code, None
+                command, where, around = self._natively(folder, code, python, shared, crlf, linux, wants_code), code, None
                 around = self.around
                 if before:
                     before(code)
@@ -256,19 +259,23 @@ class Checks:
             self.clear(folder / 'python')
         return passed
 
-    def _in_docker(self, folder: Path, python: str, env: dict, libraries: bool) -> list:
-        first = ('git clone -q /source /work/code && cd /work/code && git -c advice.detachedHead=false checkout -q "$TESTED" && '
-                 + (LIBRARIES + ' && ' if libraries else '') + 'STEPS=/steps bash /steps/all.sh')
+    def _in_docker(self, folder: Path, python: str, env: dict, first: str, mount: Path | None, wants_code: bool) -> list:
+        script = (('git clone -q /source /work/code && cd /work/code && git -c advice.detachedHead=false checkout -q "$TESTED" && ' if wants_code else
+                  'mkdir -p /work/code && cd /work/code && ')
+                  + (first + ' && ' if first else '') + 'STEPS=/steps bash /steps/all.sh')
         flags = [x for k, v in {**env, 'TESTED': self.tested, 'GIT_CONFIG_COUNT': '1', 'GIT_CONFIG_KEY_0': 'safe.directory',
                                 'GIT_CONFIG_VALUE_0': '*', 'RUNNER_OS': 'Linux', 'RUNNER_TEMP': '/tmp'}.items() for x in ('-e', f'{k}={v}')]
         return ['docker', 'run', '--rm', '--init', '--platform', 'linux/amd64', '-v', f'{self.source.as_posix()}:/source:ro',
-                '-v', f'{(folder / "steps").as_posix()}:/steps:ro', *flags, f'python:{python}', 'bash', '-c', first]
+                '-v', f'{(folder / "steps").as_posix()}:/steps:ro', *(['-v', f'{mount.as_posix()}:/parts:ro', '--shm-size', '1g'] if mount else []),
+                *flags, f'python:{python}', 'bash', '-c', script]
 
-    def _natively(self, folder: Path, code: Path, python: str, env: dict, crlf: bool, linux: bool) -> list:
-        ran('git', '-c', f'core.autocrlf={"true" if crlf and WINDOWS else "false"}', 'clone', '-q', '--no-checkout', self.source, code)
-        ran('git', 'config', 'core.autocrlf', 'true' if crlf and WINDOWS else 'false', cwd=code)
-        ran('git', 'config', 'core.longpaths', 'true', cwd=code)
-        ran('git', 'checkout', '-q', '--detach', self.tested, cwd=code)
+    def _natively(self, folder: Path, code: Path, python: str, env: dict, crlf: bool, linux: bool, wants_code: bool) -> list:
+        code.mkdir()
+        if wants_code:
+            ran('git', '-c', f'core.autocrlf={"true" if crlf and WINDOWS else "false"}', 'clone', '-q', '--no-checkout', self.source, code)
+            ran('git', 'config', 'core.autocrlf', 'true' if crlf and WINDOWS else 'false', cwd=code)
+            ran('git', 'config', 'core.longpaths', 'true', cwd=code)
+            ran('git', 'checkout', '-q', '--detach', self.tested, cwd=code)
         around = {**os.environ, **env}
         for name in ('VIRTUAL_ENV', 'PYTHONHOME', 'PYTHONPATH', 'UV_PROJECT_ENVIRONMENT', 'MIRUM_CIRCUIT_ENGINE'):
             if not self.args.here:
@@ -295,9 +302,15 @@ class Checks:
             'MIRUM_HOME': folder / 'mirum-home'}.items()}  # its own, so that nobody's sign-in or parts are touched
         tools_dir = {'UV_TOOL_DIR': folder / 'tools', 'UV_TOOL_BIN_DIR': folder / 'tools-bin'}  # and not the Mirum that is installed here
         self.around = {**{k: str(v) for k, v in tools_dir.items()}, **around, **slash, 'RUNNER_OS': NAMES['ubuntu-latest' if linux else SYSTEM],
-                       'MSYS_NO_PATHCONV': '1', 'DOCKER_DEFAULT_PLATFORM': 'linux/amd64', 'UV_PYTHON_PREFERENCE': 'only-managed',
+                       **({'MSYS_NO_PATHCONV': '1'} if self._uses_docker(folder) else {}), 'DOCKER_DEFAULT_PLATFORM': 'linux/amd64', 'UV_PYTHON_PREFERENCE': 'only-managed',
                        'PATH': os.pathsep.join([str(helpers), str(where), around['PATH']])}
         return [self.bash, '--noprofile', '--norc', str(folder / 'steps' / 'all.sh').replace('\\', '/')]
+
+    @staticmethod
+    def _uses_docker(folder: Path) -> bool:
+        """Its paths belong to the container, so Git's bash on Windows must leave them. In every other job it has to turn the paths
+        that it writes as /c/... into C:/... for the programs of Windows, as it does on GitHub."""
+        return any(re.search(r'^\s*docker run ', p.read_text(encoding='utf-8'), re.M) for p in (folder / 'steps').glob('[0-9]*.sh'))
 
     def _follow(self, command: list, where: Path, env, log: Path, minutes: int) -> bool:
         """Shows what the job says and keeps it. A job that takes three times what GitHub gives it is ended."""
@@ -340,7 +353,7 @@ class Checks:
         else:
             self.rows.append((f'Tests ({SYSTEM})', 'left out: Node.js is not installed', 0))
         if SYSTEM != 'ubuntu-latest' and not self.args.no_docker:
-            self.job('Tests (ubuntu-latest)', job['steps'], python='3.12', linux=True, libraries=True, minutes=job['timeout-minutes'])
+            self.job('Tests (ubuntu-latest)', job['steps'], python='3.12', linux=True, first=LIBRARIES, minutes=job['timeout-minutes'])
 
     @property
     def parts(self) -> Path:
@@ -355,19 +368,18 @@ class Checks:
         self.job(f'Install and build every shape ({SYSTEM})', job['steps'], python='3.12', env=job['env'], minutes=job['timeout-minutes'], after=keep)
 
     def browser(self) -> None:
+        """GitHub runs it on Linux, and one of its scripts stops programs in a way that Windows does not have. So on Windows it runs in Docker,
+        with a Chrome of its own."""
         job = self.workflow('terminal.yml')['jobs']['view']
-        if not chrome():
+        if WINDOWS and not self.has_docker:
+            self.rows.append((job['name'], 'left out: Docker is not running', 0))
+        elif not WINDOWS and not chrome():
             self.rows.append((job['name'], 'left out: Google Chrome is not installed', 0))
         elif not self.parts.is_dir():
             self.rows.append((job['name'], 'left out: it opens what "shapes" builds, so run that first', 0))
         else:
-            steps = [{**s, 'run': s['run'].replace('browser/bin/python', 'browser/Scripts/python.exe')} if WINDOWS and 'run' in s else s for s in job['steps']]
-            if WINDOWS:  # Chrome wants file:///C:/...
-                steps = [{**s, 'run': s['run'].replace('file://$PWD/', f'file:///{self._view_folder()}/')} if 'run' in s else s for s in steps]
-            self.job(job['name'], steps, python='3.12', minutes=job['timeout-minutes'], before=lambda code: shutil.copytree(self.parts, code / 'parts'), keep='pictures')
-
-    def _view_folder(self) -> str:
-        return str(self.here / '3d-view-in-a-browser' / 'code').replace('\\', '/')
+            self.job(job['name'], job['steps'], python='3.12', linux=WINDOWS, first=CHROME, mount=self.parts, minutes=job['timeout-minutes'],
+                     before=lambda code: shutil.copytree(self.parts, code / 'parts'), keep='pictures')
 
     def gate(self) -> None:
         """The image is built once, its four parts run one after the other, and the last step counts that no test was missed."""
@@ -379,7 +391,7 @@ class Checks:
 
         def steps(name, words):
             return [s for s in jobs[name]['steps'] if any(w in str(s.get('name')) for w in words)]
-        todo = steps('native-image', ('Build the native', 'Collect the full'))
+        todo = [{'uses': 'actions/checkout@v4'}, *steps('native-image', ('Build the native', 'Collect the full'))]
         [shard] = steps('native-shard', ('Run this shard',))
         for n in jobs['native-shard']['strategy']['matrix']['shard']:
             todo.append({'name': f'Part {n + 1} of the gate', 'run': shard['run'].replace('${{ matrix.shard }}', str(n)), 'env': {'COV': ''}, 'go on': True})
