@@ -259,7 +259,7 @@ HINTS.update({
                 'fillet and chamfer.',
     'MEL-C034': 'Use quarter turns with attach, seat and exports, give attach or move, and seat faces that touch.',
     'MEL-C035': 'An assembly imports, places, exports and checks; parts and designs cannot import assemblies.',
-    'MEL-C036': 'A 0.6 file holds one board: stack, outline, limits and hole first, then part, net, source, track and via, '
+    'MEL-C036': 'A 0.6 file holds one board: stack, outline, limits and hole first, then part, net, source, track, via and area, '
                 'simulate, check.',
     'MEL-C037': 'Give it letters and then a number, like R1, U12 or V1.',
     'MEL-C038': 'Put each pin in one net, join at least two pins, and lead a track only to pins of its own net.',
