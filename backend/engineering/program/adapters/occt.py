@@ -670,7 +670,8 @@ class OcctConstructAdapter:
 def _construct_env() -> dict:
     env = {key: os.environ[key] for key in ('PATH', 'HOME', 'LANG', 'SYSTEMROOT', 'WINDIR', 'USERPROFILE',
            'TEMP', 'TMP') if key in os.environ}
-    env.update(OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1', PYTHONDONTWRITEBYTECODE='1')
+    # MALLOC_ARENA_MAX: see process_runner; the warm worker is started without it and has the same limit.
+    env.update(OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1', MALLOC_ARENA_MAX='2', PYTHONDONTWRITEBYTECODE='1')
     return env
 
 

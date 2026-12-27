@@ -37,6 +37,28 @@ async def test_default_env_drops_secrets(monkeypatch):
     assert len(child["MIRUM_PROCESS_TOKEN"]) == 32
 
 
+async def test_a_child_does_not_reserve_memory_for_every_processor(monkeypatch):
+    """Its memory limit counts reserved address space. With a share for each of 32 processors, importing CadQuery did not fit in it."""
+    for name in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MALLOC_ARENA_MAX"):
+        monkeypatch.delenv(name, raising=False)
+    few = {"OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1", "MALLOC_ARENA_MAX": "2"}
+    for child in (await run(), await run(env={"PATH": os.environ["PATH"]})):
+        assert {name: child.get(name) for name in few} == few
+    child = await run(env={"PATH": os.environ["PATH"], "OMP_NUM_THREADS": "3"})  # what a caller asks for stays
+    assert child["OMP_NUM_THREADS"] == "3" and child["MALLOC_ARENA_MAX"] == "2"
+
+
+async def test_a_program_that_is_not_python_gets_exactly_its_environment(tmp_path):
+    from backend.process_runner import ProcessRunner
+    runner = ProcessRunner(max_processes=1, timeout=20)
+    try:
+        out = await runner.run(["/usr/bin/env"], env={"LANG": "C"})
+    finally:
+        await runner.close()
+    names = {line.split("=")[0] for line in out["stdout"].splitlines()}
+    assert {"LANG", "MIRUM_PROCESS_TOKEN"} <= names <= {"LANG", "LC_CTYPE", "MIRUM_PROCESS_TOKEN", "MIRUM_ENGINEERING_OWNER"}
+
+
 async def test_explicit_env_is_honoured():
     child = await run(env={"PATH": os.environ.get("PATH", ""), "CUSTOM_FLAG": "1"})
     assert child["CUSTOM_FLAG"] == "1"
