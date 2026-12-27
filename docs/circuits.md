@@ -29,6 +29,11 @@ The first of these that is there:
 | `.dc V1 0 12 0.1` | V1 from 0 to 12 V in steps of 0.1 V |
 | `.noise V(out) V1 dec 20 10 1meg` | The noise at `out`, how much of it each part gives, and the same noise as if it came in at V1 |
 | `.pz in 0 out 0 vol pz` | The poles and zeros between `in` and `out`, and whether the circuit is stable |
+| `.tf V(out) V1` | How far `out` moves for one volt more at V1, at rest, and the resistance that each of the two shows |
+| `.sens V(out)` | How far each value of each part moves `out`, at rest: which resistor has to be exact, and which can be a cheap one |
+| `.sens V(out) ac dec 10 10 1meg` | The same for small signals over frequency |
+| `.disto dec 10 1k 1meg` | The second and third harmonic that the circuit adds to a small wave. Every source with `ac 1` sends one of that size, or of the size behind `distof1`. It holds for small waves, and says so when they are too large |
+| `.disto dec 10 1k 1meg 0.9` | What two waves make of each other: their sum, their difference, and the third order beside them. The second one stays at 0.9 times the first frequency |
 | `.sp dec 20 1meg 1g` | What goes through and what comes back between ports (S-parameters). A port is a voltage source with `portnum 1 z0 50` |
 | `.tran 1u 10m .four 1k V(out)` | The harmonics of 1 kHz in V(out), and its distortion |
 | `.tran 1u 10m .fft V(out)` | The spectrum of V(out) |
@@ -45,8 +50,8 @@ The page is one file. It holds the schematic, the circuit and the engine, works 
 - **Plots:** click to put cursor A, or B with Shift. Drag to look closer. **Measured** gives the lowest, highest, mean and RMS value and
   the area of what you see.
 - **Digital nets** stand below the plots of a run over time: high, low, not driven (a line in the middle) or unknown (a dashed box).
-- **Spectrum** takes the place of the plots over time where the analysis has `.fft`. Harmonics, poles and the sums of the noise are
-  tables at the left.
+- **Spectrum** takes the place of the plots over time where the analysis has `.fft`. Harmonics, poles, gains, the values that move
+  the output most, and the sums of the noise are tables at the left.
 - **Save** writes the points as CSV, a picture, or the setup. Put the setup file beside the circuit, and Mirum starts from it next time.
 
 A slider shows a quick look while it moves: about 400 points, within 2% of the full height. The full run follows when you let go. A run
@@ -69,8 +74,8 @@ share a net, Mirum puts a bridge between them, for 3.3 V unless the circuit has 
 **Pins of chips** work from the IBIS file of the maker, with KiCad's symbols for IBIS: a pin that listens, or one that is high, low,
 switches or sends bits that look like chance. A pair of opposite pins works too.
 
-Not simulated, and refused by name: MOSFETs of the BSIM kind (levels 8, 14 and 54), code models that run other programs, `.sens`,
-`.disto` and `.tf`, and encrypted model files.
+Not simulated, and refused by name: MOSFETs of the BSIM kind (levels 8, 14 and 54), code models that run other programs, and encrypted
+model files.
 
 ## The engine
 

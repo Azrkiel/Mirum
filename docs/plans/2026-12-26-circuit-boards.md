@@ -78,6 +78,7 @@ calculation to ngspice.
 | Poles and zeros | C5 |
 | S-parameters, with Y and Z | C5 |
 | FFT, Fourier analysis and distortion (THD) | C5 |
+| Transfer function, sensitivity and small-signal distortion | C7 |
 | Several analyses in one run (custom) | C1 |
 | **Parts** | |
 | R, C, L, coupled inductors, potentiometer | C1 |
@@ -251,6 +252,8 @@ Each gate's cases are frozen, with their SHA-256, before its first scored run. "
 | **11. C5** | K, M | The remaining analyses and parts | Closed forms, and ngspice where it has the same analysis |
 | **12. B2** | K, M | Copper planes: voltage drop, current density and an estimate of heating | Closed forms within 1% (strip, ring, via). Halving the mesh changes the answer by less than 2%. **Met:** 0.9% and 1.5% |
 | **13. C6** | K, M | Digital XSPICE parts, IBIS | Digital: on 30 random circuits of each of 28 kinds, every change at the same moment as in ngspice, or the difference explained. IBIS: with other loads than those of the measurement, within 0.4% of the supply of a separate program, and of KiCad's own circuit for a ramp. **Met:** 0.2% and 0.03% |
+| **14. C7** | K, M | Transfer function, sensitivity, small-signal distortion | Closed forms. On 13 circuits, each value changed a little and the circuit solved again: within 3e-5 of the largest. Slow waves sent through them: harmonics within 0.3%. ngspice where it agrees with itself, and each place where it does not has its reason. **Met** |
+| **15. B3** | K, M | Large areas of copper on boards from a description and in Reverie, on every layer, with automatic tracks that lead to them | On 60 boards at random the same copper as a second program within 0.02 mm, and within 2% of what KiCad fills. The 30 boards of stage 9 with areas: at least 90% finished, none with a fault. **Met:** all 30. KiCad 10's own rule check of them is still to run |
 
 **What the router can and cannot do.** It is meant for boards like a sensor, a small motor driver or a blinker: up to about 40
 parts on two layers. It does not do chips with pins in a grid (BGA), matched lengths, controlled impedance, or quiet layouts for

@@ -195,7 +195,7 @@ def report_with(*texts):
 def test_who_decides_on_the_analysis(tmp_path):
     lay(tmp_path, 'top.kicad_sch')
     circuit = project.find(tmp_path)
-    book = {'version': 6, 'tabs': [{'analysis': 'S', 'commands': ['.sens V(/out)']}, {'analysis': 'TRAN', 'commands': ['.kicad adjustpaths', '.tran 1n 2u\n.option gmin=1p'],
+    book = {'version': 6, 'tabs': [{'analysis': 'S', 'commands': ['.pss 1k 1u V(/out) 1024 10 50 5e-3']}, {'analysis': 'TRAN', 'commands': ['.kicad adjustpaths', '.tran 1n 2u\n.option gmin=1p'],
             'traces': [{'signal': 'V(/out) (gain)'}, {'signal': 'V(/out) (phase)'}, {'signal': 'I(R1)'}, {}]}]}
     assert simulate.choose(circuit, report_with('hello'), None)[0].analysis == '.op'
     (tmp_path / 'top.wbk').write_text(json.dumps(book))
@@ -310,6 +310,29 @@ def test_noise_poles_and_ports(tmp_path, capsys):
     (tmp_path / 'rc.cir').write_text('t\nV1 a 0 DC 0 AC 1 portnum 1 z0 50\nR1 a b 50\nV2 b 0 DC 0 portnum 2 z0 50\n.end')
     good, said = run('.sp dec 5 1meg 1g')
     assert good == 0 and re.search(r'S_2_1 +-3\.5 dB to -3\.5 dB', said) and re.search(r'S_1_1 +-9\.5 dB', said) and 'Z_1' not in said
+
+
+@real
+def test_gains_weights_and_distortion(tmp_path, capsys):
+    (tmp_path / 'stage.cir').write_text('t\nV1 in 0 DC 5 AC 0.1\nR1 in out 1k\nR2 out 0 3k\nB1 out 0 I=0.1m*V(out)^2\n.end')
+    run = lambda analysis: (cli.main(['circuit', str(tmp_path / 'stage.cir'), '--run', analysis, '--no-view', '--out', str(tmp_path / 'out')]), capsys.readouterr().out)
+    good, said = run('.op')
+    assert good == 0 and re.search(r'out +3\.\d+ V', said)
+    # At rest (V - 5) / 1k + V / 3k + 0.1m V^2 = 0.
+    out = (-4 / 3 + math.sqrt(16 / 9 + 2)) / 0.2
+    gain = 1 / (4 / 3 + 0.2 * out)
+    good, said = run('.tf V(out) V1')
+    assert good == 0 and float(re.search(r'v\(out\) for one more of V1 +(\S+) m', said)[1]) == pytest.approx(1000 * gain, rel=1e-3)
+    good, said = run('.sens V(out)')
+    # One percent of 5 V, and the strongest of all.
+    first = re.search(r'this much\n +(\S+) +\+(\S+) mV', said)
+    assert good == 0 and first[1] == 'V1' and float(first[2]) == pytest.approx(50 * gain, rel=1e-3)
+    good, said = run('.disto dec 5 1k 100k')
+    # For a small v the output moves by g v - 0.1 g^3 v^2, so the second harmonic is 0.05 g^3 a^2 beside g a.
+    # It is told with three digits.
+    share = 0.05 * gain ** 2 * 0.1 * 100
+    found = re.search(r'V\(out\) +second harmonic at most (\S+) % of f1', said, re.I)
+    assert good == 0 and float(found[1]) == pytest.approx(share, abs=6e-4) and 'takes the size that is given for .ac, at V1' in said
 
 
 @real

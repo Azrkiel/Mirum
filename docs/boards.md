@@ -42,8 +42,13 @@ board light {
 wrote it. When a connection finds no way, the page and the command say which one, and the board does not pass.
 [The language](plans/checked-engineering-v1/phase-3-framework-language/LANGUAGE-0.6.md) lists everything that a board can say.
 
-The example with planes shows where the voltage goes in filled copper: `mirum board examples/boards/plane`. A board in Reverie has tracks
-only. Draw filled areas in KiCad.
+`area GND { layer = "bottom"; }` fills the whole bottom with copper for GND, as far as other copper, holes and the edge leave room. Give it
+`points`, and it fills only what is inside them. Where two areas of one layer overlap, the one written later is there. The pads of its net
+are joined by narrow bridges, so that they can be soldered, or in full with `pads = "solid"`. With `automatic`, every pad of the net gets a
+short way to the area, by a via if it has to.
+
+`mirum board examples/boards/heater.mir` shows one that carries 1.2 A in areas alone. The example with planes is a KiCad board, and its page
+shows where the voltage goes in filled copper: `mirum board examples/boards/plane`.
 
 ## What is checked
 
