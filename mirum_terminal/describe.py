@@ -2,7 +2,8 @@
 
 The model answers with data: a ready-made shape and its sizes, or a design in Reverie, or several with an assembly, or a circuit board. Mirum never
 runs code a model wrote here. A Reverie design goes through the compiler, and a refused one goes back with the compiler's own message, at
-most ``MAX_REPAIRS`` times. A board goes back for what its simulation shows, too.
+most ``MAX_REPAIRS`` times. A board goes back for what its simulation shows, too. A device, which is a housing with a circuit board in it, goes back when the
+board does not fit there, and may do so ``DEVICE_REPAIRS`` times, because it has more that can be wrong.
 """
 from __future__ import annotations
 
@@ -18,6 +19,7 @@ from .files import RULES as FILE_RULES
 from .shapes import Shape, SizeError, plain, slug
 
 MAX_REPAIRS = 2
+DEVICE_REPAIRS = 4
 MAX_QUESTIONS = 3
 MAX_PROMPT = 4000
 
@@ -50,6 +52,7 @@ Rules the compiler enforces:
 - Every solid is used exactly once as a target or tool, except the last step, which is the part. Use copy to reuse one.
 - The last step must be one connected solid. Overlap bodies slightly when you join them.
 - Steps read only names defined above them. Names are lower case with underscores.
+- A pattern cannot be the target of another pattern: for a grid, make one pattern for each row.
 - pattern count is a whole number from 2 to 256, at most 256 copies in the whole design, and count * step must not
   exceed 360 deg: for a full circle write step = (360 deg - 0.000001 deg) / count;
 - No loops, functions, comments with instructions, threads, text or trigonometry. Compute positions with sqrt or give
@@ -106,16 +109,20 @@ Choose one:
 {"kind": "assembly", "title": "<short name>", "parts": ["<source>", ...], "assembly": "<source>", "assumed": ["..."]}
   when the thing is made of parts that are made or bought apart, such as a box, its lid and the screws. "parts" has the
   source of every part, and of any assembly inside the main one. Leave out nothing that holds two parts together. For
-  things that turn or slide, add joints. A circuit board in it that has to work goes into "boards": ["<source>", ...], as
-  described below. Model motors, screens and batteries, and electronics that only have to take up room, as plain shapes of
-  the right size, and say in "assumed" that they do nothing.
+  things that turn or slide, add joints.
+{"kind": "assembly", "title": "<short name>", "parts": ["<source>", ...], "boards": ["<source>", ...], "assembly": "<source>",
+ "wires": [{"from": "<placed board>.<connector>", "to": "outside"}, {"from": "...", "to": "<placed part>"}], "assumed": ["..."]}
+  for a device: a thing that runs on electricity, such as a motor, a servo, a lamp, a fan, a pump, an alarm or a timer. Give it both
+  halves, its circuit board and its housing, and make them fit each other. Do not ask which half the user wants: "make me a motor" is the motor
+  in its housing with the board that drives it. What is bought, such as the motor itself, a battery, a screen or a speaker, is
+  a plain shape of the right size. Say so in "assumed".
 {"kind": "board", "title": "<short name>", "reverie": "<source>", "assumed": ["..."]}
-  for electronics: a circuit that has to do something, with the board that carries it. Write Reverie 0.6.
+  when the user asks for a circuit, electronics or a circuit board alone. Write Reverie 0.6. In the same way, somebody who asks for a housing, a case, a
+  mount or a bracket gets that alone, as a design or an assembly without boards.
 {"kind": "question", "question": "<one short question>"}
   only when the part cannot be drawn without the answer. Prefer a sensible assumption. For electronics, ask when the user
   has to decide it and a wrong guess gives another circuit: what feeds it, what it has to drive, or how it is worked. Name the
-  likely answers in the question. Ask too when a request can mean the electronics, the mechanism or both, as "a servo motor" can.
-  Never ask what has a usual answer, or what the description or an earlier answer in it already says.
+  likely answers in the question. Never ask what has a usual answer, or what the description or an earlier answer in it already says.
 {"kind": "cannot", "reason": "<one sentence>"}
   when Reverie cannot make it, such as free-form organic shapes, or when it is not a physical thing.
 "assumed" lists, in short plain sentences, each choice you made that the user did not state. The user reads it to check you
@@ -149,6 +156,15 @@ class Drafted:
     changed: tuple = ()  # sizes of an added file that ChatGPT says the description replaces; unchecked
     model: Model | None = None  # an assembly
     board: bool = False  # whether ``source`` is a circuit board
+    wires: tuple | None = None  # of a device: ({board, plug, to}), where the wires of its circuit boards go
+
+    @property
+    def device(self) -> bool:
+        return self.model is not None and bool(self.model.boards)
+
+    @property
+    def repairs(self) -> int:
+        return DEVICE_REPAIRS if self.device else MAX_REPAIRS
 
     @property
     def reply(self) -> dict | None:
@@ -161,7 +177,7 @@ class Drafted:
         (_, root), *parts = self.model.own
         boards = [b.record()['source'] for _, b in self.model.boards]
         return {'kind': 'assembly', **said, 'parts': [s.decode() for n, s in parts if self.model.kind(n) != 'solid'], **({'boards': boards} if boards else {}),
-                'assembly': root.decode()}
+                'assembly': root.decode(), **({'wires': [{'from': f'{w["board"]}.{w["plug"]}', 'to': w['to']} for w in self.wires]} if self.wires else {})}
 
 
 @cache
@@ -179,7 +195,8 @@ def instructions(files: bool = False) -> str:
                           'assumed': ['The screws are plain cylinders without thread.']})
     return (f'{rules}\n\nReady-made shapes:\n' + '\n'.join(listed) + f'\n\n{REVERIE_GUIDE}\n\nA complete design:\n{example}'
             f'\n\n{ASSEMBLY_GUIDE}\n\nA complete reply with an assembly:\n{several}'
-            f'\n\n{described.GUIDE}\n\nA complete board:\n{described.example()}\n{described.IN_ASSEMBLY}')
+            f'\n\n{described.GUIDE}\n\nA complete board:\n{described.example()}\n{described.IN_ASSEMBLY}'
+            f'\n\nA complete reply with a device, for "make me a motor":\n{json.dumps(described.device())}')
 
 
 def _object(text: str) -> dict:
@@ -192,6 +209,13 @@ def _object(text: str) -> dict:
     if not isinstance(reply, dict):
         raise SizeError('the reply was not one JSON object')
     return reply
+
+
+def _repairs(text: str) -> int:
+    try:
+        return DEVICE_REPAIRS if _object(text).get('boards') else MAX_REPAIRS
+    except SizeError:
+        return MAX_REPAIRS
 
 
 def _values(shape: Shape, given) -> dict:
@@ -267,7 +291,13 @@ def _read(text: str, bought: dict, say=lambda text: None, last: bool = False) ->
             size, designs = apart[0]
             raise SizeError(f'the size {size} has different values in {", ".join(designs)}. Give it one value in all of them, or '
                             'different names')
-        return Drafted(shape, {}, assumed, model=model, changed=changed)
+        try:
+            wires = described.wires(model, reply.get('wires')) if boards else None
+        except SizeError:
+            if not last:
+                raise
+            wires = None  # the build then only notes what does not fit
+        return Drafted(shape, {}, assumed, model=model, changed=changed, wires=wires)
     raise SizeError('"kind" must be shape, design, assembly, board, question or cannot')
 
 
@@ -281,7 +311,7 @@ def _request(text: str, files: str) -> str:
 
 
 def draft(ask, text: str, *, files: str = '', bought: dict | None = None, say=lambda text: None) -> Drafted:
-    """``ask(prompt, instructions) -> text`` is one request to the person's plan. At most 1 + ``MAX_REPAIRS``.
+    """``ask(prompt, instructions) -> text`` is one request to the person's plan. At most 1 + ``MAX_REPAIRS``, or 1 + ``DEVICE_REPAIRS``.
     ``files`` is what added files say (``files.Brief.text``); ``ask`` attaches their pictures. ``bought``: the STEP files among them that
     an assembly can place as they are (``files.Brief.bought``)."""
     text = text.strip()
@@ -295,7 +325,7 @@ def draft(ask, text: str, *, files: str = '', bought: dict | None = None, say=la
 
 def repair(ask, text: str, drafted: Drafted, problem: str, *, files: str = '', bought: dict | None = None, say=lambda text: None) -> Drafted:
     """A new draft after the CAD kernel could not build ``drafted``. Uses what is left of the same allowance."""
-    if drafted.reply is None or drafted.asked > MAX_REPAIRS:
+    if drafted.reply is None or drafted.asked > drafted.repairs:
         raise SizeError(problem)
     request = _request(text, files)
     reply = json.dumps(drafted.reply)
@@ -311,10 +341,11 @@ def _loop(ask, request: str, prompt: str, asked: int, say, files: bool, bought: 
     while True:
         reply = ask(prompt, instructions(files))
         asked += 1
+        most = _repairs(reply)
         try:
-            found = _read(reply, bought or {}, say, asked > MAX_REPAIRS)
+            found = _read(reply, bought or {}, say, asked > most)
         except SizeError as exc:
-            if asked > MAX_REPAIRS:
+            if asked > most:
                 raise SizeError(f'ChatGPT could not write a design that Mirum accepts. The last problem: {exc}. '
                                 'Try describing it in simpler pieces.') from None
             say(f'Mirum refused that draft ({exc}). Asking ChatGPT to fix it')

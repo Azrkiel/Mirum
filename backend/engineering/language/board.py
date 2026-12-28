@@ -80,7 +80,7 @@ FIELDS = {
     'dc': ({'plus': 'net', 'minus': 'net', 'voltage': 'voltage'}, ('plus', 'minus', 'voltage')),
     'sine': ({'plus': 'net', 'minus': 'net', 'peak': 'voltage', 'frequency': 'frequency', 'offset': 'voltage'},
              ('plus', 'minus', 'peak', 'frequency')),
-    'load': ({'from': 'connector', 'current': 'current'}, ('from', 'current')),
+    'load': ({'from': 'connector', 'current': 'current', 'resistance': 'resistance', 'inductance': 'inductance'}, ()),
     'track': ({'width': 'above', 'points': 'way', 'layer': 'layer', 'bend': 'bend'}, ('width', 'points')),
     'via': ({'at': 'place', 'size': 'above', 'drill': 'above'}, ('at', 'size', 'drill')),
     'area': ({'layer': 'layer', 'points': 'places', 'clearance': 'length', 'least_width': 'above', 'pads': 'pads', 'gap': 'length',
@@ -150,7 +150,8 @@ class CompiledBoard:
 
     @property
     def loads(self) -> list:
-        """What is plugged into the board: ``{on, from, current, flows}``, a flow being ``{from, to, amps}`` between two pins."""
+        """What is plugged into the board: ``{on, from, current, flows}``, a flow being ``{from, to, amps}`` between two pins, or
+        ``{on, resistance, inductance, between}`` with the two pins."""
         return self.record.get('loads', [])
 
 
@@ -505,8 +506,14 @@ class _Board:
             self.simulations[item.kind] = got
 
     def load(self, item: BoardDecl) -> dict:
-        """What is plugged into a connector, and the way of its current: out of the connector of the supply, and back into it."""
+        """What is plugged into a connector. Either it draws a current from the supply, and this gives the way of that: out of the connector of the
+        supply, and back into it. Or it is a resistance, with an inductance if it is wound, that the simulation has between the two pins."""
         got, ends = self.fields(item, 'load'), []
+        if 'resistance' in got or 'inductance' in got:
+            return self.wound(item, got)
+        for name in ('from', 'current'):
+            if name not in got:
+                raise self.err('MEL-C004', item.name_span, f'load {item.name} needs {name}, or a resistance', name)
         amps = got['current']
         if not amps > 0:
             raise self.err('MEL-C012', self.places[('load', item.name, 'current')], 'the current of a load is above zero', 'current')
@@ -520,6 +527,22 @@ class _Board:
                 return {**got, 'flows': [{'from': out, 'to': there, 'amps': amps}, {'from': home, 'to': back, 'amps': amps}]}
         raise self.err('MEL-C039', item.name_span, f'{got["from"]} and {item.name} need a pin each on both ends of the same dc source, or no '
                        'current can get from one to the other')
+
+    def wound(self, item: BoardDecl, got: dict) -> dict:
+        for name in ('from', 'current'):
+            if name in got:
+                raise self.err('MEL-C003', self.places[('load', item.name, name)], f'{name} is for a load that draws what it needs from the supply. The current of a '
+                               'resistance comes out of the simulation', name)
+        for name in ('resistance', 'inductance'):
+            if name not in got and name == 'resistance':
+                raise self.err('MEL-C004', item.name_span, f'load {item.name} needs a resistance beside its inductance', name)
+            if name in got and not got[name] > 0:
+                raise self.err('MEL-C012', self.places[('load', item.name, name)], f'the {name} of a load is above zero', name)
+        ends = [pin for pins in self.nets.values() for pin in pins if pin.partition('.')[0] == item.name]
+        if len(ends) != 2 or self.of[ends[0]] == self.of[ends[1]]:
+            raise self.err('MEL-C039', item.name_span, f'a resistance is plugged into two pins on different nets, and {item.name} has {len(ends)} '
+                           + ('on the same net' if len(ends) == 2 else 'pins that are in a net'))
+        return {**got, 'between': sorted(ends, key=lambda pin: (len(pin), pin))}
 
     def pad(self, part: str, net: str) -> str | None:
         """The first pin of a part in a net, by its number."""
@@ -585,6 +608,9 @@ class _Board:
                     continue
                 if ref.text not in self.parts and not (ref.text in self.sources and dim == 'current'):
                     raise self.err('MEL-C006', ref.span, f'{snippet(ref.text)!r} is not a part of this board')
+                if dim == 'current' and 'between' in self.loads.get(ref.text, ()):
+                    names.append(ref.text)
+                    continue
                 if ref.text in self.parts and self.parts[ref.text][0] not in TWO_PINS:
                     raise self.err('MEL-C039', ref.span, f'{ref.text} is a {self.parts[ref.text][0]}. A {dim} is measured in a part with '
                                    'two pins, such as a resistor beside it')

@@ -1,0 +1,53 @@
+language mirum "0.6";
+
+// Runs a small motor at about two thirds of its speed: from 6 V, it switches the motor on and off about 1,000 times a second.
+board motor_drive {
+  let supply = 6 V;
+  let motor_resistance = 6 ohm;   // of the winding, so this is the motor while something holds it still: its largest current
+  let motor_inductance = 2 mH;
+  let small = ".model small NPN (IS=2e-14 BF=250 VAF=80 RB=10 RC=1 CJE=8p CJC=4p TF=0.4n TR=50n)";
+  let power = ".model power NMOS (VTO=1.5 KP=20 RD=0.02 RS=0.02)";
+  let schottky = ".model schottky D (IS=1e-6 N=1.05 RS=0.05)";
+
+  outline { size = [46 mm, 32 mm]; corner = 2 mm; }
+  hole H1 { at = [4 mm, 4 mm]; drill = 3.2 mm; }
+  hole H2 { at = [42 mm, 28 mm]; drill = 3.2 mm; }
+
+  part J1 = connector { package = "screw-2"; at = [8 mm, 24 mm]; }   // the supply: plus, minus
+  part J2 = connector { package = "screw-2"; at = [38 mm, 8 mm]; }   // the motor
+  part Q1 = npn { package = "SOT-23"; pins = [["1", "B"], ["2", "E"], ["3", "C"]]; model = small; }
+  part Q2 = npn { package = "SOT-23"; pins = [["1", "B"], ["2", "E"], ["3", "C"]]; model = small; }
+  part Q3 = nmos { package = "SOT-223"; pins = [["1", "G"], ["2", "D"], ["3", "S"]]; model = power; }
+  part D1 = diode { package = "SMA"; model = schottky; }   // where the current of the motor goes while it is off
+  part R1 = resistor { package = "0805"; value = 1 kohm; }
+  part R2 = resistor { package = "0805"; value = 100 kohm; }   // sets how long the motor is on each time
+  part R3 = resistor { package = "0805"; value = 47 kohm; }    // sets how long it is off
+  part R4 = resistor { package = "0805"; value = 1 kohm; }
+  part C1 = capacitor { package = "0805"; value = 10 nF; }
+  part C2 = capacitor { package = "0805"; value = 10 nF; }
+  part C3 = polarized_capacitor { package = "radial-6.3"; value = 100 uF; }
+
+  net VCC = [J1.1, J2.1, R1.1, R2.1, R3.1, R4.1, D1.cathode, C3.plus];
+  net FIRST = [R1.2, Q1.C, C1.1];
+  net GATE = [R4.2, Q2.C, C2.1, Q3.G];
+  net HOLD = [C1.2, R2.2, Q2.B];
+  net PAUSE = [C2.2, R3.2, Q1.B];
+  net MOTOR = [J2.2, D1.anode, Q3.D];
+  net GND = [J1.2, Q1.E, Q2.E, Q3.S, C3.minus];
+
+  source V1 = dc { plus = VCC; minus = GND; voltage = supply; }
+  load J2 { resistance = motor_resistance; inductance = motor_inductance; }
+
+  automatic { width = 0.3 mm; widths = [[VCC, 1.5 mm], [MOTOR, 1.5 mm], [GND, 1.5 mm]]; }
+
+  simulate transient { step = 5 us; stop = 30 ms; }
+
+  check frequency(MOTOR) >= 500 Hz;
+  check frequency(MOTOR) <= 2 kHz;
+  check pulse(MOTOR) <= 500 us;
+  check swing(MOTOR) >= 5 V;
+  check voltage(MOTOR) <= supply + 1 V;
+  check current(J2) <= 1.1 A;
+  check rules;
+  check works;
+}

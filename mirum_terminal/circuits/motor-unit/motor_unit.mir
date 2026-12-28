@@ -1,0 +1,20 @@
+language mirum "0.7";
+assembly motor_unit {
+  use part case = case;
+  use part lid = lid;
+  use part motor = motor;
+  use part shaft = shaft;
+  use part screw = screw;
+  use assembly motor_drive = motor_drive;
+  place body = case;
+  place drive = motor { attach = [bottom, body.floor]; }
+  place axle = shaft { attach = [end, drive.bore]; }
+  place pcb = motor_drive { attach = [under_hole_1, body.post_1]; }
+  place board_screw_1 = screw { attach = [under_head, pcb.hole_1]; }
+  place board_screw_2 = screw { attach = [under_head, pcb.hole_2]; }
+  place cover = lid { attach = [corner, body.rim]; }
+  array lid_screws = screw { move = [5 mm, 5 mm, 34 mm]; grid = [[86 mm, 0 mm, 0 mm, 2], [0 mm, 32 mm, 0 mm, 2]]; }
+  joint turning = hinge { moves = [axle]; axis = "Z"; through = drive.bore; from = 0 deg; to = 360 deg; at = 0 deg; }
+  check no_interference;
+  check moves(turning);
+}

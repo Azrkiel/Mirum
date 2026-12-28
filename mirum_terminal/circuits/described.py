@@ -8,11 +8,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .. import reverie
+from .. import assembly, reverie
 from ..shapes import Shape, SizeError, plain, slug
 from . import board as boards
 
 EXAMPLE = Path(__file__).with_name('servo-pulse.mir')
+DEVICE = Path(__file__).with_name('motor-unit')  # a small motor, the board that drives it, and the housing of both
 MOST_VOLTS = 60  # above this a mistake can kill
 MOST_STEPS = 100_000  # of a simulation: about a second of work for a small board, and more numbers than its page needs
 MOST_LISTED = 40
@@ -30,12 +31,13 @@ the tracks, simulates the circuit and measures your checks. The items stand in t
   net OUT = [R1.2, Q1.C, J2.1];             every pin that is joined, each in one net only. A net has at least two pins
   source V1 = dc { plus = VCC; minus = GND; voltage = supply; }
   source V2 = sine { plus = IN; minus = GND; peak = 1 V; frequency = 1 kHz; }
-  load J2 { from = J1; current = 500 mA; }  what is plugged into J2 draws this from the supply at J1
+  load J2 { resistance = 6 ohm; inductance = 2 mH; }       what is plugged into J2, between its two pins, is this in the simulation
+  load J2 { from = J1; current = 500 mA; }  or it only draws this from the supply at J1, past the circuit
   automatic { width = 0.3 mm; widths = [[VCC, 1 mm], [GND, 1 mm]]; }
   simulate op;                              the circuit at rest
   simulate transient { step = 20 us; stop = 300 ms; }      the circuit over time
   check voltage(OUT) <= 3.4 V;              also >=, and voltage(A, B) between two nets
-  check current(D1) <= 20 mA;               also >=; of a resistor, capacitor, inductor, diode or LED
+  check current(D1) <= 20 mA;               also >=; of a resistor, capacitor, inductor, diode or LED, or of a connector with a resistance as its load
   check power(R1) <= 100 mW;
   check swing(OUT) >= 3 V;                  how far a net goes up and down
   check frequency(OUT) >= 45 Hz;            how often it does; also <=
@@ -60,8 +62,10 @@ What the simulation is like:
   supply in the simulation, so leave it out and say so.
 - The simulation refuses a net that nothing holds at a voltage, which is what a chip often leaves behind. If Mirum says so of a board around a
   chip, leave out source, load, simulate and every check but check rules, and say in "assumed" that the circuit is untested.
-- A motor, relay, speaker or sensor is not on the board and is not simulated. It gets a connector. If that connector has both ends of the
-  supply, give it a load, or Mirum cannot tell which connector is the supply and check works stays open.
+- A motor, relay, speaker, heater or sensor is not on the board. It gets a connector. What the circuit switches or feeds, such as a motor on a transistor,
+  gets a load with its resistance, and its inductance if it is wound: a motor counts as one that is held still, which is its largest current. What only
+  takes supply from the board, such as a servo or a screen, gets a load with from and current. Without one of the two nobody knows
+  the current there, and check works stays open. What a motor, relay or coil switches off needs a diode across it.
 - A voltage is measured from the net GND, which every board with a source has. One dc source for each supply.
 - Something that swings by itself starts from rest, and two exactly equal halves can stay at rest for ever. Give the halves different values.
 - swing, frequency and pulse look at the second half of simulate transient, and need at least four rounds in it. So stop after ten rounds or more. A
@@ -78,12 +82,64 @@ IN_ASSEMBLY = '''A circuit board in an assembly. Put its Reverie 0.6 source into
   place pcb = blinker { attach = [under_hole_1, body.post_1]; }
 Its own coordinates: the lower left corner of its lower side is at the origin and it lies flat, 1.6 mm thick. It has these points: corner; hole_1,
 hole_2, ... on the upper side of its screw holes, in the order you wrote them if they are equally wide; under_hole_1, ... on their lower side, where a post stands; at_j1,
-at_j2, ... in the middle of each connector. Leave 12 mm above the board for its parts. A connector that has to meet an opening gets its own at
-in the board. Mirum simulates the board too, and its checks count.'''
+at_j2, ... in the middle of each connector. Mirum simulates the board too, and its checks count. Then it looks whether board and housing fit, and sends back
+what does not:
+- Every screw hole of the board has something under it that touches the board around the hole, such as a post 6 mm wide, and a screw through it. Give a board at
+  least two screw holes. Export the top of a post as a point, and place the board by it.
+- The posts are 3 mm high or more, because the soldered legs stand out 2 mm under the board.
+- Above the board there are 17 mm for the plug on a pin header, or 12 mm where it has none. Prefer screw-n connectors for supplies and motors.
+- "wires" in your reply says for every connector of every placed board where its wires go: to "outside", or to a part by the name of its placement. A wire is 2 mm
+  thick, and has to find a way through the finished parts. So a housing needs an opening of at least 5 mm for whatever goes outside, and
+  the parts inside need gaps of 5 mm between them where a wire has to pass. Place the board in the main assembly, not in one inside it.
+- A connector whose place matters, such as one beside an opening, gets its own at in the board.'''
 
 
 def example() -> str:
     return EXAMPLE.read_text(encoding='utf-8')
+
+
+def device() -> dict:
+    """A complete reply for a device. The tests build it, so it is one that fits."""
+    def read(name):
+        return DEVICE.joinpath(f'{name}.mir').read_text(encoding='utf-8')
+    return {'kind': 'assembly', 'title': 'Small motor with its drive', 'parts': [read(n) for n in ('case', 'lid', 'motor', 'shaft', 'screw')], 'boards': [read('motor_drive')],
+            'assembly': read('motor_unit'), 'wires': [{'from': 'pcb.J1', 'to': 'outside'}, {'from': 'pcb.J2', 'to': 'drive'}],
+            'assumed': ['The motor is a bought one for 6 V, 24 mm wide and 30 mm long. Here it is a plain shape, and in the simulation a coil of 6 ohm and 2 mH.',
+                        'It runs in one direction at about two thirds of its speed, from a supply of 6 V that gives at least 1.5 A.',
+                        'J1 is for the supply, and its wires leave through the opening in the wall. J2 is for the motor.', 'The screws are plain cylinders without thread.']}
+
+
+def wires(model, given) -> tuple:
+    """Where the wires of the circuit boards go, as the build wants it: ({board: a placement, plug, to: a placement or outside}). ``SizeError`` for a connector that
+    nobody spoke of, because a housing without an opening for its wire looks finished and is not."""
+    from .fit import OUTSIDE
+    root = assembly._parse(model.own[0][1])
+    placed = {i.name: i.child for i in root.items if type(i).__name__ == 'PlaceDecl'}
+    used = {i.name: i.target for i in root.items if type(i).__name__ == 'ImportDecl'}
+    plugs = {}
+    for name, board in model.boards:
+        there = [p for p, child in placed.items() if used.get(child, child) == name]
+        if not there:
+            raise SizeError(f'Place the circuit board {name} in the main assembly, not in one inside it')
+        parts = boards.compile_source(board.record()['source'].encode()).description['parts']
+        plugs.update({p: [q['name'] for q in parts if q['kind'] == 'connector'] for p in there})
+    if given is not None and not (isinstance(given, list) and all(isinstance(w, dict) and isinstance(w.get('from'), str) and isinstance(w.get('to'), str) for w in given)):
+        raise SizeError('"wires" must be a list of {"from": "<placed board>.<connector>", "to": "outside" or the name of a placed part}')
+    out = []
+    for w in given or ():
+        board, _, plug = w['from'].strip().partition('.')
+        to = w['to'].strip()
+        if board not in plugs or plug not in plugs[board]:
+            raise SizeError(f'"wires" has {plain(w["from"], 60)!r}, and no placed circuit board has that connector. There are '
+                            + ', '.join(f'{b}.{p}' for b, ps in plugs.items() for p in ps))
+        if to != OUTSIDE and (to not in placed or to == board):
+            raise SizeError(f'"wires" leads from {board}.{plug} to {plain(to, 60)!r}, which is neither "outside" nor another placed part. There are '
+                            + ', '.join(p for p in placed if p != board))
+        row = {'board': board, 'plug': plug, 'to': to}
+        out += [row] if row not in out else []
+    if open_ := [f'{b}.{p}' for b, ps in plugs.items() for p in ps if not any((w['board'], w['plug']) == (b, p) for w in out)]:
+        raise SizeError(f'"wires" does not say where the wires of {boards._and(open_)} go. Say "outside" or the name of a placed part for every connector')
+    return tuple(out)
 
 
 def shape(source: bytes, title: str) -> Shape:
@@ -143,7 +199,11 @@ def listing(compiled) -> list:
         what = f'{s["dc"]:g} V' if 'sine' not in s else f'{s["sine"]["peak"]:g} V peak at {s["sine"]["hertz"]:g} Hz'
         out.append(f'{s["name"]}: {what} between {s["plus"]} and {s["minus"]}')
     for load in compiled.loads:
-        out.append(f'{load["on"]}: what is plugged in there draws {boards.show(load["current"], "A")} from {load["from"]}')
+        if 'between' in load:
+            wound = f' and {boards.show(load["inductance"], "H")}' if 'inductance' in load else ''
+            out.append(f'{load["on"]}: what is plugged in there counts as {boards.show(load["resistance"], "ohm")}{wound}')
+        else:
+            out.append(f'{load["on"]}: what is plugged in there draws {boards.show(load["current"], "A")} from {load["from"]}')
     rows = []
     for p in it['parts']:
         text = f'{p["name"]}: {p["kind"].replace("_", " ")}, {p["package"]}'
