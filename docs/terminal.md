@@ -238,7 +238,8 @@ through. Drag the slider to look, and let go to keep that position. What is in t
 
 What each thing does with an assembly:
 
-- **Drawing:** of one part at a time. Run `mirum drawing` with a file in `parts/`.
+- **Drawing:** `NAME-assembly.pdf` has the whole with its outside sizes, the parts pulled apart with numbers and the parts list, and
+  the drawing of each part. [Drawings](drawings.md#assemblies) says how to give each part its material.
 - **SolidWorks:** open `NAME.step` there as an assembly. `mirum solidworks` makes the step-by-step script of one part, from its
   file in `parts/`.
 

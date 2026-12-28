@@ -191,7 +191,7 @@ def test_the_parts_of_a_box_follow_its_sizes(length, width, height, lid):
 
 # ------------------------------------------------------------------ the commands around it
 
-def test_a_drawing_of_a_whole_assembly_is_refused_with_the_parts_to_choose_from(tmp_path, capsys):
+def test_without_all_that_mirum_made_only_a_part_of_an_assembly_is_drawn(tmp_path, capsys):
     _save(box(), tmp_path)
     for name in ('box', 'lid', 'screw'):
         (tmp_path / 'parts' / f'{name}.step').write_text('x')

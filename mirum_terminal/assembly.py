@@ -417,14 +417,14 @@ def with_values(model: Model, values: dict) -> Model:
 
 def shape(model: Model, *, id: str, title: str, about: str = '', notes: tuple = ()) -> Shape:
     """A model as a shape: change its sizes, build it like any other."""
-    compile_model(model)
+    many = sum(n > 0 for _, n in parts_list(compile_model(model))) > 6  # each gets a drawing
     found = sizes(model)
 
     def make(values):
         changed = with_values(model, {s.key: values[s.key] for s in found if values[s.key] != s.default})
         compile_model(changed)
         return changed
-    return Shape(id, title, about, 'STEP assembly', 'under 1 min', found, make, notes=notes, timeout_s=900)
+    return Shape(id, title, about, 'STEP assembly', 'a few minutes' if many else 'about 1 min', found, make, notes=notes, timeout_s=900)
 
 
 # ------------------------------------------------------------------ on disk
@@ -452,6 +452,16 @@ def files(compiled: Compiled, stem: str) -> dict:
             out[f'{folder}/{file_name(name)}-source.mir'] = said['source'].encode()
     out[LOCK] = lock_bytes({n: f'sha256:{h}' for n, h in compiled.hashes.items()})
     return out
+
+
+def as_made(model: Model, folder: Path) -> bool:
+    """Whether the designs in the folder of an assembly are still the ones that its parts were made from."""
+    from engineering.program.part_units import read_lock
+    try:
+        made = read_lock((folder / LOCK).read_bytes())
+    except (OSError, ValueError, RecursionError):
+        return False
+    return made == {n: f'sha256:{h}' for n, h in compile_model(model).hashes.items()}
 
 
 def kept_board(model: Model, name: str, board: BoardRecord) -> bytes:
