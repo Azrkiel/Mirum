@@ -102,6 +102,8 @@ def _check(c) -> str:
     if c.check == 'no_interference':
         return 'No two parts may overlap'
     named = ' and '.join(label(s.parts[0]) for s in c.subjects)
+    if c.check == 'moves':
+        return f'{named}: nothing in the way'
     return f'{named}: at least {check_text(c).rpartition(">=")[2].strip(" ;")} apart'
 
 
@@ -116,8 +118,8 @@ def _fields(item) -> dict:
     return {f.name: _text(f.value) for f in item.fields}
 
 
-def _parsed(text: str) -> list:
-    return list(assembly._parse(f'language mirum "0.5";\nassembly a {{\n{text}\n}}\n'.encode()).items)
+def _parsed(text: str, version: str = '0.5') -> list:
+    return list(assembly._parse(f'language mirum "{version}";\nassembly a {{\n{text}\n}}\n'.encode()).items)
 
 
 def _item(kind: str, name: str, child: str, fields: dict):
@@ -285,9 +287,9 @@ def _new_name(placing: Placing, wanted: str) -> str:
 
 def _with_placed(placing: Placing, new, after=None) -> list:
     """The assembly's items with one more placement, after ``after`` or after the last one."""
-    from engineering.language.syntax import CheckDecl, ExportDecl
+    from engineering.language.syntax import CheckDecl, ExportDecl, JointDecl
     items = list(placing.program.items)
-    at = items.index(after) + 1 if after else next((k for k, i in enumerate(items) if isinstance(i, (CheckDecl, ExportDecl))), len(items))
+    at = items.index(after) + 1 if after else next((k for k, i in enumerate(items) if isinstance(i, (JointDecl, CheckDecl, ExportDecl))), len(items))
     return [*items[:at], new, *items[at:]]
 
 
@@ -408,7 +410,7 @@ part {unit}
 
 
 def _delete(placing: Placing, edit: dict) -> Change:
-    from engineering.language.syntax import CheckDecl, ImportDecl
+    from engineering.language.syntax import ImportDecl
     name = edit['name']
     if name in placing.lets:
         if placing._uses()[name]:
@@ -420,10 +422,34 @@ def _delete(placing: Placing, edit: dict) -> Change:
     held = [label(o.name) for o in placing.placed.values() for f in ('attach', 'seat') if o.get(f) and o.get(f).value.items[1].parts[0] == name]
     if held:
         raise EditError(f'{held[0]} is attached to it. Let {held[0]} go first')
-    items = [i for i in placing.program.items if i is not item and not (isinstance(i, CheckDecl) and name in (s.parts[0] for s in i.subjects))]
+    items = _without(placing, name)
     unused = not any(o.child == item.child for o in placing.placed.values() if o is not item)
     items = [i for i in items if not (unused and isinstance(i, ImportDecl) and i.name == item.child)]
     return Change(without_unused(_written(placing, items)), f'Deleted {label(name)}')
+
+
+def _without(placing: Placing, name: str) -> list:
+    """The assembly's items without one placement, without the joints that move nothing else, and without what was checked about them."""
+    from engineering.language.syntax import CheckDecl, JointDecl
+    items, gone = [], {name}
+    for i in placing.program.items:
+        if isinstance(i, JointDecl):
+            left = [r.text for r in i.get('moves').value.items if r.text != name]
+            if not left:
+                gone.add(i.name)
+                continue
+            if any(name == getattr(i.get(f) and i.get(f).value, 'parts', [None])[0] for f in ('through', 'on')):
+                raise EditError(f'{label(i.name)} is on it. Delete {label(i.name)} in the code first')
+            if len(left) < len(i.get('moves').value.items):
+                fields = ' '.join(f'{k} = {v};' for k, v in {**_fields(i), 'moves': _list(left)}.items())
+                i = replace(_parsed(f'joint {i.name} = {i.motion} {{ {fields} }}', '0.7')[0], notes=i.notes, close_notes=i.close_notes)
+        elif isinstance(i, CheckDecl) and (named := {s.parts[0] for s in i.subjects}) & gone:
+            if i.check != 'moves' or not named - gone:
+                continue
+            i = replace(i, subjects=tuple(s for s in i.subjects if s.parts[0] not in gone))
+        if getattr(i, 'name', None) != name or not isinstance(i, type(placing.placed[name])):
+            items.append(i)
+    return items
 
 
 def without_unused(model: Model) -> Model:

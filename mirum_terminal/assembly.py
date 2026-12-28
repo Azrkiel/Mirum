@@ -45,15 +45,15 @@ def head(source: bytes) -> tuple[str, str] | None:
 
 def is_assembly(source: bytes) -> bool:
     return (head(source) or ('',))[0] == 'assembly' or bool(  # one with a mistake in it is still one
-        re.search(rb'^\s*(?://[^\n]*\n\s*)*language mirum "0\.5";\s*(?://[^\n]*\n\s*)*assembly\b', source))
+        re.search(rb'^\s*(?://[^\n]*\n\s*)*language mirum "0\.[57]";\s*(?://[^\n]*\n\s*)*assembly\b', source))
 
 
 @lru_cache(512)
 def _parse(source: bytes):
-    from engineering.language.parser import V0_2, V0_3, V0_4, V0_5, parse_construction, sniff_version
+    from engineering.language.parser import CONSTRUCTION_VERSIONS, parse_construction, sniff_version
     if len(source) > reverie.MAX_SOURCE:
         raise SizeError('A design file is larger than 64 KB')
-    if sniff_version(source) not in (V0_2, V0_3, V0_4, V0_5):
+    if sniff_version(source) not in CONSTRUCTION_VERSIONS:
         raise SizeError('It is not a Reverie design that Mirum in the terminal builds')
     return parse_construction(source)
 
@@ -312,7 +312,7 @@ def compile_model(model: Model) -> Compiled:
             program = _parse(model.sources[name])
         except ReverieError as exc:
             raise _refused(exc.diagnostic, name) from None
-        if program.version != '0.5' or program.unit_kind == 'design':
+        if program.version not in ('0.5', '0.7') or program.unit_kind == 'design':
             raise SizeError(f'{label(name)}: write it as language mirum "0.5"; with part {name} or assembly {name}')
         if program.design != name:
             raise SizeError(f'{label(name)}: the name of a design cannot change here')

@@ -12,6 +12,7 @@ from fractions import Fraction
 from .derive import Derivation, _decimal, _no
 
 RECORD_VERSION = 'mirum_assembly_ir_v0_1'
+RECORD_VERSION_V0_7 = 'mirum_assembly_ir_v0_2'  # with joints
 MAX_ARRAY = 1_000_000
 MAX_LEAVES = 100_000_000
 AXES = ('X', 'Y', 'Z')
@@ -71,6 +72,8 @@ class AssemblyDerivation:
         self.obligations: list = []
         self.leaves = 0
         self.work = 0
+        self.joints: list = []  # 0.7: (its record, the item that it rides on, whether that was said, its source)
+        self.driver: dict = {}  # item -> the joint that names it, and later the one that moves it
 
     def charge(self, sp):
         self.values.charge(10, sp)
@@ -97,26 +100,31 @@ class AssemblyDerivation:
         import re
         if not re.fullmatch('[a-z][a-z0-9_]{0,63}', sm['design']):
             raise _no('MEL-S010', sm['design_span'], 'assembly name')
-        rank = {'import': 0, 'let': 1, 'place': 1, 'array': 1, 'export': 2, 'check': 3}
+        rank = {'import': 0, 'let': 1, 'place': 1, 'array': 1, 'joint': 2, 'export': 3, 'check': 4}
+        v7 = sm['version'] == '0.7'
         phase = 0
         for it in sm['items']:
             r = rank.get(it['item'])
-            if r is None:
+            if r is None or it['item'] == 'joint' and not v7:
                 raise _no('MEL-C035', it['span'], 'not allowed in an assembly')
             if it['item'] != 'let':
                 if r < phase:
                     raise _no('MEL-C035', it['span'], 'out of order')
+                if phase <= 2 < r:
+                    self.settle()
                 phase = r
             getattr(self, 'item_' + it['item'])(it)
         if not self.placed:
             raise _no('MEL-C035', sm['design_span'], 'nothing placed')
+        if phase <= 2:
+            self.settle()
         interface = {'assembly': sm['design'], 'exports': self.exports, 'checks': [c['text'] for c in self.checks],
                      'leaves': self.leaves}
         iface = hashlib.sha256(_bytes(interface)).hexdigest()
         imports = [{'name': n, 'unit': c['kind'], 'content_sha256': h, 'interface_sha256': c['interface_sha256']}
                    for n, (c, h) in self.children.items()]
-        record = {'schema_version': RECORD_VERSION, 'language_version': sm['version'],
-                  'compiler_version': 'mirum_mel_compiler_v0_5', 'assembly': sm['design'], 'children': imports,
+        record = {'schema_version': RECORD_VERSION_V0_7 if v7 else RECORD_VERSION, 'language_version': sm['version'],
+                  'compiler_version': 'mirum_mel_compiler_v0_7' if v7 else 'mirum_mel_compiler_v0_5', 'assembly': sm['design'], 'children': imports,
                   'placements': [p['record'] for p in self.placed.values() if p['kind'] == 'place'],
                   'arrays': [p['record'] for p in self.placed.values() if p['kind'] == 'array'],
                   'exports': self.internal, 'checks': [{k: v for k, v in c.items() if k != 'span'}
@@ -124,6 +132,8 @@ class AssemblyDerivation:
                   'leaves': self.leaves, 'interface_sha256': iface,
                   'provenance': {'kind': 'language', 'source_sha256': sm['source_sha256'],
                                  **({'source_id': sm['source_id']} if 'source_id' in sm else {})}}
+        if v7:
+            record['joints'] = [j[0] for j in self.joints]
         height = max([0] + [c['height'] + 1 for c, _ in self.children.values()])
         unit = {'kind': 'assembly', 'name': sm['design'], 'interface': interface, 'interface_sha256': iface,
                 'exports': self.internal, 'imports': imports, 'height': height, 'leaves': self.leaves}
@@ -201,7 +211,99 @@ class AssemblyDerivation:
         self.leaves += leaves
         if self.leaves > MAX_LEAVES:
             raise _no('MEL-R011', it['span'], 'too many leaves')
-        self.placed[name] = {'kind': kind, 'child': child, 'rot': rot, 'move': move, 'record': record}
+        self.placed[name] = {'kind': kind, 'child': child, 'rot': rot, 'move': move, 'record': record,
+                             'holds': [fields[k]['value']['items'][1]['parts'][0] for k in ('attach', 'seat') if k in fields], 'span': it['span']}
+
+    # ------------------------------------------------------------ joints (0.7)
+    def item_joint(self, it):
+        self.charge(it['span'])
+        name, kind = it['name'], it['motion']
+        if name in self.children or name in self.placed or name in self.values.env or name in {j[0]['name'] for j in self.joints}:
+            raise _no('MEL-C005', it['name_span'], 'already defined')
+        if kind not in ('hinge', 'slide') or len(self.joints) == 32:
+            raise _no('MEL-C041', it['span'], 'no such joint, or too many')
+        need = ['moves', 'axis', 'from', 'to'] + (['through'] if kind == 'hinge' else [])
+        fields = {}
+        for f in it['fields']:
+            if f['name'] not in (*need, 'at', 'on'):
+                raise _no('MEL-C003', f['name_span'], 'unknown field')
+            if f['name'] in fields:
+                raise _no('MEL-C005', f['name_span'], 'set twice')
+            fields[f['name']] = f['value']
+        if any(n not in fields for n in need):
+            raise _no('MEL-C004', it['name_span'], 'a field is missing')
+        mine = fields['moves']
+        if mine['kind'] != 'list' or not mine['items'] or any(x['kind'] != 'ref' or len(x['parts']) != 1 for x in mine['items']):
+            raise _no('MEL-C009', mine['span'], 'a list of items')
+        for x in mine['items']:
+            if x['parts'][0] not in self.placed:
+                raise _no('MEL-C006', x['span'], 'not placed')
+            if x['parts'][0] in self.driver:
+                raise _no('MEL-C041', x['span'], 'in two joints')
+            self.driver[x['parts'][0]] = name
+        axis = fields['axis']
+        if axis['kind'] != 'string' or axis['value'] not in AXES:
+            raise _no('MEL-C009', axis['span'], 'axis')
+        rec, base = {'name': name, 'kind': kind, 'axis': axis['value']}, None
+        if kind == 'hinge':
+            v = fields['through']
+            if v['kind'] == 'ref' and len(v['parts']) == 2:
+                q, base = self.other(v), v['parts'][0]
+                p = _act(q['rot'], [Fraction(x) for x in self.entry(q['child'], v['parts'][1], v['span'], 'point')['point']])
+                line = [a + b for a, b in zip(q['move'], p)]
+            elif v['kind'] == 'list':
+                line = self.triple(v)
+            else:
+                raise _no('MEL-C009', v['span'], 'a point or three lengths')
+            rec['through'] = [self.dec(x, v['span']) for x in line]
+        dims, most = (ANGLE, 360) if kind == 'hinge' else (LENGTH, 10_000)
+        value = {k: self.exact(fields[k], dims) for k in ('from', 'to', 'at') if k in fields}
+        for k, x in value.items():
+            if not -most <= x <= most:
+                raise _no('MEL-C012', fields[k]['span'], 'too far')
+        a, b = value['from'], value['to']
+        at = value.get('at', sorted((a, Fraction(0), b))[1] if a < b else a)
+        if not a < b or kind == 'hinge' and b - a > 360 or not a <= at <= b:
+            raise _no('MEL-C041', it['span'], 'the range')
+        rec.update({'from': self.dec(a, it['span']), 'to': self.dec(b, it['span']), 'at': self.dec(at, it['span'])})
+        if 'on' in fields:
+            v = fields['on']
+            if v['kind'] != 'ref' or len(v['parts']) != 1:
+                raise _no('MEL-C009', v['span'], 'on')
+            base = v['parts'][0]
+            if base not in self.placed:
+                raise _no('MEL-C006', v['span'], 'not placed')
+        self.joints.append((rec, base, 'on' in fields, it))
+
+    def settle(self):
+        """Who moves with whom, once all joints are known."""
+        named = dict(self.driver)
+        for name, p in self.placed.items():
+            if name not in named:
+                held = {self.driver.get(q) for q in p['holds']}
+                if len(held) == 2:
+                    raise _no('MEL-C041', p['span'], 'held by two that move apart')
+                if held and None not in held:
+                    self.driver[name], = held
+        rides = {}
+        for rec, base, said, it in self.joints:
+            on = self.driver.get(base)
+            if on == rec['name']:
+                if said:
+                    raise _no('MEL-C041', it['span'], 'rides on itself')
+                on = None
+            rec['on'] = rides[rec['name']] = on
+            rec['moves'] = [n for n in self.placed if self.driver.get(n) == rec['name']]
+        for rec, _, _, it in self.joints:
+            above, k = {rec['name']}, rides[rec['name']]
+            while k is not None:
+                if k in above:
+                    raise _no('MEL-C041', it['span'], 'a ring of joints')
+                above.add(k)
+                k = rides[k]
+            for item in rec['moves']:
+                if item in named and any(self.driver.get(q) not in above | {None} for q in self.placed[item]['holds']):
+                    raise _no('MEL-C041', it['span'], 'pulled apart')
 
     def turn(self, f):
         if f is None:
@@ -342,6 +444,8 @@ class AssemblyDerivation:
         if v['kind'] != 'ref' or len(v['parts']) != 2:
             raise _no('MEL-C009', v['span'], 'placement.export')
         q = self.other(v)
+        if v['parts'][0] in self.driver:
+            raise _no('MEL-C041', v['span'], 'a joint moves it')
         e = q['child']['exports'].get(v['parts'][1])
         if e is None:
             raise _no('MEL-C031', v['span'], 'not exported')
@@ -368,6 +472,16 @@ class AssemblyDerivation:
             self.checks.append({'id': f'check.{n}', 'kind': 'no_interference', 'text': 'check no_interference;'})
             return
         subs = it['subjects']
+        if it['check'] == 'moves':
+            names = [s['parts'][0] for s in subs]
+            have = {j[0]['name'] for j in self.joints}
+            for s in subs:
+                if s['parts'][0] not in have:
+                    raise _no('MEL-C041' if s['parts'][0] in self.placed else 'MEL-C006', s['span'], 'not a joint')
+            if not 0 < len(names) <= 6 or len(names) != len(set(names)):
+                raise _no('MEL-C041', it['check_span'], '1 to 6 different joints')
+            self.checks.append({'id': f'check.{n}', 'kind': 'moves', 'text': f"check moves({', '.join(names)});", 'joints': names})
+            return
         if not 1 <= len(subs) <= 2:
             raise _no('MEL-C035', it['check_span'], 'one or two placements')
         for s in subs:

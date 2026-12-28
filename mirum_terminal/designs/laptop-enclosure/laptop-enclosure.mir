@@ -1,5 +1,5 @@
-language mirum "0.5";
-// A laptop as shapes: every part in its place, nothing that runs. Change lid_angle to open and close it.
+language mirum "0.7";
+// A laptop as shapes: every part in its place, nothing that runs. Change lid_angle to open and close it: the hinge is checked over its whole way.
 assembly laptop_enclosure {
   use part base = base;
   use part rubber_foot = rubber_foot;
@@ -113,10 +113,18 @@ assembly laptop_enclosure {
     grid = [[width - 60 mm - hinge_length, 0 mm, 0 mm, 2]];
   }
   place upper_half = lid {
-    turn = [["X", 0 deg - lid_angle]];
     move = [0 mm, depth - hinge_from_back, deck_top + barrel_radius];
+  }
+  joint lid_hinge = hinge {
+    moves = [upper_half];
+    axis = "X";
+    through = [0 mm, depth - hinge_from_back, deck_top + barrel_radius];
+    from = -130 deg;
+    to = 0 deg;
+    at = 0 deg - lid_angle;
   }
   check clearance(battery_pack, main_board) >= 2 mm;
   check clearance(heat_sink, key_frame) >= 0.5 mm;
   check no_interference;
+  check moves(lid_hinge);
 }

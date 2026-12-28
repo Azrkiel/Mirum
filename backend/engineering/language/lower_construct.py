@@ -34,6 +34,8 @@ LANGUAGE_VERSION_V0_4 = '0.4'  # Reverie M3: 0.3 plus components (LANGUAGE-0.4.m
 COMPILER_VERSION_V0_4 = 'mirum_mel_compiler_v0_4'
 LANGUAGE_VERSION_V0_5 = '0.5'  # Reverie R4: 0.4 plus typed faces and edges (LANGUAGE-0.5.md section 2)
 COMPILER_VERSION_V0_5 = 'mirum_mel_compiler_v0_5'
+LANGUAGE_VERSION_V0_7 = '0.7'  # joints and solids (LANGUAGE-0.7.md); only assemblies get here
+COMPILER_VERSION_V0_7 = 'mirum_mel_compiler_v0_7'
 MAX_CALL_DEPTH = 8  # Reverie 0.4: nested component calls (MEL-R007)
 PARAM_TYPES = {'length': (1, 0, 0, 0, 0), 'angle': (0, 0, 0, 0, 1), 'mass': (0, 1, 0, 0, 0),
                'density': (-3, 1, 0, 0, 0), 'temperature': (0, 0, 0, 1, 0), 'number': (0, 0, 0, 0, 0),
@@ -249,7 +251,7 @@ class _Compiler:
         self.predicates: list[dict] = []
         self.let_reads: dict[str, dict] = {}
         self._reads: set[str] | None = None  # let names read while lowering a require field
-        self.v5 = program.version == LANGUAGE_VERSION_V0_5  # Reverie 0.5 (R4): selector kinds are checked
+        self.v5 = program.version in (LANGUAGE_VERSION_V0_5, LANGUAGE_VERSION_V0_7)  # Reverie 0.5 (R4): selector kinds are checked
         self.v4 = program.version == LANGUAGE_VERSION_V0_4 or self.v5  # 0.5 keeps 0.4's rules
         self.v3 = program.version == LANGUAGE_VERSION_V0_3 or self.v4  # 0.4 keeps 0.3's rules
         self.components: dict = {}  # Reverie 0.4: name -> (index, ComponentDecl)

@@ -500,14 +500,15 @@ class _ParserV3(_ParserV2):
 
 # ---------------------------------------------------------------- Reverie 0.4 (LANGUAGE-0.4.md)
 
-from .lexer import tokenize_v0_4, tokenize_v0_5, tokenize_v0_6  # noqa: E402
-from .syntax import (BoardDecl, CheckDecl, Clause, Compare, ComponentDecl, ExportDecl, ImportDecl, Measured,  # noqa: E402
-                     Param, PlaceDecl, Ref, UseDecl)
+from .lexer import tokenize_v0_4, tokenize_v0_5, tokenize_v0_6, tokenize_v0_7  # noqa: E402
+from .syntax import (BoardDecl, CheckDecl, Clause, Compare, ComponentDecl, ExportDecl, ImportDecl, JointDecl,  # noqa: E402
+                     Measured, Param, PlaceDecl, Ref, UseDecl)
 
 V0_4 = '0.4'
 V0_5 = '0.5'  # Reverie 0.5 (LANGUAGE-0.5.md): 0.4 plus typed faces and edges (R4)
 V0_6 = '0.6'  # Reverie 0.6 (LANGUAGE-0.6.md): boards. Not a construction version: a circuit engine makes them
-CONSTRUCTION_VERSIONS = (V0_2, V0_3, V0_4, V0_5)
+V0_7 = '0.7'  # Reverie 0.7 (LANGUAGE-0.7.md): assemblies with joints, and solids
+CONSTRUCTION_VERSIONS = (V0_2, V0_3, V0_4, V0_5, V0_7)
 
 
 def parse_v0_4(source: bytes | str) -> ProgramV2:
@@ -525,6 +526,11 @@ def parse_v0_6(source: bytes | str) -> ProgramV2:
     return _ParserV6(tokens, comments).program()
 
 
+def parse_v0_7(source: bytes | str) -> ProgramV2:
+    tokens, comments = tokenize_v0_7(source)
+    return _ParserV7(tokens, comments).program()
+
+
 def parse_construction(source: bytes | str) -> ProgramV2:  # noqa: F811 - 0.4 joins the 0.2 and 0.3 frontends
     """Parse a 0.2, 0.3 or 0.4 source with its own frontend (the header picks it)."""
     version = sniff_version(source)
@@ -532,6 +538,8 @@ def parse_construction(source: bytes | str) -> ProgramV2:  # noqa: F811 - 0.4 jo
         return parse_v0_4(source)
     if version == V0_5:
         return parse_v0_5(source)
+    if version == V0_7:
+        return parse_v0_7(source)
     return parse_v0_3(source) if version == V0_3 else parse_v0_2(source)
 
 
@@ -822,6 +830,10 @@ class _ParserV5(_ParserV4):
         return PlaceDecl(tok.text, name.text, child.text, fields, Span(tok.span.start, close.span.end), name.span,
                          child.span, notes, close_notes)
 
+    def _other_check(self, tok, what, lead):
+        """A check that only a later version has."""
+        return None
+
     def _check(self, lead):
         tok = self._advance()
         what = self._name()
@@ -830,6 +842,8 @@ class _ParserV5(_ParserV4):
             return CheckDecl('no_interference', (), None, None, Span(tok.span.start, end.span.end), what.span,
                              Notes(lead, self._take_trailing(end.span.end.line)))
         if what.text != 'clearance':
+            if (other := self._other_check(tok, what, lead)) is not None:
+                return other
             raise make('MEL-P004', what.span, f'Expected clearance or no_interference after check, found '
                        f'{_describe(what)}')
         self._punct('(', "'('")
@@ -980,4 +994,50 @@ class _ParserV6(_ParserV5):
             limit = self._value(3)
         end = self._punct(';', "';'")
         return CheckDecl(what.text, tuple(subjects), op, limit, Span(tok.span.start, end.span.end), what.span,
+                         Notes(lead, self._take_trailing(end.span.end.line)))
+
+
+class _ParserV7(_ParserV5):
+    """An assembly of 0.5 with joints (LANGUAGE-0.7.md):
+
+        joint = "joint" name "=" name "{" {name "=" value ";"} "}"
+        check = ... | "check" "moves" "(" name {"," name} ")" ";"
+    """
+
+    VERSION = V0_7
+
+    def _block_keyword(self) -> Token:
+        tok = self.tok
+        if not (tok.kind == 'keyword' and tok.text == 'assembly'):
+            raise make('MEL-C040', tok.span, 'a 0.7 file is an assembly; designs and parts are 0.5, and boards are 0.6')
+        return super()._block_keyword()
+
+    def _item(self, lead: tuple[str, ...]):
+        tok = self.tok
+        if not (tok.kind == 'keyword' and tok.text == 'joint'):
+            return super()._item(lead)
+        self.items_seen = True
+        self._advance()
+        name = self._name()
+        self._punct('=', "'='")
+        motion = self._name()
+        brace = self._punct('{', "'{'")
+        notes = Notes(lead, self._take_trailing(brace.span.end.line))
+        fields, close, close_notes = self._block()
+        return JointDecl(name.text, motion.text, fields, Span(tok.span.start, close.span.end), name.span, motion.span, notes, close_notes)
+
+    def _other_check(self, tok, what, lead):
+        if what.text != 'moves':
+            return None
+        self._punct('(', "'('")
+        subjects = []
+        while True:
+            subj = self._name()
+            subjects.append(Ref((subj.text,), subj.span))
+            if not self._is(','):
+                break
+            self._advance()
+        self._punct(')', "')'")
+        end = self._punct(';', "';'")
+        return CheckDecl('moves', tuple(subjects), None, None, Span(tok.span.start, end.span.end), what.span,
                          Notes(lead, self._take_trailing(end.span.end.line)))
