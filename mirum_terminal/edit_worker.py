@@ -214,6 +214,48 @@ def _part_shape(occt, name: str, compiled) -> object:
     return _shapes[h]
 
 
+_turning: dict = {}  # what the parts of a joint measured: two parts and how they lie to each other -> (distance, shared volume)
+_way: dict = {}  # the assembly whose joints are being checked, how far that is and what it found
+
+
+def _ways(compiled, unit: str, shapes: dict, between) -> dict:
+    """What the joints of an assembly hit on their way, a little further with every answer."""
+    import time
+    from engineering.program import assembly_build, assembly_tree, motion
+    from mirum_terminal import worker
+    h = compiled.hashes[unit]
+    record = compiled.unit(unit).record
+    if _way.get('of') != h:
+        placed = assembly_tree.load(compiled.graph, loose=h)[1][h]
+        kernel = assembly_build.kernel(shapes)
+        boxes = {p: assembly_build.box(s) for p, s in shapes.items()}
+        for p, part in assembly_tree.parts_of(placed).items():
+            part.box = boxes[p]
+
+        def measure(a, b, rel):  # a joint whose own numbers changed goes through many of the same places again
+            key = a, b, tuple(round(float(x), 9) for r, v in zip(*rel) for x in (*r, v))
+            if key not in _turning:
+                _turning[key] = kernel(a, b, rel)
+            return _turning[key]
+
+        def work():
+            for check in record['checks']:
+                if check['kind'] == 'moves':
+                    for row in motion.check(placed, record, check, measure, boxes):
+                        if row is not None:
+                            _way['found'].append(row)
+                        yield
+        if len(_turning) > 400_000:
+            _turning.clear()
+        _way.update(of=h, work=work(), found=[])
+    began = time.monotonic()
+    for _ in _way['work']:
+        if time.monotonic() - began > SLICE_S:
+            return {'done': False}
+    rows, notes = worker._ways(_way['found'], between)
+    return {'done': True, 'rows': rows, 'notes': notes, 'joints': [{'name': j['name'], 'hits': j['hits']} for j in worker._joints(record, _way['found'], between)]}
+
+
 def assembly(job: dict, occt) -> dict:
     """A picture of an assembly as one mesh, with the placement that each face belongs to; or, with ``measure``, which of
     its parts overlap, a little more with every answer."""
@@ -240,6 +282,8 @@ def assembly(job: dict, occt) -> dict:
         part.box = assembly_build.box(shapes[h])
     between = Between.__new__(Between)
     between.place(top, compiled)
+    if job.get('ways'):
+        return {'measured': _ways(compiled, job['unit'], shapes, between)}
     if job.get('measure'):
         began, before = time.monotonic(), len(_between)
         for _ in between.measure(shapes, assembly_build, _between):
@@ -248,7 +292,7 @@ def assembly(job: dict, occt) -> dict:
         rows = sorted(between.overlaps, key=lambda o: -o[2])
         return {'measured': {'done': True, 'count': len(rows), 'loose': between.adrift(),
                              'overlaps': [{'parts': [a, b], 'volume': v, 'placed': between.items(a, b)} for a, b, v in rows[:50]]}}
-    points, triangles, owner, made_by, lines, counts, start, faces = [], [], [], [], [], [], 0, 0
+    points, triangles, owner, made_by, lines, counts, edge_of, start, faces = [], [], [], [], [], [], [], 0, 0
     for leaf in between.leaves:
         if leaf.part not in _pictures:
             shape = shapes[leaf.part]
@@ -263,6 +307,7 @@ def assembly(job: dict, occt) -> dict:
         triangles.append(m['triangles'] + start)
         owner.append(np.full(len(m['triangles']), faces))
         counts += m['edge_counts']
+        edge_of += [faces] * len(m['edge_counts'])
         made_by.append([top.items[leaf.item].name])
         start, faces = start + len(m['points']), faces + 1
         if sum(map(len, triangles)) > LOOSE_LIMIT:
@@ -271,7 +316,7 @@ def assembly(job: dict, occt) -> dict:
     return {'model': {'low': low, 'high': high, 'volume': sum(_pictures[leaf.part]['volume'] for leaf in between.leaves),
                       'points': _pack(np.concatenate(points), '<f4'), 'triangles': _pack(np.concatenate(triangles), '<u4'),
                       'face': _pack(np.concatenate(owner), '<u4'), 'flat': [None] * faces, 'made_by': made_by,
-                      'edge_points': _pack(np.concatenate(lines), '<f4'), 'edge_counts': counts, 'reused': 0}}
+                      'edge_points': _pack(np.concatenate(lines), '<f4'), 'edge_counts': counts, 'edge_of': edge_of, 'reused': 0}}
 
 
 def run(job: dict, occt) -> dict:
@@ -307,7 +352,7 @@ def main() -> int:
         try:
             answer = run(job, occt)
         except MemoryError:
-            for kept in (_kept, _shapes, _pictures, _between):
+            for kept in (_kept, _shapes, _pictures, _between, _turning, _way):
                 kept.clear()
             answer = {'failed': {'step': None, 'message': 'the part needs more memory than Mirum allows', 'code': 'memory'}}
         except Exception as exc:  # noqa: BLE001 - one line for the person, the traceback to the log

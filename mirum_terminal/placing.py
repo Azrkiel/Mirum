@@ -7,6 +7,7 @@ turns one edit into a new model and compiles all of it, so an edit gives an asse
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass, replace
 from fractions import Fraction
 
@@ -32,13 +33,14 @@ class Placing(Values):
     def __init__(self, model: Model, unit: str):
         self.compiled = assembly.compile_model(model)
         from engineering.language.lower_construct import _Compiler
-        from engineering.language.syntax import CheckDecl, ImportDecl, LetDecl, PlaceDecl
+        from engineering.language.syntax import CheckDecl, ImportDecl, JointDecl, LetDecl, PlaceDecl
         self.model, self.unit = model, unit
         self.source = model.sources[unit]
         self.program = assembly._parse(self.source)
         items = self.program.items
         self.placed = {i.name: i for i in items if isinstance(i, PlaceDecl)}
         self.lets = {i.name: i for i in items if isinstance(i, LetDecl)}
+        self.joints = {i.name: i for i in items if isinstance(i, JointDecl)}
         self.imports = {i.name: i.target for i in items if isinstance(i, ImportDecl)}  # the name here -> the design
         self.checks = [i for i in items if isinstance(i, CheckDecl)]
         self.names = {i.name for i in items if hasattr(i, 'name')}
@@ -47,6 +49,7 @@ class Placing(Values):
             self._values._let(let)
         done = self.compiled.unit(unit).record
         self.found = {p['name']: p for p in done['placements'] + done['arrays']}
+        self.moving = {j['name']: j for j in done.get('joints', ())}
 
     def design_of(self, name: str) -> str:
         return self.imports[self.placed[name].child]
@@ -72,7 +75,19 @@ class Placing(Values):
     # -------------------------------------------------------------- for the page
     def record(self) -> dict:
         return {'sizes': self._sizes(), 'source': self.source.decode('utf-8'), 'placed': [self._item(i) for i in self.placed.values()],
-                'checks': [_check(c) for c in self.checks]}
+                'checks': [_check(c) for c in self.checks], 'joints': [self._joint(j) for j in self.joints.values()]}
+
+    def _joint(self, joint) -> dict:
+        found, through, on = self.moving[joint.name], joint.get('through'), joint.get('on')
+        line = None if through is None else {'point': through.value.text} if hasattr(through.value, 'parts') else {'at': [self._amount(n) for n in through.value.items]}
+        ends = {k: self._amount(joint.get(k).value) for k in ('from', 'to') if joint.get(k)}
+        at = self._amount(joint.get('at').value) if joint.get('at') else {'text': (t := f'{float(Fraction(found["at"])):g} {"deg" if joint.motion == "hinge" else "mm"}'), 'worth': t, 'let': None, 'reads': []}
+        return {'name': joint.name, 'label': label(joint.name), 'kind': joint.motion, 'axis': 'XYZ'.index(found['axis']), 'through': [float(Fraction(v)) for v in found.get('through', '000')],
+                'line': line, 'lines': [f'{p}.{e}' for p in self.placed if p not in found['moves'] and self.placed[p].kind == 'place' and 'orientation' in self.found[p]['transform']
+                                        for e in self.points(self.design_of(p))] if joint.motion == 'hinge' else [],
+                'ends': ends, 'set': at, 'from': float(Fraction(found['from'])), 'to': float(Fraction(found['to'])), 'at': float(Fraction(found['at'])), 'on': found['on'],
+                'rides': on.value.text if on else None, 'names': [r.text for r in joint.get('moves').value.items], 'moves': found['moves'],
+                'checked': any(c.check == 'moves' and joint.name in (s.parts[0] for s in c.subjects) for c in self.checks)}
 
     def _item(self, item) -> dict:
         from engineering.language.syntax import String
@@ -464,7 +479,7 @@ def without_unused(model: Model) -> Model:
 
 def _rename(placing: Placing, edit: dict) -> Change:
     old = edit['name']
-    if old not in placing.placed and old not in placing.lets:
+    if old not in placing.placed and old not in placing.lets and old not in placing.joints:
         raise EditError('That is not in the assembly any more')
     new = steps._name_text(edit['to'], placing.names - {old})
     if new == old:
@@ -492,7 +507,86 @@ def _code(placing: Placing, edit: dict) -> Change:
     return Change(without_unused(placing.model.changed(placing.unit, made.source)), made.what)
 
 
-_EDITS = {'move': _move, 'turn': _turn, 'pattern': _pattern, 'attach': _attach, 'again': _again, 'place': _place, 'add': _add, 'make again': _make_again,
+def _new_joint(placing: Placing, edit: dict) -> Change:
+    """Makes a placed part turn or slide. A hinge line goes through the point that it is attached to, or through where it stands."""
+    item, kind = _take(placing, edit), edit['motion']
+    if kind not in ('hinge', 'slide'):
+        raise EditError('Choose a hinge or a slide')
+    if any(item.name in (r.text for r in j.get('moves').value.items) for j in placing.joints.values()):
+        raise EditError(f'{label(item.name)} moves already')
+    name = _new_name(placing, f'{item.name}_{kind}')
+    attach, held = item.get('attach'), None
+    if attach:  # it has to go along with what holds it
+        held = attach.value.items[1].parts[0]
+        held = held if any(held in j['moves'] for j in placing.moving.values()) else None
+    if kind == 'hinge':
+        line = _text(attach.value.items[1]) if attach else _place_now(placing, item.name)
+        fields = {'moves': f'[{item.name}]', 'axis': '"X"', 'through': line, 'from': '0 deg', 'to': '90 deg'}
+    else:
+        fields = {'moves': f'[{item.name}]', 'axis': '"X"', 'from': '0 mm', 'to': mm(nice(steps._positive(edit, 'size', 20.0)))}
+    if held:
+        fields['on'] = held
+    joint = _joint(name, kind, fields)
+    items = list(placing.program.items)
+    after = max(k for k, i in enumerate(items) if i in placing.placed.values() or i in placing.joints.values()) + 1
+    items = [*items[:after], joint, *items[after:]]
+    items += _parsed(f'check moves({name});', '0.7')
+    model = placing.model.changed(placing.unit, steps._write(replace(placing.program, version='0.7'), items))
+    return Change(model, f'Made {label(item.name)} {"turn" if kind == "hinge" else "slide"}', item.name)
+
+
+def _joint(name: str, kind: str, fields: dict):
+    return _parsed(f'joint {name} = {kind} {{ {" ".join(f"{k} = {v};" for k, v in fields.items())} }}', '0.7')[0]
+
+
+def _change_joint(placing: Placing, edit: dict) -> Change:
+    """One thing about a joint: ``from``, ``to``, ``at``, its axis, its line, or whether it is there at all."""
+    from engineering.language.syntax import CheckDecl
+    joint = placing.joints.get(edit['name'])
+    if joint is None:
+        raise EditError('That is not in the assembly any more')
+    items, unit, field = list(placing.program.items), 'deg' if joint.motion == 'hinge' else 'mm', edit.get('field')
+    if edit.get('drop'):
+        kept = []
+        for i in items:
+            if isinstance(i, CheckDecl) and i.check == 'moves' and joint.name in (s.parts[0] for s in i.subjects):
+                i = replace(i, subjects=tuple(s for s in i.subjects if s.parts[0] != joint.name))
+                if not i.subjects:
+                    continue
+            if i is not joint:
+                kept.append(i)
+        return Change(_written(placing, kept), f'{label(joint.name)} moves no more')
+    fields = _fields(joint)
+    what = f'Changed {label(joint.name)}'
+    if field in ('from', 'to', 'at'):
+        text = _amount(placing, edit, unit)
+        node = joint.get(field).value if joint.get(field) else None
+        if node is not None and not edit.get('own') and (let := placing._let_of(node)):
+            return Change(placing.model.changed(placing.unit, steps._patched(placing.source, steps._op(let, text))), what)
+        fields[field] = text
+    elif field == 'axis':
+        if edit['text'] not in ('X', 'Y', 'Z'):
+            raise EditError('Choose X, Y or Z')
+        fields['axis'] = f'"{edit["text"]}"'
+    elif field == 'through' and joint.motion == 'hinge':
+        if 'along' in edit:
+            now = joint.get('through').value
+            rows = [_text(v) for v in now.items] if hasattr(now, 'items') else [f'{_exact(v)} mm' for v in placing.moving[joint.name]['through']]
+            rows[edit['along']] = _amount(placing, edit, 'mm')
+            fields['through'] = _list(rows)
+        elif edit['text'] == '':  # the same line, as numbers
+            fields['through'] = _list([f'{_exact(v)} mm' for v in placing.moving[joint.name]['through']])
+        elif re.fullmatch(r'[a-z]\w*\.[a-z]\w*', str(edit['text'])):
+            fields['through'] = edit['text']
+        else:
+            raise EditError('Choose a point of another part')
+    else:
+        raise EditError('Mirum does not know that change')
+    new = replace(_joint(joint.name, joint.motion, fields), notes=joint.notes, close_notes=joint.close_notes)
+    return Change(_written(placing, [new if i is joint else i for i in items]), what)
+
+
+_EDITS = {'new joint': _new_joint, 'joint': _change_joint, 'move': _move, 'turn': _turn, 'pattern': _pattern, 'attach': _attach, 'again': _again, 'place': _place, 'add': _add, 'make again': _make_again,
           'new part': _new_part, 'delete': _delete, 'rename': _rename, 'size': _size, 'new size': _new_size, 'code': _code}
 
 

@@ -56,9 +56,10 @@ class Engine:
         """{'model': ...} or {'failed': {'step', 'message', 'code'}}."""
         return self.ask({'ir': ir, 'choices': choices}, timeout_s)
 
-    def assembly(self, model: Model, unit: str, *, measure: bool = False) -> dict:
-        """The same for one assembly of ``model``, or with ``measure`` {'measured': ...}: which parts overlap."""
-        return self.ask({'model': model.record(), 'unit': unit, 'measure': measure}, LOOK_S)
+    def assembly(self, model: Model, unit: str, *, measure: bool = False, ways: bool = False) -> dict:
+        """The same for one assembly of ``model``, or with ``measure`` {'measured': ...}: which parts overlap, or with
+        ``ways`` too, what the joints hit on their way."""
+        return self.ask({'model': model.record(), 'unit': unit, 'measure': measure, 'ways': ways}, LOOK_S)
 
     def ask(self, job: dict, timeout_s: int) -> dict:
         with self._lock:
@@ -381,12 +382,12 @@ class Session:
         return reply
 
     def measure(self, asked: dict) -> dict:
-        """Which parts of the open assembly overlap. Not done yet: ask again."""
+        """Which parts of the open assembly overlap, or with ``ways`` what its joints hit. Not done yet: ask again."""
         with self._lock:
             number, model, unit = self.number, self.source, self.unit
         if asked.get('number') != number or not isinstance(model, Model) or model.kind(unit) != 'assembly':
             return {'number': number, 'measured': None}
-        return {'number': number, 'measured': self.engine.assembly(model, unit, measure=True).get('measured')}
+        return {'number': number, 'measured': self.engine.assembly(model, unit, measure=True, ways=asked.get('ways') is True).get('measured')}
 
     def look(self, asked: dict) -> dict:
         """A picture of the part, or of its body right after the step ``at``. When a step cannot be built, the body

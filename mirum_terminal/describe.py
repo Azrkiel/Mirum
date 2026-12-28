@@ -70,8 +70,16 @@ An assembly has, in this order: the designs it uses, sizes, what it places, chec
   array screws = screw { at = [[x1, y1, z1], [x2, y2, z2]]; }
   check no_interference;
   check clearance(cover, body) >= 0.2 mm;
-- turn comes first, about the world axes through the origin, up to three turns in order, and move after it. To hinge a
-  part, draw it with the hinge line through its own origin, turn it, then move the hinge line into place.
+- turn comes first, about the world axes through the origin, up to three turns in order, and move after it.
+- What turns or slides gets a joint, after everything that is placed and before the checks. The assembly then starts with language
+  mirum "0.7"; and its parts stay at "0.5":
+  joint lid_hinge = hinge { moves = [cover]; axis = "X"; through = body.hinge_line; from = 0 deg; to = 110 deg; at = 0 deg; }
+  joint pull = slide { moves = [drawer]; axis = "Y"; from = 0 mm; to = 60 mm; }
+  check moves(lid_hinge, pull);
+  Place each part as it is at 0, which is mostly closed. from, to and at count from there, with 0 inside. through is an exported point of a placed part, or
+  [x, y, z]. A positive angle turns from Y to Z about X, from Z to X about Y, and from X to Y about Z. What is attached to a part that moves goes along; anything
+  else that moves with it is listed in moves too. on = door; lets a joint ride on something that another joint moves. Mirum checks the whole way and refuses a part
+  that hits another on it, so leave room for corners that swing.
 - attach = [mine, other.theirs] moves the part so that its exported point lies on an exported point of one placed above
   it. It replaces move, needs turns of 90 deg or none, and works on place, not on array.
 - ring turns the copies about a world axis through the origin, so put its centre there.
@@ -97,7 +105,7 @@ Choose one:
 {"kind": "assembly", "title": "<short name>", "parts": ["<source>", ...], "assembly": "<source>", "assumed": ["..."]}
   when the thing is made of parts that are made or bought apart, such as a box, its lid and the screws. "parts" has the
   source of every part, and of any assembly inside the main one. Leave out nothing that holds two parts together. For
-  things that move, draw one position. For electronics, model boards, chips, screens and batteries as plain shapes of
+  things that turn or slide, add joints. For electronics, model boards, chips, screens and batteries as plain shapes of
   the right size, and say in "assumed" that they do nothing.
 {"kind": "question", "question": "<one short question>"}
   only when the part cannot be drawn without the answer. Prefer a sensible assumption.
