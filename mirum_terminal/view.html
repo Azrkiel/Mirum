@@ -45,6 +45,9 @@ input[type=checkbox] { accent-color: var(--accent); }
 .field > select, .field > input, .field > .row { grid-column: 1 / -1; width: 100%; min-width: 0; min-height: 32px; }
 .field output { color: var(--text); font-variant-numeric: tabular-nums; }
 .field label { color: var(--dim); }
+.strip { grid-column: 1 / -1; position: relative; height: 4px; margin: -2px 8px 0; background: var(--line); }
+.strip > div { position: absolute; height: 100%; background: var(--bad); }
+#moves p { margin: 0; color: var(--bad); min-height: 1.4em; }
 .row { display: flex; gap: 8px; }
 .row select { flex: 1; min-width: 0; }
 input[type=range] { accent-color: var(--accent); }
@@ -110,6 +113,7 @@ canvas.picking { cursor: crosshair; }
   </div>
   <div id="panel-part" role="tabpanel" aria-labelledby="tab-part">
   <dl id="facts"></dl>
+  <section id="moves-box" hidden><h2>Move it</h2><div id="moves"></div></section>
   <section id="checks-box"><h2>Checks</h2><ul id="checks"></ul></section>
   <section id="parts-box"><h2>Parts</h2><div id="parts"></div><p id="parts-how" hidden>To move them or change one, run <code id="parts-edit"></code></p></section>
   <section id="steps-box"><h2>Steps</h2><ul id="steps"></ul><p>To change them, run <code id="steps-edit"></code></p></section>
@@ -233,6 +237,37 @@ $("parts-edit").textContent = $("steps-edit").textContent;
 $("parts-box").hidden = (data.placed ?? data.parts).length < 2; $("parts-how").hidden = !data.placed;
 if (data.placed) $("tab-part").textContent = "Assembly";
 
+// ---- hinges and slides
+// <motion> where joints put things, as program/assembly_tree.py has it. The same text is in view.html and editor.html
+const ASBUILT = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]; // a place as three rows of a turn and a way
+const after = (a, b) => ASBUILT.map((_, i) => { const r = i - i % 4, k = i % 4; return a[r] * b[k] + a[r + 1] * b[k + 4] + a[r + 2] * b[k + 8] + (k === 3 ? a[r + 3] : 0); });
+const backwards = (m) => ASBUILT.map((_, i) => { const r = (i - i % 4) / 4, k = i % 4; return k < 3 ? m[4 * k + r] : -(m[r] * m[3] + m[4 + r] * m[7] + m[8 + r] * m[11]); });
+function jointPlace(j, value) {
+  const m = [...ASBUILT], a = j.axis, u = (a + 1) % 3, v = (a + 2) % 3, p = j.through;
+  if (j.kind === "slide") { m[4 * a + 3] = value; return m; }
+  const c = Math.cos(value * Math.PI / 180), s = Math.sin(value * Math.PI / 180);
+  m[5 * u] = m[5 * v] = c; m[4 * u + v] = -s; m[4 * v + u] = s;
+  m[4 * u + 3] = p[u] - c * p[u] + s * p[v]; m[4 * v + 3] = p[v] - s * p[u] - c * p[v];
+  return m;
+}
+function swing(joints, values) { // {joint: how what it moves goes from where it was built to where it is now}
+  const now = {}, then = {}, out = {};
+  for (const j of joints) { // a joint comes after the one that it rides on
+    now[j.name] = after(now[j.on] ?? ASBUILT, jointPlace(j, values[j.name] ?? j.at)); then[j.name] = after(then[j.on] ?? ASBUILT, jointPlace(j, j.at));
+    out[j.name] = after(now[j.name], backwards(then[j.name]));
+  }
+  return out;
+}
+const unitOf = (j) => j.kind === "hinge" ? "deg" : "mm", spokenAt = (j, v) => `${+(+v).toFixed(1)} ${unitOf(j)}`;
+const hitsAt = (j, v) => (j.hits ?? []).filter((h) => v >= h.from - 1e-9 && v <= h.to + 1e-9);
+function hitBar(j) { // a strip under the slider, red where something is hit
+  const strip = document.createElement("div"), at = (v) => 100 * (v - j.from) / (j.to - j.from);
+  strip.className = "strip"; strip.hidden = !(j.hits ?? []).length;
+  for (const h of j.hits ?? []) { const red = document.createElement("div"); red.style.left = `${at(h.from)}%`; red.style.width = `max(3px, ${at(h.to) - at(h.from)}%)`; red.title = `${h.parts.join(" hits ")} from ${spokenAt(j, h.from)} to ${spokenAt(j, h.to)}`; strip.append(red); }
+  return strip;
+}
+// </motion>
+
 // ---- the 3D view
 const canvas = $("view");
 const gl = canvas.getContext("webgl2", { antialias: true, alpha: false });
@@ -337,13 +372,14 @@ async function start() {
     parts.push({ name: part.name, low: part.low, span: part.span, shape: upload(points, faces), points, faces, count: faces.length, color: COLORS[i % COLORS.length] });
   }
   // Where each of them is drawn: an assembly can hold one part many times. A group is shown, hidden and pulled away as one
-  const groups = new Map(), onBoards = new Set((data.placed ?? []).filter((p) => p.board).map((p) => p.mesh)), placed = (data.placed ?? parts.map((p, i) => ({ name: p.name, mesh: i, group: i, place: null }))).map(({ name, mesh, group, place, board }) => {
+  const columns = (m) => new Float32Array([m[0], m[4], m[8], 0, m[1], m[5], m[9], 0, m[2], m[6], m[10], 0, m[3], m[7], m[11], 1]);
+  const groups = new Map(), onBoards = new Set((data.placed ?? []).filter((p) => p.board).map((p) => p.mesh)), placed = (data.placed ?? parts.map((p, i) => ({ name: p.name, mesh: i, group: i, place: null }))).map(({ name, mesh, group, place, board, joint }) => {
     const m = place ?? [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], part = parts[mesh], to = (p) => [0, 1, 2].map((r) => m[4 * r] * p[0] + m[4 * r + 1] * p[1] + m[4 * r + 2] * p[2] + m[4 * r + 3]);
     if (!groups.has(group)) groups.set(group, { name, parts: new Set(), count: 0, on: true, board: true, low: [Infinity, Infinity, Infinity], high: [-Infinity, -Infinity, -Infinity], away: [0, 0, 0] });
     const g = groups.get(group);
     g.count++; g.parts.add(part); if (!board) g.board = false;
     for (let c = 0; c < 8; c++) to(part.low.map((v, k) => v + (c >> k & 1) * part.span[k])).forEach((v, k) => { g.low[k] = Math.min(g.low[k], v); g.high[k] = Math.max(g.high[k], v); });
-    return { part, group: g, place: new Float32Array([m[0], m[4], m[8], 0, m[1], m[5], m[9], 0, m[2], m[6], m[10], 0, m[3], m[7], m[11], 1]) };
+    return { part, group: g, joint, built: m, hit: false, place: columns(m) };
   });
   for (const g of groups.values()) {
     const label = document.createElement("label"), box = document.createElement("input"), dot = document.createElement("span"), more = document.createElement("span");
@@ -353,6 +389,31 @@ async function start() {
     box.addEventListener("change", () => { g.on = box.checked; draw(); });
     label.append(box, dot, more); $("parts").append(label);
   }
+  // A slider for each joint. What it moves goes along, and what is hit there turns red
+  const joints = data.joints ?? [], values = Object.fromEntries(joints.map((j) => [j.name, j.at]));
+  let roomy = 0; // how far from the middle anything can get, so that nothing is cut off on the way
+  function moveTo(set) {
+    Object.assign(values, set);
+    const by = swing(joints, values);
+    for (const p of placed) { p.hit = false; if (p.joint) p.place = columns(after(by[p.joint], p.built)); }
+    for (const { joint: j, box, out, said } of sliders) {
+      const alone = joints.every((o) => o === j || values[o.name] === o.at), hits = alone ? hitsAt(j, values[j.name]) : [];
+      if (+box.value !== values[j.name]) box.value = values[j.name];
+      out.textContent = spokenAt(j, values[j.name]);
+      said.textContent = hits.length ? `${hits[0].parts.join(" hits ")} here${hits.length > 1 ? `, and ${hits.length - 1} more` : ""}` : "";
+      for (const h of hits) for (const k of h.leaves) placed[k].hit = true;
+    }
+    draw();
+  }
+  const sliders = joints.map((j) => {
+    const id = `move-${j.name}`, row = document.createElement("div"), label = document.createElement("label"), out = document.createElement("output"), box = document.createElement("input"), said = document.createElement("p");
+    row.className = "field"; label.htmlFor = id; label.textContent = j.label; out.id = `${id}-out`; out.htmlFor = id; said.className = "hit";
+    Object.assign(box, { id, type: "range", min: j.from, max: j.to, step: "any" }); box.value = j.at;
+    box.addEventListener("input", () => moveTo({ [j.name]: +box.value }));
+    row.append(label, out, box, hitBar(j)); $("moves").append(row, said);
+    return { joint: j, box, out, said };
+  });
+  $("moves-box").hidden = !joints.length;
   let spread = 1; // how much further the parts reach when they are pulled apart
   // Pulled apart along each direction by where a group lies in it, so that a flat stack opens up as far as a tall one
   function pullApart() {
@@ -367,6 +428,13 @@ async function start() {
 
   const whole = { centre: data.low.map((v, i) => v + data.span[i] / 2), radius: Math.hypot(...data.span) / 2 };
   let { centre, radius } = whole;
+  for (const j of joints) for (let k = 0; k <= 12; k++) {
+    const by = swing(joints, { [j.name]: j.from + (j.to - j.from) * k / 12 });
+    for (const p of placed) if (p.joint) {
+      const m = after(by[p.joint], p.built);
+      for (let c = 0; c < 8; c++) { const q = p.part.low.map((v, i) => v + (c >> i & 1) * p.part.span[i]); roomy = Math.max(roomy, Math.hypot(...[0, 1, 2].map((r) => m[4 * r] * q[0] + m[4 * r + 1] * q[1] + m[4 * r + 2] * q[2] + m[4 * r + 3] - whole.centre[r]))); }
+    }
+  }
   // look at something else than the part, such as a test bar, from the starting view; with nothing, at the part again
   const focus = (size, low = [0, 0, 0]) => { ({ centre, radius } = size ? { centre: size.map((v, k) => low[k] + v / 2), radius: Math.hypot(...size) / 2 } : whole); eye = { ...home }; };
   const home = { yaw: -.7, pitch: .45, zoom: 1, x: 0, y: 0 };
@@ -385,7 +453,7 @@ async function start() {
     const look = (spot) => {
       gl.useProgram(spot.program);
       gl.uniformMatrix3fv(spot.turn, false, view.turn); gl.uniform3fv(spot.centre, centre);
-      gl.uniform2f(spot.scale, ...view.scale); gl.uniform2f(spot.shift, eye.x, eye.y); gl.uniform1f(spot.far, reach * 1.3);
+      gl.uniform2f(spot.scale, ...view.scale); gl.uniform2f(spot.shift, eye.x, eye.y); gl.uniform1f(spot.far, Math.max(reach, slicing ? 0 : roomy + reach - radius) * 1.3);
     };
     look(solidPaint);
     const spot = solidPaint, axis = $("axis").value, normal = [0, 0, 0], layer = slicing ? slicer.layer() : null;
@@ -397,10 +465,10 @@ async function start() {
     }
     gl.uniform4f(spot.cut, ...normal, limit); view.cut = [...normal, limit];
     gl.uniform3f(spot.inside, ...(layer ? [.075, .1, .135] : [.93, .45, .27]));
-    for (const { part, group, place } of slicing ? [{ part: slicer.part, group: null, place: ASIS }] : placed) {
+    for (const { part, group, place, hit } of slicing ? [{ part: slicer.part, group: null, place: ASIS }] : placed) {
       if (group && !group.on) continue;
       gl.uniformMatrix4fv(spot.place, false, place); gl.uniform3fv(spot.away, group ? group.away : [0, 0, 0]);
-      gl.bindVertexArray(part.shape); gl.uniform3fv(spot.color, part.color);
+      gl.bindVertexArray(part.shape); gl.uniform3fv(spot.color, hit ? [.84, .16, .16] : part.color);
       gl.drawElements(gl.TRIANGLES, part.count, gl.UNSIGNED_INT, 0);
     }
     if (!slicing) return;
@@ -470,6 +538,7 @@ async function start() {
   $("axis").value = data.cut === null ? "" : String(data.cut[0]);
   if (data.cut !== null) $("depth").value = data.cut[1] * 1000;
   $("depth").disabled = data.cut === null;
+  moveTo({});
   new ResizeObserver(draw).observe(canvas);
   const sliced = parts.filter((_, i) => !onBoards.has(i)); // nobody prints what lies on a circuit board
   slicer = slicePanel({ parts: sliced.length ? sliced : parts, draw, paintFlat, toScreen, pick, canvas, upload, focus });

@@ -92,6 +92,9 @@ aside > * + * { margin-top: 16px; }
 .card h3 { display: flex; gap: 8px; align-items: center; color: var(--accent); }
 .card.near { box-shadow: inset 3px 0 0 var(--pick); }
 .field { display: grid; gap: 4px; }
+.card .tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.strip { position: relative; height: 4px; margin: 0 8px; background: var(--line); }
+.strip > div { position: absolute; height: 100%; background: var(--bad); }
 .field > label, .field > .label { color: var(--dim); }
 .field .under { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-size: 12px; color: var(--dim); }
 .field .under button, .chip { min-height: 24px; padding: 0 8px; font-size: 12px; }
@@ -276,6 +279,7 @@ for (const b of document.querySelectorAll("[data-icon]")) { b.prepend(icon(b.dat
 
 // ---- talking to Mirum
 let state = null, model = null, look = { at: null }, chosen = null, near = null, wrong = null, picking = null;
+let sliding = false, ways = null, swung = {}; // what the joints hit on their way, and where the sliders are while they are dragged
 let fits = null, fitsAt = 0, trail = []; // which parts overlap, which of those to show next, and the assemblies that were opened on the way
 class Gone extends Error {}
 async function ask(what, body) {
@@ -316,7 +320,7 @@ function take(next) {
     delete $("code").dataset.changed; $("code-said").textContent = "";
     $("code").value = state.design.source;
   }
-  if (!before || before.number !== state.number) { fits = null; delete document.body.dataset.measured; }
+  if (!before || before.number !== state.number) { fits = ways = null; swung = {}; delete document.body.dataset.measured; delete document.body.dataset.ways; }
   const steps = state.design.steps;
   if (state.show && steps[state.show]) { near = null; chosen = state.show; unfolded.add(mainOf(chosen)); }
   if (chosen && !steps[chosen]) { chosen = null; near = null; }
@@ -358,6 +362,14 @@ async function measure(number) { // which parts overlap: it can take a while, so
     if (reply.measured.done) { fits = reply.measured; fitsAt = 0; break; }
   }
   document.body.dataset.measured = "yes";
+  draw();
+  if (!state.assembly.joints.some((j) => j.checked)) return;
+  for (let reply; ;) { // and then what turns and slides, which takes longer
+    reply = await ask("measure", { number, ways: true });
+    if (number !== state.number || making || !reply.measured) return;
+    if (reply.measured.done) { ways = reply.measured; break; }
+  }
+  document.body.dataset.ways = "yes";
   draw();
 }
 $("busy-stop").addEventListener("click", () => ask("stop", {}));
@@ -581,6 +593,7 @@ function rollTo(name) { look.at = name; draw(); rebuild(); }
 const placesOf = (name) => state.design.sizes.find((s) => s.name === name)?.uses ?? 0;
 const labelOf = (size) => state.design.sizes.find((s) => s.name === size)?.label ?? size;
 function drawPanel() {
+  if (sliding) return; // a slider that is being dragged stays the same one
   keeping($("panel"), () => {
     if (!chosen) return $("panel").replaceChildren(...idle());
     if (state.assembly) return $("panel").replaceChildren(...placed(placement(chosen)));
@@ -601,10 +614,89 @@ function idle() {
     for (const [k, v] of [["Size", `${size.map((x) => x.toFixed(1)).join(" x ")} mm`], ["Volume", `${(model.volume / 1000).toFixed(1)} cm3`], ...(state.assembly ? together() : [["Steps", String(Object.keys(state.design.steps).length)]])]) facts.append(make("dt", {}, k), make("dd", {}, v));
   }
   if (state.assembly) return [make("h2", {}, "Pick a part to move it"), make("p", {}, "Click a part in the picture or in the list. Double-click it to change the part itself."), facts,
-    fits?.loose.length ? make("p", {}, `Not touching the rest: ${fits.loose.join(", ")}.`) : null, ...state.assembly.checks.map((c) => make("p", {}, `Checked when you save: ${c}.`))].filter(Boolean);
+    fits?.loose.length ? make("p", {}, `Not touching the rest: ${fits.loose.join(", ")}.`) : null, ...(ways?.rows ?? []).filter((r) => !r.passed).slice(0, 6).map((r) => make("p", { className: "bad" }, r.name)), ...state.assembly.checks.map((c) => make("p", {}, `Checked when you save: ${c}.`))].filter(Boolean);
   return [make("h2", {}, "Pick a step to change it"), make("p", {}, "Click a step in the list, or a face of the part. Drag a step in the list to do it earlier or later."), facts];
 }
 const together = () => [["Parts", String(state.model.things)], ["Different parts", String(state.model.designs.filter((d) => !d.assembly).length)], ["Overlaps", wrong ? "" : fits ? String(fits.count || "none") : "looking..."]];
+
+// ---- hinges and slides
+// <motion> where joints put things, as program/assembly_tree.py has it. The same text is in view.html and editor.html
+const ASBUILT = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]; // a place as three rows of a turn and a way
+const after = (a, b) => ASBUILT.map((_, i) => { const r = i - i % 4, k = i % 4; return a[r] * b[k] + a[r + 1] * b[k + 4] + a[r + 2] * b[k + 8] + (k === 3 ? a[r + 3] : 0); });
+const backwards = (m) => ASBUILT.map((_, i) => { const r = (i - i % 4) / 4, k = i % 4; return k < 3 ? m[4 * k + r] : -(m[r] * m[3] + m[4 + r] * m[7] + m[8 + r] * m[11]); });
+function jointPlace(j, value) {
+  const m = [...ASBUILT], a = j.axis, u = (a + 1) % 3, v = (a + 2) % 3, p = j.through;
+  if (j.kind === "slide") { m[4 * a + 3] = value; return m; }
+  const c = Math.cos(value * Math.PI / 180), s = Math.sin(value * Math.PI / 180);
+  m[5 * u] = m[5 * v] = c; m[4 * u + v] = -s; m[4 * v + u] = s;
+  m[4 * u + 3] = p[u] - c * p[u] + s * p[v]; m[4 * v + 3] = p[v] - s * p[u] - c * p[v];
+  return m;
+}
+function swing(joints, values) { // {joint: how what it moves goes from where it was built to where it is now}
+  const now = {}, then = {}, out = {};
+  for (const j of joints) { // a joint comes after the one that it rides on
+    now[j.name] = after(now[j.on] ?? ASBUILT, jointPlace(j, values[j.name] ?? j.at)); then[j.name] = after(then[j.on] ?? ASBUILT, jointPlace(j, j.at));
+    out[j.name] = after(now[j.name], backwards(then[j.name]));
+  }
+  return out;
+}
+const unitOf = (j) => j.kind === "hinge" ? "deg" : "mm", spokenAt = (j, v) => `${+(+v).toFixed(1)} ${unitOf(j)}`;
+const hitsAt = (j, v) => (j.hits ?? []).filter((h) => v >= h.from - 1e-9 && v <= h.to + 1e-9);
+function hitBar(j) { // a strip under the slider, red where something is hit
+  const strip = document.createElement("div"), at = (v) => 100 * (v - j.from) / (j.to - j.from);
+  strip.className = "strip"; strip.hidden = !(j.hits ?? []).length;
+  for (const h of j.hits ?? []) { const red = document.createElement("div"); red.style.left = `${at(h.from)}%`; red.style.width = `max(3px, ${at(h.to) - at(h.from)}%)`; red.title = `${h.parts.join(" hits ")} from ${spokenAt(j, h.from)} to ${spokenAt(j, h.to)}`; strip.append(red); }
+  return strip;
+}
+// </motion>
+const jointOf = (name) => state.assembly.joints.find((j) => j.names.includes(name)); // the joint that names a part
+const movedBy = (name) => state.assembly.joints.find((j) => j.moves.includes(name)); // or that takes it along
+function inOrder(joints) { const out = []; while (out.length < joints.length) out.push(joints.find((j) => !out.includes(j) && (j.on === null || out.some((o) => o.name === j.on)))); return out; }
+function swingTo(values) { // shows the parts where the sliders are, before anything is changed
+  swung = { ...swung, ...values };
+  if (!model?.triangles || !state.assembly) return;
+  model.built ??= { points: model.points.slice(), edges: model.edges };
+  const by = swing(inOrder(state.assembly.joints), swung), moves = model.made_by.map(([name]) => by[movedBy(name)?.name]), p = model.points, n = new Float32Array(p.length), from = model.built;
+  const put = (m, q) => [0, 4, 8].map((r) => m[r] * q[0] + m[r + 1] * q[1] + m[r + 2] * q[2] + m[r + 3]);
+  let far = 0;
+  for (let k = 0; k < p.length; k += 3) {
+    const m = moves[model.owner[k / 3]], q = [from.points[k], from.points[k + 1], from.points[k + 2]], w = [model.normals[k], model.normals[k + 1], model.normals[k + 2]];
+    p.set(m ? put(m, q) : q, k); n.set(m ? [0, 4, 8].map((r) => m[r] * w[0] + m[r + 1] * w[1] + m[r + 2] * w[2]) : w, k);
+    far = Math.max(far, Math.hypot(p[k] - centre[0], p[k + 1] - centre[1], p[k + 2] - centre[2]));
+  }
+  model.edges = from.edges.map((line, k) => { const m = moves[model.edge_of[k]]; return m ? line.map((q) => put(m, q)) : line; });
+  model.far = Math.max(model.far, 1.15 * far);
+  if (gl && scene.solid) {
+    for (const [name, values] of [["p", p], ["n", n]]) { gl.bindBuffer(gl.ARRAY_BUFFER, scene.solid.made[name]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, values); }
+    drop(scene.edges); scene.edges = strip(model.edges);
+  }
+  repaint();
+}
+function movement(p, choice, card, button) { // how one placed part turns or slides
+  const j = jointOf(p.name), along = j ? null : movedBy(p.name);
+  if (!j) return card("Movement", along ? make("p", {}, `It goes along with ${nameOf(along.names[0])} (${along.label}).`) : null,
+    make("div", { className: "tools" }, button("Make it a hinge", { do: "new joint", motion: "hinge" }), make("button", { type: "button", onclick: () => tried({ do: "new joint", name: p.name, motion: "slide", size: around(p.name) }) }, "Make it a slide")));
+  const send = (more) => ({ do: "joint", name: j.name, ...more }), [title, why] = amountBox(j.label, (to) => edit({ do: "rename", name: j.name, to }), { ariaLabel: "Name of the joint" });
+  title.dataset.key = "joint-name";
+  const now = swung[j.name] ?? j.at, out = make("output", {}, spokenAt(j, now)), slider = make("input", { type: "range", id: "joint-slider", min: j.from, max: j.to, step: "any", ariaLabel: `${j.label}: where it is` }), found = ways?.joints.find((w) => w.name === j.name);
+  slider.value = now; slider.dataset.key = "joint-slider";
+  slider.addEventListener("input", () => { sliding = true; swingTo({ [j.name]: +slider.value }); out.textContent = spokenAt(j, slider.value); });
+  slider.addEventListener("change", () => { sliding = false; tried(send({ field: "at", text: spokenAt(j, slider.value) })); });
+  for (const end of ["pointerup", "pointercancel"]) slider.addEventListener(end, () => setTimeout(() => { if (sliding) { sliding = false; drawPanel(); } }));
+  const field = (text, name, f) => { // one number of the joint
+    const [box, said] = amountBox(f.text, (t) => edit(send({ ...name, text: t })), { id: `joint-${name.field}${name.along ?? ""}` });
+    box.dataset.key = box.id;
+    return make("div", { className: "field" }, make("label", { htmlFor: box.id }, text), box, notesOn(f, name.along === undefined ? () => tried(send({ ...name, text: f.worth, own: true })) : null), said);
+  };
+  const said = !j.checked ? ["Nothing checks what is in its way."] : !ways ? ["Looking for what is in its way..."] : found?.hits?.length ? found.hits.slice(0, 5).map((h) => `${h.parts.join(" hits ")} ${h.to > h.from ? `from ${spokenAt(j, h.from)} to ${spokenAt(j, h.to)}` : `at ${spokenAt(j, h.from)}`}`) : found?.hits ? ["Nothing is in its way."] : ["Its way could not be checked."];
+  return card(j.kind === "hinge" ? "Turns" : "Slides", title, why, make("div", { className: "field" }, make("label", { htmlFor: "joint-slider" }, "Where it is", " ", out), slider, hitBar({ ...j, hits: found?.hits ?? [] })),
+    ...said.map((t) => make("p", { className: `way${found?.hits?.length ? " bad" : ""}` }, t)),
+    make("div", { className: "threes" }, ...Object.entries(j.ends).map(([k, f]) => field(k === "from" ? "From" : "To", { field: k }, f)), choice(j.kind === "hinge" ? "About" : "Along", "joint-axis", [["X", "X"], ["Y", "Y"], ["Z", "Z"]], "XYZ"[j.axis], (text) => send({ field: "axis", text }))),
+    j.kind === "hinge" ? choice("The hinge line goes through", "joint-through", [...j.lines.map((l) => [l, `${nameOf(l.split(".")[0])}: ${l.split(".")[1].replace(/_/g, " ")}`]), ["", "a place you give"]], j.line.point ?? "", (text) => send({ field: "through", text })) : null,
+    j.line?.at ? make("div", { className: "threes" }, ...["X", "Y", "Z"].map((a, k) => field(a, { field: "through", along: k }, j.line.at[k]))) : null,
+    j.names.length > 1 ? make("p", {}, `It moves ${spelled(j.names.map(nameOf))} together.`) : null, j.on ? make("p", {}, `It rides on ${state.assembly.joints.find((o) => o.name === j.on).label}.`) : null,
+    make("button", { type: "button", onclick: () => tried(send({ drop: true })) }, "Hold it still"));
+}
 
 // ---- one placed part: where it is, how it is turned, and how it repeats
 const placement = (name) => state.assembly.placed.find((p) => p.name === name);
@@ -644,7 +736,7 @@ function placed(p) {
     q && (q.kind === "at" || q.kind === "grid" && q.rows.length < 3) ? make("button", { type: "button", onclick: () => tried({ do: "pattern", name, add: true, size: size() }) }, q.kind === "grid" ? "Repeat the rows too" : "Another place") : null);
   return [make("div", { className: "head" }, icon(iconFor(designOf(p.design))), title), why,
     make("div", { className: "does" }, make("span", {}, `${p.design_label}${p.count > 1 ? ` x ${p.count}` : ""}`), board ? null : make("button", { type: "button", id: "open-part", onclick: () => openDesign(p.design) }, "Change the part"), button("Delete", { do: "delete" })),
-    p.note ? make("p", {}, p.note) : null, ...clash.slice(0, 5).map((o) => make("p", { className: "bad" }, overlapText(o))), board ? boardCard(p.design, board) : null, at, turns, repeats, level(p) ? card("Circuit board", make("p", {}, "Make a new board that fits inside this part and lies on its posts."), make("button", { type: "button", id: "make-board", onclick: () => askBoard(p) }, "Make a board for it")) : null].filter(Boolean);
+    p.note ? make("p", {}, p.note) : null, ...clash.slice(0, 5).map((o) => make("p", { className: "bad" }, overlapText(o))), board ? boardCard(p.design, board) : null, at, turns, movement(p, choice, card, button), repeats, level(p) ? card("Circuit board", make("p", {}, "Make a new board that fits inside this part and lies on its posts."), make("button", { type: "button", id: "make-board", onclick: () => askBoard(p) }, "Make a board for it")) : null].filter(Boolean);
 }
 const level = (p) => { const z = Object.values(p.heights ?? {}); return new Set(z).size < z.length; }; // two points at one height, as on two posts
 function boardCard(name, b) { // what Mirum found out about a circuit board when it made its solid
@@ -947,6 +1039,7 @@ function show(next) {
     const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
     for (const k of [a, b, c]) { n[k] += x; n[k + 1] += y; n[k + 2] += z; of[k / 3] = model.face[i / 3]; }
   }
+  model.normals = n; delete model.built;
   model.edges = [];
   for (let k = 0, at = 0; k < model.edge_counts.length; k++) { const list = []; for (let i = 0; i < model.edge_counts[k]; i++, at += 3) list.push([line[at], line[at + 1], line[at + 2]]); model.edges.push(list); }
   if (!gl) return;
