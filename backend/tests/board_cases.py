@@ -262,6 +262,10 @@ def _plugged(line: str, **more) -> str:
     return text(**{**_OUT, 'source': [_FED, line], **more})
 
 
+def _wound(line: str, **more) -> str:
+    return text(**{**_OUT, 'net': ['net IN = [J1.1, R1.1];', 'net OUT = [R1.2, R2.1, J2.1];', 'net GND = [J1.2, R2.2, J2.3];'], 'source': [_FED, line], **more})
+
+
 def _moving(line: str, **more) -> str:
     return text(**{'simulate': [_TIME], 'check': [line], **more})
 
@@ -295,6 +299,35 @@ def wrong_loads() -> list:
         (_plugged('', source=[_FED], simulate=['simulate op;', 'load J2 { from = J1; current = 1 A; }']), 'MEL-C036', 'load J2')]
 
 
+def right_resistances() -> list:
+    named = [*BASE['part'], 'part J2 = connector { package = "header-3"; at = [26 mm, 10 mm]; pins = [["1", "SIG"], ["2", "PLUS"], ["3", "FREE"]]; }']
+    nets = ['net IN = [J1.1, R1.1, J2.PLUS];', 'net OUT = [R1.2, R2.1, J2.SIG];', 'net GND = [J1.2, R2.2];']
+    three = [*_OUT['part'], 'part J3 = connector { package = "screw-2"; at = [26 mm, 16 mm]; }']
+    return [_wound(f'load J2 {{ {f} }}') for f in (
+        'resistance = 8 ohm;', 'resistance = 6 ohm; inductance = 2 mH;', 'inductance = 330 uH; resistance = 0.5 kohm;', 'resistance = 9 V / (300 mA);', 'resistance = 100 mohm;',
+        'resistance = 2 * 4 ohm;')] + [
+        _wound('load J2 { resistance = 8 ohm; } // a motor that is held still'),
+        _wound('load J2 { resistance = 8 ohm; }', check=['check current(J2) <= 2 A;']),
+        _wound('load J2 { resistance = 8 ohm; }', check=['check current(J2) >= 1 mA; check current(R1) <= 1 A;']),
+        _wound('load J2 { resistance = coil; inductance = 2 mH; }', lets=['let coil = 8 ohm;', 'let wide = 0.4 mm;'], simulate=[_TIME]),
+        text(part=named, net=nets, source=[_FED, 'load J2 { resistance = 8 ohm; }']),
+        text(part=three, net=['net IN = [J1.1, R1.1, J3.1];', 'net OUT = [R1.2, R2.1, J2.1];', 'net GND = [J1.2, R2.2, J2.3, J3.2];'],
+             source=[_FED, 'load J2 { resistance = 8 ohm; }', 'load J3 { from = J1; current = 1 A; }'])]
+
+
+def wrong_resistances() -> list:
+    return [(_wound(line), code, at) for line, code, at in (
+        ('load J2 { inductance = 2 mH; }', 'MEL-C004', 'J2 {'), ('load J2 { }', 'MEL-C004', 'J2 {'), ('load J2 { resistance = 8 ohm; current = 1 A; }', 'MEL-C003', '1 A'),
+        ('load J2 { from = J1; resistance = 8 ohm; }', 'MEL-C003', 'J1; res'), ('load J2 { from = J1; current = 1 A; inductance = 2 mH; }', 'MEL-C003', 'J1; cur'),
+        ('load J2 { resistance = 0 ohm; }', 'MEL-C012', '0 ohm'), ('load J2 { resistance = 8 ohm; inductance = 0 mH; }', 'MEL-C012', '0 mH'), ('load J2 { resistance = 8 V; }', 'MEL-C010', '8 V'),
+        ('load J2 { resistance = 8 ohm; inductance = 2 mF; }', 'MEL-C010', '2 mF'), ('load R1 { resistance = 8 ohm; }', 'MEL-C039', 'R1 {'), ('load J2 { resistance = 8 ohm; watts = 1 W; }', 'MEL-C003', 'watts'))] + [
+        (_wound('load J2 { resistance = 8 ohm; }', check=['check current(J1) <= 2 A;']), 'MEL-C039', 'J1) <='),
+        (_plugged('load J2 { from = J1; current = 1 A; }', check=['check current(J2) <= 2 A;']), 'MEL-C039', 'J2) <='),
+        (_wound('load J2 { resistance = 8 ohm; }', check=['check power(J2) <= 2 W;']), 'MEL-C039', 'J2) <='),
+        (_plugged('load J2 { resistance = 8 ohm; }'), 'MEL-C039', 'J2 {'),  # a third pin is wired too
+        (_wound('load J2 { resistance = 8 ohm; }', net=['net IN = [J1.1, R1.1];', 'net OUT = [R1.2, R2.1];', 'net GND = [J1.2, R2.2, J2.3, J2.1];']), 'MEL-C039', 'J2 {')]
+
+
 _LIMITS = {'swing': ('3 V', '10 mV', '0.004 kV', '20 mA * 250 ohm', '1 V + 2 V', '0 V', '9 V / 3', '2500 mV', '9 V - 1 uV'),
            'frequency': ('50 Hz', '1 kHz', '2 MHz', '1 / (20 ms)', '45 Hz + 5 Hz', '0.5 Hz', '0 Hz', '2 * 25 Hz', '3 / (1 s)'),
            'pulse': ('1.5 ms', '10 us', '800 ns', '1 s', '1 ms + 500 us', '0 s', '3 ms / 2', '1 / (1 kHz)', '10 kohm * 100 nF')}
@@ -322,6 +355,10 @@ def wrong_moving() -> dict:
 
 def digest_of_loads_and_moving() -> str:
     return hashlib.sha256(json.dumps([right_loads(), wrong_loads(), right_moving(), wrong_moving()], sort_keys=True).encode()).hexdigest()
+
+
+def digest_of_resistances() -> str:
+    return hashlib.sha256(json.dumps([right_resistances(), wrong_resistances()], sort_keys=True).encode()).hexdigest()
 
 
 def digest() -> str:

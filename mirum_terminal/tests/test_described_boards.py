@@ -422,15 +422,17 @@ def test_every_kind_of_part_can_stand_on_a_shared_supply(engine, names):
 @real
 def test_an_assembly_is_described_with_a_board_that_works(engine, monkeypatch, tmp_path, capsys):
     read = lambda name: (LAMP / name).read_text(encoding='utf-8')
-    reply = {'kind': 'assembly', 'title': 'Lamp', 'parts': [read('case.mir'), read('cover.mir'), read('screw.mir')], 'boards': [read('lamp.mir')], 'assembly': read('lamp-case.mir')}
+    reply = {'kind': 'assembly', 'title': 'Lamp', 'parts': [read('case.mir'), read('cover.mir'), read('screw.mir')], 'boards': [read('lamp.mir')], 'assembly': read('lamp-case.mir'),
+             'wires': [{'from': 'lamp_board.J1', 'to': 'outside'}]}
     drafted = describe.draft(replies(json.dumps(reply)), 'a lamp in a case')
     assert [n for n, _ in drafted.model.boards] == ['lamp'] and drafted.model.boards[0][1].good
-    assert describe.draft(replies(json.dumps(drafted.reply)), 'x').model == drafted.model  # what goes back is what came
+    back = describe.draft(replies(json.dumps(drafted.reply)), 'x')  # what goes back is what came
+    assert (back.model, back.wires) == (drafted.model, drafted.wires) and drafted.wires == ({'board': 'lamp_board', 'plug': 'J1', 'to': 'outside'},)
     weak = {**reply, 'boards': [read('lamp.mir').replace('value = 33 ohm', 'value = 330 ohm')]}
     ask = replies(json.dumps(weak), json.dumps(reply))
     assert describe.draft(ask, 'a lamp').asked == 2 and 'the circuit board lamp does not do its job. current(D1) >= 15 mA does not hold' in ask.calls[1]
-    last = describe.draft(replies(*[json.dumps(weak)] * 3), 'a lamp')  # better than nothing: the build marks it
-    assert last.asked == 3 and not last.model.boards[0][1].good
+    last = describe.draft(replies(*[json.dumps(weak)] * 5), 'a lamp')  # better than nothing: the build marks it
+    assert last.asked == 5 and not last.model.boards[0][1].good
     misplaced = {**reply, 'parts': [*reply['parts'], reply['boards'][0]], 'boards': []}
     with pytest.raises(SizeError, match='belongs in "boards"'):
         describe.draft(replies(*[json.dumps(misplaced)] * 3), 'a lamp')
@@ -440,4 +442,140 @@ def test_an_assembly_is_described_with_a_board_that_works(engine, monkeypatch, t
     _chatgpt(monkeypatch, json.dumps(reply))
     assert cli.main(['describe', 'a lamp in a case', '--yes', '--no-view']) == 0
     out = capsys.readouterr().out
+    assert jobs[0]['wires'] == [{'board': 'lamp_board', 'plug': 'J1', 'to': 'outside'}] and '  Wires: J1 to the outside' in out
     assert 'Circuit board Lamp:' in out and 'pin 1: VCC' in out and 'ok  current(D1) >= 15 mA' in out and jobs[0]['model']['boards'][0][0] == 'lamp'
+
+
+# ------------------------------------------------------------------ a device: a housing with the board that works in it
+
+UNIT = described.device()
+
+
+@pytest.fixture
+def known_board(monkeypatch):
+    """The motor's board with its solid made up, so that no engine is needed to read a reply."""
+    from mirum_terminal.assembly import BoardRecord, Model
+    from mirum_terminal.circuits import mount
+    from mirum_terminal.tests.test_board_in_assembly import SCREWED, alone
+    look = {**SCREWED, 'holes': [{'at': at, 'width': 3.2, 'plated': False, 'via': False} for at in ([5, 5], [35, 15])]}
+
+    def from_text(source, say):
+        it = board.compile_source(source)
+        made_up = alone(it.description['name'], look)
+        record = {**made_up.boards[0][1].record(), 'source': source.decode()}
+        return Model(made_up.units, ((made_up.root, BoardRecord.of(record)),)), []
+    monkeypatch.setattr(mount, 'from_text', from_text)
+
+
+def unit(**change):
+    return json.dumps({**UNIT, **change})
+
+
+def test_a_device_says_where_every_wire_goes(known_board):
+    drafted = describe.draft(replies(unit()), 'make me a motor')
+    assert drafted.device and drafted.repairs == describe.DEVICE_REPAIRS and drafted.asked == 1
+    assert drafted.wires == ({'board': 'pcb', 'plug': 'J1', 'to': 'outside'}, {'board': 'pcb', 'plug': 'J2', 'to': 'drive'})
+    assert drafted.reply['wires'] == UNIT['wires'] and drafted.reply['boards'] == UNIT['boards']
+    twice = describe.draft(replies(unit(wires=[*UNIT['wires'], UNIT['wires'][0], {'from': 'pcb.J2', 'to': 'outside'}])), 'x')
+    assert len(twice.wires) == 3  # two wires may leave one connector, and the same one counts once
+
+
+@pytest.mark.parametrize('wires, says', [
+    (None, 'does not say where the wires of pcb.J1 and pcb.J2 go'),
+    ([], 'does not say where the wires of pcb.J1 and pcb.J2 go'),
+    (UNIT['wires'][:1], 'does not say where the wires of pcb.J2 go'),
+    ([{'from': 'pcb.J9', 'to': 'outside'}], "'pcb.J9', and no placed circuit board has that connector. There are pcb.J1, pcb.J2"),
+    ([{'from': 'body.J1', 'to': 'outside'}], "'body.J1', and no placed"),
+    ([{'from': 'pcb', 'to': 'outside'}], "'pcb', and no placed"),
+    ([{'from': 'pcb.J1', 'to': 'motor'}], "to 'motor', which is neither"),  # the design and not its placement
+    ([{'from': 'pcb.J1', 'to': 'pcb'}], "to 'pcb', which is neither"),
+    ({'pcb.J1': 'outside'}, '"wires" must be a list'), ([['pcb.J1', 'outside']], '"wires" must be a list'), ([{'from': 'pcb.J1'}], '"wires" must be a list'),
+    ([{'from': 1, 'to': 'outside'}], '"wires" must be a list')])
+def test_wires_that_lead_nowhere_go_back(known_board, wires, says):
+    ask = replies(unit(wires=wires), unit())
+    assert describe.draft(ask, 'make me a motor').asked == 2 and says in ask.calls[1]
+
+
+def test_a_device_gets_more_repairs_and_is_built_without_its_wires_at_the_end(known_board):
+    ask = replies(*[unit(wires=None)] * 5)
+    drafted = describe.draft(ask, 'make me a motor')
+    assert (drafted.asked, drafted.wires, len(ask.calls)) == (5, None, 5) and 'wires' not in drafted.reply
+    kept = cli._boards_in(cli.Screen(), drafted.model, drafted.wires)
+    assert kept[-1].startswith('ChatGPT did not say where the wires go')
+    with pytest.raises(SizeError, match='in the main assembly'):
+        inside = UNIT['assembly'].replace('assembly motor_unit', 'assembly inner')
+        outer = 'language mirum "0.5"; assembly whole { use assembly inner = inner; place all = inner; check no_interference; }'
+        from mirum_terminal import assembly
+        described.wires(assembly.make_model([s.encode() for s in (*UNIT['parts'], *UNIT['boards'], inside, outer)], say=print), None)
+
+
+def test_a_board_that_does_not_fit_goes_back_and_is_marked_at_the_end(known_board, monkeypatch, tmp_path, capsys):
+    from mirum_terminal import assembly
+    asked, jobs = [], []
+
+    class ChatGPT:
+        def __init__(self, *_):
+            pass
+
+        def models(self):
+            return {'m': 'Stand-in'}
+
+        def ask(self, model, prompt, instructions, *_):
+            asked.append(prompt)
+            return unit()
+
+    def run(job, **more):
+        jobs.append(job)
+        if job.get('strict'):
+            raise build.BuildError(f'{assembly.MISFIT}: a wire of 2 mm finds no way')
+        return tmp_path, {'files': [], 'notes': [], 'facts': [], 'checks': [{'name': 'a wire', 'passed': False}]}
+    monkeypatch.setenv('MIRUM_HOME', str(tmp_path))
+    monkeypatch.setattr(build, 'run', run)
+    monkeypatch.setattr(cli, 'Account', ChatGPT)
+    assert cli.main(['describe', 'make me a motor', '--yes', '--no-view']) == 1
+    out = capsys.readouterr().out
+    assert len(asked) == 5 and 'Mirum refused it: A circuit board does not fit in its housing: a wire of 2 mm finds no way' in asked[1]
+    assert [bool(j.get('strict')) for j in jobs] == [True] * 4 + [False] and all(len(j['wires']) == 2 for j in jobs)
+    assert '1 of 1 checks did not pass' in out and 'CAD kernel could not build' not in out
+
+
+def test_chatgpt_is_told_that_a_device_is_a_board_and_its_housing():
+    said = describe.instructions()
+    assert '"make me a motor" is the motor\n  in its housing with the board that drives it' in said and 'the mechanism or both' not in said
+    assert json.dumps(UNIT) in said and len(describe.instructions(True)) < 65_536
+
+
+@real
+def test_what_is_plugged_in_counts_in_the_simulation(engine):
+    """A lamp of 30 ohm on a transistor, by Ohm's law, and the tracks to it are judged with its current."""
+    source = text(['part J1 = connector { package = "screw-2"; }', 'part J2 = connector { package = "screw-2"; }', 'part R1 = resistor { package = "0805"; value = 1 ohm; }'],
+                  ['net VCC = [J1.1, R1.1];', 'net OUT = [R1.2, J2.1];', 'net GND = [J1.2, J2.2];'],
+                  'source V1 = dc { plus = VCC; minus = GND; voltage = 6 V; } load J2 { resistance = 5 ohm; } automatic { width = 1 mm; } simulate op; '
+                  'check current(J2) >= 999 mA; check current(J2) <= 1.001 A; check current(R1) >= 999 mA; check voltage(OUT) >= 4.99 V; check voltage(OUT) <= 5.01 V; check rules; check works;')
+    it = board.from_reverie(source.encode(), engine)
+    given = board.flows(it, engine)
+    assert {(f['from'], f['to']): round(f['amps'], 4) for f in given['currents']} == {('J1.1', 'R1.1'): 1, ('R1.2', 'J2.1'): 1, ('J2.2', 'J1.2'): 1}
+    assert given['volts']['OUT'] == pytest.approx([5, 5], abs=1e-3)
+    tried = board.attempt(it, engine)
+    assert not board.trouble(tried) and 'What is plugged into J2 gets 1 A.' in tried.shown
+    thin = board.attempt(board.from_reverie(source.replace('width = 1 mm', 'width = 0.15 mm').replace('5 ohm', '1 ohm').encode(), engine), engine)
+    assert any('works' in w for w in board.trouble(thin))  # 3 A in a track of 0.15 mm
+    assert not any('Nothing was plugged into' in n for n in described.untested(it.compiled))
+    # With two connectors that could be the supply, nobody knows the way of the current, so the test says so and does not pass.
+    unclear = source.replace('part R1', 'part J3 = connector { package = "screw-2"; } part R1').replace('J1.1, R1.1', 'J1.1, J3.1, R1.1').replace('J1.2, J2.2', 'J1.2, J2.2, J3.2')
+    it = board.from_reverie(unclear.encode(), engine)
+    assert board.flows(it, engine) == {} and board.look_at(it, engine)['answer'] == 'cannot_be_told'
+
+
+@real
+def test_the_motor_that_chatgpt_is_shown_fits_and_turns(tmp_path, monkeypatch):
+    """The whole example, for real: the circuit in the engine, and every part in the CAD kernel."""
+    pytest.importorskip('cadquery')
+    drafted = describe.draft(replies(unit()), 'make me a motor')
+    job = {'title': 'Motor', 'notes': [], 'model': drafted.model.record(), 'name': 'motor', 'shape': 'motor', 'sizes': [], 'wires': list(drafted.wires), 'strict': True}
+    _, result = build.run(job, name='motor', timeout_s=600, root=tmp_path)
+    names = [c['name'] for c in result['checks']]
+    assert all(c['passed'] for c in result['checks'])
+    for end in ('its 8 checks hold', 'it is held at each of its 2 screw holes', 'a wire finds its way from J1 to the outside', 'a wire finds its way from J2 to Drive'):
+        assert f'Motor drive circuit board: {end}' in names
+    assert 'Turning: nothing in the way from 0 deg to 360 deg' in names

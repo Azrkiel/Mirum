@@ -100,11 +100,12 @@ def show_sizes(screen: Screen, shape: Shape, values: dict) -> None:
 
 
 def make(screen: Screen, shape: Shape, values: dict, *, root: Path | None, view: bool, notes=(), wanted=None,
-         told=(), given: dict | None = None, asks: bool = False, strict: bool = False) -> bool:
+         told=(), given: dict | None = None, asks: bool = False, strict: bool = False, wires=None) -> bool:
     """Builds, reports and opens the 3D view. True when every check passed. Raises ``SizeError`` or ``BuildError``.
     ``wanted`` is what an added file says the part must measure (``files.Brief.checks``), and
     ``told`` the notes that were on the screen a moment ago. ``given`` is for the drawing, and ``asks`` offers to add
-    what it lacks. ``strict`` refuses an assembly with parts that overlap, instead of saving it with a failed check."""
+    what it lacks. ``strict`` refuses an assembly with parts that overlap, or a circuit board that does not fit in it, instead of saving it with a failed
+    check. ``wires`` says where the wires of its circuit boards go (``describe.Drafted.wires``)."""
     spec = shape.spec(values)
     screen.line(f'\nMaking {shape.title}. This takes {shape.minutes}. Press Ctrl+C to stop.')
     current = {**shape.defaults(), **values}
@@ -113,6 +114,8 @@ def make(screen: Screen, shape: Shape, values: dict, *, root: Path | None, view:
         job['wanted'] = wanted
     if strict:
         job['strict'] = True
+    if wires:
+        job['wires'] = list(wires)
     if isinstance(spec, (bytes, assembly.Model)):
         design = {'source': spec.decode('utf-8')} if isinstance(spec, bytes) else {'model': spec.record()}
         job.update(design, name=shape.id, shape=shape.id,
@@ -692,7 +695,7 @@ def describe(screen: Screen, store: Store, said, *, model: str | None, sure: boo
                 if d.id in changed:
                     told.append(f'Not from the file: {d.label} {d.value_mm:g} mm, because you wrote "{changed[d.id]}"')
             told += [f'{assembly.label(n)} is {f.name}, placed as it is' for f in (brief.files if brief else ()) if drafted.model and (n := f'bought_{f.index}') in drafted.model.sources]
-            told += _boards_in(screen, drafted.model) if drafted.model else []
+            told += _boards_in(screen, drafted.model, drafted.wires) if drafted.model else []
             for line in told:
                 screen.line(f'  {line}')
             if not sure:
@@ -705,23 +708,23 @@ def describe(screen: Screen, store: Store, said, *, model: str | None, sure: boo
             resized = values != dict(drafted.values)
             if brief and resized:
                 notes.append('You changed sizes, so the part was not compared with the file.')
-            again = drafted.reply is not None and not resized and drafted.asked <= words.MAX_REPAIRS
+            again = drafted.reply is not None and not resized and drafted.asked <= drafted.repairs
             try:
                 return make(screen, shape, values, root=root, view=view, notes=notes,
                             wanted=brief.checks(changed) if brief and not resized else None, told=told,
-                            given=given, asks=not sure, strict=again and drafted.model is not None)
+                            given=given, asks=not sure, strict=again and drafted.model is not None, wires=drafted.wires)
             except build.BuildError as exc:
                 if not again:
                     raise
-                overlaps = exc.reason.startswith(assembly.OVERLAP)
+                overlaps = exc.reason.startswith((assembly.OVERLAP, assembly.MISFIT))
                 screen.progress(f'{exc.reason if overlaps else f"The CAD kernel could not build it ({exc.reason})"}. Asking ChatGPT to fix it')
                 try:
                     drafted = words.repair(draw, text, drafted, exc.reason, files=about, bought=bought, say=screen.progress)
                 except SizeError:
                     if not overlaps:
                         raise
-                    # better than nothing: built as it is, with the overlap marked
-                    drafted = replace(drafted, asked=words.MAX_REPAIRS + 1)
+                    # better than nothing: built as it is, with the overlap or the misfit marked
+                    drafted = replace(drafted, asked=drafted.repairs + 1)
 
 
 def _said(brief, text: str) -> str:
@@ -731,7 +734,7 @@ def _said(brief, text: str) -> str:
     return ' '.join(text.split())[:300]
 
 
-def _boards_in(screen: Screen, model) -> list:
+def _boards_in(screen: Screen, model, wires=None) -> list:
     """Shows the circuit boards of an assembly, so that the person can check them before anything is built. The notes to keep."""
     from .circuits import board as boards
     from .circuits import described
@@ -745,6 +748,11 @@ def _boards_in(screen: Screen, model) -> list:
         for c in record['checks']:
             screen.line(f'    {({"passed": screen.good("ok"), "failed": screen.bad("no")}).get(c["verdict"], screen.bad("? "))}  {c["text"]}  {screen.dim(c["says"])}')
         kept += [f'{assembly.label(name)}: {note}' for note in [*record['notes'], *described.untested(compiled)]]
+    if model.boards and wires is None:
+        kept.append('ChatGPT did not say where the wires go. So what does not fit is told as a note, and fails no check.')
+    many = len({w['board'] for w in wires or ()}) > 1
+    for w in wires or ():
+        screen.line(f'  Wires: {assembly.label(w["board"]) + ", " if many else ""}{w["plug"]} to {"the outside" if w["to"] == "outside" else assembly.label(w["to"])}')
     return kept
 
 

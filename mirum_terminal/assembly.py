@@ -22,6 +22,7 @@ MAX_PLACED = 2000  # parts it places, every copy counted: more than a browser pa
 MAX_FILE = 4 * 1024 * 1024  # of a file with several designs in it
 PARTS = 'parts'  # the folder beside an assembly with the designs it places
 OVERLAP = 'Parts take up the same space'  # how a refusal for that starts
+MISFIT = 'A circuit board does not fit in its housing'  # the same for that
 MAX_BUILT = 400, 6000  # the same two limits with everything on the circuit boards counted too
 BOARDS = 'boards'  # the folder beside an assembly with its circuit boards: their solids, and what is known about them
 KEPT = '// mirum board '  # how a line of a file with several designs starts that says what is known about a board

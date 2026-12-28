@@ -72,6 +72,16 @@ board itself draws:
 load J2 { from = J1; current = 500 mA; }
 ```
 
+Something that the circuit itself drives, such as a motor on a transistor, gets its resistance instead, and an inductance if it is wound. It is then part of the
+simulation, and `check current(J2)` holds its current against a limit:
+
+```
+load J2 { resistance = 6 ohm; inductance = 2 mH; }
+check current(J2) <= 1.1 A;
+```
+
+With the resistance of its winding, a motor counts as one that something holds still. That is its largest current. While it turns, it takes less.
+
 Chips, potentiometers, buttons, fuses and crystals are not simulated. The simulation runs as if they were not on the board, and a note names them.
 
 A board of KiCad gets the first three. The second and third need a drawing beside the board, and a simulation model for every part

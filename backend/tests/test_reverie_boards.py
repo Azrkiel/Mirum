@@ -22,13 +22,15 @@ BOARDS = sorted((Path(__file__).parent / 'fixtures' / 'boards').glob('*.mir'))
 FROZEN = '923b325fba50af5694513b7e114c25d1f984280e34e844c11888266dc05976e2'
 FROZEN_AREAS = 'b5434a0856265874b45db3a6d379633ef4c11c617567f6b53ccf4dce70f7528f'
 FROZEN_LOADS = 'ac4a67f2e08bb2ae46d97a082260adfd83ab1dfa01b30957c5337eea42778ef7'
-RIGHT = [(word, text) for word, texts in [*C.right().items(), ('area', C.right_areas()), ('load', C.right_loads()), *C.right_moving().items()] for text in texts]
-WRONG = [(word, *case) for word, cases in [*C.wrong().items(), ('area', C.wrong_areas()), ('load', C.wrong_loads()), *C.wrong_moving().items()] for case in cases]
+FROZEN_RESISTANCES = '1fc21a168bfd7456bb39d7e8a60aea8e7bc2cb9bd2486163e87d12a96214d5c3'
+RIGHT = [(word, text) for word, texts in [*C.right().items(), ('area', C.right_areas()), ('load', C.right_loads()), ('load', C.right_resistances()), *C.right_moving().items()] for text in texts]
+WRONG = [(word, *case) for word, cases in [*C.wrong().items(), ('area', C.wrong_areas()), ('load', C.wrong_loads()), ('load', C.wrong_resistances()), *C.wrong_moving().items()] for case in cases]
 
 
 def test_the_cases_are_the_frozen_ones():
     assert C.digest() == FROZEN and C.digest_of_areas() == FROZEN_AREAS
-    assert C.digest_of_loads_and_moving() == FROZEN_LOADS
+    assert C.digest_of_loads_and_moving() == FROZEN_LOADS and C.digest_of_resistances() == FROZEN_RESISTANCES
+    assert min(len(C.right_resistances()), len(C.wrong_resistances())) >= 10
     assert min(len(C.right_areas()), len(C.wrong_areas()), len(C.right_loads()), len(C.wrong_loads())) >= 10
     assert all(len(v) >= 10 for v in [*C.right_moving().values(), *C.wrong_moving().values()])
     assert set(C.right()) - {'_'} == set(C.wrong()) and len(C.wrong()) == 17

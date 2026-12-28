@@ -295,10 +295,11 @@ mirum describe "a board that holds a hobby servo in the middle, from 5 V"
 include that; OpenAI decides which do. Mirum never sees your password.
 
 ChatGPT answers with sizes for a ready-made shape, or with a design in Reverie, Mirum's design language: one part, an
-assembly of several, or [a circuit board](#describe-a-circuit-board). When parts of an assembly overlap, or collide when they move, Mirum tells ChatGPT which, as part of the same two repairs. Reverie is data:
+assembly of several, [a circuit board](#describe-a-circuit-board), or [a device](#describe-a-device) with both. When parts of an assembly overlap, or collide when they
+move, Mirum tells ChatGPT which, as part of the same two repairs. Reverie is data:
 the compiler checks it and the CAD kernel builds it. **Mirum does not run code that a model wrote here**, which is
 why this needs no sandbox. If the compiler or the kernel refuses a design, Mirum sends the reason back at most twice,
-so each time you describe something or answer a question uses one to three requests. You see the sizes and what was assumed before anything is built.
+so each time you describe something or answer a question uses one to three requests. A device may go back four times, which makes five. You see the sizes and what was assumed before anything is built.
 
 Mirum checks that the result is one valid solid. It cannot check that it is what you meant, so look at it first.
 
@@ -310,6 +311,36 @@ Mirum checks that the result is one valid solid. It cannot check that it is what
 
 A build stops at its time limit and, on Windows and Linux, at 6 GB of memory. macOS does not enforce the memory limit.
 
+### Describe a device
+
+Ask for a thing that runs on electricity, and you get both halves of it, the circuit board and the housing, made to fit each other:
+
+```bash
+mirum describe "make me a motor"
+```
+
+That is, for example, a case with its lid and screws, a motor with its shaft, and a board that drives it. If you want only one half, say so: "the circuit for a
+motor", or "a housing for a motor". Before anything is built you see the parts of the board, what the simulation shows, and where each wire goes.
+
+A board that merely overlaps nothing does not fit yet. So Mirum also checks, on the finished parts:
+
+| Check | What it takes |
+|---|---|
+| The board is held | A post or a shelf touches the board around every screw hole. A board without screw holes has to touch something |
+| Its soldered legs are free | 2 mm of room under each |
+| A plug goes on | 17 mm of room above the board at a pin header |
+| Every wire has a way | A wire 2 mm thick finds a way from each connector to the outside, or to the part it goes to. A round opening of 5 mm is enough, and in a device of more than about 15 cm Mirum may ask for a wider one |
+
+What does not fit goes back to ChatGPT, and so does a circuit that does not do its job, up to four times for a device. If something still does not fit
+then, Mirum builds it with that check marked as failed.
+
+In any other assembly with a circuit board Mirum does not know where the wires should go. There it tells you in a note what does not seem to fit, and fails
+nothing.
+
+- **What you buy is a plain shape**: the motor itself, a battery, a screen. In the simulation a motor is the resistance and the inductance of its winding, so you see
+  the current it takes at most, and not how fast or how strongly it turns.
+- **Screws are plain cylinders**, and Mirum does not check that a shaft, a bearing or a gear carries its load.
+
 ### Describe a circuit board
 
 Say what the circuit has to do, and what it runs from:
@@ -320,8 +351,7 @@ mirum describe "blink two red LEDs in turn, about once a second, from a 9 V batt
 
 ChatGPT writes the board in Reverie. Mirum then lays the tracks and simulates the circuit, which takes a few seconds, and only after that shows it to you:
 
-1. **ChatGPT asks** when you have to decide something, such as what feeds the board. "A servo motor" can mean the board that drives one, the
-   mechanism or both, so it should ask that too.
+1. **ChatGPT asks** when you have to decide something, such as what feeds the board.
 2. **Mirum tries the board.** If the circuit does not do what it has to, what the simulation showed goes back to ChatGPT, as part of the same two repairs.
 3. **You check it.** You see what was assumed, what each pin of a connector is, the parts and their values, and what the simulation shows
    at the connectors, such as `SIGNAL goes between 100.7 mV and 4.15 V at 49.21 Hz, and is up for 1.488 ms each time.`
@@ -332,14 +362,12 @@ You get the same files as from [`mirum board`](boards.md): the page, the KiCad p
 A board that breaks no rule can still do nothing. So Mirum refuses a described board whose checks do not say what it has to do, and tells you what
 the simulation showed whether they hold or not. If something still does not hold after two repairs, you can see the board, marked as not right.
 
-**An assembly can hold a board that works**, such as a blinker in its case. Mirum simulates the board and checks it together with the other parts.
-
 What Mirum cannot do here:
 
 - **Chips, potentiometers, buttons, fuses and crystals are not simulated.** They are placed and wired. Mirum names them and says that nothing is known
   about what the board does with them. It cannot write or run the program of a microcontroller.
-- **Motors, speakers and sensors are not simulated**, because they are not on the board. A board can say how much current something draws from
-  the supply, and Mirum then checks the tracks for it. A current that a transistor on the board switches for a motor is not in the results.
+- **Motors, speakers and sensors are only a load.** They are not on the board. In the simulation each is a resistance, with an inductance if it is wound, or a
+  current that it draws from the supply. Mirum checks the tracks for that, and says at which connectors nothing was plugged in.
 - **Nothing over 60 V.** Have mains voltage designed by an expert.
 - **The parts are ordinary ones, not a certain maker's.** Compare them with their datasheets before you order.
 

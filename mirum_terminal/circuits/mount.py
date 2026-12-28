@@ -13,7 +13,7 @@ from ..assembly import BoardRecord, Model
 from ..build import BuildError
 from ..shapes import SizeError, plain
 from . import board as boards
-from . import solid
+from . import fit, solid
 from .engine import VERSION
 
 MOST_NOTES = 20
@@ -109,7 +109,7 @@ def record_of(it, report: dict, checks: list, notes: list, *, path: Path | None 
         'sha256': hashlib.sha256(it.source).hexdigest() if it.source is not None else file_hash(path),
         'size': [*look['size'], look['thickness']], 'parts': len(look['parts']),
         'checks': [{'text': plain(r['text'], 200), 'verdict': r['verdict'], 'says': plain(r['says'], 300)} for r in rows],
-        'notes': [plain(n, 400) for n in notes][:MOST_NOTES]})
+        'notes': [plain(n, 400) for n in notes][:MOST_NOTES], 'fit': fit.of_look(look)})
 
 
 def again(record: BoardRecord, say=lambda text: None) -> Model:

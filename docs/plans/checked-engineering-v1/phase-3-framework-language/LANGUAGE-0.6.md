@@ -1,7 +1,7 @@
 # Reverie 0.6 specification: boards
 
 Status: 2026-12-26, written before any code; the front end is built (`board.py`), and the gate of section 11 has run. `area` was added on
-2026-12-27, and `load`, `swing`, `frequency` and `pulse` on 2026-12-28, each with their own frozen examples; the record of every board without them is what it was.
+2026-12-27, and `load`, with both of its forms, `swing`, `frequency` and `pulse` on 2026-12-28, each with their own frozen examples; the record of every board without them is what it was.
 Design: [2026-12-26-circuit-boards.md](../../2026-12-26-circuit-boards.md),
 stage R1. Numbers marked **proposed** can move until the gate of section 11 has run. Extension: .mir.
 
@@ -120,9 +120,12 @@ top. Turns go against the clock. This is how a drawing on paper is read, and it 
   default), `"bottom"`, `"inner1"` or `"inner2"`. `bend` says how a track gets from one point to the next: `"none"` (straight, the
   default), `"x_first"`, `"y_first"`, or `"diagonal"` (straight, then at 45 degrees).
 - `via <net> { at; size; drill; }`.
-- `load <connector> { from; current; }` stands with the sources. It is something that is plugged into that connector, and draws `current` from the dc source
+- `load <connector>` stands with the sources, and is something that is plugged into that connector. It has two forms, and a field of one in the other is refused (MEL-C003).
+  `{ from; current; }` draws `current` from the dc source
   that is plugged into the connector `from`. Both connectors need a pin on both ends of that source (MEL-C039). A connector has at most one load
   (MEL-C005). It changes nothing in the simulation: its current counts in `check works`.
+  `{ resistance; inductance; }` is part of the simulation: a resistance, in series with an inductance if one is given, between the two pins of the connector
+  that are in a net. It needs exactly two, on different nets (MEL-C039), and both values are above zero (MEL-C012). In the record, `between` gives the two pins.
 - `area <net> { layer; points; clearance; least_width; pads; gap; spoke; }` is a large area of copper, and every field can be left out.
   It fills what is free inside `points`, at least three places in order, or on the whole board without them. `layer` is as for a track.
   `clearance` (0.3 mm) is the distance from other nets, where that of `limits` is not larger. Copper thinner than `least_width` (0.25 mm)
@@ -168,7 +171,7 @@ Each kind stands at most once.
   whichever way the limit goes.
 - `works` takes the currents of the simulation. In a net with two connectors, the current enters where its source is plugged in: at the connector `from` of a load,
   or at the only connector that has both ends of the source and no load. Where that is not clear, `works` is undecided.
-- `current` and `power` take a part with two pins (MEL-C039). The current of a chip's pin is measured through a resistor or
+- `current` and `power` take a part with two pins (MEL-C039), and `current` a connector whose load has a resistance, too. The current of a chip's pin is measured through a resistor or
   a source.
 - Checks are measured obligations, as in 0.5: until the engine has answered they are **not_evaluated**, never passed. `works` can
   also be **undecided**, where the voltage test says `needs_an_expert` or `cannot_be_told`. Undecided is not passed.
