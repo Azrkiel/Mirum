@@ -1,5 +1,7 @@
 # Make a circuit board
 
+You can [describe a board in plain words](terminal.md#describe-a-circuit-board), write it yourself as below, or open one from KiCad.
+
 ```bash
 mirum board examples/boards/lamp.mir
 ```
@@ -58,6 +60,19 @@ shows where the voltage goes in filled copper: `mirum board examples/boards/plan
 | `works` | Whether each net stands its voltage and current: how warm its tracks get, and whether the gaps are wide enough |
 | Filled copper | How much voltage each filled area loses, where its current is the densest, and how warm it gets. The page can color it by the voltage lost or by the current |
 | `voltage`, `current`, `power` | What you ask for, at the hardest moment of the simulation |
+| `swing`, `frequency`, `pulse` | How far a net goes up and down, how often, and how long it stays up each time. For `simulate transient` |
+
+The command also says what the simulation shows at the connectors. Read that line too: a circuit that does nothing can pass every check that nobody
+thought of, and `works` only says that the copper stands the current. An oscillator that never starts draws hardly any.
+
+**What is plugged in.** When the supply goes on to another connector, say what that one draws. Mirum then checks the tracks for it, together with what the
+board itself draws:
+
+```
+load J2 { from = J1; current = 500 mA; }
+```
+
+Chips, potentiometers, buttons, fuses and crystals are not simulated. The simulation runs as if they were not on the board, and a note names them.
 
 A board of KiCad gets the first three. The second and third need a drawing beside the board, and a simulation model for every part
 ([Models](circuits.md#models)). A check that could not be decided does not count as passed.

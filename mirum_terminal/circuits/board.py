@@ -17,7 +17,14 @@ from .simulate import message, show
 MAKE, BOARD = 'morpheus_make_v1', 'morpheus_board_v1'
 PLACES = {'top': 'the top', 'bottom': 'the bottom', 'inner1': 'the first inner layer', 'inner2': 'the second inner layer'}
 MOST_LINES = 8  # of one kind on the screen; the page has them all
-UNITS = {'voltage': 'V', 'current': 'A', 'power': 'W'}
+UNITS = {'voltage': 'V', 'current': 'A', 'power': 'W', 'swing': 'V', 'frequency': 'Hz', 'pulse': 's'}
+MOVING = ('swing', 'frequency', 'pulse')  # what a check asks of the simulation over time
+STILL = 1e-4  # of a volt, or of the voltage where that is more: less than this is not a movement
+NOT_SIMULATED = {'chip': 'chip', 'potentiometer': 'potentiometer', 'crystal': 'crystal', 'fuse': 'fuse', 'button': 'button'}
+MODELLED = ('diode', 'zener', 'led', 'npn', 'pnp', 'nmos', 'pmos')
+TRANSISTORS = ('npn', 'pnp', 'nmos', 'pmos')
+SIMULATED = ('resistor', 'capacitor', 'polarized_capacitor', 'inductor', *MODELLED)
+MOST_TOLD = 6  # nets that are told one by one
 
 
 @dataclass
@@ -58,8 +65,21 @@ def from_reverie(source: bytes, engine: Engine) -> Board:
     if made['status'] != 'pass':
         raise _said(engine_refusal(compiled, made['refusal']['message']))
     name = compiled.name
+    notes = list(made['notes'])
+    if compiled.description['analyses'] and (left := left_out(compiled)):
+        notes.append(f'{_and(left)} {"is" if len(left) == 1 else "are"} not simulated: the simulation runs as if {"it was" if len(left) == 1 else "they were"} not on the '
+                     f'board. So nothing here says whether the board does its job with {"it" if len(left) == 1 else "them"}.')
     return Board(name, made['files'], project=f'{name}.kicad_pro', compiled=compiled, source=source, automatic=made.get('automatic'), areas=made.get('areas', []),
-                 notes=list(made['notes']))
+                 notes=notes)
+
+
+def left_out(compiled) -> list:
+    """The parts that no simulation knows how to work out, as ``U1 (chip)``. The engine itself names a transistor without a model."""
+    return [f'{p["name"]} ({NOT_SIMULATED[p["kind"]]})' for p in compiled.description['parts'] if p['kind'] in NOT_SIMULATED]
+
+
+def _and(names: list) -> str:
+    return ' and '.join(filter(None, [', '.join(names[:-1]), names[-1]]))
 
 
 def from_kicad(path: Path, models=()) -> Board:
@@ -114,12 +134,116 @@ def ask(board: Board, engine: Engine, request: dict) -> dict:
         board.files[wanted] = project._text(board.own.allowed(wanted))
 
 
+def feeders(compiled) -> dict:
+    """{source: the connector it is plugged into}, for each source where the board leaves no doubt: the one that a load says, or the only
+    connector that has both ends and no load of its own."""
+    it, loaded = compiled.description, {load['on'] for load in compiled.loads}
+    plugs = {p['name'] for p in it['parts'] if p['kind'] == 'connector'}
+    on = {net: {p.partition('.')[0] for p in pins} & plugs for net, pins in it['nets'].items()}
+    out = {}
+    for s in it['sources']:
+        both = on[s['plus']] & on[s['minus']]
+        said = {load['from'] for load in compiled.loads if load['from'] in both and load['on'] in both}
+        found = said or both - loaded
+        if len(found) == 1:
+            out[s['name']] = found.pop()
+    return out
+
+
+def flows(board: Board, engine: Engine) -> dict:
+    """The ways of the currents in the nets where the engine cannot know them, because two connectors are on the net: ``{currents}`` for its voltage
+    test. It then takes these and no others for that net, so what the parts of the board draw is in them beside what is plugged in. Each is the
+    current that warms as much as the one of the simulation. A net stays out where the source does not say which connector feeds it."""
+    if board.compiled is None:
+        return {}
+    it, fed = board.compiled.description, feeders(board.compiled)
+    parts = {p['name']: p for p in it['parts']}
+    legs = _legs(board.files.get(f'{board.name}.kicad_sch', ''))
+    wanted, signals = {}, {f'I({s["name"]})' for s in it['sources']}
+    for net in dict.fromkeys(s[end] for s in it['sources'] for end in ('plus', 'minus')):
+        at = [(part, _number(parts[part], pin, legs.get(part, {}))) for part, _, pin in (p.partition('.') for p in it['nets'][net])]
+        sources = [s for s in it['sources'] if net in (s['plus'], s['minus'])]
+        if len({part for part, _ in at if parts[part]['kind'] == 'connector'}) < 2 or any(s['name'] not in fed for s in sources):
+            continue
+        drawn = []  # (pad, the signal of its current, 1 where that counts into the part and -1 where it counts out of it)
+        for part, pin in at:
+            kind = parts[part]['kind']
+            if kind not in SIMULATED or kind in MODELLED and 'model' not in parts[part]:
+                continue
+            leg = legs.get(part, {}).get(pin, pin)
+            drawn.append((f'{part}.{pin}', *((f'I{leg.lower()}({part})', 1) if kind in TRANSISTORS else (f'I({part})', 1 if leg in ('1', '+', 'A') else -1))))
+        # Where each source enters the net. A net with GND has several, and the first takes up what the others leave.
+        doors = [(s, next(f'{part}.{pin}' for part, pin in at if part == fed[s['name']])) for s in sources]
+        if any(pin is None for _, pin in at):
+            continue
+        wanted[net] = drawn, doors
+        signals |= {signal for _, signal, _ in drawn}
+    if not wanted:
+        return {}
+    analysis = next((a for a in it['analyses'] if a.startswith('.tran')), '.op')
+    said = ask(board, engine, {'schematic': f'{board.name}.kicad_sch', 'analyses': [analysis], 'watch': sorted(signals)})
+    if said['status'] != 'pass':
+        return {}
+    result = said['results'][0]
+    times = (result.get('x') or {}).get('values')
+    amps = {s['name']: _steady(times, s['values']) for s in result['signals']}
+    out = []
+    for net, (drawn, doors) in wanted.items():
+        main = doors[0][1]
+        # What charges and empties a capacitor has no way of its own, so it counts as if it added to the rest.
+        out += [_flow(main, pad, abs(amps[signal]) * (1 if doors[0][0]['plus'] == net else -1) if 'capacitor' in parts[pad.partition('.')[0]]['kind'] else
+                      sign * amps[signal]) for pad, signal, sign in drawn]
+        out += [_flow(door, main, amps[f'I({s["name"]})'] * (-1 if s['plus'] == net else 1)) for s, door in doors[1:] if door != main]
+        out += [f for load in board.compiled.loads for f in load['flows'] if _net(it, f['from'], parts, legs) == net]
+    return {'currents': out} if out else {}
+
+
+def _number(part: dict, pin: str, legs: dict) -> str | None:
+    """The number of a pin that the source may give by its name. None for a name that is not known here."""
+    named = {q['name']: q['number'] for q in part.get('pins', ())}
+    if pin in named or pin.isdigit():
+        return named.get(pin, pin)
+    word = pin.lower()
+    letter = {'anode': 'A', 'cathode': 'K', 'base': 'B', 'collector': 'C', 'emitter': 'E', 'gate': 'G', 'drain': 'D', 'source': 'S'}.get(word, pin.upper())
+    return {'plus': '1', 'minus': '2', 'wiper': '2'}.get(word) or next((n for n, leg in legs.items() if leg == letter), None)
+
+
+def _net(it: dict, pad: str, parts: dict, legs: dict) -> str | None:
+    """The net of a pin given by its number."""
+    part, _, number = pad.partition('.')
+    return next((net for net, pins in it['nets'].items() for p in pins
+                 if p.partition('.')[0] == part and _number(parts[part], p.partition('.')[2], legs.get(part, {})) == number), None)
+
+
+def _flow(start: str, end: str, amps: float) -> dict:
+    return {'from': start, 'to': end, 'amps': amps} if amps >= 0 else {'from': end, 'to': start, 'amps': -amps}
+
+
+def _steady(x, y) -> float:
+    """The steady current that warms copper as much as this one, with the sign of its mean."""
+    if not x or len(y) < 2 or x[-1] == x[0]:
+        return y[-1]
+    return math.copysign(math.sqrt(_mean(x, [v * v for v in y])), _mean(x, y))
+
+
+def _legs(sheet: str) -> dict:
+    """{part: {number of a pin: what it is in the model, such as C}}, as the drawing that the engine made has them."""
+    out = {}
+    for piece in sheet.split('(property "Reference" "')[1:]:
+        if found := re.search(r'"Sim\.Pins" "([^"]*)"', piece):
+            out[piece.partition('"')[0]] = dict(pair.split('=', 1) for pair in found[1].split() if '=' in pair)
+    return out
+
+
 def look_at(board: Board, engine: Engine) -> dict:
     """The rule check, the check of the drawing, what the board looks like and, where its circuit runs, the voltage test."""
     request = {'protocol': BOARD, 'board': f'{board.name}.kicad_pcb', 'check': True, 'look': True, **({'project': board.project} if board.project else {})}
     drives = board.compiled is None or board.compiled.description['analyses']
     if board.drawn and drives:
-        report = ask(board, engine, {**request, 'schematic': f'{board.name}.kicad_sch', 'conditions': {'maps': True}})
+        known = flows(board, engine)
+        report = ask(board, engine, whole := {**request, 'schematic': f'{board.name}.kicad_sch', 'conditions': {'maps': True, **known}})
+        if known and report['status'] != 'pass':  # the ways of the currents are a help, and must not cost the board its test
+            report = ask(board, engine, {**whole, 'conditions': {'maps': True}})
         if report['status'] == 'pass':
             return {**report, 'tested': True}
         board.notes.append(f'Its circuit was not simulated: {message(report["refusal"])}.')
@@ -135,7 +259,8 @@ def measure(board: Board, engine: Engine, report: dict) -> list:
     if board.compiled is None:
         return []
     faults = len(report['checked']['board']) + len(report['checked'].get('drawing') or ())
-    ways = {'voltage': lambda s: f'V({s[0]})' if len(s) == 1 else f'V({s[0]})-V({s[1]})', 'current': lambda s: f'I({s[0]})', 'power': lambda s: f'P({s[0]})'}
+    ways = {'voltage': lambda s: f'V({s[0]})' if len(s) == 1 else f'V({s[0]})-V({s[1]})', 'current': lambda s: f'I({s[0]})', 'power': lambda s: f'P({s[0]})',
+            **dict.fromkeys(MOVING, lambda s: f'V({s[0]})')}
     wanted = {c['id']: ways[c['kind']](c['subjects']) for c in board.compiled.checks if c['kind'] in ways}
     seen: dict = {}  # signal -> [(smallest, largest, mean)] of each analysis
     trouble = None
@@ -162,17 +287,27 @@ def measure(board: Board, engine: Engine, report: dict) -> list:
             verdict, says = 'undecided', trouble
         else:
             worst = _worst(c, seen[wanted[c['id']]])
-            slack = 1e-9 * max(abs(c['limit']), abs(worst))
-            holds = worst <= c['limit'] + slack if c['op'] == '<=' else worst >= c['limit'] - slack
-            verdict, says = ('passed' if holds else 'failed'), show(worst, UNITS[c['kind']])
+            if worst is None:  # there is no number to hold against the limit, whichever way it goes
+                verdict, says = 'failed', 'it does not go up and down again and again'
+            else:
+                slack = 1e-9 * max(abs(c['limit']), abs(worst))
+                holds = worst <= c['limit'] + slack if c['op'] == '<=' else worst >= c['limit'] - slack
+                verdict, says = ('passed' if holds else 'failed'), show(worst, UNITS[c['kind']])
         out.append({'id': c['id'], 'text': c['text'].removeprefix('check ').rstrip(';'), 'verdict': verdict, 'says': says})
     if faults and not any(c['kind'] == 'rules' for c in board.compiled.checks):  # nobody asked, and it still matters
         out.append({'id': None, 'text': 'rules', 'verdict': 'failed', 'says': _count(report)})
     return out
 
 
-def _worst(check: dict, runs: list) -> float:
-    """The value of a check that is hardest on it, over every simulation."""
+def _worst(check: dict, runs: list) -> float | None:
+    """The value of a check that is hardest on it, over every simulation. None where a net that should repeat does not."""
+    if check['kind'] in MOVING:
+        found = movement(*next((x, y) for x, y in runs if x and len(x) > 1))
+        if check['kind'] == 'swing':
+            return found['high'] - found['low']
+        if found['hertz'] is None:
+            return None
+        return found['hertz'] if check['kind'] == 'frequency' else found['pulse'][0 if check['op'] == '>=' else 1]
     if check['kind'] == 'power':
         return max(_mean(x, y) for x, y in runs)
     values = []
@@ -182,6 +317,73 @@ def _worst(check: dict, runs: list) -> float:
         else:
             values += y
     return max(values) if check['op'] == '<=' else min(values)
+
+
+def movement(x, y) -> dict:
+    """What a voltage does in the second half of a simulation, when the start is over: ``{low, high, hertz, pulse}``. ``hertz`` is how often it goes
+    up again, and ``pulse`` the shortest and the longest time that it stays up. Both are None unless it goes through at least two whole
+    rounds and has not stopped by the end. The first round is left out of the numbers: a circuit that starts late makes a short one. Up and
+    down count from the middle, and a ripple of a tenth around it is not a round."""
+    begin = (x[0] + x[-1]) / 2
+    first = next(i for i, t in enumerate(x) if t >= begin)
+    x, y = x[first:], y[first:]
+    low, high = min(y), max(y)
+    out = {'low': low, 'high': high, 'hertz': None, 'pulse': None}
+    if high - low < STILL * max(1, abs(low), abs(high)):
+        return out
+    middle, up, down = ((1 - k) * low + k * high for k in (0.5, 0.6, 0.4))
+    state = True if y[0] >= up else False if y[0] <= down else None
+    crossed, turns = None, []  # when it was last at the middle; [(time, whether it went up)]
+    for i in range(1, len(y)):
+        if (y[i - 1] < middle) != (y[i] < middle):
+            crossed = x[i - 1] + (x[i] - x[i - 1]) * (middle - y[i - 1]) / (y[i] - y[i - 1])
+        now = True if y[i] >= up else False if y[i] <= down else state
+        if now != state and state is not None and crossed is not None:
+            turns.append((crossed, now))
+        state = now
+    rises = [t for t, rose in turns if rose]
+    if len(rises) < 3:
+        return out
+    each = (rises[-1] - rises[1]) / (len(rises) - 2)
+    stays = [b - a for (a, rose), (b, _) in zip(turns, turns[1:]) if rose and a >= rises[1]]
+    if x[-1] - rises[-1] > 2 * each or not each > 0:
+        return out
+    return {**out, 'hertz': 1 / each, 'pulse': (min(stays), max(stays))}
+
+
+def outside(board: Board, engine: Engine, report: dict) -> list:
+    """What the simulation shows at the connectors, in words: the part of a board that a person is after. A check can hold on a board that does
+    nothing, so this is said whatever the checks say. Only for a board in Reverie whose circuit was simulated."""
+    if board.compiled is None or not report['tested']:
+        return []
+    it = board.compiled.description
+    fed = {s[end] for s in it['sources'] for end in ('plus', 'minus')}
+    plugs = {p['name'] for p in it['parts'] if p['kind'] == 'connector'}
+    asked = [s for c in board.compiled.checks if c['kind'] in MOVING for s in c['subjects']]
+    nets = list(dict.fromkeys([*(n for n, pins in it['nets'].items() if n not in fed and any(p.partition('.')[0] in plugs for p in pins)), *asked]))[:MOST_TOLD]
+    over = next((a for a in it['analyses'] if a.startswith('.tran')), None)
+    if not nets:
+        return []
+    if over is None:
+        volts = {n['name']: n['volts'] for n in report['nets'] if n.get('volts')}
+        return [f'{n} is at {show(volts[n][1], "V")}.' for n in nets if n in volts]
+    said = ask(board, engine, {'schematic': f'{board.name}.kicad_sch', 'analyses': [over], 'watch': [f'V({n})' for n in nets]})
+    if said['status'] != 'pass':
+        return []
+    result = said['results'][0]
+    found = {s['name']: movement(result['x']['values'], s['values']) for s in result['signals']}
+    return [f'{n} {_moves(found[f"V({n})"])}.' for n in nets]
+
+
+def _moves(m: dict) -> str:
+    if m['high'] - m['low'] < STILL * max(1, abs(m['low']), abs(m['high'])):
+        return f'does not move. It stays at {show(m["high"], "V")}'
+    text = f'goes between {show(m["low"], "V")} and {show(m["high"], "V")}'
+    if m['hertz'] is None:
+        return f'{text}, and does not repeat'
+    short, long = m['pulse']
+    each = show(short, 's') if long - short <= 0.005 * long else f'{show(short, "s")} to {show(long, "s")}'
+    return f'{text} at {show(m["hertz"], "Hz")}, and is up for {each} each time'
 
 
 def _mean(x, y) -> float:
@@ -203,11 +405,34 @@ def board(path: Path, *, models=(), root: Path | None = None, with_solid: bool =
     screen.progress(f'{"Making" if path.suffix.lower() == ".mir" else "Reading"} {path.name}. Press Ctrl+C to stop')
     it = from_reverie(source, engine) if path.suffix.lower() == '.mir' else from_kicad(path, models)
     screen.progress('Checking the board')
-    report = look_at(it, engine)
-    checks = measure(it, engine, report)
-    look, notes = report['look'], [*it.notes, *report['notes']]
+    return finish(attempt(it, engine), path=path, root=root, with_solid=with_solid, screen=screen)
 
-    title = plain(it.name.replace('_', ' ').replace('-', ' '), 60).capitalize() or 'Board'
+
+@dataclass
+class Tried:
+    """A board and all that the engine found out about it. Nothing is saved yet."""
+    it: Board
+    report: dict
+    checks: list
+    shown: list  # what the simulation shows at the connectors (``outside``)
+
+    @property
+    def good(self) -> bool:
+        return stands(self.it, verdicts(self.report, self.checks))
+
+
+def attempt(it: Board, engine: Engine) -> Tried:
+    report = look_at(it, engine)
+    return Tried(it, report, measure(it, engine, report), outside(it, engine, report))
+
+
+def finish(tried: Tried, *, path: Path | None = None, title: str = '', told=(), root: Path | None = None, with_solid: bool = True, given: dict | None = None,
+           screen) -> tuple[Path, bool]:
+    """Builds the solid, saves everything and says what came out: (the folder, whether nothing speaks against the board). ``told`` are the notes
+    that a person has read already."""
+    it, report, checks = tried.it, tried.report, tried.checks
+    look, notes = report['look'], [*it.notes, *report['notes']]
+    title = title or plain(it.name.replace('_', ' ').replace('-', ' '), 60).capitalize() or 'Board'
     stem = slug(title) or 'board'
     folder, solids = None, []
     if with_solid:
@@ -215,7 +440,7 @@ def board(path: Path, *, models=(), root: Path | None = None, with_solid: bool =
         try:
             model, said = solid.model(it.name, look)
             job = {'title': title, 'notes': said, 'model': model.record(), 'name': f'{stem}-solid', 'shape': f'{stem}-solid', 'sizes': []}
-            folder, built = build.run(job, name=stem, timeout_s=900, root=root, say=screen.progress)
+            folder, built = build.run(job, name=stem, timeout_s=900, root=root, say=screen.progress, given=given)
             solids, notes = built['files'], [*notes, *said]
             from . import mount  # which needs this module
             (folder / 'board.json').write_bytes(assembly.kept_board(model, model.root, mount.record_of(it, report, checks, notes, path=path)))
@@ -226,8 +451,8 @@ def board(path: Path, *, models=(), root: Path | None = None, with_solid: bool =
         folder.mkdir(parents=True)
     screen.settle()
     files = save(folder, it, solids)
-    page.write_board(folder / 'board.html', page_data(title, it, report, checks, notes, any(n == 'view.html' for n, _ in solids)))
-    good = tell(screen, it, report, checks, notes)
+    page.write_board(folder / 'board.html', page_data(title, it, report, checks, [*told, *tried.shown, *notes], any(n == 'view.html' for n, _ in solids)))
+    good = tell(screen, it, report, checks, notes, tried.shown)
     screen.line(f'\n{screen.bold("Saved in")} {folder}')
     for name, what in files:
         screen.line(f'  {name}  {screen.dim(what)}')
@@ -302,7 +527,7 @@ def faults(report: dict) -> list:
     return out
 
 
-def tell(screen, it: Board, report: dict, checks: list, notes: list) -> bool:
+def tell(screen, it: Board, report: dict, checks: list, notes: list, shown: list = ()) -> bool:
     """Prints what came out. True when nothing speaks against the board."""
     look = report['look']
     tracks = sum(p['of'] == 'track' for s in look['copper'] for p in s['pieces'])
@@ -315,11 +540,8 @@ def tell(screen, it: Board, report: dict, checks: list, notes: list) -> bool:
     for a in it.areas:
         many = f', in {a["pieces"]} pieces' if a['pieces'] > 1 else ''
         screen.line(f'  {a["net"]} covers {a["square_mm"]:,.0f} mm2 of {PLACES[a["layer"]]}{many}.')
-    marks = {'passed': screen.good('ok'), 'failed': screen.bad('no'), 'undecided': screen.bad('? ')}
-    screen.line()
     rows = verdicts(report, checks)
-    for c in rows:
-        screen.line(f'  {marks[c["verdict"]]}  {c["text"]}  {screen.dim(c["says"])}')
+    tell_checks(screen, report, rows, shown)
     planes = sorted(fills(report), key=lambda f: -f['lost'])
     if planes:
         screen.line('\n  Filled copper:')
@@ -335,6 +557,38 @@ def tell(screen, it: Board, report: dict, checks: list, notes: list) -> bool:
     for note in notes:
         screen.line(f'  {note}')
     return stands(it, rows)
+
+
+def tell_checks(screen, report: dict, rows: list, shown: list) -> None:
+    marks = {'passed': screen.good('ok'), 'failed': screen.bad('no'), 'undecided': screen.bad('? ')}
+    if shown:
+        screen.line('\n  In the simulation:')
+        for line in shown:
+            screen.line(f'    {line}')
+    screen.line()
+    for c in rows:
+        screen.line(f'  {marks[c["verdict"]]}  {c["text"]}  {screen.dim(c["says"])}')
+        if c['text'] == 'works' and c['verdict'] == 'undecided':
+            for line in unsettled(report)[:MOST_LINES]:
+                screen.line(f'        {screen.dim(line)}')
+
+
+def unsettled(report: dict) -> list:
+    """Why the voltage test could not decide, net by net."""
+    return [f'{n["name"]}: {plain(n["why"][0], 300)}' for n in report.get('nets', ()) if report['tested'] and n.get('answer') in ('cannot_be_told', 'needs_an_expert') and n.get('why')]
+
+
+def trouble(tried: Tried) -> list:
+    """What is wrong with a board, for whoever wrote it, the worst first. Empty when nothing is, also where something could not be decided
+    for a reason that lies outside the board."""
+    it, found = tried.it, []
+    if it.automatic and it.automatic['open']:
+        found.append(f'{it.automatic["open"]} connections found no way on the board. Make it larger, or use fewer or smaller parts')
+    if it.compiled.description['analyses'] and not tried.report['tested']:
+        found.append(it.notes[-1].rstrip('.'))
+    found += [f'{c["text"]} does not hold: {c["says"].rstrip(".")}' for c in tried.checks if c['verdict'] == 'failed']
+    found += [f['text'].rstrip('.') for f in faults(tried.report)[:MOST_LINES]]
+    return found and [*found, *(['In the simulation, ' + ' '.join(tried.shown).rstrip('.')] if tried.shown else [])]
 
 
 def verdicts(report: dict, checks: list) -> list:

@@ -91,10 +91,10 @@ def changed(record: BoardRecord) -> bool:
 
 def _made(it, engine, *, path: Path | None = None, say=lambda text: None) -> tuple[Model, tuple]:
     say(f'Checking the board {plain(it.name, 60)}')
-    report = boards.look_at(it, engine)
-    checks = boards.measure(it, engine, report)
+    tried = boards.attempt(it, engine)
+    report, checks = tried.report, tried.checks
     model, notes = solid.model(it.name, report['look'])
-    record = record_of(it, report, checks, [*it.notes, *report['notes'], *notes], path=path)
+    record = record_of(it, report, checks, [*tried.shown, *it.notes, *report['notes'], *notes], path=path)
     return Model(model.units, ((model.root, record),)), tuple(notes)
 
 

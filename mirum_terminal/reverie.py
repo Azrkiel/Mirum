@@ -72,27 +72,75 @@ def _check_growth(items, header=(), unit: str = '') -> None:
         bits(getattr(item, 'value', None) or getattr(item, 'limit', None))
 
 
+def _size(name: str, label: str, value) -> Size:
+    number, unit = value.number, value.unit or ''
+    exact = Decimal(number)
+    return Size(name, label, unit, int(exact) if not unit and '.' not in number and exact == exact.to_integral_value() else float(exact))
+
+
 def sizes(source: bytes) -> tuple:
-    out = []
-    for let in _lets(source):
-        number, unit = let.value.number, let.value.unit or ''
-        exact = Decimal(number)
-        value = int(exact) if not unit and '.' not in number and exact == exact.to_integral_value() else float(exact)
-        out.append(Size(let.name, words(let.name)[0], unit, value))
-    return tuple(out)
+    return tuple(_size(let.name, words(let.name)[0], let.value) for let in _lets(source))
 
 
 def with_values(source: bytes, values: dict) -> bytes:
     """``source`` with new numbers in its lets, everything else byte for byte."""
+    return _written(source, {let.name: let.value for let in _lets(source)}, values)
+
+
+def _written(source: bytes, literals: dict, values: dict) -> bytes:
     edits = []
-    for let in _lets(source):
-        if let.name in values:
-            number = format(Decimal(repr(values[let.name])), 'f')
-            text = f'{number} {let.value.unit}' if let.value.unit else number
-            edits.append((let.value.span.start.offset, let.value.span.end.offset + 1, text.encode()))
+    for name, literal in literals.items():
+        if name in values:
+            number = format(Decimal(repr(values[name])), 'f')
+            text = f'{number} {literal.unit}' if literal.unit else number
+            edits.append((literal.span.start.offset, literal.span.end.offset + 1, text.encode()))
     for start, end, text in sorted(edits, reverse=True):
         source = source[:start] + text + source[end:]
     return source
+
+
+# ------------------------------------------------------------------ circuit boards
+
+def _board_values(items) -> dict:
+    """{name: (what it is, its number)} of everything on a board that is a plain number with a name: its lets, and the values of its parts."""
+    from engineering.language.syntax import BoardDecl, LetDecl, Quantity
+    out = {}
+    for item in items:
+        if isinstance(item, LetDecl) and isinstance(item.value, Quantity):
+            out[item.name] = (words(item.name)[0], item.value)
+        elif isinstance(item, BoardDecl) and item.item == 'part':
+            fields = {f.name: f.value for f in item.fields}
+            if isinstance(fields.get('value'), Quantity):
+                package = getattr(fields.get('package'), 'value', '')
+                out[item.name] = (f'{item.name}, {item.kind.replace("_", " ")} {plain(package, 20)}'.strip(), fields['value'])
+    return out
+
+
+def board_shape(source: bytes, *, id: str, title: str) -> Shape:
+    """A circuit board in Reverie 0.6 with its values as sizes. Compiled, not tried: that takes the circuit engine."""
+    use_backend()
+    from engineering.language.diagnostics import ReverieError
+    from engineering.language.parser import V0_6, parse_v0_6, sniff_version
+
+    from .circuits.board import compile_source
+    if len(source) > MAX_SOURCE:
+        raise SizeError('The design file is larger than 64 KB')
+    try:
+        if sniff_version(source) != V0_6:
+            raise SizeError('A circuit board starts with language mirum "0.6";')
+        items = parse_v0_6(source).items
+    except ReverieError as exc:
+        raise _error(exc.diagnostic) from None
+    _check_growth(items)
+    compile_source(source)
+    found = _board_values(items)
+
+    def make(values):
+        changed = _written(source, {n: v for n, (_, v) in found.items()}, {s.key: values[s.key] for s in listed if values[s.key] != s.default})
+        compile_source(changed)
+        return changed
+    listed = tuple(_size(n, label, v) for n, (label, v) in found.items())
+    return Shape(id, title, '', 'circuit board', 'about 1 min', listed, make)
 
 
 def compile_design(source: bytes):
