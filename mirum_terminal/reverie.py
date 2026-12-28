@@ -146,11 +146,11 @@ def shape(source: bytes, *, id: str, title: str, about: str = '') -> Shape:
     return Shape(id, title, about, 'STEP', 'under 1 min', found, make)
 
 
-def from_file(path: Path) -> Shape:
+def from_file(path: Path, say=lambda text: None) -> Shape:
     """The design in a file: one part, or an assembly with the designs beside it or in the same file."""
     from . import assembly
     source = assembly._read(path)
     if len(assembly.split(source)) > 1 or assembly.is_assembly(source):
-        return assembly.from_file(path)
+        return assembly.from_file(path, say)
     title = plain(path.stem.replace('-', ' ').replace('_', ' '), 60).capitalize() or 'Part'
     return shape(source, id=slug(path.stem), title=title)

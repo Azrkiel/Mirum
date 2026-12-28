@@ -81,6 +81,27 @@ def _unique_edges(occt, shape) -> list:
     return [TopoDS.Edge_s(found.FindKey(k)) for k in range(1, found.Extent() + 1)]
 
 
+def _middle(face) -> list:
+    """The middle of a flat face, where a point for an assembly goes. Of a ring that is the middle of its hole."""
+    from OCP.BRepGProp import BRepGProp
+    from OCP.GProp import GProp_GProps
+    found = GProp_GProps()
+    BRepGProp.SurfaceProperties_s(face, found)
+    p = found.CentreOfMass()
+    return [round(v, 7) for v in (p.X(), p.Y(), p.Z())]
+
+
+def _centre(edge) -> list | None:
+    """The middle of an edge that goes all the way round."""
+    from OCP.BRepAdaptor import BRepAdaptor_Curve
+    from OCP.GeomAbs import GeomAbs_Circle
+    curve = BRepAdaptor_Curve(edge)
+    if curve.GetType() != GeomAbs_Circle or abs(curve.LastParameter() - curve.FirstParameter()) < 2 * math.pi - 1e-6:
+        return None
+    p = curve.Circle().Location()
+    return [round(v, 7) for v in (p.X(), p.Y(), p.Z())]
+
+
 def picture(occt, shape, made_by) -> tuple[dict, list, list]:
     """(the mesh with the steps behind each face, its faces, its edges)."""
     from OCP.BRep import BRep_Tool
@@ -91,12 +112,13 @@ def picture(occt, shape, made_by) -> tuple[dict, list, list]:
     box = low_high['bbox']
     size = max(math.dist(box[:3], box[3:]), 1e-3)
     BRepMesh_IncrementalMesh(shape, max(size / 2500, 0.005), False, 0.2, True)
-    points, triangles, owner, flat, faces, edges, counts, lines = [], [], [], [], [], [], [], []
+    points, triangles, owner, flat, middle, faces, edges, counts, lines, round_ = [], [], [], [], [], [], [], [], [], []
     by_edge: dict = {}
     for n, face in enumerate(occt._faces(shape)):
         faces.append(face)
         normal, _ = occt._face_normal(face)
         flat.append(None if normal is None else [round(v, 9) for v in normal])
+        middle.append(None if normal is None else _middle(face))
         place = TopLoc_Location()
         mesh = BRep_Tool.Triangulation_s(face, place)
         if mesh is None:
@@ -123,10 +145,11 @@ def picture(occt, shape, made_by) -> tuple[dict, list, list]:
             continue
         nodes = [found[1].Node(k) for k in range(1, found[1].NbNodes() + 1)]
         edges.append(edge)
+        round_.append(_centre(edge))
         counts.append(len(nodes))
         lines += [points[found[0] + k - 1] for k in nodes]
     return {'low': box[:3], 'high': box[3:], 'volume': low_high['volume'], 'points': _pack(points, '<f4'),
-            'triangles': _pack(triangles, '<u4'), 'face': _pack(owner, '<u4'), 'flat': flat,
+            'triangles': _pack(triangles, '<u4'), 'face': _pack(owner, '<u4'), 'flat': flat, 'middle': middle, 'round': round_,
             'made_by': [list(steps) for steps in made_by], 'edge_points': _pack(lines, '<f4'), 'edge_counts': counts}, faces, edges
 
 

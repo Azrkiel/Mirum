@@ -146,6 +146,7 @@ when you press Enter there. Nothing is sent anywhere.
 mirum make laptop-enclosure                 # a ready-made one, to look at and change
 mirum edit laptop-enclosure                 # move its parts, or start your own from it
 mirum describe "an open box 100 x 70 x 40 mm with a screwed-on lid"
+mirum build examples/assemblies/lamp-case/lamp-case.mir   # a circuit board in its case
 ```
 
 An assembly is one design that places others. Mirum builds each different part once, puts every copy in its place, and
@@ -154,7 +155,8 @@ measures between all of them. You get:
 | File | What it is |
 |---|---|
 | `NAME.step` | All the parts in place, as one assembly with named parts, for any CAD program |
-| `parts/` | The design and a STEP file of each different part |
+| `parts/` | The design and a STEP file of each different part, and of each whole circuit board |
+| `boards/` | What Mirum knows about each circuit board: its source, its checks and its solid |
 | `parts-list.csv` | Every part with its quantity, size and volume |
 | `NAME.mir`, `mirum.lock` | The design that places the parts. Keep the folder together: it names the ones in `parts/` |
 | `report.json` | Which parts touch and which overlap, and every measurement |
@@ -169,9 +171,34 @@ gap can be meant. A design can also ask for a smallest gap, such as `check clear
 - Click a part to move it, turn it, repeat it in rows or in a ring, or attach a point of it to a point of another part.
   What is attached moves along.
 - **New part** adds a block to change into what you need. **Place** adds one more of a part you have.
+- **From a file** adds something you have already: a part or an assembly that Mirum made, a ready-made one, or a circuit board.
+  Pick it from the list, or type where the file or folder is.
 - Double-click a part to change its own steps. All copies of it change.
 - A size with the same name and value in several parts is one size: make the box longer and its lid follows.
 - Parts that overlap are marked as soon as they do.
+- **Points**, under the sizes of a part, are where other parts attach. **Add** one and click a flat face for its middle, or the round
+  edge of a hole. A point follows a size of the part when it lies exactly there, and its numbers can be changed.
+
+### Circuit boards in an assembly
+
+An assembly can hold a [circuit board](boards.md), written in Reverie or saved by KiCad. In the editor, choose **From a file** and give its
+`.mir` file, its `.kicad_pcb` file or the folder that `mirum board` made. In Reverie, name the board like any other design and
+keep its file beside the assembly:
+
+```
+use assembly lamp = lamp;                                  // from lamp.mir or lamp.kicad_pcb
+place lamp_board = lamp { attach = [under_hole_1, case_body.post_1]; }
+```
+
+Mirum makes the board, simulates and checks it as `mirum board` does, and then builds it into the assembly:
+
+- **Its size, holes and parts are real.** The parts on it are plain boxes and cylinders of the size of their packages, and count as
+  one part with the board in the parts list. Whatever touches or hits one of them is found and named, such as
+  `Lamp board: J1 and Cover overlap by 12 mm3`.
+- **Its checks count.** A board that breaks a rule, or that does not stand its voltages and currents, fails the assembly.
+- **It is kept with the assembly.** Opening or building the saved folder again needs neither the circuit engine nor a network. After you change the
+  board's file, select the board and choose **Make it again**. What is attached to it stays attached. Mirum also makes it again when you
+  change the copy of its source in `boards/`.
 
 What each thing does with an assembly:
 
@@ -182,10 +209,11 @@ What each thing does with an assembly:
 What it cannot do yet:
 
 - Parts stand still. There are no hinges that turn or drawers that slide; draw one position.
-- Circuit boards, chips and screens are plain blocks of the right size. Mirum cannot open a board from an electronics
-  program, and nothing in an assembly works electrically.
-- The points that parts are attached by are written in the part's Reverie code, with `export`.
-- An assembly takes up to 100 different parts and 2,000 placed ones.
+- Each circuit board is simulated on its own. Nothing is simulated from one board to another, and chips and screens that are not on
+  a board are plain blocks.
+- The heat of a board does not reach the parts around it.
+- Bought parts cannot be placed from a STEP file yet.
+- An assembly takes up to 100 different parts and 2,000 placed ones. A circuit board counts as one of each.
 
 ## Describe a part, with your ChatGPT plan
 

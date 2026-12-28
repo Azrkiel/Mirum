@@ -67,6 +67,7 @@ and anything that people rely on for their safety looked at by an expert.
 | `board.html` | The board from both sides. Point at copper for its net, voltage and current. Click a fault to go there |
 | `kicad/` | The project for KiCad 8 or newer: drawing, board, rules and library. Only for a board in Reverie |
 | `<name>-solid.step`, `view.html` | The solid, as one assembly, and its 3D view. `--no-solid` leaves them out |
+| `board.json` | What an assembly needs to know about the board, so that adding this folder to one takes no time |
 | `automatic.json` | The places and tracks that were found, where the source says `automatic` |
 
 The solid has the exact outline, thickness and holes. Vias are left out. A part is a plain box or cylinder with the size of its package.
@@ -81,5 +82,7 @@ assembly in Reverie, so a case can be built around it. The board, and its plate 
 | `at_j1`, `at_j2`, ... | The middle of each connector, by its name, on the side of the board where it stands |
 
 So `place board = pcb { attach = [under_hole_1, post.top]; }` stands the whole board on a post.
+[Circuit boards in an assembly](terminal.md#circuit-boards-in-an-assembly) says how to put one in a case, with its checks. For an example, see
+`examples/assemblies/lamp-case`.
 
 An outline of more than 45 lines and bows has no solid yet, and a solid takes the 120 widest holes.

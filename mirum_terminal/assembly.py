@@ -6,9 +6,11 @@ compiler sees them and in every file that is saved. Nothing else about the langu
 """
 from __future__ import annotations
 
+import contextlib
 import hashlib
+import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cached_property, lru_cache
 from pathlib import Path
 
@@ -20,6 +22,9 @@ MAX_PLACED = 2000  # parts it places, every copy counted: more than a browser pa
 MAX_FILE = 4 * 1024 * 1024  # of a file with several designs in it
 PARTS = 'parts'  # the folder beside an assembly with the designs it places
 OVERLAP = 'Parts take up the same space'  # how a refusal for that starts
+MAX_BUILT = 400, 6000  # the same two limits with everything on the circuit boards counted too
+BOARDS = 'boards'  # the folder beside an assembly with its circuit boards: their solids, and what is known about them
+KEPT = '// mirum board '  # how a line of a file with several designs starts that says what is known about a board
 LOCK = 'mirum.lock'  # which hash is which design (the language's own lock file)
 
 
@@ -71,9 +76,33 @@ def _targets(source: bytes, new) -> bytes:
 # ------------------------------------------------------------------ a model
 
 @dataclass(frozen=True)
+class BoardRecord:
+    """What Mirum found out about a circuit board when it made its solid (``circuits/mount.py``), as text, so that a model
+    stays something that can be compared and kept."""
+    text: str
+
+    @staticmethod
+    def of(record: dict) -> 'BoardRecord':
+        checks = record.get('checks')
+        if not isinstance(record.get('title'), str) or not isinstance(checks, list) or not all(
+                isinstance(c, dict) and all(isinstance(c.get(k), str) for k in ('text', 'verdict', 'says')) for c in checks):
+            raise ValueError('not what is known about a board')
+        return BoardRecord(json.dumps(record, sort_keys=True, ensure_ascii=True))
+
+    def record(self) -> dict:
+        return json.loads(self.text)
+
+    @property
+    def good(self) -> bool:
+        checks = self.record()['checks']
+        return bool(checks) and all(c['verdict'] == 'passed' for c in checks)
+
+
+@dataclass(frozen=True)
 class Model:
     """An assembly and every design it is made of. Imports name designs, not hashes."""
     units: tuple  # ((name, source), ...), the assembly itself first
+    boards: tuple = ()  # ((name, BoardRecord), ...) of the assemblies among them that are the solid of a circuit board
 
     @property
     def root(self) -> str:
@@ -83,26 +112,109 @@ class Model:
     def sources(self) -> dict:
         return dict(self.units)
 
-    def record(self) -> list:
+    @cached_property
+    def on_board(self) -> dict:
+        """{design: the board whose solid it belongs to}, the solid itself included. No one changes these by hand."""
+        out: dict = {}
+        for board, _ in self.boards:
+            todo = [board]
+            while todo:
+                if (name := todo.pop()) not in out and name in self.sources:
+                    out[name] = board
+                    todo += [i.target for i in _imports(_parse(self.sources[name])) if i.target_kind == 'name']
+        return out
+
+    @cached_property
+    def own(self) -> tuple:
+        """The designs that are not part of a board: the ones a person can change."""
+        return tuple(u for u in self.units if u[0] not in self.on_board)
+
+    def record(self) -> list | dict:
         """For a job: text, in order."""
-        return [[name, source.decode('utf-8')] for name, source in self.units]
+        units = [[name, source.decode('utf-8')] for name, source in self.units]
+        return {'units': units, 'boards': [[name, board.text] for name, board in self.boards]} if self.boards else units
 
     @staticmethod
     def of(record) -> 'Model':
-        return Model(tuple((name, text.encode('utf-8')) for name, text in record))
+        units, boards = (record['units'], record['boards']) if isinstance(record, dict) else (record, ())
+        return Model(tuple((name, text.encode('utf-8')) for name, text in units), tuple((n, BoardRecord(t)) for n, t in boards))
 
     def changed(self, name: str, source: bytes) -> 'Model':
-        return Model(tuple((n, source if n == name else s) for n, s in self.units))
+        return replace(self, units=tuple((n, source if n == name else s) for n, s in self.units))
+
+    def only(self, names) -> 'Model':
+        """The model with these designs and no others."""
+        return Model(tuple(u for u in self.units if u[0] in names), tuple(b for b in self.boards if b[0] in names))
 
     def kind(self, name: str) -> str:
         return (head(self.sources[name]) or ('part',))[0]
 
 
-def make_model(sources) -> Model:
-    """The model of a list of sources. The assembly that no other one places is the whole thing."""
+def _renamed(name: str, source: bytes, new: dict) -> bytes:
+    """A design with other names for what it places and for itself, ``new`` being {old: new}."""
+    source = _targets(source, lambda i: new.get(i.target) if i.target_kind == 'name' else None)
+    if new.get(name, name) == name:
+        return source
+    source, n = re.subn(rb'^((?:\s|//[^\n]*\n)*language[^;]*;(?:\s|//[^\n]*\n)*(?:part|assembly)\s+)' + name.encode() + rb'\b',
+                        lambda m: m[1] + new[name].encode(), source, count=1)
+    if n != 1:
+        raise SizeError(f'The design {label(name)} cannot get another name')
+    return source
+
+
+def joined(model: Model, other: Model, *, root: str | None = None) -> tuple[Model, str]:
+    """(``model`` with every design of ``other`` in it too, what the first design of ``other`` is called there). A design that is there
+    already with the same text is not there twice, and one with the same name and another text gets a name of its own. ``root``:
+    what the first design is to be called."""
+    have, said = model.sources, {n: b.record() | {'file': None} for n, b in model.boards}
+    boards, new, units = dict(other.boards), {}, {}
+
+    def one(name: str) -> None:
+        if name in new or name not in other.sources:
+            return
+        for item in _imports(_parse(other.sources[name])):  # what it places comes first, because their names are in its text
+            if item.target_kind == 'name':
+                one(item.target)
+        first, k = root if root is not None and name == other.root else name, 1
+        record = boards[name].record() | {'file': None} if name in boards else None
+        while True:
+            new[name] = first if k == 1 else f'{first}_{k}'
+            source = _renamed(name, other.sources[name], new)
+            if new[name] in have:
+                if have[new[name]].split() == source.split() and said.get(new[name]) == record:
+                    return
+            elif new[name] not in units and (k == 1 or new[name] not in other.sources):
+                units[new[name]] = source
+                return
+            k += 1
+    for name, _ in other.units:
+        one(name)
+    order = [new[n] for n, _ in other.units if new[n] in units]
+    return Model((*model.units, *((n, units[n]) for n in order)),
+                 (*model.boards, *((new[n], b) for n, b in other.boards if new[n] in units))), new[other.root]
+
+
+def is_board(source: bytes) -> bool:
+    """Whether a source is a circuit board in Reverie 0.6."""
+    return bool(re.search(rb'^\s*(?://[^\n]*\n\s*)*language\s+mirum\s+"0\.6"', source))
+
+
+def make_model(sources, *, say=None) -> Model:
+    """The model of a list of sources. The assembly that no other one places is the whole thing. With ``say``, which hears how
+    it goes, a circuit board among them is made into its solid first."""
     use_backend()
     from engineering.language.diagnostics import ReverieError
     programs: dict = {}
+    boards: tuple = ()
+    sources = list(sources)
+    for source in [s for s in sources if is_board(s)]:
+        if say is None:
+            raise SizeError('A circuit board cannot be written here. Make it with "mirum board" and place that')
+        from .circuits import mount
+        made, _ = mount.from_text(source, say)
+        sources.remove(source)
+        sources += [s for _, s in made.units if s not in sources]
+        boards += made.boards
     for source in sources:
         try:
             program = _parse(source)
@@ -128,7 +240,7 @@ def make_model(sources) -> Model:
     visit(roots[0])
     if idle := [n for n in programs if n not in order]:
         raise SizeError(f'The assembly does not use {", ".join(idle)}. Place it, or leave it out')
-    return Model(tuple((n, programs[n][1]) for n in order))
+    return Model(tuple((n, programs[n][1]) for n in order), boards)
 
 
 def _refused(diagnostic, unit: str) -> reverie.DesignError:
@@ -162,6 +274,11 @@ class Compiled:
     def placed(self) -> int:
         return self.unit(self.model.root).leaves
 
+    @cached_property
+    def things(self) -> int:
+        """What it places, a circuit board counted as one."""
+        return sum(n for _, n in parts_list(self))
+
 
 @lru_cache(512)
 def _compile_part(source: bytes):
@@ -182,8 +299,10 @@ def compile_model(model: Model) -> Compiled:
     from engineering.language.diagnostics import ReverieError
     from engineering.language.units import compile_units
     from engineering.program.adapters.occt import construct_supports
-    if len(model.units) > MAX_DESIGNS:
-        raise SizeError(f'It is made of {len(model.units)} different designs. Mirum in the terminal takes up to {MAX_DESIGNS}')
+    if len(model.own) + len(model.boards) > MAX_DESIGNS:
+        raise SizeError(f'It is made of {len(model.own) + len(model.boards)} different designs. Mirum in the terminal takes up to {MAX_DESIGNS}')
+    if len(model.units) > MAX_BUILT[0]:
+        raise SizeError(f'Its circuit boards have {len(model.units)} different bodies. Mirum in the terminal takes up to {MAX_BUILT[0]}')
     linked, hashes = {}, {}
 
     def link(name: str, above: tuple):
@@ -222,8 +341,10 @@ def compile_model(model: Model) -> Compiled:
         support = construct_supports(out.unit(name).ir, 'occt')
         if not support.supported:
             raise _unsupported(support.diagnostics[0], name)
-    if out.placed > MAX_PLACED:
-        raise SizeError(f'It places {out.placed:,} parts. Mirum in the terminal takes up to {MAX_PLACED:,}')
+    if out.things > MAX_PLACED:
+        raise SizeError(f'It places {out.things:,} parts. Mirum in the terminal takes up to {MAX_PLACED:,}')
+    if out.placed > MAX_BUILT[1]:
+        raise SizeError(f'It places {out.placed:,} parts with everything on its circuit boards. Mirum in the terminal takes up to {MAX_BUILT[1]:,}')
     return out
 
 
@@ -245,7 +366,7 @@ def _one_part(program, name: str) -> None:
 
 def _shared(model: Model) -> tuple[dict, dict]:
     """({size name: [designs that have it]} for a size with one value everywhere, {design: its sizes})."""
-    own = {name: {s.key: s for s in reverie.sizes(source)} for name, source in model.units}
+    own = {name: {s.key: s for s in reverie.sizes(source)} for name, source in model.own}
     where: dict = {}
     for name, sizes in own.items():
         for key in sizes:
@@ -321,18 +442,75 @@ def files(compiled: Compiled, stem: str) -> dict:
     from engineering.program.part_units import lock_bytes
     root = compiled.model.root
     out = {f'{stem}.mir': compiled.linked[root]}
-    out |= {f'{PARTS}/{file_name(n)}.mir': compiled.linked[n] for n, _ in compiled.model.units if n != root}
+    out |= {f'{PARTS}/{file_name(n)}.mir': compiled.linked[n] for n, _ in compiled.model.own if n != root}
+    for name, board in compiled.model.boards:
+        folder = f'{BOARDS}/{file_name(name)}'
+        inside = _closure(compiled.model, name)
+        out |= {f'{folder}/{file_name(n)}.mir': compiled.linked[n] for n in inside}
+        out[f'{folder}/board.json'] = kept_board(compiled.model, name, board)
+        if (said := board.record()).get('source'):  # for a person, who can change it here
+            out[f'{folder}/{file_name(name)}-source.mir'] = said['source'].encode()
     out[LOCK] = lock_bytes({n: f'sha256:{h}' for n, h in compiled.hashes.items()})
+    return out
+
+
+def kept_board(model: Model, name: str, board: BoardRecord) -> bytes:
+    return (json.dumps({'design': name, 'solid': _own_hash(model, name), **board.record()}, indent=1) + '\n').encode()
+
+
+def _closure(model: Model, name: str) -> list:
+    out, todo = [], [name]
+    while todo:
+        if (n := todo.pop(0)) not in out and n in model.sources:
+            out.append(n)
+            todo += [i.target for i in _imports(_parse(model.sources[n])) if i.target_kind == 'name']
     return out
 
 
 def one_file(model: Model) -> bytes:
     """All its designs one after the other, by name, for a file that is kept or sent on its own."""
-    return b'\n'.join(source.rstrip() + b'\n' for _, source in model.units)
+    lines = [f'{KEPT}{json.dumps({"design": n, "solid": _own_hash(model, n), **b.record()})}\n'.encode() for n, b in model.boards]
+    return b'\n'.join([*(source.rstrip() + b'\n' for _, source in model.units), *lines])
+
+
+def _own_hash(model: Model, name: str) -> str:
+    """What a board's solid is known by: the hash of its source with every design in it."""
+    return hashlib.sha256(b'\0'.join(model.sources[n].rstrip() for n in _closure(model, name))).hexdigest()
+
+
+def _with_boards(model: Model, said: list) -> tuple[Model, list]:
+    """(``model`` with what is known about its circuit boards, notes). What was found out about a board counts for the solid
+    that was made with it and for no other."""
+    boards, notes = list(model.boards), []
+    for text in said:
+        try:
+            record = json.loads(text)
+            name, solid = record.pop('design'), record.pop('solid')
+            board = BoardRecord.of(record)
+        except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+            notes.append('What is known about one of its circuit boards cannot be read, so its checks are not shown.')
+            continue
+        if name not in model.sources or name in dict(boards):
+            continue
+        if _own_hash(model, name) != solid:
+            notes.append(f'The solid of the board {label(name)} was changed after Mirum made it, so its checks no longer count.')
+            continue
+        boards.append((name, board))
+    return replace(model, boards=tuple(boards)), notes
+
+
+def _changed_source(known: bytes, source: bytes) -> str | None:
+    """The name of a saved board when ``source`` is not the text it was made from."""
+    try:
+        said = json.loads(known)
+        return said['design'] if isinstance(said['source'], str) and said['source'].split() != source.decode('utf-8', 'replace').split() else None
+    except (ValueError, KeyError, TypeError, RecursionError):
+        return None
 
 
 def split(text: bytes) -> list:
     """The designs in a file, which can hold several."""
+    text = re.sub(rb'(?m)^' + re.escape(KEPT.encode()) + rb'.*\n?', b'', text)
     found = re.split(rb'(?m)^(?=language mirum )', text)
     if len(found) < 3:
         return [text]
@@ -347,28 +525,58 @@ def _read(path: Path) -> bytes:
         raise SizeError(f'Cannot read {plain(path, 200)}: {exc.strerror}') from None
 
 
-def load(path: Path) -> tuple[Model, tuple]:
+def load(path: Path, say=lambda text: None, *, as_board: bool = False) -> tuple[Model, tuple]:
     """(the model of an assembly's file, what to say about it). The designs it names are looked for beside it and in its
-    ``parts`` folder: by hash, and by name when the file was changed since Mirum saved it."""
+    ``parts`` folder: by hash, and by name when the file was changed since Mirum saved it. A circuit board that it names
+    is made into its solid, which ``say`` hears about, unless that was saved with it. ``as_board``: the file is itself the
+    solid of a board, in the folder that Mirum made for the board."""
     use_backend()
     from engineering.language.diagnostics import ReverieError
     from engineering.program.part_units import read_lock
     root = _read(path)
     if len(several := split(root)) > 1:
-        return make_model(several), ()
+        model, notes = _with_boards(make_model(several, say=say), re.findall(rb'(?m)^' + re.escape(KEPT.encode()) + rb'(.*)$', root))
+        return model, tuple(notes)
     try:
         locked = {h[7:]: n for n, h in read_lock((path.parent / LOCK).read_bytes()).items()}
     except (OSError, ValueError, RecursionError):
         locked = {}
     by_hash, by_name = {}, {}
-    beside = [p for folder in (path.parent / PARTS, path.parent) if folder.is_dir()
+    solids, known, again = [], [], {}  # again: a board whose source someone changed since, to be made again
+    for folder in sorted((path.parent / BOARDS).glob('*/'))[:MAX_DESIGNS]:
+        try:
+            text = (folder / 'board.json').read_bytes()[:MAX_FILE]
+        except OSError:
+            continue
+        if (source := folder / f'{folder.name}-source.mir').is_file() and (name := _changed_source(text, _read(source))):
+            again[name] = source
+            continue
+        solids.append(folder)
+        known.append(text)
+    beside = [p for folder in (path.parent / PARTS, path.parent, *solids) if folder.is_dir()
               for p in sorted(folder.glob('*.mir'))[:500] if p.resolve() != path.resolve()]
     for p in beside:
         source = _read(p)
         by_hash.setdefault(hashlib.sha256(source).hexdigest(), source)
-        if (found := head(source)) and found[0] != 'design':
+        if (found := head(source)) and found[0] in ('part', 'assembly'):
             by_name.setdefault(found[1], []).append((p, source))
-    out, notes = {}, []
+    out, notes, boards = {}, [], []
+
+    def board(wanted: str) -> str | None:
+        """Makes the circuit board of that name, when there is one beside the assembly, and gives the name of its solid."""
+        from .circuits import mount
+        at = again.get(wanted) or next((p for folder in (path.parent, path.parent / PARTS, path.parent / BOARDS) if (p := mount.beside(folder, wanted))), None)
+        if at is None:
+            return None
+        if wanted in again:
+            notes.append(f'The source of the {board_title(wanted)} was changed after Mirum saved it, so its solid was made again.')
+        made, _ = mount.from_file(at, say)
+        for n, s in made.units:
+            if n in out and out[n][1] != s:
+                raise SizeError(f'Two of its designs are called {n}. Give each its own name')
+            out[n] = (s, s)
+        boards.extend(made.boards)
+        return made.root
 
     def one(source: bytes, line: str) -> str:
         """Takes a design in, with everything it places, and gives its name."""
@@ -381,8 +589,8 @@ def load(path: Path) -> tuple[Model, tuple]:
             if out[name][0] != source:
                 raise SizeError(f'Two of its designs are called {name}. Give each its own name')
             return name
-        if len(out) >= MAX_DESIGNS:
-            raise SizeError(f'It is made of more than {MAX_DESIGNS} different designs')
+        if len(out) >= MAX_BUILT[0]:
+            raise SizeError(f'It is made of more than {MAX_BUILT[0]} different designs')
         out[name] = (source, b'')
         named = {i.name: find(i) for i in _imports(program)}
         out[name] = (source, _targets(source, lambda i: named[i.name]))
@@ -396,6 +604,8 @@ def load(path: Path) -> tuple[Model, tuple]:
         if not found:
             if item.target_kind == 'string':
                 return None  # the compiler says what is wrong with it
+            if made := board(wanted or item.name):
+                return made
             raise SizeError(f'{plain(path.name, 80)} uses a {item.unit} called {wanted or item.name}, and there is no design of it '
                             f'in {PARTS} or beside it. Keep the whole folder together')
         if len(found) > 1:
@@ -405,7 +615,12 @@ def load(path: Path) -> tuple[Model, tuple]:
             notes.append(f'{at.name} was changed after Mirum saved it, and is used as it is now.')
         return one(source, item.name)
     root_name = one(root, path.stem)
-    return Model(((root_name, out[root_name][1]), *((n, s) for n, (_, s) in out.items() if n != root_name))), tuple(dict.fromkeys(notes))
+    model = Model(((root_name, out[root_name][1]), *((n, s) for n, (_, s) in out.items() if n != root_name)), tuple(boards))
+    if as_board:
+        with contextlib.suppress(OSError):
+            known.append((path.parent / 'board.json').read_bytes()[:MAX_FILE])
+    model, more = _with_boards(model, known)
+    return model, tuple(dict.fromkeys([*notes, *more]))
 
 
 def parts_in(folder: Path) -> list:
@@ -419,25 +634,30 @@ def ready_made(name: str) -> tuple[Model, tuple]:
     return load(reverie.DESIGNS / name / f'{name}.mir')
 
 
-def from_file(path: Path) -> Shape:
-    model, notes = load(path)
+def from_file(path: Path, say=lambda text: None) -> Shape:
+    model, notes = load(path, say)
     title = plain(path.stem.replace('-', ' ').replace('_', ' '), 60).capitalize() or 'Assembly'
     return shape(model, id=slug(path.stem), title=title, notes=notes)
 
 
 # ------------------------------------------------------------------ what is in it
 
-def parts_list(compiled: Compiled) -> list:
-    """[(design, how many are placed)] of the parts, in the order they come up."""
-    count = {name: 0 for name in compiled.parts}
+def board_title(name: str) -> str:
+    return f'{label(name)} circuit board'
+
+
+def parts_list(compiled: Compiled, unit: str | None = None) -> list:
+    """[(design, how many are placed)] of the parts of the whole, or of ``unit``, in the order they come up. A circuit board is one part."""
+    on, boards = compiled.model.on_board, dict(compiled.model.boards)
+    count = {name: 0 for name, _ in compiled.model.units if name in boards or name not in on and compiled.unit(name).unit_kind != 'assembly'}
 
     def walk(name: str, times: int):
         unit = compiled.unit(name)
-        if unit.unit_kind != 'assembly':
+        if name in boards or unit.unit_kind != 'assembly':
             count[name] += times
             return
         child = {c['name']: compiled.names[c['content_sha256']] for c in unit.record['children']}
         for p in unit.record['placements'] + unit.record['arrays']:
             walk(child[p['child']], times * p.get('count', 1))
-    walk(compiled.model.root, 1)
+    walk(unit or compiled.model.root, 1)
     return list(count.items())
