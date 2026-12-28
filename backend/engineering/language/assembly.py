@@ -350,7 +350,7 @@ class _Assembly:
         if self.import_fn is None:
             raise self.err('MEL-C028', item.target_span, f'no store entry for {item.target[:19]}...')
         child = self.import_fn(item)
-        if child.unit != item.unit:
+        if (child.unit == 'assembly') != (item.unit == 'assembly'):
             if item.unit == 'part':
                 raise self.err('MEL-C032', item.target_span, f'{item.target[:19]}... is an assembly; import it '
                                'with use assembly')

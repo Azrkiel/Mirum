@@ -189,6 +189,9 @@ CONSTRUCTION = {
     'MEL-C037': 'Not a name for a part',  # Reverie 0.6
     'MEL-C038': 'A net that cannot be',  # Reverie 0.6
     'MEL-C039': 'A check or a simulation that cannot be judged',  # Reverie 0.6
+    'MEL-C040': 'Neither an assembly nor a solid',  # Reverie 0.7
+    'MEL-C041': 'A joint that cannot be',  # Reverie 0.7
+    'MEL-C042': 'A solid that cannot be',  # Reverie 0.7
 }
 RESOURCE = {
     'MEL-R001': 'More than 2,000 steps',
@@ -211,6 +214,7 @@ EXECUTION = {
     'MEL-X004': 'Result is not exactly one valid solid',
     'MEL-X005': 'Backend unavailable',
     'MEL-X006': 'The circuit engine refused the board',  # Reverie 0.6
+    'MEL-X007': 'The STEP file of a solid cannot be used',  # Reverie 0.7
 }
 HINTS.update({
     'MEL-C001': 'A design either fills in a capability (field = value;) or builds a shape with steps; split it.',
@@ -261,6 +265,9 @@ HINTS.update({
     'MEL-C038': 'Put each pin in one net, join at least two pins, and lead a track only to pins of its own net.',
     'MEL-C039': 'Simulate op or transient, call the net that voltages are measured from GND, and measure a current or a '
                 'power in a part with two pins.',
+    'MEL-C040': 'Write designs and parts in 0.5 and boards in 0.6; a 0.7 file holds one assembly or one solid.',
+    'MEL-C041': 'Move each item by one joint, from the smaller to the larger value, and let joints ride on each other in no ring.',
+    'MEL-C042': 'A solid holds file = sha256:<64 hex digits>, maker and number if they are known, lets, and points as exports.',
     'MEL-R001': 'Use at most 2,000 steps.',
     'MEL-R002': 'Use at most 256 pattern instances in total.',
     'MEL-R003': 'Point the alias at its target directly; chains are limited to depth 8.',
@@ -280,6 +287,7 @@ HINTS.update({
     'MEL-X004': 'Make the design produce one connected solid.',
     'MEL-X005': 'Retry when the backend is available.',
     'MEL-X006': 'Change what the message names; the engine could not make the board with it.',
+    'MEL-X007': 'Use a STEP file that holds at least one closed solid body.',
 })
 
 _SNIPPET = 64

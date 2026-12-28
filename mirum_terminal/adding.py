@@ -4,18 +4,18 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from . import assembly, reverie, shapes, use_backend
+from . import assembly, reverie, shapes, solids, use_backend
 from .assembly import Model
 from .shapes import SizeError, plain, slug
 
 MOST = 24  # folders in the list
-STEP = ('.step', '.stp')
+STEP = solids.STEP
 BOARD_FILES = ('.kicad_pcb', '.kicad_pro', '.kicad_sch')
 
 
 def find(what, root: Path, say=lambda text: None) -> Model:
-    """The design that ``what`` names, with everything it needs: a folder that Mirum made, a .mir file, a board of KiCad or a
-    ready-made shape."""
+    """The design that ``what`` names, with everything it needs: a folder that Mirum made, a .mir file, a board of KiCad, the
+    STEP file of a bought part or a ready-made shape."""
     if not isinstance(what, str) or not what.strip() or len(what) > 1000 or '\0' in what:
         raise SizeError('Say which file or folder it is')
     what = what.strip().strip('"')
@@ -46,6 +46,8 @@ def _folder(folder: Path, say) -> Model:
     boards = [p for p in found if _is_board(p)] or sorted(folder.glob('*.kicad_pcb'))
     if len(boards) == 1:
         return _board(boards[0], say)
+    if not found and len(files := sorted(p for p in folder.glob('*') if p.suffix.lower() in STEP)) == 1:
+        return _file(files[0], say)
     if len(found) != 1:
         raise SizeError(f'There are {len(found)} designs in {folder}. Give the file itself' if found else
                         f'There is no design in {folder}. Parts that you describe have one, and so do circuit boards')
@@ -56,9 +58,12 @@ def _file(path: Path, say) -> Model:
     kind = path.suffix.lower()
     if kind in BOARD_FILES or kind == '.mir' and _is_board(path):
         return _board(path, say)
+    if kind in STEP:
+        return solids.from_file(path, say)
     if kind != '.mir':
-        raise SizeError(f'{plain(path.name, 80)} cannot be placed. Give a part or an assembly that Mirum made (its folder or its .mir file), '
-                        'or a circuit board (.mir or .kicad_pcb)')
+        mesh = ' It is a mesh, which has no exact shape; ask its maker for a STEP file.' if kind in ('.stl', '.obj', '.3mf') else ''
+        raise SizeError(f'{plain(path.name, 80)} cannot be placed.{mesh} Give a part or an assembly that Mirum made (its folder or its .mir file), '
+                        'a circuit board (.mir or .kicad_pcb), or the STEP file of a bought part (.step or .stp)')
     source = assembly._read(path)
     if len(assembly.split(source)) > 1 or assembly.is_assembly(source):
         model, _ = assembly.load(path, say)

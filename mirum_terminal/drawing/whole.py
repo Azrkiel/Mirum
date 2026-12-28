@@ -29,6 +29,7 @@ class Kind:
     board: bool = False
     given: Given = field(default_factory=Given)
     note: str = ''  # what takes the place of a material, for what is not made from one
+    bought: bool = False
 
 
 @dataclass
@@ -659,11 +660,13 @@ def draw(kinds: list, placed: list, apart: list, moves: list, *, title: str, mod
         said.append('EACH COLUMN IS READ FROM THE BOTTOM UP, AND THE FIRST ONE IS AT THE LEFT.')
     if boards:
         said.append(f'NO. {", ".join(map(str, boards))}: CIRCUIT BOARD{"S" * (len(boards) > 1)}, MADE FROM THE FILES IN THE FOLDER NAMED IN THE LIST.')
+    if bought := [n for n, k in zip(numbers, kinds) if k.bought]:
+        said.append(f'NO. {", ".join(map(str, bought))}: BOUGHT, NOT MADE. NO DRAWING.')
     for k, sheet in enumerate([second, *(s for s in lists if s is not second)]):
         page.foot(sheet, outer, said if k == 0 else [], title=title, scale='NONE', **about)
     sheets, drawn, left = [first, second, *(s for s in lists if s is not second)], {}, []
     for k, kind in enumerate(kinds):
-        if kind.board:
+        if kind.board or kind.bought:
             continue
         if not more():
             left.append((k, 'there was no time left for it'))

@@ -75,6 +75,13 @@ class Ref:
 
 
 @dataclass(frozen=True)
+class ContentHash:
+    """Reverie 0.7: ``sha256:<64 hex digits>`` as the value of a solid's ``file``."""
+    text: str
+    span: Span = field(compare=False, repr=False)
+
+
+@dataclass(frozen=True)
 class ListV2:
     items: tuple['ValueV2', ...]
     span: Span = field(compare=False, repr=False)
@@ -115,7 +122,7 @@ class Paren:
 
 
 EXPRESSION_NODES = (BinOp, Neg, Sqrt, Paren)
-ValueV2 = Union[Quantity, String, ListV2, Ref, BinOp, Neg, Sqrt, Paren]
+ValueV2 = Union[Quantity, String, ListV2, Ref, BinOp, Neg, Sqrt, Paren, ContentHash]
 
 
 @dataclass(frozen=True)
@@ -347,5 +354,5 @@ class ProgramV2:
     close_notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
     end_comments: tuple[str, ...] = field(default=(), compare=False, repr=False)
     components: tuple[ComponentDecl, ...] = ()  # Reverie 0.4: in source order, before the design
-    unit_kind: str = 'design'  # Reverie 0.4 (U2): 'design' or 'part'; 0.5 (U3): or 'assembly'; 0.6: 'board'
+    unit_kind: str = 'design'  # Reverie 0.4 (U2): 'design' or 'part'; 0.5 (U3): or 'assembly'; 0.6: 'board'; 0.7: or 'solid'
     header: tuple = ()  # Reverie 0.4 (U2): a part's ExportDecl and Measured clauses, in source order

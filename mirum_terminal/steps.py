@@ -146,6 +146,35 @@ class Values:
                  'plain': isinstance(let.value, Quantity), 'uses': uses[n]} for n, let in self.lets.items()]
 
 
+def _shown_points(design) -> list:
+    return [{'name': e.name, 'label': label(e.name), 'at': [design._amount(v) for v in e.value.items]} for e in _points(design.program)]
+
+
+class Solid(Values):
+    """A bought part: a STEP file with points, and nothing to change in its shape. ``DesignError`` when it does not compile."""
+
+    def __init__(self, source: bytes):
+        use_backend()
+        self.compiled = reverie.compile_solid(source)
+        from engineering.language.lower_construct import _Compiler
+        from engineering.language.parser import parse_construction
+        from engineering.language.syntax import LetDecl
+        self.source, self.program = source, parse_construction(source)
+        self.lets = {i.name: i for i in self.program.items if isinstance(i, LetDecl)}
+        self.names, self.steps = set(self.lets), {}
+        self._values = _Compiler(self.program, source, None, lambda span: None)
+        for let in self.lets.values():
+            self._values._let(let)
+
+    def record(self) -> dict:
+        from . import solids
+        found = solids.known(self.compiled.file_sha256)
+        low, high = (found['bbox'][:3], found['bbox'][3:]) if found else ([0] * 3, [0] * 3)
+        return {'points': _shown_points(self), 'sizes': self._sizes(), 'tree': [], 'unused': [], 'steps': {}, 'source': _lines(self.source),
+                'bought': {'maker': self.compiled.maker or '', 'number': self.compiled.number or '', 'bodies': found['bodies'] if found else None,
+                           'size': ' x '.join(number(round(b - a, 2)) for a, b in zip(low, high)) + ' mm' if found else None}}
+
+
 class Design(Values):
     """A design that compiles, read as steps. ``DesignError`` when it does not."""
 
@@ -255,9 +284,7 @@ class Design(Values):
 
     def points(self) -> list | None:
         """The points that an assembly attaches things to. None for a design that is no part, which cannot have any."""
-        if self.program.unit_kind != 'part':
-            return None
-        return [{'name': e.name, 'label': label(e.name), 'at': [self._amount(v) for v in e.value.items]} for e in _points(self.program)]
+        return _shown_points(self) if self.program.unit_kind == 'part' else None
 
     def _step(self, step) -> dict:
         chosen = {f.name: f.value for f in step.fields}
@@ -437,7 +464,7 @@ def _name_text(text, taken) -> str:
     if not re.match(r'[a-z]', name):
         raise EditError('Start the name with a letter')
     if name in ('language', 'mirum', 'design', 'let', 'name', 'require', 'true', 'false', 'null', 'sqrt', 'use', 'part', 'component', 'where', 'requires',
-                'ensures', 'and', 'export', 'assembly', 'place', 'array', 'check'):
+                'ensures', 'and', 'export', 'assembly', 'place', 'array', 'check', 'joint', 'solid'):
         raise EditError(f'"{name}" means something in the language already. Choose another name')
     if name in taken:
         raise EditError(f'Something else is called {label(name)} already')
@@ -460,17 +487,19 @@ def _patched(source: bytes, *ops) -> bytes:
     raise EditError(plain(error['message'], 300))
 
 
-def change(source: bytes, edit: dict) -> Change:
-    """The design after one edit, compiled. ``EditError`` when it cannot be made; ``source`` is then still right."""
-    design = Design(source)
+def change(source: bytes, edit: dict, *, bought: bool = False) -> Change:
+    """The design after one edit, compiled. ``EditError`` when it cannot be made; ``source`` is then still right. ``bought``: it is
+    the STEP file of a bought part."""
+    Read, edits = (Solid, _BOUGHT_EDITS) if bought else (Design, _EDITS)
+    design = Read(source)
     do = edit.get('do')
-    make = _EDITS.get(do) if isinstance(do, str) else None
+    make = edits.get(do) if isinstance(do, str) else None
     if make is None:
         raise EditError('Mirum does not know that change')
     try:
         made = make(design, edit)
         if made.source != source:
-            Design(made.source)
+            Read(made.source)
     except reverie.DesignError as exc:
         facts = exc.facts
         at = str(facts['line']) if do == 'code' and 'line' in facts else None
@@ -656,7 +685,7 @@ def _rename(design: Design, edit: dict) -> Change:
 def _point(design: Design, edit: dict) -> Change:
     """One point of a part for an assembly to attach things to: a new one ``at`` three numbers, or another place or name for one."""
     from engineering.language.syntax import ExportDecl
-    if design.program.unit_kind != 'part':
+    if design.program.unit_kind not in ('part', 'solid'):
         raise EditError('Only a part of an assembly has points')
     header, at = list(design.program.header), {e.name: e for e in _points(design.program)}
     taken = design.names | {e.name for e in header if isinstance(e, ExportDecl)}
@@ -703,6 +732,26 @@ def _as_written(design: Design, value: float) -> str:
         if fits:
             return text.format(fits[0]) if len(fits) == 1 else mm(round(value, 6))
     return mm(round(value, 6))
+
+
+def _said(design: Solid, edit: dict) -> Change:
+    """Who makes a bought part, or under what number."""
+    from engineering.language.formatter import _value
+    from engineering.language.syntax import Field, String
+    what, text = edit['what'], edit['text']
+    if what not in ('maker', 'number') or not isinstance(text, str):
+        raise EditError('Mirum could not read that change')
+    text = ' '.join(plain(text, 400).split())
+    if len(text) > 200:
+        raise EditError('Use up to 200 characters')
+    items, at = list(design.program.items), next((k for k, i in enumerate(design.program.items) if isinstance(i, Field) and i.name == what), None)
+    if not text:
+        items = [i for k, i in enumerate(items) if k != at]
+    else:
+        from engineering.language.parser import parse_construction
+        made = parse_construction(f'language mirum "0.7";\nsolid a {{\n  {what} = {_value(String(text, None))};\n}}\n'.encode()).items[0]
+        items = [*items, made] if at is None else [replace(made, notes=i.notes) if k == at else i for k, i in enumerate(items)]
+    return Change(_write(design.program, items), f'Changed the {what} of {label(design.program.design)}')
 
 
 def _code(design: Design, edit: dict) -> Change:
@@ -1016,3 +1065,4 @@ def _add_pattern(design: Design, edit: dict) -> Change:
 
 _EDITS = {'set': _set, 'outline': _outline, 'size': _size, 'new size': _new_size, 'rename': _rename, 'point': _point, 'code': _code,
           'delete': _delete, 'move': _move, 'add': _add}
+_BOUGHT_EDITS = {'size': _size, 'new size': _new_size, 'rename': _rename, 'point': _point, 'code': _code, 'said': _said, 'delete': _delete}
