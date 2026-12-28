@@ -223,6 +223,12 @@ def assembly(job: dict, occt) -> dict:
     from mirum_terminal.assembly import Model, compile_model, label
     from mirum_terminal.worker import Between
     compiled = compile_model(Model.of(job['model']))
+    if 'pocket' in job:
+        from mirum_terminal.circuits.pocket import NoRoom, inside
+        try:
+            return {'pocket': inside(_part_shape(occt, job['unit'], compiled), **job['pocket'])}
+        except (NoRoom, occt.StepFailure) as exc:
+            return {'pocket': {'refused': str(exc) if isinstance(exc, NoRoom) else exc.message}}
     top = assembly_tree.load(compiled.graph)[1][compiled.hashes[job['unit']]]
     shapes = {}
     for h, part in assembly_tree.parts_of(top).items():

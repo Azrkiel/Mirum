@@ -18,6 +18,7 @@ import tempfile
 import threading
 import traceback
 from dataclasses import dataclass, field
+from fractions import Fraction
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -197,6 +198,15 @@ def _reason(failed: dict, kind: str | None) -> str:
     return f'{message[:1].upper()}{message[1:]}.'
 
 
+def _under(board: Model, post: list, origin: list) -> str:
+    """What a board calls the lower side of its hole over ``post``."""
+    want = [post[0] - origin[0], post[1] - origin[1], 0]
+    for e in assembly.compile_model(board).unit(board.root).interface['exports']:
+        if e['name'].startswith('under_') and max(abs(float(Fraction(v)) - w) for v, w in zip(e['point'], want)) < 1e-4:
+            return e['name']
+    raise SizeError('The board has no hole over the first point')
+
+
 @dataclass
 class Session:
     opened: Opened
@@ -260,7 +270,7 @@ class Session:
         shown = [n for n, _ in model.units if n in boards or n not in model.on_board]
         return {'root': model.root, 'open': unit, 'things': sum(n for _, n in assembly.parts_list(compiled, unit)), 'designs': [
                     {'name': n, 'label': assembly.label(n), 'count': count.get(n), 'assembly': n not in count,
-                     'board': boards[n] | {'source': None, 'good': dict(model.boards)[n].good} if n in boards else None} for n in shown],
+                     'board': boards[n] | {'good': dict(model.boards)[n].good} if n in boards else None} for n in shown],
                 'shared': {key: [assembly.label(n) for n in at if n != unit] for key, at in same.items() if unit in at and len(at) > 1}}
 
     def edit(self, asked: dict) -> dict:
@@ -317,12 +327,58 @@ class Session:
                 if board not in dict(model.boards):
                     return {'refused': 'That board is not in the assembly any more'}
                 from .circuits import mount
-                edit = {'do': 'make again', 'board': board, 'found': mount.again(dict(model.boards)[board], say)}
+                text = asked.get('text')
+                if text is not None and not isinstance(text, str):
+                    return {'refused': 'Mirum could not read that code'}
+                found = mount.again(dict(model.boards)[board], say) if text is None else mount.from_text(text.replace('\r\n', '\n').encode('utf-8', 'replace'), say)[0]
+                edit = {'do': 'make again', 'board': board, 'found': found}
             else:
                 edit = {'do': 'add', 'spot': asked.get('spot'), 'found': adding.find(asked.get('path'), self.root, say)}
         finally:
             self.progress = ''
         return self.edit({**edit, 'number': number})
+
+    def fit_board(self, asked: dict) -> dict:
+        """A new circuit board for a part of the assembly: the inside of that part less a gap, with a screw hole over each of its
+        ``points``. It stands on them at once."""
+        from .circuits import mount, pocket
+        with self._lock:
+            number, model, unit = self.number, self.source, self.unit
+        if asked.get('number') != number:
+            return self.edit(asked)
+        if not isinstance(model, Model) or model.kind(unit) != 'assembly':
+            return {'refused': 'Only an assembly takes a board'}
+        try:
+            place = placing.Placing(model, unit)
+            name, points = asked['name'], asked['points']
+            case = place.design_of(name)
+            sizes = {k: float(asked[k]) for k in ('gap', 'thickness', 'drill')}
+        except (KeyError, TypeError, ValueError, AttributeError):
+            return {'refused': 'Type the gap, the thickness and the size of the holes as numbers in mm'}
+        for key, low, high, what in (('gap', 0, 50, 'gap'), ('thickness', .2, 10, 'thickness'), ('drill', .5, 20, 'size of the holes')):
+            if not low <= sizes[key] <= high:
+                return {'refused': f'The {what} is between {low:g} and {high} mm'}
+        if model.kind(case) != 'part':
+            return {'refused': 'Choose one part to make a board for, not an assembly'}
+        there = {e['name']: [float(Fraction(v)) for v in e['point']] for e in place.compiled.unit(case).interface['exports'] if e['kind'] == 'point'}
+        if not isinstance(points, list) or not 1 <= len(points) <= 32 or not all(isinstance(p, str) and p in there for p in points) or len(set(points)) != len(points):
+            return {'refused': 'Choose the points that the board lies on'}
+        try:
+            self.progress = 'Measuring the inside'
+            posts = [there[p] for p in points]
+            found = self.engine.ask({'model': model.record(), 'unit': case, 'pocket': {'posts': posts, 'gap': sizes['gap'], 'thickness': sizes['thickness']}}, LOOK_S)
+            if 'failed' in found:
+                return {'refused': _reason(found['failed'], None)}
+            if 'refused' in (found := found['pocket']):
+                return {'refused': f'{found["refused"]}.'}
+            called = steps._name_text(asked.get('called') or f'{case} board', set())
+            made, _ = mount.from_text(pocket.source(called, assembly.label(name), found, posts, **sizes), lambda text: setattr(self, 'progress', text))
+        finally:
+            self.progress = ''
+        reply = self.edit({'do': 'add', 'found': made, 'stands': {'on': name, 'mine': _under(made, posts[0], found['origin']), 'to': points[0]}, 'number': number})
+        if 'refused' not in reply and found['away'] > 1e-6:
+            reply['said'] = f'A board has straight sides, so at a round wall it stays up to {found["away"]:.2f} mm further away than the gap.'
+        return reply
 
     def measure(self, asked: dict) -> dict:
         """Which parts of the open assembly overlap. Not done yet: ask again."""
@@ -470,7 +526,7 @@ class _Handler(BaseHTTPRequestHandler):
         except (ValueError, RecursionError):
             return self._json({'refused': 'Mirum could not read that'}, 400)
         session = self.server.session
-        does = {'edit': session.edit, 'add': session.add, 'look': session.look, 'measure': session.measure, 'save': lambda _: session.save(),
+        does = {'edit': session.edit, 'add': session.add, 'fit': session.fit_board, 'look': session.look, 'measure': session.measure, 'save': lambda _: session.save(),
                 'stop': lambda _: session.engine.stop() or {}, 'open': lambda _: self.server.show(session.folder)}.get(asked)
         if does is None:
             return self._json({'refused': 'Mirum does not know that'}, 404)

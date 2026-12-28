@@ -67,7 +67,10 @@ before the first scored run.
 
 **Built in the first pull request:** boards in assemblies, adding from a file, and points by clicking. What differs from the text above:
 the points of the whole board had come with 252. A board is known by the text of its solid, so its checks stop counting when someone
-edits the solid by hand. The parts on a board get no STEP file of their own. Making a case into a new board is a pull request of its own.
+edits the solid by hand. The parts on a board get no STEP file of their own. 
+
+**Built in the second:** a new board from a case. It uses named points on the posts rather than picked faces, because the points are also what the board
+is attached to. The posts have to point along Z of the case's own design.
 
 ## 5. Stage B: movement
 

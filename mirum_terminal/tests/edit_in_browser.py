@@ -277,6 +277,32 @@ def lamp(page, shot):
     page.click('#undo')
     built(page)
 
+    # A new board for the inside of the case, and a change of its text.
+    for name in ('screw_1', 'screw_2', 'lamp_board'):
+        page.click(f'#tree [data-step={name}]')
+        page.click('#panel button:has-text("Delete")')
+        built(page)
+    page.click('#tree [data-step=case_body]')
+    page.click('#make-board')
+    page.wait_for_selector('#ask-board[open]')
+    assert page.locator('#board-points input:checked').count() == 2
+    shot('4-fit')
+    page.click('#board-make')
+    page.wait_for_selector('#ask-board', state='hidden')
+    built(page)
+    measured(page)
+    assert page.evaluate('chosen') == 'case_board' and '40 x 24 x 1.6 mm' in page.inner_text('#board') and page.is_hidden('#overlap')
+    page.click('#board-text')
+    page.fill('#text-code', page.input_value('#text-code').replace('thickness = 1.6 mm', 'thickness = 1.2 mm'))
+    page.click('#text-apply')
+    page.wait_for_selector('#ask-source', state='hidden')
+    built(page)
+    assert '40 x 24 x 1.2 mm' in page.inner_text('#board')
+    shot('5-new-board')
+    while page.is_enabled('#undo'):
+        page.click('#undo')
+        built(page)
+
     page.click('[data-design=case]')
     built(page)
     assert page.locator('#points .point').count() == 3
@@ -284,7 +310,7 @@ def lamp(page, shot):
     click_at(page, 1, 15, 19)  # the rim of the case, whose middle is over its floor
     built(page)
     assert page.locator('#points .point').count() == 4 and page.is_hidden('#ask'), page.inner_text('#ask-text')
-    shot('4-point')
+    shot('6-point')
     fill(page, '[data-key=point-point_1]', 'Rim middle')
     fill(page, '[data-key=point-rim_middle-2]', 'height - 1 mm')
     worth = page.inner_text('#points .point:last-child .axis:last-child')
