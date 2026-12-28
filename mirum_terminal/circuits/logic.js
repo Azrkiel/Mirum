@@ -138,7 +138,9 @@ const circuitLogic = (() => {
 
   // ---------------------------------------------------------------- the deck
 
-  const ANALYSIS = /^\s*\.(op|dc|ac|tran|noise|pz|sp)\b/i;
+  const ANALYSIS = /^\s*\.(op|dc|ac|tran|noise|pz|sp|tf|sens|disto)\b/i;
+  /** These say themselves what they show. */
+  const ALONE = /^\s*\.(noise|pz|sp|tf|sens)\b/i;
   const EXTRA = /^\s*\.(four|fft)\b/i; // these work on the run over time before them
   /** ".tran 1u 10m .four 1k V(out)" is one wish of two commands. */
   const commands = (wish) => wish.trim().split(/\s+(?=\.(?:four|fft)\b)/i);
@@ -176,6 +178,8 @@ const circuitLogic = (() => {
   function curves(result, spectrum = false) {
     if (!result.x) return { x: null, panels: [] };
     if (result.analysis === "noise") return noises(result);
+    if (result.analysis === "sens") return slopes(result);
+    if (result.analysis === "disto") return mixtures(result);
     const wave = ["ac", "sp"].includes(result.analysis);
     if (spectrum) {
       // The part that stands still has no place on an axis of decades.
@@ -206,6 +210,33 @@ const circuitLogic = (() => {
     return { x: { name: result.x.name, unit: result.x.unit, values: result.x.values, log: true }, panels };
   }
 
+  /** How far one percent more of each value moves the output, the strongest first. Over frequency it is the most that it does. A value
+   * of nothing has no percent, so for it the slope itself is told. */
+  function weights(result) {
+    const size = (s, i) => Math.hypot(s.slopes[i], s.imaginary?.[i] ?? 0);
+    const rows = result.slopes.map((s) => {
+      const slope = result.x ? Math.max(...s.slopes.map((_, i) => size(s, i))) : s.slopes[0];
+      return { name: s.name, value: s.value, slope, percent: slope * s.value / 100 };
+    });
+    return rows.sort((a, b) => Math.abs(b.percent) - Math.abs(a.percent) || Math.abs(b.slope) - Math.abs(a.slope));
+  }
+  function slopes(result) {
+    const strongest = weights(result).filter((w) => w.percent !== 0).slice(0, 6).map((w) => w.name), by = new Map(result.slopes.map((s) => [s.name, s]));
+    const y = (s) => s.slopes.map((v, i) => Math.hypot(v, s.imaginary?.[i] ?? 0) * Math.abs(s.value) / 100);
+    const panel = { unit: result.unit, title: `How far 1 % more of a value moves ${result.output}`, log: true, named: true, curves: strongest.map((name) => ({ name, y: y(by.get(name)) })) };
+    return { x: { name: result.x.name, unit: result.x.unit, values: result.x.values, log: true }, panels: [panel] };
+  }
+  const MIXTURE = { "2f1": "Second harmonic", "3f1": "Third harmonic", "f1+f2": "Sum of the two, f1+f2", "f1-f2": "Difference of the two, f1-f2", "2f1-f2": "Third order, 2f1-f2" };
+  /** What a circuit adds by itself, against the wave of the first frequency in the same signal. A signal to which it adds nothing is left
+   * out beside others, because its place at the bottom would press them together. */
+  function mixtures(result) {
+    const first = new Map(result.products.find((p) => p.name === "f1").signals.map((s) => [s.name, s])), size = (s, i) => Math.hypot(s.values[i], s.imaginary?.[i] ?? 0);
+    const curve = (s) => ({ name: s.name, y: s.values.map((_, i) => { const whole = size(first.get(s.name), i); return whole > 0 ? 20 * Math.log10(Math.max(size(s, i) / whole, 1e-15)) : NaN; }) });
+    const heard = (all) => { const some = all.filter((c) => c.y.some((v) => v > -200)); return some.length ? some : all; };
+    const panels = result.products.filter((p) => MIXTURE[p.name]).map((p) => ({ unit: "dB", title: MIXTURE[p.name], curves: heard(p.signals.map(curve)) }));
+    return { x: { name: result.x.name, unit: result.x.unit, values: result.x.values, log: true }, panels };
+  }
+
   const LEVELS = { 0: "low", 1: "high", U: "unknown" };
   /** What a digital net does: "1s" is driven high, "1r" is held high by a resistor, and "z" is driven by nothing. */
   const level = (state) => state.endsWith("z") ? "not driven" : LEVELS[state[0]] ?? "unknown";
@@ -227,13 +258,17 @@ const circuitLogic = (() => {
     const once = (list) => list.filter(([, im]) => im >= 0).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
     return [...once(result.poles).map(row("Pole")), ...once(result.zeros).map(row("Zero"))];
   }
+  /** The gain and the two resistances: ``[what, value, unit]``. Nothing flows through one that is null. */
+  const transfer = (result, how) => [[`${result.output} for one more of ${result.input}`, how(result.gain, result.unit), result.unit], [`Resistance at ${result.input}`, how(result.input_ohms, "ohm"), "ohm"], [`Resistance at ${result.output}`, how(result.output_ohms, "ohm"), "ohm"]];
   const TITLE = { V: "Voltage", A: "Current", W: "Power" };
 
   function csv(result) {
     const cell = (t) => /[",\n]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t;
     const columns = [], head = [];
     if (result.x) { head.push(`${result.x.name} (${result.x.unit})`); columns.push(result.x.values); }
-    for (const s of result.signals ?? []) {
+    const slopes = (result.slopes ?? []).map((s) => ({ ...s, unit: `${result.unit} for one more`, values: s.slopes }));
+    const mixed = (result.products ?? []).flatMap((p) => p.signals.map((s) => ({ ...s, name: `${s.name} ${p.name}` })));
+    for (const s of [...(result.signals ?? []), ...(result.x ? slopes : []), ...mixed]) {
       const unit = s.unit ? ` (${s.unit})` : "";
       if (s.imaginary?.length) { head.push(`${s.name} real${unit}`, `${s.name} imaginary${unit}`); columns.push(s.values, s.imaginary); }
       else { head.push(s.name + unit); columns.push(s.values); }
@@ -242,6 +277,15 @@ const circuitLogic = (() => {
       head.push("kind", "real (rad/s)", "imaginary (rad/s)");
       const all = [...result.poles.map((p) => ["pole", ...p]), ...result.zeros.map((p) => ["zero", ...p])];
       columns.push(...[0, 1, 2].map((k) => all.map((r) => r[k])));
+    }
+    if (slopes.length && !result.x) {
+      head.push("value", "size", `slope of ${result.output} (${result.unit} for one more)`);
+      columns.push(slopes.map((s) => cell(s.name)), slopes.map((s) => s.value), slopes.map((s) => s.values[0]));
+    }
+    if (result.analysis === "tf") {
+      head.push("what", "value", "unit");
+      const rows = transfer(result, (v) => v ?? "");
+      columns.push(rows.map((r) => cell(r[0])), rows.map((r) => r[1]), rows.map((r) => r[2]));
     }
     const rows = [head.map(cell).join(",")];
     for (let i = 0; i < (columns[0]?.length ?? 0); i++) rows.push(columns.map((c) => c[i]).join(","));
@@ -407,6 +451,6 @@ const circuitLogic = (() => {
     return tree.map(([tag, attributes, inner]) => `<${tag}${Object.entries(attributes).map(([k, v]) => ` ${k}="${safe(v)}"`).join("")}>${Array.isArray(inner) ? markup(inner) : safe(inner ?? "")}</${tag}>`).join("");
   }
 
-  return { show, read, readMany, series, snap, at, measure, thin, ticks, decades, span, commands, analysesOf, withAnalyses, request, curves, csv, shown, drawing, plot, lanes, level, levelAt, roots, markup, overlined };
+  return { show, read, readMany, series, snap, at, measure, thin, ticks, decades, span, commands, analysesOf, withAnalyses, request, curves, csv, shown, drawing, plot, lanes, level, levelAt, roots, weights, transfer, ALONE, markup, overlined };
 })();
 if (typeof module !== "undefined") module.exports = circuitLogic;

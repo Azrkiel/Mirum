@@ -250,7 +250,8 @@ jobs:
           "$mirum" board examples/boards/lamp.mir --no-view --out made
           "$mirum" board made/*/kicad --no-view --out again
           "$mirum" board examples/boards/plane --no-view --out planes
-          "$RUNNER_TEMP/browser/bin/python" mirum_terminal/tests/board_in_browser.py shots/board made/*/board.html again/*/board.html planes/*/board.html
+          "$mirum" board examples/boards/heater.mir --no-view --out areas
+          "$RUNNER_TEMP/browser/bin/python" mirum_terminal/tests/board_in_browser.py shots/board made/*/board.html again/*/board.html planes/*/board.html areas/*/board.html
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

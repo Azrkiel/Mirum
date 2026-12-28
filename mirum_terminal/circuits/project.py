@@ -13,7 +13,7 @@ from pathlib import Path
 from .engine import CircuitError, Engine
 
 DECKS = ('.cir', '.sp', '.spice', '.net', '.ckt')
-ANALYSIS = re.compile(r'\s*\.(op|dc|ac|tran|noise|pz|sp)\b', re.I)
+ANALYSIS = re.compile(r'\s*\.(op|dc|ac|tran|noise|pz|sp|tf|sens|disto)\b', re.I)
 EXTRA = re.compile(r'\s*\.(four|fft)\b', re.I)  # these work on the run over time before them
 VARIABLE = re.compile(r'\$\{(\w+)\}|\$\((\w+)\)')
 MOST_BYTES = 32 << 20
