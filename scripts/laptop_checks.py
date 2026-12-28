@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import ntpath
 import os
 import platform
 import re
@@ -18,6 +19,7 @@ import shutil
 import subprocess
 import sys
 import time
+import traceback
 from pathlib import Path
 
 REPO = 'Azrkiel/Mirum'
@@ -30,6 +32,9 @@ QUICK_LEFT_OUT = {'changes', 'quick-checks', 'native-image', 'native-shard', 'na
 LIBRARIES = 'apt-get update -qq && apt-get install -y -qq libgl1 libglu1-mesa libxrender1 nodejs >/dev/null'  # what GitHub's Linux has and python's image lacks
 CHROME = (LIBRARIES + ' && curl -fsSL -o /tmp/chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb'
           ' && apt-get install -y -qq /tmp/chrome.deb >/dev/null && cp -r /parts parts')
+
+# Results of before they said which branch they are of.
+OLD_RESULTS = {'dcaca21e5b93': 'mirum/bought-parts', '20d7108225d3': 'mirum/bought-parts'}
 
 
 class Stop(Exception):
@@ -155,8 +160,7 @@ class Checks:
         main = ran('git', 'rev-parse', 'main', cwd=self.source)
         self.tested = self.head
         if subprocess.run(['git', 'merge-base', '--is-ancestor', main, self.head], cwd=self.source).returncode:
-            work = self.home / 'joining'
-            self.clear(work)
+            work = self.fresh(self.home / 'joining')
             ran('git', 'clone', '--no-checkout', self.source, work)
             ran('git', 'checkout', '--detach', self.head, cwd=work)
             who = ['-c', 'user.name=checks', '-c', 'user.email=checks@localhost']
@@ -171,19 +175,42 @@ class Checks:
         self.earlier = self._earlier() if self.args.failed else {}
 
     def _earlier(self) -> dict:
-        """{a job: (the commit before this one that it was last run for, its result)}."""
+        """{a job: (the commit before this one that it was last run for, its result)}. Only commits of the same branch that this one still
+        has in it count: what passed for another branch says nothing about this one."""
         states = sorted((p for p in self.home.glob('*/results.json') if p != self.state), key=lambda p: p.stat().st_mtime)
         if not states:
             raise Stop('--failed needs a run before this one, and there is none in this folder. Leave --failed out')
-        return {title: (p.parent.name, found) for p in states for title, found in json.loads(p.read_text(encoding='utf-8')).items()}
+        out: dict = {}
+        for p in states:
+            for title, found in json.loads(p.read_text(encoding='utf-8')).items():
+                if found.get('branch', OLD_RESULTS.get(p.parent.name)) == self.args.branch and self._has(found.get('head', p.parent.name)):
+                    out[title] = (p.parent.name, found)
+        return out
+
+    def _has(self, commit: str) -> bool:
+        return subprocess.run(['git', 'merge-base', '--is-ancestor', commit, self.head], cwd=self.source, capture_output=True).returncode == 0
 
     @staticmethod
-    def clear(folder: Path) -> None:
+    def clear(folder: Path) -> bool:
+        """Deletes a folder. What cannot be deleted, such as a file that a virus scanner holds, stays: that says nothing about the code."""
         def writable(function, path, _):  # git's own files are read-only on Windows
-            os.chmod(path, 0o700)
-            function(path)
-        if folder.exists():
-            shutil.rmtree(folder, onerror=writable)
+            try:
+                os.chmod(path, 0o700)
+                function(path)
+            except OSError:
+                pass
+        long = _long(folder)
+        if os.path.lexists(long):
+            shutil.rmtree(long, onerror=writable)
+        return not os.path.lexists(long)
+
+    def fresh(self, folder: Path) -> Path:
+        """``folder`` with nothing in it yet, or one beside it when what was there cannot be deleted."""
+        for k in range(1, 100):
+            one = folder if k == 1 else folder.with_name(f'{folder.name}-{k}')
+            if self.clear(one):
+                return one
+        raise Stop(f'{folder} cannot be deleted. Close what uses it, or delete it yourself')
 
     def workflow(self, name: str) -> dict:
         import yaml
@@ -195,6 +222,8 @@ class Checks:
         ``first`` is what the container has to install, and ``mount`` a folder that it sees as /parts."""
         if self.done.get(title, {}).get('passed') is True:
             self.rows.append((title, 'passed before', self.done[title]['seconds']))
+            if not keep:
+                self.clear(self.here / _folder(title) / 'code')  # what a run that was stopped left there
             return True
         if self.earlier.get(title, ('', {}))[1].get('passed') is True:
             self.rows.append((title, f'passed for {self.earlier[title][0]}, not run again', 0))
@@ -203,8 +232,7 @@ class Checks:
         if inside and not self.has_docker:
             self.rows.append((title, 'left out: Docker is not running', 0))
             return False
-        folder = self.here / re.sub(r'[^a-z0-9]+', '-', title.lower()).strip('-')[:40]
-        self.clear(folder)
+        folder = self.fresh(self.here / _folder(title))
         code, scripts = folder / 'code', folder / 'steps'
         scripts.mkdir(parents=True)
         wants_code = any('actions/checkout' in str(s.get('uses')) for s in steps)  # GitHub starts the others in an empty folder
@@ -248,8 +276,13 @@ class Checks:
             with open(folder / 'log.txt', 'a', encoding='utf-8') as log:
                 log.write(f'\nFAILED: {exc}\n')
             passed = False
+        except Exception:  # a mistake of this script ends the job and not the run
+            print('FAILED: this script made a mistake here')
+            with open(folder / 'log.txt', 'a', encoding='utf-8') as log:
+                log.write(f'\nFAILED: this script made a mistake\n{traceback.format_exc()}')
+            passed = False
         seconds = round(time.monotonic() - began)
-        self.done[title] = {'passed': passed, 'seconds': seconds}
+        self.done[title] = {'passed': passed, 'seconds': seconds, 'branch': self.args.branch, 'head': self.head}
         self.state.write_text(json.dumps(self.done, indent=1), encoding='utf-8')
         self.rows.append((title, 'passed' if passed else f'FAILED, see {folder / "log.txt"}', seconds))
         if not passed:
@@ -357,15 +390,21 @@ class Checks:
 
     @property
     def parts(self) -> Path:
-        return self.here / 'parts'
+        """What "shapes" built: for this commit, or for the earlier one that it passed for."""
+        before = self.home / self.earlier.get(self.shapes_title, ('', {}))[0] / 'parts'
+        return before if self.earlier and self.shapes_title not in self.done and before.is_dir() else self.here / 'parts'
+
+    @property
+    def shapes_title(self) -> str:
+        return f'Install and build every shape ({SYSTEM})'
 
     def shapes(self) -> None:
         job = self.workflow('terminal.yml')['jobs']['install']
 
         def keep(code):
-            self.clear(self.parts)
-            shutil.copytree(code / 'parts', self.parts)
-        self.job(f'Install and build every shape ({SYSTEM})', job['steps'], python='3.12', env=job['env'], minutes=job['timeout-minutes'], after=keep)
+            self.clear(self.here / 'parts')
+            shutil.copytree(_long(code / 'parts'), _long(self.here / 'parts'), dirs_exist_ok=True)
+        self.job(self.shapes_title, job['steps'], python='3.12', env=job['env'], minutes=job['timeout-minutes'], after=keep)
 
     def browser(self) -> None:
         """GitHub runs it on Linux, and one of its scripts stops programs in a way that Windows does not have. So on Windows it runs in Docker,
@@ -379,7 +418,7 @@ class Checks:
             self.rows.append((job['name'], 'left out: it opens what "shapes" builds, so run that first', 0))
         else:
             self.job(job['name'], job['steps'], python='3.12', linux=WINDOWS, first=CHROME, mount=self.parts, minutes=job['timeout-minutes'],
-                     before=lambda code: shutil.copytree(self.parts, code / 'parts'), keep='pictures')
+                     before=lambda code: shutil.copytree(_long(self.parts), _long(code / 'parts')), keep='pictures')
 
     def gate(self) -> None:
         """The image is built once, its four parts run one after the other, and the last step counts that no test was missed."""
@@ -419,6 +458,19 @@ class Checks:
         print('\nEverything that ran passed.' if good and whole else '\nEverything passed, but only a part of the checks was asked for.' if good else
               '\nNot everything passed or ran. The lines above say what.')
         return good
+
+
+def _folder(title: str) -> str:
+    return re.sub(r'[^a-z0-9]+', '-', title.lower()).strip('-')[:40]
+
+
+def _long(path: Path) -> str:
+    """Windows opens a path of 260 characters or more only in this form, and the packages in uv's cache have such paths."""
+    text = str(path)
+    if not WINDOWS or text.startswith('\\\\?\\'):
+        return text
+    text = ntpath.normpath(text)
+    return '\\\\?\\UNC' + text[1:] if text.startswith('\\\\') else '\\\\?\\' + text
 
 
 def _quoted(text: str) -> str:

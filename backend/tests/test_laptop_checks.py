@@ -31,6 +31,7 @@ def computer(request, tmp_path, monkeypatch):
     monkeypatch.setattr(checks, 'WINDOWS', system == 'windows-latest')
     monkeypatch.setattr(checks, 'MAC', system == 'macos-latest')
     monkeypatch.setattr(checks, 'bash', lambda: 'bash')
+    monkeypatch.setattr(checks, '_long', str)  # the computer that this runs on has its own paths
     monkeypatch.setattr(checks, 'docker', lambda: True)
     monkeypatch.setattr(checks, 'node', lambda: 'node')
     monkeypatch.setattr(checks, 'chrome', lambda: 'C:\\Chrome\\chrome.exe')
@@ -187,7 +188,7 @@ def _steps(tmp_path, monkeypatch, steps, **more):
         self.around = {**os.environ, 'STEPS': str(folder / 'steps')}
         return ['bash', str(folder / 'steps' / 'all.sh')]
     monkeypatch.setattr(checks.Checks, '_natively', natively)
-    it = checks.Checks(Namespace(folder=tmp_path, no_docker=True, here=False, again=False, quiet=True, **{'failed': False, **more}))
+    it = checks.Checks(Namespace(folder=tmp_path, no_docker=True, here=False, again=False, quiet=True, branch='b', **{'failed': False, **more}))
     it.head = it.tested = 'b' * 40
     it.here, it.state, it.done = tmp_path / 'bbb', tmp_path / 'bbb/results.json', {}
     it.here.mkdir()
@@ -208,21 +209,93 @@ def test_the_parts_of_the_gate_all_run_and_one_that_failed_still_counts(tmp_path
 
 
 @pytest.mark.skipif(sys.platform == 'win32', reason='needs a bash on the path')
-def test_failed_leaves_out_what_passed_the_last_time_only(tmp_path, monkeypatch):
-    def before(name, at, **found):
-        (tmp_path / name).mkdir()
-        (tmp_path / name / 'results.json').write_text(json.dumps({k.replace('_', ' '): {'passed': v, 'seconds': 1} for k, v in found.items()}))
-        os.utime(tmp_path / name / 'results.json', (at, at))
-    before('old', 1000, A_job=True)
-    before('new', 2000, A_job=False)
-    it, _ = _steps(tmp_path, monkeypatch, [{'run': 'true'}], failed=True)
-    assert [said for _, said, _ in it.rows] == ['passed']  # it failed the last time, so it ran
-    before('newest', 3000, A_job=True)
-    checks.Checks.clear(tmp_path / 'bbb')
-    it, passed = _steps(tmp_path, monkeypatch, [{'run': 'false'}], failed=True)
-    assert passed and [said for _, said, _ in it.rows] == ['passed for newest, not run again']
+def test_a_mistake_in_the_script_ends_one_job_and_not_the_run(tmp_path, monkeypatch):
+    def full(folder):
+        raise PermissionError('in use')
+    it, _ = _steps(tmp_path, monkeypatch, [{'run': 'true'}])
+    assert not it.job('Another job', [{'run': 'true'}], after=full)
+    assert it.job('A third job', [{'run': 'true'}])
+    assert [said.split(',')[0] for _, said, _ in it.rows] == ['passed', 'FAILED', 'passed']
+    assert 'in use' in '\n'.join(checks.what_failed(it.failed[0][1]))
+
+
+@pytest.mark.skipif(sys.platform == 'win32', reason='needs a bash on the path')
+def test_what_cannot_be_deleted_neither_ends_the_run_nor_fails_the_job(tmp_path, monkeypatch):
+    def held(path, onerror):
+        for one in Path(path).rglob('*'):
+            onerror(os.unlink, str(one / 'held'), None)  # Windows says no such path, or that it is in use, the second time too
+    monkeypatch.setattr(checks.shutil, 'rmtree', held)
+    it, passed = _steps(tmp_path, monkeypatch, [{'run': 'echo made > made.txt'}])
+    assert passed and (tmp_path / 'bbb/a-job/code/made.txt').is_file()
+    it.done.clear()
+    assert it.job('A job', [{'run': 'test ! -e made.txt'}])  # the next one starts in an empty folder all the same
+
+
+def test_long_paths_are_given_to_windows_in_the_form_that_it_can_open(monkeypatch):
+    assert checks._long(Path('/a/b')) == '/a/b' or checks.WINDOWS
+    monkeypatch.setattr(checks, 'WINDOWS', True)
+    for path, long in (('C:\\Users\\a/b', '\\\\?\\C:\\Users\\a\\b'), ('\\\\server\\share\\a', '\\\\?\\UNC\\server\\share\\a')):
+        assert checks._long(path) == long == checks._long(long)
+
+
+def _commits(repository, *branches):
+    """{'branch 1': its commit, ...}: each branch goes on from the one before."""
+    def git(*words):
+        return checks.ran('git', '-c', 'user.name=a', '-c', 'user.email=a@localhost', '-c', 'init.defaultBranch=start', '-C', repository, *words)
+    repository.mkdir()
+    git('init')
+    out = {}
+    for branch in branches:
+        git('checkout', '-b', branch)
+        for n in (1, 2):
+            git('commit', '--allow-empty', '-m', f'{branch} {n}')
+            out[f'{branch} {n}'] = git('rev-parse', 'HEAD')
+    return out
+
+
+def test_failed_counts_only_the_last_result_of_the_same_branch(tmp_path, monkeypatch):
+    commits = _commits(tmp_path / 'code.git', 'one', 'two')
+    monkeypatch.setattr(checks, 'docker', lambda: False)
+    monkeypatch.setattr(checks, 'bash', lambda: 'bash')
+
+    def result(commit, at, passed, **more):
+        folder = tmp_path / commit[:12]
+        folder.mkdir(exist_ok=True)
+        (folder / 'results.json').write_text(json.dumps({'A job': {'passed': passed, 'seconds': 1, **more}}))
+        os.utime(folder / 'results.json', (at, at))
+
+    def earlier(branch):
+        it = checks.Checks(Namespace(folder=tmp_path, no_docker=True, failed=True, branch=branch, only=[]))
+        it.head, it.state = commits[f'{branch} 2'], tmp_path / commits[f'{branch} 2'][:12] / 'results.json'
+        found = it._earlier()
+        return found['A job'][1]['passed'] if found else None
     with pytest.raises(checks.Stop, match='needs a run before'):
-        _steps(tmp_path / 'empty', monkeypatch, [], failed=True)
+        earlier('one')
+    first = commits['one 1']
+    result(first, 1000, True, branch='one', head=first)
+    assert earlier('one') is True
+    assert earlier('two') is None  # its commits have that one in them, and yet it was never checked itself
+    result(commits['two 1'], 2000, False, branch='two', head=commits['two 1'])
+    assert earlier('one') is True and earlier('two') is False
+    result(first, 3000, True)  # nobody knows of which branch
+    assert earlier('one') is None
+    monkeypatch.setitem(checks.OLD_RESULTS, first[:12], 'one')
+    assert earlier('one') is True and earlier('two') is False
+    result('f' * 40, 4000, False, branch='one', head='f' * 40)  # a commit that the branch no longer has
+    assert earlier('one') is True
+
+
+@pytest.mark.skipif(sys.platform == 'win32', reason='needs a bash on the path')
+def test_failed_does_not_run_what_passed_and_opens_what_it_built_then(tmp_path, monkeypatch):
+    it, _ = _steps(tmp_path, monkeypatch, [])
+    shapes = {'passed': True, 'seconds': 1, 'branch': 'b'}
+    it.earlier, it.rows, it.done = {'Another job': ('old', shapes), 'A failed job': ('old', {**shapes, 'passed': False}), it.shapes_title: ('old', shapes)}, [], {}
+    (tmp_path / 'old/parts').mkdir(parents=True)
+    assert it.job('Another job', [{'run': 'false'}]) and it.job('A failed job', [{'run': 'true'}])
+    assert [said for _, said, _ in it.rows] == ['passed for old, not run again', 'passed']
+    assert it.parts == tmp_path / 'old/parts'
+    it.done[it.shapes_title] = {'passed': True, 'seconds': 1}  # built again for this commit
+    assert it.parts == tmp_path / 'bbb/parts'
 
 
 def test_with_here_nothing_is_installed():
