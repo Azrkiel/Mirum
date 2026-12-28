@@ -121,6 +121,8 @@ polyline.grab { fill: none; }
   <section id="measured"><h2>Measured</h2><div class="scroll"><table id="measures"></table></div><p>Over the part of the plot that you see.</p></section>
   <section id="harmonics" hidden><h2>Harmonics</h2><div class="scroll"><table id="overtones"></table></div></section>
   <section id="roots" hidden><h2>Poles and zeros</h2><div class="scroll"><table id="places"></table></div><p>Every pole left of zero fades away. One at zero or above makes the circuit unstable.</p></section>
+  <section id="transfer" hidden><h2>Gain and resistances</h2><div class="scroll"><table id="gains"></table></div></section>
+  <section id="slopes" hidden><h2>What moves the output</h2><div class="scroll"><table id="weights"></table></div><p>How far one percent more of a value moves it, the strongest first. All values are in the CSV.</p></section>
   <section id="noise" hidden><h2>Noise over the whole range</h2><div class="scroll"><table id="noises"></table></div></section>
   <section id="rest"><h2>At rest</h2><div class="scroll"><table id="resting"></table></div></section>
   <section><h2>Save</h2><div class="row"><button id="save-csv">CSV</button><button id="save-png">Picture</button><button id="save-setup">Setup</button></div><p id="setup-how"></p></section>
@@ -209,7 +211,7 @@ async function run(quick = false) {
     if (rest.status !== "pass") throw rest.refusal;
     resting(rest);
     const plotted = !/^\.op\b/i.test(setup.analysis), watch = setup.signals.map((s) => s.name);
-    let main = null; const several = [], self = /^\.(noise|pz|sp)\b/i.test(setup.analysis); // these say themselves what they show
+    let main = null; const several = [], self = L.ALONE.test(setup.analysis);
     if (plotted && (watch.length || self || seen.digital.size)) {
       main = await engine.ask(L.request(data.request, [setup.analysis], { tune, ...(self ? {} : { watch }), ...more }));
       if (main.status !== "pass") throw main.refusal;
@@ -384,7 +386,7 @@ $("analysis-form").addEventListener("submit", (e) => {
   e.preventDefault();
   const wish = $("analysis").value.trim(), known = L.analysesOf(`\n${wish}`);
   $("analysis").setAttribute("aria-invalid", String(!known.length));
-  if (!known.length) return refuse({ message: "Write an analysis like .tran 1u 10m, .ac dec 20 10 1meg, .dc V1 0 5 0.1, .noise V(out) V1 dec 10 10 100k or .op" });
+  if (!known.length) return refuse({ message: "Write an analysis like .tran 1u 10m, .ac dec 20 10 1meg, .dc V1 0 5 0.1, .noise V(out) V1 dec 10 10 100k, .sens V(out) or .op" });
   setup.analysis = wish;
   seen.view = null; seen.cursors = { a: null, b: null };
   run();
@@ -501,12 +503,16 @@ function draw() {
   readings(x);
 }
 const MOST_LANES = 24;
-/** What is no curve: harmonics, poles and zeros, and what noise adds up to. */
+/** What is no curve: harmonics, poles and zeros, gains, the weight of each value, and what noise adds up to. */
 function tables(result) {
   const fill = (box, table, head, rows) => { $(box).hidden = !rows.length; $(table).replaceChildren(make("thead", {}, make("tr", {}, ...head.map((t) => make("th", { scope: "col" }, t)))), make("tbody", {}, ...rows.map(([first, ...rest]) => make("tr", {}, make("th", { scope: "row" }, first), ...rest.map((t) => make("td", {}, t)))))); };
   const tone = result?.fourier ?? [], long = tone.length > 1;
   fill("harmonics", "overtones", ["", "Size", "Phase"], tone.flatMap((f) => [[`${long ? `${f.name} ` : ""}distortion`, `${+(100 * f.thd).toPrecision(3)} %`, ""], ...f.harmonics.map((h) => [`${long ? `${f.name} ` : ""}${h.frequency ? L.show(h.frequency, "Hz") : "steady"}`, L.show(h.size, f.unit), h.frequency ? `${h.phase.toFixed(1)}°` : ""])]));
   fill("roots", "places", ["", "Frequency", "Place", ""], result?.poles ? L.roots(result).map((r) => [r.what, r.frequency, r.place, r.means]) : []);
+  fill("transfer", "gains", ["", ""], result?.analysis === "tf" ? L.transfer(result, (v, unit) => v === null ? "no current" : L.show(v, unit)).map((r) => r.slice(0, 2)) : []);
+  const signed = (v) => `${v > 0 ? "+" : ""}${L.show(v, result.unit)}`;
+  fill("slopes", "weights", ["", "1 % more"], result?.slopes ? L.weights(result).filter((w) => w.percent !== 0).slice(0, 12).map((w) => [w.name, result.x ? `at most ${L.show(w.percent, result.unit)}` : signed(w.percent)]) : []);
+  if (result?.slopes && $("slopes").hidden) fill("slopes", "weights", ["", ""], [["Nothing moves it", ""]]);
   const sums = [...(result?.totals ?? [])].map((t) => [({ onoise: "at the output", inoise: "as if at the source" })[t.name] ?? `from ${/\((.*)\)/.exec(t.name)?.[1]}`, t.value, t.unit]);
   fill("noise", "noises", ["", "RMS"], [...sums.slice(0, 2), ...sums.slice(2).sort((a, b) => b[1] - a[1]).slice(0, 12)].map(([n, v, u]) => [n, L.show(v, u)]));
 }
