@@ -223,5 +223,33 @@ def wrong() -> dict:
     }
 
 
+def right_areas() -> list:
+    """The word area came later, so its cases are frozen by themselves."""
+    four, single = {'stack': ['stack { layers = 4; }']}, {'stack': ['stack { layers = 1; }']}
+    return [one('track', 'area ' + a) for a in (
+        'GND { layer = "bottom"; }', 'GND { }', 'GND { layer = "top"; points = [[1 mm, 1 mm], [9 mm, 1 mm], [9 mm, 9 mm]]; }',
+        'OUT { points = [[1 mm, 1 mm], [29 mm, 1 mm], [29 mm, 19 mm], [1 cm, 19 mm]]; clearance = 0.5 mm; }', 'IN { pads = "solid"; }',
+        'GND { pads = "spokes"; gap = wide; spoke = 2 * wide; }', 'GND { least_width = wide; }', 'GND { clearance = 0 mm; gap = 0 mm; } // no gaps of its own')] + [
+        one('track', 'area GND { layer = "inner1"; }', **four), one('track', 'area GND { layer = "inner2"; least_width = 0.3 mm; spoke = 0.3 mm; }', **four),
+        one('track', 'area GND { }', **single),
+        text(track=['area GND { layer = "bottom"; }', 'track IN { width = wide; points = [J1.1, R1.1]; }', 'area OUT { layer = "bottom"; }', 'automatic;']),
+        text(lets=['let area = 1 mm;', 'let wide = 0.4 mm;'], track=['area GND { clearance = area; }'])]
+
+
+def wrong_areas() -> list:
+    return [(one('track', line), code, at) for line, code, at in (
+        ('area LOW { layer = "bottom"; }', 'MEL-C006', 'LOW'), ('area GND { layer = "inner1"; }', 'MEL-C013', '"inner1"'), ('area GND { layer = bottom; }', 'MEL-C006', 'bottom; }'),
+        ('area GND { points = [[1 mm, 1 mm], [9 mm, 1 mm]]; }', 'MEL-C009', '[[1 mm'), ('area GND { clearance = 0.3; }', 'MEL-C010', '0.3; }'), ('area GND { clearance = -1 mm; }', 'MEL-C012', '-1 mm'),
+        ('area GND { least_width = 0 mm; }', 'MEL-C012', '0 mm'), ('area GND { pads = "cross"; }', 'MEL-C013', '"cross"'), ('area GND { width = 1 mm; }', 'MEL-C003', 'width'),
+        ('area GND { spoke = 0.2 mm; }', 'MEL-C012', '0.2 mm'), ('area GND { pads = "solid"; gap = 1 mm; }', 'MEL-C003', '1 mm'), ('area { layer = "bottom"; }', 'MEL-P004', '{ layer'),
+        ('area GND = [J1.2];', 'MEL-P004', '= ['), ('area GND;', 'MEL-P004', ';\n'), ('area GND { layer = "top"; layer = "bottom"; }', 'MEL-C005', 'layer = "bottom"'))] + [
+        (text(simulate=['simulate op;', 'area GND { }']), 'MEL-C036', 'area GND'),
+        (one('track', 'area GND { layer = "top"; }', stack=['stack { layers = 1; }']), 'MEL-C013', '"top"')]
+
+
+def digest_of_areas() -> str:
+    return hashlib.sha256(json.dumps([right_areas(), wrong_areas()], sort_keys=True).encode()).hexdigest()
+
+
 def digest() -> str:
     return hashlib.sha256(json.dumps([right(), wrong()], sort_keys=True).encode()).hexdigest()

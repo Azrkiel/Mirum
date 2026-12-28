@@ -195,7 +195,7 @@ def report_with(*texts):
 def test_who_decides_on_the_analysis(tmp_path):
     lay(tmp_path, 'top.kicad_sch')
     circuit = project.find(tmp_path)
-    book = {'version': 6, 'tabs': [{'analysis': 'S', 'commands': ['.sens V(/out)']}, {'analysis': 'TRAN', 'commands': ['.kicad adjustpaths', '.tran 1n 2u\n.option gmin=1p'],
+    book = {'version': 6, 'tabs': [{'analysis': 'S', 'commands': ['.pss 1k 1u V(/out) 1024 10 50 5e-3']}, {'analysis': 'TRAN', 'commands': ['.kicad adjustpaths', '.tran 1n 2u\n.option gmin=1p'],
             'traces': [{'signal': 'V(/out) (gain)'}, {'signal': 'V(/out) (phase)'}, {'signal': 'I(R1)'}, {}]}]}
     assert simulate.choose(circuit, report_with('hello'), None)[0].analysis == '.op'
     (tmp_path / 'top.wbk').write_text(json.dumps(book))
@@ -310,6 +310,46 @@ def test_noise_poles_and_ports(tmp_path, capsys):
     (tmp_path / 'rc.cir').write_text('t\nV1 a 0 DC 0 AC 1 portnum 1 z0 50\nR1 a b 50\nV2 b 0 DC 0 portnum 2 z0 50\n.end')
     good, said = run('.sp dec 5 1meg 1g')
     assert good == 0 and re.search(r'S_2_1 +-3\.5 dB to -3\.5 dB', said) and re.search(r'S_1_1 +-9\.5 dB', said) and 'Z_1' not in said
+
+
+@real
+def test_gains_weights_and_distortion(tmp_path, capsys):
+    (tmp_path / 'stage.cir').write_text('t\nV1 in 0 DC 5 AC 0.1\nR1 in out 1k\nR2 out 0 3k\nB1 out 0 I=0.1m*V(out)^2\n.end')
+    run = lambda analysis: (cli.main(['circuit', str(tmp_path / 'stage.cir'), '--run', analysis, '--no-view', '--out', str(tmp_path / 'out')]), capsys.readouterr().out)
+    good, said = run('.op')
+    assert good == 0 and re.search(r'out +3\.\d+ V', said)
+    # At rest (V - 5) / 1k + V / 3k + 0.1m V^2 = 0.
+    out = (-4 / 3 + math.sqrt(16 / 9 + 2)) / 0.2
+    gain = 1 / (4 / 3 + 0.2 * out)
+    good, said = run('.tf V(out) V1')
+    assert good == 0 and float(re.search(r'v\(out\) for one more of V1 +(\S+) m', said)[1]) == pytest.approx(1000 * gain, rel=1e-3)
+    good, said = run('.sens V(out)')
+    # One percent of 5 V, and the strongest of all.
+    first = re.search(r'this much\n +(\S+) +\+(\S+) mV', said)
+    assert good == 0 and first[1] == 'V1' and float(first[2]) == pytest.approx(50 * gain, rel=1e-3)
+    good, said = run('.disto dec 5 1k 100k')
+    # For a small v the output moves by g v - 0.1 g^3 v^2, so the second harmonic is 0.05 g^3 a^2 beside g a.
+    # It is told with three digits.
+    share = 0.05 * gain ** 2 * 0.1 * 100
+    found = re.search(r'V\(out\) +second harmonic at most (\S+) % of f1', said, re.I)
+    assert good == 0 and float(found[1]) == pytest.approx(share, abs=6e-4) and 'takes the size that is given for .ac, at V1' in said
+
+
+@real
+def test_transistors_inside_chips(tmp_path):
+    # A made-up process whose cards say nothing of short channels and strong fields, so that the textbook holds at 100 um.
+    plain = ('tox=10n k1=0.5 k2=0 k3=0 nlx=0 u0=400 ua=0 ub=0 uc=0 vsat=1e9 a0=0 keta=0 rdsw=0 lint=0 wint=0 pclm=1',
+             'toxe=10n k1=0.5 k2=0 k3=0 lpe0=0 u0=0.04 ua=0 ub=0 uc=0 ud=0 vsat=1e9 a0=0 keta=0 rdsw=0 lint=0 wint=0 minv=0 ados=0 dtox=0')
+    (tmp_path / 'process.lib').write_text('.lib tt\n' + '\n'.join(
+        f'.model {name}.{k} nmos level={level} vth0={0.4 + 0.1 * k} lmin={low}u lmax={high}u wmin=0.1u wmax=1m\n+ {values}'
+        for name, level, values in (('old', 49, plain[0]), ('new', 54, plain[1])) for k, low, high in ((1, 0.1, 10), (2, 10, 1000))) + '\n.endl\n')
+    for name in 'old', 'new':
+        (tmp_path / 'chip.cir').write_text(f't\n.lib process.lib tt\nVD d 0 0.2\nVG g 0 2.6\nM1 d g 0 0 {name} l=100u w=100u\n.op\n.end')
+        assert cli.main(['circuit', str(tmp_path / 'chip.cir'), '--no-view', '--out', str(tmp_path / name)]) == 0
+        table = next((tmp_path / name).rglob('signals.csv')).read_text().splitlines()
+        current = float(table[1].split(',')[table[0].split(',').index('id(M1) (A)')])
+        # The size belongs to the second range, whose threshold is 0.6 V: u Cox ((2.6 - 0.6) 0.2 - 0.2^2 / 2)
+        assert current == pytest.approx(0.04 * 3.9 * 8.854e-12 / 10e-9 * 0.38, rel=0.02)
 
 
 @real

@@ -870,7 +870,7 @@ class _ParserV6(_ParserV5):
 
         board    = "board" name "{" {let | item | check} "}"
         item     = ("stack" | "outline" | "limits") block | "automatic" (";" | block)
-                 | "hole" name block | ("track" | "via") name block
+                 | "hole" name block | ("track" | "via" | "area") name block
                  | ("part" | "source") name "=" name block
                  | "net" name "=" list ";"
                  | "simulate" name (";" | block)
@@ -881,6 +881,7 @@ class _ParserV6(_ParserV5):
 
     VERSION = V0_6
     BARE = ('stack', 'outline', 'limits', 'automatic')
+    NAMED = ('hole', 'part', 'net', 'source', 'track', 'via', 'simulate')
 
     def _components(self) -> tuple:
         return ()
@@ -936,11 +937,12 @@ class _ParserV6(_ParserV5):
             fields, close, notes, close_notes = self._fields(lead)
             return BoardDecl(word, None, None, fields, None, Span(tok.span.start, close.span.end), tok.span, tok.span,
                              notes, close_notes)
-        if tok.kind != 'keyword' or word not in ('hole', 'part', 'net', 'source', 'track', 'via', 'simulate'):
+        # area came later than the keywords. It is a word only where an item starts, so it stays free as a name.
+        if not (tok.kind == 'keyword' and word in self.NAMED or tok.kind == 'ident' and word == 'area'):
             if tok.kind == 'eof' or tok.kind == 'punct':
                 raise self._unexpected('an item of a board')
             raise make('MEL-C036', tok.span, f'A board cannot hold {snippet(tok.text)!r}. It holds let, stack, outline, '
-                       'limits, hole, part, net, source, track, via, automatic, simulate and check')
+                       'limits, hole, part, net, source, track, via, area, automatic, simulate and check')
         self._advance()
         name = self._name()
         kind = None

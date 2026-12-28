@@ -28,6 +28,7 @@ DEADLINE_S = 2.0
 MAX_WORK = 1_000_000
 WORK = 10  # each item
 MAX_SIZE = 2000  # mm
+AREA_SPOKE, AREA_LEAST = 0.5, 0.25  # mm: what the engine takes where the source is silent
 
 # Over (length, mass, time, temperature, angle, current), in mm, kg, s, K, deg and A. A volt is a million kg mm2 / (s3 A).
 _D = {
@@ -81,12 +82,14 @@ FIELDS = {
              ('plus', 'minus', 'peak', 'frequency')),
     'track': ({'width': 'above', 'points': 'way', 'layer': 'layer', 'bend': 'bend'}, ('width', 'points')),
     'via': ({'at': 'place', 'size': 'above', 'drill': 'above'}, ('at', 'size', 'drill')),
+    'area': ({'layer': 'layer', 'points': 'places', 'clearance': 'length', 'least_width': 'above', 'pads': 'pads', 'gap': 'length',
+              'spoke': 'above'}, ()),
     'automatic': ({'width': 'above', 'widths': 'widths', 'via': 'bore'}, ()),
     'op': ({}, ()),
     'transient': ({'step': 'time', 'stop': 'time'}, ('step', 'stop')),
     'ac': ({'from': 'frequency', 'to': 'frequency', 'points': 'points'}, ('from', 'to', 'points')),
 }
-ORDER = {'stack': 0, 'outline': 0, 'limits': 0, 'hole': 0, 'part': 1, 'net': 2, 'source': 3, 'track': 4, 'via': 4, 'automatic': 4, 'simulate': 5}
+ORDER = {'stack': 0, 'outline': 0, 'limits': 0, 'hole': 0, 'part': 1, 'net': 2, 'source': 3, 'track': 4, 'via': 4, 'area': 4, 'automatic': 4, 'simulate': 5}
 CHECKS = {'voltage': 'voltage', 'current': 'current', 'power': 'power', 'rules': None, 'works': None}
 _UNIT_NAME = re.compile(r'[a-z][a-z0-9_]{0,63}')
 _PART_NAME = re.compile(r'[A-Za-z][A-Za-z_0-9]{0,27}[0-9]')
@@ -176,6 +179,7 @@ class _Board:
         self.sources: dict = {}
         self.tracks: list = []
         self.vias: list = []
+        self.areas: list = []
         self.simulations: dict = {}
         self.checks: list = []
         self.places: dict = {}
@@ -322,6 +326,8 @@ class _Board:
             return self.choice(value, span, what, LAYERS[self.layers])
         if how == 'bend':
             return self.choice(value, span, what, ('none', 'x_first', 'y_first', 'diagonal'))
+        if how == 'pads':
+            return self.choice(value, span, what, ('spokes', 'solid'))
         if how == 'layers':
             x = self.of_dim(value, span, 'dimensionless', what)
             if x not in LAYERS:
@@ -447,6 +453,9 @@ class _Board:
                 raise self.err('MEL-C039', item.name_span, 'a board with a source needs a net called GND, which every voltage is '
                                'measured from')
             self.sources[item.name] = got
+        elif word == 'area':
+            self.net(item.name, item.name_span)
+            self.areas.append({'net': item.name, **self.area(item)})
         elif word in ('track', 'via'):
             self.net(item.name, item.name_span)
             got = self.fields(item, word)
@@ -469,6 +478,21 @@ class _Board:
             if item.kind == 'transient' and got['step'] >= got['stop'] or item.kind == 'ac' and got['from'] >= got['to']:
                 raise self.err('MEL-C012', item.span, 'step is shorter than stop' if item.kind == 'transient' else 'from is below to')
             self.simulations[item.kind] = got
+
+    def area(self, item: BoardDecl) -> dict:
+        got = self.fields(item, 'area')
+        span = lambda name: self.places[('area', item.name, name)]
+        if got.get('pads') == 'solid':
+            for name in ('gap', 'spoke'):
+                if name in got:
+                    raise self.err('MEL-C003', span(name), f'{name} is for pads = "spokes": a solid area leaves no gap around its pads', name)
+        if got.get('spoke', AREA_SPOKE) < got.get('least_width', AREA_LEAST):
+            name = 'spoke' if 'spoke' in got else 'least_width'
+            raise self.err('MEL-C012', span(name), f'a spoke is at least as wide as least_width: {got.get("spoke", AREA_SPOKE)} mm is less than '
+                           f'{got.get("least_width", AREA_LEAST)} mm', name)
+        if self.layers == 1:
+            got.setdefault('layer', 'bottom')
+        return got
 
     def connect(self, item: BoardDecl) -> None:
         if not isinstance(item.value, ListV2) or not item.value.items:
@@ -542,7 +566,7 @@ class _Board:
             rank = 6 if isinstance(item, CheckDecl) else ORDER[item.item]
             if rank < phase:
                 raise self.err('MEL-C036', item.span, 'in a board, stack, outline, limits and holes come first, then parts, nets, '
-                               'sources, tracks, vias and automatic, simulations, and checks last')
+                               'sources, tracks, vias, areas and automatic, simulations, and checks last')
             phase = rank
             if isinstance(item, CheckDecl):
                 self.check(item)
@@ -564,6 +588,7 @@ class _Board:
         board = {'name': p.design, **self.once, 'holes': list(self.holes.values()),
                  'parts': [{'name': n, 'kind': kind, **got} for n, (kind, got) in self.parts.items()], 'nets': self.nets,
                  'sources': [self.source_of(n, s) for n, s in self.sources.items()], 'tracks': self.tracks, 'vias': self.vias,
+                 **({'areas': self.areas} if self.areas else {}),
                  'analyses': [self.analysis(k, s) for k, s in self.simulations.items()]}
         record = {'schema_version': BOARD_RECORD_VERSION, 'language_version': p.version, 'compiler_version': COMPILER_VERSION,
                   'board': board, 'checks': self.checks,
@@ -607,7 +632,7 @@ def engine_refusal(board: CompiledBoard, message: str):
     """MEL-X006: what the engine says against a board that compiles, at the place in the source that it is about."""
     fields = [('part', 'package', 'package'), ('part', 'pins', 'pin'), ('part', 'value', 'value'), ('part', 'model', 'model'), ('part', 'at', 'place')]
     for word in re.findall(r'[A-Za-z_]\w*', message):
-        for kind in ('part', 'source', 'net', 'track', 'via'):
+        for kind in ('part', 'source', 'net', 'track', 'via', 'area'):
             if (kind, word) in board.places:
                 field = next((f for k, f, said in fields if k == kind and said in message and (kind, word, f) in board.places), None)
                 return make('MEL-X006', board.places[(kind, word, field) if field else (kind, word)], message, field_name=field).diagnostic

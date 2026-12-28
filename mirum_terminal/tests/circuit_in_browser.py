@@ -7,6 +7,7 @@ pytest does not collect it: it needs Playwright and a browser. MIRUM_CHROME is a
 import csv
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -142,6 +143,21 @@ def amplifier(browser, view, pictures, trouble, asked):
     assert page.is_visible('#noise') and page.locator('.axis-title').first.text_content().startswith('Noise at the output'), page.inner_text('#trouble')
     assert page.locator('#noises tr').count() > 5
     page.screenshot(path=pictures / 'amplifier-noise.png')
+
+    # What stands in tables alone, and what is drawn over the frequency. Each takes the place of the last.
+    for analysis, box, says, title in [
+            ('.tf V(/base) V2', '#transfer', 'Resistance at V2', None),
+            ('.sens V(/collector)', '#slopes', 'R3', None),
+            ('.sens V(/out) ac dec 10 10 10meg', '#slopes', 'at most', 'How far 1 % more of a value moves'),
+            ('.disto dec 10 100 1meg', '#notes-box', 'too large for .disto', 'Second harmonic'),
+            ('.disto dec 10 100 1meg 0.9', '#notes-box', 'too large for .disto', 'Sum of the two')]:
+        page.fill('#analysis', analysis)
+        page.press('#analysis', 'Enter')
+        done(page)
+        assert page.is_hidden('#trouble') and says in page.inner_text(box), (analysis, page.inner_text('#trouble'), page.inner_text(box))
+        assert [page.is_visible(b) for b in ('#transfer', '#slopes', '#noise')] == [b == box for b in ('#transfer', '#slopes', '#noise')], analysis
+        assert page.is_visible('#plots') == bool(title) and (not title or page.locator('.axis-title').first.text_content().startswith(title)), analysis
+        page.screenshot(path=pictures / f'amplifier{re.sub("[^a-z0-9]+", "-", analysis.lower())}.png')
     page.close()
 
     page = opened(browser, view, trouble, asked, width=390, height=844)

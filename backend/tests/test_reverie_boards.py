@@ -20,12 +20,14 @@ from engineering.language.parser import parse_v0_6  # noqa: E402
 
 BOARDS = sorted((Path(__file__).parent / 'fixtures' / 'boards').glob('*.mir'))
 FROZEN = '923b325fba50af5694513b7e114c25d1f984280e34e844c11888266dc05976e2'
-RIGHT = [(word, text) for word, texts in C.right().items() for text in texts]
-WRONG = [(word, *case) for word, cases in C.wrong().items() for case in cases]
+FROZEN_AREAS = 'b5434a0856265874b45db3a6d379633ef4c11c617567f6b53ccf4dce70f7528f'
+RIGHT = [(word, text) for word, texts in [*C.right().items(), ('area', C.right_areas())] for text in texts]
+WRONG = [(word, *case) for word, cases in [*C.wrong().items(), ('area', C.wrong_areas())] for case in cases]
 
 
 def test_the_cases_are_the_frozen_ones():
-    assert C.digest() == FROZEN
+    assert C.digest() == FROZEN and C.digest_of_areas() == FROZEN_AREAS
+    assert min(len(C.right_areas()), len(C.wrong_areas())) >= 10
     assert set(C.right()) - {'_'} == set(C.wrong()) and len(C.wrong()) == 17
     assert all(len(v) >= 10 for k, v in [*C.right().items(), *C.wrong().items()] if k != '_')
 
@@ -60,6 +62,15 @@ def test_the_record_says_what_the_source_says():
     assert light.checks[0] == {'id': 'check.1', 'kind': 'current', 'text': 'check current(D1) <= 20 mA;', 'subjects': ['D1'], 'op': '<=',
                                'limit': 0.02}
     assert [light.places[k].start.line for k in (('part', 'D1'), ('net', 'GND'), ('track', 'A', 'bend'), ('check', 'check.4'))] == [14, 18, 23, 31]
+
+
+def test_an_area_is_in_the_record_only_where_the_source_has_one():
+    assert 'areas' not in compile_board(C.text()).description
+    board = compile_board(C.text(track=['area GND { layer = "bottom"; clearance = 0.3 mm; }', 'area OUT { points = [[1 mm, 1 mm], [9 mm, 1 mm], [1 mm, 9 mm]]; pads = "solid"; }']))
+    assert board.description['areas'] == [{'net': 'GND', 'layer': 'bottom', 'clearance': 0.3},
+                                          {'net': 'OUT', 'points': [[1, 1], [9, 1], [1, 9]], 'pads': 'solid'}]
+    # The one layer of a board with one is where the legs of the parts come out, for areas as for tracks.
+    assert compile_board(C.one('track', 'area GND { }', stack=['stack { layers = 1; }'])).description['areas'] == [{'net': 'GND', 'layer': 'bottom'}]
 
 
 def test_electric_arithmetic_is_exact():
