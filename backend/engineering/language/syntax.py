@@ -221,13 +221,30 @@ class PlaceDecl:
 class CheckDecl:
     """Reverie 0.5 (U3): ``check clearance(a) >= d;``, ``check clearance(a, b) >= d;`` or ``check no_interference;``
     in an assembly body (LANGUAGE-0.5.md section 7)."""
-    check: str  # 'clearance' | 'no_interference'
+    check: str  # 'clearance' | 'no_interference' | 'moves' (0.7, with joints as subjects and no limit)
     subjects: tuple  # Refs
     op: str | None
     limit: object  # ValueV2 or None
     span: Span = field(compare=False, repr=False)
     check_span: Span = field(compare=False, repr=False)
     notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
+
+
+@dataclass(frozen=True)
+class JointDecl:
+    """Reverie 0.7: ``joint name = hinge { fields }`` or ``joint name = slide { fields }`` in an assembly (LANGUAGE-0.7.md)."""
+    name: str
+    motion: str  # 'hinge' | 'slide', or whatever stands there
+    fields: tuple[Field, ...]
+    span: Span = field(compare=False, repr=False)
+    name_span: Span = field(compare=False, repr=False)
+    kind_span: Span = field(compare=False, repr=False)
+    notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
+    close_notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
+    kind: str = 'joint'
+
+    def get(self, name: str) -> Field | None:
+        return next((f for f in self.fields if f.name == name), None)
 
 
 @dataclass(frozen=True)
@@ -246,7 +263,7 @@ class BoardDecl:
     close_notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
 
 
-ItemV2 = Union[Field, LetDecl, NameDecl, StepDecl, RequireDecl, UseDecl, ImportDecl, PlaceDecl, CheckDecl, BoardDecl]
+ItemV2 = Union[Field, LetDecl, NameDecl, StepDecl, RequireDecl, UseDecl, ImportDecl, PlaceDecl, CheckDecl, JointDecl, BoardDecl]
 
 
 @dataclass(frozen=True)

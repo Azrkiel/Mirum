@@ -159,9 +159,9 @@ class Derivation:
         self.reading: set | None = None
         self.obligations: list[dict] = []
         # Reverie 0.3 (LANGUAGE-0.3.md): arithmetic, its operator obligations and each expression's folded literal
-        self.v5 = smap.get('version') == '0.5'
-        self.v4 = smap.get('version') in ('0.4', '0.5')
-        self.v3 = smap.get('version') in ('0.3', '0.4', '0.5')
+        self.v5 = smap.get('version') in ('0.5', '0.7')
+        self.v4 = smap.get('version') in ('0.4', '0.5', '0.7')
+        self.v3 = smap.get('version') in ('0.3', '0.4', '0.5', '0.7')
         self.comps: dict = {}
         self.expanded: list[dict] = []
         self.scope, self.visible, self.depth = '', 0, 0

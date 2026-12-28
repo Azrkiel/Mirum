@@ -39,6 +39,8 @@ def _real(x) -> str:
 def product_name(node, names: dict | None = None) -> str:
     """What the file calls a part or an assembly: its hash, or what ``names`` (content hash -> name) has for it."""
     if names is not None:
+        if node.content_sha256 not in names and isinstance(node, Assembly):  # an array that a joint moves
+            return node.name
         return names[node.content_sha256]
     key = node.content_sha256[:12]
     return f'part {key}' if isinstance(node, Part) else f'assembly {node.name} {key}'

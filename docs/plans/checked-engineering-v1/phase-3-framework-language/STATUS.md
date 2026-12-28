@@ -83,6 +83,15 @@ Plan: [2026-12-26-circuit-boards.md](../../2026-12-26-circuit-boards.md). Spec: 
 |---|---|---|
 | R1 `board` units, electric dimensions and checks | in review; the frozen cases pass locally and in the CI job `reverie-boards` | `backend/tests/test_reverie_boards.py`, `backend/tests/board_cases.py` |
 
+## Reverie 0.7 (joints, bought parts)
+
+Plan: [2026-12-26-finish-assemblies.md](../../2026-12-26-finish-assemblies.md). Spec: [LANGUAGE-0.7.md](LANGUAGE-0.7.md).
+
+| Phase | State | Evidence |
+|---|---|---|
+| Joints and `check moves`, with the rechecker | in review; the examples and the ways with a known first contact pass locally | `backend/tests/reverie_joint_cases.py`, `test_reverie_joints.py`, `test_reverie_motion.py`, `mirum_terminal/tests/test_motion.py` |
+| `solid` units | not started; the front end refuses them | |
+
 ## MEL roadmap (M4)
 
 Plan: [2026-12-22-mel-m4-patches.md](../../2026-12-22-mel-m4-patches.md). Source: Kevin's doc "MEL roadmap: KCL's power, still checkable".

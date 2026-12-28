@@ -98,6 +98,18 @@ def transform(rec: dict):
     return r, tuple(float(x) for x in move)
 
 
+def _moved(rec: dict, item: dict):
+    """``_elements``, with the joints of the record (0.7) at their ``at``."""
+    if rec.get('joints'):
+        from .motion import frames
+        frame = frames(rec).get(item['name'])
+        if frame is not None:
+            for e, t in _elements(item):
+                yield e, _mul(frame, t)
+            return
+    yield from _elements(item)
+
+
 def _elements(item: dict):
     """(element label, transform of the element relative to the item's parent) for one place or array."""
     base = transform(item['transform'])
@@ -143,7 +155,7 @@ def leaves(records: dict, h: str, base=None, path=()):
         return
     child_hash = {c['name']: c['content_sha256'] for c in rec['children']}
     for k, item in enumerate(_items(rec)):
-        for e, t in _elements(item):
+        for e, t in _moved(rec, item):
             yield from leaves(records, child_hash[item['child']], _mul(base, t), path + ((k, e),))
 
 
@@ -203,7 +215,7 @@ def candidates(records: dict, root: str, check: dict, boxes: dict) -> dict:
         for s in check['subjects']:
             k, it = by_name[s]
             g = []
-            for e, t in _elements(it):
+            for e, t in _moved(rec, it):
                 g.extend(leaves(records, child_hash[it['child']], t, ((k, e),)))
             groups.append(g)
     dd = d + PAD
@@ -284,6 +296,10 @@ def recheck_checks(records: dict, root: str, certificate: dict) -> dict:
     problems = []
     boxes = {h: tuple(b) for h, b in certificate['boxes'].items()}
     for row, check in zip(certificate['checks'], records[root]['checks']):
+        if check['kind'] == 'moves':  # 0.7
+            from .motion import recheck_moves
+            problems += recheck_moves(records, root, check, row, boxes)
+            continue
         mine = candidates(records, root, check, boxes)
         theirs = {json.dumps(c['pose'], sort_keys=True): c['pairs'] for c in row['classes']}
         if mine['pairs'] != row['candidate_pairs']:
