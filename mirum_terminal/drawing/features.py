@@ -304,6 +304,20 @@ class _Reader:
 
     # -------------------------------------------------------------- the pieces
 
+    def cut_corners(self, slopes: list) -> None:
+        """A cut edge that goes on around a rounded corner: the cone there runs smoothly into the cuts at either side,
+        which have their size, and lies on the axis of the round, which has its own."""
+        cuts = {s.face: s.chamfer for s in slopes if s.chamfer}
+        for i, f in enumerate(self.s.faces):
+            if i in self.done or f.kind != 'cone' or abs(abs(f.slope) - math.pi / 4) > 1e-6:
+                continue
+            beside = {round(cuts[o], 3) for o, j in self.beside[i] if j.smooth and o in cuts}
+            ends = {o for o, j in self.beside[i] if j.smooth}
+            wall = any(g.kind == 'cylinder' and o in self.done and abs(abs(np.dot(g.n, f.n)) - 1) < 1e-6
+                       and np.linalg.norm(np.cross(g.p - f.p, f.n)) < NEAR for o, g in ((o, self.s.faces[o]) for o, _ in self.beside[i]))
+            if len(ends) == 2 and ends <= set(cuts) and len(beside) == 1 and wall:
+                self.done.add(i)
+
     def run(self) -> Part:
         faces = self.s.faces
         blends: dict = {}
@@ -335,6 +349,7 @@ class _Reader:
         groups, rings = self.groups(rounds, main)
         self.cones(rounds, main)
         slopes = self.slopes(arcs)
+        self.cut_corners(slopes)
         for a in arcs:
             if a.everywhere:
                 blends.setdefault(round(a.r, 3), []).append(a.face)

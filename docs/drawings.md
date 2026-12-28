@@ -60,13 +60,34 @@ What the picture shows is not said again: edges that look square are square, and
 touches both. That a hole looks centred is not enough, so its position has a size, except on the center line of a turned
 part, where a note says so.
 
+## Assemblies
+
+An assembly comes with one PDF for all of it, `NAME-assembly.pdf`:
+
+1. **The whole** from the front, from above, from the right and from a corner, with its outside sizes. What a hinge or a slide
+   moves is also shown at either end of its way, in thin dashed lines, in the view that shows the way best.
+2. **Pulled apart**, with a number on every different part and the parts list: number, name, quantity, material and file. A tall
+   stack goes on in a second column. A long list gets sheets of its own.
+3. **Each part** that is made, drawn like a single part, under its number from the list. A circuit board is not drawn: it is made
+   from the files in the folder that the list names.
+
+`NAME-assembly.dxf` holds the first sheet at true size, and `parts/PART-drawing.dxf` the drawing of each part.
+
+```bash
+mirum drawing "C:\Users\you\Mirum\laptop-enclosure-2026-12-26-214809" --material ABS --material "key=PBT" --material "4=FR4"
+```
+
+`--material`, `--tolerance` and `--finish` say it for every part. With a part's name or number and `=` in front, they say it for
+that one. Threads, tolerances of single sizes and `--sizes` belong to one part, so give them with its file in `parts/`. If you change
+a design in the folder, make the assembly again: Mirum does not draw a new design with old parts.
+
 ## When a drawing is not enough
 
 - **Curved surfaces**, such as the body of a dragster, get their outside sizes in brackets and the note
   `WHAT HAS NO SIZE HERE: MAKE TO name.step`. Send the STEP file with the drawing. Bent tubes and rings are treated the same way.
 - **Meshes**, such as the rocket chamber and the glider, have no exact edges to measure, so they get no drawing. The glider has its
   own templates.
-- **Assemblies** are not drawn. The equipment bay comes with a drawing of its tray.
+- **The equipment bay** comes with a drawing of its tray only.
 
 Read the drawing before you send it. Mirum checks that the sizes define the shape of the part, not that the part is what
 you need.
@@ -85,6 +106,11 @@ you need.
 4. `layout.py` and `page.py` place it all on the smallest sheet it can be read on, with no text on a line or on other text.
    If something does not fit, the next smaller scale or larger sheet is tried.
 5. `sheet.py` writes the PDF and the DXF.
+
+For an assembly, `whole.py` finds out which part lies past which from where they face each other, moves each one out past those
+before it, and takes the largest picture in which a bit of every part is seen. The line of a number ends where its part is in
+front. `mirum_terminal/tests/test_whole_drawing.py` checks that by its own line of sight on made-up assemblies, with the counts,
+the outside sizes and that nothing overlaps.
 
 `mirum_terminal/tests/test_drawing.py` checks these claims on finished pages: rank, that no dimension can be left out, that the
 rounded numbers lead back to the part, that a plate can be made again from the text of its PDF, and that nothing overlaps.
