@@ -337,11 +337,11 @@ async function start() {
     parts.push({ name: part.name, low: part.low, span: part.span, shape: upload(points, faces), points, faces, count: faces.length, color: COLORS[i % COLORS.length] });
   }
   // Where each of them is drawn: an assembly can hold one part many times. A group is shown, hidden and pulled away as one
-  const groups = new Map(), placed = (data.placed ?? parts.map((p, i) => ({ name: p.name, mesh: i, group: i, place: null }))).map(({ name, mesh, group, place }) => {
+  const groups = new Map(), onBoards = new Set((data.placed ?? []).filter((p) => p.board).map((p) => p.mesh)), placed = (data.placed ?? parts.map((p, i) => ({ name: p.name, mesh: i, group: i, place: null }))).map(({ name, mesh, group, place, board }) => {
     const m = place ?? [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], part = parts[mesh], to = (p) => [0, 1, 2].map((r) => m[4 * r] * p[0] + m[4 * r + 1] * p[1] + m[4 * r + 2] * p[2] + m[4 * r + 3]);
-    if (!groups.has(group)) groups.set(group, { name, parts: new Set(), count: 0, on: true, low: [Infinity, Infinity, Infinity], high: [-Infinity, -Infinity, -Infinity], away: [0, 0, 0] });
+    if (!groups.has(group)) groups.set(group, { name, parts: new Set(), count: 0, on: true, board: true, low: [Infinity, Infinity, Infinity], high: [-Infinity, -Infinity, -Infinity], away: [0, 0, 0] });
     const g = groups.get(group);
-    g.count++; g.parts.add(part);
+    g.count++; g.parts.add(part); if (!board) g.board = false;
     for (let c = 0; c < 8; c++) to(part.low.map((v, k) => v + (c >> k & 1) * part.span[k])).forEach((v, k) => { g.low[k] = Math.min(g.low[k], v); g.high[k] = Math.max(g.high[k], v); });
     return { part, group: g, place: new Float32Array([m[0], m[4], m[8], 0, m[1], m[5], m[9], 0, m[2], m[6], m[10], 0, m[3], m[7], m[11], 1]) };
   });
@@ -349,7 +349,7 @@ async function start() {
     const label = document.createElement("label"), box = document.createElement("input"), dot = document.createElement("span"), more = document.createElement("span");
     label.className = "part"; box.type = "checkbox"; box.checked = true;
     dot.textContent = g.name; if (g.parts.size === 1) dot.style.color = "rgb(" + [...g.parts][0].color.map((c) => Math.round(c * 255)).join(",") + ")";
-    more.className = "count"; more.textContent = g.parts.size > 1 ? `${g.count} parts` : g.count > 1 ? `${g.count} times` : "";
+    more.className = "count"; more.textContent = g.board ? "circuit board" : g.parts.size > 1 ? `${g.count} parts` : g.count > 1 ? `${g.count} times` : "";
     box.addEventListener("change", () => { g.on = box.checked; draw(); });
     label.append(box, dot, more); $("parts").append(label);
   }
@@ -471,7 +471,8 @@ async function start() {
   if (data.cut !== null) $("depth").value = data.cut[1] * 1000;
   $("depth").disabled = data.cut === null;
   new ResizeObserver(draw).observe(canvas);
-  slicer = slicePanel({ parts, draw, paintFlat, toScreen, pick, canvas, upload, focus });
+  const sliced = parts.filter((_, i) => !onBoards.has(i)); // nobody prints what lies on a circuit board
+  slicer = slicePanel({ parts: sliced.length ? sliced : parts, draw, paintFlat, toScreen, pick, canvas, upload, focus });
   draw();
   document.body.dataset.ready = "yes";
 }

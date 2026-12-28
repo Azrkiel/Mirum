@@ -281,7 +281,7 @@ def solidworks_file(screen: Screen, path: Path, *, root: Path | None) -> None:
             raise SizeError(f'There are {len(found)} design files (.mir) in {path}. Give the file itself' if found else
                             f'There is no design file (.mir) in {path}. Only parts made from a Reverie design have steps')
         path = found[0]
-    shape = reverie.from_file(path)
+    shape = reverie.from_file(path, screen.progress)
     if isinstance(shape.spec({}), assembly.Model):
         raise SizeError(f'{path.name} is an assembly. SolidWorks opens its .step file as one, with every part in place. To get one '
                         f'part with its steps, run "mirum solidworks" with a design in {path.parent / assembly.PARTS}')
@@ -847,7 +847,7 @@ def run(args, screen: Screen, store: Store) -> int:
         good = make(screen, shape, _pairs(shape, args.set), root=args.out, view=not args.no_view, given=given)
         return EXIT_OK if good else EXIT_FAILED
     elif command == 'build':
-        shape = reverie.from_file(args.file)
+        shape = reverie.from_file(args.file, screen.progress)
         good = make(screen, shape, _pairs(shape, args.set), root=args.out, view=not args.no_view, given=given)
         return EXIT_OK if good else EXIT_FAILED
     elif command == 'describe':
