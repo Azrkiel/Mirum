@@ -1,7 +1,7 @@
 # Reverie 0.6 specification: boards
 
 Status: 2026-12-26, written before any code; the front end is built (`board.py`), and the gate of section 11 has run. `area` was added on
-2026-12-27, with its own frozen examples; the record of every board without one is what it was.
+2026-12-27, and `load`, `swing`, `frequency` and `pulse` on 2026-12-28, each with their own frozen examples; the record of every board without them is what it was.
 Design: [2026-12-26-circuit-boards.md](../../2026-12-26-circuit-boards.md),
 stage R1. Numbers marked **proposed** can move until the gate of section 11 has run. Extension: .mir.
 
@@ -13,7 +13,7 @@ ends, records and diagnostics byte for byte.
 
 `language mirum "0.6";` selects the 0.6 front end. A 0.6 file is a `board`, and nothing else: nothing changed for a `design`, a
 `part` or an `assembly`, so those stay at 0.5 (**MEL-C036**, **proposed**). Keywords: the 0.5 keywords plus `board`, `net`,
-`source`, `track`, `via`, `hole` and `simulate`. `stack`, `outline`, `limits`, `area` and `automatic` are only
+`source`, `track`, `via`, `hole` and `simulate`. `stack`, `outline`, `limits`, `area`, `load` and `automatic` are only
 read as items where an item of a board starts, so they stay free as names.
 
 ```
@@ -120,6 +120,9 @@ top. Turns go against the clock. This is how a drawing on paper is read, and it 
   default), `"bottom"`, `"inner1"` or `"inner2"`. `bend` says how a track gets from one point to the next: `"none"` (straight, the
   default), `"x_first"`, `"y_first"`, or `"diagonal"` (straight, then at 45 degrees).
 - `via <net> { at; size; drill; }`.
+- `load <connector> { from; current; }` stands with the sources. It is something that is plugged into that connector, and draws `current` from the dc source
+  that is plugged into the connector `from`. Both connectors need a pin on both ends of that source (MEL-C039). A connector has at most one load
+  (MEL-C005). It changes nothing in the simulation: its current counts in `check works`.
 - `area <net> { layer; points; clearance; least_width; pads; gap; spoke; }` is a large area of copper, and every field can be left out.
   It fills what is free inside `points`, at least three places in order, or on the whole board without them. `layer` is as for a track.
   `clearance` (0.3 mm) is the distance from other nets, where that of `limits` is not larger. Copper thinner than `least_width` (0.25 mm)
@@ -151,11 +154,20 @@ Each kind stands at most once.
 | `check voltage(a, b) <= v;`, `>= v` | the same for the voltage of a against b |
 | `check current(P) <= i;`, `>= i` | the same for the size of the current through part P, whichever way it flows |
 | `check power(P) <= p;` | the average power that part P turns into heat is at most p |
+| `check swing(n) >= v;`, `<= v` | net n moves at least, or at most, so far between its lowest and its highest voltage |
+| `check frequency(n) >= f;`, `<= f` | net n goes up again at least, or at most, so often |
+| `check pulse(n) >= t;`, `<= t` | net n stays up for at least, or at most, so long each time |
 | `check rules;` | the rule check of the board and the check of its drawing find nothing |
 | `check works;` | the voltage test says that every net works with the voltages and currents of the simulation |
 
 - "Never" covers `op` and `transient`, whichever the board has. A check of a voltage, a current or a power, and `check works`, need
   one of the two (**MEL-C039**, **proposed**).
+- `swing`, `frequency` and `pulse` need `simulate transient` (MEL-C039), and look at its second half, so that a start does not count. Up is above the middle between
+  the lowest and the highest voltage, and a ripple of a tenth of the way around the middle does not count. A net repeats when it goes up at least
+  three times there and has not stopped by the end. The first of these rounds is left out of the numbers. A net that does not repeat fails `frequency` and `pulse`,
+  whichever way the limit goes.
+- `works` takes the currents of the simulation. In a net with two connectors, the current enters where its source is plugged in: at the connector `from` of a load,
+  or at the only connector that has both ends of the source and no load. Where that is not clear, `works` is undecided.
 - `current` and `power` take a part with two pins (MEL-C039). The current of a chip's pin is measured through a resistor or
   a source.
 - Checks are measured obligations, as in 0.5: until the engine has answered they are **not_evaluated**, never passed. `works` can
@@ -163,14 +175,15 @@ Each kind stands at most once.
 
 ## 8. Order, record and output
 
-- **Order.** `stack`, `outline`, `limits` and `hole` first, then parts, nets, sources, copper (`track`, `via`, `area` and `automatic`), simulations, checks. Lets
+- **Order.** `stack`, `outline`, `limits` and `hole` first, then parts, nets, sources and loads, copper (`track`, `via`, `area` and `automatic`), simulations, checks. Lets
   stand anywhere before their use. So every name is known before it is used, and one board has one way to be written.
   Another order is MEL-C036.
 - **Record** `mirum_board_ir_v0_1` (**proposed**): the board description of the engine's protocol `morpheus_make_v1` in the engine's
   units (mm, degrees, volts, seconds, hertz), and the checks with their limits. A number is the exact value of 0.3, rounded
   once to binary64 and written as its shortest decimal. The record's SHA-256 is the board's identity, and the same source
   gives the same record, byte for byte.
-- **Areas** are in the record as `areas`, and only where the source has one.
+- **Areas** are in the record as `areas`, and only where the source has one. **Loads** are in it as `loads`, beside the board, with the pins that their
+  current takes. The engine makes the same board with and without them.
 - **No certificate yet.** 0.6 has no rechecker for boards, so a board shows no level. Every answer of the engine names the hash of
   the record that it belongs to.
 - **Output.** The engine makes the KiCad project of the record: drawing, board, limits and library, with the record's hash in their
@@ -201,7 +214,7 @@ their 0.2 to 0.5 codes (MEL-C006, C010, C003, C004, C005, C012).
 ## 11. Gate
 
 - At least 10 right and 10 wrong examples for each new word (`board`, `stack`, `outline`, `limits`, `hole`, `part`, `net`, `source`, `track`,
-  `via`, `area`, `automatic`, `simulate`, and each check), frozen with their SHA-256 before the first scored run. Every wrong one is refused with the
+  `via`, `area`, `load`, `automatic`, `simulate`, and each check), frozen with their SHA-256 before the first scored run. Every wrong one is refused with the
   code and the place that it was written for, and with no partial record.
 - The record of every right example passes through the engine's own reader. A package or a pin that the engine does not know is
   the one thing that it may refuse there (section 4). The board above, and three more with 1, 2 and 4

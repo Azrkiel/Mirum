@@ -288,16 +288,17 @@ What it cannot do yet:
 ```bash
 mirum login
 mirum describe "a 90 degree bracket, 60 x 40 x 5 mm, two M6 holes on each side, with a rib"
+mirum describe "a board that holds a hobby servo in the middle, from 5 V"
 ```
 
 `mirum login` opens your browser at OpenAI, where you sign in and allow Mirum to use your plan. The plan has to
 include that; OpenAI decides which do. Mirum never sees your password.
 
-ChatGPT answers with sizes for a ready-made shape, or with a design in Reverie, Mirum's design language: one part, or an
-assembly of several. When parts of an assembly overlap, or collide when they move, Mirum tells ChatGPT which, as part of the same two repairs. Reverie is data:
+ChatGPT answers with sizes for a ready-made shape, or with a design in Reverie, Mirum's design language: one part, an
+assembly of several, or [a circuit board](#describe-a-circuit-board). When parts of an assembly overlap, or collide when they move, Mirum tells ChatGPT which, as part of the same two repairs. Reverie is data:
 the compiler checks it and the CAD kernel builds it. **Mirum does not run code that a model wrote here**, which is
 why this needs no sandbox. If the compiler or the kernel refuses a design, Mirum sends the reason back at most twice,
-so each time you describe a part or answer a question uses one to three requests. You see the sizes and what was assumed before anything is built.
+so each time you describe something or answer a question uses one to three requests. You see the sizes and what was assumed before anything is built.
 
 Mirum checks that the result is one valid solid. It cannot check that it is what you meant, so look at it first.
 
@@ -308,6 +309,39 @@ Mirum checks that the result is one valid solid. It cannot check that it is what
 - `mirum models` lists the models your plan offers, and `mirum models --use NAME` picks one.
 
 A build stops at its time limit and, on Windows and Linux, at 6 GB of memory. macOS does not enforce the memory limit.
+
+### Describe a circuit board
+
+Say what the circuit has to do, and what it runs from:
+
+```bash
+mirum describe "blink two red LEDs in turn, about once a second, from a 9 V battery"
+```
+
+ChatGPT writes the board in Reverie. Mirum then lays the tracks and simulates the circuit, which takes a few seconds, and only after that shows it to you:
+
+1. **ChatGPT asks** when you have to decide something, such as what feeds the board. "A servo motor" can mean the board that drives one, the
+   mechanism or both, so it should ask that too.
+2. **Mirum tries the board.** If the circuit does not do what it has to, what the simulation showed goes back to ChatGPT, as part of the same two repairs.
+3. **You check it.** You see what was assumed, what each pin of a connector is, the parts and their values, and what the simulation shows
+   at the connectors, such as `SIGNAL goes between 100.7 mV and 4.15 V at 49.21 Hz, and is up for 1.488 ms each time.`
+4. **Change a value** by its number, and Mirum simulates the board again before it asks you once more. Enter builds it.
+
+You get the same files as from [`mirum board`](boards.md): the page, the KiCad project, the solid and the source. `--yes` leaves out step 3.
+
+A board that breaks no rule can still do nothing. So Mirum refuses a described board whose checks do not say what it has to do, and tells you what
+the simulation showed whether they hold or not. If something still does not hold after two repairs, you can see the board, marked as not right.
+
+**An assembly can hold a board that works**, such as a blinker in its case. Mirum simulates the board and checks it together with the other parts.
+
+What Mirum cannot do here:
+
+- **Chips, potentiometers, buttons, fuses and crystals are not simulated.** They are placed and wired. Mirum names them and says that nothing is known
+  about what the board does with them. It cannot write or run the program of a microcontroller.
+- **Motors, speakers and sensors are not simulated**, because they are not on the board. A board can say how much current something draws from
+  the supply, and Mirum then checks the tracks for it. A current that a transistor on the board switches for a motor is not in the results.
+- **Nothing over 60 V.** Have mains voltage designed by an expert.
+- **The parts are ordinary ones, not a certain maker's.** Compare them with their datasheets before you order.
 
 ## Add a drawing, picture, 3D file or video
 
