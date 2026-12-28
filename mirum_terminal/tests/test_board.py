@@ -141,6 +141,13 @@ def test_places_that_were_found_are_kept(run):
     assert code == 1
 
 
+def test_areas_are_told_with_their_size(run):
+    areas = [{'net': 'GND', 'layer': 'bottom', 'square_mm': 1875.4, 'pieces': 1}, {'net': 'VCC', 'layer': 'inner1', 'square_mm': 12.0, 'pieces': 3}]
+    source = LIGHT.replace('  simulate op;', '  area GND { layer = "bottom"; clearance = 0.4 mm; }\n  simulate op;')
+    code, said, _, asked = run(source, make=made(areas=areas))
+    assert code == 0 and 'GND covers 1,875 mm2 of the bottom.' in said and 'VCC covers 12 mm2 of the first inner layer, in 3 pieces.' in said
+
+
 # ------------------------------------------------------------------ boards of KiCad
 
 def lay(folder, *names):
@@ -341,6 +348,17 @@ def test_the_example_lamp_finds_its_own_places(tmp_path, capsys):
     assert cli.main(['board', str(lamp), '--no-solid', '--no-view', '--out', str(tmp_path)]) == 0
     said = capsys.readouterr().out
     assert 'every pin is joined' in said and '19.23 mA' in said
+
+
+@real
+def test_the_example_heater_carries_its_current_in_areas(tmp_path, capsys):
+    heater = BOARDS.parents[3] / 'examples' / 'boards' / 'heater.mir'
+    assert cli.main(['board', str(heater), '--no-solid', '--no-view', '--out', str(tmp_path)]) == 0
+    said = capsys.readouterr().out
+    assert 'every pin is joined' in said and 'VCC covers' in said and 'GND on B.Cu' in said and '1.212 A' in said
+    [folder] = tmp_path.iterdir()
+    copper = data_of(folder)['look']['copper']
+    assert all(any(p['of'] == 'fill' for p in layer['pieces']) for layer in copper)
 
 
 @real

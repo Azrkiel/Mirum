@@ -15,6 +15,7 @@ from .engine import find as find_engine
 from .simulate import message, show
 
 MAKE, BOARD = 'morpheus_make_v1', 'morpheus_board_v1'
+PLACES = {'top': 'the top', 'bottom': 'the bottom', 'inner1': 'the first inner layer', 'inner2': 'the second inner layer'}
 MOST_LINES = 8  # of one kind on the screen; the page has them all
 UNITS = {'voltage': 'V', 'current': 'A', 'power': 'W'}
 
@@ -28,6 +29,7 @@ class Board:
     compiled: object = None  # the Reverie source, compiled
     source: bytes | None = None
     automatic: dict | None = None  # what the engine placed and laid by itself
+    areas: list = field(default_factory=list)  # how much copper each area of the source got
     notes: list = field(default_factory=list)
     own: project.Project | None = None  # a KiCad board on this computer: more of its files can be read
 
@@ -56,7 +58,7 @@ def from_reverie(source: bytes, engine: Engine) -> Board:
     if made['status'] != 'pass':
         raise _said(engine_refusal(compiled, made['refusal']['message']))
     name = compiled.name
-    return Board(name, made['files'], project=f'{name}.kicad_pro', compiled=compiled, source=source, automatic=made.get('automatic'),
+    return Board(name, made['files'], project=f'{name}.kicad_pro', compiled=compiled, source=source, automatic=made.get('automatic'), areas=made.get('areas', []),
                  notes=list(made['notes']))
 
 
@@ -310,6 +312,9 @@ def tell(screen, it: Board, report: dict, checks: list, notes: list) -> bool:
         screen.line('  Every part has a place, and every pin is joined.' if not n else screen.bad(f'  {n} connections found no way. The page shows them.'))
         for net, long in sorted(it.automatic['narrow'].items()):
             screen.line(f'  {net} is narrower than you asked for {long:g} mm of its way.')
+    for a in it.areas:
+        many = f', in {a["pieces"]} pieces' if a['pieces'] > 1 else ''
+        screen.line(f'  {a["net"]} covers {a["square_mm"]:,.0f} mm2 of {PLACES[a["layer"]]}{many}.')
     marks = {'passed': screen.good('ok'), 'failed': screen.bad('no'), 'undecided': screen.bad('? ')}
     screen.line()
     rows = verdicts(report, checks)

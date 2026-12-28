@@ -6,6 +6,7 @@ import math
 import shutil
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -180,6 +181,66 @@ def test_noise_shows_the_parts_that_give_the_most():
     out, back = got['panels']
     assert [c['name'] for c in out['curves']] == ['all parts', 'R8', 'R7', 'R6', 'R5', 'R4'] and [c['name'] for c in back['curves']] == ['all parts']
     assert got['x']['log'] and out['log'] and out['unit'] == 'V/√Hz'
+
+
+X = {'name': 'frequency', 'unit': 'Hz', 'values': [10.0, 1000.0]}
+SLOPES = [('R1', 1000.0, [-2e-3, 1e-3], [0.0, 1e-3]), ('C1', 1e-6, [5e4, 0.0], [0.0, -9e4]), ('V1', 0.0, [0.5, 0.5], [0.0, 0.0]), ('Q1:bf', 100.0, [1e-9, 0.0], [0.0, 0.0])]
+
+
+def rows_of(text):
+    head, *rows = csv.reader(io.StringIO(text))
+    return [[c if h == 'value' else float(c) for h, c in zip(head, r)] for r in rows]
+
+
+def test_the_values_that_move_the_output_most_come_first(tmp_path):
+    rest = {'analysis': 'sens', 'output': 'v(out)', 'unit': 'V', 'value': 1.0, 'slopes': [{'name': n, 'part': n[:2], 'value': v, 'slopes': s[:1]} for n, v, s, _ in SLOPES]}
+    wave = {'analysis': 'sens', 'output': 'v(out)', 'unit': 'V', 'x': X, 'slopes': [{'name': n, 'part': n[:2], 'value': v, 'slopes': s, 'imaginary': i} for n, v, s, i in SLOPES]}
+    [first, over, plot, table, wide] = ask(['weights', [rest]], ['weights', [wave]], ['curves', [wave]], ['csv', [rest]], ['csv', [wave]])
+    assert [(w['name'], pytest.approx(w['percent'])) for w in first] == [('R1', -0.02), ('C1', 5e-4), ('Q1:bf', 1e-9), ('V1', 0)]
+    assert [(w['name'], pytest.approx(w['percent'])) for w in over] == [('R1', 0.02), ('C1', 9e-4), ('Q1:bf', 1e-9), ('V1', 0)]
+    # The terminal says the same in the same order.
+    for result, page in ((rest, first), (wave, over)):
+        assert simulate.weights(result) == [(w['name'], pytest.approx(w['percent'])) for w in page]
+    [panel] = plot['panels']
+    assert panel['log'] and [c['name'] for c in panel['curves']] == ['R1', 'C1', 'Q1:bf'] and panel['curves'][1]['y'] == pytest.approx([5e-4, 9e-4])
+    # And both write the same tables.
+    for result, text in ((rest, table), (wave, wide)):
+        simulate.tables(tmp_path, result, {})
+        ours = (tmp_path / 'slopes.csv').read_bytes().decode()
+        assert ours.splitlines()[0] == text.splitlines()[0] and rows_of(ours) == rows_of(text)
+
+
+@pytest.mark.parametrize('seen, shown', [(1500.0, '1.5 kΩ'), (None, 'no current')])
+def test_the_gain_and_the_resistances(tmp_path, seen, shown):
+    result = {'analysis': 'tf', 'output': 'v(out)', 'input': 'V1', 'gain': 0.25, 'unit': '', 'input_ohms': seen, 'output_ohms': 750.0}
+    simulate.tables(tmp_path, result, {})
+    [text] = ask(['csv', [result]])
+    ours, page = [list(csv.reader(io.StringIO(t))) for t in ((tmp_path / 'transfer.csv').read_text(encoding='utf-8'), text)]
+    number = lambda t: float(t) if t else None
+    assert [(r[0], number(r[1]), r[2]) for r in ours[1:]] == [(r[0], number(r[1]), r[2]) for r in page[1:]] == simulate.transfer(result)
+    said = []
+    simulate.tell(SimpleNamespace(line=lambda t='': said.append(t), dim=str), project.Setup('.tf v(out) V1'), {'results': [{'signals': []}]}, {'results': [result]})
+    assert any('Resistance at V1' in t and t.endswith(shown.replace('Ω', 'ohm')) for t in said) and any(t.endswith('250 m') for t in said)
+
+
+def test_distortion_is_told_against_the_first_wave(tmp_path):
+    wave = lambda name, re_, im: {'name': name, 'unit': 'V', 'values': re_, 'imaginary': im}
+    result = {'analysis': 'disto', 'x': X, 'products': [
+        {'name': 'f1', 'signals': [wave('v(out)', [3.0, 0.0], [4.0, 2.0]), wave('v(gone)', [0.0, 0.0], [0.0, 0.0])]},
+        {'name': '2f1', 'signals': [wave('v(out)', [0.05, 0.0], [0.0, 0.002]), wave('v(gone)', [0.0, 0.0], [0.0, 0.0])]},
+        {'name': '3f1', 'signals': [wave('v(out)', [0.0, 0.0], [0.0, 0.0]), wave('v(gone)', [0.0, 0.0], [0.0, 0.0])]}]}
+    simulate.tables(tmp_path, result, {})
+    [got, text] = ask(['curves', [result]], ['csv', [result]])
+    assert [p['title'] for p in got['panels']] == ['Second harmonic', 'Third harmonic'] and got['x']['log']
+    second, third = got['panels']
+    assert second['curves'][0]['y'] == pytest.approx([-40, -60]) and third['curves'][0]['y'] == [-300, -300]
+    # A net without the first wave has no share of it. Beside a signal that has some, one to which nothing is added is left out.
+    assert [c['name'] for c in second['curves']] == ['v(out)'] and third['curves'][1]['y'] == [None, None]
+    ours = (tmp_path / 'distortion.csv').read_bytes().decode()
+    assert ours.splitlines()[0] == text.splitlines()[0] and 'v(out) 2f1 imaginary (V)' in text and rows_of(ours) == rows_of(text)
+    said = []
+    simulate.tell(SimpleNamespace(line=lambda t='': said.append(t), dim=str), project.Setup('.disto dec 1 10 1k'), {'results': [{'signals': []}]}, {'results': [result]})
+    assert any('second harmonic at most 1 % of f1' in t for t in said) and not any('gone' in t for t in said)
 
 
 def test_a_spectrum_leaves_out_what_stands_still():

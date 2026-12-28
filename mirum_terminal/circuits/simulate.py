@@ -55,7 +55,7 @@ def choose(circuit: Project, report: dict, wanted: str | None) -> tuple[Setup, l
         setup.signals = kicad.signals
     if wanted:
         if not project.ANALYSIS.match(wanted):
-            raise CircuitError(f'"{wanted}" is not an analysis. Write one like ".tran 1u 10m", ".ac dec 20 10 1meg", ".dc V1 0 5 0.1", ".noise V(out) V1 dec 10 10 100k" or ".op"')
+            raise CircuitError(f'"{wanted}" is not an analysis. Write one like ".tran 1u 10m", ".ac dec 20 10 1meg", ".dc V1 0 5 0.1", ".noise V(out) V1 dec 10 10 100k", ".sens V(out)" or ".op"')
         setup.analysis = wanted.strip()
     offered = list(dict.fromkeys([setup.analysis, *own, *([kicad.analysis] if kicad else []), '.op']))
     return setup, offered, notes
@@ -96,8 +96,8 @@ def simulate(path: Path, *, analysis: str | None = None, models=(), root: Path |
         if not setup.analysis.lower().startswith('.op'):
             screen.progress(f'Simulating {setup.analysis}. Press Ctrl+C to stop')
             began = time.monotonic()
-            # Noise, poles and the numbers between ports say themselves what they show.
-            own = re.match(r'\.(noise|pz|sp)\b', setup.analysis, re.I)
+            # These say themselves what they show. The page does the same (``ALONE`` in logic.js).
+            own = re.match(r'\.(noise|pz|sp|tf|sens)\b', setup.analysis, re.I)
             main = circuit.ask(engine, [setup.analysis], tune=setup.values, **({} if own else {'watch': setup.signals, 'measure': True}))
             took = time.monotonic() - began
             refusal = main.get('refusal')
@@ -159,6 +159,28 @@ def tell(screen, setup: Setup, rest: dict, main: dict | None) -> None:
         if not result['poles'] and not result['zeros']:
             screen.line('    no poles and no zeros')
         return
+    if result.get('analysis') == 'tf':
+        for what, value, unit in transfer(result):
+            row(what, 'no current' if value is None else show(value, unit))
+        return
+    if 'slopes' in result:
+        strongest = [w for w in weights(result) if w[1]]
+        screen.line(screen.dim(f'    1 % more of a value moves {result["output"]} by {"at most " if "x" in result else ""}this much' if strongest else
+                               f'    No value moves {result["output"]}' + ('' if 'x' in result else '. Behind a capacitor, ask over frequency: add ac dec 10 10 1meg')))
+        for name, percent in strongest[:MOST_NETS]:
+            row(name, ('+' if percent > 0 and 'x' not in result else '') + show(percent, result['unit']))
+        if len(strongest) > MOST_NETS:
+            screen.line(screen.dim(f'    and {len(strongest) - MOST_NETS} more in slopes.csv'))
+        return
+    if 'products' in result:
+        first = {s['name']: _sizes(s) for s in result['products'][0]['signals']}
+        for p in result['products']:
+            if p['name'] in MIXTURES:
+                for s in p['signals']:
+                    parts = [a / b for a, b in zip(_sizes(s), first[s['name']]) if b > 0]
+                    if parts:
+                        row(s['name'], f'{MIXTURES[p["name"]]} at most {100 * max(parts):.3g} % of f1')
+        return
     if 'totals' in result:
         whole = {t['name']: t for t in result['totals']}
         row('noise at the output', f'{show(whole["onoise"]["value"], whole["onoise"]["unit"])} RMS')
@@ -194,6 +216,26 @@ def tell(screen, setup: Setup, rest: dict, main: dict | None) -> None:
         screen.line(screen.dim(f'    and {len(digital) - MOST_NETS} more digital nets on the page'))
 
 
+MIXTURES = {'2f1': 'second harmonic', '3f1': 'third harmonic', 'f1+f2': 'sum f1+f2', 'f1-f2': 'difference f1-f2', '2f1-f2': 'third order 2f1-f2'}
+
+
+def _sizes(signal: dict, values: str = 'values') -> list:
+    return [math.hypot(a, b) for a, b in zip(signal[values], signal.get('imaginary') or [0] * len(signal[values]))]
+
+
+def weights(result: dict) -> list:
+    """(value, how far one percent more of it moves the output), the strongest first. Over frequency it is the most that it does.
+    The page does the same (``weights`` in logic.js)."""
+    rows = [(s['name'], (max(_sizes(s, 'slopes')) if 'x' in result else s['slopes'][0]) * s['value'] / 100) for s in result['slopes']]
+    return sorted(rows, key=lambda r: -abs(r[1]))
+
+
+def transfer(result: dict) -> list:
+    """The gain and the two resistances. Nothing flows through one that is None."""
+    return [(f'{result["output"]} for one more of {result["input"]}', result['gain'], result['unit']),
+            (f'Resistance at {result["input"]}', result['input_ohms'], 'ohm'), (f'Resistance at {result["output"]}', result['output_ohms'], 'ohm')]
+
+
 def level(state: str) -> str:
     """``1s`` is driven high, ``1r`` is held high by a resistor and ``z`` is driven by nothing. The page says the same (``level``)."""
     return 'not driven' if state.endswith('z') else {'0': 'low', '1': 'high'}.get(state[:1], 'unknown')
@@ -211,6 +253,18 @@ def tables(folder: Path, result: dict, nets: dict) -> list:
         out.append((name, what))
     if 'signals' in result:
         write('signals.csv', 'every point of the signals', *_columns(result))
+    if result.get('analysis') == 'tf':
+        write('transfer.csv', 'the gain and the resistances', ['what', 'value', 'unit'], transfer(result))
+    if 'slopes' in result:
+        many = [{**s, 'unit': f'{result["unit"]} for one more', 'values': s['slopes']} for s in result['slopes']]
+        if 'x' in result:
+            write('slopes.csv', 'how far each value moves the output', *_columns({'x': result['x'], 'signals': many}))
+        else:
+            write('slopes.csv', 'how far each value moves the output', ['value', 'size', f'slope of {result["output"]} ({result["unit"]} for one more)'],
+                  [(s['name'], s['value'], s['slopes'][0]) for s in result['slopes']])
+    if 'products' in result:
+        mixed = [{**s, 'name': f'{s["name"]} {p["name"]}'} for p in result['products'] for s in p['signals']]
+        write('distortion.csv', 'the waves that the circuit adds', *_columns({'x': result['x'], 'signals': mixed}))
     if 'poles' in result:
         write('poles.csv', 'the poles and zeros', ['kind', 'real (rad/s)', 'imaginary (rad/s)'],
               [(what, *p) for what in ('pole', 'zero') for p in result[what + 's']])
