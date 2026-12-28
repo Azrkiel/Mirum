@@ -14,7 +14,7 @@ from dataclasses import dataclass, field, replace
 from functools import cached_property, lru_cache
 from pathlib import Path
 
-from . import reverie, use_backend
+from . import reverie, solids, use_backend
 from .shapes import Shape, Size, SizeError, plain, slug, words
 
 MAX_DESIGNS = 100  # different parts and assemblies in one model
@@ -33,7 +33,7 @@ def label(name: str) -> str:
 
 
 def head(source: bytes) -> tuple[str, str] | None:
-    """('assembly' | 'part' | 'design', its name) of a Reverie source, or None when it cannot be read."""
+    """('assembly' | 'part' | 'design' | 'solid', its name) of a Reverie source, or None when it cannot be read."""
     use_backend()
     from engineering.language.diagnostics import ReverieError
     try:
@@ -155,7 +155,7 @@ def _renamed(name: str, source: bytes, new: dict) -> bytes:
     source = _targets(source, lambda i: new.get(i.target) if i.target_kind == 'name' else None)
     if new.get(name, name) == name:
         return source
-    source, n = re.subn(rb'^((?:\s|//[^\n]*\n)*language[^;]*;(?:\s|//[^\n]*\n)*(?:part|assembly)\s+)' + name.encode() + rb'\b',
+    source, n = re.subn(rb'^((?:\s|//[^\n]*\n)*language[^;]*;(?:\s|//[^\n]*\n)*(?:part|assembly|solid)\s+)' + name.encode() + rb'\b',
                         lambda m: m[1] + new[name].encode(), source, count=1)
     if n != 1:
         raise SizeError(f'The design {label(name)} cannot get another name')
@@ -219,7 +219,7 @@ def make_model(sources, *, say=None) -> Model:
         try:
             program = _parse(source)
         except ReverieError as exc:
-            name = re.search(rb'^\s*(?:part|assembly|design)\s+([a-z]\w*)', source, re.M)
+            name = re.search(rb'^\s*(?:part|assembly|design|solid)\s+([a-z]\w*)', source, re.M)
             raise _refused(exc.diagnostic, name.group(1).decode() if name else 'a design') from None
         if program.design in programs and programs[program.design][1] != source:
             raise SizeError(f'Two of the designs are called {program.design}. Give each its own name')
@@ -269,6 +269,11 @@ class Compiled:
     @property
     def parts(self) -> list:
         return [n for n, _ in self.model.units if self.unit(n).unit_kind != 'assembly']
+
+    @cached_property
+    def bought(self) -> dict:
+        """{name: the compiled solid} of the parts that are STEP files somebody else made."""
+        return {n: self.unit(n) for n in self.parts if self.unit(n).unit_kind == 'solid'}
 
     @property
     def placed(self) -> int:
@@ -338,6 +343,8 @@ def compile_model(model: Model) -> Compiled:
         raise _refused(exc.diagnostic, names.get(getattr(exc, 'unit', None), model.root)) from None
     out = Compiled(model, graph, hashes, linked)
     for name in out.parts:
+        if name in out.bought:
+            continue
         support = construct_supports(out.unit(name).ir, 'occt')
         if not support.supported:
             raise _unsupported(support.diagnostics[0], name)
@@ -366,7 +373,7 @@ def _one_part(program, name: str) -> None:
 
 def _shared(model: Model) -> tuple[dict, dict]:
     """({size name: [designs that have it]} for a size with one value everywhere, {design: its sizes})."""
-    own = {name: {s.key: s for s in reverie.sizes(source)} for name, source in model.own}
+    own = {name: {s.key: s for s in reverie.sizes(source)} for name, source in model.own if model.kind(name) != 'solid'}
     where: dict = {}
     for name, sizes in own.items():
         for key in sizes:
@@ -437,12 +444,16 @@ def file_name(name: str) -> str:
 
 def files(compiled: Compiled, stem: str) -> dict:
     """{path in the folder: contents} of the designs as they are saved: valid Reverie 0.5, with a lock file that says
-    which hash is which design."""
+    which hash is which design. The STEP file of a bought part is there as it came."""
     use_backend()
     from engineering.program.part_units import lock_bytes
     root = compiled.model.root
     out = {f'{stem}.mir': compiled.linked[root]}
     out |= {f'{PARTS}/{file_name(n)}.mir': compiled.linked[n] for n, _ in compiled.model.own if n != root}
+    for name, solid in compiled.bought.items():
+        if (at := solids.file(solid.file_sha256)) is None:
+            raise SizeError(f'The STEP file of {label(name)} is not there any more. Add it again from its file')
+        out[f'{PARTS}/{file_name(name)}.step'] = at.read_bytes()
     for name, board in compiled.model.boards:
         folder = f'{BOARDS}/{file_name(name)}'
         inside = _closure(compiled.model, name)
@@ -546,7 +557,8 @@ def load(path: Path, say=lambda text: None, *, as_board: bool = False) -> tuple[
     root = _read(path)
     if len(several := split(root)) > 1:
         model, notes = _with_boards(make_model(several, say=say), re.findall(rb'(?m)^' + re.escape(KEPT.encode()) + rb'(.*)$', root))
-        return model, tuple(notes)
+        model, more = _with_files(model, path.parent)
+        return model, (*notes, *more)
     try:
         locked = {h[7:]: n for n, h in read_lock((path.parent / LOCK).read_bytes()).items()}
     except (OSError, ValueError, RecursionError):
@@ -568,7 +580,7 @@ def load(path: Path, say=lambda text: None, *, as_board: bool = False) -> tuple[
     for p in beside:
         source = _read(p)
         by_hash.setdefault(hashlib.sha256(source).hexdigest(), source)
-        if (found := head(source)) and found[0] in ('part', 'assembly'):
+        if (found := head(source)) and found[0] in ('part', 'assembly', 'solid'):
             by_name.setdefault(found[1], []).append((p, source))
     out, notes, boards = {}, [], []
 
@@ -630,7 +642,36 @@ def load(path: Path, say=lambda text: None, *, as_board: bool = False) -> tuple[
         with contextlib.suppress(OSError):
             known.append((path.parent / 'board.json').read_bytes()[:MAX_FILE])
     model, more = _with_boards(model, known)
-    return model, tuple(dict.fromkeys([*notes, *more]))
+    model, said = _with_files(model, path.parent)
+    return model, tuple(dict.fromkeys([*notes, *more, *said]))
+
+
+def _with_files(model: Model, folder: Path) -> tuple[Model, tuple]:
+    """(``model`` with the STEP file of every bought part at hand, notes). The files are in ``folder`` or its ``parts``, or Mirum has kept
+    a copy."""
+    notes = []
+    for name, source in model.units:
+        if model.kind(name) != 'solid':
+            continue
+        was = _named_file(source)
+        if was is None:
+            continue  # the compiler says what is wrong with it
+        now, note = solids.beside(name, was, [p for p in (folder / PARTS, folder) if p.is_dir()])
+        if note:
+            notes.append(note)
+        if now != was:
+            model = model.changed(name, source.replace(was.encode(), now.encode()))
+    return model, tuple(notes)
+
+
+def _named_file(source: bytes) -> str | None:
+    from engineering.language.diagnostics import ReverieError
+    from engineering.language.syntax import ContentHash, Field
+    try:
+        found = next((i.value.text for i in _parse(source).items if isinstance(i, Field) and i.name == 'file' and isinstance(i.value, ContentHash)), '')
+    except ReverieError:
+        return None
+    return found[7:] if re.fullmatch('sha256:[0-9a-f]{64}', found) else None
 
 
 def parts_in(folder: Path) -> list:

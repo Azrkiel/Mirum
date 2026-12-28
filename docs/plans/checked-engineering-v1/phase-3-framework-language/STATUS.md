@@ -90,7 +90,7 @@ Plan: [2026-12-26-finish-assemblies.md](../../2026-12-26-finish-assemblies.md). 
 | Phase | State | Evidence |
 |---|---|---|
 | Joints and `check moves`, with the rechecker | in review; the examples and the ways with a known first contact pass locally | `backend/tests/reverie_joint_cases.py`, `test_reverie_joints.py`, `test_reverie_motion.py`, `mirum_terminal/tests/test_motion.py` |
-| `solid` units | not started; the front end refuses them | |
+| `solid` units, their STEP files and the rechecker | in review; the examples, 30 files at every quarter turn and 23 damaged ones pass locally | `backend/tests/reverie_solid_cases.py`, `test_reverie_solids.py`, `mirum_terminal/tests/test_bought.py` |
 
 ## MEL roadmap (M4)
 

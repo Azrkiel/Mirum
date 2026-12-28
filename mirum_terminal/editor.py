@@ -158,6 +158,9 @@ def open_design(what: str, root: Path) -> Opened:
     if path.is_dir():
         opened = _folder(path.resolve())
     elif path.is_file():
+        if path.suffix.lower() in adding.STEP:
+            raise SizeError(f'{plain(path.name, 80)} has no steps to edit. To use it as a bought part, open an assembly with "mirum edit" and add it '
+                            'there from its file')
         if path.suffix.lower() != '.mir':
             raise SizeError(f'{plain(path.name, 80)} has no steps. Give the folder of a part that Mirum made, or its .mir file')
         source, notes = _read(path)
@@ -259,7 +262,7 @@ class Session:
             if model.kind(unit) == 'assembly':
                 out['assembly'] = placing.Placing(model, unit).record()
                 return {**out, 'design': {'sizes': out['assembly']['sizes'], 'source': out['assembly']['source'], 'tree': [], 'unused': [], 'steps': {}}}
-            return {**out, 'design': steps.Design(model.sources[unit]).record()}
+            return {**out, 'design': (steps.Solid if model.kind(unit) == 'solid' else steps.Design)(model.sources[unit]).record()}
 
     @staticmethod
     def _model(model: Model, unit: str) -> dict:
@@ -270,7 +273,7 @@ class Session:
         boards = {n: b.record() for n, b in model.boards}
         shown = [n for n, _ in model.units if n in boards or n not in model.on_board]
         return {'root': model.root, 'open': unit, 'things': sum(n for _, n in assembly.parts_list(compiled, unit)), 'designs': [
-                    {'name': n, 'label': assembly.label(n), 'count': count.get(n), 'assembly': n not in count,
+                    {'name': n, 'label': assembly.label(n), 'count': count.get(n), 'assembly': n not in count, 'bought': n in compiled.bought,
                      'board': boards[n] | {'good': dict(model.boards)[n].good} if n in boards else None} for n in shown],
                 'shared': {key: [assembly.label(n) for n in at if n != unit] for key, at in same.items() if unit in at and len(at) > 1}}
 
@@ -394,18 +397,22 @@ class Session:
         before that step, with what is wrong."""
         from engineering.program.ir_v0_2 import canonical_json_v2
         with self._lock:
-            number, source = self.number, self.source
+            number, source, bought = self.number, self.source, False
             if isinstance(source, Model):
                 if source.kind(self.unit) == 'assembly':
                     model, unit = source, self.unit
                     source = None
                 else:
-                    source = source.sources[self.unit]
+                    source, bought = source.sources[self.unit], source.kind(self.unit) == 'solid'
         if source is None:
             answer = self.engine.assembly(model, unit)
             failed = answer.get('failed')
             return {'number': number, 'at': None, 'model': answer.get('model'),
                     'failed': failed and {'step': None, 'design': failed.get('design'), 'why': _reason(failed, None)}}
+        if bought:
+            answer = self.engine.ask({'solid': steps.Solid(source).compiled.file_sha256}, LOOK_S)
+            failed = answer.get('failed')
+            return {'number': number, 'at': None, 'model': answer.get('model'), 'failed': failed and {'step': None, 'why': _reason(failed, None)}}
         design = steps.Design(source)
         at = asked.get('at')
         if not isinstance(at, str) or at not in design.steps or design.steps[at].kind == 'sketch':

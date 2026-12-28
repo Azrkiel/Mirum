@@ -268,11 +268,12 @@ def test_parts_assemblies_and_boards_come_in_from_files(session, engine, folder,
 
 
 @pytest.mark.parametrize('path, says', [
-    ('', 'Say which file'), ('/nowhere/at/all.mir', 'no file or folder'), ('by code', 'fixed code'), ('gear.step', 'cannot be placed'), ('empty', 'no design in'),
+    ('', 'Say which file'), ('/nowhere/at/all.mir', 'no file or folder'), ('by code', 'fixed code'), ('gear.stl', 'cannot be placed'), ('gear.step', 'end of the file is missing'), ('empty', 'no design in'),
     ('needs.mir', '"require" block'), ('two', '2 designs'), ('broken.mir', 'line')])
 def test_what_cannot_be_added_is_refused_in_words(session, tmp_path_factory, path, says):
     away = tmp_path_factory.mktemp('away')
-    (away / 'gear.step').write_text('ISO-10303-21;')
+    (away / 'gear.stl').write_text('solid gear')
+    (away / 'gear.step').write_text('ISO-10303-21;')  # as a download that stopped leaves it
     (away / 'empty').mkdir()
     (away / 'two').mkdir()
     for n in ('a', 'b'):

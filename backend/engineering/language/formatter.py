@@ -74,8 +74,8 @@ def _multiline(value) -> bool:
 
 
 def _value_v2(value, indent: str) -> str:
-    from .syntax import EXPRESSION_NODES, ListV2, Ref
-    if isinstance(value, Ref):
+    from .syntax import EXPRESSION_NODES, ContentHash, ListV2, Ref
+    if isinstance(value, (Ref, ContentHash)):
         return value.text
     if isinstance(value, EXPRESSION_NODES):
         from .expressions import expression_text
@@ -208,8 +208,8 @@ def format_program_v0_2(program) -> str:
         _items_v2(lines, comp.items, '  ')
         lines += _comment_lines(comp.close_notes.leading, '  ')
         lines.append(_with_trailing('}', comp.close_notes.trailing))
-    if program.unit_kind == 'part' and program.header:  # U2: exports and clauses between the name and the body
-        _statement(lines, program.design_notes, '', f'part {program.design}')
+    if program.unit_kind in ('part', 'solid') and program.header:  # U2: exports and clauses between the name and the body
+        _statement(lines, program.design_notes, '', f'{program.unit_kind} {program.design}')
         for h in program.header:
             _statement(lines, h.notes, '  ', '  ' + header_text(h))
         lines.append('{')

@@ -155,9 +155,9 @@ measures between all of them. You get:
 | File | What it is |
 |---|---|
 | `NAME.step` | All the parts in place, as one assembly with named parts, for any CAD program |
-| `parts/` | The design and a STEP file of each different part, and of each whole circuit board |
+| `parts/` | The design and a STEP file of each different part, and of each whole circuit board. The file of a bought part is there as it came |
 | `boards/` | What Mirum knows about each circuit board: its source, its checks and its solid |
-| `parts-list.csv` | Every part with its quantity, size and volume |
+| `parts-list.csv` | Every part with its quantity, size and volume, and for bought parts the maker and the part number |
 | `NAME.mir`, `mirum.lock` | The design that places the parts. Keep the folder together: it names the ones in `parts/` |
 | `report.json` | Which parts touch and which overlap, and every measurement |
 
@@ -171,13 +171,44 @@ gap can be meant. A design can also ask for a smallest gap, such as `check clear
 - Click a part to move it, turn it, repeat it in rows or in a ring, or attach a point of it to a point of another part.
   What is attached moves along.
 - **New part** adds a block to change into what you need. **Place** adds one more of a part you have.
-- **From a file** adds something you have already: a part or an assembly that Mirum made, a ready-made one, or a circuit board.
+- **From a file** adds something you have already: a part or an assembly that Mirum made, a ready-made one, a circuit board, or a STEP file.
   Pick it from the list, or type where the file or folder is.
 - Double-click a part to change its own steps. All copies of it change.
 - A size with the same name and value in several parts is one size: make the box longer and its lid follows.
 - Parts that overlap are marked as soon as they do.
 - **Points**, under the sizes of a part, are where other parts attach. **Add** one and click a flat face for its middle, or the round
   edge of a hole. A point follows a size of the part when it lies exactly there, and its numbers can be changed.
+
+### Bought parts, such as motors and bearings
+
+Download the STEP file that the maker offers, open your assembly with `mirum edit`, choose **From a file** and type where the file is
+(`.step` or `.stp`). The part is placed like any other: moved, turned, repeated and attached.
+
+- **Points.** Double-click it, choose **Add** under Points, and click a flat face or the round edge of a hole. Other parts attach there. Its shape
+  stays as the maker made it.
+- **Maker and part number** go there too. They come in the parts list and on the drawing, which lists the part as bought and does not draw it.
+- **It counts as one part**, however many bodies the file has. What those do to each other is not checked. What they do to everything else is:
+  overlaps, gaps, hinges and slides work as for a part made of steps.
+- **What is refused:** a file without a closed solid, with surfaces that close no body, with a broken body, with more than 500 bodies or over 50 MB.
+  Mirum says which it is. The file is read in a separate process with a time and memory limit.
+- **Where the file is.** The saved assembly has it in `parts/` as it came, so the folder works on another computer. Mirum also keeps a copy beside its
+  settings, in `mirum-solids`, for assemblies that are not saved yet. A copy that nothing used for half a year is deleted.
+
+In Reverie it is a design of its own, `motor.mir`, that names the file by its hash (SHA-256):
+
+```
+language mirum "0.7";
+solid motor
+  export shaft = [0 mm, 0 mm, 48 mm];
+{
+  file = sha256:be11...;
+  maker = "Some maker";
+  number = "17HS4401";
+}
+```
+
+With your ChatGPT plan, `mirum describe "a bracket that holds this motor" motor.step --as fit` can place the file as it is in what it designs. ChatGPT gets
+its sizes, its holes and pictures of it, not the file and not its name.
 
 ### Circuit boards in an assembly
 
@@ -248,7 +279,8 @@ What it cannot do yet:
 - Each circuit board is simulated on its own. Nothing is simulated from one board to another, and chips and screens that are not on
   a board are plain blocks.
 - The heat of a board does not reach the parts around it.
-- Bought parts cannot be placed from a STEP file yet.
+- A bought part is its shape, its points and what you write about it. Mirum does not find, price or order parts, and does not know what
+  they weigh or can hold. Meshes (STL, OBJ, 3MF) cannot be placed.
 - An assembly takes up to 100 different parts and 2,000 placed ones. A circuit board counts as one of each.
 
 ## Describe a part, with your ChatGPT plan

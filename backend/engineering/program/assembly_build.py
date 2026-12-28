@@ -19,6 +19,7 @@ from pathlib import Path
 
 from . import assembly_tree as T
 from . import motion as M
+from . import solid_build
 from . import spatial as S
 
 TOL = 1e-6  # mm: a clearance holds when the distance is at least the limit minus TOL
@@ -46,7 +47,7 @@ def build_parts(graph, parts: dict, built: dict | None = None) -> tuple[dict, in
     by every assembly unit of the request). Returns (shapes, builds so far)."""
     from engineering.program.adapters import _occt_construct_worker as W
     units = {h: {'ir': json.loads(u.compiled.ir_bytes), 'exports': [dict(e) for e in u.compiled.exports]}
-             for h, u in graph.units.items() if u.compiled.unit_kind != 'assembly'}
+             for h, u in graph.units.items() if u.compiled.unit_kind not in ('assembly', 'solid')}
     built = {} if built is None else built
     shapes = {}
     for h in parts:  # W._import builds a part (and the parts it imports) once per content hash
@@ -79,13 +80,14 @@ def local_environment() -> dict:
 
 
 def certify(graph, sources: dict, out_dir: Path, *, step: bool = True, brep_limit: int = 10_000,
-            workers: int = 1, store=None, environment: dict | None = None) -> dict:
+            workers: int = 1, store=None, environment: dict | None = None, files: dict | None = None) -> dict:
     """Build, measure and certify every unit of an assembly request: each distinct part once in the construct
     worker (its certificate once), then every assembly unit, imports first, from the parts' delivered STEP files.
     U4.1: ``workers`` > 1 builds parts in that many construct workers at once (each part is independent: a worker
     builds a part's own imports); results are merged by content hash, so the order of completion changes nothing.
     U4.2: with ``store`` (a BuildStore) and ``environment``, each fresh part build is compared with the stored entry
     (a difference is a forged or stale entry, reported) and then stored; nothing stored reaches a certificate.
+    ``files`` (Reverie 0.7): content hash of a STEP file -> its path, for the solids of the request.
     Returns {'certificates': content hash -> certificate, 'measurements', 'part_builds', 'part_certificates'}."""
     from concurrent.futures import ThreadPoolExecutor
     from engineering.program.adapters.occt import OcctConstructAdapter
@@ -94,12 +96,17 @@ def certify(graph, sources: dict, out_dir: Path, *, step: bool = True, brep_limi
     from . import assembly_certificate as AC
     adapter = OcctConstructAdapter()
     units = {h: {'ir': json.loads(u.compiled.ir_bytes), 'exports': [dict(e) for e in u.compiled.exports]}
-             for h, u in graph.units.items() if u.compiled.unit_kind != 'assembly'}
+             for h, u in graph.units.items() if u.compiled.unit_kind not in ('assembly', 'solid')}
     certs, measurements, shapes = {}, {}, {}
     counts = {'part_builds': 0, 'part_certificates': 0}
     store_checks: dict = {}
     order = _imports_first(graph)
-    part_order = [h for h in order if graph.units[h].compiled.unit_kind != 'assembly']
+    part_order = [h for h in order if graph.units[h].compiled.unit_kind not in ('assembly', 'solid')]
+    for h in order:
+        u = graph.units[h]
+        if u.compiled.unit_kind == 'solid':
+            shapes[h], measurements[h] = _solid(u.compiled, files or {})
+            certs[h] = solid_build.certificate(u.compiled, measurements[h])
 
     def build_one(h):
         d = out_dir / ('part-' + h[:16])
@@ -149,6 +156,17 @@ def certify(graph, sources: dict, out_dir: Path, *, step: bool = True, brep_limi
     return out
 
 
+def _solid(compiled, files: dict) -> tuple:
+    """(the shape, the measurement) of a solid, or (None, why there is none)."""
+    path = files.get(compiled.file_sha256)
+    if path is None:
+        return None, {'ok': False, 'code': solid_build.CODE, 'error': 'Its STEP file is not there'}
+    try:
+        return solid_build.read(path, compiled.file_sha256)
+    except (OSError, solid_build.Refused) as exc:
+        return None, {'ok': False, 'code': solid_build.CODE, 'error': str(exc)}
+
+
 def _imports_first(graph) -> list:
     out, seen = [], set()
 
@@ -181,19 +199,73 @@ def box(shape) -> tuple:
     return b.Get()
 
 
+def bodies(shape) -> list:
+    """The solids of a part: one, or for a solid of a STEP file (Reverie 0.7) as many as the file has."""
+    from OCP.TopAbs import TopAbs_COMPOUND, TopAbs_SOLID
+    from OCP.TopExp import TopExp_Explorer
+    if shape.ShapeType() != TopAbs_COMPOUND:
+        return [shape]
+    out, at = [], TopExp_Explorer(shape, TopAbs_SOLID)
+    while at.More():
+        out.append(at.Current())
+        at.Next()
+    return out
+
+
+def _pairs(shape_a, shape_b, rel) -> list | None:
+    """[(how far their boxes are apart at least, a body, another)], nearest first, or None for one body and one body. The kernel
+    looks inside a solid, but not inside a group of them, and it may not be asked for what groups of touching bodies share."""
+    a, b = bodies(shape_a), bodies(shape_b)
+    if len(a) == len(b) == 1:
+        return None
+    b = [_moved(s, rel) for s in b]
+    boxes = [[_rough(s) for s in some] for some in (a, b)]
+
+    def gap(p, q) -> float:
+        return sum(max(0.0, p[k] - q[k + 3], q[k] - p[k + 3]) ** 2 for k in range(3)) ** .5
+    return sorted(((gap(p, q), x, y) for p, x in zip(boxes[0], a) for q, y in zip(boxes[1], b)), key=lambda row: row[0])
+
+
+def _rough(shape) -> tuple:
+    from OCP.BRepBndLib import BRepBndLib
+    from OCP.Bnd import Bnd_Box
+    b = Bnd_Box()
+    BRepBndLib.Add_s(shape, b, False)
+    return b.Get()
+
+
 def distance(shape_a, shape_b, rel) -> float:
+    pairs = _pairs(shape_a, shape_b, rel)
+    if pairs is None:
+        return _distance(shape_a, _moved(shape_b, rel))
+    best = float('inf')
+    for gap, a, b in pairs:
+        if gap >= best or best == 0:
+            break
+        best = min(best, _distance(a, b))
+    return best
+
+
+def _distance(shape_a, shape_b) -> float:
     from OCP.BRepExtrema import BRepExtrema_DistShapeShape
-    d = BRepExtrema_DistShapeShape(shape_a, _moved(shape_b, rel))
+    d = BRepExtrema_DistShapeShape(shape_a, shape_b)
     if not d.IsDone():
         raise RuntimeError('distance not computed')
     return d.Value()
 
 
 def overlap(shape_a, shape_b, rel) -> float:
+    pairs = _pairs(shape_a, shape_b, rel)
+    if pairs is None:
+        return _overlap(shape_a, _moved(shape_b, rel))
+    return sum(_overlap(a, b) for gap, a, b in pairs if gap <= TOL)
+
+
+def _overlap(shape_a, shape_b) -> float:
     from OCP.BRepAlgoAPI import BRepAlgoAPI_Common
     from OCP.BRepGProp import BRepGProp
     from OCP.GProp import GProp_GProps
-    common = BRepAlgoAPI_Common(shape_a, _moved(shape_b, rel))
+    common = BRepAlgoAPI_Common(shape_a, shape_b)
     props = GProp_GProps()
     BRepGProp.VolumeProperties_s(common.Shape(), props)
     return props.Mass()
@@ -315,7 +387,7 @@ def step_check(root, shapes: dict, step_path: Path, *, brep_limit: int = 10_000,
     if len(exp_names) <= brep_limit:  # OCCT's B-rep transfer as well: the placed solids and their locations
         brep = assembly_step.reread(step_path)
         locs = sorted(brep.get('locations', []))
-        flat = sorted(tuple(m.reshape(-1).tolist()) for m in exp_mats)
+        flat = sorted(tuple(m.reshape(-1).tolist()) for m, (_, p, _) in zip(exp_mats, T.leaves(root)) for _ in bodies(shapes[p.content_sha256]))
         out['brep'] = {'ok': brep['ok'], 'solids': brep.get('solids'),
                        'max_placement_error_mm': max((abs(u - v) for a, b in zip(flat, locs) for u, v in zip(a, b)),
                                                      default=0.0) if len(locs) == len(flat) else None,

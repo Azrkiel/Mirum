@@ -199,6 +199,8 @@ SLICE_S = 1.5  # how long one answer about overlaps may take, so that the next p
 def _part_shape(occt, name: str, compiled) -> object:
     from engineering.program.ir_v0_2 import canonical_json_v2
     h = compiled.hashes[name]
+    if h not in _shapes and name in compiled.bought:
+        _shapes[h] = _bought(occt, compiled.unit(name).file_sha256, label=name)
     if h not in _shapes:
         ir = json.loads(canonical_json_v2(compiled.unit(name).ir))
         origins: dict = {}
@@ -212,6 +214,19 @@ def _part_shape(occt, name: str, compiled) -> object:
             _pictures.pop(gone, None)
             del _shapes[gone]
     return _shapes[h]
+
+
+def _bought(occt, digest: str, *, label: str):
+    """The shape of a bought part, from the copy of its STEP file that Mirum keeps."""
+    from engineering.program import solid_build
+    from mirum_terminal import solids
+    path = solids.file(digest)
+    if path is None:
+        raise occt.StepFailure(solid_build.CODE, label, 'its STEP file is not there any more. Add it again from its file')
+    try:
+        return solid_build.read(path, digest)[0]
+    except solid_build.Refused as exc:
+        raise occt.StepFailure(solid_build.CODE, label, f'it cannot be used. {exc}') from None
 
 
 _turning: dict = {}  # what the parts of a joint measured: two parts and how they lie to each other -> (distance, shared volume)
@@ -322,6 +337,12 @@ def assembly(job: dict, occt) -> dict:
 def run(job: dict, occt) -> dict:
     if 'model' in job:
         return assembly(job, occt)
+    if 'solid' in job:
+        try:
+            shape = _bought(occt, job['solid'], label='solid')
+        except occt.StepFailure as exc:
+            return {'failed': {'step': None, 'message': exc.message, 'code': exc.code}}
+        return {'model': {**picture(occt, shape, [()] * len(occt._faces(shape)))[0], 'reused': 0}}
     ir = job['ir']
     origins, signatures = {}, {}
     keeper = Keeper(occt, step_keys(ir), origins)

@@ -646,7 +646,7 @@ def describe(screen: Screen, store: Store, said, *, model: str | None, sure: boo
     with http_client() as http:
         account = Account(store, http)
         chosen = pick_model(screen, store, account, model)
-        brief, about, pictures = None, '', ()
+        brief, about, pictures, bought = None, '', (), {}
 
         def ask(prompt, instructions, images=()):
             return account.ask(chosen, prompt, instructions, *([images] if images else []))
@@ -663,12 +663,13 @@ def describe(screen: Screen, store: Store, said, *, model: str | None, sure: boo
                 text = f'Make the part shown in {text}.'
             text = '\n'.join([text, *(f'{question} {answer}'.strip() for question, answer in added)])
             own = '\n'.join([own, *(answer for _, answer in added)])
-            about, pictures = brief.text(), brief.pictures()
+            bought = brief.bought(screen.progress)
+            about, pictures = brief.text() + words.bought_text(list(bought)), brief.pictures()
         screen.progress('ChatGPT is working out the part')
         questions = 0
         while True:
             try:
-                drafted = words.draft(draw, text, files=about, say=screen.progress)
+                drafted = words.draft(draw, text, files=about, bought=bought, say=screen.progress)
                 break
             except words.Question as question:
                 questions += 1
@@ -688,6 +689,7 @@ def describe(screen: Screen, store: Store, said, *, model: str | None, sure: boo
             for d in brief.required() if changed else ():
                 if d.id in changed:
                     told.append(f'Not from the file: {d.label} {d.value_mm:g} mm, because you wrote "{changed[d.id]}"')
+            told += [f'{assembly.label(n)} is {f.name}, placed as it is' for f in (brief.files if brief else ()) if drafted.model and (n := f'bought_{f.index}') in drafted.model.sources]
             for line in told:
                 screen.line(f'  {line}')
             if not sure:
@@ -714,7 +716,7 @@ def describe(screen: Screen, store: Store, said, *, model: str | None, sure: boo
                 overlaps = exc.reason.startswith(assembly.OVERLAP)
                 screen.progress(f'{exc.reason if overlaps else f"The CAD kernel could not build it ({exc.reason})"}. Asking ChatGPT to fix it')
                 try:
-                    drafted = words.repair(draw, text, drafted, exc.reason, files=about, say=screen.progress)
+                    drafted = words.repair(draw, text, drafted, exc.reason, files=about, bought=bought, say=screen.progress)
                 except SizeError:
                     if not overlaps:
                         raise

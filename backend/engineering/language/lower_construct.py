@@ -774,6 +774,8 @@ class _Compiler:
             raise _err('MEL-C028', item.target_span, f'no content store to resolve {item.target[:15]}...; compile '
                        'with the store and lock file')
         part = self.import_fn(item)
+        if part.unit == 'solid':  # Reverie 0.7: the shape of a file has no steps to go on from
+            raise _err('MEL-C032', item.target_span, f'{part.name} is a solid from a file; only an assembly places it')
         selectors = {n: e['type'] for n, e in part.exports.items() if e['kind'] == 'selector'}
         self._declare(item.name, item.name_span, _Symbol('step', item.name_span, step_kind='part.import',
                                                          produces='solid', selectors=selectors, part=part))
@@ -1989,6 +1991,9 @@ def compile_construction_program(program: ProgramV2, source: bytes, *, source_id
     if program.unit_kind == 'assembly':  # Reverie 0.5 (U3): LANGUAGE-0.5.md sections 3 to 9
         from .assembly import compile_assembly
         return compile_assembly(program, source, source_id=source_id, deadline=deadline, imports=imports)
+    if program.unit_kind == 'solid':  # Reverie 0.7: LANGUAGE-0.7.md section 6
+        from .solid import compile_solid
+        return compile_solid(program, source, source_id=source_id, deadline=deadline)
     compiler = _Compiler(program, source, source_id, deadline)
     compiler.linear_faults = linear_faults
     compiler.import_fn = imports

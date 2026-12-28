@@ -115,6 +115,14 @@ Choose one:
 safety or fitness for use.'''
 
 
+def bought_text(names) -> str:
+    """What ChatGPT is told about STEP files that can be placed as they are. It gets their sizes with the files, and nothing else."""
+    said = [f'FILE {n.rpartition("_")[2]} is a finished part, called {n}.' for n in names]
+    return ('\n\nBOUGHT PARTS\n' + ' '.join(said) + ' If what you design is made of several parts or holds that part, answer with an assembly and place it as '
+            f'it is: use part {names[0]} = {names[0]}; and then place it by turn and move like any other. Its coordinates are the ones of the measured sizes above. '
+            'Do not draw it, do not send a source for it, and do not attach to it: it has no points.') if names else ''
+
+
 class Question(Exception):
     """ChatGPT needs an answer before it can draw the part."""
 
@@ -142,7 +150,7 @@ class Drafted:
         if self.source is not None:
             return {'kind': 'design', **said, 'reverie': self.source.decode()}
         (_, root), *parts = self.model.units
-        return {'kind': 'assembly', **said, 'parts': [s.decode() for _, s in parts], 'assembly': root.decode()}
+        return {'kind': 'assembly', **said, 'parts': [s.decode() for n, s in parts if self.model.kind(n) != 'solid'], 'assembly': root.decode()}
 
 
 @cache
@@ -186,7 +194,7 @@ def _values(shape: Shape, given) -> dict:
     return out
 
 
-def _read(text: str) -> Drafted:
+def _read(text: str, bought: dict) -> Drafted:
     reply = _object(text)
     kind = reply.get('kind')
     if kind == 'question':
@@ -218,7 +226,11 @@ def _read(text: str) -> Drafted:
         if len(sources) > assembly.MAX_DESIGNS:
             raise SizeError(f'Mirum takes up to {assembly.MAX_DESIGNS} different designs in one assembly')
         title = plain(reply.get('title', ''), 60) or 'Your assembly'
-        model = assembly.make_model([s.encode('utf-8', 'replace') for s in sources])
+        sources = [s.encode('utf-8', 'replace') for s in sources]
+        if any((assembly.head(s) or ('',))[0] == 'solid' for s in sources):
+            raise SizeError('a solid cannot be written here. Leave out its source and only place it')
+        placed = [s for n, s in bought.items() if any(re.search(rb'\buse\s+part\s+\w+\s*=\s*' + n.encode() + rb'\s*;', s_) for s_ in sources)]
+        model = assembly.make_model([*sources, *placed])
         shape = assembly.shape(model, id=slug(title), title=title)
         if apart := assembly.disagreements(model):
             size, designs = apart[0]
@@ -237,33 +249,34 @@ def _request(text: str, files: str) -> str:
     return 'Description of the part, as a JSON string: ' + json.dumps(text) + (f'\n\n{files}' if files else '')
 
 
-def draft(ask, text: str, *, files: str = '', say=lambda text: None) -> Drafted:
+def draft(ask, text: str, *, files: str = '', bought: dict | None = None, say=lambda text: None) -> Drafted:
     """``ask(prompt, instructions) -> text`` is one request to the person's plan. At most 1 + ``MAX_REPAIRS``.
-    ``files`` is what added files say (``files.Brief.text``); ``ask`` attaches their pictures."""
+    ``files`` is what added files say (``files.Brief.text``); ``ask`` attaches their pictures. ``bought``: the STEP files among them that
+    an assembly can place as they are (``files.Brief.bought``)."""
     text = text.strip()
     if not text:
         raise SizeError('Say what the part is, for example: a 90 degree pipe bracket with two M6 holes')
     if len(text) > MAX_PROMPT:
         raise SizeError(f'Keep the description under {MAX_PROMPT:,} characters')
     request = _request(text, files)
-    return _loop(ask, request, request, 0, say, bool(files))
+    return _loop(ask, request, request, 0, say, bool(files), bought)
 
 
-def repair(ask, text: str, drafted: Drafted, problem: str, *, files: str = '', say=lambda text: None) -> Drafted:
+def repair(ask, text: str, drafted: Drafted, problem: str, *, files: str = '', bought: dict | None = None, say=lambda text: None) -> Drafted:
     """A new draft after the CAD kernel could not build ``drafted``. Uses what is left of the same allowance."""
     if drafted.reply is None or drafted.asked > MAX_REPAIRS:
         raise SizeError(problem)
     request = _request(text, files)
     reply = json.dumps(drafted.reply)
-    return _loop(ask, request, _again(request, reply, problem), drafted.asked, say, bool(files))
+    return _loop(ask, request, _again(request, reply, problem), drafted.asked, say, bool(files), bought)
 
 
-def _loop(ask, request: str, prompt: str, asked: int, say, files: bool) -> Drafted:
+def _loop(ask, request: str, prompt: str, asked: int, say, files: bool, bought: dict | None) -> Drafted:
     while True:
         reply = ask(prompt, instructions(files))
         asked += 1
         try:
-            found = _read(reply)
+            found = _read(reply, bought or {})
         except SizeError as exc:
             if asked > MAX_REPAIRS:
                 raise SizeError(f'ChatGPT could not write a design that Mirum accepts. The last problem: {exc}. '

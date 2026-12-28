@@ -185,7 +185,7 @@ dialog .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
   </div>
   <div class="group words" role="group" aria-label="Add a part" id="add-part" hidden>
     <button type="button" id="new-part" data-icon="part" title="Add a new part, a plain block to change into what you need"><span class="word">New part</span></button>
-    <button type="button" id="add-file" data-icon="open" title="Add a part, an assembly or a circuit board that you have already"><span class="word">From a file</span></button>
+    <button type="button" id="add-file" data-icon="open" title="Add a part, an assembly, a circuit board or a STEP file that you have already"><span class="word">From a file</span></button>
     <button type="button" id="again" data-icon="copy" title="Place the chosen part once more"><span class="word">Copy</span></button>
     <button type="button" id="repeat" data-icon="pattern" title="Repeat the chosen part in rows"><span class="word">Repeat</span></button>
   </div>
@@ -229,9 +229,9 @@ dialog .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 <aside id="panel" aria-label="The chosen step"></aside>
 <dialog id="saved"><h2 id="saved-title"></h2><div id="saved-text"></div><div class="row"><button type="button" id="saved-view" class="main">Open the 3D view</button><button type="button" id="saved-close">Keep editing</button></div></dialog>
 <dialog id="gone"><h2>Mirum has stopped</h2><p>The terminal window that runs it was closed or finished. Your design is still in this window.</p><div class="row"><button type="button" id="gone-keep" class="main">Download the design</button></div><p>To go on, run <strong>mirum edit</strong> with that file.</p></dialog>
-<dialog id="ask-file" aria-labelledby="file-title"><form method="dialog"><h2 id="file-title">Add from a file</h2><p>A part or an assembly that Mirum made, or a circuit board from Mirum or KiCad.</p>
+<dialog id="ask-file" aria-labelledby="file-title"><form method="dialog"><h2 id="file-title">Add from a file</h2><p>A part or an assembly that Mirum made, a circuit board from Mirum or KiCad, or the STEP file of a part that you buy, such as a motor.</p>
   <ul id="file-list" aria-label="What you made lately"></ul>
-  <div class="field"><label for="file-path">Or the place of a file or folder on this computer</label><input id="file-path" autocomplete="off" spellcheck="false" placeholder="~/boards/lamp.mir or ~/boards/lamp.kicad_pcb"></div>
+  <div class="field"><label for="file-path">Or the place of a file or folder on this computer</label><input id="file-path" autocomplete="off" spellcheck="false" placeholder="~/boards/lamp.mir, ~/boards/lamp.kicad_pcb or ~/parts/motor.step"></div>
   <p id="file-said" role="status"></p>
   <div class="row"><button type="button" id="file-add" class="main">Add</button><button type="button" id="file-stop">Cancel</button></div></form></dialog>
 <dialog id="ask-board" aria-labelledby="board-title"><form method="dialog"><h2 id="board-title">Make a board for it</h2>
@@ -269,7 +269,7 @@ const ICONS = {
   fillet: "M2 14V8a6 6 0 0 1 6-6h6", chamfer: "M2 14V8l6-6h6", shell: "M2 3v11h12V3h-3v8H5V3z", pattern: "M2 2h4v4H2z M10 2h4v4h-4z M2 10h4v4H2z M10 10h4v4h-4z",
   sweep: "M3 14V9a5 5 0 0 1 5-5h6 M6 14V9a2 2 0 0 1 2-2h6", loft: "M2 14h12 M5 3h6 M2 14L5 3 M14 14L11 3", fold: "M5 2l6 6-6 6", copy: "M2 2h8v8H2z M6 12v2h8V6h-2",
   undo: "M6 3L2 7l4 4 M2 7h7a4 4 0 0 1 0 8H7", redo: "M10 3l4 4-4 4 M14 7H7a4 4 0 0 0 0 8h2", back: "M2 8h12 M5 5L2 8l3 3 M14 3v10",
-  part: "M8 2l6 3v6l-6 3-6-3V5z M2 5l6 3 6-3 M8 8v6", board: "M2 3h12v10H2z M5 6h3v3H5z M8 7.5h2.5v3 M12 5.5v0 M4.5 11.5v0", open: "M2 13V3.5h4l1.5 2H14V13z", yes: "M3 8.5l3.5 3.5L13 4.5", no: "M4 4l8 8M12 4l-8 8", assembly: "M2 9l3-1.5L8 9v4l-3 1.5L2 13z M8 9l3-1.5L14 9v4l-3 1.5L8 13z M5 3l3-1.5L11 3v4L8 8.5 5 7z", up: "M10 3L5 8l5 5" };
+  bought: "M2 4h8v8H2z M10 6.5h4v3h-4 M4 4V2 M8 4V2 M4 14v-2 M8 14v-2", part: "M8 2l6 3v6l-6 3-6-3V5z M2 5l6 3 6-3 M8 8v6", board: "M2 3h12v10H2z M5 6h3v3H5z M8 7.5h2.5v3 M12 5.5v0 M4.5 11.5v0", open: "M2 13V3.5h4l1.5 2H14V13z", yes: "M3 8.5l3.5 3.5L13 4.5", no: "M4 4l8 8M12 4l-8 8", assembly: "M2 9l3-1.5L8 9v4l-3 1.5L2 13z M8 9l3-1.5L14 9v4l-3 1.5L8 13z M5 3l3-1.5L11 3v4L8 8.5 5 7z", up: "M10 3L5 8l5 5" };
 function icon(name) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), path = document.createElementNS("http://www.w3.org/2000/svg", "path");
   svg.setAttribute("class", "icon"); svg.setAttribute("viewBox", "0 0 16 16"); svg.setAttribute("aria-hidden", "true"); path.setAttribute("d", ICONS[name] ?? ICONS.extrude); svg.append(path);
@@ -394,16 +394,16 @@ function drawBar() {
   $("title").textContent = state.title; $("title").title = state.title;
   $("undo").disabled = state.undo === null; $("redo").disabled = state.redo === null;
   $("undo").title = state.undo ? `Undo: ${state.undo}` : "Nothing to undo"; $("redo").title = state.redo ? `Redo: ${state.redo}` : "Nothing to redo";
-  $("add").hidden = !!state.assembly; $("add-part").hidden = !state.assembly;
+  $("add").hidden = !!state.assembly || !!state.design.bought; $("add-part").hidden = !state.assembly;
   $("again").disabled = $("repeat").disabled = !chosen; $("code-back").hidden = !$("code").dataset.changed;
-  $("tab-steps").textContent = $("tree-title").textContent = state.assembly ? "Parts" : "Steps";
+  $("tab-steps").textContent = $("tree-title").textContent = state.assembly ? "Parts" : state.design.bought ? "Bought part" : "Steps";
   if (!$("save").dataset.busy) { $("save").textContent = saveText(); $("state").textContent = state.unsaved ? "Not saved" : ""; $("save").disabled = !!wrong; $("save").title = wrong ? "Fix the step that is marked first" : "Make the CAD file and the drawing"; }
   if (document.activeElement !== $("code") && !$("code").dataset.changed) $("code").value = state.design.source;
 }
 
 const saveText = () => state.model ? "Save assembly" : "Save part";
 const designOf = (name) => state.model.designs.find((d) => d.name === name);
-const iconFor = (d) => d?.board ? "board" : d?.assembly ? "assembly" : "part";
+const iconFor = (d) => d?.board ? "board" : d?.bought ? "bought" : d?.assembly ? "assembly" : "part";
 function drawUp() { // the way back from a part to the assembly it is in
   $("up").hidden = !state.model || state.model.open === state.model.root;
   if ($("up").hidden) { trail = []; return; }
@@ -526,7 +526,7 @@ function drawSizes() {
     const id = `size-${s.name}`, [box, why] = amountBox(s.text, (text) => edit({ do: "size", name: s.name, text }), { id });
     box.dataset.key = id;
     return make("div", { className: `size${s.plain ? "" : " formula"}`, title: `${s.label}: used in ${s.uses} place${s.uses === 1 ? "" : "s"}${state.model?.shared[s.name] ? `. The same size is in ${spelled(state.model.shared[s.name])}, and changes there too` : ""}` }, make("label", { htmlFor: id }, s.label), box, s.plain ? null : make("span", { className: "worth" }, `= ${s.worth}`), why);
-  }), ...state.design.sizes.length ? [] : [make("p", {}, "No named sizes. Add one to use it in several steps.")]));
+  }), ...state.design.sizes.length ? [] : [make("p", {}, state.design.bought ? "No named sizes. Its points can use one." : "No named sizes. Add one to use it in several steps.")]));
 }
 
 function drawPoints() { // where an assembly attaches other parts to this one
@@ -611,11 +611,16 @@ function idle() {
   const facts = make("dl", {});
   if (model) {
     const size = model.high.map((v, k) => v - model.low[k]);
-    for (const [k, v] of [["Size", `${size.map((x) => x.toFixed(1)).join(" x ")} mm`], ["Volume", `${(model.volume / 1000).toFixed(1)} cm3`], ...(state.assembly ? together() : [["Steps", String(Object.keys(state.design.steps).length)]])]) facts.append(make("dt", {}, k), make("dd", {}, v));
+    for (const [k, v] of [["Size", `${size.map((x) => x.toFixed(1)).join(" x ")} mm`], ["Volume", `${(model.volume / 1000).toFixed(1)} cm3`], ...(state.assembly ? together() : state.design.bought ? [["Bodies", String(state.design.bought.bodies ?? "")]] : [["Steps", String(Object.keys(state.design.steps).length)]])]) facts.append(make("dt", {}, k), make("dd", {}, v));
   }
+  if (state.design.bought) return aboutBought(facts);
   if (state.assembly) return [make("h2", {}, "Pick a part to move it"), make("p", {}, "Click a part in the picture or in the list. Double-click it to change the part itself."), facts,
     fits?.loose.length ? make("p", {}, `Not touching the rest: ${fits.loose.join(", ")}.`) : null, ...(ways?.rows ?? []).filter((r) => !r.passed).slice(0, 6).map((r) => make("p", { className: "bad" }, r.name)), ...state.assembly.checks.map((c) => make("p", {}, `Checked when you save: ${c}.`))].filter(Boolean);
   return [make("h2", {}, "Pick a step to change it"), make("p", {}, "Click a step in the list, or a face of the part. Drag a step in the list to do it earlier or later."), facts];
+}
+function aboutBought(facts) { // the STEP file of its maker: its points are ours, its shape is not
+  const field = (label, what) => { const [box, why] = amountBox(state.design.bought[what], (text) => edit({ do: "said", what, text }), { id: `bought-${what}`, maxLength: 200 }); box.dataset.key = `bought-${what}`; return make("div", { className: "field" }, make("label", { htmlFor: `bought-${what}` }, label), box, why); };
+  return [make("h2", {}, "A bought part"), make("p", {}, "Its shape comes from a STEP file and stays as it is. Add points on it, so that other parts can sit on them."), field("Made by", "maker"), field("Part number", "number"), facts, make("p", {}, "The maker and the number go in the parts list.")];
 }
 const together = () => [["Parts", String(state.model.things)], ["Different parts", String(state.model.designs.filter((d) => !d.assembly).length)], ["Overlaps", wrong ? "" : fits ? String(fits.count || "none") : "looking..."]];
 
@@ -735,7 +740,7 @@ function placed(p) {
     q && q.more ? make("p", {}, `And ${q.more} more, in the code.`) : null,
     q && (q.kind === "at" || q.kind === "grid" && q.rows.length < 3) ? make("button", { type: "button", onclick: () => tried({ do: "pattern", name, add: true, size: size() }) }, q.kind === "grid" ? "Repeat the rows too" : "Another place") : null);
   return [make("div", { className: "head" }, icon(iconFor(designOf(p.design))), title), why,
-    make("div", { className: "does" }, make("span", {}, `${p.design_label}${p.count > 1 ? ` x ${p.count}` : ""}`), board ? null : make("button", { type: "button", id: "open-part", onclick: () => openDesign(p.design) }, "Change the part"), button("Delete", { do: "delete" })),
+    make("div", { className: "does" }, make("span", {}, `${p.design_label}${p.count > 1 ? ` x ${p.count}` : ""}`), board ? null : make("button", { type: "button", id: "open-part", onclick: () => openDesign(p.design) }, p.bought ? "Its points" : "Change the part"), button("Delete", { do: "delete" })),
     p.note ? make("p", {}, p.note) : null, ...clash.slice(0, 5).map((o) => make("p", { className: "bad" }, overlapText(o))), board ? boardCard(p.design, board) : null, at, turns, movement(p, choice, card, button), repeats, level(p) ? card("Circuit board", make("p", {}, "Make a new board that fits inside this part and lies on its posts."), make("button", { type: "button", id: "make-board", onclick: () => askBoard(p) }, "Make a board for it")) : null].filter(Boolean);
 }
 const level = (p) => { const z = Object.values(p.heights ?? {}); return new Set(z).size < z.length; }; // two points at one height, as on two posts
