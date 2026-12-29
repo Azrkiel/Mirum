@@ -94,6 +94,12 @@ def test_made_up_formulas_are_worth_what_arithmetic_says(it, a, b, c):
     assert again['signals'] == record['signals'] and format_chip(format_chip(source)) == format_chip(source)
 
 
+def test_a_choice_before_an_or_keeps_its_parentheses():
+    source = HEAD + 'input a[8]; input c; output y; y = (c ? a : a + 1) || c;\n}'
+    assert '(c ? a : a + 1) || c' in format_chip(source)
+    assert compile_chip(format_chip(source)).record['outputs'] == compile_chip(source).record['outputs']
+
+
 @pytest.mark.parametrize('formula', ['(c ? a : b) || c', '(c ? a : b) || c || c', 'c || (c ? a : b)', '(~a)[0]', '(-a)[7:4]', '(!a)[0]', '(~a)[b[2:0]]', '-(a[7:4])', '(c ? a : b)[3:0]', '~~a', '-(a + b)'])
 def test_the_usual_layout_keeps_the_brackets_that_matter(formula):
     source = HEAD + f'input a[8]; input b[5]; input c; output y[{MOST_BITS}]; signal s = {formula}; y = s;\n}}'
