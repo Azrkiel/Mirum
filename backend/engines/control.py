@@ -152,8 +152,8 @@ def run(q: Layout, rpm: float, advance: float, *, pulse: float, inertia: float, 
         for f in fires:
             want = (f - advance) % period
             ahead = (want - position) % period
-            # the last tooth from which the spark can still be planned sets it
-            if ahead < pitch * (GAP + 1) + 1e-9 and ahead * slow > 40e-6:
+            # the last tooth from which the spark can still be planned sets it; two degrees more, for a spark just after the missing teeth
+            if ahead < pitch * (GAP + 1) + 2.0 and ahead * slow > 40e-6:
                 at = t + ahead * slow
                 pending[f, int((k) // (TEETH - GAP))] = (at, want)
                 found.append((f, want, at, t))
