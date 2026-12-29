@@ -25,6 +25,7 @@ on:
       - "examples/engines/**"
       - "examples/shapes/**"
       - "chatgpt_connection/provider.py"
+      - "backend/cars/**"
       - "backend/cem/**"
       - "backend/dragsters/**"
       - "backend/engines/**"
