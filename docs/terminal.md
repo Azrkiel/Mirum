@@ -97,6 +97,9 @@ Every STEP part comes with a 2D drawing to machine it from, as PDF and DXF. See 
 A part made from a Reverie design also comes with a script that rebuilds it in SolidWorks, with the same steps to edit
 there. `mirum solidworks FOLDER` writes one for a part you made before. See [SolidWorks](solidworks.md).
 
+`mirum engine` grows a car engine from random ones, in any layout, simulates it down to the flame, the fuel line and the
+sparks, and shows it running on a page where you can tune it. See [Grow a car engine](engines/engine.md).
+
 `mirum race` goes further: it searches for a new car from random shapes, under the rules of the season you name, and builds the
 best one. `mirum race my-car.json` measures and builds a car you changed. See [the race car](dragsters/race.md).
 

@@ -58,7 +58,7 @@ def design(q: Layout, *, fuel: str, per_cycle: float, rpm: float, tank_to_engine
              Part('supply line', 'line', 'filter', bore=line, long=tank_to_engine, rating=10e5)]
     parts += [Part(f'high-pressure pump {k + 1}', 'pump', 'supply line', bore=0.008, rating=500e5, size=PUMP_CC) for k in range(pumps)]
     small = max(0.004, np.sqrt(flow * 1.35 / max(pumps, 1) / rho / (np.pi / 4 * 6.0)))
-    volume = max(8.0e-5, 420 * per_cycle / rho)  # one injection takes the rail's pressure down by about 7 %, the pumps fill it up meanwhile
+    volume = max(8.0e-5, 640 * per_cycle / rho)  # one injection takes the rail's pressure down by about 5 %, two that overlap by 10, the pumps fill it up meanwhile
     for b in range(banks):
         fed = [f'high-pressure pump {k + 1}' for k in range(pumps) if k % banks == b] or [f'high-pressure pump {b % max(pumps, 1) + 1}']
         parts.append(Part(f'rail {b + 1}', 'rail', fed[0], bore=np.sqrt(volume / bank_length / (np.pi / 4)), long=bank_length, rating=500e5, size=volume))

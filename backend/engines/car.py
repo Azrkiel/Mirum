@@ -55,6 +55,34 @@ def charge_cooler(air, before, after):
     return taken / (1.15 * THROUGH * 1007 * np.maximum(before - 308, 1) * 0.60), taken
 
 
+def electrics(cylinders, fires, engines=1):
+    """(W for coils and injectors, W for engine and car). ``fires``: cycles a second of one cylinder."""
+    coils = cylinders * engines * 0.5 * 3.0e-3 * 7.0**2 * fires * 1.6
+    injectors = cylinders * engines * 0.35 * fires  # J each time: 65 V up to 13 A, 5.3 A for 0.6 ms, then 2.6 to 3.6 A at 12 V (Bosch HDEV 6), and the loss of the converter
+    return coils + injectors, coils + injectors + 220 * engines + 900 + 650  # control unit and sensors, water and oil pumps, the car
+
+
+def gearbox_kg(torque):
+    """Of the gearbox with its housing, for the greatest torque at its input, Nm; the T.50's holds 467 Nm and weighs 80.5 kg."""
+    return 38.0 + 0.055 * torque
+
+
+def balance(car: Car, engine_kg, long, box_kg):
+    """(kg of the car with driver and half a tank, share of it on the front wheels, m from the front axle to the engine). ``long``: room along the car that the engines take."""
+    engine_at = car.wheelbase - 0.18 - long / 2  # its middle, from the front axle; the gearbox sits behind it
+    whole = car.empty + engine_kg + box_kg + 35 + car.driver + 45
+    held = car.empty * (1 - car.front_share) * car.wheelbase + engine_kg * engine_at + (box_kg + 35) * (car.wheelbase + 0.10) + car.driver * 1.25 + 45 * 1.6
+    return whole, 1 - held / whole / car.wheelbase, engine_at - long / 2
+
+
+def tank_minutes(car: Car, burn, fuel):
+    """At full power, for ``burn`` kg/s."""
+    return car.tank * {'petrol': 0.745, 'e85': 0.781}[fuel] / np.maximum(burn, 1e-9) / 60
+
+
+FRONT, SEATS, WATTS, MINUTES = 0.36, 1.45, 4000.0, 8.0  # least share on the front wheels, m for seats and bulkhead, most electric power without 48 V, least time at full power on a tank
+
+
 def _row(what, value, unit, limit=None, kept=None, how=''):
     return {'what': what, 'value': value, 'unit': unit, 'limit': limit, 'kept': None if kept is None else bool(kept), 'how': how}
 
@@ -81,8 +109,8 @@ def fit(found: dict, k: int = 0, car: Car = Car(), *, engines: int = 1, fuel: st
     wheel = top_speed / car.tyre * 30 / np.pi
     final = rpm / wheel
     peak = torque * 1.12
-    gearbox = 38.0 + 0.055 * peak * engines
-    whole = car.empty + mass * engines + gearbox + 35 + car.driver + 45
+    gearbox = gearbox_kg(peak * engines)
+    whole, front, seats = balance(car, mass * engines, room[0] * engines, gearbox)
     plates = 3
     clutch = 2 * (3 * peak * 1.4 / (4 * np.pi * plates * 2 * 0.30 * 0.4e6 * (1 - 0.65**3))) ** (1 / 3) * (2 / 3) ** (1 / 3) if peak > 0 else 0.0
     first = top / (95 / 3.6 / car.tyre * 30 / np.pi)  # 95 km/h at the highest speed, as most fast cars have it: a clutch cannot slip for longer
@@ -130,22 +158,14 @@ def fit(found: dict, k: int = 0, car: Car = Car(), *, engines: int = 1, fuel: st
     # ---- fuel, electrics
     burn = one(found['fuel_kg_s']) * engines
     density = {'petrol': 0.745, 'e85': 0.781}[fuel]
-    links['fuel'] = [_row('fuel at full power', burn * 3600 / density, 'l/h', None, None, ''), _row('time at full power on a tank', car.tank * density / burn / 60, 'min', 8, car.tank * density / burn / 60 > 8, f'{car.tank:.0f} l'),
+    links['fuel'] = [_row('fuel at full power', burn * 3600 / density, 'l/h', None, None, ''), _row('time at full power on a tank', tank_minutes(car, burn, fuel), 'min', MINUTES, tank_minutes(car, burn, fuel) > MINUTES, f'{car.tank:.0f} l'),
                      _row('lines', 8.0, 'mm', None, None, 'steel, on the other side of the tunnel from exhaust and turbochargers; see fuel.py for flow and pressure')]
-    coils = n * engines * 0.5 * 3.0e-3 * 7.0**2 * rpm / turns * 1.6
-    injectors = n * engines * 2.2 * rpm / turns
-    electrics = coils + injectors + 220 * engines + 900 + 650  # control unit and sensors, water and oil pumps, the car
+    small, electric = electrics(n, rpm / turns, engines)
     crank = 22 * one(s['litres']) + 15
-    links['electrics'] = [_row('power for engine and car', electrics / 1e3, 'kW', 4.0, electrics < 4000, 'coils, injectors, pumps, control unit, lights and climate; more needs 48 V'), _row('coils and injectors alone', (coils + injectors) / 1e3, 'kW', None, None, ''),
+    links['electrics'] = [_row('power for engine and car', electric / 1e3, 'kW', WATTS / 1e3, electric < WATTS, 'coils, injectors, pumps, control unit, lights and climate; more needs 48 V'), _row('coils and injectors alone', small / 1e3, 'kW', None, None, ''),
                           _row('torque to start it', crank, 'Nm', None, None, '22 Nm a litre and cold oil')]
     # ---- balance, crash
-    along = room[0] * engines
-    engine_at = car.wheelbase - 0.18 - along / 2  # its middle, from the front axle; the gearbox sits behind it
-    box_at = car.wheelbase + 0.10
-    parts = [(car.empty, (1 - car.front_share) * car.wheelbase), (mass * engines, engine_at), (gearbox + 35, box_at), (car.driver, 1.25), (45, 1.6)]
-    front = 1 - sum(m * x for m, x in parts) / whole / car.wheelbase
-    seats = engine_at - along / 2
-    links['balance'] = [_row('car with driver and half a tank', whole, 'kg', None, None, ''), _row('weight on the front wheels', front * 100, '%', 36, front > 0.36, 'under 36 % the front pushes wide'), _row('engine starts behind the front axle', seats, 'm', 1.45, seats > 1.45, 'seats and bulkhead need the first 1.45 m')]
+    links['balance'] = [_row('car with driver and half a tank', whole, 'kg', None, None, ''), _row('weight on the front wheels', front * 100, '%', FRONT * 100, front > FRONT, 'under 36 % the front pushes wide'), _row('engine starts behind the front axle', seats, 'm', SEATS, seats > SEATS, 'seats and bulkhead need the first 1.45 m')]
     links['crash'] = [_row('crush space behind the engine', car.behind, 'm', 0.50, car.behind >= 0.50, 'for the 50 km/h rear crash of UN R153, gearbox included'), _row('engine pushed at the bulkhead', crash * engines / 1e3, 'kN', None, None, f'{car.crash_g:.0f} g, the mounts hold it')]
     run = drive(car, whole, power * engines, front)
     links['on the road'] = [_row('0 to 100 km/h', run['100'], 's', None, None, 'grip, drag and gear changes of 0.05 s; no turbo lag'), _row('0 to 200 km/h', run['200'], 's', None, None, ''), _row('0 to 300 km/h', run['300'], 's', None, None, ''),

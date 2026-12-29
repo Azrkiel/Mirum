@@ -16,15 +16,18 @@ on:
       - "docs/components.md"
       - "docs/chips.md"
       - "docs/devices.md"
+      - "docs/engines/**"
       - "examples/assemblies/**"
       - "examples/boards/**"
       - "examples/chips/**"
       - "examples/circuits/**"
       - "examples/devices/**"
+      - "examples/engines/**"
       - "examples/shapes/**"
       - "chatgpt_connection/provider.py"
       - "backend/cem/**"
       - "backend/dragsters/**"
+      - "backend/engines/**"
       - "backend/engineering/**"
       - "backend/gliders/**"
       - "backend/reference_inputs/**"
@@ -225,6 +228,7 @@ jobs:
             examples/chips
             examples/circuits
             examples/devices
+            examples/engines
             mirum_terminal/tests
       - uses: actions/download-artifact@v4
         with:
@@ -271,6 +275,10 @@ jobs:
           "$mirum" chip examples/chips/dimmer.mir --no-view --out chips
           "$RUNNER_TEMP/browser/bin/python" mirum_terminal/tests/chip_in_browser.py shots/chip chips/*/chip.html
           cp chips/*/dimmer.gds shots/chip/
+      - name: Judge the engine that a search found and run its page in Chrome
+        run: |
+          "$(uv tool dir --bin)/mirum" engine examples/engines/evolved --no-view --out engines
+          "$RUNNER_TEMP/browser/bin/python" mirum_terminal/tests/engine_in_browser.py shots/engine engines/*/engine.html
       - name: Make a board, open its KiCad files again and use both pages in Chrome
         run: |
           mirum="$(uv tool dir --bin)/mirum"
