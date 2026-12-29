@@ -28,17 +28,18 @@ def _pack(array) -> str:
 
 
 def view_data(title: str, meshes, *, sizes=(), checks=(), facts=(), notes=(), files=(), cut=None,
-              simplified=False, steps=(), placed=None, joints=()) -> dict:
+              simplified=False, steps=(), placed=None, joints=(), colors=()) -> dict:
     """``meshes`` are the different parts, each in its own place. ``placed`` says where each of them goes in an assembly:
     {name, mesh (its number), group (what is shown and hidden together), place (3 rows of 4: turn and move)},
-    and ``joints`` what turns and slides there, as ``worker._joints`` has it."""
+    and ``joints`` what turns and slides there, as ``worker._joints`` has it. ``colors`` has the color of each mesh that asks for one."""
     import numpy as np
     parts = []
-    for name, points, faces in meshes:
+    colors = [*colors, *[None] * (len(meshes) - len(colors))]
+    for (name, points, faces), color in zip(meshes, colors):
         low, high = points.min(axis=0).astype(np.float64), points.max(axis=0).astype(np.float64)
         span = np.maximum(high - low, 1e-6)
         grid = np.rint((points - low) / span * 65535).astype('<u2')
-        parts.append({'name': name, 'low': low.tolist(), 'span': span.tolist(), 'points': _pack(grid), 'faces': _pack(faces.astype('<u4'))})
+        parts.append({'name': name, 'low': low.tolist(), 'span': span.tolist(), 'points': _pack(grid), 'faces': _pack(faces.astype('<u4')), **({'color': color} if color else {})})
     lows, highs = [], []
     for name, points, _ in meshes if placed is None else ():
         lows.append(points.min(axis=0))

@@ -15,6 +15,7 @@ from functools import cache
 from . import assembly, reverie, shapes
 from .assembly import Model
 from .circuits import described
+from .electrical import component
 from .files import RULES as FILE_RULES
 from .shapes import Shape, SizeError, plain, slug
 
@@ -115,7 +116,7 @@ Choose one:
   for a device: a thing that runs on electricity, such as a motor, a servo, a lamp, a fan, a pump, an alarm or a timer. Give it both
   halves, its circuit board and its housing, and make them fit each other. Do not ask which half the user wants: "make me a motor" is the motor
   in its housing with the board that drives it. What is bought, such as the motor itself, a battery, a screen or a speaker, is
-  a plain shape of the right size. Say so in "assumed".
+  one of the electrical components below, and only where none fits a plain shape of the right size. Say so in "assumed".
 {"kind": "board", "title": "<short name>", "reverie": "<source>", "assumed": ["..."]}
   when the user asks for a circuit, electronics or a circuit board alone. Write Reverie 0.6. In the same way, somebody who asks for a housing, a case, a
   mount or a bracket gets that alone, as a design or an assembly without boards.
@@ -176,7 +177,8 @@ class Drafted:
             return {'kind': 'board' if self.board else 'design', **said, 'reverie': self.source.decode()}
         (_, root), *parts = self.model.own
         boards = [b.record()['source'] for _, b in self.model.boards]
-        return {'kind': 'assembly', **said, 'parts': [s.decode() for n, s in parts if self.model.kind(n) != 'solid'], **({'boards': boards} if boards else {}),
+        ours = component.within(parts)  # they come along by their name
+        return {'kind': 'assembly', **said, 'parts': [s.decode() for n, s in parts if self.model.kind(n) != 'solid' and n not in ours], **({'boards': boards} if boards else {}),
                 'assembly': root.decode(), **({'wires': [{'from': f'{w["board"]}.{w["plug"]}', 'to': w['to']} for w in self.wires]} if self.wires else {})}
 
 
@@ -195,6 +197,7 @@ def instructions(files: bool = False) -> str:
                           'assumed': ['The screws are plain cylinders without thread.']})
     return (f'{rules}\n\nReady-made shapes:\n' + '\n'.join(listed) + f'\n\n{REVERIE_GUIDE}\n\nA complete design:\n{example}'
             f'\n\n{ASSEMBLY_GUIDE}\n\nA complete reply with an assembly:\n{several}'
+            f'\n\n{component.guide()}'
             f'\n\n{described.GUIDE}\n\nA complete board:\n{described.example()}\n{described.IN_ASSEMBLY}'
             f'\n\nA complete reply with a device, for "make me a motor":\n{json.dumps(described.device())}')
 

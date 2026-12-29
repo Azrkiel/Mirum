@@ -386,11 +386,11 @@ def step_check(root, shapes: dict, step_path: Path, *, brep_limit: int = 10_000,
     del back
     if len(exp_names) <= brep_limit:  # OCCT's B-rep transfer as well: the placed solids and their locations
         brep = assembly_step.reread(step_path)
-        locs = sorted(brep.get('locations', []))
-        flat = sorted(tuple(m.reshape(-1).tolist()) for m, (_, p, _) in zip(exp_mats, T.leaves(root)) for _ in bodies(shapes[p.content_sha256]))
+        locs = np.array(brep.get('locations', []), dtype=float).reshape(-1, 3, 4)
+        flat = np.array([m for m, (_, p, _) in zip(exp_mats, T.leaves(root)) for _ in bodies(shapes[p.content_sha256])]).reshape(-1, 3, 4)
+        nameless = np.zeros(len(flat), dtype=int)  # the B-rep keeps no names: only where the solids are is compared
         out['brep'] = {'ok': brep['ok'], 'solids': brep.get('solids'),
-                       'max_placement_error_mm': max((abs(u - v) for a, b in zip(flat, locs) for u, v in zip(a, b)),
-                                                     default=0.0) if len(locs) == len(flat) else None,
+                       'max_placement_error_mm': _match(nameless, flat, nameless, locs) if len(locs) == len(flat) else None,
                        'seconds': round(time.perf_counter() - t2, 3)}
     return out
 
@@ -414,7 +414,9 @@ def _match(en, em, gn, gm) -> float | None:
     """The largest coordinate difference after sorting both sides by part and rounded placement; None when the
     parts do not line up."""
     def order(names, mats):
-        keys = np.round(mats.reshape(len(mats), -1), 4)
+        # Two turns that mirror each other differ in one number only by its sign, so the last digits must not decide which comes first. The
+        # shift keeps ordinary numbers away from the place where rounding goes up or down.
+        keys = np.round(mats.reshape(len(mats), -1) + 3.7e-5, 4)
         _, name_ids = np.unique(names, return_inverse=True) if len(names) else (None, np.array([], dtype=int))
         return np.lexsort(tuple(keys[:, k] for k in reversed(range(12))) + (name_ids,))
     a, b = order(en, em), order(gn, gm)

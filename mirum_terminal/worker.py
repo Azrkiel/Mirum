@@ -292,8 +292,22 @@ def _solid_facts(path: Path):
             ['Volume', f'{_f(shape.Volume() / 1000)} cm3']]
 
 
+def _known(design, result: dict, out: Path) -> dict:
+    """Adds what Mirum knows about an electrical component to ``result``: its terminals, its model and what it stands."""
+    from mirum_terminal.electrical import component
+    if (found := component.of_design(design)) is None:
+        return result
+    _write_json(out / 'component.json', component.record(found))
+    result['files'].append(['component.json', 'its terminals, its model for a simulation, what it stands and where that comes from'])
+    result['facts'] += [list(f) for f in found.facts if f[0] != 'ah']
+    if found.typical:
+        result['notes'].append(f'Differs from maker to maker, and is a typical value here: {_and(list(found.typical))}. Check the data sheet of the one that you buy.')
+    return result
+
+
 def _reverie(source: bytes, name: str, out: Path, say):
     from mirum_terminal import reverie, steps
+    from mirum_terminal.electrical import component
     compiled = reverie.compile_design(source)
     say(f'Building {len(compiled.ir.construction.steps)} steps, then reading the file back and measuring it')
     built = _part(compiled, out)
@@ -319,7 +333,7 @@ def _reverie(source: bytes, name: str, out: Path, say):
     return {'draw': f'{name}.step', 'files': [[f'{name}.step', 'the part'], [f'{name}.mir', 'the design, which you can edit and build again'],
                       ['report.json', 'every measurement and check']],
             'checks': checks, 'facts': _solid_facts(out / f'{name}.step'), 'notes': notes, 'steps': steps.listed(source),
-            'meshes': _step_meshes(out / f'{name}.step', name.replace('-', ' ').capitalize())}
+            'meshes': _step_meshes(out / f'{name}.step', name.replace('-', ' ').capitalize()), 'colors': [component.color_of(source)]}
 
 
 def _solid(compiled, part: str) -> tuple:
@@ -360,6 +374,7 @@ def _assembly(model, name: str, out: Path, say, *, strict: bool = False, wires=N
     from engineering.program.certificate import certificate as part_certificate
     from engineering.program.source_map import source_map
     from mirum_terminal import assembly
+    from mirum_terminal.electrical import component
     compiled = assembly.compile_model(model)
     label, names = assembly.label, compiled.names
     parts, work = out / assembly.PARTS, out.parent / f'{out.name}-parts'
@@ -474,6 +489,7 @@ def _assembly(model, name: str, out: Path, say, *, strict: bool = False, wires=N
                       ['parts-list.csv', 'parts, quantities and sizes'], [assembly.LOCK, 'keeps the designs together'],
                       ['report.json', 'every measurement and check']],
             'checks': checks, 'notes': notes, 'meshes': meshes, 'placed': placed, 'joints': joints,
+            'colors': [component.color_of(dict(compiled.model.units)[p]) for p in compiled.parts],
             'facts': [['Size', ' x '.join(_f(b - a) for a, b in zip(low, high)) + ' mm'], ['Parts', str(compiled.things)],
                       ['Different parts', str(len(listed))], ['Volume', f'{_f(volume / 1000)} cm3']]}
 
@@ -927,6 +943,8 @@ def run(job: dict, say) -> dict:
         else:
             build = {'rocket-chamber': _chamber, 'glider': _glider, 'equipment-bay': _bay}.get(shape.id, _dragster)
             result = build(spec, out, say)
+    if 'model' in job or 'source' in job:
+        result = _known(assembly.Model.of(job['model']) if 'model' in job else source, result, out)
     if wanted := job.get('wanted'):
         _compare(wanted, result, out)
     result['notes'] = [*job.get('notes', []), *result['notes']]
@@ -936,14 +954,14 @@ def run(job: dict, say) -> dict:
         csv.writer(handle).writerows([['size', 'value'], *sizes])
     drawn = [len(faces) for _, _, faces in meshes]
     if max(sum(drawn), sum(drawn[p['mesh']] for p in result.get('placed', ()))) > MOST_TRIANGLES:
-        result.pop('placed', None)
-        result.pop('joints', None)
+        for key in ('placed', 'joints', 'colors'):
+            result.pop(key, None)
         result['notes'].append('This part has too much surface detail for the 3D view. The CAD file is complete.')
         return {**result, **draw}
     preview.write_view(out / 'view.html', title, meshes, sizes=sizes, cut=CUT.get(job.get('shape')),
                        simplified=simplified, **result)
-    result.pop('placed', None)
-    result.pop('joints', None)
+    for key in ('placed', 'joints', 'colors'):
+        result.pop(key, None)
     result['files'].append(['view.html', 'the 3D view'])
     return {**result, **draw}
 

@@ -205,6 +205,8 @@ def make_model(sources, *, say=None) -> Model:
     it goes, a circuit board among them is made into its solid first."""
     use_backend()
     from engineering.language.diagnostics import ReverieError
+
+    from .electrical import component
     programs: dict = {}
     boards: tuple = ()
     sources = list(sources)
@@ -216,7 +218,7 @@ def make_model(sources, *, say=None) -> Model:
         sources.remove(source)
         sources += [s for _, s in made.units if s not in sources]
         boards += made.boards
-    for source in sources:
+    for source in sources:  # grows while it is gone through: a component of Mirum brings its designs along
         try:
             program = _parse(source)
         except ReverieError as exc:
@@ -225,6 +227,10 @@ def make_model(sources, *, say=None) -> Model:
         if program.design in programs and programs[program.design][1] != source:
             raise SizeError(f'Two of the designs are called {program.design}. Give each its own name')
         programs[program.design] = (program, source)
+        theirs = {(head(s) or ('', ''))[1] for s in sources}
+        for i in _imports(program):
+            if i.target_kind == 'name' and i.target not in theirs:
+                sources += component.designs(i.target)
     used = {i.target for p, _ in programs.values() for i in _imports(p) if i.target_kind == 'name'}
     roots = [n for n, (p, _) in programs.items() if p.unit_kind == 'assembly' and n not in used]
     if len(roots) != 1:
@@ -601,6 +607,14 @@ def load(path: Path, say=lambda text: None, *, as_board: bool = False) -> tuple[
         boards.extend(made.boards)
         return made.root
 
+    def ours(wanted: str) -> bytes | None:
+        """The electrical component of that name, in its usual sizes. A design of theirs with the same name comes first."""
+        from .electrical import component
+        first, *rest = component.designs(wanted) or (None,)
+        for s in rest:
+            by_name.setdefault(head(s)[1], []).append((path, s))
+        return first
+
     def one(source: bytes, line: str) -> str:
         """Takes a design in, with everything it places, and gives its name."""
         try:
@@ -629,6 +643,10 @@ def load(path: Path, say=lambda text: None, *, as_board: bool = False) -> tuple[
                 return None  # the compiler says what is wrong with it
             if made := board(wanted or item.name):
                 return made
+            if spoilt := next((p for p in beside if re.search(rb'(?m)^\s*(part|assembly|solid)\s+' + (wanted or item.name).encode() + rb'\b', _read(p))), None):
+                return one(_read(spoilt), item.name)  # it is theirs and has a mistake in it, which the compiler tells
+            if ready := ours(wanted or item.name):
+                return one(ready, item.name)
             raise SizeError(f'{plain(path.name, 80)} uses a {item.unit} called {wanted or item.name}, and there is no design of it '
                             f'in {PARTS} or beside it. Keep the whole folder together')
         if len(found) > 1:
