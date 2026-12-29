@@ -1,0 +1,181 @@
+"""What holds a car together: finite elements against sums on paper, wishbones, tubes, wires and the learned air."""
+import numpy as np
+import pytest
+from cars import learned, motor, shells, suspension, wires
+from cars.car import NAMES, PLACES, Built, Plan, decode, encode, read
+from cars.judge import judge
+from hypothesis import given, settings
+from hypothesis import strategies as st
+from tests.hypothesis_profiles import examples
+
+MIDDLE = Built(Plan('star-of-12'), decode(np.full(len(NAMES), 0.5)))
+CUBE = st.lists(st.floats(0, 1), min_size=len(NAMES), max_size=len(NAMES)).map(np.array)
+
+
+def tube(side, long, t, size):
+    """A square tube standing along x: (points, faces)."""
+    h = side / 2
+    rows = [(1, -h, (0, long), (-h, h), 'a'), (1, h, (0, long), (-h, h), 'b'), (2, -h, (0, long), (-h, h), 'c'), (2, h, (0, long), (-h, h), 'd'), (0, 0.0, (-h, h), (-h, h), 'e'), (0, long, (-h, h), (-h, h), 'f')]
+    return shells.lattice(rows, size)[:2]
+
+
+def test_a_closed_tube_twists_as_bredt_says():
+    side, long, t = 0.2, 1.2, 0.002
+    points, faces = tube(side, long, t, 0.05)
+    end = {k: [n for n in range(len(points)) if abs(points[n, 0] - x) < 1e-6 and abs(abs(points[n, 1]) - side / 2) < 1e-6 and abs(abs(points[n, 2]) - side / 2) < 1e-6] for k, x in (('foot', 0.0), ('top', long))}
+    fixed = [6 * n + k for n in end['foot'] for k in range(3)]
+    moment = 1000.0
+    forces = {}
+    for n in end['top']:
+        r2 = (side / 2) ** 2 * 2
+        forces[6 * n + 1], forces[6 * n + 2] = -points[n, 2] * moment / 4 / r2, points[n, 1] * moment / 4 / r2
+    u, _ = shells.solve(points, faces, t / 2, 0.0, fixed, forces)
+    turned = np.mean([(points[n, 1] * u[n, 2] - points[n, 2] * u[n, 1]) / (side**2 / 2) for n in end['top']])
+    shear = shells.YOUNG / 2 / (1 + shells.NU)
+    assert turned == pytest.approx(moment * long * 4 * side / (4 * side**4 * t * shear), rel=0.12)
+
+
+def test_no_force_no_move():
+    points, faces = tube(0.2, 0.6, 0.002, 0.1)
+    u, stress = shells.solve(points, faces, 0.001, 0.0, range(6), {6 * (len(points) - 1): 0.0})
+    assert abs(u).max() == 0 and stress.max() == 0
+
+
+@settings(max_examples=examples(25))
+@given(pull=st.floats(0, 90e3), push=st.floats(0, 60e3), long=st.floats(0.15, 0.6))
+def test_a_tube_neither_yields_nor_buckles(pull, push, long):
+    t = suspension.tube(pull, push, long)
+    outer, inner = t['outer'], t['outer'] - 2 * t['wall']
+    area, second = np.pi / 4 * (outer**2 - inner**2), np.pi / 64 * (outer**4 - inner**4)
+    assert max(pull, push) / area <= suspension.STANDS / suspension.SAFE * 1.0001
+    assert push <= np.pi**2 * suspension.YOUNG * second / long**2 / suspension.SAFE * 1.0001
+
+
+@pytest.mark.parametrize('end', ['front', 'rear'])
+def test_a_wheel_on_its_wishbones(end):
+    p = suspension.points(MIDDLE, end)
+    for travel in (-0.05, 0.0, 0.05):
+        q = suspension.solve(p, travel)
+        for a, b in suspension.RODS:  # rods keep their length
+            assert np.linalg.norm(q[a] - q[b]) == pytest.approx(np.linalg.norm(p[a] - p[b]), abs=1e-6)
+        assert abs(q['toe']) < 0.05
+    held = suspension.forces(p, (0, 0, 5000.0))
+    assert held['pushrod'] < 0  # the car stands on it
+
+
+@settings(max_examples=examples(60))
+@given(CUBE)
+def test_numbers_go_into_a_car_and_come_back(u):
+    v = decode(u)
+    assert encode(v) == pytest.approx(u, abs=1e-9)
+    car = Built(Plan('flat-12', 'middle', 'side'), v)
+    again = read(car.record())
+    assert again.plan == car.plan and again.v == pytest.approx(v, abs=1e-4)
+
+
+@pytest.mark.parametrize('change', [{'plan': {'engine': 'steam'}}, {'plan': {'wings': 9}}, {'numbers': {}}, {}])
+def test_what_is_no_car_is_refused_in_words(change):
+    good = MIDDLE.record()
+    with pytest.raises(ValueError):
+        read({**good, **change} if change else {'numbers': good['numbers']})
+    with pytest.raises(ValueError, match='outside'):
+        read({**good, 'numbers': {**good['numbers'], 'wide': 9.0}})
+
+
+@settings(max_examples=examples(40))
+@given(CUBE, st.sampled_from(sorted(motor.cards())), st.sampled_from(['side', 'stagger', 'line']))
+def test_the_weights_add_up_and_the_middle_of_them_lies_in_the_car(u, engine, seats):
+    car = Built(Plan(engine, 'middle', seats), decode(u))
+    assert all(q.kg >= 0 for q in car.parts)
+    assert car.mass == pytest.approx(sum(q.kg for q in car.parts))
+    assert 0 < car.centre[0] < car.at['end'] and 0.05 < car.centre[1] < 0.9
+    assert 500 < car.kerb < 3500
+
+
+@settings(max_examples=examples(40))
+@given(CUBE)
+def test_fuses_go_before_wires_get_hot(u):
+    car = Built(Plan('w15'), decode(u))
+    w = wires.harness(car)
+    for r in w['rows']:
+        assert r['size'] in wires.SIZES and r['fuse'] >= r['amps']
+        short = r['name'] in ('starter',) or next(q.short for q in wires.loads(car) if q.name == r['name'])
+        assert short or wires.carries(r['size']) >= r['fuse'] or r['size'] == wires.SIZES[-1]
+        assert r['drop'] <= (0.5 if r['name'] == 'starter' else 0.025 * wires.VOLTS) * 1.001 or r['size'] == wires.SIZES[-1]
+    deck = wires.netlist(car)
+    assert deck.count('\nRL') == len(w['rows']) and deck.count('\nLC') == len(w['relays'])
+
+
+def test_the_learned_air_finds_a_rule_again():
+    rng = np.random.default_rng(0)
+    x = rng.normal(size=(70, 6))
+    y = 0.5 + 0.10 * x[:, 0] - 0.06 * x[:, 1] + 0.04 * np.sin(2 * x[:, 2])
+    model = learned.fit(x[:60], y[:60], starts=2)
+    know = learned.Learned({'x': x[:60], 'models': {'drag': model}})
+    said = [know.say(q)['drag'] for q in x[60:]]
+    assert np.sqrt(np.mean([(a - b) ** 2 for (a, _), b in zip(said, y[60:])])) < 0.35 * y.std()
+    near, far = know.say(x[0])['drag'][1], know.say(x[0] + 40)['drag'][1]
+    assert far > 2 * near  # it knows what it does not know
+
+
+def test_what_was_learned_of_air_is_good_enough():
+    know = learned.known()
+    models = {k: m for k, (m, *_) in know.gives.items()}
+    assert set(models) == set(learned.GIVES) and len(know.x) >= 40
+    assert models['drag']['missed'] < 0.05  # m2, for cases it had not seen
+
+
+def test_a_star_lies_in_the_car_like_an_x():
+    card = motor.cards()['star-of-12']
+    assert card['turned'] == 45 and card['tall'] < 0.46 and card['below'] == pytest.approx(card['tall'] / 2)
+
+
+@settings(max_examples=examples(60))
+@given(CUBE, st.sampled_from(PLACES), st.sampled_from(['star-of-12', 'w15', 'w9']))
+def test_the_tub_and_the_engine_stand_on_the_floor_and_the_rack_leaves_room(u, place, engine):
+    car = Built(Plan(engine, place, 'side', 'all' if place == 'both' else 'rear'), decode(u))
+    a, below = car.at, car.card['below']
+    assert a['floor'] - 0.014 > float(car.floor_at(np.linspace(a['feet'], a['wall'], 9) - 1e-6).max()) or car.v['throat'] < 1e-9
+    engine = a.get('rear_engine', a.get('front_engine'))
+    rakes = car.v['ride'] + car.v['rake'] * np.clip((np.linspace(*engine, 9) - a['front']) / a['wheelbase'], 0, 1)
+    assert a['shaft'] - below > rakes.max()
+    assert 0.09 <= abs(a['rack']) <= 0.17 + 1e-9
+    x = a['front'] + a['rack']
+    if a['rack_short'] < 1e-9:
+        assert x < a['feet'] - 0.11
+        assert 'front_engine' not in a or x < a['front_engine'][0] - 0.04 or x > a['front_engine'][1] + 0.06
+        if 'front_engine' in a and x > a['front_engine'][1]:
+            assert abs(suspension.points(car, 'front')['rod ball'][2] - a['shaft']) > 0.07  # the rack passes over the shaft to the gearbox, or under it
+
+
+def test_brake_ducts_cool_the_discs_and_cost_drag_on_the_track_only():
+    from cars.air import whole
+    from cars.judge import brakes_heat
+    bare, blown = (Built(MIDDLE.plan, {**MIDDLE.v, 'brake_air': a}) for a in (0.0, 0.04))
+    lap = judge(bare, detail=True)['lap_run']
+    hot, cool = (brakes_heat(car, None, lap) for car in (bare, blown))
+    assert all(cool[end]['track'] < 0.95 * hot[end]['track'] and cool[end]['stop'] == pytest.approx(hot[end]['stop'], rel=0.01) for end in ('front', 'rear'))
+    assert whole(blown)['drag'] - whole(bare)['drag'] == pytest.approx(1.2 * 0.04, abs=2e-3)
+    assert whole(blown, True)['parts']['brake ducts'] == 0
+
+
+def test_the_learned_air_takes_one_more_solution_to_heart():
+    from cars.air import body
+    x = tuple(learned.traits(MIDDLE))
+    before = learned.known().say(x)
+    after = learned.known(((x, before['drag'][0] + 0.10, before['down'][0], before['turn'][0]),)).say(x)
+    assert before['drag'][0] + 0.05 < after['drag'][0] < before['drag'][0] + 0.10 + 1e-6 and after['drag'][1] < before['drag'][1]
+    assert after['down'][0] == pytest.approx(before['down'][0], abs=1e-3)
+    sure, unsure = body(MIDDLE, doubt=0.0), body(MIDDLE, doubt=1.0)
+    assert unsure['drag'] > sure['drag'] and unsure['front'] < sure['front'] and unsure['rear'] < sure['rear']
+
+
+@settings(max_examples=examples(30))
+@given(CUBE, st.sampled_from(PLACES), st.sampled_from(['side', 'stagger', 'line']), st.booleans())
+def test_any_numbers_make_a_car_that_can_be_judged(u, place, seats, fan):
+    plan = Plan('v6' if place in ('both', 'pair') else 'flat-12', place, seats, 'all' if place == 'both' else 'rear', fan)
+    car = Built(plan, decode(u))
+    q = judge(car)
+    assert np.isfinite(q['value']) and q['bad'] >= 0 and q['mass'] > 0
+    assert all(np.isfinite(m) for m in q['misses'].values())
+    assert q['value'] >= min(q['time'], 400.0) - 1e-6  # a miss never helps

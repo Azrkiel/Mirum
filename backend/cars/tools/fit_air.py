@@ -1,0 +1,89 @@
+"""Teaches the quick estimate what 3D air does to car bodies.
+
+    python -m cars.tools.fit_air solve 40 --seed 5 --cores 4   # 40 random cars that hold together, solved by OpenFOAM, added to the cases
+    python -m cars.tools.fit_air fit                           # learns from every case and writes ../fitted.json
+
+``cases.jsonl`` beside this file holds one line for each solution: the traits of the shape, the setting, and drag, downforce and its moment in m2."""
+from __future__ import annotations
+
+import argparse
+import json
+import tempfile
+from pathlib import Path
+
+import numpy as np
+
+CASES = Path(__file__).with_name('cases.jsonl')
+
+
+def fits_together(seed: int):
+    """A random car whose parts have room in it: (car, what is still missed)."""
+    from engines.evolve import Evolution
+
+    from ..car import NAMES, Built, decode
+    from ..judge import places
+    from ..search import Brief, random_plan
+    rng = np.random.default_rng(1000 + seed)
+    np.seterr(all='ignore')
+    plan = random_plan(rng, Brief())
+
+    def bad(u):
+        try:
+            return sum(min(max(m, 0), 3) for m in places(Built(plan, decode(u))).values())
+        except (ValueError, FloatingPointError, np.linalg.LinAlgError):
+            return 99.0
+    first = rng.random((16, len(NAMES)))
+    walk = Evolution(first[int(np.argmin([bad(u) for u in first]))], sigma=0.22, many=12, seed=seed)
+    for _ in range(40):
+        walk.tell(np.array([bad(u) for u in walk.ask()]))
+        if walk.value < 0.25:
+            break
+    return Built(plan, decode(walk.best)), walk.value
+
+
+def case(car, fast: bool, *, cores=4, origin='random') -> dict:
+    from ..flow import solve
+    from ..learned import traits
+    with tempfile.TemporaryDirectory() as folder:
+        found = solve(car, Path(folder) / 'run', fast=fast, cores=cores, steps=150, cell=28, layers=4)
+    return {'x': traits(car, fast).round(6).tolist(), 'fast': fast, 'drag': found['drag'], 'down': found['down'], 'turn': found['turn'], 'swing': found['swing'], 'from': origin}
+
+
+def read_cases(path=CASES) -> list[dict]:
+    return [json.loads(line) for line in path.read_text(encoding='utf-8').splitlines() if line.strip()]
+
+
+CALM = 0.06  # m2 by which a solution still swings at its end; those that swing more have not settled, and nothing is learned from them
+
+
+def learn(cases: list[dict]) -> dict:
+    from ..learned import GIVES, TRAITS, fit
+    cases = [c for c in cases if c['swing'] < CALM]
+    x = np.array([c['x'] for c in cases], float)
+    models = {name: fit(x, np.array([c[name] for c in cases], float)) for name in GIVES}
+    return {'traits': list(TRAITS), 'cases': len(cases), 'x': x.tolist(), 'models': models}
+
+
+def main():
+    ask = argparse.ArgumentParser(description=__doc__)
+    ask.add_argument('what', choices=('solve', 'fit'))
+    ask.add_argument('count', type=int, nargs='?', default=10)
+    ask.add_argument('--seed', type=int, default=0)
+    ask.add_argument('--cores', type=int, default=4)
+    q = ask.parse_args()
+    if q.what == 'solve':
+        for seed in range(q.seed, q.seed + q.count):
+            car, _ = fits_together(seed)
+            row = case(car, bool(seed % 2), cores=q.cores)
+            with CASES.open('a', encoding='utf-8') as f:
+                f.write(json.dumps(row) + '\n')
+            print(seed, {k: round(row[k], 3) for k in ('drag', 'down', 'turn')}, flush=True)
+    else:
+        from ..learned import FILE
+        data = learn(read_cases())
+        FILE.write_text(json.dumps(data) + '\n', encoding='utf-8')
+        print({k: (round(m['missed'], 3), round(m['knew'], 2)) for k, m in data['models'].items()}, data['cases'], 'cases')
+
+
+if __name__ == '__main__':
+    main()
