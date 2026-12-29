@@ -123,7 +123,10 @@ def _read(path: Path) -> tuple:
     if assembly.is_board(source):
         raise SizeError(f'{plain(path.name, 80)} is a circuit board, which is changed in its text. Run "mirum board" with it to see it, '
                         'or open an assembly and add the board to it')
+    from .chips import is_chip
     from .electrical.device import is_device
+    if is_chip(path):
+        raise SizeError(f'{plain(path.name, 80)} is a chip, which is changed in its text. Run "mirum chip" with it to see it')
     if is_device(path):
         raise SizeError(f'{plain(path.name, 80)} says how an assembly is wired, which is changed in its text. Open the assembly that it names, or run "mirum build" with it')
     return assembly.load(path) if len(assembly.split(source)) > 1 or assembly.is_assembly(source) else (source, ())
@@ -133,7 +136,7 @@ def recent(root: Path, most: int = 9) -> list:
     """The folders of the parts made last that have steps."""
     try:
         found = {p.parent: p.stat().st_mtime for p in root.glob('*/*.mir')
-                 if not p.parent.name.startswith('.') and not (p.parent / 'board.html').is_file()}
+                 if not p.parent.name.startswith('.') and not any((p.parent / f).is_file() for f in ('board.html', 'chip.html'))}
     except OSError:
         return []
     return sorted(found, key=found.get, reverse=True)[:most]

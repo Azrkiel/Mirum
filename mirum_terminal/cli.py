@@ -13,6 +13,7 @@ from itertools import count
 from pathlib import Path
 
 from . import __version__, assembly, build, reverie, shapes, update
+from .chips import is_chip
 from .electrical import device, finish
 from .shapes import Shape, Size, SizeError, plain
 from .signin import MESSAGES, NOTICE, USAGE_URL, Account, SignInError, Store, http_client, sign_in, sign_out
@@ -369,6 +370,8 @@ def open_view(screen: Screen, folder: Path) -> None:
     page = folder / 'view.html'
     if (folder / 'board.html').is_file():
         page = folder / 'board.html'
+    elif (folder / 'chip.html').is_file():
+        page = folder / 'chip.html'
     elif not page.is_file() and (folder / 'circuit.html').is_file():
         page = folder / 'circuit.html'
     if not page.is_file():
@@ -1047,6 +1050,10 @@ def parser() -> argparse.ArgumentParser:
     laid.add_argument('--no-solid', action='store_true', help='leave out the solid (STEP) and its 3D view')
     laid.add_argument('--out', type=Path, metavar='FOLDER', help='where to save it')
     laid.add_argument('--no-view', action='store_true', help='do not open the page')
+    cast = sub.add_parser('chip', help='make a chip from Reverie (.mir): its gates, its layout and its speed')
+    cast.add_argument('path', type=Path, help='a chip in Reverie 0.9')
+    cast.add_argument('--out', type=Path, metavar='FOLDER', help='where to save it')
+    cast.add_argument('--no-view', action='store_true', help='do not open the page')
     seen = sub.add_parser('view', help='open the 3D view of a finished part, or the page of a circuit')
     seen.add_argument('folder', type=Path)
     signed = sub.add_parser('login', help='sign in with ChatGPT')
@@ -1088,6 +1095,12 @@ def run(args, screen: Screen, store: Store) -> int:
     elif command == 'make':
         shape = shapes.get(args.shape)
         good = make(screen, shape, _pairs(shape, args.set), root=args.out, view=not args.no_view, given=given)
+        return EXIT_OK if good else EXIT_FAILED
+    elif command == 'chip' or command == 'build' and is_chip(args.file):
+        from .chips.chip import chip
+        folder, good = chip(args.path if command == 'chip' else args.file, root=args.out, screen=screen)
+        if not args.no_view:
+            open_view(screen, folder)
         return EXIT_OK if good else EXIT_FAILED
     elif command == 'build' and device.is_device(args.file):
         folder, result = finish.make(args.file, root=args.out, say=screen.progress, given=given)
