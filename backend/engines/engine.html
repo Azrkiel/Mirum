@@ -97,7 +97,14 @@ function pose(there, turned) {
     const ends = there.kind === "opposed" ? [[there.shafts[0], s.lead / 2], [there.shafts[1], -s.lead / 2]] : [[there.shafts[c.shaft], 0]];
     for (const [one, ahead] of ends) {
       const a = (turned + ahead + c.throw) * RAD, d = c.dir * RAD, along = [Math.sin(d) * one.turns, Math.cos(d) * one.up, 0];
-      const reach = r * Math.cos(a - d) + Math.sqrt(L * L - (r * Math.sin(a - d)) ** 2), z = c.z + c.part;
+      const z = c.z + c.part, on = (e) => r * Math.cos(a - e) + Math.sqrt(L * L - (r * Math.sin(a - e)) ** 2);
+      if (c.master !== undefined && c.master !== c.dir) { // a star: this rod hangs on the flanges of the master rod
+        const e = c.master * RAD, px = r * Math.sin(a), py = r * Math.cos(a), leans = Math.atan2(on(e) * Math.sin(e) - px, on(e) * Math.cos(e) - py) + d - e, x = px + s.knuckle * Math.sin(leans), y = py + s.knuckle * Math.cos(leans);
+        const far = x * Math.sin(d) + y * Math.cos(d) + Math.sqrt(c.link ** 2 - (x * Math.cos(d) - y * Math.sin(d)) ** 2);
+        out.push({ way: r + L - far, big: [one.x + x * one.turns, one.y + y * one.up, z], small: [one.x + along[0] * far, one.y + along[1] * far, z], along, hangs: true });
+        continue;
+      }
+      const reach = on(d);
       out.push({ way: r + L - reach, big: [one.x + r * Math.sin(a) * one.turns, one.y + r * Math.cos(a) * one.up, z], small: [one.x + along[0] * reach, one.y + along[1] * reach, z], along });
     }
   }
@@ -242,7 +249,13 @@ function parts(turned) {
       const q = now[n * each + k], edge = V.add(q.small, q.along, S.height), foot = V.add(edge, q.along, -S.skirt), across = ring ? [1, 0, 0] : [0, 0, 1];
       add("round", bar(V.add(edge, q.along, -S.skirt * .42), edge, B * .985), PISTON);
       add("round", bar(foot, V.add(foot, q.along, S.skirt * .6), B * .80, B * .985, across), PISTON);
-      if (!ring) { const w = S.rod_width / 2; add("round", bar(V.add(q.big, [0, 0, 1], -w), V.add(q.big, [0, 0, 1], w), S.pin * .70), ROD); add("round", bar(V.add(q.small, [0, 0, 1], -w), V.add(q.small, [0, 0, 1], w), S.wrist * .85), ROD); }
+      if (!ring) {
+        const w = S.rod_width / 2, disc = (p, from, to, radius) => add("round", bar(V.add(p, [0, 0, 1], from), V.add(p, [0, 0, 1], to), radius), ROD), master = c.master !== undefined && !q.hangs, half = S.pin_width / 2 * .97;
+        disc(q.big, -w, w, q.hangs ? S.ear : S.pin * (master ? .66 : .70));
+        if (master) for (const m of [-1, 1]) disc(q.big, m > 0 ? w * 1.06 : -half, m > 0 ? half : -w * 1.06, S.knuckle);
+        if (q.hangs) { disc(q.big, -half, half, S.link_pin / 2); for (const m of [-1, 1]) disc(q.big, m > 0 ? w * 1.06 : -half, m > 0 ? half : -w * 1.06, S.ear); }
+        add("round", bar(V.add(q.small, [0, 0, 1], -w), V.add(q.small, [0, 0, 1], w), S.wrist * .85), ROD);
+      }
       add("box", bar(q.big, q.small, Math.sqrt(S.shank) * .75, Math.sqrt(S.shank) * .40, across), ROD);
       crowns.push(edge);
     }

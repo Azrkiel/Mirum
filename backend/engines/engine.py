@@ -171,20 +171,28 @@ def judge(v: dict, q: Layout, turbo: bool, brief: Brief, *, fuel: int | None = N
         'too much power': total / brief.most - 1,
         'piston speed': 2 * e['stroke'] * top / 60 / brief.limit('speed_top') - 1,
         'knock': np.maximum(r['knock'] - 1.05, (r['ca50'] - 32) / 20),
-        'piston too hot': (metal['crown_middle'] - brief.limit('piston_T')) / 100,
+        'piston too hot': (metal['crown_middle'] + heat.LOW - brief.limit('piston_T')) / 100,
         'head too hot': (metal['head_spot'] - brief.limit('head_T')) / 100 if q.kind != 'opposed' else np.full(n, -1.0),
         'room between cylinders': -sized['spokes_clear'] / 0.02,
-        'rod meets piston': -np.minimum(sized['rod_clear'], sized['skirt_clear']) / 0.01,
+        'shaft and rods pass bores and pistons': -np.minimum(sized['rod_clear'], sized['skirt_clear']) / 0.01,
         'length': sized['length'] / (brief.room[0] / brief.engines) - 1, 'width': sized['width'] / brief.room[1] - 1, 'height': sized['tall'] / brief.room[2] - 1,
         'shaft strength': 1 - sized['crank_reserve'] / grade.reserve - 0.02,
         'shaft twist': 1 - sized['twist_hz'] / (brief.limit('twist') * top / 60),
         'shaking': shake / brief.limit('shake') - 1,
     })
-    # the exhaust must not open on a flame: from half burned to all burned takes about 0.8 of the time from 10 to 90 %
+    # the exhaust must not open on a flame: from half burned to all burned takes about 0.8 of the time from 10 to 90 %, and 1.4 of it with a third less turbulence
     opens = (180 - v['port_ex'] * 180 - 10) if q.kind == 'opposed' else 360 - e['mid_ex'] - e['open_ex'] / 2
-    miss['burned before the exhaust opens'] = (r['ca50'] + 0.8 * r['length'] - opens) / 40
+    miss['burned before the exhaust opens'] = (r['ca50'] + 1.4 * r['length'] - opens) / 40
     water, _ = car.heats(r['heat'] * q.cylinders * rpm / turns, r['energy'] * q.cylinders * rpm / turns, lost)
     miss['radiators'] = car.radiator(water) * brief.engines / brief.car.radiator - 1
+    cycles_s = rpm / turns
+    _, electric = car.electrics(q.cylinders, cycles_s, brief.engines)
+    miss['electrics'] = electric / car.WATTS - 1
+    long = sized['length'] * brief.engines
+    _, front, seats = car.balance(brief.car, weight['all'] * brief.engines, long, car.gearbox_kg(1.12 * np.maximum(power, 0) * brief.engines / (rpm * np.pi / 30)))
+    miss['balance of the car'] = (car.FRONT + 0.001 - front) * 20
+    miss['room for the seats'] = (car.SEATS - seats) * 5
+    miss['tank'] = 1.01 * car.MINUTES / car.tank_minutes(brief.car, r['fuel'] * q.cylinders * cycles_s * brief.engines, FUELS[fuel]) - 1
     if turbo:
         miss['charge coolers'] = car.charge_cooler(air * brief.engines, hot, e['T_plenum'])[0] / brief.car.cooler - 1
         miss['exhaust heat'] = r['T_exhaust'] / brief.limit('exhaust_T') - 1

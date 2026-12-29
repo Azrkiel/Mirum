@@ -8,7 +8,7 @@ from pathlib import Path
 import cadquery as cq
 import numpy as np
 
-from .scene import pose
+from .scene import pose, strokes
 
 MM = 1e3
 
@@ -45,15 +45,30 @@ def pin(s):
     return cq.Workplane('YZ').workplane(offset=-length / 2).circle(s['wrist'] * MM / 2).circle(s['wrist'] * MM * 0.30).extrude(length).val()
 
 
-def rod(s):
-    """Big end in the origin, small end up at +z, both bores along x."""
-    w, L = s['rod_width'] * MM, s['rod'] * MM
-    big, small, area = s['pin'] * MM, s['wrist'] * MM, s['shank'] * 1e6
+def _flanges(s, leans):
+    """The two flanges of a master rod with the bores for the pins of the others."""
+    K, ear, hole, wide, slot = (s[k] * MM for k in ('knuckle', 'ear', 'link_pin', 'pin_width', 'rod_width'))
+    at = [(-K * np.sin(np.radians(a)), K * np.cos(np.radians(a))) for a in leans]  # +x of the sketch is +y, and +z up
+    thick, whole = 0.485 * wide - 0.53 * slot, None
+    for x in (0.53 * slot, -0.485 * wide):
+        disc = cq.Workplane('YZ').workplane(offset=x).circle(K).extrude(thick).union(cq.Workplane('YZ').workplane(offset=x).pushPoints(at).circle(ear).extrude(thick))
+        disc = disc.cut(cq.Workplane('YZ').workplane(offset=x).pushPoints(at).circle(hole / 2).extrude(thick))
+        whole = disc if whole is None else whole.union(disc)
+    return whole.union(cq.Workplane('YZ').workplane(offset=-0.485 * wide).circle(0.66 * s['pin'] * MM).extrude(0.97 * wide))
+
+
+def rod(s, link=None, leans=None):
+    """Big end in the origin, small end up at +z, both bores along x. ``link``: length of a rod that hangs on a master rod. ``leans``: degrees from the master rod to each of those, seen from +x: then this is the master."""
+    w, L = s['rod_width'] * MM, (link or s['rod']) * MM
+    big, small, area = (s['link_pin'] if link else s['pin']) * MM, s['wrist'] * MM, s['shank'] * 1e6
+    eye = s['ear'] * MM if link else big * (0.70 if leans is None else 0.66)
     flange = max((area / 1.6) ** 0.5, 3.0)  # an I beam: flanges as wide as high in all, a web between
     high = min(1.9 * flange, 0.9 * big)
-    beam = cq.Workplane('XY').workplane(offset=big * 0.55).rect(min(w, 1.05 * flange), high).extrude(L - 0.55 * big - 0.55 * small)
-    body = cq.Workplane('YZ').workplane(offset=-w / 2).circle(big * 0.70).extrude(w).union(cq.Workplane('YZ').workplane(offset=-w / 2).center(0, L).circle(small * 0.82).extrude(w)).union(beam)
-    return body.cut(cq.Workplane('YZ').workplane(offset=-w).circle(big / 2).extrude(2 * w)).cut(cq.Workplane('YZ').workplane(offset=-w).center(0, L).circle(small / 2).extrude(2 * w)).val()
+    beam = cq.Workplane('XY').workplane(offset=big * 0.55).rect(min(w, 1.05 * flange), min(high, 1.5 * eye)).extrude(L - 0.55 * big - 0.55 * small)
+    body = cq.Workplane('YZ').workplane(offset=-w / 2).circle(eye).extrude(w).union(cq.Workplane('YZ').workplane(offset=-w / 2).center(0, L).circle(small * 0.82).extrude(w)).union(beam)
+    if leans is not None:
+        body = body.union(_flanges(s, leans))
+    return body.cut(cq.Workplane('YZ').workplane(offset=-w).circle(big / 2).extrude(9 * w, both=True)).cut(cq.Workplane('YZ').workplane(offset=-w).center(0, L).circle(small / 2).extrude(2 * w)).val()
 
 
 def crankshaft(there: dict, shaft: dict, turned: float):
@@ -90,13 +105,21 @@ def build(there: dict, turned: float = 0.0) -> list[tuple[str, cq.Shape]]:
     for n, shaft in enumerate(there['shafts']):
         ahead = 0.0 if there['kind'] != 'opposed' else (s['lead'] / 2 if n == 0 else -s['lead'] / 2)
         out.append((f'crankshaft-{n + 1}' if len(there['shafts']) > 1 else 'crankshaft' if there['kind'] != 'ring' else 'wobble-plate', crankshaft(there, shaft, turned + ahead)))
-    a_piston, a_pin, a_rod = piston(s), pin(s), rod(s)
+    a_piston, a_pin, rods = piston(s), pin(s), {}
     each = 2 if there['kind'] == 'opposed' else 1
     for n, p in enumerate(pose(there, turned)):
         across = (0, 0, 1) if there['kind'] != 'ring' else (1, 0, 0)
         big, small = np.array(p['big']) * MM, np.array(p['small']) * MM
         number = f'{n // each + 1}' + ('' if each == 1 else 'ab'[n % 2])
-        out.append((f'rod-{number}', _at(a_rod, big, across, small - big)))
+        c = there['cylinders'][n // each]
+        hangs, side = 'master' in c and c['dir'] != c['master'], there['shafts'][c['shaft']]
+        kind = (c['link'] if hangs else None, side['turns'], 'master' in c and not hangs)
+        if kind not in rods:
+            others = sorted({x['dir'] for x in there['cylinders']} - {c['dir']}) if kind[2] else None
+            rods[kind] = rod(s, kind[0], others and [side['turns'] * side['up'] * (d - c['dir']) for d in others])
+        out.append((f'rod-{number}', _at(rods[kind], big, across, small - big)))
+        if hangs:
+            out.append((f'link-pin-{number}', _at(cq.Workplane('YZ').workplane(offset=-0.48 * s['pin_width'] * MM).circle(s['link_pin'] * MM / 2).circle(s['link_pin'] * MM * 0.3).extrude(0.96 * s['pin_width'] * MM).val(), big, across, small - big)))
         out.append((f'piston-{number}', _at(a_piston, small, across, p['along'])))
         out.append((f'piston-pin-{number}', _at(a_pin, small, across, p['along'])))
         if n % each == 0:
@@ -110,26 +133,31 @@ def build(there: dict, turned: float = 0.0) -> list[tuple[str, cq.Shape]]:
 
 
 def checks(there: dict, made: list) -> list[dict]:
-    """Every part is one whole solid; and round the turn, no piston, rod or shaft of the first row runs into another."""
+    """Every part is one whole solid; and round the turn, no piston, rod or shaft of the first row runs into another or into a bore."""
     bad = [name for name, x in made if not x.isValid() or len(x.Solids()) != 1]
     out = [{'name': f'Each of {len(made)} parts is one whole solid', 'passed': not bad, 'says': ', '.join(bad[:4])}]
+    if 'knuckle' in there['size']:
+        ways = strokes(there)
+        out.append({'name': 'Pistons of a star go almost equally far', 'passed': bool(max(ways) / min(ways) < 1.04), 'says': f'{min(ways) * 1e3:.1f} to {max(ways) * 1e3:.1f} mm'})
     worst, where = 0.0, ''
     row = [c for c in there['cylinders'] if there['kind'] == 'ring' or abs(c['z'] - there['cylinders'][0]['z']) < 1e-9 and c['shaft'] == 0]
     first = [{**shaft, 'throws': shaft['throws'][:1]} for shaft in (there['shafts'] if there['kind'] == 'opposed' else there['shafts'][:1])]
-    part = {**there, 'cylinders': row[:4], 'shafts': first}
+    part = {**there, 'cylinders': row if len(row) <= 5 else row[:4], 'shafts': first}
     for turned in (0, 55, 125, 180, 235, 305):
-        moving = [(n, x) for n, x in build(part, float(turned)) if not n.startswith(('bore', 'piston-pin'))]
+        moving = [(n, x) for n, x in build(part, float(turned)) if not n.startswith(('piston-pin', 'link-pin'))]
         for i, (a, x) in enumerate(moving):
             for b, y in moving[i + 1:]:
                 if there['kind'] == 'ring' and ('rod' in a + b and 'plate' in a + b):
                     continue  # the ball joints between rods and plate are not drawn
+                if a.startswith('bore') and b.startswith('bore') and turned:
+                    continue  # they stand still
                 one, two = x.BoundingBox(), y.BoundingBox()
                 if any(getattr(one, f'{k}min') > getattr(two, f'{k}max') or getattr(two, f'{k}min') > getattr(one, f'{k}max') for k in 'xyz'):
                     continue
                 shared = x.intersect(y).Volume()
                 if shared > worst:
                     worst, where = shared, f'{a} and {b} at {turned} degrees share {shared:.0f} mm3'
-    out.append({'name': 'Pistons, rods and shaft pass each other all round a turn', 'passed': worst < 1.0, 'says': where if worst >= 1.0 else ''})
+    out.append({'name': 'Pistons, rods and shaft pass each other and the bores all round a turn', 'passed': worst < 1.0, 'says': where if worst >= 1.0 else ''})
     return out
 
 
