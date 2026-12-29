@@ -1,6 +1,7 @@
 """Builds every ready-made shape for real, in its own process, as ``mirum make`` does. Needs the CAD kernel."""
 import json
 import math
+from pathlib import Path
 
 import pytest
 
@@ -40,6 +41,8 @@ def test_every_shape_builds_and_passes_its_checks(shape_id, tmp_path):
         assert took < 180, f'{took:.0f} s for the drawing'
     else:
         assert drawings == {'.pdf', '.dxf'}
+        if shape_id == 'race-car':  # its wood is part of the design
+            assert 'Balsa, 0.1' in next(folder.glob('*-drawing.dxf')).read_text(encoding='utf-8')
         assert f'{result["draw"][:-5]}-drawing.pdf' in (folder / 'view.html').read_text(encoding='utf-8')
 
 
@@ -64,6 +67,17 @@ def test_a_drilled_plate_has_the_closed_form_volume(tmp_path):
         step = (360 deg - 0.000001 deg) / n; }
       boolean out { operation = "subtract"; target = plate; tool = holes; }''')
     assert solid(folder).Volume() == pytest.approx(math.pi * 8 * (50**2 - 7 * 4**2), rel=1e-9)
+
+
+def test_a_duct_from_a_rectangle_to_a_circle_keeps_to_its_outlines(tmp_path):
+    # With the kernel's own smooth loft this duct could not be hollowed out at all.
+    source = Path('examples/shapes/intake-duct.mir').read_bytes().decode()
+    folder, result = build.run({'title': 'Duct', 'source': source, 'name': 'duct'}, name='duct', timeout_s=900, root=tmp_path)
+    assert all(c['passed'] for c in result['checks'])
+    b = (duct := solid(folder)).BoundingBox()
+    assert b.xlen == pytest.approx(120, abs=0.4) and b.ylen == pytest.approx(72, abs=0.3) and b.zlen == pytest.approx(200, abs=0.01)
+    inside = [duct.distance(cq.Vertex.makeVertex(0, 0, z)) for z in (20, 110, 190)]  # open along its axis, up to the wall
+    assert inside == pytest.approx([23.5, 34, 34], abs=1.0)
 
 
 def test_the_housing_has_the_symmetry_and_size_its_numbers_say(tmp_path):

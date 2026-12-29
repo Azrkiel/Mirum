@@ -406,7 +406,7 @@ _CONSTRUCT_DESCRIPTORS = (
     _construct('sweep', 'Sweep a closed profile along an open path.', (_ref('profile'), _ref('path')),
                ('profile plane perpendicular to the path at its start',), 'solid'),
     _construct('loft', 'Loft through closed profiles on parallel planes.',
-               (_ref('profiles'), _text('mode', ('ruled', 'smooth'))),
+               (_ref('profiles'), _text('mode', ('ruled', 'smooth', 'fair'))),
                ('same plane kind, increasing offsets, same segment count',), 'solid'),
 )
 CONSTRUCT_REGISTRY = OperationRegistry((*NATIVE_BAY_REGISTRY.descriptors(), *_CONSTRUCT_DESCRIPTORS),
