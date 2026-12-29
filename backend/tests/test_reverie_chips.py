@@ -90,6 +90,12 @@ def test_made_up_formulas_are_worth_what_arithmetic_says(it, a, b, c):
     assert again['signals'] == record['signals'] and format_chip(format_chip(source)) == format_chip(source)
 
 
+def test_a_choice_before_an_or_keeps_its_parentheses():
+    source = HEAD + 'input a[8]; input c; output y; y = (c ? a : a + 1) || c;\n}'
+    assert '(c ? a : a + 1) || c' in format_chip(source)
+    assert compile_chip(format_chip(source)).record['outputs'] == compile_chip(source).record['outputs']
+
+
 # ------------------------------------------------------------------ the record
 
 COUNT = '''register n[4] = 3;

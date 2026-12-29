@@ -9,7 +9,7 @@ from hypothesis import strategies as st
 
 from backend.engines import car, control, dyno, engine, fuel
 from backend.engines.layout import Layout
-from backend.tests.hypothesis_profiles import examples
+from tests.hypothesis_profiles import examples
 
 V8 = Layout(2, 4, gap=90)
 BRIEF = engine.Brief(power=300e3)
