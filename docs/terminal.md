@@ -145,6 +145,9 @@ when you press Enter there. Nothing is sent anywhere.
 `mirum list components` has batteries, screens, fans, motors, switches, sockets, resistors, capacitors, coils and chip packages, each with its
 leads and a model for the simulation. `mirum make fan --set frame=40` builds one. See [Components](components.md).
 
+A short file next to an assembly wires it: Mirum chooses the wires, simulates the whole, finds the way of each wire through the housing and gives you the list to cut them by.
+`mirum build examples/devices/desk-fan/desk-fan.mir` shows it. See [Devices](devices.md).
+
 ## Assemblies: things made of several parts
 
 ```bash

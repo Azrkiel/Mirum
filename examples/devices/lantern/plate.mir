@@ -1,0 +1,20 @@
+language mirum "0.5";
+// color #e9e4d8
+part plate
+{
+  sketch outline_1 { plane = "XZ"; offset = 0 mm; profile = [["start", 0 mm, 100 mm], ["line", "u", 60 mm, "v", 100 mm], ["line", "u", 60 mm, "v", 102.5 mm], ["line", "u", 0 mm, "v", 102.5 mm], ["close"]]; }
+  revolve turned_2 { profile = outline_1; axis = "Z"; angle = 360 deg; }
+  sketch outline_3 { plane = "XZ"; offset = 0 mm; profile = [["start", 54 mm, 95 mm], ["line", "u", 57 mm, "v", 95 mm], ["line", "u", 57 mm, "v", 100.5 mm], ["line", "u", 54 mm, "v", 100.5 mm], ["close"]]; }
+  revolve turned_4 { profile = outline_3; axis = "Z"; angle = 360 deg; }
+  boolean with_5 { operation = "union"; target = turned_2; tool = turned_4; }
+  sketch outline_6 { plane = "XY"; offset = 99 mm; profile = [["start", -12.5 mm, -9 mm], ["line", "u", 12.5 mm, "v", -9 mm], ["line", "u", 12.5 mm, "v", 9 mm], ["line", "u", -12.5 mm, "v", 9 mm], ["close"]]; }
+  extrude block_7 { profile = outline_6; distance = 2 mm; }
+  sketch outline_8 { plane = "XY"; offset = 99 mm; profile = [["start", -9.6 mm, -6.5 mm], ["line", "u", 9.6 mm, "v", -6.5 mm], ["line", "u", 9.6 mm, "v", 6.5 mm], ["line", "u", -9.6 mm, "v", 6.5 mm], ["close"]]; }
+  extrude block_9 { profile = outline_8; distance = 5 mm; }
+  boolean less_10 { operation = "subtract"; target = with_5; tool = block_7; }
+  boolean less_11 { operation = "subtract"; target = less_10; tool = block_9; }
+  sketch outline_12 { plane = "XY"; offset = 99 mm; profile = [["circle", 42 mm, 0 mm, 2.6 mm]]; }
+  extrude block_13 { profile = outline_12; distance = 5 mm; }
+  pattern around_14 { target = block_13; arrangement = "polar"; count = 8; axis = "Z"; step = 45 deg; }
+  boolean less_15 { operation = "subtract"; target = less_11; tool = around_14; }
+}
