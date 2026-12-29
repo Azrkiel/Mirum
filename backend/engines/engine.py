@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from . import cycle, friction, motion, parts
+from . import car, cycle, friction, motion, parts
 from .gas import FUELS
 from .layout import Layout, name, turning
 
@@ -36,6 +36,7 @@ OPEN['ring'] = OPEN['crank']
 class Brief:
     """What the engine is for."""
     power: float = 600e3  # W, at least
+    most: float = 1500e3  # W: more than a car on two or four tyres can use; the strongest cars on sale have 1100 to 1400 kW
     fuel: str = 'petrol'  # what it runs on, or 'any'
     grade: str = 'supercar'
     air: str = 'any'  # natural, turbo or any
@@ -44,6 +45,7 @@ class Brief:
     engines: int = 1  # sharing the power
     tumble: float = 1.0
     limits: dict = field(default_factory=dict)
+    car: car.Car = car.Car()
 
     def limit(self, key):
         return {**LIMITS, **self.limits}[key]
@@ -95,7 +97,7 @@ def chamber(v: dict, q: Layout, turbo: bool, fuel: int, brief: Brief) -> dict:
                  pipe_in=v['pipe_in'] * vi * np.sqrt(2), pipe_ex=v['pipe_ex'] * ve * np.sqrt(2), drive=ones * (q.kind == 'ring'))
     e.update(port_in=face * v['bore'] * 0.12, port_ex=face * v['bore'] * 0.07, fuel=ones * fuel, direct=ones)
     if turbo:
-        hot = cycle.AMBIENT_T * (1 + (np.maximum(v['pressure'] / 0.99, 1) ** 0.2857 - 1) / 0.75)
+        hot = cycle.compressed(v['pressure'] * 1e5)
         e.update(p_plenum=v['pressure'] * 1e5, T_plenum=np.maximum(cycle.AMBIENT_T + 0.2 * (hot - cycle.AMBIENT_T), 303.0), boost=ones, through_turbine=0.9 * ones, p_back=ones * 1.20e5)  # a cooler that takes out 80 %
     else:
         e.update(p_plenum=ones * 0.99e5, T_plenum=ones * 303.0, boost=0 * ones, p_back=ones * 1.12e5)
@@ -114,6 +116,7 @@ def judge(v: dict, q: Layout, turbo: bool, brief: Brief, *, fuel: int | None = N
     grade = parts.GRADES[brief.grade]
     e = chamber(v, q, turbo, fuel, brief)
     n, turn = len(v['bore']), turning(q)
+    hot = cycle.compressed(e['p_plenum'])
     rpm = v['speed'] * 30 / v['stroke']
     if pipes == 'waves':
         pipes = waves.Waves
@@ -163,6 +166,7 @@ def judge(v: dict, q: Layout, turbo: bool, brief: Brief, *, fuel: int | None = N
     total = power * brief.engines
     miss.update({
         'power': 1 - total / brief.power,
+        'too much power': total / brief.most - 1,
         'piston speed': 2 * e['stroke'] * top / 60 / brief.limit('speed_top') - 1,
         'knock': np.maximum(r['knock'] - 1.05, (r['ca50'] - 32) / 20),
         'heat through the piston': flux / brief.limit('flux') - 1,
@@ -176,7 +180,10 @@ def judge(v: dict, q: Layout, turbo: bool, brief: Brief, *, fuel: int | None = N
     # the exhaust must not open on a flame: from half burned to all burned takes about 0.8 of the time from 10 to 90 %
     opens = (180 - v['port_ex'] * 180 - 10) if q.kind == 'opposed' else 360 - e['mid_ex'] - e['open_ex'] / 2
     miss['burned before the exhaust opens'] = (r['ca50'] + 0.8 * r['length'] - opens) / 40
+    water, _ = car.heats(r['heat'] * q.cylinders * rpm / turns, r['energy'] * q.cylinders * rpm / turns, lost)
+    miss['radiators'] = car.radiator(water) * brief.engines / brief.car.radiator - 1
     if turbo:
+        miss['charge coolers'] = car.charge_cooler(air * brief.engines, hot, e['T_plenum'])[0] / brief.car.cooler - 1
         miss['exhaust heat'] = r['T_exhaust'] / brief.limit('exhaust_T') - 1
         miss['compressor'] = v['pressure'] * 1.04 / 0.99 / brief.limit('pressure_ratio') - 1
     if second:

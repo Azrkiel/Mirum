@@ -40,6 +40,11 @@ def burn_length(e, rpm, spent, piston_speed):
             * np.maximum(e['p_plenum'] / 1e5, 0.3) ** 0.448 * np.maximum(e['phi'], 0.9) ** -0.301 * calm**-0.5)
 
 
+def compressed(p):
+    """K of the air when a compressor has brought it to ``p``."""
+    return AMBIENT_T * (1 + (np.maximum(p / 0.99e5, 1) ** 0.2857 - 1) / 0.75)
+
+
 def _turbine(e, p_ex, T_out):
     """Pressure before the turbine that just drives the compressor, with ``through_turbine`` of the gas through it (the rest goes round by the wastegate)."""
     lift = np.maximum(e['p_plenum'] * 1.04 / (AMBIENT_P * 0.98), 1.0)  # filter before and cooler after the compressor
