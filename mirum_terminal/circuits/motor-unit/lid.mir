@@ -1,0 +1,22 @@
+language mirum "0.5";
+part lid
+  export corner = [0 mm, 0 mm, 0 mm];
+  export screw_1 = [5 mm, 5 mm, 2 mm];
+{
+  let case_length = 96 mm;
+  let case_width = 42 mm;
+  sketch outside { plane = "XY"; offset = 0 mm; profile = [["start", 0 mm, 0 mm], ["line", "u", case_length, "horizontal"], ["line", "v", case_width, "vertical"], ["line", "u", 0 mm, "horizontal"], ["close"]]; }
+  extrude plate { profile = outside; distance = 2 mm; }
+  fillet rounded { target = plate; edges = plate.side_edges; radius = 4 mm; }
+  sketch shaft_hole_o { plane = "XY"; offset = 0 mm - 1 mm; profile = [["circle", 73 mm, 21 mm, 2 mm]]; }
+  extrude shaft_hole { profile = shaft_hole_o; distance = 4 mm; }
+  boolean with_shaft_hole { operation = "subtract"; target = rounded; tool = shaft_hole; }
+  sketch screw_hole_o { plane = "XY"; offset = 0 mm - 1 mm; profile = [["circle", 5 mm, 5 mm, 1.5 mm]]; }
+  extrude screw_hole { profile = screw_hole_o; distance = 4 mm; }
+  pattern left_holes { target = screw_hole; arrangement = "linear"; count = 2; direction = "Y"; spacing = case_width - 10 mm; }
+  boolean with_left_holes { operation = "subtract"; target = with_shaft_hole; tool = left_holes; }
+  sketch other_hole_o { plane = "XY"; offset = 0 mm - 1 mm; profile = [["circle", case_length - 5 mm, 5 mm, 1.5 mm]]; }
+  extrude other_hole { profile = other_hole_o; distance = 4 mm; }
+  pattern right_holes { target = other_hole; arrangement = "linear"; count = 2; direction = "Y"; spacing = case_width - 10 mm; }
+  boolean body { operation = "subtract"; target = with_left_holes; tool = right_holes; }
+}

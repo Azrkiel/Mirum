@@ -251,6 +251,7 @@ def laptop(page, shot):
 
 def lamp(page, shot):
     """A circuit board in a case: what is known about it, another board from a file, and a new point on the case."""
+    high = int(re.search(r'let height = (\d+) mm;', Path('examples/assemblies/lamp-case/case.mir').read_text())[1])
     measured(page)
     assert page.locator('#designs > li').count() == 4 and page.is_hidden('#overlap')
     page.click('[data-design=lamp]')
@@ -307,14 +308,14 @@ def lamp(page, shot):
     built(page)
     assert page.locator('#points .point').count() == 3
     page.click('#new-point')
-    click_at(page, 1, 15, 19)  # the rim of the case, whose middle is over its floor
+    click_at(page, 1, 15, high)  # the rim of the case, whose middle is over its floor
     built(page)
     assert page.locator('#points .point').count() == 4 and page.is_hidden('#ask'), page.inner_text('#ask-text')
     shot('6-point')
     fill(page, '[data-key=point-point_1]', 'Rim middle')
     fill(page, '[data-key=point-rim_middle-2]', 'height - 1 mm')
     worth = page.inner_text('#points .point:last-child .axis:last-child')
-    assert '= 18 mm' in worth, worth
+    assert f'= {high - 1} mm' in worth, worth
     page.click('#up button')
     built(page)
     page.click('#save')

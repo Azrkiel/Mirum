@@ -21,13 +21,18 @@ from engineering.language.parser import parse_v0_6  # noqa: E402
 BOARDS = sorted((Path(__file__).parent / 'fixtures' / 'boards').glob('*.mir'))
 FROZEN = '923b325fba50af5694513b7e114c25d1f984280e34e844c11888266dc05976e2'
 FROZEN_AREAS = 'b5434a0856265874b45db3a6d379633ef4c11c617567f6b53ccf4dce70f7528f'
-RIGHT = [(word, text) for word, texts in [*C.right().items(), ('area', C.right_areas())] for text in texts]
-WRONG = [(word, *case) for word, cases in [*C.wrong().items(), ('area', C.wrong_areas())] for case in cases]
+FROZEN_LOADS = 'ac4a67f2e08bb2ae46d97a082260adfd83ab1dfa01b30957c5337eea42778ef7'
+FROZEN_RESISTANCES = '1fc21a168bfd7456bb39d7e8a60aea8e7bc2cb9bd2486163e87d12a96214d5c3'
+RIGHT = [(word, text) for word, texts in [*C.right().items(), ('area', C.right_areas()), ('load', C.right_loads()), ('load', C.right_resistances()), *C.right_moving().items()] for text in texts]
+WRONG = [(word, *case) for word, cases in [*C.wrong().items(), ('area', C.wrong_areas()), ('load', C.wrong_loads()), ('load', C.wrong_resistances()), *C.wrong_moving().items()] for case in cases]
 
 
 def test_the_cases_are_the_frozen_ones():
     assert C.digest() == FROZEN and C.digest_of_areas() == FROZEN_AREAS
-    assert min(len(C.right_areas()), len(C.wrong_areas())) >= 10
+    assert C.digest_of_loads_and_moving() == FROZEN_LOADS and C.digest_of_resistances() == FROZEN_RESISTANCES
+    assert min(len(C.right_resistances()), len(C.wrong_resistances())) >= 10
+    assert min(len(C.right_areas()), len(C.wrong_areas()), len(C.right_loads()), len(C.wrong_loads())) >= 10
+    assert all(len(v) >= 10 for v in [*C.right_moving().values(), *C.wrong_moving().values()])
     assert set(C.right()) - {'_'} == set(C.wrong()) and len(C.wrong()) == 17
     assert all(len(v) >= 10 for k, v in [*C.right().items(), *C.wrong().items()] if k != '_')
 
@@ -71,6 +76,15 @@ def test_an_area_is_in_the_record_only_where_the_source_has_one():
                                           {'net': 'OUT', 'points': [[1, 1], [9, 1], [1, 9]], 'pads': 'solid'}]
     # The one layer of a board with one is where the legs of the parts come out, for areas as for tracks.
     assert compile_board(C.one('track', 'area GND { }', stack=['stack { layers = 1; }'])).description['areas'] == [{'net': 'GND', 'layer': 'bottom'}]
+
+
+def test_a_load_says_which_way_its_current_takes():
+    assert 'loads' not in compile_board(C.text()).record and compile_board(C.text()).loads == []
+    *_, named, _, _, _, _ = C.right_loads()
+    board = compile_board(named)
+    assert board.loads == [{'from': 'J1', 'current': 1, 'on': 'J2', 'flows': [
+        {'from': 'J1.1', 'to': 'J2.2', 'amps': 1}, {'from': 'J2.3', 'to': 'J1.2', 'amps': 1}]}]  # pins by their numbers, as the engine has them
+    assert 'loads' not in board.description  # the engine makes the same board with and without it
 
 
 def test_electric_arithmetic_is_exact():

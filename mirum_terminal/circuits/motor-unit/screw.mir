@@ -1,0 +1,10 @@
+language mirum "0.5";
+part screw
+  export under_head = [0 mm, 0 mm, 0 mm];
+{
+  sketch head_o { plane = "XY"; offset = 0 mm; profile = [["circle", 0 mm, 0 mm, 2.5 mm]]; }
+  extrude head { profile = head_o; distance = 2 mm; }
+  sketch shank_o { plane = "XY"; offset = 0 mm - 6 mm; profile = [["circle", 0 mm, 0 mm, 1.2 mm]]; }
+  extrude shank { profile = shank_o; distance = 7 mm; }
+  boolean body { operation = "union"; target = head; tool = shank; }
+}
