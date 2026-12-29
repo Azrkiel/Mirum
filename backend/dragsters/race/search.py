@@ -24,6 +24,7 @@ SPARE = {'mass': 0.3, 'length': 0.4, 'pocket_wall': 0.15, 'front_body_width': 0.
          'rear_wheel_width': 0.1, 'pocket_depth': 0.4, 'front_axle_from_nose': 0.3, 'rear_axle_from_tail': 0.3, 'total_width': 0.3, 'height': 0.3}  # room for the making
 LIGHTEST = 0.12  # g/cm3, light balsa as sold
 THINNEST = 2.0  # mm of wood over a wheel
+MOST_GONE = 0.06  # share of the skin where the air may have let go. Past that the quick estimate knows nothing, and a search finds that out before anyone else
 LEAST_LOAD = 0.04  # N each axle keeps on the track, always
 
 
@@ -137,7 +138,8 @@ def aim(u: np.ndarray, layout: Layout, detail=(32, 9)) -> tuple[float, dict]:
         return 100.0, {'reasons': {'air': 1}}
     run = race(as_runner(car, aero), step=2.5e-3)
     light = max(LEAST_LOAD - run['least_front_n'], 0) + max(LEAST_LOAD - run['least_rear_n'], 0)
-    return float(run['time_s']) + light * 2 + 0.05 * outside, {'time_s': run['time_s'], 'drag_area': aero['drag_area'], 'mass_g': car.weigh()['mass_g'], 'light': light}
+    gone = max(aero['let_go'] - MOST_GONE, 0)
+    return float(run['time_s']) + light * 2 + gone + 0.05 * outside, {'let_go': aero['let_go'], 'time_s': run['time_s'], 'drag_area': aero['drag_area'], 'mass_g': car.weigh()['mass_g'], 'light': light}
 
 
 def evolve(function, start: np.ndarray, *, sigma: float, rounds: int, many: int, rng: np.random.Generator, each=map, tell=lambda *a: None):

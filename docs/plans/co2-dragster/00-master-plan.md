@@ -5,6 +5,10 @@ This file is the **single source of truth** for the remaining CO2 dragster work.
 agent reads this file in full **before** its own subplan and re-reads
 [§ Invariants](#5-invariants-never-break) before opening its PR.
 
+> **2026-12-29:** what this document leaves out for the first release (wheels and axles as parts, race time, the search for a fast shape,
+> competition rules) now exists beside it, in `backend/dragsters/race/` and `mirum race`: see [the race car guide](../../dragsters/race.md). The three
+> styles and their form are unchanged, and still make a body only.
+
 - Background (do not re-execute): [original scope](../2026-11-05-co2-dragster-scope.md),
   [one-session wedge plan](../2026-11-05-co2-dragster-deterministic-session.md),
   [wedge guide](../../dragsters/deterministic-wedge.md),

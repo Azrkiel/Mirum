@@ -112,6 +112,24 @@ def test_friction_of_a_long_slender_body_is_close_to_a_flat_plate():
     assert calm.drag_area < rough.drag_area
 
 
+@settings(max_examples=examples(40))
+@given(st.data())
+def test_no_body_gets_a_push_from_the_air(data):
+    """A search over free shapes found bodies with deep waists whose estimated drag was below zero: the air had let go of nearly the
+    whole skin, and the estimate booked the missing suction as thrust. Whatever the shape, the air costs at least the rubbing of
+    most of a smooth skin, and none of it is negative."""
+    from smooth.panels import air
+    stations, x = [Station(0, 0, 20, 20, 20)], 0.0
+    for _ in range(data.draw(st.integers(2, 6))):
+        x += data.draw(st.floats(15, 90))
+        low, high = data.draw(st.floats(2, 25)), data.draw(st.floats(8, 60))
+        stations.append(Station(x, data.draw(st.floats(8, 60)), low + high, low, low + high * data.draw(st.floats(.2, .8))))
+    found = air(Body(stations), along=32, around=9)
+    assert found.form >= 0 and found.base >= 0
+    assert found.friction > 0.0015 * found.wetted  # a laminar plate of 0.3 m at 20 m/s: 0.0021
+    assert found.drag_area == pytest.approx(found.friction + found.form + found.base)
+
+
 def test_a_body_near_the_track_is_pulled_down_and_one_far_from_it_is_not():
     from smooth.panels import air
     far, near = air(ellipsoid(300, 50, 5000)), air(ellipsoid(300, 50, 28))
@@ -165,7 +183,7 @@ def test_corners_stay_and_a_tiny_end_becomes_a_round_tip():
     from smooth.fair import loft
     duct = cq.Shape.cast(loft([_box(60, 20), _box(30, 40), _box(30, 40)], [0, 80, 120], _up))
     assert duct.isValid() and len(duct.Faces()) == 6
-    assert _slice(duct, 100) == pytest.approx((30, 40), abs=0.05)
+    assert _slice(duct, 100) == pytest.approx((30, 40), abs=0.07)  # 0.2 % of the change on each side
     nose = cq.Shape.cast(loft([_ring(0.4), _ring(20), _ring(20)], [0, 60, 100], _up))
     assert nose.isValid()
     assert _slice(nose, 1.0)[0] > 5  # a cone would be 1.5 mm wide here

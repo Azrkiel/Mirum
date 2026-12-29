@@ -152,7 +152,7 @@ the file is the design's output and must produce one solid (MEL-C020).
 
 `loft` modes: "ruled" has straight walls between neighbouring profiles. "smooth" is OpenCASCADE's own approximation, which may swell
 well past the profiles between them; it is kept as it was for designs that use it. "fair" (added 2026-12-29) goes through every
-profile with continuous curvature and is held between neighbours (at most about 1 % of the whole change past them). Corners that a
+profile with continuous curvature and is held between neighbours (at most about 0.2 % of the whole change past them). Corners that a
 profile has become edges along the body. An end profile smaller than 12 % of its neighbour closes the body to a rounded tip. See
 `docs/smooth-bodies.md`.
 

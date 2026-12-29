@@ -14,7 +14,7 @@ import math
 import numpy as np
 from scipy.interpolate import CubicSpline, PchipInterpolator, make_interp_spline
 
-SWING = 0.01
+SWING = 0.002  # of the whole change: how far a curve may pass its neighbours
 TIP = 0.12  # an end outline smaller than this part of the next one is a tip
 SMOOTH = math.cos(math.radians(2.0))  # two pieces of an outline that meet flatter than this have no corner
 ALONG = 49
@@ -76,26 +76,39 @@ def _walk(pieces, count: int) -> np.ndarray:
     return out
 
 
-def hold(s: np.ndarray, values: np.ndarray, at: np.ndarray, start: int = 2, end: int = 2) -> np.ndarray:
-    """Curves through ``values`` (outlines first) read at ``at``: twice continuously differentiable, and held back to a monotone
-    curve in the middle of every stretch where one of them would swing past its neighbours."""
-    zero = np.zeros(values.shape[1:])
-    knots, held = s, values
-    spread = np.maximum(np.ptp(values, axis=0), 1e-9 + 0.02 * np.ptp(values))
-    for _ in range(3):
-        curve = CubicSpline(knots, held, axis=0, bc_type=((start, zero), (end, zero)))
-        extra = []
-        for a, b in zip(knots[:-1], knots[1:]):
-            ends = held[np.searchsorted(knots, a)], held[np.searchsorted(knots, b)]
-            seen = curve(np.linspace(a, b, 15))
-            if (seen.max(axis=0) > np.maximum(*ends) + SWING * spread).any() or (seen.min(axis=0) < np.minimum(*ends) - SWING * spread).any():
-                extra.append((a + b) / 2)
-        if not extra:
+def _between(s, y, d, c, q):
+    """The piecewise quintic with values ``y``, slopes ``d`` and second derivatives ``c`` at ``s``, read at ``q``. Twice continuously differentiable."""
+    k = np.clip(np.searchsorted(s, q, side='right') - 1, 0, len(s) - 2)
+    h = (s[k + 1] - s[k]).reshape(-1, *[1] * (y.ndim - 1))
+    t = ((q - s[k]).reshape(h.shape)) / h
+    rise = y[k + 1] - y[k]
+    a, b = h * d[k], h * d[k + 1]
+    e, f = h * h * c[k] / 2, h * h * c[k + 1] / 2
+    return y[k] + t * (a + t * (e + t * ((10 * rise - 6 * a - 4 * b - 3 * e + f) + t * ((-15 * rise + 8 * a + 7 * b + 3 * e - 2 * f) + t * (6 * rise - 3 * (a + b) - e + f)))))
+
+
+def hold(s: np.ndarray, values: np.ndarray, at: np.ndarray) -> np.ndarray:
+    """Curves through ``values`` (outlines first) read at ``at``: twice continuously differentiable. Where nothing swings they are the
+    natural cubic spline. Where one swings past its neighbours, slope and curvature at the ends of that stretch are drawn back,
+    for all curves alike, towards those of a curve that only rises or only falls between two outlines."""
+    free, calm = CubicSpline(s, values, axis=0, bc_type='natural'), PchipInterpolator(s, values, axis=0)(s, 1)
+    slope, bend = free(s, 1), free(s, 2)
+    allowed = SWING * np.maximum(np.ptp(values, axis=0), 1e-9 + 0.02 * np.ptp(values))
+    kept = np.ones(len(s))
+    shape = (-1, *[1] * (values.ndim - 1))
+    for turn in range(14):
+        w = kept.reshape(shape)
+        d, c = w * slope + (1 - w) * calm, w * bend
+        swings = np.zeros(len(s), bool)
+        for k in range(len(s) - 1):
+            seen = _between(s, values, d, c, s[k] + (s[k + 1] - s[k]) * np.linspace(0.02, 0.98, 25))
+            low, high = np.minimum(values[k], values[k + 1]), np.maximum(values[k], values[k + 1])
+            if (seen > high + allowed).any() or (seen < low - allowed).any():
+                swings[k:k + 2] = True
+        if not swings.any():
             break
-        calm = PchipInterpolator(knots, held, axis=0)(np.array(extra))
-        order = np.argsort(np.concatenate([knots, extra]))
-        held, knots = np.concatenate([held, calm])[order], np.concatenate([knots, extra])[order]
-    return curve(at)
+        kept[swings] *= 0.7 if turn < 12 else 0
+    return _between(s, values, d, c, at)
 
 
 def _size(points: np.ndarray) -> float:

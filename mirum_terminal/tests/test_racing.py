@@ -1,0 +1,71 @@
+"""``mirum race``: what it reads, what it refuses, and one short search on this computer's cores."""
+import json
+
+import pytest
+
+from mirum_terminal import cli, racing, use_backend
+from mirum_terminal.shapes import SizeError
+
+
+def _found(season='2025'):
+    use_backend()
+    from dragsters.race import cars
+    return cars.load(season).record()
+
+
+def test_a_saved_car_is_read_from_its_file_or_its_folder(tmp_path):
+    record = _found()
+    file = tmp_path / 'race-car.json'
+    file.write_text(json.dumps({'car': record, 'score': {}}), encoding='utf-8')
+    assert racing.read(file) == racing.read(tmp_path) == json.loads(json.dumps(record))
+
+
+@pytest.mark.parametrize('text', ['', '[]', '{"car": 3}', '{"car": {"season": "1999"}}', '{"car": {}}'])
+def test_anything_else_is_refused_in_words(tmp_path, text):
+    file = tmp_path / 'race-car.json'
+    file.write_text(text, encoding='utf-8')
+    with pytest.raises(SizeError, match='not a race car that Mirum saved'):
+        racing.read(file)
+
+
+@pytest.mark.parametrize('said', [['--minutes', '0'], ['--beat', '50']])
+def test_minutes_and_time_have_limits(said, tmp_path, capsys):
+    assert cli.main(['race', '--no-view', '--out', str(tmp_path), *said]) == 1
+    assert said[0] in capsys.readouterr().err and not list(tmp_path.iterdir())
+
+
+def test_a_search_goes_on_from_the_best_layout_and_gives_whole_records(monkeypatch):
+    """The two halves of a search, with the hunting itself replaced: every layout once from random cars, then the best two again."""
+    asked = []
+
+    class Now:
+        def __init__(self, *a, **k): pass
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+
+        def submit(self, function, *job):
+            season, front, rear, seed, minutes, start, _ = job
+            asked.append((front, rear, start))
+            value = 0.85 + 0.01 * front + 0.02 * rear - (0.03 if start else 0)
+
+            class Done:
+                done = staticmethod(lambda: True)
+                result = staticmethod(lambda: {'layout': [season, front, rear], 'name': f'{front} {rear}', 'tried': 5, 'value': value, 'u': [value], 'car': {'season': season}})
+            return Done()
+
+    class Ways:
+        def Manager(self):
+            import queue
+
+            class M:
+                Queue = staticmethod(lambda: type('Q', (), {'get': staticmethod(lambda timeout: (_ for _ in ()).throw(queue.Empty))})())
+                __enter__ = lambda self: self  # noqa: E731
+                __exit__ = lambda self, *a: False  # noqa: E731
+            return M()
+    import multiprocessing
+    monkeypatch.setattr(racing, 'ProcessPoolExecutor', Now)
+    monkeypatch.setattr(multiprocessing, 'get_context', lambda kind: Ways())
+    found = racing.search('2025', 1, cores=4)
+    assert [a[:2] for a in asked[:4]] == [(True, True), (True, False), (False, True), (False, False)] and all(a[2] is None for a in asked[:4])
+    assert {a[:2] for a in asked[4:]} == {(False, False), (True, False)} and all(a[2] for a in asked[4:])
+    assert found[0]['value'] == min(f['value'] for f in found) and len(found) == 8

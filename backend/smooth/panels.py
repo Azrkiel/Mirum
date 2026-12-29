@@ -231,10 +231,20 @@ def airs(body: Body, trips, *, speed: float = 20.0, along: int = 56, around: int
         cp = np.where(gone & (cp > held), held + RECOVERS * (cp - held), cp)
         v = np.linalg.norm(velocity[:outer.keep], axis=1).reshape(shape)
         lean = velocity[:outer.keep].reshape(*shape, 3)[..., 0] / np.maximum(v, 1e-6)
-        friction = 2 * float((rub * v**2 * size * lean).sum()) * 1e6
+        # Air that has let go still rubs. Theory says nothing about it here, so it counts as a plain turbulent plate would.
+        plate = 0.0592 * np.maximum(path * speed / NU, 1e3) ** -0.2
+        friction = 2 * float((np.where(gone, plate, rub) * v**2 * size * np.where(gone, np.abs(lean), lean)).sum()) * 1e6
         # Without friction the push on nose and tail cancels out. What is left is what the layer took from the tail.
         rest = np.arange(len(whole)) >= outer.keep
-        form = 2e6 * float(-((cp.ravel() - still[:outer.keep]) * normal[:, 0] * area).sum() + (still * outer.all[1][:, 0] * outer.all[2])[rest].sum())
+        ideal = still[:outer.keep].reshape(shape)
+        lost = (ideal - cp) * n[..., 0] * size
+        # Where the air has let go, the suction that is missing on a face that looks forward is no gift: only losses count there.
+        lost = np.where(gone, np.maximum(lost, 0), lost)
+        form = 2e6 * float(lost.sum() + (still * outer.all[1][:, 0] * outer.all[2])[rest].sum())
+        # The air that the layer slowed down leaves at the tail (Squire and Young). No body drags less than that.
+        last = np.minimum(let_go, shape[0] - 1), np.arange(shape[1])
+        wake = 4e6 * float((theta[last] * width[last] * v[last] ** ((np.minimum(factor[last], 2.5) + 5) / 2)).sum())
+        form = max(form, wake - friction, 0.0)
         back = float(body.areas(body.length)[0]) if not body.round_tail else 0.0
         left = max(back - tail_open, 0.0)
         base = min(0.029 * (back / max(friction, 1e-6)) ** 0.5, 0.25) * left if left > 0 else 0.0
