@@ -80,6 +80,7 @@ FIELDS = {
     'dc': ({'plus': 'net', 'minus': 'net', 'voltage': 'voltage'}, ('plus', 'minus', 'voltage')),
     'sine': ({'plus': 'net', 'minus': 'net', 'peak': 'voltage', 'frequency': 'frequency', 'offset': 'voltage'},
              ('plus', 'minus', 'peak', 'frequency')),
+    'load': ({'from': 'connector', 'current': 'current', 'resistance': 'resistance', 'inductance': 'inductance'}, ()),
     'track': ({'width': 'above', 'points': 'way', 'layer': 'layer', 'bend': 'bend'}, ('width', 'points')),
     'via': ({'at': 'place', 'size': 'above', 'drill': 'above'}, ('at', 'size', 'drill')),
     'area': ({'layer': 'layer', 'points': 'places', 'clearance': 'length', 'least_width': 'above', 'pads': 'pads', 'gap': 'length',
@@ -89,8 +90,10 @@ FIELDS = {
     'transient': ({'step': 'time', 'stop': 'time'}, ('step', 'stop')),
     'ac': ({'from': 'frequency', 'to': 'frequency', 'points': 'points'}, ('from', 'to', 'points')),
 }
-ORDER = {'stack': 0, 'outline': 0, 'limits': 0, 'hole': 0, 'part': 1, 'net': 2, 'source': 3, 'track': 4, 'via': 4, 'area': 4, 'automatic': 4, 'simulate': 5}
-CHECKS = {'voltage': 'voltage', 'current': 'current', 'power': 'power', 'rules': None, 'works': None}
+ORDER = {'stack': 0, 'outline': 0, 'limits': 0, 'hole': 0, 'part': 1, 'net': 2, 'source': 3, 'load': 3, 'track': 4, 'via': 4, 'area': 4, 'automatic': 4, 'simulate': 5}
+CHECKS = {'voltage': 'voltage', 'current': 'current', 'power': 'power', 'swing': 'voltage', 'frequency': 'frequency', 'pulse': 'time',
+          'rules': None, 'works': None}
+MOVING = ('swing', 'frequency', 'pulse')  # what only a simulation over time can tell
 _UNIT_NAME = re.compile(r'[a-z][a-z0-9_]{0,63}')
 _PART_NAME = re.compile(r'[A-Za-z][A-Za-z_0-9]{0,27}[0-9]')
 
@@ -145,6 +148,12 @@ class CompiledBoard:
     def checks(self) -> list:
         return self.record['checks']
 
+    @property
+    def loads(self) -> list:
+        """What is plugged into the board: ``{on, from, current, flows}``, a flow being ``{from, to, amps}`` between two pins, or
+        ``{on, resistance, inductance, between}`` with the two pins."""
+        return self.record.get('loads', [])
+
 
 def _number(val: Val, dim: str) -> float | int:
     """The value in the record's unit: exact, then rounded once."""
@@ -177,6 +186,7 @@ class _Board:
         self.nets: dict = {}  # name -> the pins as written
         self.of: dict = {}  # pin as written -> net
         self.sources: dict = {}
+        self.loads: dict = {}
         self.tracks: list = []
         self.vias: list = []
         self.areas: list = []
@@ -270,12 +280,23 @@ class _Board:
             raise self.err('MEL-C006', span, f'{snippet(name)!r} is not a net of this board')
         return name
 
+    def connector(self, name: str, span: Span) -> str:
+        if name not in self.parts:
+            raise self.err('MEL-C006', span, f'{snippet(name)!r} is not a part of this board')
+        if self.parts[name][0] != 'connector':
+            raise self.err('MEL-C039', span, f'{name} is a {self.parts[name][0]}, and a load is plugged into a connector')
+        return name
+
     def field(self, how: str, f, item: BoardDecl):
         what, node, span = f.name, f.value, f.value.span
         if how == 'net':
             if not isinstance(node, Ref) or len(node.parts) != 1:
                 raise self.err('MEL-C009', span, f'{what} is the name of a net', what)
             return self.net(node.text, span)
+        if how == 'connector':
+            if not isinstance(node, Ref) or len(node.parts) != 1:
+                raise self.err('MEL-C009', span, f'{what} is the name of a connector', what)
+            return self.connector(node.text, span)
         if how == 'way':
             if not isinstance(node, ListV2) or len(node.items) < 2:
                 raise self.err('MEL-C009', span, 'points is a list of at least two places or pins', what)
@@ -453,6 +474,11 @@ class _Board:
                 raise self.err('MEL-C039', item.name_span, 'a board with a source needs a net called GND, which every voltage is '
                                'measured from')
             self.sources[item.name] = got
+        elif word == 'load':
+            self.connector(item.name, item.name_span)
+            if item.name in self.loads:
+                raise self.err('MEL-C005', item.name_span, f'the load on {item.name} stands twice')
+            self.loads[item.name] = self.load(item)
         elif word == 'area':
             self.net(item.name, item.name_span)
             self.areas.append({'net': item.name, **self.area(item)})
@@ -478,6 +504,50 @@ class _Board:
             if item.kind == 'transient' and got['step'] >= got['stop'] or item.kind == 'ac' and got['from'] >= got['to']:
                 raise self.err('MEL-C012', item.span, 'step is shorter than stop' if item.kind == 'transient' else 'from is below to')
             self.simulations[item.kind] = got
+
+    def load(self, item: BoardDecl) -> dict:
+        """What is plugged into a connector. Either it draws a current from the supply, and this gives the way of that: out of the connector of the
+        supply, and back into it. Or it is a resistance, with an inductance if it is wound, that the simulation has between the two pins."""
+        got, ends = self.fields(item, 'load'), []
+        if 'resistance' in got or 'inductance' in got:
+            return self.wound(item, got)
+        for name in ('from', 'current'):
+            if name not in got:
+                raise self.err('MEL-C004', item.name_span, f'load {item.name} needs {name}, or a resistance', name)
+        amps = got['current']
+        if not amps > 0:
+            raise self.err('MEL-C012', self.places[('load', item.name, 'current')], 'the current of a load is above zero', 'current')
+        if got['from'] == item.name:
+            raise self.err('MEL-C038', self.places[('load', item.name, 'from')], f'{item.name} cannot feed itself. from is the connector of the '
+                           'supply', 'from')
+        for s in self.sources.values():
+            ends = [[self.pad(part, s[end]) for part in (got['from'], item.name)] for end in ('plus', 'minus')]
+            if 'voltage' in s and all(all(pads) for pads in ends):
+                (out, there), (back, home) = ends
+                return {**got, 'flows': [{'from': out, 'to': there, 'amps': amps}, {'from': home, 'to': back, 'amps': amps}]}
+        raise self.err('MEL-C039', item.name_span, f'{got["from"]} and {item.name} need a pin each on both ends of the same dc source, or no '
+                       'current can get from one to the other')
+
+    def wound(self, item: BoardDecl, got: dict) -> dict:
+        for name in ('from', 'current'):
+            if name in got:
+                raise self.err('MEL-C003', self.places[('load', item.name, name)], f'{name} is for a load that draws what it needs from the supply. The current of a '
+                               'resistance comes out of the simulation', name)
+        for name in ('resistance', 'inductance'):
+            if name not in got and name == 'resistance':
+                raise self.err('MEL-C004', item.name_span, f'load {item.name} needs a resistance beside its inductance', name)
+            if name in got and not got[name] > 0:
+                raise self.err('MEL-C012', self.places[('load', item.name, name)], f'the {name} of a load is above zero', name)
+        ends = [pin for pins in self.nets.values() for pin in pins if pin.partition('.')[0] == item.name]
+        if len(ends) != 2 or self.of[ends[0]] == self.of[ends[1]]:
+            raise self.err('MEL-C039', item.name_span, f'a resistance is plugged into two pins on different nets, and {item.name} has {len(ends)} '
+                           + ('on the same net' if len(ends) == 2 else 'pins that are in a net'))
+        return {**got, 'between': sorted(ends, key=lambda pin: (len(pin), pin))}
+
+    def pad(self, part: str, net: str) -> str | None:
+        """The first pin of a part in a net, by its number."""
+        numbers = {p['name']: p['number'] for p in self.parts[part][1].get('pins', ())}
+        return next((f'{part}.{numbers.get(n, n)}' for p, _, n in (pin.partition('.') for pin in self.nets[net]) if p == part), None)
 
     def area(self, item: BoardDecl) -> dict:
         got = self.fields(item, 'area')
@@ -521,21 +591,26 @@ class _Board:
                            f'needs what to measure and a limit, like check {_CHECK_EXAMPLE[item.check]}'))
         if item.check != 'rules' and not {'op', 'transient'} & set(self.simulations):
             raise self.err('MEL-C039', item.check_span, f'check {item.check} needs simulate op or simulate transient')
+        if item.check in MOVING and 'transient' not in self.simulations:
+            raise self.err('MEL-C039', item.check_span, f'check {item.check} needs simulate transient: at rest nothing moves')
         if dim is not None:
             if item.op not in (('<=',) if dim == 'power' else ('<=', '>=')):
-                raise self.err('MEL-C039', item.check_span, f'a check of a {dim} is ' + ('<= a limit' if dim == 'power' else '<= or >= a limit'))
-            most = 2 if dim == 'voltage' else 1
+                raise self.err('MEL-C039', item.check_span, f'a check of a {item.check if item.check in MOVING else dim} is ' + ('<= a limit' if dim == 'power' else '<= or >= a limit'))
+            most, nets = 2 if item.check == 'voltage' else 1, item.check == 'voltage' or item.check in MOVING
             if len(item.subjects) > most:
-                raise self.err('MEL-C039', item.subjects[most].span, f'{item.check} takes ' + ('one or two nets' if most == 2 else 'one part'))
+                raise self.err('MEL-C039', item.subjects[most].span, f'{item.check} takes ' + ('one or two nets' if most == 2 else 'one net' if nets else 'one part'))
             names = []
             for ref in item.subjects:
                 if len(ref.parts) != 1:
-                    raise self.err('MEL-C009', ref.span, f'{item.check} takes the name of a {"net" if most == 2 else "part"}')
-                if most == 2:
+                    raise self.err('MEL-C009', ref.span, f'{item.check} takes the name of a {"net" if nets else "part"}')
+                if nets:
                     names.append(self.net(ref.text, ref.span))
                     continue
                 if ref.text not in self.parts and not (ref.text in self.sources and dim == 'current'):
                     raise self.err('MEL-C006', ref.span, f'{snippet(ref.text)!r} is not a part of this board')
+                if dim == 'current' and 'between' in self.loads.get(ref.text, ()):
+                    names.append(ref.text)
+                    continue
                 if ref.text in self.parts and self.parts[ref.text][0] not in TWO_PINS:
                     raise self.err('MEL-C039', ref.span, f'{ref.text} is a {self.parts[ref.text][0]}. A {dim} is measured in a part with '
                                    'two pins, such as a resistor beside it')
@@ -543,8 +618,8 @@ class _Board:
             if len(set(names)) != len(names):
                 raise self.err('MEL-C005', item.subjects[1].span, 'a voltage is between two different nets')
             limit = self.of_dim(self.value(item.limit), item.limit.span, dim, 'the limit')
-            if dim != 'voltage' and limit < 0:
-                raise self.err('MEL-C012', item.limit.span, f'the limit of a {dim} is at least 0')
+            if item.check != 'voltage' and limit < 0:
+                raise self.err('MEL-C012', item.limit.span, f'the limit of a {item.check if item.check in MOVING else dim} is at least 0')
             rec.update(subjects=names, op=item.op, limit=limit)
         self.places[('check', rec['id'])] = item.span
         self.checks.append(rec)
@@ -566,7 +641,7 @@ class _Board:
             rank = 6 if isinstance(item, CheckDecl) else ORDER[item.item]
             if rank < phase:
                 raise self.err('MEL-C036', item.span, 'in a board, stack, outline, limits and holes come first, then parts, nets, '
-                               'sources, tracks, vias, areas and automatic, simulations, and checks last')
+                               'sources and loads, tracks, vias, areas and automatic, simulations, and checks last')
             phase = rank
             if isinstance(item, CheckDecl):
                 self.check(item)
@@ -591,7 +666,7 @@ class _Board:
                  **({'areas': self.areas} if self.areas else {}),
                  'analyses': [self.analysis(k, s) for k, s in self.simulations.items()]}
         record = {'schema_version': BOARD_RECORD_VERSION, 'language_version': p.version, 'compiler_version': COMPILER_VERSION,
-                  'board': board, 'checks': self.checks,
+                  'board': board, 'checks': self.checks, **({'loads': [{'on': n, **got} for n, got in self.loads.items()]} if self.loads else {}),
                   'provenance': {'kind': 'language', 'source_sha256': hashlib.sha256(self.source).hexdigest(),
                                  **({'source_id': self.source_id} if self.source_id is not None else {})}}
         data = json.dumps(record, sort_keys=True, separators=(',', ':'), ensure_ascii=True).encode('ascii')
@@ -613,7 +688,8 @@ class _Board:
 
 _EXAMPLE = {'length': '10 mm', 'angle': '90 deg', 'time': '10 us', 'frequency': '1 kHz', 'current': '20 mA', 'voltage': '5 V',
             'resistance': '330 ohm', 'capacitance': '100 nF', 'inductance': '10 uH', 'power': '250 mW'}
-_CHECK_EXAMPLE = {'voltage': 'voltage(OUT) <= 3 V', 'current': 'current(D1) <= 20 mA', 'power': 'power(R1) <= 100 mW'}
+_CHECK_EXAMPLE = {'voltage': 'voltage(OUT) <= 3 V', 'current': 'current(D1) <= 20 mA', 'power': 'power(R1) <= 100 mW',
+                  'swing': 'swing(OUT) >= 3 V', 'frequency': 'frequency(OUT) >= 45 Hz', 'pulse': 'pulse(OUT) >= 1 ms'}
 
 
 def compile_board(source: bytes | str, *, source_id: str | None = None, deadline_s: float = DEADLINE_S,
@@ -632,7 +708,7 @@ def engine_refusal(board: CompiledBoard, message: str):
     """MEL-X006: what the engine says against a board that compiles, at the place in the source that it is about."""
     fields = [('part', 'package', 'package'), ('part', 'pins', 'pin'), ('part', 'value', 'value'), ('part', 'model', 'model'), ('part', 'at', 'place')]
     for word in re.findall(r'[A-Za-z_]\w*', message):
-        for kind in ('part', 'source', 'net', 'track', 'via', 'area'):
+        for kind in ('part', 'source', 'net', 'track', 'via', 'area', 'load'):
             if (kind, word) in board.places:
                 field = next((f for k, f, said in fields if k == kind and said in message and (kind, word, f) in board.places), None)
                 return make('MEL-X006', board.places[(kind, word, field) if field else (kind, word)], message, field_name=field).diagnostic

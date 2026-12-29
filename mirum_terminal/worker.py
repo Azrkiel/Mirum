@@ -352,7 +352,7 @@ def _part(compiled, folder: Path):
     return _construct_result(report, compiled.ir, folder, 'occt', 0)
 
 
-def _assembly(model, name: str, out: Path, say, *, strict: bool = False):
+def _assembly(model, name: str, out: Path, say, *, strict: bool = False, wires=None):
     """Every part built once, placed, checked against all the others, and written as one STEP file."""
     import cadquery as cq
     from engineering.program import assembly_build, assembly_tree, solid_build
@@ -407,13 +407,21 @@ def _assembly(model, name: str, out: Path, say, *, strict: bool = False):
     for h, part in assembly_tree.parts_of(top).items():
         part.box = tuple(found[root]['boxes'][h])
     between = Between(top, compiled, shapes, assembly_build, found[root]['checks'])
-    if strict and between.overlaps:
-        raise BuildFailed(f'{assembly.OVERLAP}: ' + '; '.join([c['name'] for c in between.checks()] + between.notes()))
+    fits, misfits = [], []
+    if boards:
+        from mirum_terminal.circuits import fit
+        say('Looking whether the circuit board fits' if len(boards) == 1 else 'Looking whether the circuit boards fit')
+        called = {item.name: item.index for item in top.items}
+        fits, misfits = fit.check(between.leaves, between.touching, compiled, shapes, assembly_build, between.box, wires and [
+            {'plug': w['plug'], **{k: called.get(w[k], w[k]) for k in ('board', 'to')}} for w in wires])
+    if strict and (between.overlaps or any(not c['passed'] for c in fits)):  # everything at once: each repair is one request
+        raise BuildFailed('. '.join([f'{assembly.OVERLAP}: ' + '; '.join([c['name'] for c in between.checks()] + between.notes())] * bool(between.overlaps) + [
+            f'{assembly.MISFIT}: ' + '; '.join(c['name'] for c in fits if not c['passed'])] * any(not c['passed'] for c in fits)))
     listed, notes_on_ways, joints = assembly.parts_list(compiled), [], []
     checks = [{'name': f'{len(listed)} different parts, each {"made of closed, valid solids" if any(b["bodies"] > 1 for b in bought.values()) else "one closed, valid solid"}', 'passed': all(
                    abs(b.measured['volume'] - b.reread['volume']) <= 1e-6 * abs(b.measured['volume']) for b in built.values())},
               {'name': f'All {compiled.things} parts are in the file, each where the design puts it', 'passed': True},
-              *between.checks(), *_asked(compiled, found), *_boards(model)]
+              *between.checks(), *_asked(compiled, found), *_boards(model), *fits]
     for h, measured in found.items():
         rows, said = _ways(measured['checks'], between if h == root else Between.placed(nodes[h], compiled))
         checks += rows
@@ -424,7 +432,7 @@ def _assembly(model, name: str, out: Path, say, *, strict: bool = False):
             raise BuildFailed(f'{assembly.OVERLAP}: on the way of what moves, ' + '; '.join(hit))
     if joints:
         notes_on_ways.append(f'{name}.step has {_and([_position(j) for j in joints])}. A STEP file does not carry the movement; the 3D view does.')
-    notes = between.notes() + notes_on_ways + [f'{assembly.board_title(n)}: {text}' for n, b in model.boards for text in b.record().get('notes', ())]
+    notes = between.notes() + misfits + notes_on_ways + [f'{assembly.board_title(n)}: {text}' for n, b in model.boards for text in b.record().get('notes', ())]
     for part, made in built.items():
         for p in made.predicates:
             if p['state'] == 'not_evaluated':
@@ -899,7 +907,7 @@ def run(job: dict, say) -> dict:
     title = job['title']
     began = time.monotonic()
     if 'model' in job:
-        result = _assembly(assembly.Model.of(job['model']), job['name'], out, say, strict=job.get('strict') is True)
+        result = _assembly(assembly.Model.of(job['model']), job['name'], out, say, strict=job.get('strict') is True, wires=job.get('wires'))
         sizes = job.get('sizes', [])
     elif 'source' in job:
         source = job['source'].encode()
