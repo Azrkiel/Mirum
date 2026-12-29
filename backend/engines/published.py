@@ -88,7 +88,7 @@ def compare(real: Real, *, rounds: int = 11, many: int = 16, seed: int = 1, pipe
     found = engine.judge(best, q, turbo, brief, pipes=pipes, cycles=8, second=False, detail=True)
     s = found['sized']
     out = {'name': real.name, 'power_kw': float(found['power'][0] / 1e3), 'published_kw': real.kw, 'mass_kg': float(found['mass'][0]), 'published_kg': real.kg, 'filling': float(found['cycle']['filling'][0]),
-           'fmep_bar': float(found['fmep'][0] / 1e5), 'bmep_bar': float(found['bmep'][0] / 1e5), 'p_max_bar': float(found['cycle']['p_max'][0] / 1e5), 'flux_mw_m2': float(found['flux'][0] / 1e6),
+           'fmep_bar': float(found['fmep'][0] / 1e5), 'bmep_bar': float(found['bmep'][0] / 1e5), 'p_max_bar': float(found['cycle']['p_max'][0] / 1e5), 'flux_mw_m2': float(found['flux'][0] / 1e6), 'piston_c': float(found['metal']['crown_middle'][0] - 273.15), 'head_c': float(found['metal']['head_spot'][0] - 273.15),
            'T_exhaust': float(found['cycle']['T_exhaust'][0]), 'ca50': float(found['cycle']['ca50'][0]), 'efficiency': float(found['efficiency'][0]), 'tuned': real.tuned,
            'spring': float(found['misses']['valve springs'][0] + 1) * engine.LIMITS['air_spring'],
            'parts': {k: [float({'pin': s['pin'] * 1e3, 'main': s['main'] * 1e3, 'wrist': s['wrist'] * 1e3, 'crank': s['one_crank'], 'length': s['length'] * 1e3, 'piston': s['one_piston'], 'rod': s['one_rod']}[k][0]), v]
@@ -107,10 +107,10 @@ def table(rows: list[dict]) -> str:
     """``checked.json`` as the table in docs/engines/checked.md."""
     def two(a, b, form='.0f'):
         return '' if a is None or b is None else f'{a:{form}} / {b:{form}} ({a / b - 1:+.0%})'
-    lines = ['| Engine | Power, kW | Greatest torque, Nm | Weight, kg | Filling | Peak pressure, bar | Heat through the piston, MW/m2 |', '|---|---|---|---|---|---|---|']
+    lines = ['| Engine | Power, kW | Greatest torque, Nm | Weight, kg | Filling | Peak pressure, bar | Heat through the walls, MW/m2 | Hottest place of piston and head, C |', '|---|---|---|---|---|---|---|---|']
     for r in rows:
         lines.append(f'| {r["name"]}{"" if r["tuned"] else " *"} | {two(r["power_kw"], r["published_kw"])} | {two(r.get("torque_nm"), r.get("published_nm"))} | {two(r["mass_kg"], r["published_kg"])} '
-                     f'| {r["filling"]:.2f} | {r["p_max_bar"]:.0f} | {r["flux_mw_m2"]:.2f} |')
+                     f'| {r["filling"]:.2f} | {r["p_max_bar"]:.0f} | {r["flux_mw_m2"]:.2f} | {r["piston_c"]:.0f}, {r["head_c"]:.0f} |')
     return '\n'.join(lines)
 
 

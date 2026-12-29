@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Mirum engine</title>
+<style>
+:root { color-scheme: dark; --bg: #0b0f14; --panel: #111820; --line: #243040; --text: #dbe5ee; --dim: #8b9bab; --ok: #7ddc9a; --bad: #ff8a7a; --accent: #f2b56b; --first: #6fb1ff; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { display: grid; grid-template-columns: minmax(280px, 400px) 1fr; background: var(--bg); color: var(--text); font: 14px/1.5 ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace; }
+aside { overflow: auto; padding: 20px; background: var(--panel); border-right: 1px solid var(--line); }
+h1 { margin: 0 0 12px; font-size: 18px; line-height: 1.3; text-wrap: balance; }
+h2 { margin: 24px 0 6px; font-size: 13px; font-weight: 600; color: var(--accent); }
+p { margin: 6px 0; color: var(--dim); }
+dl { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin: 0; }
+dt { color: var(--dim); }
+dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+ul { margin: 0; padding: 0; list-style: none; }
+li.ok::before { content: "ok  "; color: var(--ok); }
+li.bad::before { content: "no  "; color: var(--bad); }
+li span { color: var(--dim); }
+main { position: relative; min-width: 0; min-height: 0; }
+canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+canvas:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bar { position: absolute; left: 16px; right: 16px; bottom: 16px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 10px 12px; background: rgba(17, 24, 32, .92); border: 1px solid var(--line); border-radius: 6px; }
+.bar label { display: flex; gap: 8px; align-items: center; color: var(--dim); }
+.bar output { color: var(--text); font-variant-numeric: tabular-nums; min-width: 9ch; }
+input { accent-color: var(--accent); }
+button { font: inherit; min-height: 32px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 4px 12px; }
+button:hover { border-color: var(--accent); }
+#trouble { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; pointer-events: none; }
+#trouble[hidden] { display: none; }
+.field { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin: 10px 0; color: var(--dim); }
+.field input { grid-column: 1 / -1; width: 100%; min-height: 28px; }
+.field output { color: var(--text); font-variant-numeric: tabular-nums; }
+.chart { position: relative; margin: 10px 0 0; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart text { fill: var(--dim); font-size: 11px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--dim); font-size: 12px; }
+.legend i { display: inline-block; width: 16px; height: 2px; margin-right: 6px; vertical-align: middle; }
+.tip { position: absolute; pointer-events: none; padding: 4px 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; font-size: 12px; white-space: nowrap; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 2px 0 2px 8px; text-align: right; font-weight: 400; } th:first-child, td:first-child { text-align: left; padding-left: 0; } th { color: var(--dim); }
+details summary { cursor: pointer; color: var(--dim); margin-top: 8px; }
+@media (max-width: 760px) { body { grid-template-columns: 1fr; grid-template-rows: 58vh auto; height: auto; } main { order: -1; } aside { border-right: 0; border-top: 1px solid var(--line); overflow: visible; } }
+</style>
+</head>
+<body>
+<aside>
+  <h1 id="title"></h1>
+  <p id="about"></p>
+  <dl id="facts"></dl>
+  <h2>Tune it</h2>
+  <p>Move the maps as a tuner would. The knock sensor stays on and takes back what the engine cannot stand.</p>
+  <div class="field"><label for="spark">Spark, earlier than the first map</label><output id="spark-said"></output><input id="spark" type="range" step="1"></div>
+  <div class="field"><label for="mixture">Fuel, more than the first map</label><output id="mixture-said"></output><input id="mixture" type="range" step="1"></div>
+  <p id="tuned" aria-live="polite"></p>
+  <div class="legend"><span><i style="background:var(--first)"></i>first maps</span><span><i style="background:var(--accent)"></i>your maps</span></div>
+  <div class="chart" id="power"></div>
+  <div class="chart" id="torque"></div>
+  <details><summary>The same as a table</summary><table id="table"></table></details>
+  <h2>One cylinder at full power</h2>
+  <div class="chart" id="pressure"></div>
+  <h2>Checks</h2>
+  <ul id="checks"></ul>
+  <h2>What it weighs</h2>
+  <dl id="weights"></dl>
+  <h2>What this is not</h2>
+  <p id="notes"></p>
+</aside>
+<main>
+  <canvas id="view" tabindex="0" aria-label="The engine, turning. Drag to turn it, scroll to come closer."></canvas>
+  <div id="trouble" hidden></div>
+  <div class="bar">
+    <button id="run">Stop</button>
+    <label for="speed">Slowed down</label><input id="speed" type="range" min="0" max="100" value="45"><output id="speed-said"></output>
+    <label><input id="walls" type="checkbox" checked>Bores</label>
+    <label><input id="gas" type="checkbox" checked>Gas</label>
+  </div>
+</main>
+<script id="data" type="application/json">/*DATA*/</script>
+<script id="logic">
+"use strict";
+const RAD = Math.PI / 180;
+/** Where each piston and rod is, the same sums as scene.pose. */
+function pose(there, turned) {
+  const s = there.size, r = s.stroke / 2, L = s.rod, out = [];
+  for (const c of there.cylinders) {
+    if (there.kind === "ring") {
+      const way = r * (1 - Math.cos((turned - c.round) * RAD)), x = s.ring * Math.sin(c.round * RAD), y = s.ring * Math.cos(c.round * RAD);
+      out.push({ way, big: [x, y, r - way], small: [x, y, r - way + L], along: [0, 0, 1] });
+      continue;
+    }
+    const ends = there.kind === "opposed" ? [[there.shafts[0], s.lead / 2], [there.shafts[1], -s.lead / 2]] : [[there.shafts[c.shaft], 0]];
+    for (const [one, ahead] of ends) {
+      const a = (turned + ahead + c.throw) * RAD, d = c.dir * RAD, along = [Math.sin(d) * one.turns, Math.cos(d) * one.up, 0];
+      const reach = r * Math.cos(a - d) + Math.sqrt(L * L - (r * Math.sin(a - d)) ** 2), z = c.z + c.part;
+      out.push({ way: r + L - reach, big: [one.x + r * Math.sin(a) * one.turns, one.y + r * Math.cos(a) * one.up, z], small: [one.x + along[0] * reach, one.y + along[1] * reach, z], along });
+    }
+  }
+  return out;
+}
+/** Between the rows of an evenly spaced table. */
+function between(rows, x) {
+  const at = Math.max(0, Math.min(rows.length - 1, x)), k = Math.min(Math.floor(at), rows.length - 2), t = at - k;
+  return rows[k] + (rows[k + 1] - rows[k]) * t;
+}
+/** Power (kW) over speed for a change of the maps, between the ones that were worked out: grid[spark][mixture][speed]. */
+function tuned(tune, spark, mixture) {
+  const place = (list, x) => { let k = 0; while (k < list.length - 2 && x > list[k + 1]) k++; return [k, (x - list[k]) / (list[k + 1] - list[k])]; };
+  const [i, a] = place(tune.spark, spark), [j, b] = place(tune.mixture, mixture);
+  return tune.rpm.map((_, n) => (1 - a) * ((1 - b) * tune.power[i][j][n] + b * tune.power[i][j + 1][n]) + a * ((1 - b) * tune.power[i + 1][j][n] + b * tune.power[i + 1][j + 1][n]));
+}
+if (typeof module !== "undefined") module.exports = { pose, between, tuned };
+</script>
+<script>
+"use strict";
+const data = JSON.parse(document.getElementById("data").textContent), $ = (id) => document.getElementById(id);
+const there = data.scene, S = there.size, trace = data.trace;
+document.title = data.title; $("title").textContent = data.title; $("about").textContent = data.about; $("notes").textContent = data.notes;
+const rows = (id, list) => { for (const [a, b] of list) { const dt = document.createElement("dt"), dd = document.createElement("dd"); dt.textContent = a; dd.textContent = b; $(id).append(dt, dd); } };
+rows("facts", data.facts); rows("weights", data.weights);
+for (const c of data.checks) { const li = document.createElement("li"), more = document.createElement("span"); li.className = c.passed ? "ok" : "bad"; li.textContent = c.name; if (c.says) { more.textContent = `: ${c.says}`; li.append(more); } $("checks").append(li); }
+
+// ---- charts
+const NS = "http://www.w3.org/2000/svg";
+function draw(kind, about, parent) { const e = document.createElementNS(NS, kind); for (const [k, v] of Object.entries(about)) e.setAttribute(k, v); parent.append(e); return e; }
+function nice(top) { const ten = 10 ** Math.floor(Math.log10(top)); return [1, 2, 2.5, 5, 10].map((k) => k * ten).find((s) => top / s <= 4.5) || ten * 10; }
+/** One chart with one scale. ``lines``: {color, y}; ``x`` is shared. */
+function chart(id, title, x, lines, say, unit) {
+  const box = $(id), W = 340, H = 150, l = 44, r = 8, t = 22, b = 22;
+  box.textContent = "";
+  const svg = draw("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": title }, box);
+  const top = Math.max(...lines.flatMap((q) => q.y)) * 1.05, x0 = x[0], x1 = x[x.length - 1], X = (v) => l + (v - x0) / (x1 - x0) * (W - l - r), Y = (v) => H - b - v / top * (H - b - t);
+  draw("text", { x: 0, y: 12 }, svg).textContent = title;
+  for (let v = 0, step = nice(top); v <= top; v += step) { draw("line", { x1: l, x2: W - r, y1: Y(v), y2: Y(v), stroke: "#243040" }, svg); draw("text", { x: l - 6, y: Y(v) + 4, "text-anchor": "end" }, svg).textContent = Math.round(v).toLocaleString("en"); }
+  for (const k of [0, .5, 1]) draw("text", { x: X(x0 + k * (x1 - x0)), y: H - 6, "text-anchor": ["start", "middle", "end"][k * 2] }, svg).textContent = Math.round(x0 + k * (x1 - x0)).toLocaleString("en") + (k === 1 ? ` ${unit}` : "");
+  for (const q of lines) draw("polyline", { points: x.map((v, k) => `${X(v)},${Y(q.y[k])}`).join(" "), fill: "none", stroke: q.color, "stroke-width": 2, "stroke-linejoin": "round" }, svg);
+  const mark = draw("line", { y1: t, y2: H - b, stroke: "#8b9bab", visibility: "hidden" }, svg), tip = document.createElement("div");
+  tip.className = "tip"; tip.hidden = true; box.append(tip);
+  svg.addEventListener("pointermove", (ev) => {
+    const at = svg.getBoundingClientRect(), v = x0 + ((ev.clientX - at.left) / at.width * W - l) / (W - l - r) * (x1 - x0);
+    let k = 0; x.forEach((q, n) => { if (Math.abs(q - v) < Math.abs(x[k] - v)) k = n; });
+    mark.setAttribute("x1", X(x[k])); mark.setAttribute("x2", X(x[k])); mark.setAttribute("visibility", "visible");
+    tip.hidden = false; tip.textContent = say(k); tip.style.top = "18px"; tip.style.left = `${Math.min(X(x[k]) / W * at.width + 8, at.width - tip.offsetWidth)}px`;
+  });
+  svg.addEventListener("pointerleave", () => { tip.hidden = true; mark.setAttribute("visibility", "hidden"); });
+  return { svg, X, H, t, b };
+}
+const T = data.tune, BLUE = "var(--first)", AMBER = "var(--accent)", nm = (kw, rpm) => kw * 1e3 / (rpm * Math.PI / 30);
+for (const [id, list] of [["spark", T.spark], ["mixture", T.mixture]]) { $(id).min = list[0]; $(id).max = list[list.length - 1]; $(id).value = 0; }
+function retune() {
+  const a = +$("spark").value, m = +$("mixture").value, first = tuned(T, 0, 0), now = tuned(T, a, m);
+  $("spark-said").textContent = `${a > 0 ? "+" : ""}${a} degrees`; $("mixture-said").textContent = `${m > 0 ? "+" : ""}${m} %`;
+  const best = Math.max(...now), before = Math.max(...first), n = now.indexOf(best), change = best / before - 1;
+  $("tuned").textContent = `${Math.round(best).toLocaleString("en")} kW at ${T.rpm[n].toLocaleString("en")} rpm, ${Math.abs(change) < .0005 ? "as with the first maps" : `${change > 0 ? "+" : ""}${(change * 100).toFixed(1)} % against the first maps`}`;
+  chart("power", "Power, kW", T.rpm, [{ color: BLUE, y: first }, { color: AMBER, y: now }], (k) => `${T.rpm[k].toLocaleString("en")} rpm: ${Math.round(now[k])} kW, first ${Math.round(first[k])}`, "rpm");
+  const t0 = first.map((v, k) => nm(v, T.rpm[k])), t1 = now.map((v, k) => nm(v, T.rpm[k]));
+  chart("torque", "Torque, Nm", T.rpm, [{ color: BLUE, y: t0 }, { color: AMBER, y: t1 }], (k) => `${T.rpm[k].toLocaleString("en")} rpm: ${Math.round(t1[k])} Nm, first ${Math.round(t0[k])}`, "rpm");
+  $("table").innerHTML = "<tr><th>rpm</th><th>kW</th><th>first</th><th>Nm</th><th>first</th></tr>";
+  T.rpm.forEach((q, k) => { const tr = document.createElement("tr"); for (const v of [q, now[k], first[k], t1[k], t0[k]]) { const td = document.createElement("td"); td.textContent = Math.round(v).toLocaleString("en"); tr.append(td); } $("table").append(tr); });
+}
+$("spark").addEventListener("input", retune); $("mixture").addEventListener("input", retune); retune();
+const every = (list) => list.filter((_, k) => k % 2 === 0), angles = trace.p.map((_, k) => k * trace.step - there.period / 2);
+const gauge = chart("pressure", "Pressure, bar", every(angles), [{ color: AMBER, y: every(trace.p) }], (k) => `${every(angles)[k]} degrees: ${every(trace.p)[k].toFixed(0)} bar, ${every(trace.T)[k].toFixed(0)} K`, "degrees");
+const hand = draw("line", { y1: gauge.t, y2: gauge.H - gauge.b, stroke: "#dbe5ee", "stroke-width": 1 }, gauge.svg);
+
+// ---- 3D
+const canvas = $("view"), gl = canvas.getContext("webgl2", { antialias: true, alpha: false });
+const V = {
+  add: (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+  cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], size: (a) => Math.hypot(...a), unit: (a) => { const n = Math.hypot(...a) || 1; return [a[0] / n, a[1] / n, a[2] / n]; },
+};
+/** Column-major place: the unit's x, y and z go to ``x``, ``y``, ``z`` from ``at``. */
+const place = (x, y, z, at) => [...x, 0, ...y, 0, ...z, 0, ...at, 1];
+/** A round or square bar from a to b (the unit's z), ``wx`` by ``wy`` across; ``up`` says which way its y looks. */
+function bar(a, b, wx, wy = wx, up = [0, 0, 1]) {
+  const long = V.sub(b, a), z = V.unit(long), side = V.cross(up, z), x = V.unit(V.size(side) < 1e-6 ? V.cross([1, 0, 0], z) : side), y = V.cross(z, x);
+  return place(x.map((v) => v * wx), y.map((v) => v * wy), long, a);
+}
+function solid(kind) { // points with normals, triangles; round things have radius 1, z from 0 to 1
+  const out = [], put = (p, n) => out.push(...p, ...n), quad = (a, b, c, d, n) => { for (const [p, m] of [[a, 0], [b, 1], [c, 2], [a, 0], [c, 2], [d, 3]]) put(p, Array.isArray(n[0]) ? n[m] : n); };
+  if (kind === "box") {
+    for (const [i, j, k] of [[0, 1, 2], [1, 2, 0], [2, 0, 1]]) for (const s of [-1, 1]) {
+      const at = (u, v) => { const p = [0, 0, 0]; p[i] = s; p[j] = u; p[k] = v; p[2] = (p[2] + 1) / 2; return p; }, n = [0, 0, 0]; n[i] = s;
+      quad(...(s > 0 ? [at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)] : [at(-1, -1), at(-1, 1), at(1, 1), at(1, -1)]), n);
+    }
+    return new Float32Array(out);
+  }
+  const N = 48, from = kind === "half" ? Math.PI : 0, turn = kind === "half" ? Math.PI : 2 * Math.PI, c = (k) => { const a = from + turn * k / N; return [Math.cos(a), Math.sin(a)]; };
+  for (let k = 0; k < N; k++) {
+    const [a, b] = c(k), [d, e] = c(k + 1);
+    quad([a, b, 0], [d, e, 0], [d, e, 1], [a, b, 1], [[a, b, 0], [d, e, 0], [d, e, 0], [a, b, 0]]);
+    if (kind !== "tube") { put([0, 0, 1], [0, 0, 1]); put([a, b, 1], [0, 0, 1]); put([d, e, 1], [0, 0, 1]); put([0, 0, 0], [0, 0, -1]); put([d, e, 0], [0, 0, -1]); put([a, b, 0], [0, 0, -1]); }
+  }
+  if (kind === "half") quad([-1, 0, 1], [1, 0, 1], [1, 0, 0], [-1, 0, 0], [0, 1, 0]);
+  return new Float32Array(out);
+}
+const VERTEX = `#version 300 es
+in vec3 p; in vec3 n; uniform mat4 place; uniform mat3 turn; uniform vec3 centre; uniform vec2 scale; uniform vec2 shift; uniform float far; out vec3 normal;
+void main() { vec3 x = place[0].xyz, y = place[1].xyz, z = place[2].xyz; normal = turn * (x * n.x / dot(x, x) + y * n.y / dot(y, y) + z * n.z / dot(z, z));
+  vec3 q = turn * ((place * vec4(p, 1.)).xyz - centre); gl_Position = vec4(q.xy * scale + shift, -q.z / far, 1.); }`;
+const FRAGMENT = `#version 300 es
+precision highp float; in vec3 normal; uniform vec4 color; uniform float glow; out vec4 shade;
+void main() { vec3 n = normalize(normal); if (n.z < 0.) n = -n;
+  float key = max(dot(n, normalize(vec3(.35, .55, .75))), 0.), fill = max(dot(n, normalize(vec3(-.7, .1, .4))), 0.), edge = pow(1. - max(n.z, 0.), 3.), gloss = pow(max(dot(n, normalize(vec3(.18, .28, .94))), 0.), 50.);
+  vec3 lit = color.rgb * (.22 + .66 * key + .22 * fill) + vec3(.10, .15, .20) * edge + .25 * gloss;
+  shade = vec4(mix(lit, color.rgb, glow), color.a + (1. - glow) * edge * .35 * step(color.a, .99)); }`;
+const STEEL = [.70, .75, .80, 1], SHAFT = [.55, .62, .70, 1], ROD = [.95, .71, .42, 1], PISTON = [.84, .87, .90, 1], VALVE_IN = [.44, .69, 1, 1], VALVE_EX = [1, .54, .48, 1];
+
+/** Everything to draw at this turn of the shaft: [shape, place, colour, glow]. */
+function parts(turned) {
+  const list = [], see = [], add = (kind, at, color, glow = 0) => (color[3] < 1 ? see : list).push([kind, at, color, glow]);
+  const now = pose(there, turned), opposed = there.kind === "opposed", ring = there.kind === "ring", B = S.bore / 2;
+  if (ring) {
+    const lean = Math.atan2(S.stroke / 2, S.ring), a = turned * RAD, n = V.unit([-Math.sin(a) * Math.sin(lean), -Math.cos(a) * Math.sin(lean), Math.cos(lean)]);
+    add("round", bar([0, 0, -S.stroke * 1.4], [0, 0, S.stroke * 1.4], S.main / 2), SHAFT);
+    add("round", bar(V.add([0, 0, 0], n, -S.web / 2), V.add([0, 0, 0], n, S.web / 2), S.ring * 1.04), STEEL);
+  }
+  for (const shaft of there.shafts) {
+    if (!shaft.throws.length) continue;
+    const zs = shaft.throws.map((t) => t.z), half = S.pin_width / 2 + S.web, spin = (at) => (turned + (opposed ? (shaft === there.shafts[0] ? S.lead / 2 : -S.lead / 2) : 0) + at) * RAD, O = [shaft.x, shaft.y, 0];
+    const joints = [zs[0] - half - S.main_width, ...zs.slice(0, -1).map((z, k) => (z + zs[k + 1]) / 2), zs[zs.length - 1] + half + S.main_width];
+    shaft.throws.forEach((t, k) => {
+      const a = spin(t.at), out = [Math.sin(a) * shaft.turns, Math.cos(a) * shaft.up, 0], pin = V.add(O, out, S.stroke / 2), z = (p, d) => [p[0], p[1], d];
+      add("round", bar(z(pin, t.z - S.pin_width / 2), z(pin, t.z + S.pin_width / 2), S.pin / 2), SHAFT);
+      add("round", bar(z(O, joints[k]), z(O, t.z - half), S.main / 2), SHAFT); add("round", bar(z(O, t.z + half), z(O, joints[k + 1]), S.main / 2), SHAFT);
+      for (const s of [-1, 1]) {
+        const z0 = t.z + s * S.pin_width / 2, z1 = z0 + s * S.web, low = Math.min(z0, z1), side = [out[1], -out[0], 0];
+        add("box", place(side.map((v) => v * S.pin * .62), out.map((v) => v * (S.stroke / 2 + S.pin * .6) / 2), [0, 0, S.web], z(V.add(O, out, (S.stroke / 2 + S.pin * .6) / 2), low)), STEEL);
+        add("half", place(side.map((v) => v * S.swing), out.map((v) => v * S.swing), [0, 0, S.web], z(O, low)), STEEL);
+      }
+    });
+  }
+  const each = opposed ? 2 : 1;
+  there.cylinders.forEach((c, n) => {
+    const at = (((turned - c.fires + there.period / 2) % there.period) + there.period) % there.period / trace.step, T_ = between(trace.T, at), p_ = between(trace.p, at), crowns = [];
+    for (let k = 0; k < each; k++) {
+      const q = now[n * each + k], edge = V.add(q.small, q.along, S.height), foot = V.add(edge, q.along, -S.skirt), across = ring ? [1, 0, 0] : [0, 0, 1];
+      add("round", bar(V.add(edge, q.along, -S.skirt * .42), edge, B * .985), PISTON);
+      add("round", bar(foot, V.add(foot, q.along, S.skirt * .6), B * .80, B * .985, across), PISTON);
+      if (!ring) { const w = S.rod_width / 2; add("round", bar(V.add(q.big, [0, 0, 1], -w), V.add(q.big, [0, 0, 1], w), S.pin * .70), ROD); add("round", bar(V.add(q.small, [0, 0, 1], -w), V.add(q.small, [0, 0, 1], w), S.wrist * .85), ROD); }
+      add("box", bar(q.big, q.small, Math.sqrt(S.shank) * .75, Math.sqrt(S.shank) * .40, across), ROD);
+      crowns.push(edge);
+    }
+    const q = now[n * each], deck = V.add(V.add(q.small, q.along, S.height + q.way), q.along, S.clear), roof = opposed ? crowns[1] : deck;
+    if ($("gas").checked) {
+      const hot = Math.min(Math.max((T_ - 300) / 2300, 0), 1), burning = between(trace.burned, at) > .001 && T_ > 1200;
+      add("round", bar(V.add(crowns[0], q.along, .0004), V.add(roof, q.along, opposed ? -.0004 : 0), B * .97), burning ? [1, .45 + .5 * hot, .12 + .6 * hot * hot, .35 + .6 * hot] : T_ > 700 ? [.62, .50, .46, .28] : [.35, .60, .95, .10 + .35 * Math.min(p_ / 40, 1)], 1);
+    }
+    if ($("walls").checked) add("tube", bar(V.add(roof, q.along, opposed ? -(S.clear + 2 * S.stroke + S.skirt) + now[n * 2 + 1].way : -(S.clear + S.stroke + S.skirt * .8)), opposed ? V.add(roof, q.along, S.skirt * .5 + now[n * 2 + 1].way) : roof, S.barrel / 2), [.55, .68, .80, .16]);
+    if (!opposed && trace.lift_in) {
+      const side = ring ? V.unit(V.cross([0, 0, 1], [q.big[0], q.big[1], 0])) : V.unit(V.cross(q.along, [0, 0, 1])), up = V.cross(side, q.along);
+      for (const [lift, d, far, color] of [[between(trace.lift_in, at), S.valve_in, -1, VALVE_IN], [between(trace.lift_ex, at), S.valve_ex, 1, VALVE_EX]]) for (const s of [-1, 1]) {
+        const o = V.add(V.add(V.add(deck, side, far * B * .47), up, s * d * .54), q.along, -lift);
+        add("round", bar(o, V.add(o, q.along, .0035), d / 2), color); add("round", bar(o, V.add(o, q.along, S.bore * .95), .003), color);
+      }
+    }
+  });
+  return [...list, ...see];
+}
+let turned = 0, angle = [-.62, .42], zoom = 1, running = !matchMedia("(prefers-reduced-motion: reduce)").matches, last = 0, shapes = {}, uniform = {}, reach = .5, middle = [0, 0, 0];
+const slowed = () => 10 ** (3.6 - 2.6 * $("speed").value / 100); // times slower than at full power
+function start() {
+  if (!gl) { $("trouble").hidden = false; $("trouble").textContent = "This browser cannot show 3D here. The numbers beside are complete."; return false; }
+  const program = gl.createProgram();
+  for (const [kind, text] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) { const s = gl.createShader(kind); gl.shaderSource(s, text); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); gl.attachShader(program, s); }
+  gl.linkProgram(program); gl.useProgram(program);
+  for (const name of ["place", "turn", "centre", "scale", "shift", "far", "color", "glow"]) uniform[name] = gl.getUniformLocation(program, name);
+  for (const kind of ["round", "tube", "half", "box"]) {
+    const points = solid(kind), vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, points, gl.STATIC_DRAW);
+    for (const [name, from] of [["p", 0], ["n", 12]]) { const at = gl.getAttribLocation(program, name); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 3, gl.FLOAT, false, 24, from); }
+    shapes[kind] = [vao, points.length / 6];
+  }
+  const low = [1e9, 1e9, 1e9], high = [-1e9, -1e9, -1e9];
+  for (const [, m] of parts(0)) for (const f of [0, 1]) for (let k = 0; k < 3; k++) { const v = m[12 + k] + f * m[8 + k], w = Math.abs(m[k]) + Math.abs(m[4 + k]); low[k] = Math.min(low[k], v - w); high[k] = Math.max(high[k], v + w); }
+  middle = low.map((v, k) => (v + high[k]) / 2); reach = V.size(V.sub(high, low)) / 2;
+  gl.enable(gl.DEPTH_TEST); gl.clearColor(.043, .059, .078, 1);
+  return true;
+}
+function paint() {
+  const ratio = Math.min(devicePixelRatio || 1, 2), w = Math.round(canvas.clientWidth * ratio), h = Math.round(canvas.clientHeight * ratio);
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  gl.viewport(0, 0, w, h); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  const [a, b] = angle;
+  const k = zoom * Math.min(w, h * .92) / reach / w * 1.15;
+  gl.uniformMatrix3fv(uniform.turn, false, view(a, b)); gl.uniform3fv(uniform.centre, middle); gl.uniform2f(uniform.scale, k, k * w / h); gl.uniform2f(uniform.shift, 0, .06); gl.uniform1f(uniform.far, reach * 3);
+  let clear = false; gl.disable(gl.BLEND); gl.depthMask(true);
+  for (const [kind, at, color, glow] of parts(turned)) {
+    if (color[3] < 1 && !clear) { clear = true; gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); }
+    gl.bindVertexArray(shapes[kind][0]); gl.uniformMatrix4fv(uniform.place, false, at); gl.uniform4fv(uniform.color, color); gl.uniform1f(uniform.glow, glow); gl.drawArrays(gl.TRIANGLES, 0, shapes[kind][1]);
+  }
+  gl.depthMask(true);
+  const own = ((turned - there.cylinders[0].fires + there.period / 2) % there.period + there.period) % there.period - there.period / 2, x = gauge.X(own); hand.setAttribute("x1", x); hand.setAttribute("x2", x);
+  $("speed-said").textContent = `${Math.round(slowed()).toLocaleString("en")} times`;
+}
+/** Turn about the upright, then tip towards the eye; columns first. */
+function view(a, b) { const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b); return [ca, sa * sb, -sa * cb, 0, cb, sb, sa, -ca * sb, ca * cb]; }
+function frame(now) {
+  if (running) { turned = (turned + Math.min(now - last, 100) / 1e3 * 6 * data.rpm / slowed()) % 720; paint(); requestAnimationFrame(frame); }
+  last = now;
+}
+if (start()) {
+  $("run").textContent = running ? "Stop" : "Run"; paint(); requestAnimationFrame((t) => { last = t; frame(t); });
+  $("run").addEventListener("click", () => { running = !running; $("run").textContent = running ? "Stop" : "Run"; if (running) requestAnimationFrame((t) => { last = t; frame(t); }); });
+  for (const id of ["speed", "walls", "gas"]) $(id).addEventListener("input", paint);
+  addEventListener("resize", paint);
+  let held = null;
+  canvas.addEventListener("pointerdown", (e) => { held = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener("pointermove", (e) => { if (!held) return; angle = [angle[0] + (e.clientX - held[0]) * .008, Math.max(-1.55, Math.min(1.55, angle[1] + (e.clientY - held[1]) * .008))]; held = [e.clientX, e.clientY]; paint(); });
+  canvas.addEventListener("pointerup", () => { held = null; });
+  canvas.addEventListener("wheel", (e) => { e.preventDefault(); zoom = Math.max(.4, Math.min(12, zoom * Math.exp(-e.deltaY * .0012))); paint(); }, { passive: false });
+  canvas.addEventListener("keydown", (e) => { const step = { ArrowLeft: [-.12, 0], ArrowRight: [.12, 0], ArrowUp: [0, -.12], ArrowDown: [0, .12] }[e.key]; if (step) { e.preventDefault(); angle = [angle[0] + step[0], angle[1] + step[1]]; paint(); } });
+}
+document.documentElement.dataset.ready = "yes";
+</script>
+</body>
+</html>

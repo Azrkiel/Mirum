@@ -30,6 +30,7 @@ What was read, all of it open, and what each figure was used for. Figures were u
 | Calm flame of ethanol | Guelder, Symposium (International) on Combustion 19, 1982 |
 | Flame that swallows eddies | Blizard and Keck, SAE 740191; Tabaczynski, Ferguson and Radhakrishnan, [SAE 770647](https://saemobilus.sae.org/content/770647) |
 | Heat to the walls | Woschni, SAE 670931 |
+| How hot the metal gets | [heat.md](heat.md), beside SimScale's and OpenFOAM's documentation; Jens and Lottes 1951 for boiling, Stevens and Webb 1991 for the oil's jets |
 | Knock | Douaud and Eyzat, SAE 780080 |
 | Friction | Patton, Nitschke and Heywood, [SAE 890836](https://doi.org/10.4271/890836); Sandoval, [MIT thesis](https://dspace.mit.edu/handle/1721.1/80657) |
 | Fatigue at a crankshaft's fillets | [IACS UR M53](https://turkloydu.org/pdf-files/iacs-karar-ve-csr-degisimleri/iacs-es-gereklilikleri/UR_M53_Rev3_TR_EN.pdf) |

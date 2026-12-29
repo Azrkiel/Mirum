@@ -96,6 +96,9 @@ Every STEP part comes with a 2D drawing to machine it from, as PDF and DXF. See 
 A part made from a Reverie design also comes with a script that rebuilds it in SolidWorks, with the same steps to edit
 there. `mirum solidworks FOLDER` writes one for a part you made before. See [SolidWorks](solidworks.md).
 
+`mirum engine` grows a car engine from random ones, in any layout, simulates it down to the flame, the fuel line and the
+sparks, and shows it running on a page where you can tune it. See [Grow a car engine](engines/engine.md).
+
 Parts are saved in a new folder in `Mirum` in your home folder, or where `--out` says. `view.html` in that folder is
 the 3D view. It has the mesh inside it and works offline. **Cut through** shows the inside, and **Steps** lists how it was made.
 
