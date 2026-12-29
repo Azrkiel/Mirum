@@ -219,6 +219,21 @@ def test_the_whole_car_as_files(tmp_path):
     assert CarSpec.read(record['car']) == car and 'nan' not in (tmp_path / 'scorecard.md').read_text().lower()
 
 
+def test_sizes_are_measured_right_where_the_belly_curves():
+    """At a curved belly the middle between both sides of the axle is not the belly at the axle: a good car was refused for that."""
+    pytest.importorskip('cadquery')
+    from dragsters.race import deliver, solids
+    plain = plain_car()
+    at, belly = plain.rear_axle_x, plain.body.at(plain.rear_axle_x)
+    here = {k: float(belly[k]) for k in ('width', 'top', 'wide', 'top_power', 'bottom_power')}
+    rows = [q for q in plain.stations if abs(q.x - at) > 26] + [S(at + d, bottom=float(belly['bottom']) + rise, **here) for d, rise in ((-14, 2.5), (0, 0), (14, 2.5))]
+    car = replace(plain, stations=tuple(sorted(rows, key=lambda q: q.x)))
+    beside = car.body.at([at - 4, at + 4])['bottom'].mean() - float(car.body.at(at)['bottom'])
+    assert beside > 0.12
+    planned, found = car.sizes(), deliver.measured(car, dict(solids.parts(car)))
+    assert {k: round(found[k] - planned[k], 3) for k in found if abs(found[k] - planned[k]) > 0.05} == {}
+
+
 def test_a_car_that_breaks_a_rule_is_not_written(tmp_path):
     pytest.importorskip('cadquery')
     from dragsters.race import deliver
