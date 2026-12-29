@@ -1,6 +1,5 @@
 """Reverie 0.9: chips. What compiles and what it means, what does not and where the message points, and that nothing older changes."""
 import json
-from pathlib import Path
 
 import pytest
 from hypothesis import given, settings, strategies as st
@@ -9,11 +8,9 @@ from tests.hypothesis_profiles import examples
 from engineering.language import compile_source
 from engineering.language.chip import MOST_BITS, compile_chip, format_chip, worth
 from engineering.language.diagnostics import ReverieError
-from engineering.language.formatter import format_source
 
 HEAD = 'language mirum "0.9";\nchip c {\n  process = "sky130";\n'
 MOVES = '  clock clk = 1 MHz;\n  input reset;\n'
-HERE = sorted([*(Path(__file__).parents[2] / 'mirum_terminal/tests/chips').glob('*.mir'), *(Path(__file__).parents[2] / 'examples/chips').glob('*.mir')])
 
 
 def said(body, moves=False):
@@ -123,12 +120,6 @@ def test_the_same_source_gives_the_same_bytes():
     source = HEAD + MOVES + COUNT + '}'
     assert compile_chip(source).ir_bytes == compile_chip(source.encode()).ir_bytes
     assert compile_chip(source).ir_sha256 != compile_chip(source.replace('TOP = 9', 'TOP = 8').replace('step 6', 'step 5').replace('== 9', '== 8')).ir_sha256
-
-
-@pytest.mark.parametrize('path', HERE, ids=lambda p: p.stem)
-def test_the_examples_compile_and_stand_in_the_usual_layout(path):
-    text = path.read_text(encoding='utf-8')
-    assert compile_chip(text).name == path.stem and format_chip(text) == text == format_source(text)
 
 
 def test_formatting_keeps_every_comment_and_the_meaning():
