@@ -5,6 +5,10 @@ Date: 2026-11-05. Status: draft for user review; implementation has not started.
 > **2026-11-09:** the wedge vertical slice is on `main` (`01f889e`). Remaining work is executed from the
 > [CO2 dragster master plan](co2-dragster/00-master-plan.md) and its subplans; this file is background.
 
+> **2026-12-29:** what this document leaves out for the first release (wheels and axles as parts, race time, the search for a fast shape,
+> competition rules) now exists beside it, in `backend/dragsters/race/` and `mirum race`: see [the race car guide](../dragsters/race.md). The three
+> styles and their form are unchanged, and still make a body only.
+
 ## Goal
 
 Extend Mirum to generate editable CO2 dragster bodies inspired by the supplied showroom photo, with repeatable dimensions, browser previews, and downloadable STEP geometry.

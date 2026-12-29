@@ -48,7 +48,7 @@ MOVES = {('boolean', 'target'), ('boolean', 'tool'), ('fillet', 'target'), ('cha
          ('shell', 'target'), ('pattern', 'target')}
 CHOICE_SETS = {
     'plane': ('XY', 'YZ', 'XZ'), 'axis': ('X', 'Y', 'Z'), 'operation': ('union', 'subtract', 'intersect'),
-    'arrangement': ('linear', 'polar'), 'mode': ('ruled', 'smooth'),
+    'arrangement': ('linear', 'polar'), 'mode': ('ruled', 'smooth', 'fair'),
 }
 # Section 7.1: plane -> (u axis, v axis, normal).
 FRAMES = {'XY': ((1, 0, 0), (0, 1, 0), (0, 0, 1)), 'YZ': ((0, 1, 0), (0, 0, 1), (1, 0, 0)),

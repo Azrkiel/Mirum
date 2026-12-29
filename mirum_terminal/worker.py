@@ -284,6 +284,29 @@ def _dragster(spec, out: Path, say):
             'notes': ['Wheels and the CO2 cartridge are not in the file.'], 'meshes': meshes}
 
 
+def _race_car(car, out: Path, say, beat: float | None = None):
+    from dragsters.race import deliver
+    try:
+        made = deliver.write(car, out, beat=beat, say=say)
+    except deliver.CarFailed as exc:
+        raise BuildFailed(str(exc)) from None
+    spread = made['spread']
+    facts = [['Time over 20 m, predicted', f'{made["time_s"]:.3f} s'], ['Likely between', f'{spread["low_s"]:.3f} and {spread["high_s"]:.3f} s'],
+             ['Mass without cartridge', f'{_f(made["mass_g"])} g'], ['Drag at 20 m/s', f'{made["drag_n_at_20"]:.3f} N'], ['Lift at 20 m/s', f'{made["lift_n_at_20"]:+.3f} N'],
+             ['Top speed', f'{_f(made["top_speed_m_s"])} m/s'], ['Body', f'{made["material"]}, {made["density_g_cm3"]:.3f} g/cm3']]
+    if beat is not None:
+        facts.insert(2, [f'Faster than {beat:.3f} s', f'{spread["races_won"]:.1%} of simulated races'])
+    notes = ['The time is a prediction, not a race. Weigh the finished car and look at the cartridge: 1 g is about 0.01 s.']
+    if made['unsure']:
+        notes.append(made['unsure'])
+    rules = made['rules']
+    checks = [{'name': f'All {len(rules)} rules of TSA {made["season"]} are met', 'passed': all(r['passed'] for r in rules)}, *({'name': c['name'], 'passed': c['passed']} for c in made['checks'])]
+    meshes = [_solid_mesh(shape, name, 300.0) for name, shape in made['solids']]
+    return {'draw': 'race-car-body.step', 'draw_title': 'Race car body', 'draw_known': {'material': f'{made["material"].capitalize()}, {made["density_g_cm3"]:.3f} g/cm3'}, 'files': [['race-car.step', 'the whole car, every part named'], ['race-car-body.step', 'the body alone, to machine or print'],
+                      ['scorecard.md', 'every rule, weight, drag and the race'], ['race-car.json', 'the design as numbers, to score or search on from']],
+            'checks': checks, 'facts': facts, 'notes': notes, 'meshes': meshes}
+
+
 def _solid_facts(path: Path):
     import cadquery as cq
     shape = cq.importers.importStep(str(path)).val()
@@ -984,6 +1007,9 @@ def run(job: dict, say) -> dict:
         result = _with_solidworks(_reverie(source, job['name'], out, say), source, job['name'], out, say,
                                   took=time.monotonic() - began)
         sizes = job.get('sizes', [])
+    elif 'race' in job:
+        from dragsters.race.car import CarSpec
+        result, sizes = _race_car(CarSpec.read(job['race']), out, say, job.get('beat')), job.get('sizes', [])
     else:
         shape = shapes.get(job['shape'])
         spec = shape.spec(job['values'])
@@ -995,7 +1021,7 @@ def run(job: dict, say) -> dict:
             result = _with_solidworks(_reverie(spec, shape.id, out, say), spec, shape.id, out, say,
                                       took=time.monotonic() - began)
         else:
-            build = {'rocket-chamber': _chamber, 'glider': _glider, 'equipment-bay': _bay}.get(shape.id, _dragster)
+            build = {'rocket-chamber': _chamber, 'glider': _glider, 'equipment-bay': _bay, 'race-car': _race_car}.get(shape.id, _dragster)
             result = build(spec, out, say)
     if 'model' in job or 'source' in job:
         result = _known(assembly.Model.of(job['model']) if 'model' in job else source, result, out)
@@ -1005,7 +1031,7 @@ def run(job: dict, say) -> dict:
         result[key] = [*result[key], *rows] if key != 'facts' else [*rows, *result[key]]
     result['notes'] = [*job.get('notes', []), *result['notes']]
     meshes, simplified = result.pop('meshes'), result.pop('simplified', False)
-    draw = {'draw': result.pop('draw', None), 'draw_title': result.pop('draw_title', title)}
+    draw = {'draw': result.pop('draw', None), 'draw_title': result.pop('draw_title', title), 'draw_known': result.pop('draw_known', {})}
     with open(out / 'sizes.csv', 'w', encoding='utf-8', newline='') as handle:
         csv.writer(handle).writerows([['size', 'value'], *sizes])
     drawn = [len(faces) for _, _, faces in meshes]
