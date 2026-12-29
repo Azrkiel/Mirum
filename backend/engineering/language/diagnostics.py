@@ -193,6 +193,8 @@ CONSTRUCTION = {
     'MEL-C041': 'A joint that cannot be',  # Reverie 0.7
     'MEL-C042': 'A solid that cannot be',  # Reverie 0.7
     'MEL-C043': 'Not a device, or not allowed there in a device',  # Reverie 0.8
+    'MEL-C044': 'A chip that cannot be',  # Reverie 0.9
+    'MEL-C045': 'Not how a chip is written',  # Reverie 0.9
 }
 RESOURCE = {
     'MEL-R001': 'More than 2,000 steps',
@@ -270,6 +272,8 @@ HINTS.update({
     'MEL-C041': 'Move each item by one joint, from the smaller to the larger value, and let joints ride on each other in no ring.',
     'MEL-C042': 'A solid holds file = sha256:<64 hex digits>, maker and number if they are known, lets, and points as exports.',
     'MEL-C043': 'A 0.8 file holds one device: use one assembly first, then part, net, wire, simulate, check.',
+    'MEL-C044': 'Registers change with name <- value; on the clock, outputs are said with name = value;, and no formula needs itself.',
+    'MEL-C045': 'A chip is process, clock, input, output, register, signal, let, when, test and check, each ending with ; or a block.',
     'MEL-R001': 'Use at most 2,000 steps.',
     'MEL-R002': 'Use at most 256 pattern instances in total.',
     'MEL-R003': 'Point the alias at its target directly; chains are limited to depth 8.',
