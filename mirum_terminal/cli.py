@@ -13,6 +13,7 @@ from itertools import count
 from pathlib import Path
 
 from . import __version__, assembly, build, reverie, shapes, update
+from .electrical import device, finish
 from .shapes import Shape, Size, SizeError, plain
 from .signin import MESSAGES, NOTICE, USAGE_URL, Account, SignInError, Store, http_client, sign_in, sign_out
 
@@ -124,6 +125,18 @@ def make(screen: Screen, shape: Shape, values: dict, *, root: Path | None, view:
         job.update(shape=shape.id, values=values)
     folder, result = build.run(job, name=shape.id, timeout_s=shape.timeout_s, root=root, say=screen.progress,
                                given=given)
+    failed = tell(screen, folder, result, told)
+    if view and any(name == 'view.html' for name, _ in result['files']):
+        open_view(screen, folder)
+    if result.get('draw'):
+        finish_drawing(screen, folder, folder / result['draw'], result['draw_title'], given or {}, asks, result.get('sizes', ()), result.get('parts'))
+    if isinstance(spec, (bytes, assembly.Model)):
+        screen.line(screen.dim(f'  mirum edit "{folder}"  to change its {"parts" if isinstance(spec, assembly.Model) else "steps"}{", or e in the menu" if asks else ""}'))
+    return not failed
+
+
+def tell(screen: Screen, folder: Path, result: dict, told=()) -> list:
+    """Says what came out of a build and where it is. The checks that failed."""
     screen.line()
     failed = [c for c in result['checks'] if not c['passed']]
     for c in result['checks']:
@@ -140,13 +153,7 @@ def make(screen: Screen, shape: Shape, values: dict, *, root: Path | None, view:
     screen.line(f'\n{screen.bold("Saved in")} {folder}')
     for name, what in result['files']:
         screen.line(f'  {name}  {screen.dim(what)}')
-    if view and any(name == 'view.html' for name, _ in result['files']):
-        open_view(screen, folder)
-    if result.get('draw'):
-        finish_drawing(screen, folder, folder / result['draw'], result['draw_title'], given or {}, asks, result.get('sizes', ()), result.get('parts'))
-    if isinstance(spec, (bytes, assembly.Model)):
-        screen.line(screen.dim(f'  mirum edit "{folder}"  to change its {"parts" if isinstance(spec, assembly.Model) else "steps"}{", or e in the menu" if asks else ""}'))
-    return not failed
+    return failed
 
 
 # ------------------------------------------------------------------ the 2D drawing
@@ -1082,6 +1089,12 @@ def run(args, screen: Screen, store: Store) -> int:
         shape = shapes.get(args.shape)
         good = make(screen, shape, _pairs(shape, args.set), root=args.out, view=not args.no_view, given=given)
         return EXIT_OK if good else EXIT_FAILED
+    elif command == 'build' and device.is_device(args.file):
+        folder, result = finish.make(args.file, root=args.out, say=screen.progress, given=given)
+        failed = tell(screen, folder, result)
+        if not args.no_view:
+            open_view(screen, folder)
+        return EXIT_FAILED if failed else EXIT_OK
     elif command == 'build':
         shape = _standing(reverie.from_file(args.file, screen.progress), args.at)
         good = make(screen, shape, _pairs(shape, args.set), root=args.out, view=not args.no_view, given=given)

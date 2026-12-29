@@ -109,7 +109,7 @@ def record_of(it, report: dict, checks: list, notes: list, *, path: Path | None 
         'sha256': hashlib.sha256(it.source).hexdigest() if it.source is not None else file_hash(path),
         'size': [*look['size'], look['thickness']], 'parts': len(look['parts']),
         'checks': [{'text': plain(r['text'], 200), 'verdict': r['verdict'], 'says': plain(r['says'], 300)} for r in rows],
-        'notes': [plain(n, 400) for n in notes][:MOST_NOTES], 'fit': fit.of_look(look)})
+        'notes': [plain(n, 400) for n in notes][:MOST_NOTES], 'fit': fit.of_look(look), 'sockets': solid.sockets(look)})
 
 
 def again(record: BoardRecord, say=lambda text: None) -> Model:
