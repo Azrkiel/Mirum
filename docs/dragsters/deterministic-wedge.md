@@ -156,6 +156,9 @@ inputs and execution evidence are local under `work/`, outside the commit.
 
 ## Limits
 
+These are the limits of this body builder. A whole car with wheels, judged by competition rules and searched for speed, is
+[another part of Mirum](race.md).
+
 The example dimensions demonstrate the prototype; they specify no verified
 cartridge fit or competition preset. Analytic wall/separation constraints apply
 only to this wedge and these cylinders; they do not certify whole-body thickness,

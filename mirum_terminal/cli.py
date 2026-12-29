@@ -121,6 +121,16 @@ def make(screen: Screen, shape: Shape, values: dict, *, root: Path | None, view:
         job.update(shape=shape.id, values=values)
     folder, result = build.run(job, name=shape.id, timeout_s=shape.timeout_s, root=root, say=screen.progress,
                                given=given)
+    good = _report(screen, folder, result, view=view, told=told)
+    if result.get('draw'):
+        finish_drawing(screen, folder, folder / result['draw'], result['draw_title'], given or {}, asks, result.get('sizes', ()), result.get('parts'))
+    if isinstance(spec, (bytes, assembly.Model)):
+        screen.line(screen.dim(f'  mirum edit "{folder}"  to change its {"parts" if isinstance(spec, assembly.Model) else "steps"}{", or e in the menu" if asks else ""}'))
+    return good
+
+
+def _report(screen: Screen, folder: Path, result: dict, *, view: bool, told=()) -> bool:
+    """What was made, on the screen. True when every check passed."""
     screen.line()
     failed = [c for c in result['checks'] if not c['passed']]
     for c in result['checks']:
@@ -139,10 +149,6 @@ def make(screen: Screen, shape: Shape, values: dict, *, root: Path | None, view:
         screen.line(f'  {name}  {screen.dim(what)}')
     if view and any(name == 'view.html' for name, _ in result['files']):
         open_view(screen, folder)
-    if result.get('draw'):
-        finish_drawing(screen, folder, folder / result['draw'], result['draw_title'], given or {}, asks, result.get('sizes', ()), result.get('parts'))
-    if isinstance(spec, (bytes, assembly.Model)):
-        screen.line(screen.dim(f'  mirum edit "{folder}"  to change its {"parts" if isinstance(spec, assembly.Model) else "steps"}{", or e in the menu" if asks else ""}'))
     return not failed
 
 
@@ -843,6 +849,25 @@ class _Said(argparse.Action):
             setattr(given, self.dest, text)
 
 
+def race(screen: Screen, args) -> bool:
+    from . import racing
+    if not 0.2 <= args.minutes <= 24 * 60:
+        raise SizeError('--minutes: from 0.2 to 1440')
+    if args.beat is not None and not 0.1 <= args.beat <= 10:
+        raise SizeError('--beat: a time in seconds, like 0.95')
+    if args.car:
+        record = racing.read(args.car)
+    else:
+        screen.line(f'\nSearching for {args.minutes:g} minutes, from random cars, within the {args.season} rules. Press Ctrl+C to stop.')
+        found = racing.search(args.season, args.minutes, cores=args.cores, seed=args.seed, say=screen.progress)
+        screen.line()
+        for way in dict.fromkeys(d['name'] for d in found):
+            screen.line(f'  Wheels {way}: {min(d["value"] for d in found if d["name"] == way):.3f} s')
+        record = found[0]['car']
+    folder, result = racing.make(record, root=args.out, beat=args.beat, say=screen.progress)
+    return _report(screen, folder, result, view=not args.no_view)
+
+
 def _for_drawings(p: argparse.ArgumentParser) -> None:
     about = p.add_argument_group('for the 2D drawing', 'What only you can say. The drawing says NOT GIVEN for the rest.')
     for name, text in (('material', 'like "6061-T6 aluminum"'), ('tolerance', 'the general tolerance, like "+/-0.1 mm"'),
@@ -913,6 +938,15 @@ def parser() -> argparse.ArgumentParser:
     laid.add_argument('--no-solid', action='store_true', help='leave out the solid (STEP) and its 3D view')
     laid.add_argument('--out', type=Path, metavar='FOLDER', help='where to save it')
     laid.add_argument('--no-view', action='store_true', help='do not open the page')
+    raced = sub.add_parser('race', help='search for the fastest CO2 race car that the rules allow, and build it')
+    raced.add_argument('car', nargs='?', type=Path, help='a race car that Mirum saved, to score and build it again instead of searching')
+    raced.add_argument('--season', choices=['2025', '2026', '2027'], default='2025', help='whose rules (TSA high school)')
+    raced.add_argument('--minutes', type=float, default=20.0, help='how long to search; more finds faster cars')
+    raced.add_argument('--beat', type=float, metavar='SECONDS', help='a time over 20 m to compare with; the search does not use it')
+    raced.add_argument('--cores', type=int, help='how many searches at once')
+    raced.add_argument('--seed', type=int, default=1, help='another number starts from other random cars')
+    raced.add_argument('--out', type=Path, metavar='FOLDER', help='where to save (a new folder is made inside it)')
+    raced.add_argument('--no-view', action='store_true', help='do not open the 3D view')
     seen = sub.add_parser('view', help='open the 3D view of a finished part, or the page of a circuit')
     seen.add_argument('folder', type=Path)
     signed = sub.add_parser('login', help='sign in with ChatGPT')
@@ -977,6 +1011,8 @@ def run(args, screen: Screen, store: Store) -> int:
         if not args.no_view:
             open_view(screen, folder)
         return EXIT_OK if good else EXIT_FAILED
+    elif command == 'race':
+        return EXIT_OK if race(screen, args) else EXIT_FAILED
     elif command == 'view':
         open_view(screen, args.folder.resolve())
     elif command == 'login':
