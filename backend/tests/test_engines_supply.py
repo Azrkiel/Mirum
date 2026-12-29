@@ -4,7 +4,7 @@ import json
 
 import numpy as np
 import pytest
-from hypothesis import given, settings
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 from backend.engines import car, control, dyno, engine, fuel
@@ -60,7 +60,8 @@ def test_a_part_that_is_blocked_or_missing_is_found():
 # ---- control
 
 @settings(max_examples=examples(12))
-@given(st.floats(700, 12000), st.floats(0, 45), st.integers(0, 1000), st.sampled_from([V8, Layout(1, 3), Layout(3, 5, gap=60), Layout(2, 2, 2, gap=180)]))
+@example(7241.4, 89.63, 0, Layout(1, 4, 2, kind='opposed'))  # just after the missing teeth, too near to the first tooth
+@given(st.floats(700, 12000), st.floats(0, 60), st.integers(0, 1000), st.sampled_from([V8, Layout(1, 3), Layout(3, 5, gap=60), Layout(2, 2, 2, gap=180), Layout(1, 4, 2, kind='opposed')]))
 def test_every_spark_comes_and_within_a_degree(rpm, advance, seed, q):
     r = control.run(q, rpm, advance, pulse=600.0, inertia=0.10, seed=seed)
     assert r['sparks'] >= r['due'] > 0 and r['worst'] <= 1.0
