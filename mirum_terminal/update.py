@@ -28,7 +28,7 @@ ARCHIVE = f'https://github.com/{REPO}/archive/refs/heads/main.zip'
 API = f'https://api.github.com/repos/{REPO}'
 BY_HAND = f'uv tool install --reinstall --python 3.12 {ARCHIVE}'
 # What pyproject.toml puts in the installed app. A change to the rest of the repo is not a new version of it.
-PACKAGED = ('pyproject.toml', 'mirum_terminal/', 'backend/cem/', 'backend/dragsters/', 'backend/engineering/',
+PACKAGED = ('pyproject.toml', 'mirum_terminal/', 'backend/cars/', 'backend/cem/', 'backend/dragsters/', 'backend/engineering/',
             'backend/gliders/', 'backend/reference_inputs/', 'backend/slicing/', 'backend/smooth/', 'backend/vendor/',
             'chatgpt_connection/__init__.py', 'chatgpt_connection/provider.py')
 NOT_PACKAGED = ('mirum_terminal/tests/',)
