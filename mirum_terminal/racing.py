@@ -41,18 +41,18 @@ def search(season: str, minutes: float, *, cores: int | None = None, seed: int =
                 while running:
                     try:
                         front, rear, number, tried, value = box.get(timeout=1.0)
-                        seen[front, rear, number] = (tried, value)
+                        seen[front, rear, number] = max(seen.get((front, rear, number), (0, 0)), (tried, value))
                         legal = [v for _, v in seen.values() if v < 2.5]
-                        say(f'{sum(t for t, _ in seen.values()) + sum(d["tried"] for d in done):,} cars tried' + (f', best so far {min(legal):.3f} s' if legal else ', none legal yet'))
+                        say(f'{sum(t for t, _ in seen.values()):,} cars tried' + (f', best so far {min(legal):.3f} s' if legal else ', none legal yet'))
                     except queue.Empty:
                         pass
                     for one in [r for r in running if r.done()]:
                         done.append(one.result())
+                        seen[(*done[-1]['layout'][1:], done[-1]['seed'])] = (done[-1]['tried'], done[-1]['value'])
                         running.remove(one)
             every = layouts(season)
             rounds = max(1, -(-len(every) // cores))
             go([(season, q.front_inside, q.rear_inside, seed + k, minutes / 2 / rounds, None) for k, q in enumerate(every)])
-            seen.clear()
             legal = sorted((d for d in done if d['car']), key=lambda d: d['value'])
             if not legal:
                 raise SizeError('No car that keeps to the rules turned up in this time. Give it more minutes.')
