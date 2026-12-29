@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>@TITLE@: chip</title>
+<style>
+:root { color-scheme: dark; --bg: #0b0f14; --panel: #111820; --line: #243040; --text: #dbe5ee; --dim: #94a4b4; --ok: #7ddc9a; --bad: #ff8a7a; --accent: #f2b56b; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.55 ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace; }
+main { max-width: 1240px; margin: auto; padding: 0 clamp(16px, 4vw, 40px) 64px; }
+header { padding: 20px clamp(16px, 4vw, 40px) 12px; max-width: 1240px; margin: auto; }
+h1 { margin: 0; font-size: 22px; font-weight: 600; }
+h2 { margin: 34px 0 10px; font-size: 14px; font-weight: 600; color: var(--accent); }
+p { margin: 6px 0; color: var(--dim); max-width: 92ch; }
+#stage { position: relative; height: min(72vh, 820px); border-block: 1px solid var(--line); background: #05080b; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+canvas:active { cursor: grabbing; }
+#layers { position: absolute; top: 12px; right: 12px; background: #0b0f14e6; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; max-height: calc(100% - 24px); overflow: auto; }
+#layers label { display: flex; align-items: center; gap: 8px; cursor: pointer; line-height: 1.75; font-size: 13px; }
+#layers i { width: 16px; height: 10px; border-radius: 2px; border: 1px solid #ffffff30; }
+#said { position: absolute; left: 12px; bottom: 12px; background: #0b0f14e6; border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; font-size: 13px; max-width: 60%; }
+#tools { position: absolute; left: 12px; top: 12px; display: flex; gap: 6px; flex-wrap: wrap; }
+button, input[type=search] { font: inherit; font-size: 13px; color: var(--text); background: #0b0f14e6; border: 1px solid #33445a; border-radius: 6px; padding: 5px 10px; }
+button { cursor: pointer; } button:hover { border-color: var(--accent); } :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+ul { margin: 0; padding: 0; list-style: none; }
+li { padding: 2px 0 2px 34px; text-indent: -34px; }
+li.ok::before { content: "ok"; color: var(--ok); display: inline-block; width: 34px; text-indent: 0; } li.bad::before { content: "no"; color: var(--bad); display: inline-block; width: 34px; text-indent: 0; }
+dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin: 0; }
+dt { color: var(--dim); } dd { margin: 0; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; } th, td { padding: 5px 20px 5px 0; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+th { font-weight: 400; color: var(--dim); } .n { text-align: right; }
+svg { display: block; } svg text { font: 12px ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace; fill: var(--text); } svg .dim { fill: var(--dim); }
+</style></head>
+<body>
+<header><h1>@TITLE@</h1></header>
+<div id="stage"><canvas id="view" aria-label="The layers of the chip"></canvas>
+<div id="tools"><button id="whole">Whole chip</button><button id="near">Look closer</button><input id="find" type="search" list="names" placeholder="Find a wire" aria-label="Find a wire"><datalist id="names"></datalist></div>
+<div id="layers"></div><div id="said" role="status">Drag to move, turn the wheel to zoom, click a wire to follow it.</div></div>
+<main>@BODY@</main>
+<script>
+const data = @DATA@
+const canvas = document.getElementById('view'), pen = canvas.getContext('2d'), said = document.getElementById('said')
+const [W, H] = data.size
+let scale = 1, ox = 0, oy = 0, ratio = 1, picked = new Set(), waiting = false
+const on = data.layers.map(l => l[2])
+const paths = data.kinds.map(([, , shapes]) => Object.fromEntries(Object.entries(shapes).map(([layer, polygons]) => {
+  const p = new Path2D()
+  for (const q of polygons) { p.moveTo(q[0], q[1]); for (let k = 2; k < q.length; k += 2) p.lineTo(q[k], q[k + 1]); p.closePath() }
+  return [layer, p]
+})))
+const layers = data.layers.map(() => new Path2D())
+for (const [layer, , x0, y0, x1, y1] of data.wires) layers[layer].rect(x0, y0, x1 - x0, y1 - y0)
+for (const [layer, x0, y0, x1, y1] of data.supply) layers[layer].rect(x0, y0, x1 - x0, y1 - y0)
+function lit() {
+  const out = data.layers.map(() => null)
+  for (const [layer, net, x0, y0, x1, y1] of data.wires) if (picked.has(net)) (out[layer] ??= new Path2D()).rect(x0, y0, x1 - x0, y1 - y0)
+  return out
+}
+let bright = lit()
+function draw() {
+  waiting = false
+  const w = canvas.clientWidth, h = canvas.clientHeight
+  pen.setTransform(ratio, 0, 0, ratio, 0, 0)
+  pen.fillStyle = '#05080b'; pen.fillRect(0, 0, w, h)
+  const base = [ratio * scale, 0, 0, -ratio * scale, ratio * ox, ratio * oy]
+  const x0 = -ox / scale, x1 = (w - ox) / scale, y1 = oy / scale, y0 = (oy - h) / scale
+  const seen = data.places.filter(([k, x, y, m]) => x < x1 && x + data.kinds[k][1] > x0 && (m ? y - data.row : y) < y1 && (m ? y : y + data.row) > y0)
+  const fine = scale * 1000 > 5
+  const dull = picked.size ? 0.22 : 1
+  pen.setTransform(...base)
+  pen.lineWidth = 1 / scale
+  if (!fine) { pen.strokeStyle = '#22303f'; pen.fillStyle = '#0e1620'; for (const [k, x, y, m] of seen) { pen.fillRect(x, m ? y - data.row : y, data.kinds[k][1], data.row); pen.strokeRect(x, m ? y - data.row : y, data.kinds[k][1], data.row) } }
+  data.layers.forEach(([, color], layer) => {
+    if (!on[layer]) return
+    pen.fillStyle = color
+    pen.globalAlpha = (layer < 5 ? 0.8 : 0.62) * dull
+    if (fine) for (const [k, x, y, m] of seen) {
+      const p = paths[k][layer]
+      if (!p) continue
+      pen.setTransform(base[0], 0, 0, m ? -base[3] : base[3], base[4] + base[0] * x, base[5] + base[3] * y)
+      pen.fill(p)
+    }
+    pen.setTransform(...base)
+    pen.fill(layers[layer])
+  })
+  pen.globalAlpha = 1
+  if (picked.size) data.layers.forEach(([, color], layer) => { if (bright[layer]) { pen.fillStyle = color; pen.fill(bright[layer]); pen.strokeStyle = '#ffffff'; pen.lineWidth = 0.7 / scale; pen.stroke(bright[layer]) } })
+  pen.setTransform(ratio, 0, 0, ratio, 0, 0)
+  pen.font = '12px ui-monospace, Consolas, Menlo, monospace'; pen.textBaseline = 'middle'
+  for (const [name, a, b, c, d, side] of data.ports) {
+    const y = oy - (b + d) / 2 * scale
+    if ((d - b) * scale < 1.2 && data.ports.length > 40) continue
+    pen.textAlign = side === 'left' ? 'right' : 'left'; pen.fillStyle = '#dbe5ee'
+    pen.fillText(name, ox + (side === 'left' ? a * scale - 6 : c * scale + 6), y)
+  }
+  if (scale * 1000 > 14) { pen.textAlign = 'center'; for (const [k, x, y, m, name] of seen) if (name) { pen.fillStyle = '#ffffffcc'; pen.fillText(name, ox + (x + data.kinds[k][1] / 2) * scale, oy - (m ? y - data.row / 2 : y + data.row / 2) * scale) } }
+  // how long 10 um or so are
+  const step = [1, 2, 5, 10, 20, 50, 100, 200].find(s => s * 1000 * scale > 60) ?? 500
+  pen.fillStyle = '#dbe5ee'; pen.fillRect(w - 20 - step * 1000 * scale, h - 22, step * 1000 * scale, 2); pen.textAlign = 'right'; pen.fillText(step + ' µm', w - 20, h - 34)
+}
+const again = () => { if (!waiting) { waiting = true; requestAnimationFrame(draw) } }
+function whole() { const w = canvas.clientWidth, h = canvas.clientHeight; scale = Math.min(Math.max(w - 300, w * 0.6) / W, (h - 116) / H); ox = (w - W * scale) / 2; oy = (h + H * scale) / 2; again() }
+function size() { ratio = window.devicePixelRatio || 1; canvas.width = canvas.clientWidth * ratio; canvas.height = canvas.clientHeight * ratio; draw() }
+function zoom(by, x, y) { const next = Math.min(1, Math.max(0.0005, scale * by)); ox = x - (x - ox) * next / scale; oy = y - (y - oy) * next / scale; scale = next; again() }
+const at = e => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] }
+canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.0016), ...at(e)) }, { passive: false })
+const fingers = new Map(); let moved = 0
+canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, at(e)); moved = 0 })
+canvas.addEventListener('pointermove', e => {
+  const now = at(e), old = fingers.get(e.pointerId)
+  if (!old) return tell(now)
+  if (fingers.size === 2) {
+    const other = [...fingers].find(([id]) => id !== e.pointerId)[1]
+    const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
+    zoom(far(now, other) / Math.max(1, far(old, other)), (now[0] + other[0]) / 2, (now[1] + other[1]) / 2)
+  } else { ox += now[0] - old[0]; oy += now[1] - old[1] }
+  moved += Math.abs(now[0] - old[0]) + Math.abs(now[1] - old[1]); fingers.set(e.pointerId, now); again()
+})
+const wireAt = ([px, py]) => {
+  const x = (px - ox) / scale, y = (oy - py) / scale, near = 2 / scale
+  let best = null
+  for (const w of data.wires) if (on[w[0]] && x >= w[2] - near && x <= w[4] + near && y >= w[3] - near && y <= w[5] + near && (!best || w[0] > best[0])) best = w
+  return best
+}
+const cellAt = ([px, py]) => { const x = (px - ox) / scale, y = (oy - py) / scale; return data.places.find(([k, a, b, m]) => x >= a && x < a + data.kinds[k][1] && y >= (m ? b - data.row : b) && y < (m ? b : b + data.row)) }
+function tell(p) {
+  const w = wireAt(p), c = cellAt(p)
+  said.textContent = [w ? `wire ${data.nets[w[1]]} on ${data.layers[w[0]][0]}` + (data.from[w[1]] ? `, from ${data.from[w[1]]}` : '') : '', c ? (c[4] ? `cell ${c[4]}, ` : 'filling, ') + data.kinds[c[0]][0] : ''].filter(Boolean).join('. ') || 'Drag to move, turn the wheel to zoom, click a wire to follow it.'
+}
+function pick(nets) { picked = new Set(nets); bright = lit(); again() }
+const up = e => { if (fingers.has(e.pointerId) && moved < 4) { const w = wireAt(at(e)); pick(w && !(picked.size === 1 && picked.has(w[1])) ? [w[1]] : []) } fingers.delete(e.pointerId) }
+canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', e => fingers.delete(e.pointerId))
+document.getElementById('whole').onclick = () => { pick([]); whole() }
+document.getElementById('near').onclick = () => zoom(3, canvas.clientWidth / 2, canvas.clientHeight / 2)
+const names = document.getElementById('names')
+for (const n of data.nets) { const o = document.createElement('option'); o.value = n; names.append(o) }
+document.getElementById('find').onchange = e => { const k = data.nets.indexOf(e.target.value); pick(k < 0 ? [] : [k]) }
+const way = document.getElementById('way')
+if (way) way.onclick = () => { pick(data.way.map(n => data.nets.indexOf(n)).filter(k => k >= 0)); whole(); document.getElementById('stage').scrollIntoView({ block: 'center' }) }
+const box = document.getElementById('layers')
+data.layers.map((l, k) => [l, k]).reverse().forEach(([[name, color], k]) => {
+  const label = document.createElement('label'), tick = document.createElement('input'), chip = document.createElement('i')
+  tick.type = 'checkbox'; tick.checked = on[k]; tick.onchange = () => { on[k] = tick.checked; again() }; chip.style.background = color
+  label.append(tick, chip, name); box.append(label)
+})
+whole(); size(); new ResizeObserver(size).observe(canvas)
+</script></body></html>

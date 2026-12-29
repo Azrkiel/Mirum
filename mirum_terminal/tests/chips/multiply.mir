@@ -1,0 +1,17 @@
+language mirum "0.9";
+
+chip multiply {
+  process = "sky130";
+  input a[6];
+  input b[6];
+  output product[12];
+  product = a * b;
+  test some {
+    a = 63;
+    b = 63;
+    expect product == 3969;
+    a = 17;
+    b = 3;
+    expect product == 51;
+  }
+}

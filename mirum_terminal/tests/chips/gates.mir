@@ -1,0 +1,26 @@
+language mirum "0.9";
+
+// The smallest: no register, and an output that is an input.
+chip gates {
+  process = "sky130";
+  input a;
+  input b;
+  input c;
+  output most;
+  output same;
+  output through;
+  output on;
+
+  most = a && b || a && c || b && c;
+  same = a == b && b == c;
+  through = a;
+  on = 1;
+
+  test table {
+    a = 1;
+    b = 1;
+    expect most && !same && through && on;
+    c = 1;
+    expect most && same;
+  }
+}

@@ -1,0 +1,43 @@
+language mirum "0.9";
+
+// The mean of the last eight values, and the largest one so far.
+chip filter {
+  process = "sky130";
+  clock clk = 25 MHz;
+  input reset;
+  input value[8];
+  output mean[8];
+  output largest[8];
+  register a0[8] = 0;
+  register a1[8] = 0;
+  register a2[8] = 0;
+  register a3[8] = 0;
+  register a4[8] = 0;
+  register a5[8] = 0;
+  register a6[8] = 0;
+  register a7[8] = 0;
+  register sum[11] = 0;
+  register most[8] = 0;
+  a0 <- value;
+  a1 <- a0;
+  a2 <- a1;
+  a3 <- a2;
+  a4 <- a3;
+  a5 <- a4;
+  a6 <- a5;
+  a7 <- a6;
+  sum <- sum + value - a7;
+  when value > most {
+    most <- value;
+  }
+  mean = sum[10:3];
+  largest = most;
+  test settles {
+    value = 200;
+    step 8;
+    expect mean == 200;
+    value = 8;
+    step 8;
+    expect mean == 8 && largest == 200;
+  }
+}

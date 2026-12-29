@@ -1,0 +1,31 @@
+language mirum "0.9";
+
+// Dims a light: the output is on for level of every 256 ticks of the clock.
+chip dimmer {
+  process = "sky130";
+  clock clk = 50 MHz;
+  input reset;
+  input level[8];
+  output light;
+
+  register count[8] = 0;
+  register on = 0;
+
+  count <- count + 1;
+  on <- count < level;
+  light = on;
+
+  test half {
+    level = 128;
+    step 2;
+    expect light;
+    step 128;
+    expect !light;
+    step 128;
+    expect light;
+  }
+
+  check behaves;
+  check timing;
+  check layout;
+}

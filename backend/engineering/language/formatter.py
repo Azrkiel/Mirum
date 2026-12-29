@@ -51,6 +51,9 @@ def format_source(source: bytes | str) -> str:
         return format_program_v0_2(parse_v0_7(source))
     if version == V0_8:  # Reverie 0.8: devices, in the 0.5 layout
         return format_program_v0_2(parse_v0_8(source))
+    if version == '0.9':  # Reverie 0.9: chips, whose formulas are their own
+        from .chip import format_chip
+        return format_chip(source)
     return format_program(parse(source))
 
 

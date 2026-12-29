@@ -1,0 +1,46 @@
+language mirum "0.9";
+
+// Sends a byte bit by bit, as a serial port does: a 0 to start, eight bits, a 1 at the end.
+chip sender {
+  process = "sky130";
+  clock clk = 10 MHz;
+  input reset;
+  input byte[8];
+  input go;
+  output line;
+  output busy;
+  let EACH = 87; // ticks for each bit: 115200 baud
+  register shift[10] = 0x3FF;
+  register left[4] = 0;
+  register wait[7] = 0;
+  when left == 0 {
+    when go {
+      shift <- join(wide(1, 1), byte, wide(0, 1));
+      left <- 10;
+      wait <- EACH - 1;
+    }
+  } else when wait != 0 {
+    wait <- wait - 1;
+  } else {
+    wait <- EACH - 1;
+    left <- left - 1;
+    shift <- join(wide(1, 1), shift[9:1]);
+  }
+  line = shift[0];
+  busy = left != 0;
+  test letter {
+    byte = 0x41;
+    go = 1;
+    step;
+    go = 0;
+    expect busy && !line;
+    step EACH;
+    expect line;
+    step EACH;
+    expect !line;
+    step EACH * 8 - 1;
+    expect busy && line;
+    step;
+    expect !busy;
+  }
+}

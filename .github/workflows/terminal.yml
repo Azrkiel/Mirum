@@ -12,9 +12,11 @@ on:
       - "docs/circuits.md"
       - "docs/boards.md"
       - "docs/components.md"
+      - "docs/chips.md"
       - "docs/devices.md"
       - "examples/assemblies/**"
       - "examples/boards/**"
+      - "examples/chips/**"
       - "examples/circuits/**"
       - "examples/devices/**"
       - "chatgpt_connection/provider.py"
@@ -214,6 +216,7 @@ jobs:
             .github/ci-requirements
             examples/assemblies
             examples/boards
+            examples/chips
             examples/circuits
             examples/devices
             mirum_terminal/tests
@@ -256,6 +259,12 @@ jobs:
           mirum="$(uv tool dir --bin)/mirum"
           "$mirum" build examples/devices/desk-fan/desk-fan.mir --no-view --out wired
           mkdir -p shots/wiring && cp wired/*/wiring.html wired/*/wires.csv shots/wiring/
+      - name: Make a chip and use its page in Chrome
+        run: |
+          mirum="$(uv tool dir --bin)/mirum"
+          "$mirum" chip examples/chips/dimmer.mir --no-view --out chips
+          "$RUNNER_TEMP/browser/bin/python" mirum_terminal/tests/chip_in_browser.py shots/chip chips/*/chip.html
+          cp chips/*/dimmer.gds shots/chip/
       - name: Make a board, open its KiCad files again and use both pages in Chrome
         run: |
           mirum="$(uv tool dir --bin)/mirum"
