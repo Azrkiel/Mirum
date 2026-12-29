@@ -1,0 +1,122 @@
+"""What a finalist has to stand before it counts: every question asked again by a slower and stricter method.
+
+Pressure waves in the pipes instead of a swinging mass; a flame in the real chamber instead of a fitted curve, and the cycle run again with that flame; then the fuel line, the control unit, the maps and
+the car. The predicted power comes with the range in which real engines lay against this model (``checked.json``, from ``published.py``)."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import numpy as np
+
+from . import car, control, dyno, engine, flame, fuel, heat
+from .gas import FUELS, fuel_share
+from .layout import Layout
+
+WHOLE = 0.97  # share of the mixture that has to burn before the exhaust opens
+TEARS = 12.0  # Karlovitz number past which eddies tear the thin flame; engines run up to about 10
+
+
+def chamber_of(e: dict, k: int, q: Layout) -> flame.Chamber:
+    """The combustion chamber's shape for engine ``k``: flat between two pistons, or under a roof that just takes the valves."""
+    bore = float(e['bore'][k])
+    area = np.pi / 4 * bore**2
+    clear = area * float(e['stroke'][k]) * (2 if q.kind == 'opposed' else 1) / (float(e['ratio'][k]) - 1)
+    if q.kind == 'opposed':
+        side = 0.44 * bore
+        return flame.pent_roof(bore, clear, 0.0, gap=clear / area, plugs=((-side, 0.0), (side, 0.0)))
+    angle = float(np.clip(20 + 25 * (clear / area - 0.004) / 0.008, 18, 45))  # a flat chamber leaves no room for steep valves
+    return flame.pent_roof(bore, clear, angle)
+
+
+def ignite(found: dict, trace: dict, k: int, q: Layout, *, tumble: float, chamber=None) -> dict:
+    """The flame of engine ``k``, from the state in which the cycle left its charge when the valves closed."""
+    e, c = found['chamber'], found['cycle']
+    both = 2 if q.kind == 'opposed' else 1
+    area = np.pi / 4 * float(e['bore'][k]) ** 2
+    shape = chamber or chamber_of(e, k, q)
+    burning = trace['closed'][k]
+    start = int(np.argmax(burning))
+    end = int(len(burning) - np.argmax(burning[::-1]) - 1)
+    angles, ways = trace['angle'][k], (trace['V'][k] - trace['V'][k].min()) / area
+    state = {'p': trace['p'][k][start], 'T': trace['T'][k][start], 'spent': float(c['spent'][k]), 'phi': float(e['phi'][k]), 'fuel': int(e['fuel'][k]), 'angle': float(angles[start]), 'opens': float(angles[end]),
+             'way': lambda a: np.interp(a, angles, ways), 'area': area, 'piston_speed': 2 * float(e['stroke'][k]) * both**0.5 * float(found['rpm'][k]) / 60, 'ca50': float(c['ca50'][k])}
+    share = float(fuel_share(state['phi'], state['fuel']))
+    state['m'] = float(c['air'][k]) / (1 - share) / max(1 - state['spent'], 0.05)
+    return flame.burn(shape, state, rpm=float(found['rpm'][k]), tumble=tumble)
+
+
+def strict(v: dict, q: Layout, turbo: bool, brief, fuel_kind: int, *, rounds: int = 2, given: float | None = None) -> tuple[dict, list]:
+    """``engine.judge`` with waves and with each engine's own flame. Returns what it found and the flames."""
+    v = {**v, 'given': dict(v.get('given', {}))}
+    n = len(v['bore'])
+    flames, scale = [], np.full(n, given or 1.0)
+    for r in range(rounds):
+        v['given']['burn'] = scale
+        found = engine.judge(v, q, turbo, brief, fuel=fuel_kind, pipes='waves', cycles=7, detail=True, second=r == rounds - 1, trace=True)
+        flames = [ignite(found, found['cycle']['trace'], k, q, tumble=brief.tumble) for k in range(n)]
+        lengths = np.array([f['length'] if np.isfinite(f['length']) else 140.0 for f in flames])
+        if r < rounds - 1:
+            scale = np.clip(scale * lengths / np.maximum(found['cycle']['length'], 1), 0.4, 4)
+    found['misses'] = {**found['misses'], 'flame crosses in time': np.array([WHOLE - f['burned'] for f in flames]) * 5, 'flame holds': np.array([f['tears'] for f in flames]) / TEARS - 1}
+    found['bad'] = sum(np.maximum(np.nan_to_num(m, nan=9.0), 0) for m in found['misses'].values())
+    return found, flames
+
+
+def band() -> dict:
+    """How real engines lay against the model: published over predicted power and weight, least, middle and most."""
+    file = Path(__file__).with_name('checked.json')
+    rows = json.loads(file.read_text(encoding='utf-8'))
+    tuned = [r for r in rows if r['tuned']]
+    power = np.array([r['published_kw'] / r['power_kw'] for r in tuned])
+    mass = np.array([r['published_kg'] / r['mass_kg'] for r in rows if r['published_kg']])
+    both = np.array([r['published_kw'] / r['published_kg'] / (r['power_kw'] / r['mass_kg']) for r in tuned if r['published_kg']])
+    pick = lambda x: {'low': float(np.quantile(x, 0.1)), 'middle': float(np.median(x)), 'high': float(np.quantile(x, 0.9)), 'engines': len(x)}  # noqa: E731
+    return {'power': pick(power), 'mass': pick(mass), 'per_kg': pick(both)}
+
+
+def prove(v: dict, q: Layout, turbo: bool, brief, fuel_kind: int = 0, *, tune: control.Tune | None = None, say=lambda text: None) -> dict:
+    """Everything about one engine (arrays of length 1)."""
+    say('Running the pipes with pressure waves and the flame in its chamber')
+    found, flames = strict(v, q, turbo, brief, fuel_kind)
+    lazy = ignite(found, found['cycle']['trace'], 0, q, tumble=0.7 * brief.tumble)
+    kind, rpm = FUELS[fuel_kind], float(found['rpm'][0])
+    say('Finding how hot the metal gets')
+    metal = {k: float(np.ravel(x)[0]) for k, x in found['metal'].items()}
+    section = heat.Piston(float(v['bore'][0]), metal['crown_thick']).solve(heat.Film(float(found['cycle']['film'][0]), float(found['cycle']['film_T'][0])))
+    say('Running the fuel line')
+    system = fuel.design(q, fuel=kind, per_cycle=float(found['cycle']['fuel'][0]), rpm=rpm, bank_length=float(found['sized']['pitch'][0]) * q.rows)
+    line = fuel.simulate(system, q)
+    say('Running the control unit')
+    pulse = float(found['cycle']['imep'][0] * found['cycle']['swept'][0])
+    inertia = 0.5 * float(np.ravel(found['sized']['one_crank'])[0]) * (0.42 * float(np.ravel(found['sized']['swing'])[0])) ** 2 * 2 * q.shafts + 0.012
+    advance = -float(flames[0]['spark'])
+    timing = [control.run(q, r, advance if r > 0.4 * rpm else 12.0, pulse=pulse * w, inertia=inertia, rise=rise) for r, w, rise in ((900.0, 0.10, 0), (0.35 * rpm, 0.8, 0), (rpm, 1.0, 0), (0.7 * rpm, 1.0, 9000.0), (1.05 * rpm, 1.0, 0))]
+    say('Finding the maps and running the engine over its speeds')
+    given = {**v, 'given': {**v.get('given', {}), 'burn': float(np.ravel(found['chamber']['burn'])[0])}}
+    first = tune or dyno.first_tune(given, 0, q, turbo, fuel_kind, brief, found['sized'], rpm)
+    curve = dyno.pull(first, given, 0, q, turbo, fuel_kind, brief, found['sized'])
+    part = dyno.pull(first, given, 0, q, turbo, fuel_kind, brief, found['sized'], load=0.5)
+    say('Putting it in the car')
+    fits = car.fit(found, 0, brief.car, engines=brief.engines, fuel=kind, turbo=turbo)
+    misses = {k: float(np.ravel(x)[0]) for k, x in found['misses'].items()}
+    checks = [{'name': _WORDS.get(k, k), 'passed': m <= 0.02, 'says': '' if m <= 0.02 else f'{m:+.0%} over the limit'} for k, m in misses.items()]
+    checks.append({'name': 'The flame also crosses with 30 % less turbulence', 'passed': lazy['burned'] >= WHOLE, 'says': f'{lazy["burned"]:.0%} burned'})
+    limit = brief.limit('piston_T')
+    checks.append({'name': "The piston's whole section stays cool enough, by finite volumes", 'passed': section['hottest'] <= limit + 2, 'says': f'{section["hottest"] - 273:.0f} C at the crown, {section["groove"] - 273:.0f} C at the first ring, limit {limit - 273:.0f}'})
+    checks += line['checks']
+    for label, r in zip(('idling', 'at a third of full speed', 'at full power', 'speeding up fast', 'at the highest speed'), timing):
+        bad = [c for c in r['checks'] if not c['passed']]
+        checks.append({'name': f'Sparks and coils, {label}', 'passed': not bad, 'says': '; '.join(f'{c["name"].lower()}: {c["says"]}' for c in bad) or f'within {r["worst"]:.2f} degrees'})
+    checks += [{'name': f'In the car: {what}', 'passed': all(r['kept'] is not False for r in rows), 'says': '; '.join(f'{r["what"]} {r["value"]:.3g} {r["unit"]}, limit {r["limit"]:g}' for r in rows if r['kept'] is False)}
+               for what, rows in fits['links'].items() if any(r['kept'] is not None for r in rows)]
+    return {'found': found, 'metal': metal, 'section': section, 'flame': flames[0], 'lazy_flame': lazy, 'fuel_system': system, 'fuel_line': line, 'timing': timing, 'tune': first, 'curve': curve, 'part_load': part, 'car': fits, 'checks': checks,
+            'passed': all(c['passed'] for c in checks), 'band': band(), 'fuel': kind}
+
+
+_WORDS = {'power': 'Gives the least power asked for', 'too much power': 'Gives no more power than a car can use', 'piston speed': 'Pistons no faster than in engines that last', 'knock': 'The last gas does not light itself', 'piston too hot': 'The piston stays cool enough to keep its strength', 'head too hot': 'The head stays cool enough between the exhaust valves',
+          'valve springs': 'The valves follow their cams', 'valve meets piston': 'Valves stay clear of the piston', 'two intake valves side by side': 'The valves have room in the bore', 'room between cylinders': 'Cylinders stay clear of each other',
+          'rod meets piston': 'Rods and counterweights stay clear of the pistons', 'length': 'Not longer than the bay', 'width': 'Not wider than the bay', 'height': 'Not taller than the bay', 'shaft strength': "The crankshaft's fillets hold for ever",
+          'shaft twist': 'The crankshaft is stiff enough in twist', 'shaking': 'Shakes no more than allowed', 'exhaust heat': 'Exhaust no hotter than turbines stand', 'compressor': 'One stage of compressor gives the pressure',
+          'pull at half speed': 'Pulls at half of its speed too', 'radiators': 'The radiators fit in the car', 'charge coolers': 'The charge coolers fit in the car', 'burned before the exhaust opens': 'Half of the burn is not left to the exhaust', 'flame crosses in time': 'The flame reaches the mixture before the exhaust opens', 'flame holds': 'Eddies do not tear the flame'}
+

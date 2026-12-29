@@ -1,0 +1,47 @@
+# Grow a car engine
+
+```bash
+mirum engine                       # from random engines to one that stands every check, half an hour or so
+mirum engine --effort quick        # some minutes, to see how it goes
+mirum engine my-folder             # judge an engine that Mirum saved, or that you changed
+mirum engine my-folder --tune my-tune.json   # the same engine with your maps
+```
+
+Mirum starts from random engines and knows no real one: how many cylinders, in how many rows, round how many shafts and at which angle is all open, and so are a ring of cylinders round the shaft, opposed pistons, and
+two engines that share a car. Good ones have children with one thing changed, weak ones go. The best few are searched on with the slow method, pressure waves in every pipe and a flame in every chamber, and only what
+stands there counts. The aim is the most power for the engine's weight.
+
+| Option | What it does |
+|---|---|
+| `--power 600 --most 1500` | Least and most power, kW. The most is what a car on road tyres can still use |
+| `--fuel petrol`, `e85`, `any` | What it burns |
+| `--air any`, `natural`, `turbo` | With turbochargers or without |
+| `--engines any`, `1`, `2` | One engine, or two that share the work |
+| `--effort quick`, `normal`, `deep` | How long it searches |
+| `--seed 2` | Other random engines to start from. The same seed gives the same engine |
+
+## What you get
+
+| File | What it is |
+|---|---|
+| `engine.html` | The engine running, slowed down. Two sliders move the maps for spark and fuel, and the curves follow. Works offline |
+| `scorecard.md` | Every number, every check, and every link to the car |
+| `engine.json` | The engine as numbers. Change one, give the file to `mirum engine`, and see what becomes of it |
+| `tune.json` | The control unit's maps over speed and load: spark, mixture, cams, boost |
+| `moving-parts.step` | Crankshaft, rods, pistons, pins and bores as solids |
+| `curve.csv`, `fuel-line.csv`, `car.csv` | Power and torque; every part from the tank to the injectors; every link to the car |
+| `ignition.cir` | The ignition circuit, for `mirum circuit` |
+| `search.json` | How the engine grew |
+
+## What is checked
+
+The chamber (knock, heat, whether the flame reaches the mixture in time, also with less turbulence), the parts (crankshaft, springs, room between the parts), the fuel line from the tank to each injector, the time of
+every spark from idle to the highest speed, the ignition coil in Mirum's circuit engine, and the car: room, gearbox, mounts, cooling, air, exhaust, fuel, electrics, balance and crash space.
+
+## How sure it is
+
+Not very, and it says how much. Real engines gave 0.78 to 1.09 times the power that this model predicts, and `checked.md` lists them. The likely number comes first everywhere, the prediction after it.
+
+Not simulated: the flow inside the cylinder, oil films and wear, sealing, hot spots in the cooling jacket, exhaust clean-up, noise, casting and cost. No engine from here is ready to build.
+
+Sources: [sources.md](sources.md). Design: [the plan](../plans/2026-12-29-engines.md).

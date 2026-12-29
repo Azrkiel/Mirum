@@ -372,6 +372,8 @@ def open_view(screen: Screen, folder: Path) -> None:
         page = folder / 'board.html'
     elif (folder / 'chip.html').is_file():
         page = folder / 'chip.html'
+    elif (folder / 'engine.html').is_file():
+        page = folder / 'engine.html'
     elif not page.is_file() and (folder / 'circuit.html').is_file():
         page = folder / 'circuit.html'
     if not page.is_file():
@@ -1054,6 +1056,20 @@ def parser() -> argparse.ArgumentParser:
     cast.add_argument('path', type=Path, help='a chip in Reverie 0.9')
     cast.add_argument('--out', type=Path, metavar='FOLDER', help='where to save it')
     cast.add_argument('--no-view', action='store_true', help='do not open the page')
+    grown = sub.add_parser('engine', help='grow a car engine from random ones, or judge and tune one that Mirum saved')
+    grown.add_argument('engine', nargs='?', type=Path, help='an engine.json that Mirum saved and you changed, or its folder, to judge instead of searching')
+    grown.add_argument('--tune', type=Path, metavar='FILE', help='run it with these maps (a tune.json) instead of the ones that Mirum finds')
+    grown.add_argument('--power', type=float, default=600.0, metavar='KW', help='the least power, in kW (600)')
+    grown.add_argument('--most', type=float, default=1500.0, metavar='KW', help='the most power that the car can use, in kW (1500)')
+    grown.add_argument('--fuel', choices=['petrol', 'e85', 'any'], default='petrol')
+    grown.add_argument('--air', choices=['any', 'natural', 'turbo'], default='any', help='with turbochargers, without, or whatever turns out best')
+    grown.add_argument('--engines', choices=['1', '2', 'any'], default='any', help='one engine in the car, two that share the work, or whatever turns out best')
+    grown.add_argument('--effort', choices=['quick', 'normal', 'deep'], default='normal', help='how long to search: minutes, half an hour, or a night')
+    grown.add_argument('--cores', type=int, help='how many cores to use')
+    grown.add_argument('--seed', type=int, default=1, help='another number starts from other random engines')
+    grown.add_argument('--no-solid', action='store_true', help='leave out the moving parts as solids (STEP)')
+    grown.add_argument('--out', type=Path, metavar='FOLDER', help='where to save (a new folder is made inside it)')
+    grown.add_argument('--no-view', action='store_true', help='do not open the page on which it runs')
     seen = sub.add_parser('view', help='open the 3D view of a finished part, or the page of a circuit')
     seen.add_argument('folder', type=Path)
     signed = sub.add_parser('login', help='sign in with ChatGPT')
@@ -1133,6 +1149,12 @@ def run(args, screen: Screen, store: Store) -> int:
     elif command == 'board':
         from .circuits.board import board
         folder, good = board(args.path, models=args.models, root=args.out, with_solid=not args.no_solid, screen=screen)
+        if not args.no_view:
+            open_view(screen, folder)
+        return EXIT_OK if good else EXIT_FAILED
+    elif command == 'engine':
+        from .engines import engine
+        folder, good = engine(screen, args)
         if not args.no_view:
             open_view(screen, folder)
         return EXIT_OK if good else EXIT_FAILED

@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from . import car, cycle, friction, motion, parts
+from . import car, cycle, friction, heat, motion, parts
 from .gas import FUELS
 from .layout import Layout, name, turning
 
@@ -57,7 +57,8 @@ LIMITS = {
     'exhaust_T': 1323.0,  # K before a turbine: what car turbines stand
     'spring': 9000.0,  # m/s2 that steel valve springs hold at the nose of the cam; more needs air springs
     'air_spring': 29000.0,  # what Honda's RA005E needs by the same sum
-    'flux': 1.3e6,  # W/m2 through the head and the piston, mean over the cycle and the face: this model has 1.2 to 1.3 in Koenigsegg's Jesko and Mercedes-AMG's M139, 0.6 to 0.7 in naturally aspirated ones
+    'piston_T': 623.0,  # K at the crown's hottest place: 350 C, between the 300 C that a guideline for petrol pistons of aluminium names and the 400 C of a maker of diesels (docs/engines/heat.md)
+    'head_T': 523.0,  # K between the exhaust valves: 250 C, where cast aluminium loses its strength
     'half_torque': 0.60,  # torque at half the speed over the torque at full power
     'shake': 25.0,  # m/s2 of the whole engine from what counterweights cannot hold, rms
     'pressure_ratio': 3.7,  # one stage of compressor
@@ -162,6 +163,7 @@ def judge(v: dict, q: Layout, turbo: bool, brief: Brief, *, fuel: int | None = N
     faces = (e.get('head_area', 1.15) + e.get('crown_area', 1.05)) * np.pi / 4 * e['bore'] ** 2
     flux = r['heat'] * rpm / turns / (faces + np.pi * e['bore'] * e['stroke'] * ends * 0.35)
     shake = np.hypot(sized['shake_primary'], sized['shake_secondary']) / np.sqrt(2) / np.maximum(weight['all'], 1)
+    metal = heat.walls(e, r['film'], r['film_T'], r['p_max'])
     mass = weight['all'] * brief.engines + JOIN * (brief.engines - 1)
     total = power * brief.engines
     miss.update({
@@ -169,7 +171,8 @@ def judge(v: dict, q: Layout, turbo: bool, brief: Brief, *, fuel: int | None = N
         'too much power': total / brief.most - 1,
         'piston speed': 2 * e['stroke'] * top / 60 / brief.limit('speed_top') - 1,
         'knock': np.maximum(r['knock'] - 1.05, (r['ca50'] - 32) / 20),
-        'heat through the piston': flux / brief.limit('flux') - 1,
+        'piston too hot': (metal['crown_middle'] - brief.limit('piston_T')) / 100,
+        'head too hot': (metal['head_spot'] - brief.limit('head_T')) / 100 if q.kind != 'opposed' else np.full(n, -1.0),
         'room between cylinders': -sized['spokes_clear'] / 0.02,
         'rod meets piston': -np.minimum(sized['rod_clear'], sized['skirt_clear']) / 0.01,
         'length': sized['length'] / (brief.room[0] / brief.engines) - 1, 'width': sized['width'] / brief.room[1] - 1, 'height': sized['tall'] / brief.room[2] - 1,
@@ -191,7 +194,7 @@ def judge(v: dict, q: Layout, turbo: bool, brief: Brief, *, fuel: int | None = N
         miss['pull at half speed'] = 1 - torque2 / np.maximum(power / (volume * rpm / turns), 1e4) / brief.limit('half_torque')
     used = r['fuel'] * q.cylinders * rpm / turns
     out = {'power': power, 'mass': weight['all'], 'per_kg': total / mass, 'rpm': rpm, 'torque': power / (rpm * np.pi / 30), 'bmep': power / (volume * rpm / turns), 'efficiency': power / np.maximum(r['energy'] * q.cylinders * rpm / turns, 1),
-           'litres': volume * 1e3, 'air': air, 'fuel_kg_s': used, 'fmep': f['all'], 'flux': flux, 'shake': shake, 'shake_limit': np.full(n, brief.limit('shake')), 'misses': {k: np.broadcast_to(m, n) for k, m in miss.items()}}
+           'litres': volume * 1e3, 'air': air, 'fuel_kg_s': used, 'fmep': f['all'], 'flux': flux, 'metal': metal, 'shake': shake, 'shake_limit': np.full(n, brief.limit('shake')), 'misses': {k: np.broadcast_to(m, n) for k, m in miss.items()}}
     bad = sum(np.maximum(np.nan_to_num(m, nan=9.0), 0) for m in out['misses'].values())
     out['bad'] = np.broadcast_to(bad, n)
     if detail:

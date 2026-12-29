@@ -11,6 +11,7 @@ from __future__ import annotations
 import numpy as np
 
 from .gas import EVAPORATION, OCTANE, R_AIR, Burned, fresh_cv, fresh_r, fresh_u, fuel_share, released
+from .heat import walls
 
 AMBIENT_P, AMBIENT_T = 1.013e5, 298.0
 BEST_CA50, LAST_CA50 = 8.0, 45.0  # degrees after top dead centre with half burned: best, and as late as any road engine goes
@@ -20,7 +21,7 @@ TURBO = 0.75 * 0.72 * 0.97  # compressor, turbine and bearings of a good car tur
 CP_AIR, CP_SPENT = 1005.0, 1180.0
 
 DEFAULTS = dict(phi=1.0, fuel=0, p_plenum=0.98 * AMBIENT_P, T_plenum=305.0, p_back=1.05 * AMBIENT_P, direct=1.0, burn=1.0, knock=1.0, stratify=1.0,
-                head_area=1.15, crown_area=1.05, T_head=460.0, T_crown=520.0, T_liner=400.0, boost=0.0, through_turbine=1.0, spark=np.nan, knock_step=1.5)
+                head_area=1.15, crown_area=1.05, T_head=460.0, T_crown=520.0, T_liner=400.0, walls=1.0, jets=2.0, boost=0.0, through_turbine=1.0, spark=np.nan, knock_step=1.5)
 
 
 def nozzle(up, down, T, R, area, exhaust=False):
@@ -156,7 +157,7 @@ def run(tables: dict, e: dict, rpm, *, cycles: int = 8, trace: bool = False, pip
     lines = []
     for cycle in range(cycles):
         last = cycle == cycles - 1
-        work, pump, heat, out_m, out_h, induced = (np.zeros(n) for _ in range(6))
+        work, pump, heat, out_m, out_h, induced, film, film_T = (np.zeros(n) for _ in range(8))
         p_max, at_max, end_T, burning_T = (np.zeros(n) for _ in range(4))
         xb, Tu, Tb, mu0, spent = np.zeros(n), T.copy(), T.copy(), m.copy(), y.copy()
         p0, V0, T0 = p.copy(), volumes[:, 0].copy(), T.copy()
@@ -181,6 +182,8 @@ def run(tables: dict, e: dict, rpm, *, cycles: int = 8, trace: bool = False, pip
             h = HEAT * 3.26 * e['bore'] ** -0.2 * (p / 1e3) ** 0.8 * T**-0.55 * speed**0.8
             dq = h * (wall[0] * (T - e['T_head']) + wall[1] * (T - e['T_crown']) + liners[:, k] * (T - e['T_liner'])) * dt
             heat += dq
+            film += h * dt
+            film_T += h * T * dt
             p_was = p
             r_mix = (1 - y) * r_fresh + y * r_spent
             mi_dot, me_dot, Ti, yi, Te = air.through(p, T, r_mix, V, areas_i[:, k], areas_e[:, k], dt)
@@ -254,11 +257,14 @@ def run(tables: dict, e: dict, rpm, *, cycles: int = 8, trace: bool = False, pip
             pulled = np.where(knock > 1, pulled + np.maximum(e['knock_step'], 4 * pull), np.maximum(pulled - 0.3, 0))
             ca50 = np.clip(ca50 + np.where(pull > 0, 7.0, 5.6) * np.maximum(pull, -1.7), BEST_CA50, LAST_CA50)
             p_ex = _turbine(e, p_ex, T_out)
+            hot = walls(e, film / (dt * steps), film_T / np.maximum(film, 1e-12), p_max)  # the metal takes the temperature at which it passes on what it gets
+            for key, found in (('T_head', 'head'), ('T_crown', 'crown'), ('T_liner', 'liner')):
+                e[key] = np.where(e['walls'] > 0, 0.3 * e[key] + 0.7 * hot[found], e[key])
     ca50 = np.where(told, ignite + whole * 0.465 - fire, ca50)
     out = dict(imep=work / swept, pmep=-pump / swept, filling=trapped * (1 - share) * R_AIR * AMBIENT_T / (AMBIENT_P * swept), air=trapped * (1 - share),
                fuel=np.where(e['direct'] > 0, trapped, induced) * share, burned_fuel=trapped * share, p_max=p_max, at_max=at_max, ca50=ca50, length=length, spent=spent,
                T_exhaust=T_out, heat=heat, knock=knock, end_T=end_T, T_burned=burning_T, p_exhaust=p_ex, piston_speed=piston_speed, through=out_m, spark=ignite - fire, pulled=pulled, swept=swept,
-               gas_in=induced * (1 - share), energy=trapped * share * released(e['phi'], fuel))
+               gas_in=induced * (1 - share), film=film / (dt * steps), film_T=film_T / np.maximum(film, 1e-12), energy=trapped * share * released(e['phi'], fuel))
     if trace:
         out['trace'] = dict(zip(('angle', 'p', 'T', 'V', 'burned', 'p_in', 'p_ex', 'in_kg_s', 'out_kg_s', 'T_fresh', 'T_burned', 'closed'), (np.array(c).T for c in zip(*lines))))
     return out
