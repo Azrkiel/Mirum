@@ -148,7 +148,13 @@ the file is the design's output and must produce one solid (MEL-C020).
 | `shell` | `target` solid; `remove` face selector or list of them; `thickness` length > 0 | solid |
 | `pattern` | `target` solid; `arrangement` ("linear", "polar"); `count` dimensionless whole number 2..256; linear: `direction` ("X", "Y", "Z") and `spacing` length > 0; polar: `axis` ("X", "Y", "Z") and `step` angle > 0 with count × step <= 360 deg | solid set |
 | `sweep` | `profile` closed sketch; `path` open sketch | solid |
-| `loft` | `profiles` list of >= 2 closed sketches; `mode` ("ruled", "smooth") | solid |
+| `loft` | `profiles` list of >= 2 closed sketches; `mode` ("ruled", "smooth", "fair") | solid |
+
+`loft` modes: "ruled" has straight walls between neighbouring profiles. "smooth" is OpenCASCADE's own approximation, which may swell
+well past the profiles between them; it is kept as it was for designs that use it. "fair" (added 2026-12-29) goes through every
+profile with continuous curvature and is held between neighbours (at most about 1 % of the whole change past them). Corners that a
+profile has become edges along the body. An end profile smaller than 12 % of its neighbour closes the body to a rounded tip. See
+`docs/smooth-bodies.md`.
 
 The field set of `pattern` depends on `arrangement`; a field of the other arrangement is MEL-C003.
 

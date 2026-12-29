@@ -27,6 +27,7 @@ def body(car: CarSpec) -> cq.Solid:
     h = car.hardware
     tools = [_cylinder(car.pocket_diameter / 2, car.pocket_depth + 5, (car.length - car.pocket_depth, 0, car.pocket_z), X)]
     tools += [_well(w, side) for w in car.wells() for side in (-1, 1)]
+    tools.append(cq.Solid.makeBox(car.length + 20, car.groove, car.roof + 5, cq.Vector(-10, -car.groove / 2, -5)))
     for w in car.wheels()[:2]:
         half = w['body_half']
         tools.append(_cylinder(h.axle_diameter / 2 + 0.3, 2 * half + 10, (w['x'], -half - 5, w['z']), Y))
@@ -74,9 +75,9 @@ def cartridge(car: CarSpec) -> cq.Solid:
 def eye(car: CarSpec, x: float) -> cq.Shape:
     h = car.hardware
     r, wire = h.eye_inside / 2 + h.eye_wire / 2, h.eye_wire / 2
-    bottom = float(car.body.at(x)['bottom'])
-    ring = cq.Solid.makeTorus(r, wire, cq.Vector(x, 0, bottom - r - wire), X)
-    shank = _cylinder(wire, 6 + wire, (x, 0, bottom - wire), Z)
+    ring = cq.Solid.makeTorus(r, wire, cq.Vector(x, 0, car.line_z), X)
+    foot = car.line_z + r
+    shank = _cylinder(wire, max(float(car.body.at(x)['bottom']), car.roof) + 6 - foot, (x, 0, foot), Z)
     return ring.fuse(shank)
 
 

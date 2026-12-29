@@ -16,7 +16,7 @@ import numpy as np
 from scipy.interpolate import CubicSpline, PchipInterpolator
 
 SWING = 0.01  # a curve may pass its two neighbouring stations by this part of their whole range before it is held back
-DENSE = 721  # points on a section before they are spaced evenly
+DENSE = 361  # points on a section before they are spaced evenly
 QUANTITIES = ('width', 'top', 'bottom', 'wide', 'top_power', 'bottom_power')
 
 

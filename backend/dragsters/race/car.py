@@ -74,6 +74,8 @@ class CarSpec:
     pocket_depth: float = 46.0
     pocket_low: float = 26.2
     eyes: tuple = (30.0, 200.0)
+    line_z: float = 4.0  # height of the guide line, through the middle of both eyes
+    groove: float = 6.4  # width of the channel for line and eyes, cut where the belly comes lower than their top
     density: float = 0.13  # g/cm3 of the body: balsa
     material: str = 'balsa'
     hardware: Hardware = field(default_factory=Hardware)
@@ -94,6 +96,16 @@ class CarSpec:
     def pocket_z(self) -> float:
         return self.pocket_low + self.pocket_diameter / 2
 
+    @property
+    def ring(self) -> float:
+        """Outer diameter of a screw eye."""
+        return self.hardware.eye_inside + 2 * self.hardware.eye_wire
+
+    @property
+    def roof(self) -> float:
+        """Height of the channel over the guide line. Where the belly is higher there is no channel."""
+        return self.line_z + self.ring / 2 + 0.6
+
     def width_at(self, x: float, z: float) -> float:
         """Body width at one height of one section."""
         y, h = self.body.section(self.body.s_of(x), 201)
@@ -101,7 +113,9 @@ class CarSpec:
         return 2 * float(np.interp(z, h[0], y[0])) if inside.any() and h[0][0] < z < h[0][-1] else 0.0
 
     def wheels(self) -> list[dict]:
-        """The four wheels: ``y`` is the middle of the wheel."""
+        """The wheel pairs, front and rear: ``y`` is the middle of the wheel on the left and, mirrored, on the right."""
+        if (found := self.__dict__.get('_wheels')) is not None:
+            return found
         out = []
         for name, wheel, x, inside in (('front', self.front, self.front_axle_x, self.front_inside), ('rear', self.rear, self.rear_axle_x, self.rear_inside)):
             half = self.width_at(x, wheel.diameter / 2) / 2
@@ -112,6 +126,7 @@ class CarSpec:
             else:
                 y = half - self.shell - self.gap - wheel.width / 2
             out.append({'axle': name, 'x': x, 'z': wheel.diameter / 2, 'y': y, 'wheel': wheel, 'inside': inside, 'body_half': half})
+        object.__setattr__(self, '_wheels', out)
         return out
 
     def wells(self) -> list[dict]:
@@ -121,23 +136,21 @@ class CarSpec:
 
     # ---------------------------------------------------------------- what it measures
 
-    def sizes(self) -> dict:
+    def sizes(self, weigh: bool = True) -> dict:
         b, h = self.body, self.hardware
         front, rear = self.wheels()
         hole = h.bearing_outer / 2
         tops = max(q.top for q in self.stations), self.front.diameter, self.rear.diameter
         outer = max(2 * (w['y'] + w['wheel'].width / 2) for w in (front, rear))
         widest = float(b.at(np.linspace(0, self.length, 400))['width'].max())
-        ring = h.eye_inside + 2 * h.eye_wire
-        eye_low = [float(b.at(x)['bottom']) - ring for x in self.eyes]
         return {'length': self.length, 'height': max(tops), 'front_body_width': 2 * front['body_half'], 'rear_body_width': 2 * rear['body_half'],
                 'total_width': max(outer, widest),
                 'front_hole_height': front['z'] - hole - float(b.at(front['x'])['bottom']), 'rear_hole_height': rear['z'] - hole - float(b.at(rear['x'])['bottom']),
                 'front_axle_from_nose': front['x'] - hole, 'rear_axle_from_tail': self.length - rear['x'] - hole,
                 'wheelbase': rear['x'] - front['x'], 'washers': h.washers, 'clips': h.clips, 'pocket_depth': self.pocket_depth, 'pocket_diameter': self.pocket_diameter,
-                'pocket_height': self.pocket_low, 'pocket_wall': self.pocket_wall(), 'eye_inside': h.eye_inside, 'eyes_apart': self.eyes[1] - self.eyes[0] + ring,
-                'eye_above_track': min(eye_low), 'front_wheel_diameter': self.front.diameter, 'front_wheel_width': self.front.width,
-                'rear_wheel_diameter': self.rear.diameter, 'rear_wheel_width': self.rear.width, 'mass': self.weigh()['mass_g']}
+                'pocket_height': self.pocket_low, 'pocket_wall': self.pocket_wall(), 'eye_inside': h.eye_inside, 'eyes_apart': self.eyes[1] - self.eyes[0] + h.eye_wire,
+                'eye_above_track': self.line_z - self.ring / 2, 'front_wheel_diameter': self.front.diameter, 'front_wheel_width': self.front.width,
+                'rear_wheel_diameter': self.rear.diameter, 'rear_wheel_width': self.rear.width, **({'mass': self.weigh()['mass_g']} if weigh else {})}
 
     def pocket_wall(self) -> float:
         """Least distance from the cartridge hole to the outside of the body."""
@@ -160,7 +173,8 @@ class CarSpec:
                 dy = np.maximum(np.maximum(well['inner'] - py, py - well['outer']), 0)
                 dz = np.maximum(pz - top, 0)
                 hit = (dy == 0) & (dz == 0)
-                least = min(least, -1.0 if hit.any() else float(np.hypot(dy, dz).min()))
+                deep = np.minimum(np.minimum(py - well['inner'], well['outer'] - py), top - pz)  # how far the outline lies inside the well
+                least = min(least, -float(deep[hit].max()) if hit.any() else float(np.hypot(dy, dz).min()))
             out[f'{well["axle"]}_well'] = least
             out[f'{well["axle"]}_to_pocket'] = float(self.length - self.pocket_depth - (well['x'] + well['radius'])) if well['axle'] == 'rear' else np.inf
             out[f'{well["axle"]}_web'] = 2 * well['inner']
@@ -191,6 +205,9 @@ class CarSpec:
                 high = np.where(inside & np.isfinite(floor), np.maximum(roof - floor, 0), 0)
                 area -= 2 * w * high
                 moment -= 2 * w * high * np.where(np.isfinite(floor), (roof + floor) / 2, 0)
+        belly = z[:, 0]
+        cut = np.maximum(self.roof - belly, 0) * self.groove
+        area, moment = area - cut, moment - cut * (self.roof + np.minimum(belly, self.roof)) / 2
         hole = x > self.length - self.pocket_depth
         ring = np.pi * self.pocket_diameter**2 / 4
         area, moment = area - np.where(hole, ring, 0), moment - np.where(hole, ring * self.pocket_z, 0)
@@ -206,7 +223,7 @@ class CarSpec:
             parts.append((f'{w["axle"]} axle, bearings, clips', axle + small - bored, w['x'], w['z']))
             turning += 2 * w['wheel'].turning(h.axle_diameter) + axle / 2 * (h.axle_diameter / w['wheel'].diameter) ** 2
         for k, ex in enumerate(self.eyes):
-            parts.append((f'screw eye {k + 1}', h.eye_mass, ex, float(b.at(ex)['bottom'])))
+            parts.append((f'screw eye {k + 1}', h.eye_mass, ex, self.line_z))
         parts.append(('sealer and paint', h.finish_mass, parts[0][2], parts[0][3]))
         mass = sum(p[1] for p in parts)
         found = {'mass_g': mass, 'body_volume_mm3': volume, 'x': sum(p[1] * p[2] for p in parts) / mass, 'z': sum(p[1] * p[3] for p in parts) / mass,

@@ -3,7 +3,8 @@
 1. The air outside the thin layer at the skin, without friction: source panels on the body and its mirror images in the track
    and in Y = 0 (a track that moves with the air has no layer of its own, so a mirror image is what it does).
 2. The layer at the skin along strips from nose to tail: laminar by Thwaites, transition by Michel, turbulent by Head.
-   It gives the friction, and what is left in the wake gives the drag that comes with it (Squire and Young).
+   It gives the friction. Its thickness pushes the outer air away, and 1 and 2 take turns until they agree. That is what
+   keeps the pressure at the tail from coming back in full, which is the other half of the drag of a body.
 3. The flat tail: suction behind it by Hoerner's rule, from the friction in front.
 
 It sees what a body's outline does. It does not see wheel wells, wheels or gaps, and past a separation it is only a warning.
@@ -14,11 +15,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
+from scipy.linalg import lu_factor, lu_solve
 
 from .law import Body
 
 NU = 1.5e-5
-SEPARATES = 2.6  # shape factor at which a turbulent layer lets go of the wall (Head: 1.8 to 2.8)
+SEPARATES = 1.65  # shape factor past which a layer this thin stops following the skin: where the 3D solutions flatten out
+RECOVERS = 0.3  # part of the outer pressure rise that still arrives after that
+ROUNDS = 5  # of layer and outer air, each for the other
+THICKEST, MOST_BLOWING = 2.8, 0.12  # past these the layer has let go and the two no longer hold each other
 
 
 @dataclass(frozen=True)
@@ -28,7 +33,6 @@ class Air:
     friction: float
     form: float
     base: float
-    separated: float  # estimate of the extra drag of parts where the air lets go
     lift_area: float
     pitch_volume: float  # nose-up moment about the origin, mm3
     wetted: float
@@ -36,6 +40,7 @@ class Air:
     let_go: float  # share of the skin with separated air
     pressure: np.ndarray  # pressure coefficient on the panels, (along, around)
     x: np.ndarray
+    shape_factor: np.ndarray  # of the layer; it lets go near ``SEPARATES``
 
 
 def _quads(points: np.ndarray):
@@ -48,60 +53,73 @@ def _quads(points: np.ndarray):
     return corners, middle, normal / np.maximum(size, 1e-30)[:, None], size / 2
 
 
-def _pull(at: np.ndarray, corners: np.ndarray, middle: np.ndarray, normal: np.ndarray, area: np.ndarray) -> np.ndarray:
-    """Velocity at ``at`` (m, 3) from panels of source strength 1, ``(m, n, 3)``: four point sources each, exact enough beyond a panel's size."""
-    # 2 x 2 Gauss points of each quad, by its bilinear map
+def _points(corners: np.ndarray):
+    """The 2 x 2 Gauss points of each quad, by its bilinear map."""
     g = 0.5 / np.sqrt(3)
-    out = np.zeros((len(at), len(corners), 3))
     for u in (0.5 - g, 0.5 + g):
         for v in (0.5 - g, 0.5 + g):
-            p = (1 - u) * (1 - v) * corners[:, 0] + u * (1 - v) * corners[:, 1] + u * v * corners[:, 2] + (1 - u) * v * corners[:, 3]
-            r = at[:, None, :] - p[None]
-            out += r / np.maximum((r * r).sum(axis=-1), 1e-18)[..., None] ** 1.5 * (area / 4)[None, :, None]
-    return out / (4 * np.pi)
+            yield (1 - u) * (1 - v) * corners[:, 0] + u * (1 - v) * corners[:, 1] + u * v * corners[:, 2] + (1 - u) * v * corners[:, 3]
 
 
-def outer_flow(points: np.ndarray, tail_points: np.ndarray | None):
-    """(speed / free speed on the panels, velocity vectors, normals, areas, middles) of the body part of the grid."""
-    whole = points if tail_points is None else np.concatenate([points, tail_points], axis=0)
-    corners, middle, normal, area = _quads(whole)
-    inward = (normal[:, 1] * middle[:, 1]).sum() < 0
-    normal = -normal if inward else normal
-    real = area > 1e-12
-    corners, middle, normal, area = corners[real], middle[real], normal[real], area[real]
-    pull = np.zeros((len(middle), len(middle), 3))
-    for flip in ((1, 1, 1), (1, -1, 1), (1, 1, -1), (1, -1, -1)):
-        sign = np.array(flip, float)
-        pull += _pull(middle, corners * sign, middle * sign, normal * sign, area)
-    k = np.arange(len(middle))
-    pull[k, k] = pull[k, k] - _pull_self(middle, corners, area)  # its own panel pushes with 1/2 along the normal instead
-    matrix = np.einsum('mnk,mk->mn', pull, normal)
-    matrix[k, k] += 0.5
-    stream = np.array([1.0, 0, 0])
-    strength = np.linalg.solve(matrix, -normal @ stream)
-    velocity = stream + np.einsum('mnk,n->mk', pull, strength)
-    velocity -= (velocity * normal).sum(axis=1)[:, None] * normal
-    full = np.zeros((len(real), 3))
-    full[real] = velocity
-    keep = (points.shape[0] - 1) * (points.shape[1] - 1)
-    spread = np.zeros((len(real), 3))
-    spread[real] = normal
-    sizes = np.zeros(len(real))
-    sizes[real] = area
-    mids = np.zeros((len(real), 3))
-    mids[real] = middle
-    return full[:keep], spread[:keep], sizes[:keep], mids[:keep]
+def _pull(at: np.ndarray, corners: np.ndarray, area: np.ndarray) -> np.ndarray:
+    """Velocity at ``at`` (m, 3) from panels of source strength 1, ``(3, m, n)``: four point sources each, exact enough beyond a panel's size."""
+    out = np.zeros((3, len(at), len(corners)))
+    share = area / (16 * np.pi)
+    for p in _points(corners):
+        r = [at[:, k, None] - p[None, :, k] for k in range(3)]
+        far = r[0] * r[0] + r[1] * r[1] + r[2] * r[2]
+        np.maximum(far, 1e-18, out=far)
+        weight = share / (far * np.sqrt(far))
+        for k in range(3):
+            out[k] += r[k] * weight
+    return out
+
+
+class Outer:
+    """The air outside the layer at the skin, for one shape: solve it once, then again for a skin that the layer has thickened."""
+
+    def __init__(self, points: np.ndarray, tail_points: np.ndarray | None):
+        whole = points if tail_points is None else np.concatenate([points, tail_points], axis=0)
+        corners, middle, normal, area = _quads(whole)
+        normal = -normal if (normal[:, 1] * middle[:, 1]).sum() < 0 else normal
+        self.real = area > 1e-12
+        self.keep = (points.shape[0] - 1) * (points.shape[1] - 1)
+        self.all = middle, normal, area
+        corners, middle, self.normal, self.area = corners[self.real], middle[self.real], normal[self.real], area[self.real]
+        pull = np.zeros((3, len(middle), len(middle)))
+        for flip in ((1, 1, 1), (1, -1, 1), (1, 1, -1), (1, -1, -1)):
+            sign = np.array(flip, float)
+            pull += _pull(middle, corners * sign, area)
+        k = np.arange(len(middle))
+        pull[:, k, k] -= _pull_self(middle, corners, area).T  # its own panel pushes with 1/2 along the normal instead
+        self.pull = pull
+        matrix = sum(pull[k] * self.normal[:, k, None] for k in range(3))
+        here = np.arange(len(middle))
+        matrix[here, here] += 0.5
+        self.solver = lu_factor(matrix)
+
+    def flow(self, blowing: np.ndarray | None = None):
+        """(speed vectors on every panel, pressure coefficients), with air pushed out of the skin at ``blowing`` (parts of the free speed)."""
+        stream = np.array([1.0, 0, 0])
+        out = -self.normal @ stream
+        if blowing is not None:
+            full = np.zeros(len(self.real))
+            full[:self.keep] = blowing
+            out = out + full[self.real]
+        strength = lu_solve(self.solver, out)
+        velocity = stream + np.stack([part @ strength for part in self.pull], axis=1)
+        velocity -= (velocity * self.normal).sum(axis=1)[:, None] * self.normal
+        full = np.zeros((len(self.real), 3))
+        full[self.real] = velocity
+        return full, 1 - (full**2).sum(axis=1)
 
 
 def _pull_self(middle, corners, area):
     out = np.zeros((len(middle), 3))
-    g = 0.5 / np.sqrt(3)
-    for u in (0.5 - g, 0.5 + g):
-        for v in (0.5 - g, 0.5 + g):
-            p = (1 - u) * (1 - v) * corners[:, 0] + u * (1 - v) * corners[:, 1] + u * v * corners[:, 2] + (1 - u) * v * corners[:, 3]
-            r = middle - p
-            out += r / np.maximum((r * r).sum(axis=-1), 1e-18)[:, None] ** 1.5 * (area / 4)[:, None]
-    return out / (4 * np.pi)
+    for p in _points(corners):
+        r = middle - p
+        out += r / np.maximum((r * r).sum(axis=-1), 1e-18)[:, None] ** 1.5 * (area / (16 * np.pi))[:, None]
+    return out
 
 
 def layer(along: np.ndarray, speed: np.ndarray, width: np.ndarray, nu: float = NU, trip: float | None = None):
@@ -142,7 +160,7 @@ def layer(along: np.ndarray, speed: np.ndarray, width: np.ndarray, nu: float = N
         turbulent = k >= turned
         if k and turbulent.any():
             first = k == turned
-            t = np.where(first, np.maximum(thin[k], 320 * nu / u[k]) if False else thin[k], t)
+            t = np.where(first, thin[k], t)
             h1 = np.where(first, h1_of(1.45), h1)
             go_on = turbulent & ~first
             if go_on.any():
@@ -173,8 +191,13 @@ def layer(along: np.ndarray, speed: np.ndarray, width: np.ndarray, nu: float = N
     return theta, shape, np.maximum(rub, 0), turned, let_go
 
 
-def air(body: Body, *, speed: float = 20.0, along: int = 56, around: int = 15, trip_mm: float | None = None, tail_open: float = 0.0) -> Air:
-    """The estimate for one body. ``tail_open`` is the area (mm2) of a flat tail that something fills, such as a cartridge."""
+def air(body: Body, *, trip_mm: float | None = None, **options) -> Air:
+    """The estimate for one body, its layer turbulent from ``trip_mm`` on, or as late as theory allows. Options as in ``airs``."""
+    return airs(body, (trip_mm,), **options)[0]
+
+
+def airs(body: Body, trips, *, speed: float = 20.0, along: int = 56, around: int = 15, tail_open: float = 0.0) -> list[Air]:
+    """The estimate for each of several trip places. ``tail_open`` is the area (mm2) of a flat tail that something fills, such as a cartridge."""
     s = np.linspace(0, 1, along)
     points = body.grid(along, around, s) / 1e3
     tail = None
@@ -183,35 +206,41 @@ def air(body: Body, *, speed: float = 20.0, along: int = 56, around: int = 15, t
         middle = np.array([0.0, 0.0, (end[0, 2] + end[-1, 2]) / 2])
         reach = 1.25 * np.sqrt(4 * float(body.areas(body.length)[0]) / np.pi) * 2 / 1e3
         tail = np.stack([np.stack([end[:, 0] + reach * f, end[:, 1] * (1 - f), middle[2] + (end[:, 2] - middle[2]) * (1 - f)], axis=-1) for f in (.12, .3, .55, .8, 1.0)])
-    velocity, normal, area, middle = outer_flow(points, tail)
+    outer = Outer(points, tail)
+    middle, normal, area = (v[:outer.keep] for v in outer.all)
     shape = (along - 1, around - 1)
-    v = np.linalg.norm(velocity, axis=1).reshape(shape)
-    cp = 1 - v**2
     size, n, m = area.reshape(shape), normal.reshape(*shape, 3), middle.reshape(*shape, 3)
     path = np.concatenate([np.zeros((1, shape[1])), np.cumsum(np.linalg.norm(np.diff(m, axis=0), axis=-1), axis=0)]) + np.linalg.norm(m[0] - points[0, :1], axis=-1)
-    step = np.gradient(path, axis=0)
-    width = size / np.maximum(step, 1e-9)
-    theta, factor, rub, turned, let_go = layer(path, v * speed, width, trip=None if trip_mm is None else trip_mm / 1e3)
-    q = v**2
-    lean = velocity.reshape(*shape, 3)[..., 0] / np.maximum(v, 1e-6)
-    friction = 2 * float((rub * q * size * lean).sum()) * 1e6
-    rows, cols = np.indices(shape)
-    gone = rows >= let_go[None, :]
-    last = np.minimum(let_go, shape[0] - 1)
-    end = (last, np.arange(shape[1]))
-    wake = 2 * float((2 * theta[end] * width[end] * v[end] ** ((np.minimum(factor[end], 2.4) + 5) / 2)).sum()) * 1e6
-    form = max(wake - friction, 0.0)
-    back = float(body.areas(body.length)[0]) if not body.round_tail else 0.0
-    left = max(back - tail_open, 0.0)
-    base = 0.0
-    if left > 0:
-        base = 0.029 * (back / max(friction, 1e-6)) ** 0.5 * left
-        base = min(base, 0.25 * left)
-    # where the air has let go the pressure stays near what it was there instead of rising again
-    held = cp[end][None, :]
-    separated = 2 * float((np.where(gone, np.maximum(cp - np.minimum(held, 0.0), 0), 0) * np.maximum(n[..., 0], 0) * size).sum()) * 1e6
-    lift = -2 * float((cp * n[..., 2] * size).sum()) * 1e6
-    pitch = 2 * float((cp * (n[..., 2] * m[..., 0] - n[..., 0] * m[..., 2]) * size).sum()) * 1e9
-    at_x = m[np.minimum(turned, shape[0] - 1), np.arange(shape[1]), 0]
-    return Air(friction + form + base + separated, friction, form, base, separated, lift, pitch, 2 * float(size.sum()) * 1e6, float(at_x.mean()) * 1e3,
-               float((gone * size).sum() / size.sum()), cp, m[..., 0] * 1e3)
+    width = size / np.maximum(np.gradient(path, axis=0), 1e-9)
+    first, still = outer.flow()
+    out = []
+    for trip_mm in trips:
+        velocity, whole = first, still
+        blowing = np.zeros(shape)
+        for _ in range(ROUNDS):
+            v = np.maximum(np.linalg.norm(velocity[:outer.keep], axis=1).reshape(shape), 0.02)
+            theta, factor, rub, turned, let_go = layer(path, v * speed, width, trip=None if trip_mm is None else trip_mm / 1e3)
+            # The layer pushes the air outside away from the skin: the same as air that seeps out of it.
+            thick = theta * np.minimum(factor, THICKEST) * v * width
+            wanted = np.gradient(thick, axis=0) / np.maximum(np.gradient(path, axis=0), 1e-9) / np.maximum(width, 1e-9)
+            blowing = blowing + 0.6 * (np.clip(wanted, -0.05, MOST_BLOWING) - blowing)
+            velocity, whole = outer.flow(blowing.ravel())
+        gone = np.arange(shape[0])[:, None] >= let_go[None, :]
+        cp = whole[:outer.keep].reshape(shape)
+        held = cp[np.minimum(let_go, shape[0] - 1), np.arange(shape[1])]
+        cp = np.where(gone & (cp > held), held + RECOVERS * (cp - held), cp)
+        v = np.linalg.norm(velocity[:outer.keep], axis=1).reshape(shape)
+        lean = velocity[:outer.keep].reshape(*shape, 3)[..., 0] / np.maximum(v, 1e-6)
+        friction = 2 * float((rub * v**2 * size * lean).sum()) * 1e6
+        # Without friction the push on nose and tail cancels out. What is left is what the layer took from the tail.
+        rest = np.arange(len(whole)) >= outer.keep
+        form = 2e6 * float(-((cp.ravel() - still[:outer.keep]) * normal[:, 0] * area).sum() + (still * outer.all[1][:, 0] * outer.all[2])[rest].sum())
+        back = float(body.areas(body.length)[0]) if not body.round_tail else 0.0
+        left = max(back - tail_open, 0.0)
+        base = min(0.029 * (back / max(friction, 1e-6)) ** 0.5, 0.25) * left if left > 0 else 0.0
+        lift = -2 * float((cp * n[..., 2] * size).sum()) * 1e6
+        pitch = 2 * float((cp * (n[..., 2] * m[..., 0] - n[..., 0] * m[..., 2]) * size).sum()) * 1e9
+        at_x = m[np.minimum(turned, shape[0] - 1), np.arange(shape[1]), 0]
+        out.append(Air(friction + form + base, friction, form, base, lift, pitch, 2 * float(size.sum()) * 1e6, float(at_x.mean()) * 1e3,
+                   float((gone * size).sum() / size.sum()), cp, m[..., 0] * 1e3, factor))
+    return out

@@ -74,8 +74,8 @@ def judge(season: Season, sizes: dict, *, front_inside: bool, rear_inside: bool)
     for rule in season.limits:
         value = sizes[rule.key]
         room = min([value - rule.low if rule.low is not None else float('inf'), rule.high - value if rule.high is not None else float('inf')])
-        rows.append({'rule': rule.key, 'says': rule.says, 'value': round(float(value), 3), 'low': rule.low, 'high': rule.high, 'unit': rule.unit,
-                     'room': round(float(room), 3), 'passed': bool(room >= -1e-6)})
+        rows.append({'rule': rule.key, 'says': rule.says, 'value': value if isinstance(value, int) else round(float(value), 2), 'low': rule.low, 'high': rule.high, 'unit': rule.unit,
+                     'room': round(float(room), 2), 'passed': bool(room >= -1e-6)})
     if season.opposite_wheels:
         rows.append({'rule': 'inside_out', 'says': 'One axle has its wheels inside the body, the other outside', 'value': f'front {"inside" if front_inside else "outside"}, rear {"inside" if rear_inside else "outside"}',
                      'low': None, 'high': None, 'unit': '', 'room': 0.0, 'passed': front_inside != rear_inside})

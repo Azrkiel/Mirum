@@ -76,7 +76,7 @@ def decode(u: np.ndarray, layout: Layout) -> CarSpec:
 def broken(car: CarSpec) -> tuple[float, dict]:
     """(how far from allowed and buildable, the reasons). 0 is a car that may race and can be made."""
     reasons = {}
-    sizes = car.sizes()
+    sizes = car.sizes(weigh=False)
     for rule in SEASONS[car.season].limits:
         if rule.key == 'mass':  # met by the choice of wood, see ``finish``
             continue
@@ -86,7 +86,7 @@ def broken(car: CarSpec) -> tuple[float, dict]:
             reasons[rule.key] = short
     skins = car.skins()
     for key, value in skins.items():
-        least = {'well': THINNEST, 'pocket': 3.0, 'web': 4.0}[key.rsplit('_', 1)[-1]]
+        least = {'well': THINNEST, 'pocket': 3.0, 'web': 8.0}[key.rsplit('_', 1)[-1]]
         if value < least:
             reasons[key] = least - value
     b = car.body
@@ -120,7 +120,7 @@ def finish(car: CarSpec) -> CarSpec:
     return replace(car, density=max(LIGHTEST, float(car.density_for(least))))
 
 
-def aim(u: np.ndarray, layout: Layout, detail=(36, 10)) -> tuple[float, dict]:
+def aim(u: np.ndarray, layout: Layout, detail=(32, 9)) -> tuple[float, dict]:
     """What the search makes small: seconds for a car that may race, and more than any car needs for one that may not."""
     outside = float(np.sum(np.maximum(-u, 0) + np.maximum(u - 1, 0)))
     try:
@@ -131,11 +131,11 @@ def aim(u: np.ndarray, layout: Layout, detail=(36, 10)) -> tuple[float, dict]:
     if far > 0:
         return 10.0 + far + outside, {'reasons': reasons}
     car = finish(car)
-    rough, calm = drag(car, trip_mm=4.0, detail=detail), drag(car, detail=detail)
-    aero = {k: (rough[k] + calm[k]) / 2 for k in ('drag_area', 'lift_area', 'pitch_volume', 'friction', 'let_go', 'separated')}
+    rough, calm = drag(car, detail=detail)
+    aero = {k: (rough[k] + calm[k]) / 2 for k in ('drag_area', 'lift_area', 'pitch_volume', 'friction', 'let_go')}
     if not np.isfinite(aero['drag_area']) or aero['drag_area'] <= 0:
         return 100.0, {'reasons': {'air': 1}}
-    run = race(as_runner(car, aero), step=1e-3)
+    run = race(as_runner(car, aero), step=2.5e-3)
     light = max(LEAST_LOAD - run['least_front_n'], 0) + max(LEAST_LOAD - run['least_rear_n'], 0)
     return float(run['time_s']) + light * 2 + 0.05 * outside, {'time_s': run['time_s'], 'drag_area': aero['drag_area'], 'mass_g': car.weigh()['mass_g'], 'light': light}
 
@@ -177,3 +177,47 @@ def evolve(function, start: np.ndarray, *, sigma: float, rounds: int, many: int,
         if sigma * root.max() < 2e-4:
             break
     return best, best_value, story
+
+
+# ------------------------------------------------------------------ whole searches
+
+def open_numbers(layout: Layout) -> int:
+    return len(_bounds(layout))
+
+
+def hunt(layout: Layout, seed: int, *, minutes: float = 10.0, rounds: int = 5000, many: int = 20, start=None, tell=None) -> dict:
+    """One search from random cars (or, to go on with it, from ``start``), as a plain record."""
+    import time
+    rng, end, tried = np.random.default_rng(seed), time.monotonic() + 60 * minutes, [0]
+
+    class Enough(Exception):
+        pass
+    best = {'value': np.inf, 'u': None, 'story': []}
+
+    def one(u):
+        found = aim(u, layout)
+        tried[0] += 1
+        if found[0] < best['value']:
+            best.update(value=found[0], u=np.array(u))
+        if time.monotonic() > end:
+            raise Enough
+        return found
+
+    def each(round_, value, found):
+        best['story'].append(float(value))
+        if tell:
+            tell(round_, tried[0], float(value))
+    try:
+        # the least impossible of a handful of random cars, so that the search does not begin in a corner
+        middle = np.asarray(start, float) if start is not None else min((rng.random(open_numbers(layout)) for _ in range(60)), key=lambda u: one(u)[0])
+        evolve(one, middle, sigma=0.25 if start is None else 0.04, rounds=rounds, many=many, rng=rng, tell=each)
+    except Enough:
+        pass
+    legal = best['value'] < 10
+    return {'layout': [layout.season, layout.front_inside, layout.rear_inside], 'name': layout.name, 'seed': seed, 'tried': tried[0], 'value': float(best['value']), 'u': [float(q) for q in best['u']],
+            'story': best['story'], 'car': finish(decode(best['u'], layout)).record() if legal else None}
+
+
+def layouts(season: str) -> list[Layout]:
+    every = [Layout(season, f, r) for f in (True, False) for r in (True, False)]
+    return [q for q in every if not SEASONS[season].opposite_wheels or q.front_inside != q.rear_inside]

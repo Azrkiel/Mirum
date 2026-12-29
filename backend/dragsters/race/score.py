@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 
 import numpy as np
-from smooth.panels import air
+from smooth.panels import airs
 
 from .car import CarSpec
 from .run import Car, Cartridge, race
@@ -19,31 +19,40 @@ CARTRIDGE_AREA = np.pi * 18.6**2 / 4  # it sticks out of the tail and fills that
 @dataclass(frozen=True)
 class Added:
     """Drag area (mm2) per mm2 of ... , fitted to 3D flow solutions."""
-    outside_wheel: float = 0.55  # frontal area (diameter x width) of a wheel in the open
-    outside_disc: float = 0.006  # both faces of it
-    open_well: float = 0.10  # opening of a wheel well in the bottom
-    eye: float = 1.0  # frontal area of the wire of a screw eye
+    outside_wheel: float = 0.72  # frontal area (diameter x width) of a thin wheel in the open, with what it does to the body beside it
+    outside_wide: float = 0.038  # more of the same for each mm of its width
+    inside_wheel: float = 1.9  # the part of a wheel inside the body that shows below the belly just ahead of it: height x width
+    eye: float = 1.0  # frontal area of the wire of a screw eye outside the channel
     cartridge: float = 0.12  # its own cross section, behind the tail
 
 
 ADDED = Added()
 
 
-def drag(car: CarSpec, *, trip_mm: float | None = None, detail: tuple = (44, 12), added: Added = ADDED) -> dict:
-    found = air(car.body, trip_mm=trip_mm, along=detail[0], around=detail[1], tail_open=CARTRIDGE_AREA)
-    rows = {'skin friction': found.friction, 'shape': found.form + found.separated, 'flat tail': found.base, 'cartridge': added.cartridge * CARTRIDGE_AREA}
+def drag(car: CarSpec, *, detail: tuple = (44, 12), added: Added = ADDED) -> tuple[dict, dict]:
+    """The air's hold on the car with a skin that is turbulent from the nose (sealed and sanded by hand) and one that is laminar as long as theory allows."""
+    return tuple(_add(car, found, added) for found in airs(car.body, (4.0, None), along=detail[0], around=detail[1], tail_open=CARTRIDGE_AREA))
+
+
+def _add(car: CarSpec, found, added: Added) -> dict:
+    rows = {'skin friction': found.friction, 'shape': found.form, 'flat tail': found.base, 'cartridge': added.cartridge * CARTRIDGE_AREA}
     for w in car.wheels():
         k, name = w['wheel'], w['axle']
         if w['inside']:
-            z = float(car.body.at(w['x'])['bottom'])
-            chord = 2 * np.sqrt(max((k.diameter / 2 + car.arch_gap) ** 2 - max(w['z'] - z, 0) ** 2, 0)) if z > 0 else k.diameter
-            rows[f'{name} wheel wells'] = 2 * added.open_well * chord * (k.width + 2 * car.gap)
+            rows[f'{name} wheels'] = 2 * added.inside_wheel * shows(car, w) * k.width
         else:
-            rows[f'{name} wheels'] = 2 * (added.outside_wheel * k.diameter * k.width + added.outside_disc * 2 * np.pi * k.diameter**2 / 4)
+            rows[f'{name} wheels'] = 2 * (added.outside_wheel + added.outside_wide * k.width) * k.diameter * k.width
     h = car.hardware
-    rows['screw eyes'] = 2 * added.eye * h.eye_wire * 2 * (h.eye_inside + h.eye_wire)
+    out = [np.clip((float(car.body.at(x)['bottom']) - (car.line_z - car.ring / 2)) / car.ring, 0, 1) for x in car.eyes]
+    rows['screw eyes'] = added.eye * h.eye_wire * 2 * (h.eye_inside + h.eye_wire) * float(sum(out))
     return {'drag_area': float(sum(rows.values())), 'parts': {k: float(v) for k, v in rows.items()}, 'lift_area': found.lift_area, 'pitch_volume': found.pitch_volume,
-            'friction': found.friction, 'let_go': found.let_go, 'separated': found.separated}
+            'friction': found.friction, 'let_go': found.let_go}
+
+
+def shows(car: CarSpec, w: dict) -> float:
+    """How far a wheel inside the body stands out below the belly where the air meets it: just ahead of its well, and at the well."""
+    ahead = w['x'] - w['wheel'].diameter / 2 - car.arch_gap
+    return float(np.mean(car.body.at(np.clip([ahead - 6, ahead, w['x'] - w['wheel'].diameter / 3], 0, car.length))['bottom']))
 
 
 def as_runner(car: CarSpec, aero: dict, mass_g: float | None = None) -> Car:
@@ -58,8 +67,8 @@ def as_runner(car: CarSpec, aero: dict, mass_g: float | None = None) -> Car:
 
 def score(car: CarSpec, cartridge: Cartridge = Cartridge(), **options) -> dict:
     """Time with the skin's layer turbulent from the nose, with it laminar as long as theory allows, and their mean, which the search uses."""
-    rough, calm = drag(car, trip_mm=4.0, **options), drag(car, **options)
-    mean = {k: (rough[k] + calm[k]) / 2 for k in ('drag_area', 'lift_area', 'pitch_volume', 'friction', 'let_go', 'separated')}
+    rough, calm = drag(car, **options)
+    mean = {k: (rough[k] + calm[k]) / 2 for k in ('drag_area', 'lift_area', 'pitch_volume', 'friction', 'let_go')}
     runs = [race(as_runner(car, a), cartridge) for a in (rough, calm, mean)]
     return {'time_s': runs[2]['time_s'], 'time_rough_s': runs[0]['time_s'], 'time_calm_s': runs[1]['time_s'], 'run': runs[2], 'aero': mean, 'rough': rough, 'calm': calm,
             'weight': car.weigh()}
