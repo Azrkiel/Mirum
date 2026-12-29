@@ -1,0 +1,17 @@
+language mirum "0.5";
+// A fan on a box with its battery, a fuse and a switch.
+assembly desk_fan_body {
+  use part case_design = case;
+  use part lid_design = lid;
+  use assembly pack = battery_pack_18650_3_1;
+  use assembly fuse = fuse;
+  use assembly rocker = switch_rocker;
+  use assembly fan = fan;
+  place case = case_design;
+  place lid = lid_design;
+  place battery = pack { move = [-34 mm, 18 mm, 7 mm]; }
+  place fuse_holder = fuse { move = [-20 mm, -20 mm, 7.9 mm]; }
+  place switch = rocker { turn = [["X", 90 deg]]; move = [20 mm, -35 mm, 45 mm]; }
+  place blower = fan { turn = [["Z", 90 deg], ["X", 90 deg]]; move = [0 mm, 5 mm, 123 mm]; }
+  check no_interference;
+}

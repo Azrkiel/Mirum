@@ -129,6 +129,14 @@ class _Place:
             y, z = -y, -z
         return f'[{mm(self.middle[0] + self.cos * x - self.sin * y)}, {mm(self.middle[1] + self.sin * x + self.cos * y)}, {mm(self.z + z)}]'
 
+    def there(self, spot, turned: bool = False) -> tuple:
+        """The same for numbers: a place, or with ``turned`` only a direction."""
+        x, y, z = spot
+        if self.back:
+            y, z = -y, -z
+        x, y = self.cos * x - self.sin * y, self.sin * x + self.cos * y
+        return (x, y, z) if turned else (self.middle[0] + x, self.middle[1] + y, self.z + z)
+
     def own(self, x: float, y: float) -> tuple:
         """A place of the board as the part sees it."""
         x, y = x - self.middle[0], y - self.middle[1]
@@ -150,6 +158,26 @@ def _seen(p: dict, w: float, d: float, height: float, at: _Place, look: dict) ->
     if p['name'][:1].upper() == 'D' and re.fullmatch(r'(LED_)?\d{4}.*', says):  # a diode of that size is one that shines
         kind = 'led'
     return forms.Body(round(w, 3), round(d, 3), round(height, 3), bool(p['round']), tuple(sorted(pads)), tuple(sorted(holes)), says, kind, round(look['thickness'] + REACH, 3))
+
+
+def sockets(look: dict) -> dict:
+    """{J1.1: {at, way}}: where a wire goes on at each pin of a connector, from the lower left corner of the board's lower side, and which way it leaves."""
+    out = {}
+    pads = {piece['pad']: [sum(c[k] for c in piece['corners']) / len(piece['corners']) for k in (0, 1)]
+            for layer in look.get('copper') or () for piece in layer['pieces'] if piece.get('of') == 'pad' and piece.get('pad')}
+    for p in look['parts']:
+        if not (CONNECTOR.match(p['name']) or CONNECTOR.match(p.get('footprint') or '')) or not p['height']:
+            continue
+        c, at = p['corners'], _Place(p, look['thickness'])
+        d, screws = math.dist(c[1], c[2]), 'screw' in (p.get('footprint') or '').lower()
+        for pad, spot in pads.items():
+            name, _, number = pad.partition(' pin ')
+            if name != p['name']:
+                continue
+            x, y = at.own(*spot)
+            own, way = ((x, d * 0.05, p['height'] * 0.30), (0, -1, 0)) if screws else ((x, y, p['height']), (0, 0, 1))
+            out[f'{name}.{number}'] = {'at': [round(v, 4) for v in at.there(own)], 'way': [round(v, 9) + 0.0 for v in at.there(way, turned=True)]}
+    return out
 
 
 def _called(b: forms.Body) -> str:

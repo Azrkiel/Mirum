@@ -12,9 +12,11 @@ on:
       - "docs/circuits.md"
       - "docs/boards.md"
       - "docs/components.md"
+      - "docs/devices.md"
       - "examples/assemblies/**"
       - "examples/boards/**"
       - "examples/circuits/**"
+      - "examples/devices/**"
       - "chatgpt_connection/provider.py"
       - "backend/cem/**"
       - "backend/dragsters/**"
@@ -212,6 +214,7 @@ jobs:
             examples/assemblies
             examples/boards
             examples/circuits
+            examples/devices
             mirum_terminal/tests
       - uses: actions/download-artifact@v4
         with:
@@ -247,6 +250,11 @@ jobs:
           "$mirum" circuit "$(ls drawn/*/circuit.cir)" --no-view --out deck
           "$mirum" circuit examples/circuits/counter.cir --no-view --out counter
           "$RUNNER_TEMP/browser/bin/python" mirum_terminal/tests/circuit_in_browser.py shots/circuit drawn/*/circuit.html counter/*/circuit.html deck/*/circuit.html
+      - name: Wire a desk fan and keep its page
+        run: |
+          mirum="$(uv tool dir --bin)/mirum"
+          "$mirum" build examples/devices/desk-fan/desk-fan.mir --no-view --out wired
+          mkdir -p shots/wiring && cp wired/*/wiring.html wired/*/wires.csv shots/wiring/
       - name: Make a board, open its KiCad files again and use both pages in Chrome
         run: |
           mirum="$(uv tool dir --bin)/mirum"

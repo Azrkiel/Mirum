@@ -1,0 +1,18 @@
+language mirum "0.5";
+// color #2f4f4a
+part roof
+{
+  sketch outline_1 { plane = "XZ"; offset = 0 mm; profile = [["start", 52 mm, 102.5 mm], ["line", "u", 60 mm, "v", 102.5 mm], ["line", "u", 60 mm, "v", 105.5 mm], ["line", "u", 52 mm, "v", 105.5 mm], ["close"]]; }
+  revolve turned_2 { profile = outline_1; axis = "Z"; angle = 360 deg; }
+  sketch outline_3 { plane = "XY"; offset = 104 mm; profile = [["circle", 56 mm, 0 mm, 2.5 mm]]; }
+  extrude block_4 { profile = outline_3; distance = 68 mm; }
+  pattern around_5 { target = block_4; arrangement = "polar"; count = 6; axis = "Z"; step = 60 deg; }
+  boolean with_6 { operation = "union"; target = turned_2; tool = around_5; }
+  sketch outline_7 { plane = "XZ"; offset = 0 mm; profile = [["start", 0 mm, 170 mm], ["line", "u", 63 mm, "v", 170 mm], ["line", "u", 63 mm, "v", 173 mm], ["line", "u", 20 mm, "v", 192 mm], ["line", "u", 16 mm, "v", 199 mm], ["line", "u", 0 mm, "v", 199 mm], ["close"]]; }
+  revolve turned_8 { profile = outline_7; axis = "Z"; angle = 360 deg; }
+  boolean with_9 { operation = "union"; target = with_6; tool = turned_8; }
+  sketch outline_10 { plane = "XY"; offset = 195 mm; profile = [["circle", -14 mm, 0 mm, 2.4 mm]]; }
+  sketch outline_11 { plane = "XZ"; offset = 0 mm; profile = [["start", -14 mm, 195 mm], ["line", "u", -14 mm, "v", 206 mm], ["arc", "via", 14 mm, 14 mm, "u", 14 mm, "v", 206 mm], ["line", "u", 14 mm, "v", 195 mm]]; }
+  sweep wire_12 { profile = outline_10; path = outline_11; }
+  boolean with_13 { operation = "union"; target = with_9; tool = wire_12; }
+}

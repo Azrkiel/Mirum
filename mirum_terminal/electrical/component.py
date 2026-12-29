@@ -264,15 +264,21 @@ def designs(name: str) -> tuple:
     return tuple(s.encode() for s in found.sources) if found else ()
 
 
-def within(units) -> set:
-    """The names of those designs, of [(name, source)], that are a component of Mirum or a piece of one."""
-    units, out = dict(units), set()
+def within(units) -> dict:
+    """Of those designs, [(name, source)], the ones that are a component of Mirum or a piece of one: {name: what the component is called}."""
+    units, out = dict(units), {}
     for name in units:
         if name not in out and (found := by_name(name)):
             pieces = {_named(s): s.encode() for s in found.sources}
             if all(units.get(n) == s for n, s in pieces.items()):
-                out |= set(pieces)
+                out |= {n: out.get(n, found.title) for n in pieces}
     return out
+
+
+def in_model(model, name: str) -> Component | None:
+    """The component that the design ``name`` of a model is, unless someone changed it."""
+    found = of_source(model.sources[name])
+    return found if found is not None and all(model.sources.get(_named(s)) == s.encode() for s in found.sources) else None
 
 
 def _named(source: str) -> str:

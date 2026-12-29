@@ -173,6 +173,9 @@ def _engineering(x: float) -> str:
 
 
 class _Board:
+    FIELDS, KINDS_OF_NAMES = FIELDS, {'part': 'R1', 'source': 'V1', 'hole': 'H1'}
+    UNITS = UNITS
+
     def __init__(self, program, source: bytes, source_id, deadline_s: float, clock):
         self.program, self.source, self.source_id = program, source, source_id
         self.clock, self.until = clock, clock() + deadline_s
@@ -401,7 +404,7 @@ class _Board:
 
     # ------------------------------------------------------------ items
     def fields(self, item: BoardDecl, table: str) -> dict:
-        known, needed = FIELDS[table]
+        known, needed = self.FIELDS[table]
         out = {}
         for f in item.fields:
             if f.name not in known:
@@ -418,7 +421,7 @@ class _Board:
     def named(self, item: BoardDecl, held: dict) -> None:
         if not _PART_NAME.fullmatch(item.name):
             raise self.err('MEL-C037', item.name_span, f'{snippet(item.name)!r} is not a name for a {item.item}: it needs letters and '
-                           'then a number, like ' + {'part': 'R1', 'source': 'V1', 'hole': 'H1'}[item.item])
+                           'then a number, like ' + self.KINDS_OF_NAMES[item.item])
         self.fresh(item)
         held[item.name] = None
 

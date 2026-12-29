@@ -114,7 +114,7 @@ def _legs(b: _Placed) -> dict | None:
     return _row(True, f'{b.name}: there is room for the soldered legs under it')
 
 
-def _plugs(b: _Placed) -> dict | None:
+def _plugs(b: _Placed, joined) -> dict | None:
     headers = [p for p in b.fit['plugs'] if p['pins']]
     if not headers:
         return None
@@ -123,7 +123,8 @@ def _plugs(b: _Placed) -> dict | None:
         low, high = (b.fit['thick'] + p['height'], b.fit['thick'] + PLUG) if not p['back'] else (-PLUG, -p['height'])
         probe, box = _block(p['corners'], low, high)
         for _, leaf in b.hits(probe, box):
-            bad.setdefault(leaf.name, []).append(p['name'])
+            if (b.item, p['name'], leaf.item) not in joined:  # its own wires come out of the plug
+                bad.setdefault(leaf.name, []).append(p['name'])
     if bad:
         return _row(False, f'{b.name}: no room for the plug on ' + '; on '.join(f'{_and(names)}, because {other} is in the way' for other, names in bad.items()) +
                     f'. A plug on a pin header reaches {PLUG:g} mm above the board')
@@ -158,6 +159,12 @@ class Space:
     def cells(self, leaf):
         """The cells that the surface of a part goes through."""
         np = self.np
+        found = [np.unique(cells) for cells, _ in self.surface(leaf)]
+        return np.column_stack(np.unravel_index(np.unique(np.concatenate(found)), self.shape))
+
+    def surface(self, leaf):
+        """Places on the surface of a part, close together, a few at a time: (the cell of each as one number, which sorts faster than three, the places)."""
+        np = self.np
         if leaf.part not in self.meshes:
             import cadquery as cq
             points, faces = cq.Shape(self.shapes[leaf.part]).tessellate(self.cell / 5, 0.3)
@@ -166,16 +173,16 @@ class Space:
         corners = self.meshes[leaf.part] @ place[:, :3].T + place[:, 3]
         a, u, v = corners[:, 0], corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0]
         long = np.sqrt(np.maximum((u ** 2).sum(1), np.maximum((v ** 2).sum(1), ((u - v) ** 2).sum(1))))
-        steps, found = np.ceil(long / (0.6 * self.cell)).astype(int).clip(1), []
+        steps = np.ceil(long / (0.6 * self.cell)).astype(int).clip(1)
         for n in np.unique(steps):
             i, j = np.meshgrid(np.arange(n + 1), np.arange(n + 1), indexing='ij')
             inside = i + j <= n
             s, t = i[inside] / n, j[inside] / n
             chosen = np.flatnonzero(steps == n)
             for part in np.array_split(chosen, max(1, len(chosen) * len(s) // 2_000_000)):
-                at = a[part, None] + s[None, :, None] * u[part, None] + t[None, :, None] * v[part, None]
-                found.append(np.unique(np.floor((at.reshape(-1, 3) - self.origin) / self.cell).astype(int), axis=0))
-        return np.unique(np.concatenate(found), axis=0)
+                at = (a[part, None] + s[None, :, None] * u[part, None] + t[None, :, None] * v[part, None]).reshape(-1, 3)
+                x, y, z = np.floor((at - self.origin) / self.cell).astype(np.int64).T
+                yield (x * self.shape[1] + y) * self.shape[2] + z, at
 
     def around(self, cells) -> set:
         """The rooms that a wire which starts at one of these cells can be in."""
@@ -228,8 +235,8 @@ def _body(space, b: _Placed, plug: dict):
     return None if leaf is None else np.asarray(space.cells(leaf))
 
 
-def check(leaves, touching, compiled, shapes: dict, build, box, wanted=None) -> tuple[list, list]:
-    """(checks, notes) about every circuit board of an assembly. ``leaves`` and ``touching`` are ``worker.Between``'s. Where nobody said what goes where
+def check(leaves, touching, compiled, shapes: dict, build, box, wanted=None, joined=()) -> tuple[list, list]:
+    """(checks, notes) about every circuit board of an assembly. ``joined``: (a board, J1, a wire that ends there), by their places in the assembly. ``leaves`` and ``touching`` are ``worker.Between``'s. Where nobody said what goes where
     (``wanted`` is None), what is wrong is a note: a housing may be half done, or held in a way that Mirum does not see."""
     from mirum_terminal.assembly import board_title
     known = dict(compiled.model.boards)
@@ -248,7 +255,7 @@ def check(leaves, touching, compiled, shapes: dict, build, box, wanted=None) -> 
             boards.append(_Placed(title, plate.item, fit, plate.t, [leaf for leaf in leaves if id(leaf) not in mine], own, shapes, build))
     if not boards or not any(b.around for b in boards):
         return [], []
-    rows = [row for b in boards for row in (_stands(b, touching), _legs(b), _plugs(b)) if row]
+    rows = [row for b in boards for row in (_stands(b, touching), _legs(b), _plugs(b, joined)) if row]
     more, notes = _wires(boards, leaves, shapes, box, wanted)
     rows += more
     if wanted is None:

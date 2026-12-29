@@ -35,10 +35,11 @@ def cell_model(curve, ohms: float, series: int = 1, parallel: int = 1):
     return model
 
 
-def _battery(d: Drawing, curve, ah: float, ohms: float, amps: float, nominal: float, chemistry: str, *, series=1, parallel=1, **more) -> Component:
+def _battery(d: Drawing, curve, ah: float, ohms: float, amps: float, nominal: float, chemistry: str, *, series=1, parallel=1, cuts=None, **more) -> Component:
     full = volts(curve, 0.8) * series
+    short = float(f'{volts(curve, 1.0) * parallel / ohms:.3g}')  # amps that it drives through nothing but itself
     return d.done('battery', cell_model(curve, ohms, series, parallel), ('plus', 'minus'), uses={'charge': (0.8, 0.0, 1.0)},
-                  limits={'gives': amps * parallel}, rated={'open': full}, facts=(
+                  limits={'gives': amps * parallel, 'short': short, **({'cuts': cuts} if cuts else {})}, rated={'open': full}, facts=(
                       ('Voltage', f'{nominal * series:g} V, {full:.3g} V at 80 % charge'), ('Charge', f'{ah * parallel:g} Ah'),
                       ('Energy', f'{nominal * series * ah * parallel:.3g} Wh'), ('May give', f'{amps * parallel:g} A'),
                       ('Resistance', f'{ohms * series / parallel * 1000:.3g} mohm'), ('Chemistry', chemistry), ('ah', f'{ah * parallel:g}')),
@@ -107,7 +108,7 @@ def pouch(d: Drawing, length: float, width: float, thickness: float) -> Componen
         lead.add(lead.tube('YZ', x, bend([(length - 2.6, z), (length + 8, z), (length + 14, r), (length + 20, r)], 3), r))
         d.terminal(name, lead, (x, length + 20, r), BACK)
     ah = round(body * width * t / 1000 * 0.115 / 0.05) * 0.05 or 0.05  # about 425 Wh for a litre
-    return _battery(d, REST, round(ah, 2), round(0.09 / max(ah, 0.05), 4), round(2 * ah, 2), 3.7, 'lithium polymer', title='Lithium pouch battery', size=(width, length + 20, t + 0.06))
+    return _battery(d, REST, round(ah, 2), round(0.09 / max(ah, 0.05), 4), round(2 * ah, 2), 3.7, 'lithium polymer', cuts=round(max(3.0, 4 * ah), 2), title='Lithium pouch battery', size=(width, length + 20, t + 0.06))
 
 
 @family('battery-9v', '9 V battery', 'A 9 V block with its two snaps', 'Batteries')
