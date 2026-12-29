@@ -9,7 +9,7 @@ from hypothesis import strategies as st
 
 from backend.engines import car, cycle, engine, flame, friction, gas, motion, parts, published, waves
 from backend.engines.layout import Layout, name, turning
-from backend.tests.hypothesis_profiles import examples
+from tests.hypothesis_profiles import examples
 
 S2000 = dict(bore=.087, stroke=.084, rod=.153, ratio=11.0, valve_in=.036, valve_ex=.031, lift_in=.0115, lift_ex=.0105, open_in=270, open_ex=265, mid_in=108, mid_ex=110,
              length_in=.30, pipe_in=.052, port_in=6e-5, length_ex=.6, pipe_ex=.040, port_ex=4e-5, direct=0.0, phi=1.12, p_back=1.2e5)
