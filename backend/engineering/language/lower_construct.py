@@ -92,7 +92,7 @@ STEP_FIELDS: dict[str, dict[str, str]] = {
     'copy': {'source': 'solid_or_set'},  # Reverie 0.3 only (R2): an explicit duplicate of a solid
 }
 CHOICES = {'plane': PLANES, 'axis': AXES, 'boolean_op': ('union', 'subtract', 'intersect'),
-           'arrangement': ('linear', 'polar'), 'loft_mode': ('ruled', 'smooth')}
+           'arrangement': ('linear', 'polar'), 'loft_mode': ('ruled', 'smooth', 'fair')}
 PRODUCES = {'sketch': None, 'extrude': 'solid', 'revolve': 'solid', 'boolean': 'solid', 'fillet': 'solid',
             'chamfer': 'solid', 'shell': 'solid', 'pattern': 'solid_set', 'sweep': 'solid', 'loft': 'solid'}
 REQUIRE_FIELDS = ('mass_max', 'density', 'envelope', 'clearance', 'min_wall', 'safety_factor', 'temperature')

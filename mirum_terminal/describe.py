@@ -38,8 +38,8 @@ All fields listed for a step are required. Lengths need a unit (mm, cm, m, in), 
   pattern a { target = b; arrangement = "linear"; count = 4; direction = "X"; spacing = 20 mm; }
   pattern a { target = b; arrangement = "polar"; count = 6; axis = "Z"; step = 60 deg; }
   sweep a { profile = s; path = open_sketch; }
-  loft a { profiles = [s1, s2]; mode = "smooth"; }                  or "ruled"; same plane, rising offsets,
-                                                                     same number of segments
+  loft a { profiles = [s1, s2, s3]; mode = "fair"; }                or "ruled" for straight walls; same plane, rising
+                                                                     offsets, same number of segments
   copy a { source = b; }
 Planes: XY has u=+X, v=+Y, normal +Z. YZ has u=+Y, v=+Z, normal +X. XZ has u=+X, v=+Z, normal -Y, and its offset
 moves toward -Y, so a sketch at y = 30 mm has offset = 0 mm - 30 mm and extrudes toward -Y.
@@ -56,6 +56,12 @@ Rules the compiler enforces:
 - A pattern cannot be the target of another pattern: for a grid, make one pattern for each row.
 - pattern count is a whole number from 2 to 256, at most 256 copies in the whole design, and count * step must not
   exceed 360 deg: for a full circle write step = (360 deg - 0.000001 deg) / count;
+- For every curved body, such as a car shell, hull, bottle, handle, helmet or fairing, use one loft with mode "fair" through 4 to 9 outlines:
+  it goes through each of them, stays between neighbours and curves evenly. Put outlines closer together where the shape changes
+  fast, and repeat an outline where it should stay the same. Outlines that should be round all the way are circles, or lines and
+  arcs that run into each other without a corner; a corner in one of them becomes an edge along the body. Start each
+  outline at the same side. To close an end to a round tip, make the last outline a circle of 0.3 mm radius (or a tiny copy of
+  its neighbour, when that is not a circle). Then cut, shell and join it like any other solid.
 - No loops, functions, comments with instructions, threads, text or trigonometry. Compute positions with sqrt or give
   numbers.'''
 
@@ -125,7 +131,7 @@ Choose one:
   has to decide it and a wrong guess gives another circuit: what feeds it, what it has to drive, or how it is worked. Name the
   likely answers in the question. Never ask what has a usual answer, or what the description or an earlier answer in it already says.
 {"kind": "cannot", "reason": "<one sentence>"}
-  when Reverie cannot make it, such as free-form organic shapes, or when it is not a physical thing.
+  when Reverie cannot make it, such as the likeness of a person or an animal, or when it is not a physical thing.
 "assumed" lists, in short plain sentences, each choice you made that the user did not state. The user reads it to check you
 before anything is built, so for a board name the supply, what each connector is for, and what stays untested. Never claim strength,
 safety or fitness for use.'''

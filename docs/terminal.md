@@ -84,6 +84,7 @@ design is saved with the failed check marked, and the command reports failure.
 | `laptop-enclosure` | A laptop case of 89 parts with a board, battery, cooler, keys and screen as plain blocks, STEP assembly and parts list | Every part valid, no two overlap, gaps around the battery and the cooler |
 | `equipment-bay` | Tray with 8 to 12 modules, STEP assembly and parts list | Fits the bay, every hole lines up |
 | `dragster-*` | Three CO2 dragster bodies, STEP | Size, volume, wall around the cartridge and axles |
+| `race-car` | The fastest legal TSA dragster that Mirum found, complete with wheels, axles, bearings, eyes and cartridge, STEP assembly, drawing and scorecard | Every competition rule, every part valid, no two overlap, wheels turn free |
 
 ```bash
 mirum make rocket-chamber --set channel_count=40 --set wall_thickness_mm=8
@@ -98,6 +99,9 @@ there. `mirum solidworks FOLDER` writes one for a part you made before. See [Sol
 
 `mirum engine` grows a car engine from random ones, in any layout, simulates it down to the flame, the fuel line and the
 sparks, and shows it running on a page where you can tune it. See [Grow a car engine](engines/engine.md).
+
+`mirum race` goes further: it searches for a new car from random shapes, under the rules of the season you name, and builds the
+best one. `mirum race my-car.json` measures and builds a car you changed. See [the race car](dragsters/race.md).
 
 Parts are saved in a new folder in `Mirum` in your home folder, or where `--out` says. `view.html` in that folder is
 the 3D view. It has the mesh inside it and works offline. **Cut through** shows the inside, and **Steps** lists how it was made.

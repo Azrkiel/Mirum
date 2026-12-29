@@ -1,0 +1,144 @@
+{
+ "car": {
+  "season": "2027",
+  "stations": [
+   {
+    "x": 0.0,
+    "width": 0.0,
+    "top": 10.4057,
+    "bottom": 10.4057,
+    "wide": 10.4057,
+    "top_power": 2.0,
+    "bottom_power": 2.0
+   },
+   {
+    "x": 20.4963,
+    "width": 40.2944,
+    "top": 21.1152,
+    "bottom": 3.3683,
+    "wide": 15.6802,
+    "top_power": 1.8997,
+    "bottom_power": 3.0593
+   },
+   {
+    "x": 57.7388,
+    "width": 37.5244,
+    "top": 31.5685,
+    "bottom": 2.446,
+    "wide": 18.6969,
+    "top_power": 2.5808,
+    "bottom_power": 3.9219
+   },
+   {
+    "x": 108.264,
+    "width": 33.8076,
+    "top": 37.4374,
+    "bottom": 2.0324,
+    "wide": 21.5099,
+    "top_power": 4.5624,
+    "bottom_power": 5.3257
+   },
+   {
+    "x": 140.0916,
+    "width": 37.2325,
+    "top": 38.8669,
+    "bottom": 2.196,
+    "wide": 28.6533,
+    "top_power": 3.6554,
+    "bottom_power": 4.2722
+   },
+   {
+    "x": 166.4991,
+    "width": 41.3163,
+    "top": 40.8743,
+    "bottom": 2.9705,
+    "wide": 13.5713,
+    "top_power": 4.3661,
+    "bottom_power": 5.6091
+   },
+   {
+    "x": 214.2394,
+    "width": 40.1638,
+    "top": 58.1507,
+    "bottom": 10.487,
+    "wide": 19.3568,
+    "top_power": 4.3053,
+    "bottom_power": 4.5631
+   },
+   {
+    "x": 255.5843,
+    "width": 32.6183,
+    "top": 51.8803,
+    "bottom": 17.5036,
+    "wide": 31.5334,
+    "top_power": 1.8507,
+    "bottom_power": 2.4178
+   }
+  ],
+  "front_axle_x": 24.8664,
+  "rear_axle_x": 187.2296,
+  "front": {
+   "diameter": 30.1045,
+   "width": 1.5545,
+   "rim": 1.4176,
+   "disc": 0.7,
+   "hub_diameter": 5.0,
+   "hub_width": 4.0,
+   "density": 1.01
+  },
+  "rear": {
+   "diameter": 35.1118,
+   "width": 12.1082,
+   "rim": 0.8,
+   "disc": 0.7,
+   "hub_diameter": 5.0,
+   "hub_width": 4.0,
+   "density": 1.01
+  },
+  "front_inside": false,
+  "rear_inside": true,
+  "front_track": 32.2579,
+  "shell": 2.8,
+  "gap": 0.8,
+  "arch_gap": 1.2,
+  "pocket_diameter": 19.2,
+  "pocket_depth": 45.4401,
+  "pocket_low": 26.2608,
+  "eyes": [
+   57.3971,
+   222.4719
+  ],
+  "line_z": 4.0,
+  "groove": 6.4,
+  "density": 0.164,
+  "material": "balsa",
+  "hardware": {
+   "axle_diameter": 2.0,
+   "axle_density": 1.55,
+   "bearing_outer": 5.0,
+   "bearing_width": 2.3,
+   "bearing_mass": 0.18,
+   "washers": 4,
+   "washer_mass": 0.02,
+   "clips": 4,
+   "clip_mass": 0.04,
+   "eye_inside": 3.4,
+   "eye_wire": 0.9,
+   "eye_mass": 0.25,
+   "finish_mass": 1.5
+  }
+ },
+ "solved": {
+  "by": "OpenFOAM 1912, k-omega SST, 20 m/s, moving track, turning wheels",
+  "drag_area": 725.2,
+  "lift_area": 461.3,
+  "pitch_volume": -81419.6,
+  "friction": 189.2,
+  "parts": {
+   "body and cartridge, friction": 169.9,
+   "body and cartridge, pressure": 220.7,
+   "front wheels": 101.3,
+   "rear wheels": 233.2
+  }
+ }
+}
