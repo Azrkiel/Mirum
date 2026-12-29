@@ -61,9 +61,6 @@ COPY --from=ghcr.io/azrkiel/mirum-native@sha256:141efffd924c35c0169ecb187a682ce8
 RUN sha256sum -c /workspace/native-kernel/mirum-native.sha256     && chown root:root /opt /opt/mirum-native /opt/mirum-native/bin /opt/mirum-native/bin/mirum-native     && chmod 0755 /opt/mirum-native /opt/mirum-native/bin /opt/mirum-native/bin/mirum-native
 COPY data_pipeline/ /workspace/data_pipeline/
 COPY scripts/ /workspace/scripts/
-# The chips that backend/tests/test_reverie_chips.py reads. The rest of the terminal has checks of its own.
-COPY examples/chips/ /workspace/examples/chips/
-COPY mirum_terminal/tests/chips/ /workspace/mirum_terminal/tests/chips/
 COPY output/wing_assembly_oml_reference.json /workspace/output/wing_assembly_oml_reference.json
 COPY docs/testing/cem-coordinate-window-results.json /workspace/docs/testing/cem-coordinate-window-results.json
 COPY pytest.ini /workspace/pytest.ini
