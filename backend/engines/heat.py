@@ -21,6 +21,7 @@ JET, JET_SPEED, JETS = 2.2e-3, 30.0, 2  # m, m/s and how many squirt at the pist
 GROOVES = ((1000.0, 0.0012, 453.0), (400.0, 0.0012, 433.0), (400.0, 0.0020, 413.0))  # W/m2K, height in m and K of the ring in each groove, as SimScale's piston tutorial has them
 LAND, SKIRT = 150.0, 650.0  # W/m2K, from the same tutorial
 EDGE = 0.25  # what of the sum of rings and skirt the crown's edge feels: fitted to 60 random pistons in the slow model, which it repeats within 9 K (rms) on average and 7 K at the hottest place
+LOW = 6.0  # K by which the quick crown reads low at its hottest place, on average over those 60
 SPOT = 1.5  # heat between the exhaust valves over the mean of the head; an assumption
 
 

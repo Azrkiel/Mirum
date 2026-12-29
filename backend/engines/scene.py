@@ -18,6 +18,9 @@ def scene(q: Layout, found: dict, k: int = 0) -> dict:
     size = {name: one(s[name]) for name in ('pin', 'main', 'web', 'main_width', 'pin_width', 'rod_width', 'wrist', 'shank', 'pitch', 'deck', 'height', 'skirt', 'barrel', 'swing', 'tip', 'length')}
     size.update(bore=one(e['bore']), stroke=one(e['stroke']), rod=one(e['rod']), clear=one(e['stroke']) * (2 if q.kind == 'opposed' else 1) / (one(e['ratio']) - 1),
                 valve_in=one(e['valve_in']), valve_ex=one(e['valve_ex']), lead=one(e['lead']) if q.kind == 'opposed' else 0.0)
+    star = 'knuckle' in s
+    if star:
+        size.update({name: one(s[name]) for name in ('knuckle', 'ear', 'link_pin')})
     t = turning(q)
     period = 360.0 if q.two_stroke else 720.0
     middle = (q.rows - 1) / 2
@@ -40,6 +43,8 @@ def scene(q: Layout, found: dict, k: int = 0) -> dict:
         lean = max(abs(d) for d in q.directions())
         if q.spokes > 1 and not flat:
             wide = max(wide, 2 * size['tip'] * np.sin(np.radians(min(lean, 90))) + size['barrel'])
+        first = float(q.directions()[q.spokes // 2])  # the spoke with the master rod
+        links = {d: link(size, d, first) if star and d != first else size['rod'] for d in map(float, q.directions())}
         for n in range(q.shafts):
             off = (n - (q.shafts - 1) / 2) * wide
             way = 1 if n % 2 == 0 else -1
@@ -47,8 +52,36 @@ def scene(q: Layout, found: dict, k: int = 0) -> dict:
             for r in range(q.rows):
                 for m, d in enumerate(q.directions()):
                     part = (m - (q.spokes - 1) / 2) * size['rod_width'] * 1.06 if q.spokes <= 3 else 0.0
-                    cylinders.append({'shaft': n, 'z': (r - middle) * size['pitch'], 'dir': float(d), 'throw': t.throws[r] - n * phase, 'fires': (t.fires[r * q.spokes + m] + n * phase) % period, 'part': part})
+                    cylinders.append({'shaft': n, 'z': (r - middle) * size['pitch'], 'dir': float(d), 'throw': t.throws[r] - n * phase, 'fires': (t.fires[r * q.spokes + m] + n * phase) % period, 'part': part, **({'master': first, 'link': links[float(d)]} if star else {})})
     return {'kind': q.kind, 'period': period, 'size': size, 'shafts': shafts, 'cylinders': cylinders}
+
+
+def _star(r, L, K, a, d, first, long):
+    """In a star one master rod turns on the crank pin, and the others hang on its flanges: (where the rod ``long`` begins, across and up; how far out its piston pin is). ``a``: angle of the crank pin, ``d``: of
+    the cylinder, ``first``: of the master's cylinder, radians from straight up."""
+    pin = np.array([r * np.sin(a), r * np.cos(a)])
+    out = r * np.cos(a - first) + np.sqrt(L * L - (r * np.sin(a - first)) ** 2)
+    if d == first:
+        return pin, out
+    leans = np.arctan2(out * np.sin(first) - pin[0], out * np.cos(first) - pin[1]) + d - first
+    at = pin + K * np.array([np.sin(leans), np.cos(leans)])
+    return at, at[0] * np.sin(d) + at[1] * np.cos(d) + np.sqrt(long**2 - (at[0] * np.cos(d) - at[1] * np.sin(d)) ** 2)
+
+
+def link(size: dict, d: float, first: float) -> float:
+    """Length of the rod of the cylinder at ``d`` degrees, so that its piston comes as near to the head as the master's does."""
+    r, L, K = size['stroke'] / 2, size['rod'], size['knuckle']
+    long = L - K
+    for _ in range(4):
+        top = max(_star(r, L, K, np.radians(d + x), np.radians(d), np.radians(first), long)[1] for x in np.arange(-25, 25, 0.25))
+        long += r + L - top
+    return float(long)
+
+
+def strokes(there: dict) -> list[float]:
+    """m, of every piston: in a star the ones on the master's flanges go a little further than the others."""
+    ways = np.array([[p['way'] for p in pose(there, x)] for x in range(0, 360, 2)])
+    return list(ways.max(axis=0) - ways.min(axis=0))
 
 
 def pose(there: dict, turned: float) -> list[dict]:
@@ -69,6 +102,11 @@ def pose(there: dict, turned: float) -> list[dict]:
             d = np.radians(c['dir'])
             side, up = one['turns'], one['up']
             pin = (r * np.sin(a) * side, r * np.cos(a) * up)
+            if 'master' in c:
+                at, reach = _star(r, L, s['knuckle'], a, d, np.radians(c['master']), c['link'])
+                x, y = one['x'] + np.sin(d) * side * reach, one['y'] + np.cos(d) * up * reach
+                out.append({'way': r + L - reach, 'big': (one['x'] + at[0] * side, one['y'] + at[1] * up, c['z']), 'small': (x, y, c['z']), 'along': (np.sin(d) * side, np.cos(d) * up, 0.0)})
+                continue
             along = (np.sin(d) * side, np.cos(d) * up)
             rel = a - d
             reach = r * np.cos(rel) + np.sqrt(L * L - (r * np.sin(rel)) ** 2)

@@ -8,7 +8,7 @@ mirum engine my-folder --tune my-tune.json   # the same engine with your maps
 ```
 
 Mirum starts from random engines and knows no real one: how many cylinders, in how many rows, round how many shafts and at which angle is all open, and so are a ring of cylinders round the shaft, opposed pistons, and
-two engines that share a car. Good ones have children with one thing changed, weak ones go. The best few are searched on with the slow method, pressure waves in every pipe and a flame in every chamber, and only what
+two engines that share a car. Where four or more cylinders share a crank pin, one master rod carries the other rods on its flanges, as in the radial engines of aircraft. Good ones have children with one thing changed, weak ones go. The best few are searched on with the slow method, pressure waves in every pipe and a flame in every chamber, and only what
 stands there counts. The aim is the most power for the engine's weight.
 
 | Option | What it does |
@@ -35,7 +35,8 @@ stands there counts. The aim is the most power for the engine's weight.
 
 ## What is checked
 
-The chamber (knock, heat, whether the flame reaches the mixture in time, also with less turbulence), the parts (crankshaft, springs, room between the parts), the fuel line from the tank to each injector, the time of
+The chamber (knock, whether the flame reaches the mixture in time, also with less turbulence), how hot pistons and head get ([heat.md](heat.md)), the parts (crankshaft, springs, and on the solids whether pistons, rods, shaft and bores pass each
+other all round a turn), the fuel line from the tank to each injector, the time of
 every spark from idle to the highest speed, the ignition coil in Mirum's circuit engine, and the car: room, gearbox, mounts, cooling, air, exhaust, fuel, electrics, balance and crash space.
 
 ## How sure it is

@@ -114,14 +114,18 @@ def test_the_chamber_that_burns_is_the_chamber_that_was_asked_for(q):
 @settings(max_examples=examples(40))
 @given(st.sampled_from(KINDS), st.floats(0, 720))
 def test_a_piston_is_at_its_top_when_its_cylinder_fires_and_no_rod_changes_its_length(q, turned):
+    """In a star only the master's piston is at its top exactly then. The others, hung on its flanges, come as high a few degrees off."""
     _, _, found = sample(q)
     there = scene.scene(q, found)
     each = 2 if q.kind == 'opposed' else 1
     assert len(there['cylinders']) == q.cylinders
     for n, c in enumerate(there['cylinders']):
-        assert scene.pose(there, c['fires'])[n * each]['way'] < (0.02 if each == 2 else 1e-9) * there['size']['stroke']
-    for p in scene.pose(there, turned):
-        assert np.linalg.norm(np.subtract(p['big'], p['small'])) == pytest.approx(there['size']['rod']) and -1e-9 <= p['way'] <= there['size']['stroke'] * (1 + 1e-9)
+        hangs = c.get('master', c['dir']) != c['dir']
+        assert scene.pose(there, c['fires'])[n * each]['way'] < (0.02 if each == 2 or hangs else 1e-9) * there['size']['stroke']
+        assert not hangs or min(scene.pose(there, c['fires'] + x)[n]['way'] for x in np.arange(-25, 25, 0.5)) == pytest.approx(0, abs=1e-6)
+    for n, p in enumerate(scene.pose(there, turned)):
+        c = there['cylinders'][n // each]
+        assert np.linalg.norm(np.subtract(p['big'], p['small'])) == pytest.approx(c.get('link', there['size']['rod'])) and -1e-6 <= p['way'] <= there['size']['stroke'] * (1.08 if 'link' in c else 1 + 1e-9)
 
 
 @pytest.mark.skipif(not shutil.which('node'), reason='needs node')
@@ -143,7 +147,7 @@ console.log(JSON.stringify([worst, between([1, 3, 9], 1.5), between([1, 3], 7), 
     assert said[0] < 1e-12 and said[1:3] == [6, 3] and said[3] == [2, 4] and said[4] == pytest.approx([8.5, 7.0])
 
 
-@pytest.mark.parametrize('q', [Layout(2, 2, gap=90), Layout(3, 1, kind='ring'), Layout(1, 2, 2, kind='opposed')])
+@pytest.mark.parametrize('q', [Layout(2, 2, gap=90), Layout(4, 1, gap=85), Layout(3, 1, kind='ring'), Layout(1, 2, 2, kind='opposed')])
 def test_the_moving_parts_are_whole_and_pass_each_other(q, tmp_path):
     pytest.importorskip('cadquery')
     from backend.engines import solids
@@ -156,3 +160,20 @@ def test_the_moving_parts_are_whole_and_pass_each_other(q, tmp_path):
     bore = next(x for name, x in made if name == 'bore-1')
     long = s['clear'] + (s['stroke'] + s['skirt'] * 0.8 if q.kind != 'opposed' else 2 * s['stroke'] + s['skirt'])
     assert bore.Volume() / 1e9 == pytest.approx(np.pi / 4 * (s['barrel'] ** 2 - s['bore'] ** 2) * long, rel=1e-6)
+
+
+@pytest.mark.parametrize('q', [Layout(2, 1, gap=100), Layout(5, 1, gap=70)])
+def test_the_rule_for_room_is_what_the_solids_show(q):
+    """The shortest rod that the search allows turns freely; one that it refuses by a centimetre does not."""
+    pytest.importorskip('cadquery')
+    from backend.engines import solids
+    b = engine.Brief(power=100e3)
+    u = np.full(len(engine.OPEN[q.kind]), 0.5)
+    v = {k: np.repeat(x, 41) for k, x in engine.decode(u[None], q, b, True).items()}
+    v['rod_ratio'] = np.linspace(1.2, 3.2, 41)
+    found = engine.judge(v, q, True, b, fuel=0, cycles=2, detail=True)
+    room = -found['misses']['shaft and rods pass bores and pistons']
+    least = int(np.argmax(room >= 0))
+    assert 0 < least and np.all(np.diff(room) > -1e-9)
+    free = [solids.checks(scene.scene(q, found, k), [])[-1]['passed'] for k in (least, int(np.argmax(room >= -1)))]
+    assert free == [True, False]
