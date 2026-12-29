@@ -1,0 +1,16 @@
+language mirum "0.5";
+// color #d8d2c2
+part lid
+{
+  sketch outline_1 { plane = "XY"; offset = 80 mm; profile = [["start", -52 mm, -35 mm], ["line", "u", 52 mm, "v", -35 mm], ["arc", "via", 5.656854249 mm, 2.343145751 mm, "u", 60 mm, "v", -27 mm], ["line", "u", 60 mm, "v", 27 mm], ["arc", "via", -2.343145751 mm, 5.656854249 mm, "u", 52 mm, "v", 35 mm], ["line", "u", -52 mm, "v", 35 mm], ["arc", "via", -5.656854249 mm, -2.343145751 mm, "u", -60 mm, "v", 27 mm], ["line", "u", -60 mm, "v", -27 mm], ["arc", "via", 2.343145751 mm, -5.656854249 mm, "u", -52 mm, "v", -35 mm], ["close"]]; }
+  extrude block_2 { profile = outline_1; distance = 3 mm; }
+  sketch outline_3 { plane = "XY"; offset = 77 mm; profile = [["start", -52 mm, -32.2 mm], ["line", "u", 52 mm, "v", -32.2 mm], ["arc", "via", 3.676955262 mm, 1.523044738 mm, "u", 57.2 mm, "v", -27 mm], ["line", "u", 57.2 mm, "v", 27 mm], ["arc", "via", -1.523044738 mm, 3.676955262 mm, "u", 52 mm, "v", 32.2 mm], ["line", "u", -52 mm, "v", 32.2 mm], ["arc", "via", -3.676955262 mm, -1.523044738 mm, "u", -57.2 mm, "v", 27 mm], ["line", "u", -57.2 mm, "v", -27 mm], ["arc", "via", 1.523044738 mm, -3.676955262 mm, "u", -52 mm, "v", -32.2 mm], ["close"]]; }
+  extrude block_4 { profile = outline_3; distance = 3.5 mm; }
+  boolean with_5 { operation = "union"; target = block_2; tool = block_4; }
+  sketch outline_6 { plane = "XY"; offset = 76 mm; profile = [["start", -52 mm, -30 mm], ["line", "u", 52 mm, "v", -30 mm], ["arc", "via", 2.121320344 mm, 0.878679656 mm, "u", 55 mm, "v", -27 mm], ["line", "u", 55 mm, "v", 27 mm], ["arc", "via", -0.878679656 mm, 2.121320344 mm, "u", 52 mm, "v", 30 mm], ["line", "u", -52 mm, "v", 30 mm], ["arc", "via", -2.121320344 mm, -0.878679656 mm, "u", -55 mm, "v", 27 mm], ["line", "u", -55 mm, "v", -27 mm], ["arc", "via", 0.878679656 mm, -2.121320344 mm, "u", -52 mm, "v", -30 mm], ["close"]]; }
+  extrude block_7 { profile = outline_6; distance = 4 mm; }
+  boolean less_8 { operation = "subtract"; target = with_5; tool = block_7; }
+  sketch outline_9 { plane = "XY"; offset = 70 mm; profile = [["circle", -22.4 mm, 0.6 mm, 5 mm]]; }
+  extrude block_10 { profile = outline_9; distance = 20 mm; }
+  boolean less_11 { operation = "subtract"; target = less_8; tool = block_10; }
+}

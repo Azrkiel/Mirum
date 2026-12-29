@@ -123,6 +123,9 @@ def _read(path: Path) -> tuple:
     if assembly.is_board(source):
         raise SizeError(f'{plain(path.name, 80)} is a circuit board, which is changed in its text. Run "mirum board" with it to see it, '
                         'or open an assembly and add the board to it')
+    from .electrical.device import is_device
+    if is_device(path):
+        raise SizeError(f'{plain(path.name, 80)} says how an assembly is wired, which is changed in its text. Open the assembly that it names, or run "mirum build" with it')
     return assembly.load(path) if len(assembly.split(source)) > 1 or assembly.is_assembly(source) else (source, ())
 
 

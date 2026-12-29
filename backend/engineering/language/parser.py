@@ -500,7 +500,7 @@ class _ParserV3(_ParserV2):
 
 # ---------------------------------------------------------------- Reverie 0.4 (LANGUAGE-0.4.md)
 
-from .lexer import tokenize_v0_4, tokenize_v0_5, tokenize_v0_6, tokenize_v0_7  # noqa: E402
+from .lexer import tokenize_v0_4, tokenize_v0_5, tokenize_v0_6, tokenize_v0_7, tokenize_v0_8  # noqa: E402
 from .syntax import (BoardDecl, CheckDecl, Clause, Compare, ComponentDecl, ContentHash, ExportDecl, ImportDecl,  # noqa: E402
                      JointDecl, Measured, Param, PlaceDecl, Ref, UseDecl)
 
@@ -508,6 +508,7 @@ V0_4 = '0.4'
 V0_5 = '0.5'  # Reverie 0.5 (LANGUAGE-0.5.md): 0.4 plus typed faces and edges (R4)
 V0_6 = '0.6'  # Reverie 0.6 (LANGUAGE-0.6.md): boards. Not a construction version: a circuit engine makes them
 V0_7 = '0.7'  # Reverie 0.7 (LANGUAGE-0.7.md): assemblies with joints, and solids
+V0_8 = '0.8'  # Reverie 0.8 (LANGUAGE-0.8.md): devices. Not a construction version either: a device wires what an assembly holds
 CONSTRUCTION_VERSIONS = (V0_2, V0_3, V0_4, V0_5, V0_7)
 
 
@@ -524,6 +525,11 @@ def parse_v0_5(source: bytes | str) -> ProgramV2:
 def parse_v0_6(source: bytes | str) -> ProgramV2:
     tokens, comments = tokenize_v0_6(source)
     return _ParserV6(tokens, comments).program()
+
+
+def parse_v0_8(source: bytes | str) -> ProgramV2:
+    tokens, comments = tokenize_v0_8(source)
+    return _ParserV8(tokens, comments).program()
 
 
 def parse_v0_7(source: bytes | str) -> ProgramV2:
@@ -1058,3 +1064,70 @@ class _ParserV7(_ParserV5):
         end = self._punct(';', "';'")
         return CheckDecl('moves', tuple(subjects), None, None, Span(tok.span.start, end.span.end), what.span,
                          Notes(lead, self._take_trailing(end.span.end.line)))
+
+
+class _ParserV8(_ParserV6):
+    """Reverie 0.8: one device (LANGUAGE-0.8.md). Its words are the 0.5 words; its items are like those of a board:
+
+        device   = "device" name "{" {let | use | item | check} "}"
+        use      = "use" ("part" | "assembly") name "=" (hash | name) ";"
+        item     = "part" name "=" ref (";" | block)
+                 | "net" name "=" list ";" | "wire" name block
+                 | "simulate" name (";" | block)
+        check    = "check" name ["(" ref {"," ref} ")"] [comparison value] ";"
+    """
+
+    VERSION = V0_8
+    HOLDS = 'It holds let, use, part, net, wire, simulate and check'
+
+    def _block_keyword(self) -> Token:
+        if self.tok.kind == 'keyword' and self.tok.text == 'device':
+            self.unit_kind = 'device'
+            return self._advance()
+        if self.tok.kind == 'keyword' and self.tok.text in ('design', 'part', 'assembly', 'component'):
+            raise make('MEL-C043', self.tok.span, f'A 0.8 file is a device. A {self.tok.text} is written in 0.5')
+        return self._keyword('device')
+
+    def _item(self, lead: tuple[str, ...]):
+        tok = self.tok
+        word = tok.text if tok.kind in ('ident', 'keyword') else ''
+        if tok.kind == 'keyword' and word in ('let', 'check', 'net', 'simulate'):
+            return super()._item(lead)
+        if tok.kind == 'keyword' and word == 'use':
+            self._advance()
+            unit = self.tok
+            if not (unit.kind == 'keyword' and unit.text in ('part', 'assembly')):
+                raise self._unexpected('part or assembly')
+            item = self._import(lead, tok)
+            return ImportDecl(item.name, item.target, item.target_kind, item.span, item.name_span, item.target_span, item.notes, unit.text)
+        if tok.kind == 'keyword' and word == 'part':
+            self._advance()
+            name = self._name()
+            self._punct('=', "'='")
+            if self.tok.kind not in ('ident', 'keyword'):
+                raise self._unexpected('where the part is, like body.motor')
+            where = self._ref()
+            if self._is(';'):
+                end = self._advance()
+                return BoardDecl('part', name.text, where.text, (), where, Span(tok.span.start, end.span.end), name.span, where.span,
+                                 Notes(lead, self._take_trailing(end.span.end.line)))
+            fields, close, notes, close_notes = self._fields(lead)
+            return BoardDecl('part', name.text, where.text, fields, where, Span(tok.span.start, close.span.end), name.span, where.span, notes, close_notes)
+        if tok.kind == 'ident' and word == 'wire':  # a word only where an item starts, so it stays free as a name
+            self._advance()
+            name = self._name()
+            fields, close, notes, close_notes = self._fields(lead)
+            return BoardDecl('wire', name.text, None, fields, None, Span(tok.span.start, close.span.end), name.span, name.span, notes, close_notes)
+        if tok.kind in ('eof', 'punct'):
+            raise self._unexpected('an item of a device')
+        raise make('MEL-C043', tok.span, f'A device cannot hold {snippet(tok.text)!r}. {self.HOLDS}')
+
+    def _check(self, lead):
+        """Also a limit on the whole device, which names nothing: ``check runtime >= 6 h;``."""
+        nxt = self.tokens[self.i + 2]
+        if not (nxt.kind == 'punct' and nxt.text in self.COMPARISONS):
+            return super()._check(lead)
+        tok, what, op = self._advance(), self._name(), self._advance()
+        limit = self._value(3)
+        end = self._punct(';', "';'")
+        return CheckDecl(what.text, (), op.text, limit, Span(tok.span.start, end.span.end), what.span, Notes(lead, self._take_trailing(end.span.end.line)))
