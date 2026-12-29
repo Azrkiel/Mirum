@@ -8,7 +8,7 @@ evolution strategy (Hansen's CMA-ES).
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 import numpy as np
 from smooth.law import LawError, Station
@@ -24,6 +24,7 @@ SPARE = {'mass': 0.3, 'length': 0.4, 'pocket_wall': 0.15, 'front_body_width': 0.
          'rear_wheel_width': 0.1, 'pocket_depth': 0.4, 'front_axle_from_nose': 0.3, 'rear_axle_from_tail': 0.3, 'total_width': 0.3, 'height': 0.3}  # room for the making
 LIGHTEST = 0.12  # g/cm3, light balsa as sold
 THINNEST = 2.0  # mm of wood over a wheel
+WAVY = 40.0  # past this the air lets go of any body, and there is no point in asking how much
 MOST_GONE = 0.06  # share of the skin where the air may have let go. Past that the quick estimate knows nothing, and a search finds that out before anyone else
 LEAST_LOAD = 0.04  # N each axle keeps on the track, always
 
@@ -115,13 +116,21 @@ def broken(car: CarSpec) -> tuple[float, dict]:
     return float(sum(reasons.values())), reasons
 
 
+def waviness(car: CarSpec) -> float:
+    """How much the outlines bend back and forth, whatever the car's size: about 2 for a plain drop, hundreds for a random row of sections."""
+    x = np.linspace(0, 1, 181)
+    q = car.body.at(x * car.length)
+    bends = [np.diff(q[n] / car.length * (0.5 if n == 'width' else 1), 2)[14:-1] for n in ('width', 'top', 'bottom')]
+    return float(sum((b**2).sum() for b in bends) / (x[1] - x[0]) ** 3)
+
+
 def finish(car: CarSpec) -> CarSpec:
     """The same car in the lightest wood that brings it to the least mass allowed, or in the lightest wood sold if it is heavier than that."""
     least = next(r.low for r in SEASONS[car.season].limits if r.key == 'mass') + SPARE['mass']
-    return replace(car, density=max(LIGHTEST, float(car.density_for(least))))
+    return car.of(max(LIGHTEST, float(car.density_for(least))))
 
 
-def aim(u: np.ndarray, layout: Layout, detail=(32, 9)) -> tuple[float, dict]:
+def aim(u: np.ndarray, layout: Layout, detail=(38, 9)) -> tuple[float, dict]:
     """What the search makes small: seconds for a car that may race, and more than any car needs for one that may not."""
     outside = float(np.sum(np.maximum(-u, 0) + np.maximum(u - 1, 0)))
     try:
@@ -131,12 +140,17 @@ def aim(u: np.ndarray, layout: Layout, detail=(32, 9)) -> tuple[float, dict]:
         return 100.0 + outside, {'reasons': {'no body': 1}}
     if far > 0:
         return 10.0 + far + outside, {'reasons': reasons}
+    wavy = waviness(car)
+    if wavy > WAVY:
+        return 5.0 + np.log10(wavy) + outside, {'wavy': wavy}
     car = finish(car)
-    rough, calm = drag(car, detail=detail)
+    rough, calm = drag(car, detail=detail, rounds=3)
     aero = {k: (rough[k] + calm[k]) / 2 for k in ('drag_area', 'lift_area', 'pitch_volume', 'friction', 'let_go')}
     if not np.isfinite(aero['drag_area']) or aero['drag_area'] <= 0:
         return 100.0, {'reasons': {'air': 1}}
-    run = race(as_runner(car, aero), step=2.5e-3)
+    if aero['let_go'] > 0.3:  # no race there: its drag means nothing
+        return 3.0 + aero['let_go'] + 0.2 * np.log10(1 + wavy) + outside, {'wavy': wavy, 'let_go': aero['let_go']}
+    run = race(as_runner(car, aero), step=4e-3)
     light = max(LEAST_LOAD - run['least_front_n'], 0) + max(LEAST_LOAD - run['least_rear_n'], 0)
     gone = max(aero['let_go'] - MOST_GONE, 0)
     return float(run['time_s']) + light * 2 + gone + 0.05 * outside, {'let_go': aero['let_go'], 'time_s': run['time_s'], 'drag_area': aero['drag_area'], 'mass_g': car.weigh()['mass_g'], 'light': light}
@@ -215,7 +229,7 @@ def hunt(layout: Layout, seed: int, *, minutes: float = 10.0, rounds: int = 5000
         evolve(one, middle, sigma=0.25 if start is None else 0.04, rounds=rounds, many=many, rng=rng, tell=each)
     except Enough:
         pass
-    legal = best['value'] < 10
+    legal = best['value'] < 2.5
     return {'layout': [layout.season, layout.front_inside, layout.rear_inside], 'name': layout.name, 'seed': seed, 'tried': tried[0], 'value': float(best['value']), 'u': [float(q) for q in best['u']],
             'story': best['story'], 'car': finish(decode(best['u'], layout)).record() if legal else None}
 

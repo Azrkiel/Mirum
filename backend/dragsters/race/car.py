@@ -12,6 +12,8 @@ from smooth.law import Body, Station
 
 from .rules import SEASONS, judge
 
+WOOD_SLICES = 161
+
 
 @dataclass(frozen=True)
 class Wheel:
@@ -140,9 +142,9 @@ class CarSpec:
         b, h = self.body, self.hardware
         front, rear = self.wheels()
         hole = h.bearing_outer / 2
-        tops = max(q.top for q in self.stations), self.front.diameter, self.rear.diameter
         outer = max(2 * (w['y'] + w['wheel'].width / 2) for w in (front, rear))
-        widest = float(b.at(np.linspace(0, self.length, 400))['width'].max())
+        all_along = b.at(np.linspace(0, self.length, 400))
+        widest, tops = float(all_along['width'].max()), (float(all_along['top'].max()), self.front.diameter, self.rear.diameter)
         return {'length': self.length, 'height': max(tops), 'front_body_width': 2 * front['body_half'], 'rear_body_width': 2 * rear['body_half'],
                 'total_width': max(outer, widest),
                 'front_hole_height': front['z'] - hole - float(b.at(front['x'])['bottom']), 'rear_hole_height': rear['z'] - hole - float(b.at(rear['x'])['bottom']),
@@ -182,12 +184,12 @@ class CarSpec:
 
     # ---------------------------------------------------------------- what it weighs
 
-    def weigh(self, count: int = 241) -> dict:
-        """Mass, balance point and what turns, from the sections of the body less its wells, hole and bores."""
-        found = self.__dict__.get('_weighed')
-        if found is not None:
+    def wood(self) -> tuple[float, float, float]:
+        """Volume of the finished body in mm3, and its middle: x from the nose, z above the track."""
+        if (found := self.__dict__.get('_wood')) is not None:
             return found
-        b, h = self.body, self.hardware
+        count = WOOD_SLICES
+        b = self.body
         s = (np.arange(count) + .5) / count
         x = b.x_of(s)
         dx = np.diff(b.x_of(np.linspace(0, 1, count + 1)))
@@ -212,7 +214,17 @@ class CarSpec:
         ring = np.pi * self.pocket_diameter**2 / 4
         area, moment = area - np.where(hole, ring, 0), moment - np.where(hole, ring * self.pocket_z, 0)
         volume = float((area * dx).sum())
-        parts = [('body', volume / 1e3 * self.density, float((area * dx * x).sum()) / volume, float((moment * dx).sum()) / volume)]
+        found = volume, float((area * dx * x).sum()) / volume, float((moment * dx).sum()) / volume
+        object.__setattr__(self, '_wood', found)
+        return found
+
+    def weigh(self) -> dict:
+        """Mass, balance point and what turns, from the sections of the body less its wells, hole and bores."""
+        if (found := self.__dict__.get('_weighed')) is not None:
+            return found
+        h = self.hardware
+        volume, wood_x, wood_z = self.wood()
+        parts = [('body', volume / 1e3 * self.density, wood_x, wood_z)]
         turning = 0.0
         for w in self.wheels()[:2]:
             reach = 2 * max(w['body_half'], w['y'] + w['wheel'].width / 2)
@@ -239,7 +251,15 @@ class CarSpec:
         return self.density + (mass_g - w['mass_g']) / (body / self.density - bored)
 
     def with_mass(self, mass_g: float) -> 'CarSpec':
-        return replace(self, density=float(self.density_for(mass_g)))
+        return self.of(float(self.density_for(mass_g)))
+
+    def of(self, density: float) -> 'CarSpec':
+        """The same car in heavier or lighter wood, without measuring its shape again."""
+        made = replace(self, density=density)
+        for known in ('_body', '_wheels', '_wood'):
+            if known in self.__dict__:
+                object.__setattr__(made, known, self.__dict__[known])
+        return made
 
     # ---------------------------------------------------------------- rules and files
 

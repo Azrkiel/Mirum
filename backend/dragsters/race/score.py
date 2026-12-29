@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 
 import numpy as np
-from smooth.panels import airs
+from smooth.panels import airs, vortices
 
 from .car import CarSpec
 from .run import Car, Cartridge, race
@@ -18,34 +18,42 @@ CARTRIDGE_AREA = np.pi * 18.6**2 / 4  # it sticks out of the tail and fills that
 
 @dataclass(frozen=True)
 class Added:
-    """Drag area (mm2) per mm2 of ... , fitted to 3D flow solutions."""
-    outside_wheel: float = 0.72  # frontal area (diameter x width) of a thin wheel in the open, with what it does to the body beside it
-    outside_wide: float = 0.038  # more of the same for each mm of its width
-    inside_wheel: float = 1.9  # the part of a wheel inside the body that shows below the belly just ahead of it: height x width
+    """What wheels, wells and small parts do, fitted to 3D flow solutions (``docs/dragsters/race.md``). Drag areas in mm2."""
+    outside_wheel: float = 1.28  # of the frontal area (diameter x width) of a wide wheel in the open, with what it does to the body beside it
+    outside_thin: float = 1.19  # how much less for a very thin one
+    outside_width: float = 1.76  # mm of width over which that fades
+    inside_edge: float = 4.6  # for each mm of width of a wheel inside the body, however low the belly
+    inside_wheel: float = 1.4  # more for each mm that it shows below the belly just ahead of it
     eye: float = 1.0  # frontal area of the wire of a screw eye outside the channel
     cartridge: float = 0.12  # its own cross section, behind the tail
+    lift_inside: float = 800.0  # the rear wheels dam up the air under the belly, and that lifts the car
+    lift_outside: float = 1160.0
+    lift_ahead: float = 43.0  # mm in front of the rear axle, where that push acts
 
 
 ADDED = Added()
 
 
-def drag(car: CarSpec, *, detail: tuple = (44, 12), added: Added = ADDED) -> tuple[dict, dict]:
+def drag(car: CarSpec, *, detail: tuple = (44, 12), added: Added = ADDED, **options) -> tuple[dict, dict]:
     """The air's hold on the car with a skin that is turbulent from the nose (sealed and sanded by hand) and one that is laminar as long as theory allows."""
-    return tuple(_add(car, found, added) for found in airs(car.body, (4.0, None), along=detail[0], around=detail[1], tail_open=CARTRIDGE_AREA))
+    return tuple(_add(car, found, added) for found in airs(car.body, (4.0, None), along=detail[0], around=detail[1], tail_open=CARTRIDGE_AREA, **options))
 
 
 def _add(car: CarSpec, found, added: Added) -> dict:
-    rows = {'skin friction': found.friction, 'shape': found.form, 'flat tail': found.base, 'cartridge': added.cartridge * CARTRIDGE_AREA}
+    rear = car.wheels()[1]
+    dammed = added.lift_inside if rear['inside'] else added.lift_outside
+    lift = found.lift_area + dammed
+    rows = {'skin friction': found.friction, 'shape': found.form, 'flat tail': found.base, 'cartridge': added.cartridge * CARTRIDGE_AREA, 'lift': vortices(lift, found.width)}
     for w in car.wheels():
         k, name = w['wheel'], w['axle']
         if w['inside']:
-            rows[f'{name} wheels'] = 2 * added.inside_wheel * shows(car, w) * k.width
+            rows[f'{name} wheels'] = 2 * k.width * (added.inside_edge + added.inside_wheel * shows(car, w))
         else:
-            rows[f'{name} wheels'] = 2 * (added.outside_wheel + added.outside_wide * k.width) * k.diameter * k.width
+            rows[f'{name} wheels'] = 2 * (added.outside_wheel - added.outside_thin * np.exp(-k.width / added.outside_width)) * k.diameter * k.width
     h = car.hardware
     out = [np.clip((float(car.body.at(x)['bottom']) - (car.line_z - car.ring / 2)) / car.ring, 0, 1) for x in car.eyes]
     rows['screw eyes'] = added.eye * h.eye_wire * 2 * (h.eye_inside + h.eye_wire) * float(sum(out))
-    return {'drag_area': float(sum(rows.values())), 'parts': {k: float(v) for k, v in rows.items()}, 'lift_area': found.lift_area, 'pitch_volume': found.pitch_volume,
+    return {'drag_area': float(sum(rows.values())), 'parts': {k: float(v) for k, v in rows.items()}, 'lift_area': lift, 'pitch_volume': found.pitch_volume - dammed * (rear['x'] - added.lift_ahead),
             'friction': found.friction, 'let_go': found.let_go}
 
 

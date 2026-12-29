@@ -5,7 +5,8 @@
 2. The layer at the skin along strips from nose to tail: laminar by Thwaites, transition by Michel, turbulent by Head.
    It gives the friction. Its thickness pushes the outer air away, and 1 and 2 take turns until they agree. That is what
    keeps the pressure at the tail from coming back in full, which is the other half of the drag of a body.
-3. The flat tail: suction behind it by Hoerner's rule, from the friction in front.
+3. What no source panel can know, by rule, each with one number fitted to 3D solutions (``docs/smooth-bodies.md``): the suction behind a
+   flat tail follows the pressure at its rim, and air that a body pushes up or down leaves in two vortices that cost lift^2 / (pi width^2).
 
 It sees what a body's outline does. It does not see wheel wells, wheels or gaps, and past a separation it is only a warning.
 ``rans`` is the check on it, and ``docs/smooth-bodies.md`` has how far the two are apart.
@@ -20,6 +21,10 @@ from scipy.linalg import lu_factor, lu_solve
 from .law import Body
 
 NU = 1.5e-5
+BEHIND = -0.05  # pressure coefficient behind a flat tail whose rim feels none
+LIFTS = 1.35  # lift in the 3D solutions against the panels' own
+VORTEX = 0.9  # of the ideal drag of a pair of vortices
+LEAST_FORM = 0.15  # of the friction: no closed body gets its pressure back in full
 SEPARATES = 1.65  # shape factor past which a layer this thin stops following the skin: where the 3D solutions flatten out
 RECOVERS = 0.3  # part of the outer pressure rise that still arrives after that
 ROUNDS = 5  # of layer and outer air, each for the other
@@ -33,6 +38,8 @@ class Air:
     friction: float
     form: float
     base: float
+    vortex: float
+    width: float  # that the vortices are apart, mm
     lift_area: float
     pitch_volume: float  # nose-up moment about the origin, mm3
     wetted: float
@@ -122,11 +129,11 @@ def _pull_self(middle, corners, area):
     return out
 
 
-def layer(along: np.ndarray, speed: np.ndarray, width: np.ndarray, nu: float = NU, trip: float | None = None):
+def layer(along: np.ndarray, speed: np.ndarray, width: np.ndarray, nu: float = NU, trip=None):
     """The layer at the skin of many strips at once. ``along`` (metres), ``speed`` (m/s) and strip ``width`` are ``(steps, strips)``.
 
     Returns momentum thickness, shape factor, friction coefficient (of the local speed), where it turned turbulent (index) and
-    where it lets go (index; the number of steps when it does not).
+    where it lets go (index; the number of steps when it does not). ``trip`` (metres; one, or one per strip) makes it turbulent from there on.
     """
     steps, strips = along.shape
     u = np.maximum(speed, 1e-3)
@@ -191,12 +198,17 @@ def layer(along: np.ndarray, speed: np.ndarray, width: np.ndarray, nu: float = N
     return theta, shape, np.maximum(rub, 0), turned, let_go
 
 
+def vortices(lift_area: float, width: float) -> float:
+    """Drag area (mm2) of the two vortices that a body of this width leaves behind when the air lifts it or presses it down."""
+    return VORTEX * lift_area**2 / (np.pi * width**2)
+
+
 def air(body: Body, *, trip_mm: float | None = None, **options) -> Air:
     """The estimate for one body, its layer turbulent from ``trip_mm`` on, or as late as theory allows. Options as in ``airs``."""
     return airs(body, (trip_mm,), **options)[0]
 
 
-def airs(body: Body, trips, *, speed: float = 20.0, along: int = 56, around: int = 15, tail_open: float = 0.0) -> list[Air]:
+def airs(body: Body, trips, *, speed: float = 20.0, along: int = 56, around: int = 15, tail_open: float = 0.0, rounds: int = ROUNDS) -> list[Air]:
     """The estimate for each of several trip places. ``tail_open`` is the area (mm2) of a flat tail that something fills, such as a cartridge."""
     s = np.linspace(0, 1, along)
     points = body.grid(along, around, s) / 1e3
@@ -213,18 +225,24 @@ def airs(body: Body, trips, *, speed: float = 20.0, along: int = 56, around: int
     path = np.concatenate([np.zeros((1, shape[1])), np.cumsum(np.linalg.norm(np.diff(m, axis=0), axis=-1), axis=0)]) + np.linalg.norm(m[0] - points[0, :1], axis=-1)
     width = size / np.maximum(np.gradient(path, axis=0), 1e-9)
     first, still = outer.flow()
+    # All trips go through the layer side by side, as more strips of one skin: that costs little more than one of them.
+    ways, strips = len(trips), shape[1]
+    trip = np.repeat([np.inf if t is None else t / 1e3 for t in trips], strips)
+    paths, widths = np.tile(path, (1, ways)), np.tile(width, (1, ways))
+    states = [(first, still)] * ways
+    blowing = np.zeros((shape[0], strips * ways))
+    for _ in range(rounds):
+        fast = np.concatenate([np.maximum(np.linalg.norm(vel[:outer.keep], axis=1).reshape(shape), 0.02) for vel, _ in states], axis=1)
+        layers = layer(paths, fast * speed, widths, trip=trip)
+        # The layer pushes the air outside away from the skin: the same as air that seeps out of it.
+        thick = layers[0] * np.minimum(layers[1], THICKEST) * fast * widths
+        wanted = np.gradient(thick, axis=0) / np.maximum(np.gradient(paths, axis=0), 1e-9) / np.maximum(widths, 1e-9)
+        blowing = blowing + 0.6 * (np.clip(wanted, -0.05, MOST_BLOWING) - blowing)
+        states = [outer.flow(blowing[:, k * strips:(k + 1) * strips].ravel()) for k in range(ways)]
     out = []
-    for trip_mm in trips:
-        velocity, whole = first, still
-        blowing = np.zeros(shape)
-        for _ in range(ROUNDS):
-            v = np.maximum(np.linalg.norm(velocity[:outer.keep], axis=1).reshape(shape), 0.02)
-            theta, factor, rub, turned, let_go = layer(path, v * speed, width, trip=None if trip_mm is None else trip_mm / 1e3)
-            # The layer pushes the air outside away from the skin: the same as air that seeps out of it.
-            thick = theta * np.minimum(factor, THICKEST) * v * width
-            wanted = np.gradient(thick, axis=0) / np.maximum(np.gradient(path, axis=0), 1e-9) / np.maximum(width, 1e-9)
-            blowing = blowing + 0.6 * (np.clip(wanted, -0.05, MOST_BLOWING) - blowing)
-            velocity, whole = outer.flow(blowing.ravel())
+    for way, (velocity, whole) in enumerate(states):
+        here = slice(way * strips, (way + 1) * strips)
+        theta, factor, rub, turned, let_go = (v[..., here] for v in layers)
         gone = np.arange(shape[0])[:, None] >= let_go[None, :]
         cp = whole[:outer.keep].reshape(shape)
         held = cp[np.minimum(let_go, shape[0] - 1), np.arange(shape[1])]
@@ -244,13 +262,17 @@ def airs(body: Body, trips, *, speed: float = 20.0, along: int = 56, around: int
         # The air that the layer slowed down leaves at the tail (Squire and Young). No body drags less than that.
         last = np.minimum(let_go, shape[0] - 1), np.arange(shape[1])
         wake = 4e6 * float((theta[last] * width[last] * v[last] ** ((np.minimum(factor[last], 2.5) + 5) / 2)).sum())
-        form = max(form, wake - friction, 0.0)
+        form = max(form, wake - friction, LEAST_FORM * friction)
         back = float(body.areas(body.length)[0]) if not body.round_tail else 0.0
         left = max(back - tail_open, 0.0)
-        base = min(0.029 * (back / max(friction, 1e-6)) ** 0.5, 0.25) * left if left > 0 else 0.0
-        lift = -2 * float((cp * n[..., 2] * size).sum()) * 1e6
-        pitch = 2 * float((cp * (n[..., 2] * m[..., 0] - n[..., 0] * m[..., 2]) * size).sum()) * 1e9
+        rim = np.linalg.norm(np.diff(points[-1], axis=0), axis=1)
+        edge = float((cp[-1] * rim).sum() / rim.sum())
+        base = -min(BEHIND + edge, BEHIND) * left if left > 0 else 0.0
+        lift = -2 * LIFTS * float((cp * n[..., 2] * size).sum()) * 1e6
+        wide = 2e3 * float(points[..., 1].max())
+        pitch = 2 * LIFTS * float((cp * (n[..., 2] * m[..., 0] - n[..., 0] * m[..., 2]) * size).sum()) * 1e9
         at_x = m[np.minimum(turned, shape[0] - 1), np.arange(shape[1]), 0]
-        out.append(Air(friction + form + base, friction, form, base, lift, pitch, 2 * float(size.sum()) * 1e6, float(at_x.mean()) * 1e3,
+        vortex = vortices(lift, wide)
+        out.append(Air(friction + form + base + vortex, friction, form, base, vortex, wide, lift, pitch, 2 * float(size.sum()) * 1e6, float(at_x.mean()) * 1e3,
                    float((gone * size).sum() / size.sum()), cp, m[..., 0] * 1e3, factor))
     return out

@@ -98,7 +98,7 @@ snapControls {{ nSmoothPatch 3; tolerance 2.0; nSolveIter 40; nRelaxIter 5; nFea
 addLayersControls {{
  relativeSizes true; layers {{ {' '.join(f'{p.name} {{ nSurfaceLayers {layers}; }}' for p in pieces if p.axle is None)} }}
  expansionRatio 1.3; finalLayerThickness 0.45; minThickness 0.03; nGrow 0; featureAngle 130; slipFeatureAngle 30; nRelaxIter 5; nSmoothSurfaceNormals 1; nSmoothNormals 3;
- nSmoothThickness 10; maxFaceThicknessRatio 0.5; maxThicknessToMedialRatio 0.3; minMedialAxisAngle 90; nBufferCellsNoExtrude 0; nLayerIter 40; nRelaxedIter 20;
+ nSmoothThickness 10; maxFaceThicknessRatio 0.5; maxThicknessToMedialRatio 0.3; minMedialAxisAngle 90; nBufferCellsNoExtrude 0; nLayerIter 14; nRelaxedIter 6;
 }}
 meshQualityControls {{
  maxNonOrtho 65; maxBoundarySkewness 20; maxInternalSkewness 4; maxConcave 80; minVol 1e-16; minTetQuality 1e-30; minArea -1; minTwist 0.02; minDeterminant 0.001;

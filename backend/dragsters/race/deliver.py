@@ -55,8 +55,41 @@ def measure(car: CarSpec, parts: list) -> list[dict]:
     row(f'Every wheel turns free of the body, at least {KISS} mm away', close >= KISS, f'{close:.2f} mm')
     lowest = {n: b.zmin for n, b in boxes.items() if 'wheel' in n}
     row('All four wheels stand on the track', max(abs(z) for z in lowest.values()) < 0.01, '')
+    planned_sizes, found = car.sizes(), measured(car, shapes)
+    off = {k: v - planned_sizes[k] for k, v in found.items()}
+    far = {k: d for k, d in off.items() if abs(d) > 0.1}
+    limits = {r.key: r for r in SEASONS[car.season].limits}
+    out_of = [limits[k].says for k, v in found.items() if (limits[k].low is not None and v < limits[k].low - 0.01) or (limits[k].high is not None and v > limits[k].high + 0.01)]
+    row(f'{len(found)} sizes that the rules limit, measured on the solids, are within them', not out_of and not far, '; '.join([*out_of, *(f'{k} is {d:+.2f} mm off the plan' for k, d in far.items())]))
     row('Nothing but the wheels touches the track', min(b.zmin for n, b in boxes.items() if 'wheel' not in n) > 0.2, '')
     return rows
+
+
+def measured(car: CarSpec, shapes: dict) -> dict:
+    """The sizes that the rules ask for, taken from the finished solids and not from the numbers they were made from."""
+    body, rolling = shapes['Body'], [s for n, s in shapes.items() if 'wheel' in n]
+    box, around = body.BoundingBox(), [s.BoundingBox() for s in (body, *rolling)]
+    out = {'length': box.xlen, 'height': max(b.zmax for b in around), 'total_width': max(b.ymax for b in around) - min(b.ymin for b in around)}
+    seat = car.hardware.bearing_outer / 2
+    for axle in ('front', 'rear'):
+        ring, wheel = shapes[f'{axle.capitalize()} bearing right'].BoundingBox(), shapes[f'{axle.capitalize()} wheel right'].BoundingBox()
+        x = ring.center.x
+        out[f'{axle}_wheel_diameter'], out[f'{axle}_wheel_width'] = wheel.zlen, wheel.ylen
+        beside = []  # the body's outside just before and just behind the bearing's seat, and its underside there
+        for at in (x - seat - 0.4, x + seat + 0.4):
+            cut = body.intersect(cq.Solid.makeBox(0.02, 200, 200, cq.Vector(at - 0.01, -100, -50))).BoundingBox()
+            beside.append((cut.ylen, cut.zmin))
+        out[f'{axle}_body_width'] = sum(b[0] for b in beside) / 2
+        out[f'{axle}_hole_height'] = ring.zmin - sum(b[1] for b in beside) / 2
+    out['front_axle_from_nose'] = shapes['Front bearing right'].BoundingBox().xmin - box.xmin
+    out['rear_axle_from_tail'] = box.xmax - shapes['Rear bearing right'].BoundingBox().xmax
+    out['wheelbase'] = shapes['Rear axle'].BoundingBox().center.x - shapes['Front axle'].BoundingBox().center.x
+    # The cartridge's hole is the largest straight round hole that is open at the tail
+    hole = max((f for f in body.Faces() if f.geomType() == 'CYLINDER' and abs(f.BoundingBox().xmax - box.xmax) < 0.01 and f.BoundingBox().ylen > 10), key=lambda f: f.Area()).BoundingBox()
+    out.update(pocket_diameter=hole.ylen, pocket_depth=hole.xlen, pocket_height=hole.zmin)
+    eyes = [shapes[f'Screw eye {n}'].BoundingBox() for n in ('front', 'rear')]
+    out.update(eyes_apart=eyes[1].xmax - eyes[0].xmin, eye_above_track=min(e.zmin for e in eyes))
+    return out
 
 
 def write(car: CarSpec, out: Path, *, beat: float | None = None, name: str = 'race-car', say=lambda text: None) -> dict:

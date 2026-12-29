@@ -42,7 +42,7 @@ def search(season: str, minutes: float, *, cores: int | None = None, seed: int =
                     try:
                         front, rear, number, tried, value = box.get(timeout=1.0)
                         seen[front, rear, number] = (tried, value)
-                        legal = [v for _, v in seen.values() if v < 10]
+                        legal = [v for _, v in seen.values() if v < 2.5]
                         say(f'{sum(t for t, _ in seen.values()) + sum(d["tried"] for d in done):,} cars tried' + (f', best so far {min(legal):.3f} s' if legal else ', none legal yet'))
                     except queue.Empty:
                         pass

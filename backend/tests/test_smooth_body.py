@@ -125,9 +125,9 @@ def test_no_body_gets_a_push_from_the_air(data):
         low, high = data.draw(st.floats(2, 25)), data.draw(st.floats(8, 60))
         stations.append(Station(x, data.draw(st.floats(8, 60)), low + high, low, low + high * data.draw(st.floats(.2, .8))))
     found = air(Body(stations), along=32, around=9)
-    assert found.form >= 0 and found.base >= 0
+    assert found.form >= 0.15 * found.friction * (1 - 1e-9) and found.base >= 0 and found.vortex >= 0
     assert found.friction > 0.0015 * found.wetted  # a laminar plate of 0.3 m at 20 m/s: 0.0021
-    assert found.drag_area == pytest.approx(found.friction + found.form + found.base)
+    assert found.drag_area == pytest.approx(found.friction + found.form + found.base + found.vortex)
 
 
 def test_a_body_near_the_track_is_pulled_down_and_one_far_from_it_is_not():

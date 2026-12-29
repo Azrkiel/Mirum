@@ -68,7 +68,7 @@ def race(car: Car, cartridge: Cartridge = Cartridge(), *, track_m: float = 20.0,
     base = c.wheelbase / 1e3
     history = []
     while t < longest_s and not done.all():
-        push = np.where(t <= g.lasts_s, g.peak_n * np.exp(-t / g.decay_s), 0.0)
+        push = np.where(t + step / 2 <= g.lasts_s, g.peak_n * np.exp(-(t + step / 2) / g.decay_s), 0.0)  # in the middle of the step, so that a long one costs little
         gas = gas0 * np.clip(1 - burned / g.impulse, 0, 1)
         total = mass + gas
         q = half * v * v
