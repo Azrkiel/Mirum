@@ -126,7 +126,7 @@ def test_the_strategy_finds_the_bottom_of_a_narrow_valley():
 
 
 def test_no_car_is_given_to_the_search():
-    """The user wants no reference: every start is random, and the first cars tried are far from legal."""
+    """Every start is random, and the first cars tried are far from legal."""
     from dragsters.race.search import Layout, aim, open_numbers
     layout, rng = Layout('2025', True, True), np.random.default_rng(3)
     assert min(aim(rng.random(open_numbers(layout)), layout)[0] for _ in range(40)) > 10
@@ -137,6 +137,34 @@ def test_a_found_car_keeps_to_the_rules(season_car):
     assert all(r['passed'] for r in season_car.judge())
     assert broken(season_car)[0] == 0
     assert season_car.density >= 0.12 - 1e-9
+
+
+def test_a_found_car_stays_on_its_wheels_and_the_quick_estimate_agrees_with_the_3d_solution(season_car):
+    from dragsters.race import cars
+    from dragsters.race.score import score, standing
+    solved = cars.solved(season_car)
+    assert solved and cars.solved(replace(season_car, front_axle_x=season_car.front_axle_x + .1)) is None
+    assert standing(season_car) > 0.03
+    with_it, alone = score(season_car, solved=solved), score(season_car)
+    for found in (with_it['run'], race_of(season_car, with_it['rough'])):
+        assert found['least_front_n'] > 0 and found['least_rear_n'] > 0
+    eyes = alone['rough']['parts']['screw eyes']
+    assert alone['rough']['drag_area'] - eyes == pytest.approx(solved['drag_area'], rel=0.2)
+    assert sum(solved['parts'].values()) == pytest.approx(solved['drag_area'], abs=1)
+
+
+def race_of(car, air):
+    from dragsters.race.score import as_runner
+    return race(as_runner(car, air))
+
+
+def test_the_heavy_cartridge_can_set_a_car_on_its_tail():
+    from dragsters.race.score import standing
+    car = plain_car().with_mass(35.4)
+    w, x = car.weigh(), car.length - car.pocket_depth + 31.0
+    middle = (35.4 * w['x'] + 28.5 * x) / 63.9
+    assert standing(car) == pytest.approx((221 - middle) / 126)
+    assert standing(replace(car, rear_axle_x=205)) < 0 < standing(car)
 
 
 @pytest.fixture(params=['2025', '2026', '2027'], scope='module')

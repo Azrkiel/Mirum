@@ -29,8 +29,8 @@ misses one is not saved.
 
 ## How it searches
 
-No car is given to it, not as a start and not as a limit. A car is 61 open numbers: six free sections between a rounded nose and a flat
-tail (place, width, height, belly, where it is widest, how full), length, both axles, every wheel size, the cartridge's height and the
+No car is given to it, not as a start and not as a limit. A car is 62 open numbers: six free sections between a rounded nose and a flat
+tail (place, width, height, belly, where it is widest, how full), length, both axles, every wheel size, the height and depth of the cartridge and the
 screw eyes. Each layout of the wheels (inside or outside, front and rear) is searched on its own from random numbers with CMA-ES,
 an evolution strategy. A car is first made legal and buildable, then smooth enough for the air to follow it, then fast. The time over
 20 m is the only aim. The wood is the lightest balsa sold (0.12 g/cm3) or as much heavier as the least mass asks.

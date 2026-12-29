@@ -16,7 +16,7 @@ from smooth.law import LawError, Station
 from .car import CarSpec, Hardware, Wheel
 from .rules import SEASONS
 from .run import race
-from .score import as_runner, drag
+from .score import as_runner, drag, standing
 
 SECTIONS = 6
 SPARE = {'mass': 0.3, 'length': 0.4, 'pocket_wall': 0.15, 'front_body_width': 0.3, 'rear_body_width': 0.3, 'front_hole_height': 0.3, 'rear_hole_height': 0.3,
@@ -27,6 +27,7 @@ THINNEST = 2.0  # mm of wood over a wheel
 WAVY = 40.0  # past this the air lets go of any body, and there is no point in asking how much
 MOST_GONE = 0.06  # share of the skin where the air may have let go. Past that the quick estimate knows nothing, and a search finds that out before anyone else
 LEAST_LOAD = 0.04  # N each axle keeps on the track, always
+LEAST_STANDING = 0.05  # share of the weight on the front wheels at the start, with the heavy cartridge at the very back
 
 
 @dataclass(frozen=True)
@@ -49,7 +50,7 @@ def _bounds(layout: Layout) -> list[tuple]:
         return limits[key].low + spare, limits[key].high - spare
     out = [('length', *between('length')), ('nose_z', 4, 45), ('front_axle', 17.8, 97), ('rear_axle_back', 17.8, 97), ('front_d', *between('front_wheel_diameter')),
            ('front_w', *between('front_wheel_width')), ('rear_d', *between('rear_wheel_diameter')), ('rear_w', *between('rear_wheel_width')), ('front_track', 8, 34),
-           ('pocket_low', *between('pocket_height')), ('eye_front', 5, 120), ('eye_rear_back', 5, 120)]
+           ('pocket_low', *between('pocket_height')), ('pocket_deep', *between('pocket_depth')), ('eye_front', 5, 120), ('eye_rear_back', 5, 120)]
     for k in range(SECTIONS):
         out += [(f'gap{k}', 0.3, 1.7), (f'width{k}', 8, 60), (f'bottom{k}', 1.5, 30), (f'height{k}', 8, 65), (f'wide{k}', 0.15, 0.85), (f'over{k}', 1.7, 5), (f'under{k}', 1.7, 6)]
     out += [('gap6', 0.3, 1.7), ('tail_width', 29, 60), ('tail_bottom', 2, 22), ('tail_height', 29, 65), ('tail_wide', 0.2, 0.8), ('tail_over', 1.8, 4), ('tail_under', 1.8, 4)]
@@ -71,7 +72,7 @@ def decode(u: np.ndarray, layout: Layout) -> CarSpec:
     stations.append(Station(length, v['tail_width'], low + high, low, low + high * v['tail_wide'], v['tail_over'], v['tail_under']))
     return CarSpec(season=layout.season, stations=tuple(stations), front_axle_x=v['front_axle'], rear_axle_x=length - v['rear_axle_back'],
                    front=Wheel(v['front_d'], v['front_w'], rim=min(1.5, 0.8 + 1.2 / v['front_w'] * .8), disc=0.7), rear=Wheel(v['rear_d'], v['rear_w'], rim=0.8, disc=0.7),
-                   front_inside=layout.front_inside, rear_inside=layout.rear_inside, front_track=v['front_track'], pocket_low=v['pocket_low'],
+                   front_inside=layout.front_inside, rear_inside=layout.rear_inside, front_track=v['front_track'], pocket_low=v['pocket_low'], pocket_depth=v['pocket_deep'],
                    eyes=(v['eye_front'], length - v['eye_rear_back']), density=LIGHTEST, hardware=Hardware())
 
 
@@ -153,6 +154,7 @@ def aim(u: np.ndarray, layout: Layout, detail=(38, 9)) -> tuple[float, dict]:
     run = race(as_runner(car, aero), step=4e-3)
     light = max(LEAST_LOAD - run['least_front_n'], 0) + max(LEAST_LOAD - run['least_rear_n'], 0)
     gone = max(aero['let_go'] - MOST_GONE, 0)
+    light += max(LEAST_STANDING - standing(car), 0)
     return float(run['time_s']) + light * 2 + gone + 0.05 * outside, {'let_go': aero['let_go'], 'time_s': run['time_s'], 'drag_area': aero['drag_area'], 'mass_g': car.weigh()['mass_g'], 'light': light}
 
 

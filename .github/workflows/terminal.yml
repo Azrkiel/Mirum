@@ -16,6 +16,7 @@ on:
       - "examples/assemblies/**"
       - "examples/boards/**"
       - "examples/circuits/**"
+      - "examples/shapes/**"
       - "chatgpt_connection/provider.py"
       - "backend/cem/**"
       - "backend/dragsters/**"

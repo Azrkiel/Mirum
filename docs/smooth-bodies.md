@@ -12,8 +12,9 @@ Measured on finished solids:
 |---|---|---|---|
 | Bottle, radii 35, 38, 38, 14, 14 mm at 0, 30, 130, 180, 210 mm | 76.0 mm at its widest | 94.5 mm | 76.0 mm |
 | Car shell through 5 ovals | 42 mm wide, 51 mm high at the most | 47.5 mm, 56.9 mm | 42.0 mm, 51.0 mm |
+| Rectangle-to-round intake duct, 2 mm wall ([`intake-duct.mir`](../examples/shapes/intake-duct.mir)) | 120 mm wide at most, hollow | could not be hollowed | 120.2 mm |
 
-Both solids were "valid", so the checks passed and the part was simply not the one described.
+The solids that swelled were "valid", so the checks passed and the part was simply not the one described.
 
 ## In a design
 

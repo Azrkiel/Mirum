@@ -9,7 +9,7 @@ import cadquery as cq
 from . import cars, solids, spread
 from .car import CarSpec
 from .rules import GUIDE, SEASONS
-from .score import as_runner, score
+from .score import as_runner, score, standing
 
 OVERLAP = 1e-3  # mm3 that two parts may share before it counts
 KISS = 0.4  # mm that a wheel keeps from the wood at least
@@ -55,6 +55,8 @@ def measure(car: CarSpec, parts: list) -> list[dict]:
     row(f'Every wheel turns free of the body, at least {KISS} mm away', close >= KISS, f'{close:.2f} mm')
     lowest = {n: b.zmin for n, b in boxes.items() if 'wheel' in n}
     row('All four wheels stand on the track', max(abs(z) for z in lowest.values()) < 0.01, '')
+    front = standing(car)
+    row('It stands on all four wheels with a full cartridge', front > 0.02, f'{front:.0%} of the weight on the front wheels')
     planned_sizes, found = car.sizes(), measured(car, shapes)
     off = {k: v - planned_sizes[k] for k, v in found.items()}
     far = {k: d for k, d in off.items() if abs(d) > 0.1}

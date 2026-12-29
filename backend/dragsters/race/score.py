@@ -13,6 +13,7 @@ from smooth.panels import airs, vortices
 from .car import CarSpec
 from .run import Car, Cartridge, race
 
+CARTRIDGE_MIDDLE = 31.0  # mm from its round bottom to its balance point
 CARTRIDGE_AREA = np.pi * 18.6**2 / 4  # it sticks out of the tail and fills that much of it
 
 
@@ -70,7 +71,14 @@ def as_runner(car: CarSpec, aero: dict, mass_g: float | None = None) -> Car:
                # about the front contact point, from about the origin
                pitch_volume=aero['pitch_volume'] + aero['lift_area'] * front, friction_share=min(aero['friction'] / max(aero['drag_area'], 1e-9), 1.0),
                axle_over_wheel=h.axle_diameter / min(car.front.diameter, car.rear.diameter), wheelbase=car.rear_axle_x - front, front_axle_x=front, cg_x=w['x'], cg_z=w['z'],
-               cartridge_x=car.length - car.pocket_depth + 33.0, thrust_z=car.pocket_z)
+               cartridge_x=car.length - car.pocket_depth + CARTRIDGE_MIDDLE, thrust_z=car.pocket_z)
+
+
+def standing(car: CarSpec, cartridge: Cartridge = Cartridge()) -> float:
+    """Share of the weight on the front axle when the car stands at the start with a full cartridge. Below 0 it sits on its tail."""
+    w, full = car.weigh(), cartridge.shell_g + cartridge.gas_g
+    middle = (w['mass_g'] * w['x'] + full * (car.length - car.pocket_depth + CARTRIDGE_MIDDLE)) / (w['mass_g'] + full)
+    return float((car.rear_axle_x - middle) / (car.rear_axle_x - car.front_axle_x))
 
 
 def score(car: CarSpec, cartridge: Cartridge = Cartridge(), solved: dict | None = None, **options) -> dict:
@@ -92,4 +100,4 @@ def score(car: CarSpec, cartridge: Cartridge = Cartridge(), solved: dict | None 
             'weight': car.weigh(), 'solved': bool(solved)}
 
 
-__all__ = ['ADDED', 'Added', 'as_runner', 'drag', 'replace', 'score']
+__all__ = ['ADDED', 'Added', 'as_runner', 'drag', 'replace', 'score', 'standing']
