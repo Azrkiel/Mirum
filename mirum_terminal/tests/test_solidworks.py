@@ -199,7 +199,7 @@ def test_an_arc_with_its_centre_on_a_corner_is_drawn_without_sizes():
     assert '"s"' in line and 'without sizes' in line and line in ran.script.text
 
 
-@pytest.mark.parametrize('mode, lofts, says', [('ruled', 2, None), ('smooth', 1, 'curves it in its own way')])
+@pytest.mark.parametrize('mode, lofts, says', [('ruled', 2, None), ('smooth', 1, 'curves it in its own way'), ('fair', 1, 'curves it in its own way')])
 def test_a_loft_through_three_outlines(mode, lofts, says):
     rings = ''.join(f'sketch c{k} {{ plane = "XY"; offset = {10 * k} mm; profile = [["circle", 0 mm, 0 mm, {r} mm]]; }}\n'
                     for k, r in enumerate((10, 4, 8)))
