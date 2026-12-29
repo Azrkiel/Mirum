@@ -97,6 +97,7 @@ packages = ["mirum_terminal"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "backend/cem" = "mirum_terminal/_backend/cem"
+"backend/cars" = "mirum_terminal/_backend/cars"
 "backend/dragsters" = "mirum_terminal/_backend/dragsters"
 "backend/engines" = "mirum_terminal/_backend/engines"
 "backend/engineering" = "mirum_terminal/_backend/engineering"
