@@ -188,6 +188,8 @@ jobs:
         part: [1, 2, 3]  # every third file, because all of them together take Windows and macOS longer than a job may
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
+    env:
+      PART: ${{ matrix.part }}  # scripts/laptop_checks.py leaves it out, and then all files run
     defaults:
       run:
         shell: bash
@@ -201,7 +203,7 @@ jobs:
           uv pip install -e . pytest==8.3.3 hypothesis==6.168.5
       - name: Fetch the pinned circuit engine, so that the tests with the real one run too
         run: uv run --no-sync python -c "from mirum_terminal.circuits import engine; open('engine.wasm', 'wb').write(engine.find(print))"
-      - run: MIRUM_CIRCUIT_ENGINE="$PWD/engine.wasm" uv run --no-sync python -m pytest $(ls mirum_terminal/tests/test_*.py | awk 'NR % 3 == ${{ matrix.part }} - 1') -v --tb=short --durations=12 -o faulthandler_timeout=240 -p no:cacheprovider
+      - run: MIRUM_CIRCUIT_ENGINE="$PWD/engine.wasm" uv run --no-sync python -m pytest $(ls mirum_terminal/tests/test_*.py | awk -v part="${PART:-0}" 'part == 0 || NR % 3 == part - 1') -v --tb=short --durations=12 -o faulthandler_timeout=240 -p no:cacheprovider
 
   view:
     name: 3D view in a browser
