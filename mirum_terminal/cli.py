@@ -856,15 +856,14 @@ def race(screen: Screen, args) -> bool:
     if args.beat is not None and not 0.1 <= args.beat <= 10:
         raise SizeError('--beat: a time in seconds, like 0.95')
     if args.car:
-        record = racing.read(args.car)
+        folder, result = racing.make(racing.read(args.car), root=args.out, beat=args.beat, say=screen.progress)
     else:
         screen.line(f'\nSearching for {args.minutes:g} minutes, from random cars, within the {args.season} rules. Press Ctrl+C to stop.')
         found = racing.search(args.season, args.minutes, cores=args.cores, seed=args.seed, say=screen.progress)
         screen.line()
         for way in dict.fromkeys(d['name'] for d in found):
             screen.line(f'  Wheels {way}: {min(d["value"] for d in found if d["name"] == way):.3f} s')
-        record = found[0]['car']
-    folder, result = racing.make(record, root=args.out, beat=args.beat, say=screen.progress)
+        folder, result = racing.make_best(found, root=args.out, beat=args.beat, say=screen.progress, line=screen.line)
     return _report(screen, folder, result, view=not args.no_view)
 
 

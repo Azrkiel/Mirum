@@ -78,3 +78,20 @@ def test_a_search_goes_on_from_the_best_layout_and_gives_whole_records(monkeypat
     assert {a[:2] for a in asked[4:]} == {(False, False), (True, False)} and all(a[2] for a in asked[4:])
     assert found[0]['value'] == min(f['value'] for f in found) and len(found) == 8
     assert max(int(t.split()[0]) for t in told) == 5 * 4  # all of the first half, and none of them twice
+
+
+def test_a_refused_car_gives_way_to_the_next_one(monkeypatch, tmp_path):
+    from mirum_terminal.build import BuildError
+    made, said = [], []
+
+    def make(record, **kwargs):
+        made.append(record['n'])
+        if record['n'] < 3:
+            raise BuildError(f'Car {record["n"]} failed its own check')
+        return tmp_path, {'n': record['n']}
+    monkeypatch.setattr(racing, 'make', make)
+    found = [{'value': 0.8 + n / 100, 'car': {'n': n}} for n in (1, 2, 3, 4)]
+    assert racing.make_best(found, root=None, beat=None, say=None, line=said.append) == (tmp_path, {'n': 3})
+    assert made == [1, 2, 3] and len(said) == 2 and '0.810 s was refused. Car 1 failed' in said[0]
+    with pytest.raises(BuildError, match='Car 2'):
+        racing.make_best(found[:2], root=None, beat=None, say=None, line=said.append)

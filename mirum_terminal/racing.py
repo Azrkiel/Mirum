@@ -80,3 +80,15 @@ def make(record: dict, *, root: Path | None, beat: float | None, say) -> tuple[P
     return build.run({'title': 'CO2 race car', 'race': record, 'beat': beat, 'sizes': [['Rules of the season', record['season']]]}, name='race-car', timeout_s=600, root=root, say=say)
 
 
+
+
+def make_best(found: list[dict], *, root: Path | None, beat: float | None, say, line) -> tuple[Path, dict]:
+    """The fastest car of a search that also passes every check on its finished solids. A long search is not lost over its first car."""
+    for k, one in enumerate(found):
+        try:
+            return make(one['car'], root=root, beat=beat, say=say)
+        except build.BuildError as exc:
+            if k == len(found) - 1:
+                raise
+            line(f'\n  The car with {one["value"]:.3f} s was refused. {exc}\n  Making the next one instead.')
+    raise SizeError('No car to make')

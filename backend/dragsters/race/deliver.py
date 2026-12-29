@@ -77,12 +77,17 @@ def measured(car: CarSpec, shapes: dict) -> dict:
         ring, wheel = shapes[f'{axle.capitalize()} bearing right'].BoundingBox(), shapes[f'{axle.capitalize()} wheel right'].BoundingBox()
         x = ring.center.x
         out[f'{axle}_wheel_diameter'], out[f'{axle}_wheel_width'] = wheel.zlen, wheel.ylen
-        beside = []  # the body's outside just before and just behind the bearing's seat, and its underside there
-        for at in (x - seat - 0.4, x + seat + 0.4):
-            cut = body.intersect(cq.Solid.makeBox(0.02, 200, 200, cq.Vector(at - 0.01, -100, -50))).BoundingBox()
-            beside.append((cut.ylen, cut.zmin))
-        out[f'{axle}_body_width'] = sum(b[0] for b in beside) / 2
-        out[f'{axle}_hole_height'] = ring.zmin - sum(b[1] for b in beside) / 2
+        # The body's outside just before and behind the bearing's seat, and its underside there. Two cuts further out tell how it
+        # curves, and with that what it is at the axle itself, where the seat has taken the wood away.
+        near, far = seat + 0.4, 1.6 * (seat + 0.4)
+
+        def at_axle(size, low, high):
+            close, wide = (sum(size(body.intersect(cq.Solid.makeBox(0.02, 200, high - low, cq.Vector(x + side * away - 0.01, -100, low))).BoundingBox())
+                               for side in (-1, 1)) / 2 for away in (near, far))
+            return close + (close - wide) * near**2 / (far**2 - near**2)
+        middle = wheel.center.z
+        out[f'{axle}_body_width'] = at_axle(lambda cut: cut.ylen, middle - 0.01, middle + 0.01)
+        out[f'{axle}_hole_height'] = ring.zmin - at_axle(lambda cut: cut.zmin, -50, 150)
     out['front_axle_from_nose'] = shapes['Front bearing right'].BoundingBox().xmin - box.xmin
     out['rear_axle_from_tail'] = box.xmax - shapes['Rear bearing right'].BoundingBox().xmax
     out['wheelbase'] = shapes['Rear axle'].BoundingBox().center.x - shapes['Front axle'].BoundingBox().center.x
