@@ -37,7 +37,7 @@ FIELDS = {
                 ('direction', 'Along', _XYZ), ('spacing', 'Spacing', 'length'), ('axis', 'Around', _XYZ),
                 ('step', 'Angle between copies', 'angle')),
     'sweep': (('profile', 'Sketch', 'sketch'), ('path', 'Path', 'sketch')),
-    'loft': (('profiles', 'Sketches', 'sketches'), ('mode', 'Sides', ('smooth', 'ruled'))),
+    'loft': (('profiles', 'Sketches', 'sketches'), ('mode', 'Sides', ('fair', 'smooth', 'ruled'))),
     'copy': (('source', 'Copy of', 'body'),),
 }
 TAKES = ('target', 'tool', 'profile', 'path', 'profiles', 'source')  # fields that name a whole step
@@ -399,7 +399,7 @@ def listed(source: bytes) -> list:
 
 
 def _choice(field: str, value: str) -> str:
-    named = {'linear': 'In a row', 'polar': 'Around an axis', 'smooth': 'Smooth', 'ruled': 'Straight', **OPERATIONS}
+    named = {'linear': 'In a row', 'polar': 'Around an axis', 'fair': 'Smooth, held to the outlines', 'smooth': 'Smooth, free', 'ruled': 'Straight', **OPERATIONS}
     return named.get(value, value)
 
 
