@@ -593,9 +593,10 @@ class _Chip:
     def value(self, name: str, span, constant: bool) -> list:
         if name in self.lets:
             return self.lets[name]
-        if constant or name not in self.places or name == getattr(self.clock, 'name', None):
+        is_clock = self.clock is not None and name == self.clock.name
+        if constant or name not in self.places or is_clock:
             known = name in self.places
-            raise self.err(f'{name} is the clock, which is no value' if known and self.clock and name == self.clock.name else f'{name} is not a let' if known else f'{snippet(name)!r} is not defined',
+            raise self.err(f'{name} is the clock, which is no value' if known and is_clock else f'{name} is not a let' if known else f'{snippet(name)!r} is not defined',
                            span, 'MEL-C044' if known else 'MEL-C006')
         if name in self.signals:
             return ['v', self.width_of_signal(name, span), name]
@@ -688,7 +689,7 @@ class _Chip:
         if self.clock:
             number, unit, span = self.clock.args['rate']
             kind, scale = UNITS[unit]
-            rate = Fraction(number) * scale
+            rate = Fraction(number.replace('_', '')) * scale
             if kind != 'frequency' or not 1 <= rate <= 10 ** 9:
                 raise self.err('a clock goes from 1 Hz to 1000 MHz', span, 'MEL-C010' if kind != 'frequency' else 'MEL-C012')
             rate = float(rate)
@@ -783,7 +784,7 @@ class _Chip:
             kind, scale = UNITS[unit]
             if kind != want:
                 raise self.err(f'{unit} is no unit of {want}', span, 'MEL-C010')
-            out['limit'] = float(Fraction(number) * scale)
+            out['limit'] = float(Fraction(number.replace('_', '')) * scale)
         elif s.name == 'timing' and not self.clock:
             raise self.err('without a clock there is no timing to check', s.span)
         self.checks.append(out)
