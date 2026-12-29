@@ -12,7 +12,7 @@ from hypothesis import strategies as st
 
 from backend.engines import engine, evolve, prove, scene, search, waves
 from backend.engines.layout import Layout
-from backend.tests.hypothesis_profiles import examples
+from tests.hypothesis_profiles import examples
 
 BRIEF = engine.Brief(engines=0, fuel='any')
 PAGE = Path(engine.__file__).with_name('engine.html')
