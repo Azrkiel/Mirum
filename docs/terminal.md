@@ -140,6 +140,11 @@ What it cannot do yet:
 The page is served by the `mirum` you started, to your own computer only, under a new secret address each time, and goes away
 when you press Enter there. Nothing is sent anywhere.
 
+## Electrical components
+
+`mirum list components` has batteries, screens, fans, motors, switches, sockets, resistors, capacitors, coils and chip packages, each with its
+leads and a model for the simulation. `mirum make fan --set frame=40` builds one. See [Components](components.md).
+
 ## Assemblies: things made of several parts
 
 ```bash
