@@ -11,6 +11,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
+from scipy.optimize import least_squares
+from scipy.stats import norm
 from smooth.law import LawError, Station
 
 from .car import CarSpec, Hardware, Wheel
@@ -27,6 +29,9 @@ THINNEST = 2.0  # mm of wood over a wheel
 WAVY = 40.0  # past this the air lets go of any body, and there is no point in asking how much
 MOST_GONE = 0.06  # share of the skin where the air may have let go. Past that the quick estimate knows nothing, and a search finds that out before anyone else
 LEAST_REAR, LEAST_FRONT = 0.04, 0.16  # N that each axle keeps on the track, always. In the 3D solutions the front axle has up to 0.12 N less than the estimate says
+CALM = 6.0  # a random car is smoothed down to this first, near a plain drop's 2
+DRAWN = 60  # random cars to begin with; the least impossible one goes on
+NEAR = 2.5  # sections: how far a size of a random car carries over to its neighbours
 LEAST_STANDING = 0.05  # share of the weight on the front wheels at the start, with the heavy cartridge at the very back
 
 
@@ -76,44 +81,37 @@ def decode(u: np.ndarray, layout: Layout) -> CarSpec:
                    eyes=(v['eye_front'], length - v['eye_rear_back']), density=LIGHTEST, hardware=Hardware())
 
 
-def broken(car: CarSpec) -> tuple[float, dict]:
-    """(how far from allowed and buildable, the reasons). 0 is a car that may race and can be made."""
-    reasons = {}
+def misses(car: CarSpec) -> dict:
+    """By how many millimetres the car misses everything a legal and buildable car needs; below 0 there is room left."""
+    short = {}
     sizes = car.sizes(weigh=False)
     for rule in SEASONS[car.season].limits:
         if rule.key == 'mass':  # met by the choice of wood, see ``finish``
             continue
         spare, value = SPARE.get(rule.key, 0.0), sizes[rule.key]
-        short = max((rule.low + spare - value) if rule.low is not None else 0, (value - rule.high + spare) if rule.high is not None else 0, 0)
-        if short > 1e-6:
-            reasons[rule.key] = short
-    skins = car.skins()
-    for key, value in skins.items():
-        least = {'well': THINNEST, 'pocket': 3.0, 'web': 8.0}[key.rsplit('_', 1)[-1]]
-        if value < least:
-            reasons[key] = least - value
+        short[rule.key] = max(-np.inf if rule.low is None else rule.low + spare - value, -np.inf if rule.high is None else value - rule.high + spare)
+    for key, value in car.skins().items():
+        short[key] = {'well': THINNEST, 'pocket': 3.0, 'web': 8.0}[key.rsplit('_', 1)[-1]] - value
     b = car.body
     x = np.linspace(0, car.length, 121)
     q = b.at(x)
-    if (low := float(q['bottom'][3:].min())) < 2.0:
-        reasons['clearance'] = 2.0 - low
-    thin = float((q['top'] - q['bottom'])[8:].min())
-    if thin < 7:
-        reasons['thin'] = 7 - thin
-    if float(q['top'].max()) > 74.7:
-        reasons['tall'] = float(q['top'].max()) - 74.7
+    short['clearance'] = 2.0 - float(q['bottom'][3:].min())
+    short['thin'] = 7 - float((q['top'] - q['bottom'])[8:].min())
+    short['tall'] = float(q['top'].max()) - 74.7
     for w in car.wheels()[:2]:  # a wheel outside must not cut into the body; one inside must fit under it
         if not w['inside']:
             reach = w['wheel'].diameter / 2 + 1
             near = float(b.at(np.clip(np.linspace(w['x'] - reach, w['x'] + reach, 9), 0, car.length))['width'].max()) / 2
-            clash = near + car.gap - (w['y'] - w['wheel'].width / 2)
-            if clash > 0.05:
-                reasons[f'{w["axle"]}_clash'] = clash
-        elif w['y'] - w['wheel'].width / 2 - car.gap < 2:
-            reasons[f'{w["axle"]}_fit'] = 2 - (w['y'] - w['wheel'].width / 2 - car.gap)
-    reach = car.rear_axle_x - car.front_axle_x - (car.front.diameter + car.rear.diameter) / 2 - 4
-    if reach < 0:
-        reasons['wheels_touch'] = -reach
+            short[f'{w["axle"]}_clash'] = near + car.gap - (w['y'] - w['wheel'].width / 2) - 0.05
+        else:
+            short[f'{w["axle"]}_fit'] = 2 - (w['y'] - w['wheel'].width / 2 - car.gap)
+    short['wheels_touch'] = (car.front.diameter + car.rear.diameter) / 2 + 4 - (car.rear_axle_x - car.front_axle_x)
+    return short
+
+
+def broken(car: CarSpec) -> tuple[float, dict]:
+    """(how far from allowed and buildable, the reasons). 0 is a car that may race and can be made."""
+    reasons = {key: short for key, short in misses(car).items() if short > 1e-6}
     return float(sum(reasons.values())), reasons
 
 
@@ -158,8 +156,9 @@ def aim(u: np.ndarray, layout: Layout, detail=(38, 9)) -> tuple[float, dict]:
     return float(run['time_s']) + light * 2 + gone + 0.05 * outside, {'let_go': aero['let_go'], 'time_s': run['time_s'], 'drag_area': aero['drag_area'], 'mass_g': car.weigh()['mass_g'], 'light': light}
 
 
-def evolve(function, start: np.ndarray, *, sigma: float, rounds: int, many: int, rng: np.random.Generator, each=map, tell=lambda *a: None):
-    """CMA-ES (Hansen 2016, the standard settings). Returns the best point, its value and the best value of every round."""
+def evolve(function, start: np.ndarray, *, sigma: float, rounds: int, many: int, rng: np.random.Generator, kin: np.ndarray | None = None, each=map, tell=lambda *a: None):
+    """CMA-ES (Hansen 2016, the standard settings). Returns the best point, its value and the best value of every round.
+    ``kin`` says which numbers change together at first; it learns the rest."""
     n = len(start)
     keep = many // 2
     weights = np.log(keep + .5) - np.log(np.arange(1, keep + 1))
@@ -170,7 +169,7 @@ def evolve(function, start: np.ndarray, *, sigma: float, rounds: int, many: int,
     cmu = min(1 - c1, 2 * (mu - 2 + 1 / mu) / ((n + 2) ** 2 + mu))
     damp = 1 + 2 * max(0, np.sqrt((mu - 1) / (n + 1)) - 1) + cs
     usual = np.sqrt(n) * (1 - 1 / (4 * n) + 1 / (21 * n * n))
-    middle, spread, ps, pc = start.copy(), np.eye(n), np.zeros(n), np.zeros(n)
+    middle, spread, ps, pc = start.copy(), np.eye(n) if kin is None else kin.copy(), np.zeros(n), np.zeros(n)
     best, best_value, story = start.copy(), np.inf, []
     for round_ in range(rounds):
         values, axes = np.linalg.eigh((spread + spread.T) / 2)
@@ -203,6 +202,44 @@ def open_numbers(layout: Layout) -> int:
     return len(_bounds(layout))
 
 
+def kinship(layout: Layout) -> np.ndarray:
+    """How alike the open numbers of a random car are: the same size of two sections near each other mostly goes the same way, everything
+    else is independent. It favours no shape, only bodies over rows of unrelated sections, which no air follows and few rules allow."""
+    names = [b[0] for b in _bounds(layout)]
+    row = {}
+    for i, name in enumerate(names):
+        kind = name.rstrip('0123456789')
+        if kind != name and kind != 'gap':
+            row[i] = (kind, float(name[len(kind):]))
+    kin = np.eye(len(names))
+    for i, (kind, k) in row.items():
+        for j, (other, m) in row.items():
+            if i != j and kind == other:
+                kin[i, j] = 0.95 * np.exp(-((k - m) / NEAR) ** 2 / 2)
+    return kin
+
+
+def random_car(layout: Layout, rng: np.random.Generator) -> np.ndarray:
+    """A random car: every number anywhere between its limits, neighbouring sections related as ``kinship`` says."""
+    return norm.cdf(np.linalg.cholesky(kinship(layout)) @ rng.standard_normal(open_numbers(layout)))
+
+
+def straighten(u: np.ndarray, layout: Layout, *, room: float = 0.3, asks: int = 25, tell=lambda: None) -> np.ndarray:
+    """The nearest car to a random one that keeps to the rules, can be made and is smooth, as far as least squares finds it. An
+    evolution alone needs over 10,000 cars for this: the first legal ones lie in a corner between some thirty limits."""
+    def short(q):
+        tell()
+        try:
+            car = decode(q, layout)
+            every = [*misses(car).values(), 3 * np.log10(waviness(car) / CALM)]
+        except (LawError, ValueError, FloatingPointError):
+            every = [50.0] * size
+        return np.concatenate([np.maximum(np.array(every) + room, 0), 0.02 * (q - u)])
+    size = 1
+    size = len(short(u)) - len(u)
+    return least_squares(short, np.clip(u, 0.001, 0.999), bounds=(0, 1), diff_step=2e-3, max_nfev=asks).x
+
+
 def hunt(layout: Layout, seed: int, *, minutes: float = 10.0, rounds: int = 5000, many: int = 20, start=None, tell=None) -> dict:
     """One search from random cars (or, to go on with it, from ``start``), as a plain record."""
     import time
@@ -212,13 +249,16 @@ def hunt(layout: Layout, seed: int, *, minutes: float = 10.0, rounds: int = 5000
         pass
     best = {'value': np.inf, 'u': None, 'story': []}
 
-    def one(u):
-        found = aim(u, layout)
+    def count():
         tried[0] += 1
-        if found[0] < best['value']:
-            best.update(value=found[0], u=np.array(u))
         if time.monotonic() > end:
             raise Enough
+
+    def one(u):
+        found = aim(u, layout)
+        if found[0] < best['value']:
+            best.update(value=found[0], u=np.array(u))
+        count()
         return found
 
     def each(round_, value, found):
@@ -226,9 +266,14 @@ def hunt(layout: Layout, seed: int, *, minutes: float = 10.0, rounds: int = 5000
         if tell:
             tell(round_, tried[0], float(value))
     try:
-        # the least impossible of a handful of random cars, so that the search does not begin in a corner
-        middle = np.asarray(start, float) if start is not None else min((rng.random(open_numbers(layout)) for _ in range(60)), key=lambda u: one(u)[0])
-        evolve(one, middle, sigma=0.25 if start is None else 0.04, rounds=rounds, many=many, rng=rng, tell=each)
+        if start is None:
+            ways = []
+            while len(ways) < 4 and (not ways or min(ways, key=lambda w: w[0])[0] >= 11):  # within 1 mm of legal the evolution does the rest; some never get there
+                # the least impossible of some random cars, so that the search does not begin in a corner
+                near = straighten(min((random_car(layout, rng) for _ in range(DRAWN)), key=lambda u: one(u)[0]), layout, tell=count)
+                ways.append((one(near)[0], near))
+            start = min(ways, key=lambda w: w[0])[1]
+        evolve(one, np.asarray(start, float), sigma=0.04, rounds=rounds, many=many, rng=rng, kin=kinship(layout), tell=each)
     except Enough:
         pass
     legal = best['value'] < 2.5

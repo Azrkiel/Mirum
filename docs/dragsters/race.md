@@ -32,8 +32,11 @@ misses one is not saved.
 No car is given to it, not as a start and not as a limit. A car is 62 open numbers: six free sections between a rounded nose and a flat
 tail (place, width, height, belly, where it is widest, how full), length, both axles, every wheel size, the height and depth of the cartridge and the
 screw eyes. Each layout of the wheels (inside or outside, front and rear) is searched on its own from random numbers with CMA-ES,
-an evolution strategy. A car is first made legal and buildable, then smooth enough for the air to follow it, then fast. The time over
-20 m is the only aim, as long as all wheels stay on the track. The wood is the lightest balsa sold (0.12 g/cm3) or as much heavier as the least mass asks.
+an evolution strategy. `mirum race` draws random cars, moves the least impossible one to the nearest smooth car that keeps to the rules (least
+squares), and lets the evolution go on from there. The time over 20 m is the only aim, as long as all wheels stay on the track. The wood is the lightest balsa sold (0.12 g/cm3) or as much heavier as the least mass asks.
+
+The three cars that ship were found before the least squares step was there: their searches began at random numbers and took 10,000 to 20,000 cars to
+become legal. Each time the air estimate or a limit below was corrected, the search went on from its own best cars so far.
 
 A search exploits any weakness of what scores it. The first one here did: after 56,000 cars it led with wavy bodies whose
 estimated drag was below zero. The estimate had booked suction that is missing where air has let go of the skin as a push. Now
