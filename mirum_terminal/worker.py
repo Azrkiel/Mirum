@@ -302,7 +302,7 @@ def _race_car(car, out: Path, say, beat: float | None = None):
     rules = made['rules']
     checks = [{'name': f'All {len(rules)} rules of TSA {made["season"]} are met', 'passed': all(r['passed'] for r in rules)}, *({'name': c['name'], 'passed': c['passed']} for c in made['checks'])]
     meshes = [_solid_mesh(shape, name, 300.0) for name, shape in made['solids']]
-    return {'draw': 'race-car-body.step', 'draw_title': 'Race car body', 'files': [['race-car.step', 'the whole car, every part named'], ['race-car-body.step', 'the body alone, to machine or print'],
+    return {'draw': 'race-car-body.step', 'draw_title': 'Race car body', 'draw_known': {'material': f'{made["material"].capitalize()}, {made["density_g_cm3"]:.3f} g/cm3'}, 'files': [['race-car.step', 'the whole car, every part named'], ['race-car-body.step', 'the body alone, to machine or print'],
                       ['scorecard.md', 'every rule, weight, drag and the race'], ['race-car.json', 'the design as numbers, to score or search on from']],
             'checks': checks, 'facts': facts, 'notes': notes, 'meshes': meshes}
 
@@ -949,7 +949,7 @@ def run(job: dict, say) -> dict:
         _compare(wanted, result, out)
     result['notes'] = [*job.get('notes', []), *result['notes']]
     meshes, simplified = result.pop('meshes'), result.pop('simplified', False)
-    draw = {'draw': result.pop('draw', None), 'draw_title': result.pop('draw_title', title)}
+    draw = {'draw': result.pop('draw', None), 'draw_title': result.pop('draw_title', title), 'draw_known': result.pop('draw_known', {})}
     with open(out / 'sizes.csv', 'w', encoding='utf-8', newline='') as handle:
         csv.writer(handle).writerows([['size', 'value'], *sizes])
     drawn = [len(faces) for _, _, faces in meshes]

@@ -41,6 +41,8 @@ def test_every_shape_builds_and_passes_its_checks(shape_id, tmp_path):
         assert took < 180, f'{took:.0f} s for the drawing'
     else:
         assert drawings == {'.pdf', '.dxf'}
+        if shape_id == 'race-car':  # its wood is part of the design
+            assert 'Balsa, 0.1' in next(folder.glob('*-drawing.dxf')).read_text(encoding='utf-8')
         assert f'{result["draw"][:-5]}-drawing.pdf' in (folder / 'view.html').read_text(encoding='utf-8')
 
 

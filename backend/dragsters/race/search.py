@@ -26,7 +26,7 @@ LIGHTEST = 0.12  # g/cm3, light balsa as sold
 THINNEST = 2.0  # mm of wood over a wheel
 WAVY = 40.0  # past this the air lets go of any body, and there is no point in asking how much
 MOST_GONE = 0.06  # share of the skin where the air may have let go. Past that the quick estimate knows nothing, and a search finds that out before anyone else
-LEAST_LOAD = 0.04  # N each axle keeps on the track, always
+LEAST_REAR, LEAST_FRONT = 0.04, 0.16  # N that each axle keeps on the track, always. In the 3D solutions the front axle has up to 0.12 N less than the estimate says
 LEAST_STANDING = 0.05  # share of the weight on the front wheels at the start, with the heavy cartridge at the very back
 
 
@@ -152,7 +152,7 @@ def aim(u: np.ndarray, layout: Layout, detail=(38, 9)) -> tuple[float, dict]:
     if aero['let_go'] > 0.3:  # no race there: its drag means nothing
         return 3.0 + aero['let_go'] + 0.2 * np.log10(1 + wavy) + outside, {'wavy': wavy, 'let_go': aero['let_go']}
     run = race(as_runner(car, aero), step=4e-3)
-    light = max(LEAST_LOAD - run['least_front_n'], 0) + max(LEAST_LOAD - run['least_rear_n'], 0)
+    light = max(LEAST_FRONT - run['least_front_n'], 0) + max(LEAST_REAR - run['least_rear_n'], 0)
     gone = max(aero['let_go'] - MOST_GONE, 0)
     light += max(LEAST_STANDING - standing(car), 0)
     return float(run['time_s']) + light * 2 + gone + 0.05 * outside, {'let_go': aero['let_go'], 'time_s': run['time_s'], 'drag_area': aero['drag_area'], 'mass_g': car.weigh()['mass_g'], 'light': light}
