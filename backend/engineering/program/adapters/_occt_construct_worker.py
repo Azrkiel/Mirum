@@ -630,6 +630,8 @@ def _step(op, sid, a, shapes, sketches, signatures):
         return _done(maker, sid)
     if op == 'loft':
         names = [r['target'] for r in a['profiles']['items']]
+        if a['mode']['text'] == 'fair':
+            return _fair_loft([sketches[n] for n in names], sid, signatures)
         maker = O['BRepOffsetAPI'].BRepOffsetAPI_ThruSections(True, a['mode']['text'] == 'ruled', 1e-6)
         for n in names:
             maker.AddWire(wire_of(sketches[n], sid))
@@ -638,6 +640,21 @@ def _step(op, sid, a, shapes, sketches, signatures):
         signatures[sid] = G.loft_signatures(sketches[names[0]], sketches[names[-1]])
         return _done(maker, sid)
     raise StepFailure('MEL-X001', sid, f'operation construct.{op} is not supported by occt')
+
+
+def _fair_loft(outlines: list, sid: str, signatures: dict):
+    """A smooth loft that is held between its outlines (``smooth.fair``). The one step that needs numpy and scipy."""
+    from smooth.fair import loft
+    u, v, n = G.PLANE_FRAMES[outlines[0]['plane']]
+    try:
+        made = loft([s['segments'] for s in outlines], [s['offset'] for s in outlines],
+                    lambda place, p: tuple(place * n[i] + p[0] * u[i] + p[1] * v[i] for i in range(3)))
+    except Exception:
+        raise StepFailure('MEL-X002', sid, 'the kernel could not build this step') from None
+    if not O['BRepCheck_Analyzer'](made).IsValid():
+        raise StepFailure('MEL-X002', sid, 'the outlines of this loft cross themselves on the way')
+    signatures[sid] = G.loft_signatures(outlines[0], outlines[-1])
+    return made
 
 
 def _done(maker, sid):
