@@ -1,0 +1,16 @@
+language mirum "0.9";
+
+// Turns a word around by any number of places.
+chip turn {
+  process = "sky130";
+  input word[16];
+  input by[4];
+  output out[16];
+  signal twice[32] = join(word, word) >> by;
+  out = twice[15:0];
+  test some {
+    word = 0x1234;
+    by = 4;
+    expect out == 0x4123;
+  }
+}

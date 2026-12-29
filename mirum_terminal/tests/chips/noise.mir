@@ -1,0 +1,17 @@
+language mirum "0.9";
+
+// Numbers that look like chance: a shift register that feeds itself.
+chip noise {
+  process = "sky130";
+  clock clk = 200 MHz;
+  input reset;
+  output out[16];
+  register r[16] = 0xACE1;
+  r <- join(r[14:0], r[15] ^ r[13] ^ r[12] ^ r[10]);
+  out = r;
+  test starts {
+    expect out == 0xACE1;
+    step;
+    expect out == 0x59C3;
+  }
+}
