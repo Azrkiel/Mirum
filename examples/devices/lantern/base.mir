@@ -1,0 +1,37 @@
+language mirum "0.5";
+// color #2f4f4a
+part base
+{
+  sketch outline_1 { plane = "XZ"; offset = 0 mm; profile = [["start", 0 mm, 0 mm], ["line", "u", 57 mm, "v", 0 mm], ["line", "u", 60 mm, "v", 3 mm], ["line", "u", 60 mm, "v", 100 mm], ["line", "u", 57.2 mm, "v", 100 mm], ["line", "u", 57.2 mm, "v", 3 mm], ["line", "u", 0 mm, "v", 3 mm], ["close"]]; }
+  revolve turned_2 { profile = outline_1; axis = "Z"; angle = 360 deg; }
+  sketch outline_3 { plane = "XY"; offset = 2 mm; profile = [["circle", -27 mm, -39 mm, 3 mm]]; }
+  extrude block_4 { profile = outline_3; distance = 8 mm; }
+  boolean with_5 { operation = "union"; target = turned_2; tool = block_4; }
+  sketch outline_6 { plane = "XY"; offset = 4 mm; profile = [["circle", -27 mm, -39 mm, 1.25 mm]]; }
+  extrude block_7 { profile = outline_6; distance = 7 mm; }
+  boolean less_8 { operation = "subtract"; target = with_5; tool = block_7; }
+  sketch outline_9 { plane = "XY"; offset = 2 mm; profile = [["circle", 27 mm, -39 mm, 3 mm]]; }
+  extrude block_10 { profile = outline_9; distance = 8 mm; }
+  boolean with_11 { operation = "union"; target = less_8; tool = block_10; }
+  sketch outline_12 { plane = "XY"; offset = 4 mm; profile = [["circle", 27 mm, -39 mm, 1.25 mm]]; }
+  extrude block_13 { profile = outline_12; distance = 7 mm; }
+  boolean less_14 { operation = "subtract"; target = with_11; tool = block_13; }
+  sketch outline_15 { plane = "XY"; offset = 2 mm; profile = [["circle", -27 mm, -11 mm, 3 mm]]; }
+  extrude block_16 { profile = outline_15; distance = 8 mm; }
+  boolean with_17 { operation = "union"; target = less_14; tool = block_16; }
+  sketch outline_18 { plane = "XY"; offset = 4 mm; profile = [["circle", -27 mm, -11 mm, 1.25 mm]]; }
+  extrude block_19 { profile = outline_18; distance = 7 mm; }
+  boolean less_20 { operation = "subtract"; target = with_17; tool = block_19; }
+  sketch outline_21 { plane = "XY"; offset = 2 mm; profile = [["circle", 27 mm, -11 mm, 3 mm]]; }
+  extrude block_22 { profile = outline_21; distance = 8 mm; }
+  boolean with_23 { operation = "union"; target = less_20; tool = block_22; }
+  sketch outline_24 { plane = "XY"; offset = 4 mm; profile = [["circle", 27 mm, -11 mm, 1.25 mm]]; }
+  extrude block_25 { profile = outline_24; distance = 7 mm; }
+  boolean less_26 { operation = "subtract"; target = with_23; tool = block_25; }
+  sketch outline_27 { plane = "XY"; offset = 2 mm; profile = [["start", -18 mm, 3.5 mm], ["line", "u", 18 mm, "v", 3.5 mm], ["line", "u", 18 mm, "v", 6.5 mm], ["line", "u", -18 mm, "v", 6.5 mm], ["close"]]; }
+  extrude block_28 { profile = outline_27; distance = 6 mm; }
+  boolean with_29 { operation = "union"; target = less_26; tool = block_28; }
+  sketch outline_30 { plane = "XY"; offset = 2 mm; profile = [["start", -18 mm, 17.5 mm], ["line", "u", 18 mm, "v", 17.5 mm], ["line", "u", 18 mm, "v", 20.5 mm], ["line", "u", -18 mm, "v", 20.5 mm], ["close"]]; }
+  extrude block_31 { profile = outline_30; distance = 6 mm; }
+  boolean with_32 { operation = "union"; target = with_29; tool = block_31; }
+}

@@ -315,8 +315,22 @@ def _solid_facts(path: Path):
             ['Volume', f'{_f(shape.Volume() / 1000)} cm3']]
 
 
+def _known(design, result: dict, out: Path) -> dict:
+    """Adds what Mirum knows about an electrical component to ``result``: its terminals, its model and what it stands."""
+    from mirum_terminal.electrical import component
+    if (found := component.of_design(design)) is None:
+        return result
+    _write_json(out / 'component.json', component.record(found))
+    result['files'].append(['component.json', 'its terminals, its model for a simulation, what it stands and where that comes from'])
+    result['facts'] += [list(f) for f in found.facts if f[0] != 'ah']
+    if found.typical:
+        result['notes'].append(f'Differs from maker to maker, and is a typical value here: {_and(list(found.typical))}. Check the data sheet of the one that you buy.')
+    return result
+
+
 def _reverie(source: bytes, name: str, out: Path, say):
     from mirum_terminal import reverie, steps
+    from mirum_terminal.electrical import component
     compiled = reverie.compile_design(source)
     say(f'Building {len(compiled.ir.construction.steps)} steps, then reading the file back and measuring it')
     built = _part(compiled, out)
@@ -342,7 +356,7 @@ def _reverie(source: bytes, name: str, out: Path, say):
     return {'draw': f'{name}.step', 'files': [[f'{name}.step', 'the part'], [f'{name}.mir', 'the design, which you can edit and build again'],
                       ['report.json', 'every measurement and check']],
             'checks': checks, 'facts': _solid_facts(out / f'{name}.step'), 'notes': notes, 'steps': steps.listed(source),
-            'meshes': _step_meshes(out / f'{name}.step', name.replace('-', ' ').capitalize())}
+            'meshes': _step_meshes(out / f'{name}.step', name.replace('-', ' ').capitalize()), 'colors': [component.color_of(source)]}
 
 
 def _solid(compiled, part: str) -> tuple:
@@ -375,7 +389,7 @@ def _part(compiled, folder: Path):
     return _construct_result(report, compiled.ir, folder, 'occt', 0)
 
 
-def _assembly(model, name: str, out: Path, say, *, strict: bool = False):
+def _assembly(model, name: str, out: Path, say, *, strict: bool = False, wires=None, joined=()):
     """Every part built once, placed, checked against all the others, and written as one STEP file."""
     import cadquery as cq
     from engineering.program import assembly_build, assembly_tree, solid_build
@@ -383,6 +397,7 @@ def _assembly(model, name: str, out: Path, say, *, strict: bool = False):
     from engineering.program.certificate import certificate as part_certificate
     from engineering.program.source_map import source_map
     from mirum_terminal import assembly
+    from mirum_terminal.electrical import component
     compiled = assembly.compile_model(model)
     label, names = assembly.label, compiled.names
     parts, work = out / assembly.PARTS, out.parent / f'{out.name}-parts'
@@ -429,14 +444,24 @@ def _assembly(model, name: str, out: Path, say, *, strict: bool = False):
         raise BuildFailed('The finished file does not hold every part where the design puts it')
     for h, part in assembly_tree.parts_of(top).items():
         part.box = tuple(found[root]['boxes'][h])
+    called = {item.name: item.index for item in top.items}
     between = Between(top, compiled, shapes, assembly_build, found[root]['checks'])
-    if strict and between.overlaps:
-        raise BuildFailed(f'{assembly.OVERLAP}: ' + '; '.join([c['name'] for c in between.checks()] + between.notes()))
+    between.wired = {(called[wire], called[there]) for wire, there, _ in joined}
+    fits, misfits = [], []
+    if boards:
+        from mirum_terminal.circuits import fit
+        say('Looking whether the circuit board fits' if len(boards) == 1 else 'Looking whether the circuit boards fit')
+        fits, misfits = fit.check(between.leaves, between.touching, compiled, shapes, assembly_build, between.box, wires and [
+            {'plug': w['plug'], **{k: called.get(w[k], w[k]) for k in ('board', 'to')}} for w in wires], {
+            (called[there], plug, called[wire]) for wire, there, plug in joined})
+    if strict and (between.overlaps or any(not c['passed'] for c in fits)):  # everything at once: each repair is one request
+        raise BuildFailed('. '.join([f'{assembly.OVERLAP}: ' + '; '.join([c['name'] for c in between.checks()] + between.notes())] * bool(between.overlaps) + [
+            f'{assembly.MISFIT}: ' + '; '.join(c['name'] for c in fits if not c['passed'])] * any(not c['passed'] for c in fits)))
     listed, notes_on_ways, joints = assembly.parts_list(compiled), [], []
     checks = [{'name': f'{len(listed)} different parts, each {"made of closed, valid solids" if any(b["bodies"] > 1 for b in bought.values()) else "one closed, valid solid"}', 'passed': all(
                    abs(b.measured['volume'] - b.reread['volume']) <= 1e-6 * abs(b.measured['volume']) for b in built.values())},
               {'name': f'All {compiled.things} parts are in the file, each where the design puts it', 'passed': True},
-              *between.checks(), *_asked(compiled, found), *_boards(model)]
+              *between.checks(), *_asked(compiled, found), *_boards(model), *fits]
     for h, measured in found.items():
         rows, said = _ways(measured['checks'], between if h == root else Between.placed(nodes[h], compiled))
         checks += rows
@@ -447,7 +472,7 @@ def _assembly(model, name: str, out: Path, say, *, strict: bool = False):
             raise BuildFailed(f'{assembly.OVERLAP}: on the way of what moves, ' + '; '.join(hit))
     if joints:
         notes_on_ways.append(f'{name}.step has {_and([_position(j) for j in joints])}. A STEP file does not carry the movement; the 3D view does.')
-    notes = between.notes() + notes_on_ways + [f'{assembly.board_title(n)}: {text}' for n, b in model.boards for text in b.record().get('notes', ())]
+    notes = between.notes() + misfits + notes_on_ways + [f'{assembly.board_title(n)}: {text}' for n, b in model.boards for text in b.record().get('notes', ())]
     for part, made in built.items():
         for p in made.predicates:
             if p['state'] == 'not_evaluated':
@@ -468,9 +493,10 @@ def _assembly(model, name: str, out: Path, say, *, strict: bool = False):
             rows.writerow([assembly.board_title(part) if part in boards else label(part), count, *(f'{b[k + 3] - b[k]:.2f}' for k in range(3)),
                            f'{volumes[part] / 1000:.3f}', f'{assembly.PARTS}/{assembly.file_name(part)}.step',
                            *(['yes' if part in bought else 'no', _cell(compiled.unit(part).maker), _cell(compiled.unit(part).number)] if part in bought else ['no', '', ''] if bought else [])])
-    if bought:
-        notes.append(f'Bought, not made: {_and([label(p) for p in bought])}. Mirum measured {"its file" if len(bought) == 1 else "their files"} and knows nothing else about '
-                     f'{"it" if len(bought) == 1 else "them"}.')
+    strange = [p for p in bought if not (compiled.unit(p).number or '').startswith(WIRE)]  # a wire of a device is cut to length, and Mirum drew it
+    if strange:
+        notes.append(f'Bought, not made: {_and([label(p) for p in strange])}. Mirum measured {"its file" if len(strange) == 1 else "their files"} and knows nothing else about '
+                     f'{"it" if len(strange) == 1 else "them"}.')
     _write_json(out / 'report.json', {'touching': between.record(), 'certificates': {names[h]: c for h, c in certificates.items()}})
     low, high = between.box
     volume = sum(volumes[p] * n for p, n in listed)
@@ -489,8 +515,50 @@ def _assembly(model, name: str, out: Path, say, *, strict: bool = False):
                       ['parts-list.csv', 'parts, quantities and sizes'], [assembly.LOCK, 'keeps the designs together'],
                       ['report.json', 'every measurement and check']],
             'checks': checks, 'notes': notes, 'meshes': meshes, 'placed': placed, 'joints': joints,
+            'colors': [component.color_of(dict(compiled.model.units)[p]) for p in compiled.parts],
             'facts': [['Size', ' x '.join(_f(b - a) for a, b in zip(low, high)) + ' mm'], ['Parts', str(compiled.things)],
                       ['Different parts', str(len(listed))], ['Volume', f'{_f(volume / 1000)} cm3']]}
+
+
+WIRE = 'Wire '  # what the number of a solid starts with that is a wire of a device
+
+
+def _routes(job: dict, say) -> dict:
+    """Only the ways of the wires of a device, each wire as a STEP file, for ``electrical/finish.py``."""
+    from engineering.program import assembly_build, assembly_tree
+    from mirum_terminal import assembly
+    from mirum_terminal.electrical import routes
+    out = Path(job['out'])
+    compiled = assembly.compile_model(assembly.Model.of(job['model']))
+    shapes, (top, _) = {}, assembly_tree.load(compiled.graph)
+    for n, part in enumerate(compiled.parts, 1):
+        h = compiled.hashes[part]
+        say(f'Building {assembly.label(part)}, part {n} of {len(compiled.parts)}')
+        if part in compiled.bought:
+            shapes[h] = _solid(compiled, part)[0]
+            continue
+        folder = out / 'built' / part
+        folder.mkdir(parents=True)
+        made = _part(compiled.unit(part), folder)
+        if not made.ok:
+            d = made.diagnostics[0]
+            raise BuildFailed(f'{assembly.label(part)}: {d.message} ({d.code})')
+        shapes[h] = assembly_build.part_shape(made.step_path)
+    import cadquery as cq
+    for h, part in assembly_tree.parts_of(top).items():
+        b = cq.Shape(shapes[h]).BoundingBox()
+        part.box = (b.xmin, b.ymin, b.zmin, b.xmax, b.ymax, b.zmax)
+    between = Between.placed(top, compiled)
+    try:
+        found = routes.find(between.leaves, shapes, between.box, job['routes'], say)
+    except routes.NoWay as exc:
+        raise BuildFailed(f'Wire {exc.wire}: {exc}') from None
+    rows = []
+    for w in found:
+        name = f'{w["name"].lower()}.step'
+        cq.exporters.export(cq.Workplane(obj=w.pop('solid')), str(out / name))
+        rows.append({**w, 'file': name})
+    return {'wires': rows}
 
 
 def _boards(model) -> list:
@@ -604,6 +672,7 @@ def _ways(measured: list, between) -> tuple[list, list]:
 class Between:
     """How the placed parts lie to each other: which overlap, and which hold on to nothing."""
     TOUCH = 0.01  # mm
+    wired = frozenset()  # (a wire, what it is soldered or plugged to), by the places of the two in the assembly
 
     def __init__(self, top, compiled, shapes: dict, build, measured=()):
         """``measured``: what the design's own checks measured, so that no pair is measured twice."""
@@ -711,6 +780,11 @@ class Between:
             return k
         for a, b in self.touching:
             parent[top(at[id(a)])] = top(at[id(b)])
+        items: dict = {}
+        for k, leaf in enumerate(self.leaves):
+            items.setdefault(leaf.item, k)
+        for a, b in self.wired:
+            parent[top(items[a])] = top(items[b])
         first: dict = {}
         for k, leaf in enumerate(self.leaves):  # what is on a board is soldered to it
             if leaf.board:
@@ -802,15 +876,17 @@ def _whole_drawing(model, folder: Path, *, title: str, name: str, given: dict, o
     from engineering.program import assembly_tree
     from mirum_terminal import assembly
     from mirum_terminal.drawing import Given, solid, whole
+    from mirum_terminal.electrical import component
     compiled, boards = assembly.compile_model(model), dict(model.boards)
     listed, record = [(part, n) for part, n in assembly.parts_list(compiled) if n], compiled.unit(model.root).record
     index, kinds = {part: k for k, (part, _) in enumerate(listed)}, []
+    ours = component.within(model.units)  # a battery is bought, whoever drew it
     for part, n in listed:
         board, file = part in boards, assembly.file_name(part)
         kinds.append(whole.Kind(assembly.label(part), n, f'{assembly.BOARDS}/{file}' if board else f'{assembly.PARTS}/{file}.step',
                                 solid.load(folder / assembly.PARTS / f'{file}.step'), board, Given(**{**given, **own.get(part, {}), 'notes': ()}),
-                                'CIRCUIT BOARD' if board else f'BOUGHT {compiled.bought[part].number or compiled.bought[part].maker or ""}'.strip() if part in compiled.bought else '',
-                                part in compiled.bought))
+                                'CIRCUIT BOARD' if board else f'BOUGHT {compiled.bought[part].number or compiled.bought[part].maker or ""}'.strip() if part in compiled.bought
+                                else f'BOUGHT: {ours[part]}' if part in ours else '', part in compiled.bought or part in ours))
     loose, _ = assembly_tree.load(compiled.graph, loose=compiled.graph.root)
 
     def at(values=None):
@@ -917,12 +993,14 @@ def run(job: dict, say) -> dict:
         return _draw(job, say)
     if 'script' in job:
         return _script(job, say)
+    if 'routes' in job:
+        return _routes(job, say)
     from mirum_terminal import assembly, preview, shapes
     out = Path(job['out'])
     title = job['title']
     began = time.monotonic()
     if 'model' in job:
-        result = _assembly(assembly.Model.of(job['model']), job['name'], out, say, strict=job.get('strict') is True)
+        result = _assembly(assembly.Model.of(job['model']), job['name'], out, say, strict=job.get('strict') is True, wires=job.get('wires'), joined=job.get('joined', ()))
         sizes = job.get('sizes', [])
     elif 'source' in job:
         source = job['source'].encode()
@@ -945,8 +1023,12 @@ def run(job: dict, say) -> dict:
         else:
             build = {'rocket-chamber': _chamber, 'glider': _glider, 'equipment-bay': _bay, 'race-car': _race_car}.get(shape.id, _dragster)
             result = build(spec, out, say)
+    if 'model' in job or 'source' in job:
+        result = _known(assembly.Model.of(job['model']) if 'model' in job else source, result, out)
     if wanted := job.get('wanted'):
         _compare(wanted, result, out)
+    for key, rows in (job.get('more') or {}).items():  # what is known about a device from its simulation
+        result[key] = [*result[key], *rows] if key != 'facts' else [*rows, *result[key]]
     result['notes'] = [*job.get('notes', []), *result['notes']]
     meshes, simplified = result.pop('meshes'), result.pop('simplified', False)
     draw = {'draw': result.pop('draw', None), 'draw_title': result.pop('draw_title', title), 'draw_known': result.pop('draw_known', {})}
@@ -954,14 +1036,14 @@ def run(job: dict, say) -> dict:
         csv.writer(handle).writerows([['size', 'value'], *sizes])
     drawn = [len(faces) for _, _, faces in meshes]
     if max(sum(drawn), sum(drawn[p['mesh']] for p in result.get('placed', ()))) > MOST_TRIANGLES:
-        result.pop('placed', None)
-        result.pop('joints', None)
+        for key in ('placed', 'joints', 'colors'):
+            result.pop(key, None)
         result['notes'].append('This part has too much surface detail for the 3D view. The CAD file is complete.')
         return {**result, **draw}
     preview.write_view(out / 'view.html', title, meshes, sizes=sizes, cut=CUT.get(job.get('shape')),
                        simplified=simplified, **result)
-    result.pop('placed', None)
-    result.pop('joints', None)
+    for key in ('placed', 'joints', 'colors'):
+        result.pop(key, None)
     result['files'].append(['view.html', 'the 3D view'])
     return {**result, **draw}
 

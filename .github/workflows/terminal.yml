@@ -13,9 +13,14 @@ on:
       - "docs/dragsters/race.md"
       - "docs/circuits.md"
       - "docs/boards.md"
+      - "docs/components.md"
+      - "docs/chips.md"
+      - "docs/devices.md"
       - "examples/assemblies/**"
       - "examples/boards/**"
+      - "examples/chips/**"
       - "examples/circuits/**"
+      - "examples/devices/**"
       - "examples/shapes/**"
       - "chatgpt_connection/provider.py"
       - "backend/cem/**"
@@ -79,6 +84,8 @@ jobs:
             mirum make "$shape" --out parts --no-view || failed="$failed $shape"
             echo "== $shape took $((SECONDS - start)) s"
           done
+          mirum list components
+          mirum make fan --set frame=40 --out parts --no-view || failed="$failed fan"  # the tests job builds all of them
           cat parts/last-error.txt 2>/dev/null || true
           test -z "$failed" || { echo "Failed:$failed"; exit 1; }
       # Without a file of its own to name, the installed copy has to fetch the engine, and to know it the second time.
@@ -177,13 +184,16 @@ jobs:
           retention-days: 7
 
   tests:
-    name: Tests (${{ matrix.os }})
+    name: Tests ${{ matrix.part }} of 3 (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest, ubuntu-latest]
+        part: [1, 2, 3]  # every third file, because all of them together take Windows and macOS longer than a job may
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
+    env:
+      PART: ${{ matrix.part }}  # scripts/laptop_checks.py leaves it out, and then all files run
     defaults:
       run:
         shell: bash
@@ -197,7 +207,7 @@ jobs:
           uv pip install -e . pytest==8.3.3 hypothesis==6.168.5
       - name: Fetch the pinned circuit engine, so that the tests with the real one run too
         run: uv run --no-sync python -c "from mirum_terminal.circuits import engine; open('engine.wasm', 'wb').write(engine.find(print))"
-      - run: MIRUM_CIRCUIT_ENGINE="$PWD/engine.wasm" uv run --no-sync python -m pytest mirum_terminal/tests -v --tb=short --durations=12 -o faulthandler_timeout=240 -p no:cacheprovider
+      - run: MIRUM_CIRCUIT_ENGINE="$PWD/engine.wasm" uv run --no-sync python -m pytest $(ls mirum_terminal/tests/test_*.py | awk -v part="${PART:-0}" 'part == 0 || NR % 3 == part - 1') -v --tb=short --durations=12 -o faulthandler_timeout=240 -p no:cacheprovider
 
   view:
     name: 3D view in a browser
@@ -212,7 +222,9 @@ jobs:
             .github/ci-requirements
             examples/assemblies
             examples/boards
+            examples/chips
             examples/circuits
+            examples/devices
             mirum_terminal/tests
       - uses: actions/download-artifact@v4
         with:
@@ -248,6 +260,17 @@ jobs:
           "$mirum" circuit "$(ls drawn/*/circuit.cir)" --no-view --out deck
           "$mirum" circuit examples/circuits/counter.cir --no-view --out counter
           "$RUNNER_TEMP/browser/bin/python" mirum_terminal/tests/circuit_in_browser.py shots/circuit drawn/*/circuit.html counter/*/circuit.html deck/*/circuit.html
+      - name: Wire a desk fan and keep its page
+        run: |
+          mirum="$(uv tool dir --bin)/mirum"
+          "$mirum" build examples/devices/desk-fan/desk-fan.mir --no-view --out wired
+          mkdir -p shots/wiring && cp wired/*/wiring.html wired/*/wires.csv shots/wiring/
+      - name: Make a chip and use its page in Chrome
+        run: |
+          mirum="$(uv tool dir --bin)/mirum"
+          "$mirum" chip examples/chips/dimmer.mir --no-view --out chips
+          "$RUNNER_TEMP/browser/bin/python" mirum_terminal/tests/chip_in_browser.py shots/chip chips/*/chip.html
+          cp chips/*/dimmer.gds shots/chip/
       - name: Make a board, open its KiCad files again and use both pages in Chrome
         run: |
           mirum="$(uv tool dir --bin)/mirum"

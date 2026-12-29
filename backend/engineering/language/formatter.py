@@ -35,7 +35,7 @@ def format_program(program: Program) -> str:
 def format_source(source: bytes | str) -> str:
     """Parse then format (raises the first ReverieError of the source). "0.2" sources use the 0.2
     formatter, which keeps comments; every other source takes the frozen v0.1 path above."""
-    from .parser import V0_2, V0_3, V0_4, V0_5, V0_6, V0_7, parse_v0_2, parse_v0_3, parse_v0_4, parse_v0_5, parse_v0_6, parse_v0_7, sniff_version
+    from .parser import V0_2, V0_3, V0_4, V0_5, V0_6, V0_7, V0_8, parse_v0_2, parse_v0_3, parse_v0_4, parse_v0_5, parse_v0_6, parse_v0_7, parse_v0_8, sniff_version
     version = sniff_version(source)
     if version == V0_2:
         return format_program_v0_2(parse_v0_2(source))
@@ -49,6 +49,11 @@ def format_source(source: bytes | str) -> str:
         return format_program_v0_2(parse_v0_6(source))
     if version == V0_7:  # Reverie 0.7: assemblies with joints, in the 0.5 layout
         return format_program_v0_2(parse_v0_7(source))
+    if version == V0_8:  # Reverie 0.8: devices, in the 0.5 layout
+        return format_program_v0_2(parse_v0_8(source))
+    if version == '0.9':  # Reverie 0.9: chips, whose formulas are their own
+        from .chip import format_chip
+        return format_chip(source)
     return format_program(parse(source))
 
 
@@ -137,7 +142,7 @@ def _items_v2(lines: list[str], items, ind: str) -> None:
                                    *(['=', item.kind] if item.name and item.kind else [item.kind] if item.kind else [])])
             if item.item == 'net':
                 _statement(lines, item.notes, ind, f'{head} = {_value_v2(item.value, ind)};')
-            elif item.item in ('simulate', 'automatic') and not item.fields and not item.close_notes.leading:
+            elif (item.item in ('simulate', 'automatic') or item.item == 'part' and item.value is not None) and not item.fields and not item.close_notes.leading:
                 _statement(lines, item.notes, ind, f'{head};')
             else:
                 _block_v2(lines, head, item.notes, item.fields, item.close_notes, ind)
@@ -181,6 +186,8 @@ def check_text(c) -> str:
     subjects = ', '.join(r.text for r in c.subjects)
     if c.op is None:
         return f'check {c.check}({subjects});' if subjects else f'check {c.check};'
+    if not subjects:  # Reverie 0.8: a limit on the whole device
+        return f'check {c.check} {c.op} {_value_v2(c.limit, "")};'
     return f'check {c.check}({subjects}) {c.op} {_value_v2(c.limit, "")};'
 
 
