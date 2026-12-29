@@ -11,6 +11,7 @@ on:
       - "docs/slicing.md"
       - "docs/circuits.md"
       - "docs/boards.md"
+      - "docs/components.md"
       - "examples/assemblies/**"
       - "examples/boards/**"
       - "examples/circuits/**"
@@ -75,6 +76,8 @@ jobs:
             mirum make "$shape" --out parts --no-view || failed="$failed $shape"
             echo "== $shape took $((SECONDS - start)) s"
           done
+          mirum list components
+          mirum make fan --set frame=40 --out parts --no-view || failed="$failed fan"  # the tests job builds all of them
           cat parts/last-error.txt 2>/dev/null || true
           test -z "$failed" || { echo "Failed:$failed"; exit 1; }
       # Without a file of its own to name, the installed copy has to fetch the engine, and to know it the second time.
