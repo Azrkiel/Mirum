@@ -8,7 +8,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from backend.engines import car, cycle, engine, flame, friction, gas, motion, parts, published, waves
-from backend.engines.layout import Layout, name, turning
+from backend.engines.layout import Layout, name, reach, turning
 from tests.hypothesis_profiles import examples
 
 S2000 = dict(bore=.087, stroke=.084, rod=.153, ratio=11.0, valve_in=.036, valve_ex=.031, lift_in=.0115, lift_ex=.0105, open_in=270, open_ex=265, mid_in=108, mid_ex=110,
@@ -294,3 +294,11 @@ def test_the_kept_comparison_is_of_these_engines():
     rows = json.loads(Path(published.__file__).with_name('checked.json').read_text(encoding='utf-8'))
     assert [r['name'] for r in rows] == [e.name for e in published.ENGINES] and [r['published_kw'] for r in rows] == [e.kw for e in published.ENGINES]
     assert published.table(rows).count('\n| ') == len(rows)
+
+
+def test_a_boxer_lies_flat():
+    """However it is written: two rows opposite each other lie across the car, wide and low."""
+    for q in (Layout(2, 6), Layout(2, 6, gap=180)):
+        assert sorted(q.directions()) == [-90, 90]
+        tall, wide, _ = reach(q, np.array(0.1), np.array(0.2), np.array(0.3), np.array(0.06))
+        assert wide == pytest.approx(0.6) and tall == pytest.approx(0.12)

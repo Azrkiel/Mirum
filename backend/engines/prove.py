@@ -59,7 +59,7 @@ def strict(v: dict, q: Layout, turbo: bool, brief, fuel_kind: int, *, rounds: in
         if r < rounds - 1:
             scale = np.clip(scale * lengths / np.maximum(found['cycle']['length'], 1), 0.4, 4)
     lazy = [ignite(found, found['cycle']['trace'], k, q, tumble=0.7 * brief.tumble) for k in range(n)]
-    found['misses'] = {**found['misses'], 'flame crosses in time': np.array([WHOLE - f['burned'] for f in flames]) * 5, 'flame crosses with less turbulence': np.array([WHOLE - f['burned'] for f in lazy]), 'flame holds': np.array([f['tears'] for f in flames]) / TEARS - 1}
+    found['misses'] = {**found['misses'], 'flame crosses in time': np.array([WHOLE - f['burned'] for f in flames]) * 5, 'flame crosses with less turbulence': np.array([WHOLE - f['burned'] for f in lazy]) * 5, 'flame holds': np.array([f['tears'] for f in flames]) / TEARS - 1}
     found['bad'] = sum(np.maximum(np.nan_to_num(m, nan=9.0), 0) for m in found['misses'].values())
     found['lazy'] = lazy
     return found, flames

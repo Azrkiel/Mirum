@@ -43,6 +43,8 @@ class Layout:
     def directions(self) -> np.ndarray:
         """Angle of every spoke from straight up, degrees."""
         k = np.arange(self.spokes)
+        if self.spokes == 2 and self.gap is None:  # lies flat
+            return np.array([-90.0, 90.0])
         return k * self.angle if self.gap is None else (k - (self.spokes - 1) / 2) * self.angle
 
     def record(self) -> dict:
