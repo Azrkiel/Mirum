@@ -7,7 +7,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from backend.engines import cycle, engine, flame, friction, gas, motion, parts, published, waves
+from backend.engines import car, cycle, engine, flame, friction, gas, motion, parts, published, waves
 from backend.engines.layout import Layout, name, turning
 from tests.hypothesis_profiles import examples
 
@@ -263,9 +263,9 @@ def test_a_spoiled_file_is_refused_in_words(spoil):
 
 def test_limits_bite():
     """An engine that turns too fast, is too wide or is pressed too hard is told so."""
-    r = engine.judge(a_v8(speed=27.0, ratio=15.0, pressure=3.6), Layout(2, 4, gap=90), True, engine.Brief(power=5e6, room=(0.3, 0.3, 0.3)))
+    r = engine.judge(a_v8(speed=27.0, ratio=15.0, pressure=3.6), Layout(2, 4, gap=90), True, engine.Brief(power=5e6, most=9e5, room=(0.3, 0.3, 0.3), car=car.Car(radiator=0.05, cooler=0.02)))
     missed = {k for k, x in r['misses'].items() if x[0] > 0}
-    assert {'power', 'piston speed', 'knock', 'length', 'width', 'height'} <= missed and engine.value(r, BRIEF)[0] > 1
+    assert {'power', 'too much power', 'piston speed', 'knock', 'length', 'width', 'height', 'radiators', 'charge coolers'} <= missed and engine.value(r, BRIEF)[0] > 1
 
 
 # ---- real engines
