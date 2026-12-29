@@ -1,0 +1,25 @@
+language mirum "0.9";
+
+// The CRC-32 of a stream of bits, as Ethernet and zip files have it.
+chip checksum {
+  process = "sky130";
+  clock clk = 100 MHz;
+  input reset;
+  input bit;
+  input valid;
+  output sum[32];
+  register r[32] = 0xFFFFFFFF;
+  signal back = r[0] ^ bit;
+  when valid {
+    r <- back ? r >> 1 ^ 0xEDB88320 : r >> 1;
+  }
+  sum = ~r;
+  test zeros {
+    valid = 1;
+    step 8;
+    expect sum == 0xD202EF8D;
+    valid = 0;
+    step 5;
+    expect sum == 0xD202EF8D;
+  }
+}

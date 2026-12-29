@@ -1,0 +1,21 @@
+language mirum "0.8";
+// A desk fan: a pack of three cells, a fuse, a switch and an 80 mm fan. Mirum chooses the wires and finds their ways.
+device desk_fan {
+  use assembly body = desk_fan_body;
+
+  part BT1 = body.battery { charge = 0.8; }
+  part F1 = body.fuse_holder;
+  part S1 = body.switch { closed = 1; }
+  part M1 = body.blower;
+
+  net PLUS = [BT1.plus, F1.a];
+  net SAFE = [F1.b, S1.a];
+  net ON = [S1.b, M1.plus];
+  net GND = [BT1.minus, M1.minus];
+
+  simulate op;
+  check current(M1) <= 250 mA;
+  check lost <= 200 mV;
+  check runtime >= 6 h;
+  check wiring;
+}

@@ -1,0 +1,45 @@
+language mirum "0.8";
+// The lantern with its wires. The battery feeds the board through a fuse and a switch, and the board feeds four strings of two lights.
+device lantern {
+  use assembly body = lantern_body;
+
+  part BT1 = body.battery { charge = 0.8; }
+  part F1 = body.fuse_holder;
+  part S1 = body.switch { closed = 1; }
+  part PCB1 = body.board;
+  part D1 = body.light_1;
+  part D2 = body.light_2;
+  part D3 = body.light_3;
+  part D4 = body.light_4;
+  part D5 = body.light_5;
+  part D6 = body.light_6;
+  part D7 = body.light_7;
+  part D8 = body.light_8;
+
+  net PLUS = [BT1.plus, F1.a];
+  net SAFE = [F1.b, S1.a];
+  net ON = [S1.b, PCB1.J1.1];
+  net GND = [BT1.minus, PCB1.J1.2];
+  net LIGHTS = [PCB1.J2.1, D1.anode, D3.anode, D5.anode, D7.anode];
+  net MID1 = [D1.cathode, D2.anode];
+  net MID2 = [D3.cathode, D4.anode];
+  net MID3 = [D5.cathode, D6.anode];
+  net MID4 = [D7.cathode, D8.anode];
+  net LOW1 = [D2.cathode, PCB1.J2.2];
+  net LOW2 = [D4.cathode, PCB1.J2.3];
+  net LOW3 = [D6.cathode, PCB1.J2.4];
+  net LOW4 = [D8.cathode, PCB1.J2.5];
+
+  simulate op;
+  check current(D2) >= 15 mA;
+  check current(D2) <= 20 mA;
+  check current(D4) >= 15 mA;
+  check current(D4) <= 20 mA;
+  check current(D6) >= 15 mA;
+  check current(D6) <= 20 mA;
+  check current(D8) >= 15 mA;
+  check current(D8) <= 20 mA;
+  check lost <= 100 mV;
+  check runtime >= 24 h;
+  check wiring;
+}

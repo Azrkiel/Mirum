@@ -1,0 +1,15 @@
+language mirum "0.9";
+
+// Seven bars show a digit.
+chip digits {
+  process = "sky130";
+  input value[4];
+  output bars[7];
+  bars = choose(value, 0: 0b0111111, 1: 0b0000110, 2: 0b1011011, 3: 0b1001111, 4: 0b1100110, 5: 0b1101101, 6: 0b1111101, 7: 0b0000111, 8: 0b1111111, 9: 0b1101111, else: 0b1000000);
+  test eight {
+    value = 8;
+    expect bars == 0x7F;
+    value = 12;
+    expect bars == 0x40;
+  }
+}

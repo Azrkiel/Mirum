@@ -1,0 +1,10 @@
+language mirum "0.5";
+part shaft
+  export end = [0 mm, 0 mm, 0 mm];
+{
+  sketch rod_o { plane = "XY"; offset = 0 mm; profile = [["circle", 0 mm, 0 mm, 1 mm]]; }
+  extrude rod { profile = rod_o; distance = 24 mm; }
+  sketch flat_o { plane = "XY"; offset = 16 mm; profile = [["start", 0.5 mm, 0 mm - 2 mm], ["line", "u", 2 mm, "horizontal"], ["line", "v", 2 mm, "vertical"], ["line", "u", 0.5 mm, "horizontal"], ["close"]]; }
+  extrude flat { profile = flat_o; distance = 9 mm; }
+  boolean body { operation = "subtract"; target = rod; tool = flat; }
+}
