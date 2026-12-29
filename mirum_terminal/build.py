@@ -147,8 +147,10 @@ def run(job: dict, *, name: str, timeout_s: int, root: Path | None = None, say=l
     try:
         result = _work({**job, 'out': str(out)}, stage=stage, root=root, timeout_s=timeout_s, say=say)
         if result['draw']:
+            said = given or {}  # what the design itself knows, such as its wood, unless the person says otherwise
+            said = {**said, **{k: v for k, v in result.get('draw_known', {}).items() if not said.get(k)}}
             try:
-                drawn = _draw(out / result['draw'], out, result['draw_title'], given, stage=stage, root=root, say=say)
+                drawn = _draw(out / result['draw'], out, result['draw_title'], said, stage=stage, root=root, say=say)
                 result['files'] = preview.with_files(result['files'], drawn['files'])
                 result['notes'] += [*drawn['notes'], *drawn['fitted']]
                 result['sizes'], result['parts'] = drawn['sizes'], drawn.get('parts')

@@ -854,23 +854,24 @@ def compile_chip(source: bytes | str, *, source_id: str = 'source') -> CompiledC
 _LEVEL = {op: k for k, ops in enumerate(LEVELS) for op in ops}
 
 
-def _said(e: E, inside: int = -1) -> str:
+def _said(e: E, inside: int = -2) -> str:
     op, a = e.op, e.args
     if op in ('number', 'name'):
         return a[0]
     if op in _LEVEL:
         k = _LEVEL[op]
-        text = f'{_said(a[0], k - 0.5)} {op} {_said(a[1], k)}'
+        text = f'{_said(a[0], k - 1)} {op} {_said(a[1], k)}'
         return f'({text})' if k <= inside else text
     if op == 'if':
         text = f'{_said(a[0], 0)} ? {_said(a[1])} : {_said(a[2])}' if a[0].op != 'if' else f'({_said(a[0])}) ? {_said(a[1])} : {_said(a[2])}'
-        return f'({text})' if inside > -1 else text  # also before ||, the loosest of all
+        return f'({text})' if inside > -2 else text
     if op in ('not', 'none', 'minus'):
-        return {'not': '~', 'none': '!', 'minus': '-'}[op] + _said(a[0], len(LEVELS))
+        text = {'not': '~', 'none': '!', 'minus': '-'}[op] + _said(a[0], len(LEVELS))
+        return f'({text})' if inside > len(LEVELS) else text  # (-a)[3:0] is not -a[3:0]
     if op == 'choose':
         return f'choose({_said(a[0])}, ' + ', '.join([f'{_said(v, 0)}: {_said(x)}' for v, x in a[1]] + [f'else: {_said(a[2])}']) + ')'
     if op in ('part', 'at'):
-        return _said(a[0], len(LEVELS)) + '[' + ':'.join(_said(x) for x in a[1:]) + ']'
+        return _said(a[0], len(LEVELS) + 1) + '[' + ':'.join(_said(x) for x in a[1:]) + ']'
     return f'{op}(' + ', '.join(_said(x) for x in a) + ')'
 
 
