@@ -190,7 +190,7 @@ transistors in a process whose rules are secret, and is out of reach for anythin
 
 | What | Licence | How Mirum uses it |
 |---|---|---|
-| [SKY130 cells](https://github.com/google/skywater-pdk-libs-sky130_fd_sc_hd) and [transistor models](https://github.com/google/skywater-pdk-libs-sky130_fd_pr) | Apache 2.0 | Fetched and pinned. A chip's GDSII contains the cells, so the notice goes with it |
+| [SKY130 cells](https://github.com/google/skywater-pdk-libs-sky130_fd_sc_hd) and [transistor models](https://github.com/google/skywater-pdk-libs-sky130_fd_pr) | Apache 2.0 | The cells that Mirum uses are packed into the repository, so that a chip needs no network. A chip's GDSII contains them, so the notice goes with it. The transistor models are only used in checks outside |
 | [SKY130 rules](https://skywater-pdk.readthedocs.io/en/main/rules/periphery.html) | Apache 2.0 | The numbers are in Mirum's code, with their names |
 | KLayout, Magic, Netgen, Yosys, Icarus, ngspice | GPL, MIT-like, ISC, BSD | Run beside Mirum in checks. No code is copied, and nobody needs them installed |
 
