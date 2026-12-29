@@ -213,6 +213,15 @@ def test_saving_an_assembly_makes_a_new_folder_and_keeps_the_first(engine, built
     assert [p['name'] for p in again.state()['assembly']['placed']][-1] == 'part_1'
 
 
+@pytest.mark.parametrize('first, step, count', [(45, 15, 24), (30, 60, 6), (0, 45, 8), (22.5, 45, 8), (10, 36, 10)])
+def test_a_ring_whose_copies_mirror_each_other_is_where_the_design_puts_it(tmp_path, first, step, count):
+    """Two turns that mirror each other differ by rounding in the numbers that should be equal, and were taken for one another."""
+    pin = block('pin', size=2).replace(b'0 mm - size / 2, 0 mm - size / 2]', b'20 mm, 0 mm]').replace(b'"u", size / 2,', b'"u", 22 mm,').replace(b'"v", size / 2', b'"v", 2 mm').replace(b'"u", 0 mm - size / 2,', b'"u", 20 mm,')
+    ring = top(f'array pins = pin_shape {{ turn = [["Z", {first} deg]]; ring = ["Z", {step} deg, {count}]; }}', name='crown', uses=('pin',))
+    _, result = make(make_model([ring, pin]), tmp_path, 'crown')
+    assert not failed(result) and dict(result['facts'])['Parts'] == str(count)
+
+
 # ------------------------------------------------------------------ the ready-made one
 
 def test_the_laptop_still_fits_together_at_another_size(tmp_path):

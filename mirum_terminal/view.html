@@ -369,7 +369,7 @@ async function start() {
     const grid = await unpack(part.points, Uint16Array), faces = await unpack(part.faces, Uint32Array);
     const points = new Float32Array(grid.length);
     for (let k = 0; k < grid.length; k++) points[k] = part.low[k % 3] + grid[k] / 65535 * part.span[k % 3];
-    parts.push({ name: part.name, low: part.low, span: part.span, shape: upload(points, faces), points, faces, count: faces.length, color: COLORS[i % COLORS.length] });
+    parts.push({ name: part.name, low: part.low, span: part.span, shape: upload(points, faces), points, faces, count: faces.length, color: part.color ?? COLORS[i % COLORS.length] });
   }
   // Where each of them is drawn: an assembly can hold one part many times. A group is shown, hidden and pulled away as one
   const columns = (m) => new Float32Array([m[0], m[4], m[8], 0, m[1], m[5], m[9], 0, m[2], m[6], m[10], 0, m[3], m[7], m[11], 1]);

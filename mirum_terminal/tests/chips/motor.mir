@@ -1,0 +1,49 @@
+language mirum "0.9";
+
+// Turns a motor with three coils: three sensors say where it stands, and six switches follow, dimmed by a counter. Never are both switches of a coil on.
+chip motor {
+  process = "sky130";
+  clock clk = 50 MHz;
+  input reset;
+  input hall[3];
+  input force[8];
+  input backward;
+  input stop;
+  output high[3];
+  output low[3];
+  output fault;
+  register count[8] = 0;
+  register seen[3] = 0;
+  register seen2[3] = 0;
+  register h[3] = 0;
+  register l[3] = 0;
+  signal at[3] = backward ? ~seen2 : seen2;
+  signal way[6] = choose(at, 1: 0b001010, 3: 0b001100, 2: 0b010100, 6: 0b010001, 4: 0b100001, 5: 0b100010, else: 0);
+  signal on = count < force && !stop;
+  count <- count + 1;
+  seen <- hall;
+  seen2 <- seen;
+  h <- on ? way[5:3] : wide(0, 3);
+  l <- stop ? wide(0, 3) : way[2:0] & ~h;
+  high = h;
+  low = l;
+  fault = seen2 == 0 || seen2 == 7;
+  test turns {
+    force = 255;
+    hall = 1;
+    step 4;
+    expect high == 1 && low == 2 && !fault;
+    hall = 7;
+    step 4;
+    expect high == 0 && low == 0 && fault;
+  }
+  test never_both {
+    force = 200;
+    hall = 5;
+    step 100;
+    expect !(high & low);
+    stop = 1;
+    step 2;
+    expect !high && !low;
+  }
+}

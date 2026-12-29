@@ -21,7 +21,8 @@ def find(what, root: Path, say=lambda text: None) -> Model:
     what = what.strip().strip('"')
     path = Path(what).expanduser()
     if not path.exists() and Path(what).name == what:
-        if shape := next((s for s in shapes.catalog() if s.id == what), None):
+        from .electrical import component
+        if shape := next((s for s in shapes.catalog() if s.id == what), None) or component.shape(what):
             spec = shape.spec({})
             if isinstance(spec, bytes):
                 return _part(spec, what)
@@ -126,4 +127,6 @@ def offers(root: Path) -> list:
     for shape in shapes.catalog():
         if isinstance(spec := shape.spec({}), (bytes, Model)):
             out.append({'path': shape.id, 'title': shape.title, 'kind': 'assembly' if isinstance(spec, Model) else 'part', 'when': None})
+    for _, group in shapes.components():
+        out += [{'path': s.id, 'title': s.title, 'kind': 'component', 'when': None} for s in group]
     return out

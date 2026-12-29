@@ -1,5 +1,7 @@
 # Make a circuit board
 
+You can [describe a board in plain words](terminal.md#describe-a-circuit-board), write it yourself as below, or open one from KiCad.
+
 ```bash
 mirum board examples/boards/lamp.mir
 ```
@@ -58,6 +60,29 @@ shows where the voltage goes in filled copper: `mirum board examples/boards/plan
 | `works` | Whether each net stands its voltage and current: how warm its tracks get, and whether the gaps are wide enough |
 | Filled copper | How much voltage each filled area loses, where its current is the densest, and how warm it gets. The page can color it by the voltage lost or by the current |
 | `voltage`, `current`, `power` | What you ask for, at the hardest moment of the simulation |
+| `swing`, `frequency`, `pulse` | How far a net goes up and down, how often, and how long it stays up each time. For `simulate transient` |
+
+The command also says what the simulation shows at the connectors. Read that line too: a circuit that does nothing can pass every check that nobody
+thought of, and `works` only says that the copper stands the current. An oscillator that never starts draws hardly any.
+
+**What is plugged in.** When the supply goes on to another connector, say what that one draws. Mirum then checks the tracks for it, together with what the
+board itself draws:
+
+```
+load J2 { from = J1; current = 500 mA; }
+```
+
+Something that the circuit itself drives, such as a motor on a transistor, gets its resistance instead, and an inductance if it is wound. It is then part of the
+simulation, and `check current(J2)` holds its current against a limit:
+
+```
+load J2 { resistance = 6 ohm; inductance = 2 mH; }
+check current(J2) <= 1.1 A;
+```
+
+With the resistance of its winding, a motor counts as one that something holds still. That is its largest current. While it turns, it takes less.
+
+Chips, potentiometers, buttons, fuses and crystals are not simulated. The simulation runs as if they were not on the board, and a note names them.
 
 A board of KiCad gets the first three. The second and third need a drawing beside the board, and a simulation model for every part
 ([Models](circuits.md#models)). A check that could not be decided does not count as passed.
@@ -75,8 +100,8 @@ and anything that people rely on for their safety looked at by an expert.
 | `board.json` | What an assembly needs to know about the board, so that adding this folder to one takes no time |
 | `automatic.json` | The places and tracks that were found, where the source says `automatic` |
 
-The solid has the exact outline, thickness and holes. Vias are left out. A part is a plain box or cylinder with the size of its package.
-Where the name of its footprint does not say how high it is, it gets 1 mm, and a note names it. `<name>-solid.mir` is an ordinary
+The solid has the exact outline, thickness and holes. Vias are left out. A part has the size of its package, and its leads go
+to its own pads and holes. [Components](components.md) says how they are drawn. Where the name of its footprint does not say how high it is, it gets 1 mm, and a note names it. `<name>-solid.mir` is an ordinary
 assembly in Reverie, so a case can be built around it. The board, and its plate alone, name these points for other parts:
 
 | Point | Where it is |

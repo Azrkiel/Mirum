@@ -1,0 +1,28 @@
+language mirum "0.5";
+// A lantern: eight white lights in a ring, a battery, a fuse, a switch and a circuit board that holds the current of the lights.
+assembly lantern_body {
+  use part base_design = base;
+  use part plate_design = plate;
+  use part roof_design = roof;
+  use assembly pack = battery_pack_18650_3_1;
+  use assembly fuse = fuse;
+  use assembly rocker = switch_rocker;
+  use assembly white = led_5_white;
+  use assembly drive = lantern_drive;
+  place base = base_design;
+  place plate = plate_design;
+  place roof = roof_design;
+  place battery = pack { move = [-20 mm, 12 mm, 8 mm]; }
+  place fuse_holder = fuse { move = [0 mm, 38 mm, 8.4 mm]; }
+  place switch = rocker { move = [0 mm, 0 mm, 102.5 mm]; }
+  place board = drive { move = [-32 mm, -44 mm, 10 mm]; }
+  place light_1 = white { turn = [["Z", 0 deg]]; move = [42.0000 mm, 0.0000 mm, 98.968 mm]; }
+  place light_2 = white { turn = [["Z", 45 deg]]; move = [29.6985 mm, 29.6985 mm, 98.968 mm]; }
+  place light_3 = white { turn = [["Z", 90 deg]]; move = [0.0000 mm, 42.0000 mm, 98.968 mm]; }
+  place light_4 = white { turn = [["Z", 135 deg]]; move = [-29.6985 mm, 29.6985 mm, 98.968 mm]; }
+  place light_5 = white { turn = [["Z", 180 deg]]; move = [-42.0000 mm, 0.0000 mm, 98.968 mm]; }
+  place light_6 = white { turn = [["Z", 225 deg]]; move = [-29.6985 mm, -29.6985 mm, 98.968 mm]; }
+  place light_7 = white { turn = [["Z", 270 deg]]; move = [-0.0000 mm, -42.0000 mm, 98.968 mm]; }
+  place light_8 = white { turn = [["Z", 315 deg]]; move = [29.6985 mm, -29.6985 mm, 98.968 mm]; }
+  check no_interference;
+}

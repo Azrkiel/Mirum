@@ -1,0 +1,66 @@
+language mirum "0.6";
+
+// Holds the current of four strings of lights near 18 mA, whatever the charge of the battery. Two transistors and two resistors do that for each string.
+board lantern_drive {
+  let small = ".model small NPN (IS=2e-14 BF=250 VAF=80 RB=10 RC=1)";
+  let lights = 6.2 V;  // two white lights in a row
+
+  stack { layers = 2; thickness = 1.6 mm; copper = 35 um; }
+  outline { size = [64 mm, 38 mm]; corner = 3 mm; }
+  hole H1 { at = [5 mm, 5 mm]; drill = 3.2 mm; }
+  hole H2 { at = [59 mm, 5 mm]; drill = 3.2 mm; }
+  hole H3 { at = [5 mm, 33 mm]; drill = 3.2 mm; }
+  hole H4 { at = [59 mm, 33 mm]; drill = 3.2 mm; }
+
+  part J1 = connector { package = "header-2"; }
+  part J2 = connector { package = "header-5"; }
+  part Q1 = npn { package = "SOT-23"; pins = [["1", "B"], ["2", "E"], ["3", "C"]]; model = small; }
+  part Q2 = npn { package = "SOT-23"; pins = [["1", "B"], ["2", "E"], ["3", "C"]]; model = small; }
+  part R1 = resistor { package = "0805"; value = 10 kohm; }
+  part R2 = resistor { package = "0805"; value = 36 ohm; }
+  part Q3 = npn { package = "SOT-23"; pins = [["1", "B"], ["2", "E"], ["3", "C"]]; model = small; }
+  part Q4 = npn { package = "SOT-23"; pins = [["1", "B"], ["2", "E"], ["3", "C"]]; model = small; }
+  part R3 = resistor { package = "0805"; value = 10 kohm; }
+  part R4 = resistor { package = "0805"; value = 36 ohm; }
+  part Q5 = npn { package = "SOT-23"; pins = [["1", "B"], ["2", "E"], ["3", "C"]]; model = small; }
+  part Q6 = npn { package = "SOT-23"; pins = [["1", "B"], ["2", "E"], ["3", "C"]]; model = small; }
+  part R5 = resistor { package = "0805"; value = 10 kohm; }
+  part R6 = resistor { package = "0805"; value = 36 ohm; }
+  part Q7 = npn { package = "SOT-23"; pins = [["1", "B"], ["2", "E"], ["3", "C"]]; model = small; }
+  part Q8 = npn { package = "SOT-23"; pins = [["1", "B"], ["2", "E"], ["3", "C"]]; model = small; }
+  part R7 = resistor { package = "0805"; value = 10 kohm; }
+  part R8 = resistor { package = "0805"; value = 36 ohm; }
+
+  net VCC = [J1.1, J2.1, R1.1, R3.1, R5.1, R7.1];
+  net GND = [J1.2, Q2.E, R2.2, Q4.E, R4.2, Q6.E, R6.2, Q8.E, R8.2];
+  net LOW1 = [J2.2, Q1.C];
+  net DRIVE1 = [R1.2, Q1.B, Q2.C];
+  net SENSE1 = [Q1.E, Q2.B, R2.1];
+  net LOW2 = [J2.3, Q3.C];
+  net DRIVE2 = [R3.2, Q3.B, Q4.C];
+  net SENSE2 = [Q3.E, Q4.B, R4.1];
+  net LOW3 = [J2.4, Q5.C];
+  net DRIVE3 = [R5.2, Q5.B, Q6.C];
+  net SENSE3 = [Q5.E, Q6.B, R6.1];
+  net LOW4 = [J2.5, Q7.C];
+  net DRIVE4 = [R7.2, Q7.B, Q8.C];
+  net SENSE4 = [Q7.E, Q8.B, R8.1];
+
+  source V1 = dc { plus = VCC; minus = GND; voltage = 11.5 V; }
+  source V2 = dc { plus = VCC; minus = LOW1; voltage = lights; }
+  source V3 = dc { plus = VCC; minus = LOW2; voltage = lights; }
+  source V4 = dc { plus = VCC; minus = LOW3; voltage = lights; }
+  source V5 = dc { plus = VCC; minus = LOW4; voltage = lights; }
+
+  automatic { width = 0.3 mm; widths = [[VCC, 0.6 mm], [GND, 0.6 mm]]; }
+
+  simulate op;
+
+  check current(V2) <= 20 mA;
+  check current(V3) <= 20 mA;
+  check current(V4) <= 20 mA;
+  check current(V5) <= 20 mA;
+  check power(R2) <= 50 mW;
+  check rules;
+  check works;
+}

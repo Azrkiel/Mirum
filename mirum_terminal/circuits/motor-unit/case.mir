@@ -1,0 +1,52 @@
+language mirum "0.5";
+part case
+  export floor = [73 mm, 21 mm, 2 mm];
+  export post_1 = [14 mm, 9 mm, 7 mm];
+  export rim = [0 mm, 0 mm, case_height];
+{
+  let case_length = 96 mm;
+  let case_width = 42 mm;
+  let case_height = 32 mm;
+  sketch outside { plane = "XY"; offset = 0 mm; profile = [["start", 0 mm, 0 mm], ["line", "u", case_length, "horizontal"], ["line", "v", case_width, "vertical"], ["line", "u", 0 mm, "horizontal"], ["close"]]; }
+  extrude block { profile = outside; distance = case_height; }
+  fillet rounded { target = block; edges = block.side_edges; radius = 4 mm; }
+  shell tray { target = rounded; remove = block.end_cap; thickness = 2 mm; }
+  sketch post_1_o { plane = "XY"; offset = 1 mm; profile = [["circle", 14 mm, 9 mm, 3 mm]]; }
+  extrude post_1 { profile = post_1_o; distance = 6 mm; }
+  boolean with_1 { operation = "union"; target = tray; tool = post_1; }
+  sketch post_2_o { plane = "XY"; offset = 1 mm; profile = [["circle", 52 mm, 33 mm, 3 mm]]; }
+  extrude post_2 { profile = post_2_o; distance = 6 mm; }
+  boolean with_2 { operation = "union"; target = with_1; tool = post_2; }
+  sketch corner_o { plane = "XY"; offset = 1 mm; profile = [["circle", 5 mm, 5 mm, 3.5 mm]]; }
+  extrude corner { profile = corner_o; distance = case_height - 1 mm; }
+  pattern left { target = corner; arrangement = "linear"; count = 2; direction = "Y"; spacing = case_width - 10 mm; }
+  boolean with_left { operation = "union"; target = with_2; tool = left; }
+  sketch other_o { plane = "XY"; offset = 1 mm; profile = [["circle", case_length - 5 mm, 5 mm, 3.5 mm]]; }
+  extrude other { profile = other_o; distance = case_height - 1 mm; }
+  pattern right { target = other; arrangement = "linear"; count = 2; direction = "Y"; spacing = case_width - 10 mm; }
+  boolean with_corners { operation = "union"; target = with_left; tool = right; }
+  sketch collar_o { plane = "XY"; offset = 1 mm; profile = [["circle", 73 mm, 21 mm, 14 mm]]; }
+  extrude collar { profile = collar_o; distance = 6 mm; }
+  boolean with_collar { operation = "union"; target = with_corners; tool = collar; }
+  sketch seat_o { plane = "XY"; offset = 2 mm; profile = [["circle", 73 mm, 21 mm, 12.2 mm]]; }
+  extrude seat { profile = seat_o; distance = 6 mm; }
+  boolean with_seat { operation = "subtract"; target = with_collar; tool = seat; }
+  sketch board_hole_1_o { plane = "XY"; offset = 2 mm; profile = [["circle", 14 mm, 9 mm, 1.25 mm]]; }
+  extrude board_hole_1 { profile = board_hole_1_o; distance = 6 mm; }
+  boolean drilled_1 { operation = "subtract"; target = with_seat; tool = board_hole_1; }
+  sketch board_hole_2_o { plane = "XY"; offset = 2 mm; profile = [["circle", 52 mm, 33 mm, 1.25 mm]]; }
+  extrude board_hole_2 { profile = board_hole_2_o; distance = 6 mm; }
+  boolean drilled_2 { operation = "subtract"; target = drilled_1; tool = board_hole_2; }
+  sketch lid_hole_o { plane = "XY"; offset = case_height - 8 mm; profile = [["circle", 5 mm, 5 mm, 1.25 mm]]; }
+  extrude lid_hole { profile = lid_hole_o; distance = 9 mm; }
+  pattern left_holes { target = lid_hole; arrangement = "linear"; count = 2; direction = "Y"; spacing = case_width - 10 mm; }
+  boolean drilled_3 { operation = "subtract"; target = drilled_2; tool = left_holes; }
+  sketch other_hole_o { plane = "XY"; offset = case_height - 8 mm; profile = [["circle", case_length - 5 mm, 5 mm, 1.25 mm]]; }
+  extrude other_hole { profile = other_hole_o; distance = 9 mm; }
+  pattern right_holes { target = other_hole; arrangement = "linear"; count = 2; direction = "Y"; spacing = case_width - 10 mm; }
+  boolean drilled { operation = "subtract"; target = drilled_3; tool = right_holes; }
+  // The way out for the wires of the supply, beside J1.
+  sketch opening_o { plane = "XZ"; offset = 0 mm - case_width - 1 mm; profile = [["circle", 18 mm, 22 mm, 3 mm]]; }
+  extrude opening { profile = opening_o; distance = 4 mm; }
+  boolean body { operation = "subtract"; target = drilled; tool = opening; }
+}

@@ -1,0 +1,44 @@
+language mirum "0.9";
+
+// Traffic lights: green, yellow, red, for as many ticks as each needs.
+chip lights {
+  process = "sky130";
+  clock clk = 1 MHz;
+  input reset;
+  input someone;
+  output green;
+  output yellow;
+  output red;
+  register which[2] = 2;
+  register left[4] = 9;
+  signal over = left == 0;
+  when !over {
+    left <- left - 1;
+  } else when which == 2 {
+    which <- 0;
+    left <- 11;
+  } else when which == 0 {
+    when someone {
+      which <- 1;
+      left <- 2;
+    }
+  } else {
+    which <- 2;
+    left <- 9;
+  }
+  green = which == 0;
+  yellow = which == 1;
+  red = which == 2;
+  test around {
+    expect red;
+    step 10;
+    expect green;
+    step 30;
+    expect green;
+    someone = 1;
+    step;
+    expect yellow;
+    step 3;
+    expect red && !green;
+  }
+}

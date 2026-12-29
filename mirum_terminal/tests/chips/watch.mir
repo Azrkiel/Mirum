@@ -1,0 +1,48 @@
+language mirum "0.9";
+
+// A stopwatch: four digits that count in tenths, and the seven bars of each, one after the other.
+chip watch {
+  process = "sky130";
+  clock clk = 1 MHz;
+  input reset;
+  input run;
+  output bars[7];
+  output digit[4];
+  let TENTH = 100_000; // ticks
+  register wait[17] = 0;
+  register d0[4] = 0;
+  register d1[4] = 0;
+  register d2[4] = 0;
+  register d3[4] = 0;
+  register scan[12] = 0;
+  signal tick = wait == TENTH - 1;
+  signal c0 = tick && d0 == 9;
+  signal c1 = c0 && d1 == 9;
+  signal c2 = c1 && d2 == 5;
+  scan <- scan + 1;
+  when run {
+    wait <- tick ? wide(0, 17) : wait + 1;
+    when tick {
+      d0 <- c0 ? wide(0, 4) : d0 + 1;
+    }
+    when c0 {
+      d1 <- c1 ? wide(0, 4) : d1 + 1;
+    }
+    when c1 {
+      d2 <- c2 ? wide(0, 4) : d2 + 1;
+    }
+    when c2 {
+      d3 <- d3 == 9 ? wide(0, 4) : d3 + 1;
+    }
+  }
+  signal now[4] = choose(scan[11:10], 0: d0, 1: d1, 2: d2, else: d3);
+  digit = wide(1, 4) << scan[11:10];
+  bars = choose(now, 0: 0b0111111, 1: 0b0000110, 2: 0b1011011, 3: 0b1001111, 4: 0b1100110, 5: 0b1101101, 6: 0b1111101, 7: 0b0000111, 8: 0b1111111, else: 0b1101111);
+  test counts {
+    run = 1;
+    step TENTH - 1;
+    expect d0 == 0;
+    step;
+    expect d0 == 1;
+  }
+}

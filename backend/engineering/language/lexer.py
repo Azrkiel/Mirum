@@ -592,3 +592,24 @@ def tokenize_v0_7(source: bytes | str) -> tuple[list[Token], list[Comment]]:
 
 class _ScannerV0_7(_ScannerV0_5):
     WORDS = KEYWORDS_V0_7
+
+
+# ---------------------------------------------------------------- Reverie 0.8 (LANGUAGE-0.8.md)
+
+KEYWORDS_V0_8 = KEYWORDS_V0_5 | {'device', 'net', 'simulate'}
+
+
+def tokenize_v0_8(source: bytes | str) -> tuple[list[Token], list[Comment]]:
+    """Reverie 0.8 tokens: 0.5 plus the keywords of a device. As in 0.6 a name may go on with a number after a dot: ``body.lamps.2``."""
+    holder: list = []
+
+    def factory(src):
+        scanner = _ScannerV0_8(src)
+        holder.append(scanner)
+        return scanner
+    tokens = _tokenize(source, factory)
+    return tokens, holder[0].comments
+
+
+class _ScannerV0_8(_ScannerV0_6):
+    WORDS = KEYWORDS_V0_8
