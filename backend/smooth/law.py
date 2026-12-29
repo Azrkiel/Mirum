@@ -45,31 +45,24 @@ def _curve(s: np.ndarray, values: np.ndarray, start, end):
     knots, held = s, values
     for _ in range(4):
         curve = CubicSpline(knots, held, bc_type=(start, end))
-        calm = PchipInterpolator(knots, held)
-        extra = []
-        for a, b in zip(knots[:-1], knots[1:]):
-            between = np.linspace(a, b, 21)
-            ends = sorted((float(calm(a)), float(calm(b))))
-            seen = curve(between)
-            if seen.max() > ends[1] + SWING * spread or seen.min() < ends[0] - SWING * spread:
-                extra.append((a + b) / 2)
-        if not extra:
+        seen = curve(np.linspace(knots[:-1], knots[1:], 21))  # all stretches at once: a search asks this millions of times
+        past = (seen.max(axis=0) > np.maximum(held[:-1], held[1:]) + SWING * spread) | (seen.min(axis=0) < np.minimum(held[:-1], held[1:]) - SWING * spread)
+        if not past.any():
             break
-        more = np.array(extra)
+        more = ((knots[:-1] + knots[1:]) / 2)[past]
         merged = np.concatenate([knots, more])
         order = np.argsort(merged)
-        held = np.concatenate([held, calm(more)])[order]
+        held = np.concatenate([held, PchipInterpolator(knots, held)(more)])[order]
         knots = merged[order]
     return curve if _swing(curve, s, values) <= MOST_SWING * spread else _strict(s, values)
 
 
 def _swing(curve, s, values) -> float:
     """How far a curve passes the two values on either side of it, at the worst place."""
-    worst = 0.0
-    for a, b, p, q in zip(s[:-1], s[1:], values[:-1], values[1:]):
-        seen = curve(np.linspace(a, b, 41))
-        worst = max(worst, float(seen.max()) - max(p, q), min(p, q) - float(seen.min()))
-    return worst
+    seen = curve(np.linspace(s[:-1], s[1:], 41))
+    above = seen.max(axis=0) - np.maximum(values[:-1], values[1:])
+    below = np.minimum(values[:-1], values[1:]) - seen.min(axis=0)
+    return max(0.0, float(above.max()), float(below.max()))
 
 
 def _strict(s, values):

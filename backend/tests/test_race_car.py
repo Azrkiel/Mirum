@@ -132,6 +132,36 @@ def test_no_car_is_given_to_the_search():
     assert min(aim(rng.random(open_numbers(layout)), layout)[0] for _ in range(40)) > 10
 
 
+def test_a_random_car_has_related_neighbours_and_no_favourite_shape():
+    from dragsters.race.search import Layout, _bounds, random_car
+    layout, rng = Layout('2025', False, True), np.random.default_rng(11)
+    drawn = np.array([random_car(layout, rng) for _ in range(1500)])
+    assert 0 < drawn.min() and drawn.max() < 1
+    assert np.allclose(drawn.mean(axis=0), 0.5, atol=0.05) and np.allclose(drawn.std(axis=0), 12**-0.5, atol=0.03)  # even between the limits
+    names = [b[0] for b in _bounds(layout)]
+    alike = np.corrcoef(drawn.T)
+    assert alike[names.index('width1'), names.index('width2')] > 0.75
+    assert abs(alike[names.index('width1'), names.index('height1')]) < 0.12
+
+
+def test_a_random_car_is_brought_near_the_rules():
+    from dragsters.race.search import Layout, broken, decode, random_car, straighten, waviness
+    layout, rng = Layout('2025', False, False), np.random.default_rng(3)
+    first = min((random_car(layout, rng) for _ in range(20)), key=lambda u: broken(decode(u, layout))[0])
+    near = straighten(first, layout, asks=10)
+    assert broken(decode(first, layout))[0] > 10 and waviness(decode(first, layout)) > 40
+    assert broken(decode(near, layout))[0] < 2 and waviness(decode(near, layout)) < 40
+
+
+def test_a_search_stops_on_time():
+    import time
+
+    from dragsters.race.search import Layout, hunt
+    began = time.monotonic()
+    found = hunt(Layout('2025', True, True), 1, minutes=0.05)
+    assert time.monotonic() - began < 12 and found['tried'] > 5 and found['car'] is None and len(found['u']) == 62
+
+
 def test_a_found_car_keeps_to_the_rules(season_car):
     from dragsters.race.search import broken
     assert all(r['passed'] for r in season_car.judge())
