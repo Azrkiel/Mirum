@@ -1,4 +1,4 @@
-"""The solid of a board, as a Reverie assembly: the plate with its holes, and a plain body for every part on it.
+"""The solid of a board, as a Reverie assembly: the plate with its holes, and every part on it with its body and its leads.
 
 The engine says what the board looks like (``look`` in ``morpheus_board_v1``). This writes it down as designs that Mirum
 builds, shows, saves as STEP and places in other assemblies like any other. Pure: no CAD kernel.
@@ -9,12 +9,16 @@ import math
 import re
 
 from ..assembly import MAX_DESIGNS, MAX_PLACED, Model, make_model
+from ..electrical import forms
+from ..electrical.draft import num
 from .engine import CircuitError
 
 ASSUMED = 1.0  # mm that a part stands up where nothing says how high it is
 MOST_HOLES = 120  # a design file has room for about this many
 MOST_POINTS = 32  # of each kind that the board names for others to attach to
 CONNECTOR = re.compile(r'(J|P|X|CN|CON|USB)\d+$|.*(connector|header|terminal|usb|jst|jack|socket)', re.I)
+REACH = 1.2  # mm that a soldered leg stands out on the other side
+KINDS = {'R': 'resistor', 'C': 'capacitor', 'L': 'inductor', 'F': 'fuse', 'Y': 'crystal', 'RV': 'potentiometer'}  # what the letters of a name say
 MOST_CORNERS = 45  # what the language solves within its limits is the cube of this
 
 
@@ -83,7 +87,7 @@ def _plate(name: str, look: dict, notes: list) -> str:
     holes = _holes(look)
     if len(holes) > MOST_HOLES:
         notes.append(f'The solid has the {MOST_HOLES} widest of its {len(holes)} holes, and no vias.')
-    lines = ['language mirum "0.5";', f'// The bare board: {mm(look["thickness"])} thick.', f'part {name}',
+    lines = ['language mirum "0.5";', '// color #1f6b3a', f'// The bare board: {mm(look["thickness"])} thick.', f'part {name}',
              *[f'  export {n} = [{", ".join(map(mm, at))}];' for n, at in points(look).items()], '{', f'  let thickness = {mm(look["thickness"])};']
 
     def cut(step: str, way: list, distance='thickness'):
@@ -100,12 +104,62 @@ def _plate(name: str, look: dict, notes: list) -> str:
     return '\n'.join([*lines, '}', ''])
 
 
-def _body(name: str, size: tuple, round_: bool) -> str:
-    w, d, h = size
-    c = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]]
-    way = [{'circle': {'at': [0, 0], 'radius': w / 2}}] if round_ else [{'line': [c[i - 1], c[i]]} for i in range(4)]
-    return '\n'.join(['language mirum "0.5";', f'part {name} {{', '  sketch outline {', '    plane = "XY";', '    offset = 0 mm;',
-                      f'    profile = [{", ".join(_way(way))}];', '  }', '  extrude body {', '    profile = outline;', f'    distance = {mm(h)};', '  }', '}', ''])
+class _Place:
+    """Where a part stands on the board: turned around, for the lower side, then turned and moved."""
+
+    def __init__(self, p: dict, thick: float):
+        c = p['corners']
+        turn = math.degrees(math.atan2(c[1][1] - c[0][1], c[1][0] - c[0][0]))
+        if p['back']:  # seen from above its corners run the other way
+            turn = math.degrees(math.atan2(c[0][1] - c[1][1], c[0][0] - c[1][0])) + 180
+        turn %= 360
+        quarter = round(turn / 90) * 90
+        self.angle = quarter % 360 if abs(turn - quarter) < 1e-3 else round(turn, 4)
+        self.back, self.middle, self.z = p['back'], [(c[0][k] + c[2][k]) / 2 for k in (0, 1)], 0 if p['back'] else thick
+        a = math.radians(self.angle)
+        self.cos, self.sin = (round(math.cos(a), 12), round(math.sin(a), 12))
+
+    def turn(self, own: float = 0) -> str:
+        turns = [t for t in ((f'["Z", {num(own)} deg]', own), ('["X", 180 deg]', self.back), (f'["Z", {num(self.angle)} deg]', self.angle)) if t[1]]
+        return f'turn = [{", ".join(t for t, _ in turns)}]; ' if turns else ''
+
+    def move(self, spot) -> str:
+        x, y, z = spot
+        if self.back:
+            y, z = -y, -z
+        return f'[{mm(self.middle[0] + self.cos * x - self.sin * y)}, {mm(self.middle[1] + self.sin * x + self.cos * y)}, {mm(self.z + z)}]'
+
+    def own(self, x: float, y: float) -> tuple:
+        """A place of the board as the part sees it."""
+        x, y = x - self.middle[0], y - self.middle[1]
+        x, y = self.cos * x + self.sin * y, self.cos * y - self.sin * x
+        return x, -y if self.back else y
+
+
+def _seen(p: dict, w: float, d: float, height: float, at: _Place, look: dict) -> forms.Body:
+    """What a part looks like by itself: its body, its pads and its holes, from its own middle."""
+    pads, layer = [], look['copper'][-1 if p['back'] else 0] if look.get('copper') else {'pieces': ()}
+    holes = [(*(round(v, 3) + 0.0 for v in at.own(*h['at'])), h['width']) for h in look['holes'] if h.get('part') == p['name'] and h['plated'] and not h['via'] and 'to' not in h]
+    for piece in layer['pieces'] if not holes else ():
+        if piece.get('of') == 'pad' and piece.get('pad', '').startswith(f'{p["name"]} pin '):
+            spots, r = [at.own(*c) for c in piece['corners']], piece['radius']
+            (x0, x1), (y0, y1) = ((min(s[k] for s in spots) - r, max(s[k] for s in spots) + r) for k in (0, 1))
+            pads.append(tuple(round(v, 3) + 0.0 for v in ((x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0)))
+    says = (p.get('footprint') or '').rpartition(':')[2]
+    kind = KINDS.get(re.match(r'[A-Za-z]*', p['name'])[0].upper(), '')
+    if p['name'][:1].upper() == 'D' and re.fullmatch(r'(LED_)?\d{4}.*', says):  # a diode of that size is one that shines
+        kind = 'led'
+    return forms.Body(round(w, 3), round(d, 3), round(height, 3), bool(p['round']), tuple(sorted(pads)), tuple(sorted(holes)), says, kind, round(look['thickness'] + REACH, 3))
+
+
+def _called(b: forms.Body) -> str:
+    return f'{b.kind}_{b.says}' if b.kind and b.kind not in b.says.lower() else b.says or 'body'
+
+
+def _plain(name: str, b: forms.Body) -> forms.Piece:
+    """A box or a cylinder with the size of the package."""
+    p = forms.Piece(name, forms.MOLD)
+    return p.add(p.rod('Z', 0, 0, b.wide / 2, 0, b.high) if b.round else p.prism('XY', 0, b.high, forms.middle(0, 0, b.wide, b.deep)))
 
 
 def word(text: str, taken: set, first: str) -> str:
@@ -129,7 +183,7 @@ def model(title: str, look: dict) -> tuple[Model, list]:
     names = set(reserved)
     root = word(title, names, 'board')
     plate = word(f'{root}_plate', names, 'board')
-    bodies: dict = {}  # (width, depth, height, round) -> [(part, x, y, turn)]
+    alike: dict = {}  # what a part looks like -> [(part, its place)]
     assumed = []
     for p in look['parts']:
         c = p['corners']
@@ -140,38 +194,39 @@ def model(title: str, look: dict) -> tuple[Model, list]:
         if height is None:
             assumed.append(p['name'])
             height = ASSUMED
-        turn = math.degrees(math.atan2(c[1][1] - c[0][1], c[1][0] - c[0][0])) % 180
-        quarter = round(turn / 90) * 90
-        turn = quarter % 180 if abs(turn - quarter) < 1e-3 else round(turn, 4)
-        if turn == 90 and not p['round']:
-            w, d, turn = d, w, 0
-        size = (round(w, 3), round(w if p['round'] else d, 3), round(height, 3), p['round'])
-        x, y = ((c[0][k] + c[2][k]) / 2 for k in (0, 1))
-        bodies.setdefault(size, []).append((p, x, y, 0 if p['round'] else turn))
+        at = _Place(p, look['thickness'])
+        alike.setdefault(_seen(p, w, d, height, at, look), []).append((p, at))
     # The largest first: what is left out of a crowded board should be what nobody would miss.
-    order = sorted(bodies, key=lambda s: (-s[0] * s[1] * s[2], s))
-    left = [p for size in order[MAX_DESIGNS - 2:] for p in bodies[size]]
-    order = order[:MAX_DESIGNS - 2]
-    room = MAX_PLACED - 1
+    order = sorted(alike, key=lambda b: (-b.wide * b.deep * b.high, repr(b)))
     lines = ['language mirum "0.5";', f'assembly {root} {{', f'  use part {plate} = {plate};']
-    sources, placed = [_plate(plate, look, notes)], [f'  place board = {plate};']
-    items = set(reserved) | {'board', plate}
-    for size in order:
-        kind = 'cylinder' if size[3] else 'box'
-        text = '_'.join(f'{v:g}'.replace('.', 'p') for v in (size[0::2] if size[3] else size[:3])[:3] if not isinstance(v, bool))
-        name = word(f'{kind}_{text}', names, 'body')
-        items.add(name)
-        here, room = bodies[size][:room], room - min(room, len(bodies[size]))
-        left += bodies[size][len(here):]
-        if not here:
+    sources, placed, rows = [_plate(plate, look, notes)], [f'  place board = {plate};'], []
+    items, left = set(reserved) | {'board', plate}, []
+    designs, room = MAX_DESIGNS - 2, MAX_PLACED - 1
+    for k, body in enumerate(order):
+        here, after = alike[body], len(order) - k - 1
+        pieces = forms.dress(name := word(_called(body), names, 'body'), body)
+        each = sum(sum(len(spots) for _, spots in q.spots) if q.spots else 1 for _, q in pieces)
+        if len(pieces) > designs - after or each * len(here) > room - sum(len(alike[b]) for b in order[k + 1:]):  # no room for all this: a plain body
+            pieces, each = [('', _plain(name, body))], 1
+        if designs < 1 or room < 1:
+            left += [p for p, _ in here]
             continue
-        sources.append(_body(name, size[:3], size[3]))
-        lines.append(f'  use part {name} = {name};')
-        for p, x, y, turn in here:
-            turns = ([['"X"', 180]] if p['back'] else []) + ([['"Z"', turn]] if turn else [])
-            text = f'turn = [{", ".join(f"[{a}, {v:g} deg]" for a, v in turns)}]; ' if turns else ''
-            z = 0 if p['back'] else look['thickness']
-            placed.append(f'  place {word(p["name"], items, "part")} = {name} {{ {text}move = [{mm(x)}, {mm(y)}, {mm(z)}]; }}')
+        designs -= len(pieces)
+        items |= {q.name for _, q in pieces}
+        for _, q in pieces:
+            names.add(q.name)
+            sources.append(q.source())
+            lines.append(f'  use part {q.name} = {q.name};')
+        left += [p for p, _ in here[room // each:]]
+        for p, at in here[:room // each]:
+            room -= each
+            called = word(p['name'], items, 'part')
+            for said, q in pieces:
+                item = word(f'{called}_{said}', items, 'part') if said else called
+                if q.spots is None:
+                    placed.append(f'  place {item} = {q.name} {{ {at.turn()}move = {at.move((0, 0, q.rise))}; }}')
+                for n, (turn, spots) in enumerate(q.spots or (), 1):
+                    rows.append(f'  array {item}_{n} = {q.name} {{ {at.turn(turn)}at = [{", ".join(map(at.move, spots))}]; }}')
     if left:
         notes.append(f'{len(left)} small parts are left out of the solid: it takes {MAX_DESIGNS} different bodies and {MAX_PLACED:,} parts.')
     if assumed:
@@ -179,4 +234,4 @@ def model(title: str, look: dict) -> tuple[Model, list]:
         notes.append(f'Nothing says how high these parts are, so they are {ASSUMED:g} mm in the solid: {few}.')
     # The whole board has the points of its plate, so a case can hold it with all its parts on it.
     given = [f'  export {n} = board.{n};' for n in points(look)]
-    return make_model([t.encode() for t in ['\n'.join([*lines, *placed, *given, '}', '']), *sources]]), notes
+    return make_model([t.encode() for t in ['\n'.join([*lines, *placed, *rows, *given, '}', '']), *sources]]), notes

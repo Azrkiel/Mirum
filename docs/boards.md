@@ -100,8 +100,8 @@ and anything that people rely on for their safety looked at by an expert.
 | `board.json` | What an assembly needs to know about the board, so that adding this folder to one takes no time |
 | `automatic.json` | The places and tracks that were found, where the source says `automatic` |
 
-The solid has the exact outline, thickness and holes. Vias are left out. A part is a plain box or cylinder with the size of its package.
-Where the name of its footprint does not say how high it is, it gets 1 mm, and a note names it. `<name>-solid.mir` is an ordinary
+The solid has the exact outline, thickness and holes. Vias are left out. A part has the size of its package, and its leads go
+to its own pads and holes. [Components](components.md) says how they are drawn. Where the name of its footprint does not say how high it is, it gets 1 mm, and a note names it. `<name>-solid.mir` is an ordinary
 assembly in Reverie, so a case can be built around it. The board, and its plate alone, name these points for other parts:
 
 | Point | Where it is |

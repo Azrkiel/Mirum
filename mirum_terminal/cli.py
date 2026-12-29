@@ -862,6 +862,23 @@ def edit_sizes(screen: Screen, shape: Shape, values: dict) -> dict | None:
             screen.line(screen.bad(f'  {exc}'))
 
 
+def _component(screen: Screen) -> Shape | None:
+    """The electrical component that they pick, or None."""
+    offered = [s for _, found in shapes.components() for s in found]
+    n = 0
+    for group, found in shapes.components():
+        screen.line(f'\n  {screen.bold(group)}')
+        for s in found:
+            n += 1
+            screen.line(f'  {n:>3}  {s.title}  {screen.dim(s.about)}')
+    reply = screen.ask('\nWhich one? (Enter to go back) ')
+    if reply.isdecimal() and 1 <= int(reply) <= n:
+        return offered[int(reply) - 1]
+    if reply:
+        screen.line(screen.bad('  Type one of the numbers above'))
+    return None
+
+
 def menu(screen: Screen, store: Store) -> int:
     from . import attach
     offered = shapes.catalog()
@@ -879,6 +896,7 @@ def menu(screen: Screen, store: Store) -> int:
         screen.line('\n  d  Describe a part or a circuit board in your own words, or add a drawing, picture, 3D file or video of it.')
         screen.line(f'     {screen.dim("Uses your ChatGPT plan. You can also drag the file in here now.")}')
         screen.line('  e  Edit the steps of a part you made: its sketches, holes, fillets and the rest')
+        screen.line('  c  Electrical components: batteries, screens, fans, motors, resistors, capacitors, switches, sockets and more')
         screen.line('  s  Sign in with ChatGPT   o  Sign out   q  Quit')
         typed = screen.ask('\nWhat do you want to make? ')
         reply = typed.lower()
@@ -900,8 +918,10 @@ def menu(screen: Screen, store: Store) -> int:
                     'drag it in or type its path:\n> ')
                 if text and text.lower() != 'q':
                     describe(screen, store, text, model=None, sure=False, root=None, view=True)
-            elif reply.isdecimal() and 1 <= int(reply) <= len(offered):
-                shape = offered[int(reply) - 1]
+            elif reply == 'c' or reply.isdecimal() and 1 <= int(reply) <= len(offered):
+                shape = _component(screen) if reply == 'c' else offered[int(reply) - 1]
+                if shape is None:
+                    continue
                 screen.line(f'\n{screen.bold(shape.title)}: {shape.about.lower()}.')
                 values = edit_sizes(screen, shape, {})
                 if values is not None:
@@ -976,7 +996,8 @@ def parser() -> argparse.ArgumentParser:
     sized = argparse.ArgumentParser(add_help=False)
     sized.add_argument('--set', action='append', metavar='NAME=VALUE', help='change one size; repeat for more')
     _for_drawings(building)
-    sub.add_parser('list', help='the ready-made shapes')
+    listed = sub.add_parser('list', help='the ready-made shapes, or the electrical components')
+    listed.add_argument('what', nargs='?', choices=['shapes', 'components'], default='shapes')
     sizes = sub.add_parser('sizes', help='the sizes of a shape')
     sizes.add_argument('shape')
     one = sub.add_parser('make', parents=[building, sized], help='build a ready-made shape')
@@ -1044,6 +1065,12 @@ def run(args, screen: Screen, store: Store) -> int:
             return EXIT_USAGE
         return menu(screen, store)
     if command == 'list':
+        if args.what == 'components':
+            for n, (group, found) in enumerate(shapes.components()):
+                screen.line(('\n' if n else '') + screen.bold(group))
+                for s in found:
+                    screen.line(f'{s.id:<22} {s.about}')
+            return EXIT_OK
         for s in shapes.catalog():
             screen.line(f'{s.id:<22} {s.about} ({s.gives})')
     elif command == 'sizes':
