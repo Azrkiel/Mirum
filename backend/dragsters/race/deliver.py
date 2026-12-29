@@ -6,7 +6,7 @@ from pathlib import Path
 
 import cadquery as cq
 
-from . import solids, spread
+from . import cars, solids, spread
 from .car import CarSpec
 from .rules import GUIDE, SEASONS
 from .score import as_runner, score
@@ -125,7 +125,7 @@ COLOURS = {'body': (.78, .1, .12), 'wheel': (.12, .12, .13), 'axle': (.35, .36, 
 
 def card(car: CarSpec, *, beat: float | None = None) -> dict:
     """Everything the score says of a car, as plain numbers."""
-    found = score(car)
+    found = score(car, solved=cars.solved(car))
     runner, weight, run = as_runner(car, found['aero']), found['weight'], found['run']
     times = spread.races(runner, rough=found['rough']['drag_area'], calm=found['calm']['drag_area'])
     total = weight['mass_g'] + 28.5
@@ -134,7 +134,7 @@ def card(car: CarSpec, *, beat: float | None = None) -> dict:
     season = SEASONS[car.season]
     return {'season': car.season, 'rules_from': GUIDE, 'unsure': season.unsure, 'time_s': found['time_s'], 'spread': spread.summary(times, beat), 'mass_g': weight['mass_g'],
             'density_g_cm3': car.density, 'material': car.material, 'rolling_mass_g': weight['rolling_mass_g'], 'parts': weight['parts'], 'drag_area_mm2': found['aero']['drag_area'],
-            'drag_n_at_20': found['aero']['drag_area'] * 1e-6 * 0.602 * 400, 'lift_n_at_20': found['aero']['lift_area'] * 1e-6 * 0.602 * 400, 'drag_parts': found['rough']['parts'],
+            'drag_n_at_20': found['aero']['drag_area'] * 1e-6 * 0.602 * 400, 'lift_n_at_20': found['aero']['lift_area'] * 1e-6 * 0.602 * 400, 'drag_parts': found['rough']['parts'], 'air_from': '3D flow solution (OpenFOAM)' if found['solved'] else 'quick estimate',
             'rear_share_at_rest': rear, 'balance_point_mm': [weight['x'], weight['z']], 'least_front_n': run['least_front_n'], 'least_rear_n': run['least_rear_n'],
             'top_speed_m_s': run['top_speed_m_s'], 'top_acceleration_m_s2': run['top_acceleration_m_s2'], 'history': run['history'][::25]}
 
@@ -150,7 +150,7 @@ def text(r: dict) -> str:
               f'| Weight on the rear axle, standing | {r["rear_share_at_rest"]:.0%} |', f'| Least load on the front / rear axle in the race | {r["least_front_n"]:.2f} / {r["least_rear_n"]:.2f} N |',
               f'| Top speed | {r["top_speed_m_s"]:.1f} m/s |', '', '## Rules', '', '| Rule | This car | Least | Most | Room |', '|---|---|---|---|---|']
     lines += [f'| {q["says"]} | {q["value"]} {q["unit"]} | {"" if q["low"] is None else q["low"]} | {"" if q["high"] is None else q["high"]} | {q["room"]} |' for q in r.get('rules', ())]
-    lines += ['', '## Where the drag comes from', '', '| | mm2 |', '|---|---|', *[f'| {k.capitalize()} | {v:.0f} |' for k, v in r['drag_parts'].items()],
+    lines += ['', '## Where the drag comes from', '', f'From: {r["air_from"]}.', '', '| | mm2 |', '|---|---|', *[f'| {k.capitalize()} | {v:.0f} |' for k, v in r['drag_parts'].items()],
               '', '## What it weighs', '', '| Part | g | from the nose, mm | above the track, mm |', '|---|---|---|---|', *[f'| {p["part"].capitalize()} | {p["mass_g"]:.2f} | {p["x"]:.0f} | {p["z"]:.1f} |' for p in r['parts']],
               '', 'The time is a prediction. The cartridge, the track and the finish of a real car decide the last hundredths, and only a race shows them.', '']
     return '\n'.join(lines)

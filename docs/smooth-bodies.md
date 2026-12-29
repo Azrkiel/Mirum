@@ -47,13 +47,21 @@ thickness is left where a part is cut from a body.
 ## How good the air estimate is
 
 `panels` solves the flow outside the skin layer with source panels and mirror images, and the layer itself with the integral methods of
-Thwaites, Michel and Head. The two take turns until they agree.
+Thwaites, Michel and Head. The two take turns until they agree. Against theory: the pressure on a sphere and on an ellipsoid six times as
+long as wide, and the friction of a flat plate (`backend/tests/test_smooth_body.py`).
 
-- Against theory: the pressure on a sphere and on an ellipsoid six times as long as wide, and the friction of a flat plate
-  (`backend/tests/test_smooth_body.py`).
-- Against OpenFOAM (k-omega SST, 355,000 cells for half a car, moving track, turning wheels, 20 m/s) on a 290 mm car body 5 mm above the
-  track: the pressure along top, side and belly agrees within 0.05 everywhere up to the last 40 mm. There the 3D solution lets go
-  of the skin earlier. Friction is 6 % apart, the drag of the whole body 12 %.
+Source panels cannot know what happens behind a flat tail or in the vortices that a lifting body leaves. Both are rules with one fitted
+number each, and so is the ratio of the lift itself. They were fitted to four car bodies solved in 3D with OpenFOAM (k-omega SST, about 355,000 cells for half a body,
+moving track, 20 m/s). The same four, so this shows the fit and not a prediction:
+
+| Body, drag area in mm2 | OpenFOAM | Quick estimate |
+|---|---|---|
+| Closing to a small tail | 360 | 383 |
+| Blunt tail, little downforce | 639 | 671 |
+| Waist, wheels meant to be outside | 546 | 487 |
+| Blunt tail, much downforce | 1021 | 733 |
+
+So it ranks bodies well, is within about 15 % on calm ones, and is too kind to a body that sucks itself to the track. Use `rans` for a number that matters.
 
 It sees outlines, not details: wheel wells, gaps and wheels are added from the 3D solutions (`docs/dragsters/race.md`). Neither method was
 compared with a wind tunnel here.

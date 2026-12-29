@@ -22,13 +22,13 @@ class Added:
     outside_wheel: float = 1.28  # of the frontal area (diameter x width) of a wide wheel in the open, with what it does to the body beside it
     outside_thin: float = 1.19  # how much less for a very thin one
     outside_width: float = 1.76  # mm of width over which that fades
-    inside_edge: float = 4.6  # for each mm of width of a wheel inside the body, however low the belly
-    inside_wheel: float = 1.4  # more for each mm that it shows below the belly just ahead of it
+    inside_edge: float = 7.5  # for each mm of width of a wheel inside the body, however low the belly
+    inside_wheel: float = 0.7  # more for each mm that it shows below the belly just ahead of it
     eye: float = 1.0  # frontal area of the wire of a screw eye outside the channel
     cartridge: float = 0.12  # its own cross section, behind the tail
-    lift_inside: float = 800.0  # the rear wheels dam up the air under the belly, and that lifts the car
-    lift_outside: float = 1160.0
-    lift_ahead: float = 43.0  # mm in front of the rear axle, where that push acts
+    lift_inside: float = 900.0  # the rear wheels dam up the air under the belly, and that lifts the car
+    lift_outside: float = 1250.0
+    lift_ahead: float = 60.0  # mm in front of the rear axle, where that push acts
 
 
 ADDED = Added()
@@ -73,13 +73,23 @@ def as_runner(car: CarSpec, aero: dict, mass_g: float | None = None) -> Car:
                cartridge_x=car.length - car.pocket_depth + 33.0, thrust_z=car.pocket_z)
 
 
-def score(car: CarSpec, cartridge: Cartridge = Cartridge(), **options) -> dict:
-    """Time with the skin's layer turbulent from the nose, with it laminar as long as theory allows, and their mean, which the search uses."""
+def score(car: CarSpec, cartridge: Cartridge = Cartridge(), solved: dict | None = None, **options) -> dict:
+    """Time with the skin's layer turbulent from the nose, with it laminar as long as theory allows, and their mean, which the search uses.
+
+    ``solved`` is what a 3D flow solution of this very car says (drag, lift, moment, friction; its skin is turbulent from the nose).
+    It takes the place of the estimate, and the estimate only says how much a laminar skin would save.
+    """
     rough, calm = drag(car, **options)
+    if solved:
+        saved = {k: calm[k] - rough[k] for k in ('drag_area', 'friction')}
+        eyes = rough['parts']['screw eyes']  # not in the 3D solution
+        rough = {**rough, 'drag_area': solved['drag_area'] + eyes, 'lift_area': solved['lift_area'], 'pitch_volume': solved['pitch_volume'], 'friction': solved['friction'],
+                 'parts': {**solved['parts'], 'screw eyes': eyes}}
+        calm = {**rough, **{k: rough[k] + min(v, 0.0) for k, v in saved.items()}}
     mean = {k: (rough[k] + calm[k]) / 2 for k in ('drag_area', 'lift_area', 'pitch_volume', 'friction', 'let_go')}
     runs = [race(as_runner(car, a), cartridge) for a in (rough, calm, mean)]
     return {'time_s': runs[2]['time_s'], 'time_rough_s': runs[0]['time_s'], 'time_calm_s': runs[1]['time_s'], 'run': runs[2], 'aero': mean, 'rough': rough, 'calm': calm,
-            'weight': car.weigh()}
+            'weight': car.weigh(), 'solved': bool(solved)}
 
 
 __all__ = ['ADDED', 'Added', 'as_runner', 'drag', 'replace', 'score']

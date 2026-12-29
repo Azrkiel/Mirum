@@ -14,7 +14,7 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 
 from .features import NEAR, Part, Round, Span, others, same
-from .solid import Line, Mesh, Solid, cut, edges_of, is_sculpted, loops, project
+from .solid import CannotDraw, Line, Mesh, Solid, cut, edges_of, is_sculpted, loops, project
 
 HIDDEN_COST, MISSING_COST, VIEW_COST = 30.0, 1000.0, 9.0
 UNSEEN_COST = 1.5  # an edge that no view shows: a side with six of them on it gets a view of its own
@@ -936,8 +936,12 @@ def choose(part: Part, views: Views) -> tuple:
         flat_part = min(size) < 0.25 * max(size) or bool(part.main)
         while pool and len(held) < 6:
             trials = []
-            for name, make in pool.items():
-                view = make()
+            for name, make in list(pool.items()):
+                try:
+                    view = make()
+                except CannotDraw:  # do without this cut
+                    pool.pop(name)
+                    continue
                 taken = {v.place for v in held}
                 if view.place in taken:
                     continue

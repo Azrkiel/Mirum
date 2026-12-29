@@ -498,7 +498,8 @@ def project(shape, mesh: Mesh, edges: list, right, up) -> list:
     outline = get.CompoundOfEdges(HLRBRep_TypeOfResultingEdge.HLRBRep_OutLine, True, True)
     if outline is not None and not outline.IsNull():
         BRepLib.BuildCurves3d_s(outline)
-        curves += [(BRepAdaptor_Curve(e), False) for e in _explore(outline, TopAbs_EDGE, TopoDS.Edge_s)]
+        found = [BRepAdaptor_Curve(e) for e in _explore(outline, TopAbs_EDGE, TopoDS.Edge_s)]
+        curves += [(c, False) for c in found if not _strays(c, shape, size)]
     rim = [Line(points) for points in mesh.rim(right, up)] if mesh.plain is not None else []
     if not curves:
         return rim
@@ -530,6 +531,24 @@ def project(shape, mesh: Mesh, edges: list, right, up) -> list:
             visible = bool(states[k][0]) != bool(i % 2)
             out += flat_edge(curve, a, b, not visible, smooth, lambda p: (float(p @ right), float(p @ up)))
     return _once([line for line in out if not (line.smooth and line.hidden)] + rim)
+
+
+def _strays(curve, shape, size: float) -> bool:
+    """Whether an outline that the kernel found on a freely curved skin shoots off it and back: the points it goes through are
+    right, the curve it lays through them is not."""
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
+    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+    from OCP.GeomAbs import GeomAbs_BSplineCurve
+    from OCP.gp import gp_Pnt
+    if curve.GetType() != GeomAbs_BSplineCurve:
+        return False
+    points = np.array([_xyz(curve.Value(float(t))) for t in np.linspace(curve.FirstParameter(), curve.LastParameter(), 97)])
+    steps = np.linalg.norm(np.diff(points, axis=0), axis=1)
+    if steps.max() <= max(5 * float(np.median(steps)), NEAR):
+        return False
+    worst = points[int(np.argmax(np.linalg.norm(points - (points[0] + points[-1]) / 2, axis=1)))]
+    away = BRepExtrema_DistShapeShape(BRepBuilderAPI_MakeVertex(gp_Pnt(*map(float, worst))).Vertex(), shape)
+    return bool(away.IsDone() and away.Value() > 2e-3 * size)
 
 
 def _as_circle(points):
@@ -660,9 +679,9 @@ def cut(shape, axis: int, at: float, toward: int):
     else:
         a[axis] = at
     keep = BRepAlgoAPI_Common(shape, BRepPrimAPI_MakeBox(gp_Pnt(*map(float, a)), gp_Pnt(*map(float, b))).Shape())
-    if not keep.IsDone():
+    rest = keep.Shape() if keep.IsDone() else None
+    if rest is None or not _explore(rest, TopAbs_FACE, TopoDS.Face_s):  # the kernel can fail on a freely curved skin without saying so
         raise CannotDraw('The section could not be cut.')
-    rest = keep.Shape()
     caps = []
     for f in _explore(rest, TopAbs_FACE, TopoDS.Face_s):
         found = _face(f)

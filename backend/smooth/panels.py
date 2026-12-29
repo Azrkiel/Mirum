@@ -23,6 +23,7 @@ from .law import Body
 NU = 1.5e-5
 BEHIND = -0.05  # pressure coefficient behind a flat tail whose rim feels none
 LIFTS = 1.35  # lift in the 3D solutions against the panels' own
+LIFT_BACK = 0.16  # of the length: how much further back the lift acts in the 3D solutions, on all four bodies
 VORTEX = 0.9  # of the ideal drag of a pair of vortices
 LEAST_FORM = 0.15  # of the friction: no closed body gets its pressure back in full
 SEPARATES = 1.65  # shape factor past which a layer this thin stops following the skin: where the 3D solutions flatten out
@@ -270,7 +271,7 @@ def airs(body: Body, trips, *, speed: float = 20.0, along: int = 56, around: int
         base = -min(BEHIND + edge, BEHIND) * left if left > 0 else 0.0
         lift = -2 * LIFTS * float((cp * n[..., 2] * size).sum()) * 1e6
         wide = 2e3 * float(points[..., 1].max())
-        pitch = 2 * LIFTS * float((cp * (n[..., 2] * m[..., 0] - n[..., 0] * m[..., 2]) * size).sum()) * 1e9
+        pitch = 2 * LIFTS * float((cp * (n[..., 2] * m[..., 0] - n[..., 0] * m[..., 2]) * size).sum()) * 1e9 - lift * LIFT_BACK * body.length
         at_x = m[np.minimum(turned, shape[0] - 1), np.arange(shape[1]), 0]
         vortex = vortices(lift, wide)
         out.append(Air(friction + form + base + vortex, friction, form, base, vortex, wide, lift, pitch, 2 * float(size.sum()) * 1e6, float(at_x.mean()) * 1e3,
