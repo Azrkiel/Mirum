@@ -5,7 +5,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from backend.engines import cycle, heat, motion
-from backend.tests.hypothesis_profiles import examples
+from tests.hypothesis_profiles import examples
 
 
 @settings(max_examples=examples(30))
