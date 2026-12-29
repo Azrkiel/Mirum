@@ -199,6 +199,16 @@ def _dragster(style: str, title: str, about: str) -> Shape:
                  lambda values: SPEC_V2_ADAPTER.validate_json(json.dumps({**fixed, **_unflatten(values)})))
 
 
+def _race_car() -> Shape:
+    from dragsters.race import cars
+
+    def make(values):
+        return cars.load(values['season'])
+    return Shape('race-car', 'CO2 race car, found by search',
+                 'A whole CO2 dragster with wheels, axles and bearings, the fastest Mirum found within the TSA high school rules', 'STEP assembly, scorecard', 'under 1 min',
+                 (_size('season', '2025', 'Rules of the season', cars.SEASONS),), make)
+
+
 def _design(name: str, title: str, about: str) -> Shape:
     from . import reverie
     return reverie.shape((reverie.DESIGNS / f'{name}.mir').read_bytes(), id=name, title=title, about=about)
@@ -219,7 +229,7 @@ def _all() -> tuple:
                 'Turned housing with cooling fins, bearing seat, bolt flange, seal groove and cable entry'),
         _design('valve-manifold', 'Hydraulic valve manifold',
                 'Block with two long galleries crossed by a row of stepped valve ports and side outlets'),
-        _laptop(), _bay(),
+        _laptop(), _bay(), _race_car(),
         _dragster('narrow_waist', 'CO2 dragster, narrow waist', 'Race car body with a pinched waist and raised rear'),
         _dragster('teardrop', 'CO2 dragster, teardrop', 'Race car body with one smooth teardrop curve'),
         _dragster('wedge', 'CO2 dragster, wedge', 'Low straight-sided race car body, the simplest to cut'),

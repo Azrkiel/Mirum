@@ -10,6 +10,7 @@ on:
       - "docs/terminal.md"
       - "docs/slicing.md"
       - "docs/smooth-bodies.md"
+      - "docs/dragsters/race.md"
       - "docs/circuits.md"
       - "docs/boards.md"
       - "examples/assemblies/**"

@@ -227,6 +227,9 @@ under `output/qa-reports/`. Live sample: not run, awaiting user approval.
 
 ## Limits
 
+These are the limits of this body builder. A whole car with wheels, judged by competition rules and searched for speed, is
+[another part of Mirum](race.md).
+
 Wedge only; no wheels, assemblies, added hardware dimensions, stock constraints,
 density/mass, text extraction/refinement, routing changes, or manufacturing
 claims. Example dimensions are demonstration values. Analytic wall/separation

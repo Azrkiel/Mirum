@@ -523,3 +523,30 @@ def test_outlines_of_curved_bodies_are_closed():
 def test_the_numbers_have_no_needless_digits():
     assert [scheme.number(v) for v in (80.0, 12.5, 0.125, 47.0096, 1 / 3, 1e-9)] == ['80', '12.5', '0.125', '47.01', '0.33', '0']
     assert io.BytesIO(sheet.pdf(sheet.Sheet((100, 100), 'x'))).read(5) == b'%PDF-'
+
+
+# ------------------------------------------------------------------ a freely curved body with bores in it
+
+@cache
+def curved_body():
+    """The body of a race car: one skin of two surfaces, cut by wheel wells, bores and a channel."""
+    from mirum_terminal import use_backend
+    use_backend()
+    from dragsters.race import cars, solids
+    return solids.body(cars.load('2025')).wrapped
+
+
+@pytest.mark.parametrize('right, up', [((1, 0, 0), (0, 0, 1)), ((1, 0, 0), (0, 1, 0))])
+def test_no_outline_of_a_curved_skin_leaves_the_part(right, up):
+    # The kernel lays a curve through outline points that are right, and near the nose that curve shot 45 mm off the body and back.
+    shape = curved_body()
+    low, high = solid.box(shape)
+    size = float(np.linalg.norm(high - low))
+    points = np.concatenate([line.points for line in solid.project(shape, solid.Mesh(shape, size), solid.edges_of(shape), right, up)])
+    right, up = np.array(right, float), np.array(up, float)
+    assert np.all(points >= [low @ right - .05, low @ up - .05]) and np.all(points <= [high @ right + .05, high @ up + .05])
+
+
+def test_a_cut_that_the_kernel_loses_is_said_and_not_drawn():
+    with pytest.raises(solid.CannotDraw, match='could not be cut'):
+        solid.cut(slab(10, 10, 10).val().wrapped, 0, -5.0, 1)  # nothing is left in front of this plane
