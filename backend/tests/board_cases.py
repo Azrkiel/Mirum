@@ -251,5 +251,115 @@ def digest_of_areas() -> str:
     return hashlib.sha256(json.dumps([right_areas(), wrong_areas()], sort_keys=True).encode()).hexdigest()
 
 
+# The words load, swing, frequency and pulse came with describing boards in plain words, and are frozen by themselves too.
+_OUT = {'part': [*BASE['part'], 'part J2 = connector { package = "header-3"; at = [26 mm, 10 mm]; }'],
+        'net': ['net IN = [J1.1, R1.1, J2.2];', 'net OUT = [R1.2, R2.1, J2.1];', 'net GND = [J1.2, R2.2, J2.3];']}
+_FED = 'source V1 = dc { plus = IN; minus = GND; voltage = 9 V; }'
+_TIME = 'simulate transient { step = 10 us; stop = 20 ms; }'
+
+
+def _plugged(line: str, **more) -> str:
+    return text(**{**_OUT, 'source': [_FED, line], **more})
+
+
+def _wound(line: str, **more) -> str:
+    return text(**{**_OUT, 'net': ['net IN = [J1.1, R1.1];', 'net OUT = [R1.2, R2.1, J2.1];', 'net GND = [J1.2, R2.2, J2.3];'], 'source': [_FED, line], **more})
+
+
+def _moving(line: str, **more) -> str:
+    return text(**{'simulate': [_TIME], 'check': [line], **more})
+
+
+def right_loads() -> list:
+    named = [*BASE['part'], 'part J2 = connector { package = "header-3"; at = [26 mm, 10 mm]; pins = [["1", "SIG"], ["2", "PLUS"], ["3", "MINUS"]]; }']
+    two = [*_OUT['part'], 'part J3 = connector { package = "screw-2"; at = [26 mm, 16 mm]; }']
+    return [_plugged(f'load J2 {{ {f} }}') for f in (
+        'from = J1; current = 500 mA;', 'current = 0.5 A; from = J1;', 'from = J1; current = 100 uA;', 'from = J1; current = 5 V / (10 ohm);',
+        'from = J1; current = 2 * 250 mA;')] + [
+        _plugged('load J2 { from = J1; current = 1 A; } // while it starts'),
+        _plugged('load J2 { from = J1; current = 1 A; }', part=named, net=['net IN = [J1.1, R1.1, J2.PLUS];', 'net OUT = [R1.2, R2.1, J2.SIG];', 'net GND = [J1.2, R2.2, J2.MINUS];']),
+        text(part=two, net=['net IN = [J1.1, R1.1, J2.2, J3.1];', 'net OUT = [R1.2, R2.1, J2.1];', 'net GND = [J1.2, R2.2, J2.3, J3.2];'],
+             source=[_FED, 'load J2 { from = J1; current = 1 A; }', 'load J3 { from = J1; current = 2 A; }']),
+        text(**_OUT, lets=['let load = 1 A;', 'let wide = 0.4 mm;'], source=[_FED, 'load J2 { from = J1; current = load; }']),
+        _plugged('load J2 { from = J1; current = 1 A; }', simulate=[_TIME], check=['check works;']),
+        _plugged('load J1 { from = J2; current = 1 A; }')]
+
+
+def wrong_loads() -> list:
+    sine = 'source V1 = sine { plus = IN; minus = GND; peak = 9 V; frequency = 50 Hz; }'
+    return [(_plugged(line), code, at) for line, code, at in (
+        ('load J9 { from = J1; current = 1 A; }', 'MEL-C006', 'J9'), ('load R1 { from = J1; current = 1 A; }', 'MEL-C039', 'R1 {'), ('load J2 { from = J9; current = 1 A; }', 'MEL-C006', 'J9'),
+        ('load J2 { from = R1; current = 1 A; }', 'MEL-C039', 'R1; current'), ('load J2 { from = J2; current = 1 A; }', 'MEL-C038', 'J2; current'), ('load J2 { from = J1.1; current = 1 A; }', 'MEL-C009', 'J1.1; current'),
+        ('load J2 { current = 1 A; }', 'MEL-C004', 'J2 {'), ('load J2 { from = J1; }', 'MEL-C004', 'J2 {'), ('load J2 { from = J1; current = 1 V; }', 'MEL-C010', '1 V'),
+        ('load J2 { from = J1; current = 0 A; }', 'MEL-C012', '0 A'), ('load J2 { from = J1; current = 1 A; power = 1 W; }', 'MEL-C003', 'power'), ('load J2;', 'MEL-P004', ';\n'),
+        ('load J2 { from = J1; current = 1 A; } load J2 { from = J1; current = 2 A; }', 'MEL-C005', 'J2 { from = J1; current = 2 A'))] + [
+        (_plugged('load J2 { from = J1; current = 1 A; }', source=['load J2 { from = J1; current = 1 A; }', _FED]), 'MEL-C039', 'J2 {'),
+        (_plugged('', source=[sine, 'load J2 { from = J1; current = 1 A; }']), 'MEL-C039', 'J2 {'),
+        (_plugged('', net=['net IN = [J1.1, R1.1];', 'net OUT = [R1.2, R2.1, J2.1];', 'net GND = [J1.2, R2.2, J2.3];'], source=[_FED, 'load J2 { from = J1; current = 1 A; }']), 'MEL-C039', 'J2 {'),
+        (_plugged('', source=[_FED], simulate=['simulate op;', 'load J2 { from = J1; current = 1 A; }']), 'MEL-C036', 'load J2')]
+
+
+def right_resistances() -> list:
+    named = [*BASE['part'], 'part J2 = connector { package = "header-3"; at = [26 mm, 10 mm]; pins = [["1", "SIG"], ["2", "PLUS"], ["3", "FREE"]]; }']
+    nets = ['net IN = [J1.1, R1.1, J2.PLUS];', 'net OUT = [R1.2, R2.1, J2.SIG];', 'net GND = [J1.2, R2.2];']
+    three = [*_OUT['part'], 'part J3 = connector { package = "screw-2"; at = [26 mm, 16 mm]; }']
+    return [_wound(f'load J2 {{ {f} }}') for f in (
+        'resistance = 8 ohm;', 'resistance = 6 ohm; inductance = 2 mH;', 'inductance = 330 uH; resistance = 0.5 kohm;', 'resistance = 9 V / (300 mA);', 'resistance = 100 mohm;',
+        'resistance = 2 * 4 ohm;')] + [
+        _wound('load J2 { resistance = 8 ohm; } // a motor that is held still'),
+        _wound('load J2 { resistance = 8 ohm; }', check=['check current(J2) <= 2 A;']),
+        _wound('load J2 { resistance = 8 ohm; }', check=['check current(J2) >= 1 mA; check current(R1) <= 1 A;']),
+        _wound('load J2 { resistance = coil; inductance = 2 mH; }', lets=['let coil = 8 ohm;', 'let wide = 0.4 mm;'], simulate=[_TIME]),
+        text(part=named, net=nets, source=[_FED, 'load J2 { resistance = 8 ohm; }']),
+        text(part=three, net=['net IN = [J1.1, R1.1, J3.1];', 'net OUT = [R1.2, R2.1, J2.1];', 'net GND = [J1.2, R2.2, J2.3, J3.2];'],
+             source=[_FED, 'load J2 { resistance = 8 ohm; }', 'load J3 { from = J1; current = 1 A; }'])]
+
+
+def wrong_resistances() -> list:
+    return [(_wound(line), code, at) for line, code, at in (
+        ('load J2 { inductance = 2 mH; }', 'MEL-C004', 'J2 {'), ('load J2 { }', 'MEL-C004', 'J2 {'), ('load J2 { resistance = 8 ohm; current = 1 A; }', 'MEL-C003', '1 A'),
+        ('load J2 { from = J1; resistance = 8 ohm; }', 'MEL-C003', 'J1; res'), ('load J2 { from = J1; current = 1 A; inductance = 2 mH; }', 'MEL-C003', 'J1; cur'),
+        ('load J2 { resistance = 0 ohm; }', 'MEL-C012', '0 ohm'), ('load J2 { resistance = 8 ohm; inductance = 0 mH; }', 'MEL-C012', '0 mH'), ('load J2 { resistance = 8 V; }', 'MEL-C010', '8 V'),
+        ('load J2 { resistance = 8 ohm; inductance = 2 mF; }', 'MEL-C010', '2 mF'), ('load R1 { resistance = 8 ohm; }', 'MEL-C039', 'R1 {'), ('load J2 { resistance = 8 ohm; watts = 1 W; }', 'MEL-C003', 'watts'))] + [
+        (_wound('load J2 { resistance = 8 ohm; }', check=['check current(J1) <= 2 A;']), 'MEL-C039', 'J1) <='),
+        (_plugged('load J2 { from = J1; current = 1 A; }', check=['check current(J2) <= 2 A;']), 'MEL-C039', 'J2) <='),
+        (_wound('load J2 { resistance = 8 ohm; }', check=['check power(J2) <= 2 W;']), 'MEL-C039', 'J2) <='),
+        (_plugged('load J2 { resistance = 8 ohm; }'), 'MEL-C039', 'J2 {'),  # a third pin is wired too
+        (_wound('load J2 { resistance = 8 ohm; }', net=['net IN = [J1.1, R1.1];', 'net OUT = [R1.2, R2.1];', 'net GND = [J1.2, R2.2, J2.3, J2.1];']), 'MEL-C039', 'J2 {')]
+
+
+_LIMITS = {'swing': ('3 V', '10 mV', '0.004 kV', '20 mA * 250 ohm', '1 V + 2 V', '0 V', '9 V / 3', '2500 mV', '9 V - 1 uV'),
+           'frequency': ('50 Hz', '1 kHz', '2 MHz', '1 / (20 ms)', '45 Hz + 5 Hz', '0.5 Hz', '0 Hz', '2 * 25 Hz', '3 / (1 s)'),
+           'pulse': ('1.5 ms', '10 us', '800 ns', '1 s', '1 ms + 500 us', '0 s', '3 ms / 2', '1 / (1 kHz)', '10 kohm * 100 nF')}
+
+
+def right_moving() -> dict:
+    return {word: [_moving(f'check {word}(OUT) {"<=" if k % 2 else ">="} {limit};') for k, limit in enumerate(limits)] + [
+        _moving(f'check {word}(IN) >= {limits[0]};', simulate=['simulate op;', _TIME]),
+        _moving(f'check {word}(OUT) <= {limits[1]};', lets=[f'let {word} = 1 mm;', 'let wide = 0.4 mm;'])] for word, limits in _LIMITS.items()}
+
+
+def wrong_moving() -> dict:
+    out = {}
+    for word, limits in _LIMITS.items():
+        good = limits[0]
+        out[word] = [(_moving(line), code, at) for line, code, at in (
+            (f'check {word}(OUT) >= 7 A;', 'MEL-C010', '7 A'), (f'check {word}(OUT) >= 7;', 'MEL-C010', '7;'), (f'check {word}(LOW) >= {good};', 'MEL-C006', 'LOW'),
+            (f'check {word}(OUT) == {good};', 'MEL-C039', f'{word}(OUT)'), (f'check {word}(OUT, GND) >= {good};', 'MEL-C039', 'GND) >='), (f'check {word};', 'MEL-C039', f'{word};'),
+            (f'check {word}(R1.1) >= {good};', 'MEL-C009', 'R1.1)'), (f'check {word}(R1) >= {good};', 'MEL-C006', 'R1)'), (f'check {word}(OUT) >= -{good};', 'MEL-C012', f'-{good}'),
+            (f'check {word}(OUT) >= "{good}";', 'MEL-C009', f'"{good}"'))] + [
+            (text(check=[f'check {word}(OUT) >= {good};']), 'MEL-C039', f'{word}(OUT)'),
+            (_moving(f'check {word}(OUT) >= {good};', simulate=['simulate ac { from = 1 Hz; to = 1 kHz; points = 10; }']), 'MEL-C039', f'{word}(OUT)')]
+    return out
+
+
+def digest_of_loads_and_moving() -> str:
+    return hashlib.sha256(json.dumps([right_loads(), wrong_loads(), right_moving(), wrong_moving()], sort_keys=True).encode()).hexdigest()
+
+
+def digest_of_resistances() -> str:
+    return hashlib.sha256(json.dumps([right_resistances(), wrong_resistances()], sort_keys=True).encode()).hexdigest()
+
+
 def digest() -> str:
     return hashlib.sha256(json.dumps([right(), wrong()], sort_keys=True).encode()).hexdigest()

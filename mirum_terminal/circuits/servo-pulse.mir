@@ -1,0 +1,56 @@
+language mirum "0.6";
+
+// Holds a hobby servo near its middle: from 5 V, it makes a pulse of about 1.5 ms, about 50 times a second.
+board servo_pulse {
+  let supply = 5 V;
+  let servo_current = 500 mA;
+  let small = ".model small NPN (IS=2e-14 BF=250 VAF=80 RB=10 RC=1 CJE=8p CJC=4p TF=0.4n TR=50n)";
+  let fast = ".model fast D (IS=4e-9 N=1.9 RS=0.6 CJO=2p TT=5n)";
+
+  outline { size = [50 mm, 35 mm]; corner = 3 mm; }
+  hole H1 { at = [4 mm, 4 mm]; drill = 3.2 mm; }
+  hole H2 { at = [46 mm, 31 mm]; drill = 3.2 mm; }
+
+  part J1 = connector { package = "header-2"; }   // the supply: plus, minus
+  part J2 = connector { package = "header-3"; }   // the servo: signal, plus, minus
+  part Q1 = npn { package = "SOT-23"; pins = [["1", "B"], ["2", "E"], ["3", "C"]]; model = small; }
+  part Q2 = npn { package = "SOT-23"; pins = [["1", "B"], ["2", "E"], ["3", "C"]]; model = small; }
+  part Q3 = npn { package = "SOT-23"; pins = [["1", "B"], ["2", "E"], ["3", "C"]]; model = small; }
+  part D1 = diode { package = "0805"; model = fast; }
+  part R1 = resistor { package = "0805"; value = 10 kohm; }
+  part R2 = resistor { package = "0805"; value = 4.7 kohm; }
+  part R3 = resistor { package = "0805"; value = 1 kohm; }
+  part R4 = resistor { package = "0805"; value = 10 kohm; }
+  part R5 = resistor { package = "0805"; value = 4.7 kohm; }
+  part R6 = resistor { package = "0805"; value = 1 kohm; }
+  part R7 = resistor { package = "0805"; value = 2.2 kohm; }   // sets how long the pulse is
+  part R8 = resistor { package = "0805"; value = 150 kohm; }   // sets the pause between pulses
+  part C1 = capacitor { package = "0805"; value = 2.2 uF; }
+  part C2 = capacitor { package = "1206"; value = 22 uF; }
+
+  net VCC = [J1.1, J2.2, R1.1, R2.1, R6.1, C2.1];
+  net TIMING = [C1.1, Q1.B, R7.2, R8.2];
+  net FIRST = [R1.2, Q1.C, Q2.B];
+  net SECOND = [R2.2, Q2.C, R4.1];
+  net EMITTERS = [Q1.E, Q2.E, R3.1];
+  net DRIVE = [R4.2, R5.1, Q3.B];
+  net SIGNAL = [Q3.C, R6.2, J2.1, D1.anode, R8.1];
+  net CHARGE = [D1.cathode, R7.1];
+  net GND = [J1.2, J2.3, R3.2, R5.2, Q3.E, C1.2, C2.2];
+
+  source V1 = dc { plus = VCC; minus = GND; voltage = supply; }
+  load J2 { from = J1; current = servo_current; }
+
+  automatic { width = 0.3 mm; widths = [[VCC, 1 mm], [GND, 1 mm]]; }
+
+  simulate transient { step = 20 us; stop = 300 ms; }
+
+  check frequency(SIGNAL) >= 40 Hz;
+  check frequency(SIGNAL) <= 60 Hz;
+  check pulse(SIGNAL) >= 1.4 ms;
+  check pulse(SIGNAL) <= 1.6 ms;
+  check swing(SIGNAL) >= 3 V;
+  check voltage(SIGNAL) <= supply + 0.1 V;
+  check rules;
+  check works;
+}

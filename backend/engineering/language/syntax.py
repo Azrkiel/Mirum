@@ -258,7 +258,7 @@ class JointDecl:
 class BoardDecl:
     """Reverie 0.6: one item of a board (LANGUAGE-0.6.md): ``stack { }``, ``hole H1 { }``, ``part R1 = resistor { }``,
     ``net VCC = [..];``, ``track VCC { }``, ``simulate op;``. A name or a kind that the form does not have is None."""
-    item: str  # 'stack' | 'outline' | 'limits' | 'hole' | 'part' | 'net' | 'source' | 'track' | 'via' | 'area' | 'automatic' | 'simulate'
+    item: str  # 'stack' | 'outline' | 'limits' | 'hole' | 'part' | 'net' | 'source' | 'load' | 'track' | 'via' | 'area' | 'automatic' | 'simulate'
     name: str | None
     kind: str | None  # of a part, a source or a simulation
     fields: tuple[Field, ...]

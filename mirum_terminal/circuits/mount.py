@@ -13,7 +13,7 @@ from ..assembly import BoardRecord, Model
 from ..build import BuildError
 from ..shapes import SizeError, plain
 from . import board as boards
-from . import solid
+from . import fit, solid
 from .engine import VERSION
 
 MOST_NOTES = 20
@@ -91,10 +91,10 @@ def changed(record: BoardRecord) -> bool:
 
 def _made(it, engine, *, path: Path | None = None, say=lambda text: None) -> tuple[Model, tuple]:
     say(f'Checking the board {plain(it.name, 60)}')
-    report = boards.look_at(it, engine)
-    checks = boards.measure(it, engine, report)
+    tried = boards.attempt(it, engine)
+    report, checks = tried.report, tried.checks
     model, notes = solid.model(it.name, report['look'])
-    record = record_of(it, report, checks, [*it.notes, *report['notes'], *notes], path=path)
+    record = record_of(it, report, checks, [*tried.shown, *it.notes, *report['notes'], *notes], path=path)
     return Model(model.units, ((model.root, record),)), tuple(notes)
 
 
@@ -109,7 +109,7 @@ def record_of(it, report: dict, checks: list, notes: list, *, path: Path | None 
         'sha256': hashlib.sha256(it.source).hexdigest() if it.source is not None else file_hash(path),
         'size': [*look['size'], look['thickness']], 'parts': len(look['parts']),
         'checks': [{'text': plain(r['text'], 200), 'verdict': r['verdict'], 'says': plain(r['says'], 300)} for r in rows],
-        'notes': [plain(n, 400) for n in notes][:MOST_NOTES]})
+        'notes': [plain(n, 400) for n in notes][:MOST_NOTES], 'fit': fit.of_look(look), 'sockets': solid.sockets(look)})
 
 
 def again(record: BoardRecord, say=lambda text: None) -> Model:

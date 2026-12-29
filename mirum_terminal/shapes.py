@@ -246,8 +246,20 @@ def catalog() -> tuple:
     return _CATALOG
 
 
+def components() -> tuple:
+    """The electrical components, by what they are for: ((group, (shape, ...)), ...)."""
+    from .electrical import component
+    groups: dict = {}
+    for id, found in component.families().items():
+        groups.setdefault(found.group, []).append(component.shape(id))
+    return tuple((group, tuple(found)) for group, found in groups.items())
+
+
 def get(shape_id: str) -> Shape:
     for shape in catalog():
         if shape.id == shape_id:
             return shape
-    raise SizeError(f'There is no shape called "{plain(shape_id, 40)}". Run "mirum list" to see them.')
+    from .electrical import component
+    if found := component.shape(shape_id):
+        return found
+    raise SizeError(f'There is no shape called "{plain(shape_id, 40)}". Run "mirum list" or "mirum list components" to see them.')

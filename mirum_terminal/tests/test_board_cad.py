@@ -89,10 +89,16 @@ def test_the_solid_has_the_volume_and_the_places_that_the_board_says(given_, tmp
             r = math.dist(c[0], c[1]) / 2
             assert body.Volume() == pytest.approx(math.pi * r * r * p['height'], rel=1e-9) and body.Center().z == pytest.approx(sum(z) / 2, abs=1e-6)
             continue
+        # A molded body is as wide as its package in the middle of its height and a little less above and below.
+        wide, deep, high = math.dist(c[0], c[1]), math.dist(c[1], c[2]), p['height']
+        less = min(0.12, wide * 0.03, deep * 0.03)
+        ends, mid = (wide - 2 * less) * (deep - 2 * less), wide * deep
+        between = (wide - 2 * less) * (deep - 2 * less) + (wide + deep - 4 * less) * less + 4 / 3 * less ** 2
+        assert body.Volume() == pytest.approx(high * between, rel=1e-4) and ends < between < mid
         found = [(v.X, v.Y, v.Z) for v in body.Vertices()]
-        assert len(found) == 8
-        for corner in ((*q, k) for q in c for k in z):
-            assert min(math.dist(corner, v) for v in found) < 2e-5, (p, corner)
+        assert len(found) == 12 and (min(v[2] for v in found), max(v[2] for v in found)) == pytest.approx(z, abs=2e-5)
+        for corner in ((*q, sum(z) / 2) for q in c):
+            assert min(math.dist(corner, v) for v in found) < 5e-4, (p, corner)
 
 
 def test_a_board_stands_on_posts_and_overlaps_none(tmp_path):

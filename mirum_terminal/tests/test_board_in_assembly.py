@@ -115,7 +115,7 @@ def test_a_board_is_found_in_a_folder_of_its_own_and_from_kicad(engine, folder, 
 def test_a_saved_assembly_keeps_its_boards_and_needs_no_engine_again(engine, folder, tmp_path_factory):
     model, _ = assembly.load(folder / 'stack.mir')
     first = save(model, tmp_path_factory.mktemp('one'))
-    assert sorted(p.name for p in (first.parent / 'boards' / 'light').iterdir())[:2] == ['board.json', 'box-2-1-1.mir']
+    assert sorted(p.name for p in (first.parent / 'boards' / 'light').iterdir())[:2] == ['board.json', 'capacitor-x.mir']
     moved = tmp_path_factory.mktemp('two') / 'elsewhere'
     shutil.move(first.parent, moved)
     shutil.rmtree(folder)

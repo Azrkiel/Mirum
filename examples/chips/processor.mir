@@ -1,0 +1,115 @@
+language mirum "0.9";
+
+// An 8 bit processor with four registers. Each instruction has 16 bits and takes one tick: it reads the program from outside at address,
+// and works with two registers or with a number in the instruction.
+//
+//   15..12 what to do   11..10 the register that it goes to   9..8 the other register   7..0 a number
+chip processor {
+  process = "sky130";
+  clock clk = 20 MHz;
+  input reset;
+  input code[16]; // the instruction at address
+  input port_in[8];
+  output address[8];
+  output port_out[8];
+  output wrote; // for one tick after port_out has changed
+
+  let LOAD = 0; // a = number
+  let COPY = 1; // a = b
+  let ADD = 2;
+  let SUBTRACT = 3;
+  let AND = 4;
+  let OR = 5;
+  let XOR = 6;
+  let ADD_NUMBER = 7;
+  let SHIFT_LEFT = 8;
+  let SHIFT_RIGHT = 9;
+  let READ = 10; // a = port_in
+  let WRITE = 11; // port_out = a
+  let JUMP = 12;
+  let JUMP_IF_ZERO = 13; // looks at the last result
+  let JUMP_IF_CARRY = 14;
+  let STOP = 15;
+
+  register pc[8] = 0;
+  register r0[8] = 0;
+  register r1[8] = 0;
+  register r2[8] = 0;
+  register r3[8] = 0;
+  register zero = 0;
+  register carry = 0;
+  register out[8] = 0;
+  register written = 0;
+
+  signal what[4] = code[15:12];
+  signal to[2] = code[11:10];
+  signal from[2] = code[9:8];
+  signal number[8] = code[7:0];
+  signal a[8] = choose(to, 0: r0, 1: r1, 2: r2, else: r3);
+  signal b[8] = choose(from, 0: r0, 1: r1, 2: r2, else: r3);
+
+  // One adder does the work of four instructions: a - b is a + ~b + 1.
+  signal minus = what == SUBTRACT;
+  signal other[8] = what == ADD_NUMBER ? number : minus ? ~b : b;
+  signal sum[9] = wide(a, 9) + other + minus;
+  signal result[8] = choose(what, LOAD: number, COPY: b, AND: a & b, OR: a | b, XOR: a ^ b, SHIFT_LEFT: a << 1, SHIFT_RIGHT: a >> 1, READ: port_in, else: sum[7:0]);
+  signal counts = what <= READ;
+  signal jumps = what == JUMP || what == JUMP_IF_ZERO && zero || what == JUMP_IF_CARRY && carry;
+
+  written <- 0;
+  when what != STOP {
+    pc <- jumps ? number : pc + 1;
+  }
+  when counts {
+    zero <- result == 0;
+    carry <- choose(what, ADD: sum[8], SUBTRACT: sum[8], ADD_NUMBER: sum[8], SHIFT_LEFT: a[7], SHIFT_RIGHT: a[0], else: carry);
+    when to == 0 {
+      r0 <- result;
+    } else when to == 1 {
+      r1 <- result;
+    } else when to == 2 {
+      r2 <- result;
+    } else {
+      r3 <- result;
+    }
+  }
+  when what == WRITE {
+    out <- a;
+    written <- 1;
+  }
+
+  address = pc;
+  port_out = out;
+  wrote = written;
+
+  test adds_and_writes {
+    code = 0x0005; // r0 = 5
+    step;
+    code = 0x0407; // r1 = 7
+    step;
+    code = 0x2100; // r0 = r0 + r1
+    step;
+    expect address == 3;
+    expect r0 == 12;
+    code = 0xB000; // out = r0
+    step;
+    expect port_out == 12 && wrote;
+    code = 0xF000;
+    step 3;
+    expect address == 4 && !wrote;
+  }
+  test jumps_on_zero {
+    code = 0x0001; // r0 = 1
+    step;
+    code = 0x3000; // r0 = r0 - r0
+    step;
+    expect zero;
+    code = 0xD080; // go to 128 if zero
+    step;
+    expect address == 128;
+  }
+
+  check behaves;
+  check timing;
+  check layout;
+}

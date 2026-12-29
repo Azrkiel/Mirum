@@ -13,7 +13,9 @@ from itertools import count
 from pathlib import Path
 
 from . import __version__, assembly, build, reverie, shapes, update
-from .shapes import Shape, Size, SizeError
+from .chips import is_chip
+from .electrical import device, finish
+from .shapes import Shape, Size, SizeError, plain
 from .signin import MESSAGES, NOTICE, USAGE_URL, Account, SignInError, Store, http_client, sign_in, sign_out
 
 EXIT_OK, EXIT_FAILED, EXIT_USAGE = 0, 1, 2
@@ -92,7 +94,7 @@ def _show(value) -> str:
 
 def show_sizes(screen: Screen, shape: Shape, values: dict) -> None:
     current = {**shape.defaults(), **values}
-    width = max(len(s.label) for s in shape.sizes)
+    width = max((len(s.label) for s in shape.sizes), default=0)
     for n, s in enumerate(shape.sizes, 1):
         choices = f'  ({" / ".join(map(str, s.choices))})' if s.choices else ''
         text = f'  {n:>2}  {s.label:<{width}}  {_show(current[s.key])} {s.unit}'.rstrip() + choices
@@ -100,11 +102,12 @@ def show_sizes(screen: Screen, shape: Shape, values: dict) -> None:
 
 
 def make(screen: Screen, shape: Shape, values: dict, *, root: Path | None, view: bool, notes=(), wanted=None,
-         told=(), given: dict | None = None, asks: bool = False, strict: bool = False) -> bool:
+         told=(), given: dict | None = None, asks: bool = False, strict: bool = False, wires=None) -> bool:
     """Builds, reports and opens the 3D view. True when every check passed. Raises ``SizeError`` or ``BuildError``.
     ``wanted`` is what an added file says the part must measure (``files.Brief.checks``), and
     ``told`` the notes that were on the screen a moment ago. ``given`` is for the drawing, and ``asks`` offers to add
-    what it lacks. ``strict`` refuses an assembly with parts that overlap, instead of saving it with a failed check."""
+    what it lacks. ``strict`` refuses an assembly with parts that overlap, or a circuit board that does not fit in it, instead of saving it with a failed
+    check. ``wires`` says where the wires of its circuit boards go (``describe.Drafted.wires``)."""
     spec = shape.spec(values)
     screen.line(f'\nMaking {shape.title}. This takes {shape.minutes}. Press Ctrl+C to stop.')
     current = {**shape.defaults(), **values}
@@ -113,6 +116,8 @@ def make(screen: Screen, shape: Shape, values: dict, *, root: Path | None, view:
         job['wanted'] = wanted
     if strict:
         job['strict'] = True
+    if wires:
+        job['wires'] = list(wires)
     if isinstance(spec, (bytes, assembly.Model)):
         design = {'source': spec.decode('utf-8')} if isinstance(spec, bytes) else {'model': spec.record()}
         job.update(design, name=shape.id, shape=shape.id,
@@ -121,16 +126,18 @@ def make(screen: Screen, shape: Shape, values: dict, *, root: Path | None, view:
         job.update(shape=shape.id, values=values)
     folder, result = build.run(job, name=shape.id, timeout_s=shape.timeout_s, root=root, say=screen.progress,
                                given=given)
-    good = _report(screen, folder, result, view=view, told=told)
+    failed = tell(screen, folder, result, told)
+    if view and any(name == 'view.html' for name, _ in result['files']):
+        open_view(screen, folder)
     if result.get('draw'):
         finish_drawing(screen, folder, folder / result['draw'], result['draw_title'], given or {}, asks, result.get('sizes', ()), result.get('parts'))
     if isinstance(spec, (bytes, assembly.Model)):
         screen.line(screen.dim(f'  mirum edit "{folder}"  to change its {"parts" if isinstance(spec, assembly.Model) else "steps"}{", or e in the menu" if asks else ""}'))
-    return good
+    return not failed
 
 
-def _report(screen: Screen, folder: Path, result: dict, *, view: bool, told=()) -> bool:
-    """What was made, on the screen. True when every check passed."""
+def tell(screen: Screen, folder: Path, result: dict, told=()) -> list:
+    """Says what came out of a build and where it is. The checks that failed."""
     screen.line()
     failed = [c for c in result['checks'] if not c['passed']]
     for c in result['checks']:
@@ -147,9 +154,7 @@ def _report(screen: Screen, folder: Path, result: dict, *, view: bool, told=()) 
     screen.line(f'\n{screen.bold("Saved in")} {folder}')
     for name, what in result['files']:
         screen.line(f'  {name}  {screen.dim(what)}')
-    if view and any(name == 'view.html' for name, _ in result['files']):
-        open_view(screen, folder)
-    return not failed
+    return failed
 
 
 # ------------------------------------------------------------------ the 2D drawing
@@ -365,6 +370,8 @@ def open_view(screen: Screen, folder: Path) -> None:
     page = folder / 'view.html'
     if (folder / 'board.html').is_file():
         page = folder / 'board.html'
+    elif (folder / 'chip.html').is_file():
+        page = folder / 'chip.html'
     elif not page.is_file() and (folder / 'circuit.html').is_file():
         page = folder / 'circuit.html'
     if not page.is_file():
@@ -671,7 +678,7 @@ def describe(screen: Screen, store: Store, said, *, model: str | None, sure: boo
             own = '\n'.join([own, *(answer for _, answer in added)])
             bought = brief.bought(screen.progress)
             about, pictures = brief.text() + words.bought_text(list(bought)), brief.pictures()
-        screen.progress('ChatGPT is working out the part')
+        screen.progress('ChatGPT is working it out')
         questions = 0
         while True:
             try:
@@ -688,6 +695,8 @@ def describe(screen: Screen, store: Store, said, *, model: str | None, sure: boo
             except words.CannotDescribe as reason:
                 raise SizeError(f'ChatGPT could not model this: {reason}') from None
         while True:
+            if drafted.board:
+                return _described_board(screen, words, draw, text, drafted, sure=sure, root=root, view=view, files=about, said=_said(brief, text), given=given)
             shape, values = drafted.shape, dict(drafted.values)
             screen.line(f'\n{screen.bold(shape.title)}')
             told = [f'Assumed: {a}' for a in drafted.assumed]
@@ -696,6 +705,7 @@ def describe(screen: Screen, store: Store, said, *, model: str | None, sure: boo
                 if d.id in changed:
                     told.append(f'Not from the file: {d.label} {d.value_mm:g} mm, because you wrote "{changed[d.id]}"')
             told += [f'{assembly.label(n)} is {f.name}, placed as it is' for f in (brief.files if brief else ()) if drafted.model and (n := f'bought_{f.index}') in drafted.model.sources]
+            told += _boards_in(screen, drafted.model, drafted.wires) if drafted.model else []
             for line in told:
                 screen.line(f'  {line}')
             if not sure:
@@ -703,31 +713,131 @@ def describe(screen: Screen, store: Store, said, *, model: str | None, sure: boo
                 if edited is None:
                     return False
                 values = edited
-            shown = text
-            for n, file in enumerate(brief.files if brief else (), 1):
-                shown = shown.replace(f'[file {n}]', file.name)
-            notes = [f'ChatGPT wrote this design from: "{" ".join(shown.split())[:300]}"', *told,
+            notes = [f'ChatGPT wrote this design from: "{_said(brief, text)}"', *told,
                      'Mirum checked the solid, not whether it is what you meant. Look at it before you use it.']
             resized = values != dict(drafted.values)
             if brief and resized:
                 notes.append('You changed sizes, so the part was not compared with the file.')
-            again = drafted.reply is not None and not resized and drafted.asked <= words.MAX_REPAIRS
+            again = drafted.reply is not None and not resized and drafted.asked <= drafted.repairs
             try:
                 return make(screen, shape, values, root=root, view=view, notes=notes,
                             wanted=brief.checks(changed) if brief and not resized else None, told=told,
-                            given=given, asks=not sure, strict=again and drafted.model is not None)
+                            given=given, asks=not sure, strict=again and drafted.model is not None, wires=drafted.wires)
             except build.BuildError as exc:
                 if not again:
                     raise
-                overlaps = exc.reason.startswith(assembly.OVERLAP)
+                overlaps = exc.reason.startswith((assembly.OVERLAP, assembly.MISFIT))
                 screen.progress(f'{exc.reason if overlaps else f"The CAD kernel could not build it ({exc.reason})"}. Asking ChatGPT to fix it')
                 try:
                     drafted = words.repair(draw, text, drafted, exc.reason, files=about, bought=bought, say=screen.progress)
                 except SizeError:
                     if not overlaps:
                         raise
-                    # better than nothing: built as it is, with the overlap marked
-                    drafted = replace(drafted, asked=words.MAX_REPAIRS + 1)
+                    # better than nothing: built as it is, with the overlap or the misfit marked
+                    drafted = replace(drafted, asked=drafted.repairs + 1)
+
+
+def _said(brief, text: str) -> str:
+    """What the person asked for, with the names of the files in it."""
+    for n, file in enumerate(brief.files if brief else (), 1):
+        text = text.replace(f'[file {n}]', file.name)
+    return ' '.join(text.split())[:300]
+
+
+def _boards_in(screen: Screen, model, wires=None) -> list:
+    """Shows the circuit boards of an assembly, so that the person can check them before anything is built. The notes to keep."""
+    from .circuits import board as boards
+    from .circuits import described
+    kept = []
+    for name, one in model.boards:
+        record = one.record()
+        compiled = boards.compile_source(record['source'].encode())
+        screen.line(f'  Circuit board {assembly.label(name)}:')
+        for line in described.listing(compiled):
+            screen.line('    ' + line.replace('\n', '\n    '))
+        for c in record['checks']:
+            screen.line(f'    {({"passed": screen.good("ok"), "failed": screen.bad("no")}).get(c["verdict"], screen.bad("? "))}  {c["text"]}  {screen.dim(c["says"])}')
+        kept += [f'{assembly.label(name)}: {note}' for note in [*record['notes'], *described.untested(compiled)]]
+    if model.boards and wires is None:
+        kept.append('ChatGPT did not say where the wires go. So what does not fit is told as a note, and fails no check.')
+    many = len({w['board'] for w in wires or ()}) > 1
+    for w in wires or ():
+        screen.line(f'  Wires: {assembly.label(w["board"]) + ", " if many else ""}{w["plug"]} to {"the outside" if w["to"] == "outside" else assembly.label(w["to"])}')
+    return kept
+
+
+def _described_board(screen: Screen, words, draw, text: str, drafted, *, sure: bool, root: Path | None, view: bool, files: str, said: str, given) -> bool:
+    """Tries the board that ChatGPT wrote, shows it, and builds it once the person agrees. True when nothing speaks against it.
+    It is tried first, because that takes seconds and shows what the circuit does. A solid takes longer."""
+    from .circuits import board as boards
+    from .circuits import described
+    engine = boards.Engine(boards.find_engine(screen.progress))
+
+    def attempt(source):
+        screen.progress('Laying the tracks and simulating the circuit. Press Ctrl+C to stop')
+        return boards.attempt(boards.from_reverie(source, engine), engine)
+    kept = None  # the last one that could be made, with whatever is wrong with it
+    while True:
+        try:
+            tried = attempt(drafted.source)
+            kept, wrong = (drafted, tried), boards.trouble(tried)
+        except (SizeError, build.BuildError) as exc:
+            wrong = [str(exc).rstrip('.')]
+        if not wrong:
+            break
+        if drafted.asked <= words.MAX_REPAIRS:
+            screen.progress(f'Mirum tried the board, and it is not right yet: {wrong[0]}{f", and {len(wrong) - 1} more" if len(wrong) > 1 else ""}. Asking ChatGPT to fix it')
+            try:
+                drafted = words.repair(draw, text, drafted, '. '.join(wrong), files=files, say=screen.progress)
+                if drafted.board:
+                    continue
+                wrong = ['ChatGPT answered with something else than a board']
+            except SizeError as exc:
+                wrong = [str(exc).rstrip('.')]
+        if kept is None:
+            raise SizeError(f'ChatGPT could not write a board that Mirum can make. The last problem: {". ".join(wrong)}. Try describing it in simpler pieces.')
+        break  # better than nothing: shown as it is, with what does not hold
+    drafted, tried = kept
+    shape, values = drafted.shape, {}
+    told = [f'Assumed: {a}' for a in drafted.assumed]
+    untested = described.untested(tried.it.compiled)
+    screen.line(f'\n{screen.bold(shape.title)}')
+    for line in [*told, '', *described.listing(tried.it.compiled)]:
+        screen.line(f'  {line}'.rstrip())
+    while not sure:
+        screen.line()
+        for note in [*tried.it.notes, *untested]:
+            screen.line(f'  {note}')
+        boards.tell_checks(screen, tried.report, boards.verdicts(tried.report, tried.checks), tried.shown)
+        if boards.trouble(tried):
+            screen.line(screen.bad('\n  Not everything holds yet. You can change values, or go back and describe it differently.'))
+        edited = edit_sizes(screen, shape, values)
+        if edited is None:
+            return False
+        if edited == values:
+            break
+        try:
+            tried = attempt(shape.spec(edited))
+            values = edited
+            screen.line('\n  With your values:')
+        except (SizeError, build.BuildError) as exc:
+            screen.settle()
+            screen.line(screen.bad(f'  {exc}'))
+    notes = [f'ChatGPT wrote this board from: "{said}"', *told]
+    if files:
+        notes.append('Mirum did not compare the board with the files you added.')
+    notes.append('Nobody has built this board. Compare the parts with their datasheets before you order them.')
+    folder, good = boards.finish(tried, title=shape.title, told=[*notes, *untested], root=root, given=given, screen=screen)
+    if boards.trouble(tried):
+        screen.line(screen.bad('\nNot everything holds. The files are there so you can look, but this board does not do what was asked for.'))
+    elif not good:
+        screen.line(screen.bad('\nNothing failed, but not everything could be decided. The lines with a question mark say what.'))
+    for note in untested:
+        screen.line(f'\n{note}')
+    screen.line(screen.dim(f'  mirum board "{folder / tried.it.name}.mir"  makes it again after you change that file'))
+    if view:
+        open_view(screen, folder)
+    return good
 
 
 # ------------------------------------------------------------------ the menu
@@ -762,6 +872,23 @@ def edit_sizes(screen: Screen, shape: Shape, values: dict) -> dict | None:
             screen.line(screen.bad(f'  {exc}'))
 
 
+def _component(screen: Screen) -> Shape | None:
+    """The electrical component that they pick, or None."""
+    offered = [s for _, found in shapes.components() for s in found]
+    n = 0
+    for group, found in shapes.components():
+        screen.line(f'\n  {screen.bold(group)}')
+        for s in found:
+            n += 1
+            screen.line(f'  {n:>3}  {s.title}  {screen.dim(s.about)}')
+    reply = screen.ask('\nWhich one? (Enter to go back) ')
+    if reply.isdecimal() and 1 <= int(reply) <= n:
+        return offered[int(reply) - 1]
+    if reply:
+        screen.line(screen.bad('  Type one of the numbers above'))
+    return None
+
+
 def menu(screen: Screen, store: Store) -> int:
     from . import attach
     offered = shapes.catalog()
@@ -776,9 +903,10 @@ def menu(screen: Screen, store: Store) -> int:
         for n, s in enumerate(offered, 1):
             screen.line(f'  {n}  {screen.bold(s.title)}')
             screen.line(f'     {screen.dim(f"{s.about}. {s.gives}, {s.minutes}.")}')
-        screen.line('\n  d  Describe a part in your own words, or add a drawing, picture, 3D file or video of it.')
+        screen.line('\n  d  Describe a part or a circuit board in your own words, or add a drawing, picture, 3D file or video of it.')
         screen.line(f'     {screen.dim("Uses your ChatGPT plan. You can also drag the file in here now.")}')
         screen.line('  e  Edit the steps of a part you made: its sketches, holes, fillets and the rest')
+        screen.line('  c  Electrical components: batteries, screens, fans, motors, resistors, capacitors, switches, sockets and more')
         screen.line('  s  Sign in with ChatGPT   o  Sign out   q  Quit')
         typed = screen.ask('\nWhat do you want to make? ')
         reply = typed.lower()
@@ -796,12 +924,14 @@ def menu(screen: Screen, store: Store) -> int:
                 if held is None or held.reauth_required:
                     login(screen, store)
                 text = typed if reply != 'd' else screen.ask(
-                    '\nDescribe the part, with the sizes that matter. To add a drawing, picture, 3D file or video, '
+                    '\nDescribe the part, with the sizes that matter, or what a circuit should do. To add a drawing, picture, 3D file or video, '
                     'drag it in or type its path:\n> ')
                 if text and text.lower() != 'q':
                     describe(screen, store, text, model=None, sure=False, root=None, view=True)
-            elif reply.isdecimal() and 1 <= int(reply) <= len(offered):
-                shape = offered[int(reply) - 1]
+            elif reply == 'c' or reply.isdecimal() and 1 <= int(reply) <= len(offered):
+                shape = _component(screen) if reply == 'c' else offered[int(reply) - 1]
+                if shape is None:
+                    continue
                 screen.line(f'\n{screen.bold(shape.title)}: {shape.about.lower()}.')
                 values = edit_sizes(screen, shape, {})
                 if values is not None:
@@ -864,7 +994,10 @@ def race(screen: Screen, args) -> bool:
         for way in dict.fromkeys(d['name'] for d in found):
             screen.line(f'  Wheels {way}: {min(d["value"] for d in found if d["name"] == way):.3f} s')
         folder, result = racing.make_best(found, root=args.out, beat=args.beat, say=screen.progress, line=screen.line)
-    return _report(screen, folder, result, view=not args.no_view)
+    failed = tell(screen, folder, result)
+    if not args.no_view and any(name == 'view.html' for name, _ in result['files']):
+        open_view(screen, folder)
+    return not failed
 
 
 def _for_drawings(p: argparse.ArgumentParser) -> None:
@@ -894,13 +1027,14 @@ def parser() -> argparse.ArgumentParser:
     sized = argparse.ArgumentParser(add_help=False)
     sized.add_argument('--set', action='append', metavar='NAME=VALUE', help='change one size; repeat for more')
     _for_drawings(building)
-    sub.add_parser('list', help='the ready-made shapes')
+    listed = sub.add_parser('list', help='the ready-made shapes, or the electrical components')
+    listed.add_argument('what', nargs='?', choices=['shapes', 'components'], default='shapes')
     sizes = sub.add_parser('sizes', help='the sizes of a shape')
     sizes.add_argument('shape')
     one = sub.add_parser('make', parents=[building, sized], help='build a ready-made shape')
     one.add_argument('shape')
     told = sub.add_parser('describe', parents=[building],
-                          help='build a part from a description, a drawing, a picture, a 3D file or a video, with your '
+                          help='build a part or a circuit board from a description, a drawing, a picture, a 3D file or a video, with your '
                                'ChatGPT plan')
     told.add_argument('text', nargs='+', help='what to make; the path of a file in it adds that file (up to 2)')
     told.add_argument('--as', dest='roles', action='append', choices=['make', 'change', 'fit'],
@@ -946,6 +1080,10 @@ def parser() -> argparse.ArgumentParser:
     raced.add_argument('--seed', type=int, default=1, help='another number starts from other random cars')
     raced.add_argument('--out', type=Path, metavar='FOLDER', help='where to save (a new folder is made inside it)')
     raced.add_argument('--no-view', action='store_true', help='do not open the 3D view')
+    cast = sub.add_parser('chip', help='make a chip from Reverie (.mir): its gates, its layout and its speed')
+    cast.add_argument('path', type=Path, help='a chip in Reverie 0.9')
+    cast.add_argument('--out', type=Path, metavar='FOLDER', help='where to save it')
+    cast.add_argument('--no-view', action='store_true', help='do not open the page')
     seen = sub.add_parser('view', help='open the 3D view of a finished part, or the page of a circuit')
     seen.add_argument('folder', type=Path)
     signed = sub.add_parser('login', help='sign in with ChatGPT')
@@ -971,6 +1109,12 @@ def run(args, screen: Screen, store: Store) -> int:
             return EXIT_USAGE
         return menu(screen, store)
     if command == 'list':
+        if args.what == 'components':
+            for n, (group, found) in enumerate(shapes.components()):
+                screen.line(('\n' if n else '') + screen.bold(group))
+                for s in found:
+                    screen.line(f'{s.id:<22} {s.about}')
+            return EXIT_OK
         for s in shapes.catalog():
             screen.line(f'{s.id:<22} {s.about} ({s.gives})')
     elif command == 'sizes':
@@ -982,6 +1126,18 @@ def run(args, screen: Screen, store: Store) -> int:
         shape = shapes.get(args.shape)
         good = make(screen, shape, _pairs(shape, args.set), root=args.out, view=not args.no_view, given=given)
         return EXIT_OK if good else EXIT_FAILED
+    elif command == 'chip' or command == 'build' and is_chip(args.file):
+        from .chips.chip import chip
+        folder, good = chip(args.path if command == 'chip' else args.file, root=args.out, screen=screen)
+        if not args.no_view:
+            open_view(screen, folder)
+        return EXIT_OK if good else EXIT_FAILED
+    elif command == 'build' and device.is_device(args.file):
+        folder, result = finish.make(args.file, root=args.out, say=screen.progress, given=given)
+        failed = tell(screen, folder, result)
+        if not args.no_view:
+            open_view(screen, folder)
+        return EXIT_FAILED if failed else EXIT_OK
     elif command == 'build':
         shape = _standing(reverie.from_file(args.file, screen.progress), args.at)
         good = make(screen, shape, _pairs(shape, args.set), root=args.out, view=not args.no_view, given=given)
