@@ -228,6 +228,7 @@ jobs:
             examples/chips
             examples/circuits
             examples/devices
+            examples/engines
             mirum_terminal/tests
       - uses: actions/download-artifact@v4
         with:
