@@ -23,6 +23,7 @@ on:
       - "examples/devices/**"
       - "examples/shapes/**"
       - "chatgpt_connection/provider.py"
+      - "backend/cars/**"
       - "backend/cem/**"
       - "backend/dragsters/**"
       - "backend/engineering/**"
