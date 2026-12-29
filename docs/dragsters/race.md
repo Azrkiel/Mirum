@@ -36,7 +36,7 @@ an evolution strategy. `mirum race` draws random cars, moves the least impossibl
 squares), and lets the evolution go on from there. The time over 20 m is the only aim, as long as all wheels stay on the track. The wood is the lightest balsa sold (0.12 g/cm3) or as much heavier as the least mass asks.
 
 The three cars that ship were found before the least squares step was there: their searches began at random numbers and took 10,000 to 20,000 cars to
-become legal. Each time the air estimate or a limit below was corrected, the search went on from its own best cars so far.
+become legal. With it, two trials on four cores went from random cars to 0.908 s in 12 minutes and 0.897 s in 20 (quick estimate). The shipped car's 0.85 s took hours. Each time the air estimate or a limit below was corrected, the search went on from its own best cars so far.
 
 A search exploits any weakness of what scores it. The first one here did: after 56,000 cars it led with wavy bodies whose
 estimated drag was below zero. The estimate had booked suction that is missing where air has let go of the skin as a push. Now
