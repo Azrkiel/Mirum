@@ -122,12 +122,19 @@ def everything(source: bytes) -> dict:
             'to_0_4': attempt(lambda: migrate_v0_3_to_v0_4(source))}
 
 
+# What the language has gained since, as it reads now and as it read then. Everything else has to be what it was.
+GAINED = (("mode must be one of ['ruled', 'smooth', 'fair']", "mode must be one of ['ruled', 'smooth']"),  # the held loft
+          ('{"choices": ["ruled", "smooth", "fair"]}', '{"choices": ["ruled", "smooth"]}'))
+
+
 def digest(sources: list[bytes], freezing: bool = False) -> dict:
     h, built = hashlib.sha256(), 0
     for source in sources:
         got = everything(source)
         built += 'ir' in got['construction'] or 'ir' in got['capability']
         text = json.dumps(got, sort_keys=True, default=repr, ensure_ascii=True)
+        for now, then in GAINED:
+            text = text.replace(now, then)
         if freezing and old_name(text) != text:
             raise SystemExit('the old output already holds the new name, so the comparison could hide a change')
         h.update(hashlib.sha256(source).digest() + hashlib.sha256(old_name(text).encode('ascii')).digest())
