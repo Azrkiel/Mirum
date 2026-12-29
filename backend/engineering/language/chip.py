@@ -688,7 +688,7 @@ class _Chip:
         if self.clock:
             number, unit, span = self.clock.args['rate']
             kind, scale = UNITS[unit]
-            rate = Fraction(number) * scale
+            rate = Fraction(number.replace('_', '')) * scale
             if kind != 'frequency' or not 1 <= rate <= 10 ** 9:
                 raise self.err('a clock goes from 1 Hz to 1000 MHz', span, 'MEL-C010' if kind != 'frequency' else 'MEL-C012')
             rate = float(rate)
@@ -783,7 +783,7 @@ class _Chip:
             kind, scale = UNITS[unit]
             if kind != want:
                 raise self.err(f'{unit} is no unit of {want}', span, 'MEL-C010')
-            out['limit'] = float(Fraction(number) * scale)
+            out['limit'] = float(Fraction(number.replace('_', '')) * scale)
         elif s.name == 'timing' and not self.clock:
             raise self.err('without a clock there is no timing to check', s.span)
         self.checks.append(out)

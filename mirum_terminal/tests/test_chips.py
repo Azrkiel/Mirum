@@ -17,7 +17,8 @@ from mirum_terminal.reverie import DesignError
 from mirum_terminal.shapes import SizeError
 
 use_backend()
-from engineering.language.chip import compile_chip  # noqa: E402
+from engineering.language.chip import compile_chip, format_chip  # noqa: E402
+from engineering.language.formatter import format_source  # noqa: E402
 
 HERE = sorted((Path(__file__).parent / 'chips').glob('*.mir'))
 EXAMPLES = sorted((Path(__file__).parents[2] / 'examples' / 'chips').glob('*.mir'))
@@ -125,6 +126,12 @@ def test_the_supplies_and_outlines_of_the_cells():
         assert c['size'][1] == library.ROW and c['size'][0] % library.SITE == 0, name
         for pin, v in c['pins'].items():
             assert v['at'], (name, pin)
+
+
+@pytest.mark.parametrize('path', [*HERE, *EXAMPLES], ids=lambda p: p.stem)
+def test_the_examples_compile_and_stand_in_the_usual_layout(path):
+    text = path.read_text(encoding='utf-8')
+    assert compile_chip(text).name == path.stem and format_chip(text) == text == format_source(text)
 
 
 # ------------------------------------------------------------------ gates
