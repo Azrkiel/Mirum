@@ -1,0 +1,377 @@
+[
+ {
+  "generation": 0,
+  "herd": [
+   {
+    "layout": "V12, 175 degrees, turbocharged",
+    "value": -4.9689,
+    "from": "random"
+   },
+   {
+    "layout": "X12, 40 degrees apart, turbocharged",
+    "value": -4.9309,
+    "from": "random"
+   },
+   {
+    "layout": "W15, 110 degrees apart, turbocharged",
+    "value": -4.8468,
+    "from": "random"
+   },
+   {
+    "layout": "star of 9 in 3 rows, turbocharged",
+    "value": -4.8115,
+    "from": "random"
+   },
+   {
+    "layout": "straight 8, turbocharged",
+    "value": -4.7045,
+    "from": "random"
+   },
+   {
+    "layout": "V10, 155 degrees, turbocharged",
+    "value": -4.6534,
+    "from": "random"
+   },
+   {
+    "layout": "ring of 6, wobble plate, turbocharged",
+    "value": -4.5096,
+    "from": "random"
+   },
+   {
+    "layout": "straight 6, turbocharged",
+    "value": -4.3981,
+    "from": "random"
+   },
+   {
+    "layout": "ring of 5, wobble plate, turbocharged",
+    "value": -4.1851,
+    "from": "random"
+   }
+  ]
+ },
+ {
+  "generation": 1,
+  "herd": [
+   {
+    "layout": "X12, 65 degrees apart, turbocharged",
+    "value": -5.7956,
+    "from": "X12, 40 degrees apart, turbocharged"
+   },
+   {
+    "layout": "W15, 110 degrees apart, turbocharged",
+    "value": -5.5537,
+    "from": "random"
+   },
+   {
+    "layout": "X12, 45 degrees apart, turbocharged",
+    "value": -5.4579,
+    "from": "X12, 40 degrees apart, turbocharged"
+   },
+   {
+    "layout": "V12, 170 degrees, turbocharged",
+    "value": -5.4427,
+    "from": "straight 6, turbocharged"
+   },
+   {
+    "layout": "star of 9 in 3 rows, turbocharged",
+    "value": -5.4073,
+    "from": "random"
+   },
+   {
+    "layout": "V8, 155 degrees, turbocharged",
+    "value": -5.2834,
+    "from": "V10, 155 degrees, turbocharged"
+   },
+   {
+    "layout": "straight 8, turbocharged",
+    "value": -5.0377,
+    "from": "random"
+   },
+   {
+    "layout": "straight 6, turbocharged",
+    "value": -4.8856,
+    "from": "random"
+   },
+   {
+    "layout": "ring of 6, wobble plate, turbocharged",
+    "value": -4.8677,
+    "from": "random"
+   }
+  ]
+ },
+ {
+  "generation": 2,
+  "herd": [
+   {
+    "layout": "X12, 65 degrees apart, turbocharged",
+    "value": -5.9254,
+    "from": "X12, 40 degrees apart, turbocharged"
+   },
+   {
+    "layout": "V12, 170 degrees, turbocharged",
+    "value": -5.8739,
+    "from": "straight 6, turbocharged"
+   },
+   {
+    "layout": "flat 12, turbocharged",
+    "value": -5.7763,
+    "from": "V12, 170 degrees, turbocharged"
+   },
+   {
+    "layout": "X12, 45 degrees apart, turbocharged",
+    "value": -5.6923,
+    "from": "X12, 40 degrees apart, turbocharged"
+   },
+   {
+    "layout": "W15, 85 degrees apart, turbocharged",
+    "value": -5.5739,
+    "from": "W15, 110 degrees apart, turbocharged"
+   },
+   {
+    "layout": "W15, 110 degrees apart, turbocharged",
+    "value": -5.565,
+    "from": "random"
+   },
+   {
+    "layout": "straight 8, turbocharged",
+    "value": -5.2993,
+    "from": "random"
+   },
+   {
+    "layout": "straight 6, turbocharged",
+    "value": -5.2193,
+    "from": "random"
+   },
+   {
+    "layout": "ring of 7, wobble plate, turbocharged",
+    "value": -5.1491,
+    "from": "ring of 6, wobble plate, turbocharged"
+   }
+  ]
+ },
+ {
+  "generation": 3,
+  "herd": [
+   {
+    "layout": "star of 12 in 3 rows, turbocharged",
+    "value": -6.0028,
+    "from": "X12, 65 degrees apart, turbocharged"
+   },
+   {
+    "layout": "X12, 65 degrees apart, turbocharged",
+    "value": -5.9254,
+    "from": "X12, 40 degrees apart, turbocharged"
+   },
+   {
+    "layout": "V12, 170 degrees, turbocharged",
+    "value": -5.9015,
+    "from": "straight 6, turbocharged"
+   },
+   {
+    "layout": "flat 12, turbocharged",
+    "value": -5.8807,
+    "from": "V12, 170 degrees, turbocharged"
+   },
+   {
+    "layout": "W15, 110 degrees apart, turbocharged",
+    "value": -5.6629,
+    "from": "random"
+   },
+   {
+    "layout": "W15, 80 degrees apart, turbocharged",
+    "value": -5.6152,
+    "from": "W15, 110 degrees apart, turbocharged"
+   },
+   {
+    "layout": "straight 8, turbocharged",
+    "value": -5.2993,
+    "from": "random"
+   },
+   {
+    "layout": "straight 6, turbocharged",
+    "value": -5.2193,
+    "from": "random"
+   },
+   {
+    "layout": "ring of 7, wobble plate, turbocharged",
+    "value": -5.1789,
+    "from": "ring of 6, wobble plate, turbocharged"
+   }
+  ]
+ },
+ {
+  "generation": 4,
+  "herd": [
+   {
+    "layout": "star of 12 in 3 rows, turbocharged",
+    "value": -6.1573,
+    "from": "X12, 65 degrees apart, turbocharged"
+   },
+   {
+    "layout": "X12, 75 degrees apart, turbocharged",
+    "value": -6.0609,
+    "from": "star of 12 in 3 rows, turbocharged"
+   },
+   {
+    "layout": "flat 12, turbocharged",
+    "value": -5.9305,
+    "from": "V12, 170 degrees, turbocharged"
+   },
+   {
+    "layout": "V12, 170 degrees, turbocharged",
+    "value": -5.902,
+    "from": "straight 6, turbocharged"
+   },
+   {
+    "layout": "W15, 110 degrees apart, turbocharged",
+    "value": -5.6764,
+    "from": "random"
+   },
+   {
+    "layout": "W15, 80 degrees apart, turbocharged",
+    "value": -5.654,
+    "from": "W15, 110 degrees apart, turbocharged"
+   },
+   {
+    "layout": "straight 8, turbocharged",
+    "value": -5.2993,
+    "from": "random"
+   },
+   {
+    "layout": "straight 6, turbocharged",
+    "value": -5.2193,
+    "from": "random"
+   },
+   {
+    "layout": "ring of 7, wobble plate, turbocharged",
+    "value": -5.1789,
+    "from": "ring of 6, wobble plate, turbocharged"
+   }
+  ]
+ },
+ {
+  "generation": 5,
+  "herd": [
+   {
+    "layout": "star of 12 in 3 rows, turbocharged",
+    "value": -6.1573,
+    "from": "X12, 65 degrees apart, turbocharged"
+   },
+   {
+    "layout": "X12, 75 degrees apart, turbocharged",
+    "value": -6.0609,
+    "from": "star of 12 in 3 rows, turbocharged"
+   },
+   {
+    "layout": "flat 12, turbocharged",
+    "value": -6.0036,
+    "from": "V12, 170 degrees, turbocharged"
+   },
+   {
+    "layout": "V12, 170 degrees, turbocharged",
+    "value": -5.902,
+    "from": "straight 6, turbocharged"
+   },
+   {
+    "layout": "W15, 110 degrees apart, turbocharged",
+    "value": -5.6764,
+    "from": "random"
+   },
+   {
+    "layout": "W15, 80 degrees apart, turbocharged",
+    "value": -5.6735,
+    "from": "W15, 110 degrees apart, turbocharged"
+   },
+   {
+    "layout": "straight 8, turbocharged",
+    "value": -5.2993,
+    "from": "random"
+   },
+   {
+    "layout": "straight 6, turbocharged",
+    "value": -5.2193,
+    "from": "random"
+   },
+   {
+    "layout": "ring of 7, wobble plate, turbocharged",
+    "value": -5.1789,
+    "from": "ring of 6, wobble plate, turbocharged"
+   }
+  ]
+ },
+ {
+  "generation": 6,
+  "herd": [
+   {
+    "layout": "star of 12 in 3 rows, turbocharged",
+    "value": -6.1573,
+    "from": "X12, 65 degrees apart, turbocharged"
+   },
+   {
+    "layout": "X12, 75 degrees apart, turbocharged",
+    "value": -6.1045,
+    "from": "star of 12 in 3 rows, turbocharged"
+   },
+   {
+    "layout": "flat 12, turbocharged",
+    "value": -6.0036,
+    "from": "V12, 170 degrees, turbocharged"
+   },
+   {
+    "layout": "flat 12, turbocharged",
+    "value": -5.9153,
+    "from": "flat 12, turbocharged"
+   },
+   {
+    "layout": "W15, 80 degrees apart, turbocharged",
+    "value": -5.754,
+    "from": "W15, 110 degrees apart, turbocharged"
+   },
+   {
+    "layout": "W15, 110 degrees apart, turbocharged",
+    "value": -5.6764,
+    "from": "random"
+   },
+   {
+    "layout": "straight 8, turbocharged",
+    "value": -5.2993,
+    "from": "random"
+   },
+   {
+    "layout": "straight 6, turbocharged",
+    "value": -5.2193,
+    "from": "random"
+   },
+   {
+    "layout": "ring of 7, wobble plate, turbocharged",
+    "value": -5.1789,
+    "from": "ring of 6, wobble plate, turbocharged"
+   }
+  ]
+ },
+ {
+  "generation": 7,
+  "herd": [
+   {
+    "layout": "star of 12 in 3 rows, turbocharged",
+    "value": -6.323,
+    "from": "X12, 65 degrees apart, turbocharged"
+   },
+   {
+    "layout": "flat 12, turbocharged",
+    "value": -6.1872,
+    "from": "V12, 170 degrees, turbocharged"
+   },
+   {
+    "layout": "W15, 80 degrees apart, turbocharged",
+    "value": -5.9347,
+    "from": "W15, 110 degrees apart, turbocharged"
+   },
+   {
+    "layout": "straight 8, turbocharged",
+    "value": -5.5531,
+    "from": "random"
+   }
+  ]
+ }
+]

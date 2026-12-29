@@ -116,17 +116,33 @@ def size(q: Layout, e: dict, grade: Grade, *, turn: Turning | None = None) -> di
         pin_width = rod_width * rods_on_pin * 1.06 + 0.001
         radius = np.clip(0.055 * pin, 0.0018, 0.004)
     out.update(crank_reserve=reserve)
-    rod = grade.rod_density * (shank * (L - 0.5 * pin) + 3.8 * shank * pin) * (1.35 if q.spokes > 3 else 1)
+    rod = grade.rod_density * (shank * (L - 0.5 * pin) + 3.8 * shank * pin)
     big, small = 0.68 * rod, 0.32 * rod
+    hub = 0.70 * pin  # radius that the big end sweeps round the crank pin
+    if q.spokes > 3 and q.kind == 'crank':  # the master rod's two flanges hold the pins of the others
+        link_pin = 0.80 * pin_d
+        ear, knuckle = 0.82 * link_pin, 0.66 * pin + 0.82 * link_pin + 0.001
+        hub = knuckle + ear
+        flanges = grade.rod_density * (pin_width - 1.06 * rod_width) * 0.85 * (np.pi * (knuckle**2 - pin**2 / 4) + (q.spokes - 1) * np.pi / 2 * ear**2)
+        link = grade.rod_density * (shank * (L - knuckle) + 3.0 * shank * link_pin)
+        whole = rod + flanges + (q.spokes - 1) * (link + 7850 * np.pi / 4 * link_pin**2 * pin_width * 0.75)
+        turns_with = big + flanges + (q.spokes - 1) * (0.55 * link + 7850 * np.pi / 4 * link_pin**2 * pin_width * 0.75)
+        rod, big, small = whole / q.spokes, turns_with / q.spokes, (whole - turns_with) / q.spokes
+        out.update(knuckle=knuckle, ear=ear, link_pin=link_pin)
     # how far apart the rows are: bores with a wall between them, or the shaft's own throws
     bridge = e.get('bridge', np.maximum(0.006, 0.075 * B * np.sqrt(np.maximum(p / 100e5, 0.7))))
     pitch = np.maximum(B + bridge, main_width + 2 * web + pin_width)
     if q.kind == 'ring':
         return _ring(q, e, grade, out, piston, rod, shank, pin_d, bridge, height, push, torque_mean)
+    # the room that the shaft has to turn in: the foot of the bores, the pins' bosses under the pistons, and the skirts
+    skirt = 0.42 * B
+    foot, bores_end = L - S / 2 - (skirt - height), L - S / 2 - (0.8 * skirt - height)
+    around = np.minimum(np.minimum(bores_end, L - S / 2 - 0.85 * pin_d), np.hypot(foot, 0.37 * B)) - 0.0015
     cheek = pin * 1.75 * (S / 2 + 0.5 * (pin + main) / 2)  # area of one web without its weight
     turning_mass = np.pi / 4 * pin**2 * pin_width * STEEL * 0.75 + 2 * cheek * web * STEEL * 0.35 + rods_on_pin * (q.spokes / rods_on_pin) * big
     held = turning_mass + 0.5 * q.spokes * (piston + small) * (1.0 if q.spokes > 1 else 0.7)
     swing = np.minimum(0.92 * S / 2 + 0.62 * pin + 0.012, 0.74 * S + 0.012)  # radius of the counterweights
+    swing = np.minimum(swing, np.maximum(around, np.maximum(0.62 * main, 0.75 * swing)))  # smaller and of tungsten where a short rod leaves little room
     weight_radius = 0.62 * swing
     inside = 1.0 if q.rows <= 3 or q.spokes > 2 else 0.72  # throws that pull against each other need less
     counter = inside * held * S / 2 / weight_radius
@@ -137,12 +153,12 @@ def size(q: Layout, e: dict, grade: Grade, *, turn: Turning | None = None) -> di
     crank_kg = q.shafts * shaft
     length = throws * pitch + 0.045 + 0.35 * main + 0.6 * main_width  # with the drive of the cams at one end and the last bearing
     deck = L + S / 2 + height
-    skirt = 0.42 * B
-    foot = L - S / 2 - (skirt - height)
     barrel = B + 2 * (grade.wall * 1.1 + 0.0045)
     out['spokes_clear'] = fits(q, barrel, foot) if q.kind == 'crank' else np.full_like(B, 1.0)
-    out['rod_clear'] = foot - (0.62 * pin + S / 2 * 0.0) - 0.004  # the big end passes under the piston and beside the bore's foot
-    out['skirt_clear'] = L - S / 2 - (skirt - height) - np.minimum(swing, 0.5 * S + 0.7 * pin) * 1.0 + 0.012
+    # big ends pass the edge of the bore, that of the skirt, and so do the webs beside the crank pin, which meet a narrower part of the bore
+    beside = np.sqrt(np.maximum((B / 2) ** 2 - (pin_width / 2 + web) ** 2, 0))
+    out['rod_clear'] = np.minimum(np.minimum(np.hypot(B / 2, bores_end) - S / 2 - hub, np.hypot(L - (skirt - height), 0.37 * B) - hub), np.hypot(beside, bores_end) - np.hypot(0.62 * pin, S / 2 + 0.6 * pin)) - 0.0015
+    out['skirt_clear'] = around - swing
     # still parts
     wall = grade.wall
     barrel_kg = np.pi * B * (S + 0.35 * B) * (wall * 1.25 + 0.0018) * ALUMINIUM * 1.9  # bore, jacket and what joins them
