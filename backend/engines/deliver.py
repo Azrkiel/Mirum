@@ -1,0 +1,119 @@
+"""What a proven engine is saved as: the engine and its maps to change and try again, a scorecard, tables, and a page on which it runs and can be tuned."""
+from __future__ import annotations
+
+import csv
+import json
+from pathlib import Path
+
+import numpy as np
+
+from . import control, dyno, engine, fuel, motion, scene
+from .layout import Layout, name
+
+SPARKS = (-12, -8, -4, 0, 4, 8, 12)  # degrees earlier than the first map
+MIXTURES = (-20, -10, 0, 10, 20)  # % more fuel
+NOTE = ('A prediction, not a measurement. The parts are drawn from the sizes that the loads ask for: heads, cams, covers, cooling channels and turbochargers are weighed but not drawn. Not simulated: the flow inside '
+        'the cylinder, oil films and wear, sealing, exhaust clean-up and noise. This engine is not ready to build.')
+
+
+def _one(x) -> float:
+    return float(np.ravel(x)[0])
+
+
+def grid(proof: dict, v: dict, q: Layout, turbo: bool, brief, fuel_kind: int) -> dict:
+    """Power over speed for changes of the spark and the fuel, in one go."""
+    tune, given = proof['tune'], {**v, 'given': {**v.get('given', {}), 'burn': _one(proof['found']['chamber']['burn'])}}
+    rpm = np.array(tune.rpm)
+    at = {key: np.array([tune.at(key, r, 1.0) for r in rpm]) for key in ('spark', 'mixture', 'intake_cam', 'exhaust_cam')}
+    cases = [(s, m) for s in SPARKS for m in MIXTURES]
+    many = len(cases)
+    extra = {'phi': np.concatenate([at['mixture'] * (1 + m / 100) for _, m in cases]), 'spark': np.concatenate([at['spark'] + s for s, _ in cases]), 'intake_cam': np.tile(at['intake_cam'], many), 'exhaust_cam': np.tile(at['exhaust_cam'], many),
+             'knock_step': tune.knock_step}
+    r = dyno._run(given, 0, q, turbo, fuel_kind, brief, proof['found']['sized'], np.tile(rpm, many), 1e5 * np.tile(tune.boost, many), extra, cycles=10)
+    power = (r['power'] / 1e3 * brief.engines).reshape(len(SPARKS), len(MIXTURES), len(rpm))
+    return {'rpm': rpm.tolist(), 'spark': list(SPARKS), 'mixture': list(MIXTURES), 'power': np.round(np.maximum(power, 0), 1).tolist()}
+
+
+def likely(proof: dict, engines: int = 1) -> dict:
+    """Power, weight and power per weight with the range in which real engines lay against the model."""
+    f, b = proof['found'], proof['band']
+    kw, kg = _one(f['power']) * engines / 1e3, _one(f['mass']) * engines + engine.JOIN * (engines - 1)
+    return {'kw': kw, 'kg': kg, 'kw_per_kg': kw / kg, 'power': [kw * b['power'][k] for k in ('low', 'middle', 'high')], 'mass': [kg * b['mass'][k] for k in ('low', 'middle', 'high')], 'per_kg': [kw / kg * b['per_kg'][k] for k in ('low', 'middle', 'high')]}
+
+
+def words(q: Layout, turbo: bool, engines: int) -> str:
+    text = name(q)
+    return ('Two engines, each a ' if engines == 2 else '') + (text if engines == 2 else text[0].upper() + text[1:]) + (', turbocharged' if turbo else ', naturally aspirated')
+
+
+def facts(proof: dict, v: dict, q: Layout, brief) -> list:
+    f, sure = proof['found'], likely(proof, brief.engines)
+    c, best = f['cycle'], proof['part_load']['efficiency'].max()
+    peak = int(np.argmax(proof['curve']['torque']))
+    hp = 1 / 0.7457
+    rows = [['Power, likely', f'{sure["power"][1]:.0f} kW ({sure["power"][1] * hp:.0f} hp)'], ['likely range', f'{sure["power"][0]:.0f} to {sure["power"][2]:.0f} kW'], ['predicted', f'{sure["kw"]:.0f} kW at {_one(f["rpm"]):,.0f} rpm'],
+            ['Weight, predicted', f'{sure["kg"]:.0f} kg'], ['Power for its weight, likely', f'{sure["per_kg"][1]:.1f} kW/kg'], ['likely range', f'{sure["per_kg"][0]:.1f} to {sure["per_kg"][2]:.1f} kW/kg'],
+            ['Greatest torque, predicted', f'{proof["curve"]["torque"][peak] * brief.engines:,.0f} Nm at {proof["curve"]["rpm"][peak]:,.0f} rpm'],
+            ['Size', f'{_one(f["litres"]):.2f} l, {_one(v["bore"]) * 1e3:.1f} x {_one(v["stroke"]) * 1e3:.1f} mm'], ['Compression', f'{_one(v["ratio"]):.1f}'],
+            ['Length, width, height', ' x '.join(f'{_one(f["sized"][k]) * 1e3:.0f}' for k in ('length', 'width', 'tall')) + ' mm'], ['Greatest pressure in a cylinder', f'{_one(c["p_max"]) / 1e5:.0f} bar'],
+            ['Fuel into work, full power', f'{_one(f["efficiency"]):.1%}'], ['Fuel into work, best at half load', f'{best:.1%}'], ['The flame takes', f'{proof["flame"]["length"]:.0f} degrees (10 to 90 %)'],
+            ['Hottest metal: piston, head', f'{proof["section"]["hottest"] - 273:.0f}, {proof["metal"]["head_spot"] - 273:.0f} C']]
+    if _one(v['pressure']) > 1:
+        rows.insert(9, ['Pressure before the engine', f'{_one(v["pressure"]):.2f} bar, absolute'])
+    return rows
+
+
+def page(proof: dict, v: dict, q: Layout, turbo: bool, brief, fuel_kind: int, tuned: dict | None = None) -> str:
+    f = proof['found']
+    t, e = f['cycle']['trace'], f['chamber']
+    step = 2.0
+    period = 360.0 if q.two_stroke else 720.0
+    angle = np.arange(int(period / step) + 1) * step - period / 2
+    trace = {key: np.round(np.interp(angle, t['angle'][0], t[key][0]) * scale, digits).tolist() for key, scale, digits in (('p', 1e-5, 2), ('T', 1.0, 0), ('burned', 1.0, 3))}
+    if q.kind != 'opposed':  # the cycle counts from the top between the strokes, the page from the firing
+        turn = angle + 360
+        for side, middle in (('in', _one(e['mid_in'])), ('ex', 720 - _one(e['mid_ex']))):
+            away = (turn - middle + 360) % 720 - 360
+            trace[f'lift_{side}'] = np.round(motion.lift_shape(away / (_one(e[f'open_{side}']) / 2)) * _one(e[f'lift_{side}']), 5).tolist()
+    data = {'title': words(q, turbo, brief.engines), 'about': f'Evolved by Mirum from random engines, for the most power for its weight on {proof["fuel"]}.' + (' One of the two is shown.' if brief.engines == 2 else ''), 'facts': facts(proof, v, q, brief),
+            'weights': [[key[0].upper() + key[1:], f'{_one(x):.1f} kg'] for key, x in sorted(f['weight'].items(), key=lambda kv: -_one(kv[1])) if key != 'all' and _one(x) > 0.05] + [['All', f'{_one(f["weight"]["all"]):.1f} kg']],
+            'checks': [{'name': c['name'], 'passed': bool(c['passed']), 'says': str(c['says'])} for c in proof['checks']], 'notes': NOTE, 'rpm': _one(f['rpm']), 'scene': scene.scene(q, f), 'trace': {**trace, 'step': step},
+            'tune': tuned or grid(proof, v, q, turbo, brief, fuel_kind)}
+    text = json.dumps(data, allow_nan=False, default=float).replace('<', '\\u003c').replace('\u2028', '\\u2028').replace('\u2029', '\\u2029')
+    return Path(__file__).with_name('engine.html').read_text(encoding='utf-8').replace('/*DATA*/', text)
+
+
+def scorecard(proof: dict, v: dict, q: Layout, turbo: bool, brief) -> str:
+    good = sum(c['passed'] for c in proof['checks'])
+    lines = [f'# {words(q, turbo, brief.engines)}', '', NOTE, '', '| | |', '|---|---|', *(f'| {a} | {b} |' for a, b in facts(proof, v, q, brief)), '', f'## Checks: {good} of {len(proof["checks"])} passed', '', '| Check | | |', '|---|---|---|',
+             *(f'| {c["name"]} | {"ok" if c["passed"] else "**no**"} | {c["says"]} |' for c in proof['checks']), '', '## In the car', '']
+    for what, rows in proof['car']['links'].items():
+        lines += [f'### {what[0].upper() + what[1:]}', '', '| | | Limit | |', '|---|---|---|---|', *(f'| {r["what"]} | {r["value"]:.4g} {r["unit"]} | {"" if r["limit"] is None else r["limit"]} | {r["how"]} |' for r in rows), '']
+    lines += ['## Weight', '', '| Part | kg |', '|---|---|', *(f'| {k} | {_one(x):.1f} |' for k, x in proof['found']['weight'].items()), '']
+    return '\n'.join(lines)
+
+
+def _table(path: Path, rows: list[dict]) -> None:
+    with open(path, 'w', encoding='utf-8', newline='') as handle:
+        out = csv.DictWriter(handle, list(rows[0]))
+        out.writeheader()
+        out.writerows(rows)
+
+
+def write(proof: dict, v: dict, q: Layout, turbo: bool, brief, fuel_kind: int, out: Path) -> list[tuple[str, str]]:
+    """Every file, as (name, what it is)."""
+    out.mkdir(parents=True, exist_ok=True)
+    bare = {k: x for k, x in v.items() if k != 'given'}
+    saved = {**engine.record(bare, 0, q, turbo, brief, fuel_kind), 'engines': brief.engines, 'power_w': brief.power, 'most_w': brief.most}
+    (out / 'engine.json').write_text(engine.dumps(saved), encoding='utf-8')
+    (out / 'tune.json').write_text(proof['tune'].dumps(), encoding='utf-8')
+    (out / 'scorecard.md').write_text(scorecard(proof, v, q, turbo, brief), encoding='utf-8')
+    (out / 'engine.html').write_text(page(proof, v, q, turbo, brief, fuel_kind), encoding='utf-8')
+    curve = proof['curve']
+    _table(out / 'curve.csv', [{'rpm': round(r), 'power_kw': round(p / 1e3, 1), 'torque_nm': round(m, 1), 'efficiency': round(n, 4), 'spark_deg': round(-s, 1), 'knock_took_deg': round(k, 1)}
+                              for r, p, m, n, s, k in zip(curve['rpm'], curve['power'], curve['torque'], curve['efficiency'], curve['cycle']['spark'], curve['cycle']['pulled'])])
+    _table(out / 'fuel-line.csv', fuel.table(proof['fuel_system']))
+    _table(out / 'car.csv', [{'link': link, **{k: r[k] for k in ('what', 'value', 'unit', 'limit', 'kept', 'how')}} for link, rows in proof['car']['links'].items() for r in rows])
+    (out / 'ignition.cir').write_text(control.coil_deck(13.5, float(np.interp(13.5, *control.COIL)), rpm=float(_one(proof['found']['rpm']))), encoding='utf-8')
+    return [('engine.html', 'the engine running, with its curves, checks and maps to try'), ('scorecard.md', 'every number, check and link to the car'), ('engine.json', 'the engine as numbers, to change and judge again'),
+            ('tune.json', 'the maps of the control unit, to change and run again'), ('curve.csv', 'power and torque over speed'), ('fuel-line.csv', 'every part from the tank to the injectors'), ('car.csv', 'every link to the car'), ('ignition.cir', 'the ignition circuit, for mirum circuit')]
