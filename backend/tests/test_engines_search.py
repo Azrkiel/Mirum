@@ -77,6 +77,13 @@ def test_a_search_betters_random_engines_and_ends_with_the_slow_method(monkeypat
     assert told and json.dumps(found['history'])
 
 
+def test_the_same_seed_grows_the_same_engine():
+    b = engine.Brief(power=100e3)
+    idea = search.random_idea(np.random.default_rng(2), b)
+    one, two = (search.grow((idea, None, 0.25, 1, 12, 9, b, 'random')) for _ in range(2))
+    assert one.value == two.value and np.array_equal(one.numbers, two.numbers)
+
+
 def test_a_mixed_herd_keeps_no_idea_twice():
     q = Layout(2, 4, gap=90)
     herd = [search.Grown(search.Idea(Layout(2, 4, gap=g), True, 0), np.zeros(3), v) for g, v in ((90.0, -3), (90.0, -2.9), (85.0, -2.8), (80.0, -2.7))] + [search.Grown(search.Idea(Layout(1, 6), True, 0), np.zeros(3), -1)]
