@@ -8,6 +8,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from .cycle import compressed
+
 G = 9.81
 
 
@@ -31,6 +33,26 @@ class Car:
     tank: float = 80.0  # litres
     radiator: float = 0.62  # m2 of radiator that fits
     cooler: float = 0.35  # m2 for charge coolers
+
+
+def heats(walls, burned, friction):
+    """W into the water and into the oil at full power: walls, exhaust ports (5 % of what burns) and friction."""
+    return 0.80 * walls + 0.05 * burned, 0.20 * walls + 0.75 * friction
+
+
+THROUGH = 0.22 * 45.0  # m/s of air through a radiator at 160 km/h
+STEADY = 0.45  # share of full power that a car can use for minutes on a track before it has to brake
+
+
+def radiator(water):
+    """m2 of radiator for a lap on a track: air at 35 C, water at 105 C."""
+    return water * STEADY / (1.15 * THROUGH * 1007 * (105 - 35) * 0.62)
+
+
+def charge_cooler(air, before, after):
+    """(m2 of cooler, W it takes) to bring ``air`` kg/s from ``before`` to ``after`` K at full power."""
+    taken = air * 1005 * (before - after)
+    return taken / (1.15 * THROUGH * 1007 * np.maximum(before - 308, 1) * 0.60), taken
 
 
 def _row(what, value, unit, limit=None, kept=None, how=''):
@@ -86,13 +108,10 @@ def fit(found: dict, k: int = 0, car: Car = Car(), *, engines: int = 1, fuel: st
     burned = one(c['energy']) * n * rpm / turns
     walls = one(c['heat']) * n * rpm / turns
     friction = one(found['fmep']) * one(s['litres']) / 1e3 * rpm / 120
-    port = 0.05 * burned
-    water, oil = 0.80 * walls + port, 0.20 * walls + 0.75 * friction
-    steady = 0.45  # share of full power that a car can use for minutes on a track before it has to brake
+    water, oil = heats(walls, burned, friction)
     flow = water / (3600.0 * 8)
-    speed_air = 0.22 * 45.0  # through the radiator at 160 km/h
-    face = water * steady / (1.15 * speed_air * 1007 * (105 - 35) * 0.62)
-    face_oil = oil * steady / (1.15 * speed_air * 1007 * (120 - 35) * 0.55)
+    face = radiator(water)
+    face_oil = oil * STEADY / (1.15 * THROUGH * 1007 * (120 - 35) * 0.55)
     links['cooling'] = [_row('heat into the water at full power', water * engines / 1e3, 'kW', None, None, 'walls and exhaust ports'), _row('water flow', flow * engines * 60, 'kg/min', None, None, '8 K warmer on its way'),
                         _row('radiator face for a track lap', face * engines, 'm2', car.radiator, face * engines < car.radiator, '45 % of full power on average, air at 35 C, 160 km/h'),
                         _row('heat into the oil at full power', oil * engines / 1e3, 'kW', None, None, 'pistons, bearings and friction'), _row('oil cooler face', face_oil * engines, 'm2', None, None, '')]
@@ -102,9 +121,8 @@ def fit(found: dict, k: int = 0, car: Car = Car(), *, engines: int = 1, fuel: st
     links['air'] = [_row('air at full power', air, 'kg/s', None, None, ''), _row('snorkel', np.sqrt(air / 1.15 / 60 / (np.pi / 4)) * 1e3, 'mm', None, None, 'one round one at 60 m/s'), _row('filter', air / 1.15 / 2.2, 'm2', None, None, 'of folded paper, 2.2 m/s')]
     if turbo:
         p_in = one(found['chamber']['p_plenum'])
-        hot = 298 * (1 + ((p_in / 0.99e5) ** 0.2857 - 1) / 0.75)
-        taken = air * 1005 * (hot - one(found['chamber']['T_plenum']))
-        cooler = taken / (1.15 * speed_air * 1007 * (hot - 308) * 0.60)
+        hot = compressed(p_in)
+        cooler, taken = charge_cooler(air, hot, one(found['chamber']['T_plenum']))
         links['air'].append(_row('charge cooler face', cooler, 'm2', car.cooler, cooler < car.cooler, f'takes {taken / 1e3:.0f} kW out of the air at full power'))
     gas = air * 1.07
     links['exhaust'] = [_row('gas at full power', gas, 'kg/s', None, None, f'{one(c["T_exhaust"]) - 273:.0f} C at the valves'), _row('tail pipes, two', np.sqrt(gas * 287 * 900 / 1.05e5 / 110 / (np.pi / 4) / 2) * 1e3, 'mm', None, None, '110 m/s'),
