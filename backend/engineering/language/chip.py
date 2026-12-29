@@ -860,11 +860,11 @@ def _said(e: E, inside: int = -1) -> str:
         return a[0]
     if op in _LEVEL:
         k = _LEVEL[op]
-        text = f'{_said(a[0], k - 1)} {op} {_said(a[1], k)}'
+        text = f'{_said(a[0], k - 0.5)} {op} {_said(a[1], k)}'
         return f'({text})' if k <= inside else text
     if op == 'if':
         text = f'{_said(a[0], 0)} ? {_said(a[1])} : {_said(a[2])}' if a[0].op != 'if' else f'({_said(a[0])}) ? {_said(a[1])} : {_said(a[2])}'
-        return f'({text})' if inside >= 0 else text
+        return f'({text})' if inside > -1 else text  # also before ||, the loosest of all
     if op in ('not', 'none', 'minus'):
         return {'not': '~', 'none': '!', 'minus': '-'}[op] + _said(a[0], len(LEVELS))
     if op == 'choose':
