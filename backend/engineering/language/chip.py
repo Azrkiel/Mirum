@@ -593,9 +593,10 @@ class _Chip:
     def value(self, name: str, span, constant: bool) -> list:
         if name in self.lets:
             return self.lets[name]
-        if constant or name not in self.places or name == getattr(self.clock, 'name', None):
+        is_clock = self.clock is not None and name == self.clock.name
+        if constant or name not in self.places or is_clock:
             known = name in self.places
-            raise self.err(f'{name} is the clock, which is no value' if known and self.clock and name == self.clock.name else f'{name} is not a let' if known else f'{snippet(name)!r} is not defined',
+            raise self.err(f'{name} is the clock, which is no value' if known and is_clock else f'{name} is not a let' if known else f'{snippet(name)!r} is not defined',
                            span, 'MEL-C044' if known else 'MEL-C006')
         if name in self.signals:
             return ['v', self.width_of_signal(name, span), name]
