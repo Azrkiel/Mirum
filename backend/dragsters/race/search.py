@@ -1,0 +1,179 @@
+"""The search: from random bodies to the fastest car the rules allow.
+
+No car is given to it, not as a start and not as a limit. A body is six free sections between a rounded nose and a flat tail;
+where they lie, how wide, high and full they are, where the axles go, which wheels are inside the body and every wheel size are
+all open. The rules and what can be made are limits; the time over the track is the only aim. Each layout of the wheels
+(inside or outside, front and rear) is searched on its own from several random starts with a covariance matrix adaptation
+evolution strategy (Hansen's CMA-ES).
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+
+import numpy as np
+from smooth.law import LawError, Station
+
+from .car import CarSpec, Hardware, Wheel
+from .rules import SEASONS
+from .run import race
+from .score import as_runner, drag
+
+SECTIONS = 6
+SPARE = {'mass': 0.3, 'length': 0.4, 'pocket_wall': 0.15, 'front_body_width': 0.3, 'rear_body_width': 0.3, 'front_hole_height': 0.3, 'rear_hole_height': 0.3,
+         'eye_above_track': 0.4, 'pocket_height': 0.2, 'pocket_diameter': 0.15, 'front_wheel_diameter': 0.1, 'rear_wheel_diameter': 0.1, 'front_wheel_width': 0.05,
+         'rear_wheel_width': 0.1, 'pocket_depth': 0.4, 'front_axle_from_nose': 0.3, 'rear_axle_from_tail': 0.3, 'total_width': 0.3, 'height': 0.3}  # room for the making
+LIGHTEST = 0.12  # g/cm3, light balsa as sold
+THINNEST = 2.0  # mm of wood over a wheel
+LEAST_LOAD = 0.04  # N each axle keeps on the track, always
+
+
+@dataclass(frozen=True)
+class Layout:
+    season: str = '2025'
+    front_inside: bool = True
+    rear_inside: bool = True
+
+    @property
+    def name(self) -> str:
+        return f'front {"in" if self.front_inside else "out"}, rear {"in" if self.rear_inside else "out"}'
+
+
+def _bounds(layout: Layout) -> list[tuple]:
+    """(name, low, high) of every open number."""
+    limits = {r.key: r for r in SEASONS[layout.season].limits}
+
+    def between(key):
+        spare = SPARE.get(key, 0)
+        return limits[key].low + spare, limits[key].high - spare
+    out = [('length', *between('length')), ('nose_z', 4, 45), ('front_axle', 17.8, 97), ('rear_axle_back', 17.8, 97), ('front_d', *between('front_wheel_diameter')),
+           ('front_w', *between('front_wheel_width')), ('rear_d', *between('rear_wheel_diameter')), ('rear_w', *between('rear_wheel_width')), ('front_track', 8, 34),
+           ('pocket_low', *between('pocket_height')), ('eye_front', 5, 120), ('eye_rear_back', 5, 120)]
+    for k in range(SECTIONS):
+        out += [(f'gap{k}', 0.3, 1.7), (f'width{k}', 8, 60), (f'bottom{k}', 1.5, 30), (f'height{k}', 8, 65), (f'wide{k}', 0.15, 0.85), (f'over{k}', 1.7, 5), (f'under{k}', 1.7, 6)]
+    out += [('gap6', 0.3, 1.7), ('tail_width', 29, 60), ('tail_bottom', 2, 22), ('tail_height', 29, 65), ('tail_wide', 0.2, 0.8), ('tail_over', 1.8, 4), ('tail_under', 1.8, 4)]
+    return out
+
+
+def decode(u: np.ndarray, layout: Layout) -> CarSpec:
+    """The car that a point of the unit cube stands for."""
+    bounds = _bounds(layout)
+    v = {name: lo + (hi - lo) * float(np.clip(t, 0, 1)) for t, (name, lo, hi) in zip(u, bounds)}
+    length = v['length']
+    gaps = np.array([v[f'gap{k}'] for k in range(SECTIONS + 1)])
+    places = np.cumsum(gaps)[:-1] / gaps.sum() * length
+    stations = [Station(0.0, 0.0, v['nose_z'], v['nose_z'], v['nose_z'])]
+    for k, x in enumerate(places):
+        low, high = v[f'bottom{k}'], v[f'height{k}']
+        stations.append(Station(float(x), v[f'width{k}'], low + high, low, low + high * v[f'wide{k}'], v[f'over{k}'], v[f'under{k}']))
+    low, high = v['tail_bottom'], v['tail_height']
+    stations.append(Station(length, v['tail_width'], low + high, low, low + high * v['tail_wide'], v['tail_over'], v['tail_under']))
+    return CarSpec(season=layout.season, stations=tuple(stations), front_axle_x=v['front_axle'], rear_axle_x=length - v['rear_axle_back'],
+                   front=Wheel(v['front_d'], v['front_w'], rim=min(1.5, 0.8 + 1.2 / v['front_w'] * .8), disc=0.7), rear=Wheel(v['rear_d'], v['rear_w'], rim=0.8, disc=0.7),
+                   front_inside=layout.front_inside, rear_inside=layout.rear_inside, front_track=v['front_track'], pocket_low=v['pocket_low'],
+                   eyes=(v['eye_front'], length - v['eye_rear_back']), density=LIGHTEST, hardware=Hardware())
+
+
+def broken(car: CarSpec) -> tuple[float, dict]:
+    """(how far from allowed and buildable, the reasons). 0 is a car that may race and can be made."""
+    reasons = {}
+    sizes = car.sizes()
+    for rule in SEASONS[car.season].limits:
+        if rule.key == 'mass':  # met by the choice of wood, see ``finish``
+            continue
+        spare, value = SPARE.get(rule.key, 0.0), sizes[rule.key]
+        short = max((rule.low + spare - value) if rule.low is not None else 0, (value - rule.high + spare) if rule.high is not None else 0, 0)
+        if short > 1e-6:
+            reasons[rule.key] = short
+    skins = car.skins()
+    for key, value in skins.items():
+        least = {'well': THINNEST, 'pocket': 3.0, 'web': 4.0}[key.rsplit('_', 1)[-1]]
+        if value < least:
+            reasons[key] = least - value
+    b = car.body
+    x = np.linspace(0, car.length, 121)
+    q = b.at(x)
+    if (low := float(q['bottom'][3:].min())) < 2.0:
+        reasons['clearance'] = 2.0 - low
+    thin = float((q['top'] - q['bottom'])[8:].min())
+    if thin < 7:
+        reasons['thin'] = 7 - thin
+    if float(q['top'].max()) > 74.7:
+        reasons['tall'] = float(q['top'].max()) - 74.7
+    for w in car.wheels()[:2]:  # a wheel outside must not cut into the body; one inside must fit under it
+        if not w['inside']:
+            reach = w['wheel'].diameter / 2 + 1
+            near = float(b.at(np.clip(np.linspace(w['x'] - reach, w['x'] + reach, 9), 0, car.length))['width'].max()) / 2
+            clash = near + car.gap - (w['y'] - w['wheel'].width / 2)
+            if clash > 0.05:
+                reasons[f'{w["axle"]}_clash'] = clash
+        elif w['y'] - w['wheel'].width / 2 - car.gap < 2:
+            reasons[f'{w["axle"]}_fit'] = 2 - (w['y'] - w['wheel'].width / 2 - car.gap)
+    reach = car.rear_axle_x - car.front_axle_x - (car.front.diameter + car.rear.diameter) / 2 - 4
+    if reach < 0:
+        reasons['wheels_touch'] = -reach
+    return float(sum(reasons.values())), reasons
+
+
+def finish(car: CarSpec) -> CarSpec:
+    """The same car in the lightest wood that brings it to the least mass allowed, or in the lightest wood sold if it is heavier than that."""
+    least = next(r.low for r in SEASONS[car.season].limits if r.key == 'mass') + SPARE['mass']
+    return replace(car, density=max(LIGHTEST, float(car.density_for(least))))
+
+
+def aim(u: np.ndarray, layout: Layout, detail=(36, 10)) -> tuple[float, dict]:
+    """What the search makes small: seconds for a car that may race, and more than any car needs for one that may not."""
+    outside = float(np.sum(np.maximum(-u, 0) + np.maximum(u - 1, 0)))
+    try:
+        car = decode(u, layout)
+        far, reasons = broken(car)
+    except (LawError, ValueError, FloatingPointError):
+        return 100.0 + outside, {'reasons': {'no body': 1}}
+    if far > 0:
+        return 10.0 + far + outside, {'reasons': reasons}
+    car = finish(car)
+    rough, calm = drag(car, trip_mm=4.0, detail=detail), drag(car, detail=detail)
+    aero = {k: (rough[k] + calm[k]) / 2 for k in ('drag_area', 'lift_area', 'pitch_volume', 'friction', 'let_go', 'separated')}
+    if not np.isfinite(aero['drag_area']) or aero['drag_area'] <= 0:
+        return 100.0, {'reasons': {'air': 1}}
+    run = race(as_runner(car, aero), step=1e-3)
+    light = max(LEAST_LOAD - run['least_front_n'], 0) + max(LEAST_LOAD - run['least_rear_n'], 0)
+    return float(run['time_s']) + light * 2 + 0.05 * outside, {'time_s': run['time_s'], 'drag_area': aero['drag_area'], 'mass_g': car.weigh()['mass_g'], 'light': light}
+
+
+def evolve(function, start: np.ndarray, *, sigma: float, rounds: int, many: int, rng: np.random.Generator, each=map, tell=lambda *a: None):
+    """CMA-ES (Hansen 2016, the standard settings). Returns the best point, its value and the best value of every round."""
+    n = len(start)
+    keep = many // 2
+    weights = np.log(keep + .5) - np.log(np.arange(1, keep + 1))
+    weights /= weights.sum()
+    mu = 1 / (weights**2).sum()
+    cs, cc = (mu + 2) / (n + mu + 5), (4 + mu / n) / (n + 4 + 2 * mu / n)
+    c1, cmu = 2 / ((n + 1.3) ** 2 + mu), 0.0
+    cmu = min(1 - c1, 2 * (mu - 2 + 1 / mu) / ((n + 2) ** 2 + mu))
+    damp = 1 + 2 * max(0, np.sqrt((mu - 1) / (n + 1)) - 1) + cs
+    usual = np.sqrt(n) * (1 - 1 / (4 * n) + 1 / (21 * n * n))
+    middle, spread, ps, pc = start.copy(), np.eye(n), np.zeros(n), np.zeros(n)
+    best, best_value, story = start.copy(), np.inf, []
+    for round_ in range(rounds):
+        values, axes = np.linalg.eigh((spread + spread.T) / 2)
+        root = np.sqrt(np.maximum(values, 1e-16))
+        steps = (rng.standard_normal((many, n)) * root) @ axes.T
+        points = middle + sigma * steps
+        found = list(each(function, points))
+        order = np.argsort([f[0] for f in found])
+        if found[order[0]][0] < best_value:
+            best, best_value = points[order[0]].copy(), found[order[0]][0]
+        story.append((best_value, found[order[0]][1]))
+        tell(round_, best_value, found)
+        move = weights @ steps[order[:keep]]
+        middle = middle + sigma * move
+        ps = (1 - cs) * ps + np.sqrt(cs * (2 - cs) * mu) * (axes @ ((axes.T @ move) / root))
+        length = np.linalg.norm(ps)
+        steady = length / np.sqrt(1 - (1 - cs) ** (2 * (round_ + 1))) / usual < 1.4 + 2 / (n + 1)
+        pc = (1 - cc) * pc + steady * np.sqrt(cc * (2 - cc) * mu) * move
+        chosen = steps[order[:keep]]
+        spread = (1 - c1 - cmu) * spread + c1 * (np.outer(pc, pc) + (1 - steady) * cc * (2 - cc) * spread) + cmu * (chosen.T * weights) @ chosen
+        sigma *= float(np.exp(min(1, (cs / damp) * (length / usual - 1))))
+        if sigma * root.max() < 2e-4:
+            break
+    return best, best_value, story
