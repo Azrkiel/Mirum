@@ -2,7 +2,7 @@
 import json
 
 import pytest
-from hypothesis import given, settings, strategies as st
+from hypothesis import assume, given, settings, strategies as st
 from tests.hypothesis_profiles import examples
 
 from engineering.language import compile_source
@@ -82,7 +82,11 @@ def formulas(depth):
 def test_made_up_formulas_are_worth_what_arithmetic_says(it, a, b, c):
     text, bits, f = it
     source = HEAD + f'input a[8]; input b[5]; input c; output y[{MOST_BITS}]; signal s = {text}; y = s;\n}}'
-    record, v = compile_chip(source).record, {'a': a, 'b': b, 'c': c}
+    try:
+        record, v = compile_chip(source).record, {'a': a, 'b': b, 'c': c}
+    except ReverieError as exc:
+        assume('places are possible' not in str(exc))  # a fixed shift past the language's limit is refused, as it should be
+        raise
     assert record['signals']['s']['bits'] == bits
     assert worth(record['signals']['s']['is'], v.__getitem__) == f(v)
     # The usual layout says the same with as few parentheses as it needs.
@@ -94,6 +98,12 @@ def test_a_choice_before_an_or_keeps_its_parentheses():
     source = HEAD + 'input a[8]; input c; output y; y = (c ? a : a + 1) || c;\n}'
     assert '(c ? a : a + 1) || c' in format_chip(source)
     assert compile_chip(format_chip(source)).record['outputs'] == compile_chip(source).record['outputs']
+
+
+@pytest.mark.parametrize('formula', ['(c ? a : b) || c', '(c ? a : b) || c || c', 'c || (c ? a : b)', '(~a)[0]', '(-a)[7:4]', '(!a)[0]', '(~a)[b[2:0]]', '-(a[7:4])', '(c ? a : b)[3:0]', '~~a', '-(a + b)'])
+def test_the_usual_layout_keeps_the_brackets_that_matter(formula):
+    source = HEAD + f'input a[8]; input b[5]; input c; output y[{MOST_BITS}]; signal s = {formula}; y = s;\n}}'
+    assert compile_chip(format_chip(source)).record['signals'] == compile_chip(source).record['signals']
 
 
 # ------------------------------------------------------------------ the record
