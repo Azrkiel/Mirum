@@ -10,7 +10,7 @@ import numpy as np
 
 from . import air, road, strength
 from .car import CLEAR, SIDE, TRAVEL, Built, disc_kg
-from .tyres import G, RATED, TRACK, stretch
+from .tyres import G, RATED, SURE, TRACK, stretch
 
 LIMITS = {
     'crash_g': 22.0,  # mean pull on people head on at 56 km/h; belts and bags of road cars work with 20 to 25
@@ -205,7 +205,7 @@ def judge(car: Built, *, solved: tuple | None = None, detail: bool = False, hast
     miss['height'] = slow['size']['height'] / LIMITS['height'] - 1
     # top speed
     reach = road.top_speed(run)
-    miss['power for the top speed'] = 1 - reach / RATED
+    miss['power for the top speed'] = 1 - reach / max(RATED, SURE)
     q = 0.6 * RATED**2
     on = np.array([(mass * G * car.on_front + q * fast['front']) / 2 / f.carries, (mass * G * (1 - car.on_front) + q * fast['rear']) / 2 / r.carries])
     miss['tyre load at top speed'] = float(on.max()) / LIMITS['tyre_fast'] - 1

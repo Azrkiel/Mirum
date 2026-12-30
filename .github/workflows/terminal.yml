@@ -219,7 +219,7 @@ jobs:
     name: 3D view in a browser
     needs: install
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -228,6 +228,7 @@ jobs:
             .github/ci-requirements
             examples/assemblies
             examples/boards
+            examples/cars
             examples/chips
             examples/circuits
             examples/devices

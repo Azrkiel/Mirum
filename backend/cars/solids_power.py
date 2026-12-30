@@ -7,10 +7,12 @@ import cadquery as cq
 import numpy as np
 
 from .forms import ball, bent, box, fuse, one, rod, vec
+from .solids_run import spring
 from .valleys import LOGS, MM, STUB, banks
 from .valleys import core as _core
 
 MODULE = 4.0  # mm: the gears' teeth
+TURBO_BLADES = 9  # on each wheel of a turbo
 
 
 def _cyl(at, way, radius, long, inner=0.0):
@@ -33,7 +35,7 @@ def _valve(top, way, long, wide):
     way = np.asarray(way, float)
     foot = np.asarray(top, float) - way * long
     head = cq.Solid.makeCone(wide / 2, 3.2, 9.0, vec(foot), vec(way))
-    return head.fuse(rod(foot + way * 7, top, 2.7)).clean()
+    return head.fuse(rod(foot + way * 7, top, 2.7), rod(np.asarray(top, float) - way * 5.0, np.asarray(top, float) - way * 2.0, 10.0)).clean()  # with the plate that its spring pushes against
 
 
 def engine(card: dict, turned: float = 20.0) -> tuple[list, list]:
@@ -43,6 +45,7 @@ def engine(card: dict, turned: float = 20.0) -> tuple[list, list]:
     s = {k: v * MM for k, v in there['size'].items()}
     colour = {'crankshaft': 'steel', 'wobble': 'steel', 'rod': 'titanium', 'piston': 'metal', 'bore': 'liner', 'link': 'steel'}
     out = [(n, q, next((c for k, c in colour.items() if n.startswith(k)), 'metal')) for n, q in solids.build(there, turned)]
+    out = _rings(there, out, turned)
     long = card['length'] * MM
     if there['kind'] == 'ring':
         more, ports = _drum(there, s, long, card)
@@ -55,6 +58,30 @@ def engine(card: dict, turned: float = 20.0) -> tuple[list, list]:
         lay = np.array([[np.cos(a), np.sin(a), 0], [-np.sin(a), np.cos(a), 0], [0, 0, 1]])
         ports = [(k, lay @ p, lay @ w) for k, p, w in ports]
     return out, ports
+
+
+def _rings(there, made, turned) -> list:
+    """The pistons with three grooves, and a ring in each: two that hold the gas and one that wipes oil."""
+    from engines import solids
+    from engines.scene import pose
+    s, twins = there['size'], there['kind'] == 'opposed'
+    r, top = s['bore'] / 2 * MM, s['height'] * MM
+    grooves = [(top - (0.045 + 0.055 * k) * s['bore'] * MM, 1.3 if k < 2 else 2.0) for k in range(3)]
+    a_piston = solids.piston(s).cut(*[rod((0, 0, z - h - 0.05), (0, 0, z + 0.05), r + 1, r - 2.6) for z, h in grooves])
+    rings = [rod((0, 0, z - h), (0, 0, z), 0.9995 * r, r - 2.4).cut(box((r - 4, r + 2), (-0.2, 0.2), (z - h - 1, z + 1))) for z, h in grooves]
+    across, more = (0, 0, 1) if there['kind'] != 'ring' else (1, 0, 0), []
+    at = {}
+    for n, p in enumerate(pose(there, turned)):
+        at[f'{n // 2 + 1}{"ab"[n % 2]}' if twins else f'{n + 1}'] = (np.array(p['small']) * MM, p['along'])
+    out = []
+    for name, shape, colour in made:
+        key = name.removeprefix('piston-')
+        if name.startswith('piston-') and key in at:
+            small, along = at[key]
+            shape = solids._at(a_piston, small, across, along)
+            more += [(f'piston ring {k + 1} of piston {key}', solids._at(q, small, across, along), 'steel') for k, q in enumerate(rings)]
+        out.append((name, shape, colour))
+    return out + more
 
 
 def _block(there, s, long, card):
@@ -96,7 +123,9 @@ def _block(there, s, long, card):
         w = 56.0
         head = _slab(at, up, b['side'], (d + 0.6, d + 0.60 * high), (-w, w), ends)
         cover = _slab(at, up, b['side'], (d + 0.60 * high + 0.4, d + 0.97 * high), (-w + 2, w - 2), ends)
-        cams, valves, plugs, cuts = [], [], [], []
+        cams, valves, plugs, cuts, springs, injectors = [], [], [], [], [], []
+        rise = min(0.70 * high, high - 36.0)
+        seat, coil = 0.34 * rise, None
         wide_in, wide_ex = s['valve_in'], s['valve_ex']
         for sign, wide, way_name in ((1, wide_in, 'in'), (-1, wide_ex, 'ex')):
             lean = np.radians(12.0) * sign
@@ -109,6 +138,9 @@ def _block(there, s, long, card):
                     valves.append(_valve(foot + way * min(0.70 * high, high - 36.0), way, min(0.70 * high, high - 36.0), wide * 0.97))
                     cuts.append(_cyl(foot - way * 4, way, wide / 2 * 1.02, 16.0))
                     cuts.append(_cyl(foot, way, 7.0, 0.80 * high))
+                    cuts.append(_cyl(foot + way * seat, way, 11.6, 0.80 * high - seat))
+                    coil = coil or spring((0, 0, 0), (0, 0, 1), rise - seat - 6.0, {'wire': 0.0028, 'across': 0.0190, 'turns': 4.5})
+                    springs.append(coil.moved(cq.Plane(origin=vec(foot + way * (seat + 0.4)), normal=vec(way)).location))
             reach = min(0.70 * high, high - 36.0) + 14.0
             line = b['decks'][0] + side * sign * across + up * 2.0 + way * reach
             a, e = np.array([line[0], line[1], ends[0] + 3]), np.array([line[0], line[1], ends[1] - 3])
@@ -119,11 +151,18 @@ def _block(there, s, long, card):
         for p in b['decks']:
             plugs.append(rod(p + up * 1.0, p + up * (0.98 * high), 6.0))
             cuts.append(rod(p - up * 1.0, p + up * (1.2 * high), 6.4))
+            into = p + side * (0.30 * s['bore']) + up * 1.5  # petrol goes straight into the chamber, from under the inlet valves
+            way = up * 0.45 + side * np.sqrt(1 - 0.45**2)
+            deep = (w - 4 - 0.30 * s['bore']) / way.dot(side)
+            injectors.append(rod(into, into + way * deep, 4.2))
+            cuts.append(rod(into - way * 6, into + way * (deep + 20), 4.6))
         out.append((f'cylinder head, bank {n}', one(head.cut(*cuts)), 'cast'))
         out.append((f'cam cover, bank {n}', one(cover.cut(*cuts)), 'cover'))
         out += cams
         out += [(f'valve {k + 1}, bank {n}', v, 'steel') for k, v in enumerate(valves)]
         out += [(f'spark plug with coil {k + 1}, bank {n}', v, 'black') for k, v in enumerate(plugs)]
+        out += [(f'valve spring {k + 1}, bank {n}', v, 'spring') for k, v in enumerate(springs)]
+        out += [(f'injector {k + 1}, bank {n}', v, 'gold') for k, v in enumerate(injectors)]
     # the drive of the cams in front, the flywheel behind
     case = []
     for b in rows:
@@ -239,7 +278,7 @@ def turbo(at, sign, size=1.0) -> list:
     wheels = []
     for sgn, x0 in ((1, x + 42), (-1, x - 72)):
         hub = cq.Solid.makeCone(12, 26 * size, 30, cq.Vector(x0 if sgn > 0 else x0, y, z), cq.Vector(1, 0, 0)) if sgn < 0 else cq.Solid.makeCone(26 * size, 12, 30, cq.Vector(x0, y, z), cq.Vector(1, 0, 0))
-        blades = [cq.Workplane('XY').box(26, 1.6, 28 * size).translate((x0 + 15, 0, 14 * size)).val().rotate(cq.Vector(0, 0, 0), cq.Vector(1, 0, 0), 360 / 9 * k).moved(cq.Location(cq.Vector(0, y, z))) for k in range(9)]
+        blades = [cq.Workplane('XY').box(26, 1.6, 28 * size).translate((x0 + 15, 0, 14 * size)).val().rotate(cq.Vector(0, 0, 0), cq.Vector(1, 0, 0), 360 / TURBO_BLADES * k).moved(cq.Location(cq.Vector(0, y, z))) for k in range(TURBO_BLADES)]
         wheels.append(hub.fuse(*blades))
     out.append(('turbo shaft with both wheels', one(shaft.fuse(*wheels).clean()), 'steel'))
     del sign
@@ -331,6 +370,9 @@ def gearbox(car, reductions) -> tuple[list, dict]:
     for sign, y0, y1 in ((1, 6, 178), (-1, -178, -14)):
         lo, hi = sorted((y0, y1))
         out.append((f'output shaft, {"left" if sign > 0 else "right"}', rod(axle + (0, lo, 0), axle + (0, hi, 0), 19.5), 'steel'))
+    for name, line, at, inner_r, outer_r in (('main shaft', main, last + 1 * s, 15.1, 31.0), ('pinion shaft', lay, last + 1 * s, 21.6, 38.0)):
+        out.append((f'bearing of the {name}', rod(on(line, at), on(line, at + 11 * s), outer_r, inner_r), 'metal'))
+    out += [(f'bearing of the output shaft, {n}', rod(axle + (0, k * 138, 0), axle + (0, k * 156, 0), 39.6, 19.7), 'metal') for k, n in ((1, 'left'), (-1, 'right'))]
     # housing: a bell over the clutch, a case round the rest, 6 mm thick
     lo_z, hi_z = min(main[2], crank_z) - 74, axle[2] + 112
     x_far = last + 26 * s

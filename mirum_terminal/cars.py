@@ -46,7 +46,7 @@ def search(brief, *, effort: str, seed: int, cores: int | None, air: bool, say) 
     use_backend()
     from cars.car import Built, decode
     from cars.deliver import record
-    from cars.search import evolve, refine
+    from cars.search import evolve, refine, stiffened
     with _many(cores) as pool:
         found = evolve(brief, effort=effort, seed=seed, pool=pool, say=say)
         few, solve = found['finalists'], solver(cores, say) if air else None
@@ -56,7 +56,9 @@ def search(brief, *, effort: str, seed: int, cores: int | None, air: bool, say) 
             return record(Built(best['plan'], decode(best['numbers'])), best['solved']), found['history']
     if few[0].value >= 1000:
         raise SizeError('No car in which everything has room turned up. Give it more effort (--effort normal)')
-    return record(Built(few[0].plan, decode(few[0].numbers))), found['history']
+    say('Finite elements for the tub')
+    best = stiffened({'plan': few[0].plan, 'numbers': few[0].numbers})
+    return record(Built(best['plan'], decode(best['numbers']))), found['history']
 
 
 def deliver(data: dict, *, solids: bool, root: Path | None, say, history=(), air=None) -> tuple[Path, dict]:
@@ -84,7 +86,11 @@ def deliver(data: dict, *, solids: bool, root: Path | None, say, history=(), air
             from cars.fits import checks, write
             proof['checks'] += checks(proof['car'], parts, drawn)
             write(parts, stage / 'car.step')
-            more = [('car.step', f'all {len(parts)} parts as solids, each with its name'), ('view.html', 'the car in 3D: turn it, hide its shell, pull it apart')]
+            from cars import listing
+            listed = listing.rows(parts)
+            saving.table(stage / 'parts.csv', listed)
+            (stage / 'parts.md').write_text(listing.text(listed), encoding='utf-8')
+            more = [('parts.md', f'every part that is drawn, down to piston rings and fuses: {len(parts)} parts of {len(listed)} kinds, and what a real car has beside that'), ('parts.csv', 'the same as a table'), ('car.step', f'all {len(parts)} parts as solids, each with its name'), ('view.html', 'the car in 3D: turn it, hide its shell, pull it apart')]
             view(proof, parts, stage / 'view.html')
         files = saving.write(proof, stage) + more
         (stage / 'scorecard.md').write_text(saving.scorecard(proof, drawn), encoding='utf-8')
@@ -113,7 +119,7 @@ def view(proof: dict, parts: list, path: Path) -> None:
         meshes.append((name, np.array([(p.x, p.y, p.z) for p in points], np.float32), np.array(faces, np.uint32)))
         colors.append(saving.COLORS.get(colour))
         placed.append({'name': name, 'mesh': len(meshes) - 1, 'group': saving.group(name, colour), 'place': [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]})
-    preview.write_view(path, saving.words(proof['car']), meshes, facts=saving.facts(proof), checks=[{'name': c['name'], 'passed': c['passed'], 'detail': str(c['says'])} for c in proof['checks']], notes=[saving.NOTE], placed=placed, colors=colors, simplified=True)
+    preview.write_view(path, saving.words(proof['car']), meshes, facts=saving.facts(proof), checks=[{'name': c['name'], 'passed': bool(c['passed']), 'detail': str(c['says'])} for c in proof['checks']], notes=[saving.NOTE], placed=placed, colors=colors, simplified=True)
 
 
 def car(screen, args) -> tuple[Path, bool]:

@@ -21,13 +21,17 @@ COLORS = {'paint': [0.42, 0.03, 0.05], 'glass': [0.09, 0.11, 0.14], 'carbon': [0
 def group(name: str, colour: str) -> str:
     """Which of ``GROUPS`` a part belongs to."""
     n = name
-    if n.startswith(('floor', 'diffuser')):
+    if n.startswith(('floor', 'diffuser')) or colour == 'paint':
         return 'Body'
+    if n.startswith('engine,') and 'manifold' not in n and 'inlet box' not in n:
+        return 'Engine'
+    if n.startswith('oil '):
+        return 'Water, oil and radiators'
     if colour in ('glass', 'lens') and 'screen' != n or n in ('tail lamp',):
         return 'Glass and lamps'
     if any(k in n for k in ('wiring loom', 'knot of', 'battery', 'relay', 'fuse', 'control unit', 'starter', 'generator', 'drive of the', 'pump of the nose', 'actuators', 'climate')):
         return 'Battery, relays and wires'
-    if n.startswith(('front ', 'rear ')) and any(k in n for k in ('tyre', 'rim', 'disc', 'caliper', 'pad', 'wheel nut', 'hub')) or n.startswith(('brake line', 'brake duct')) or n.startswith('ABS'):
+    if n.startswith(('front ', 'rear ')) and any(k in n for k in ('tyre', 'rim', 'disc', 'caliper', 'pad', 'wheel nut', 'wheel bearing', 'hub')) or n.startswith(('brake line', 'brake duct')) or n.startswith('ABS'):
         return 'Wheels and brakes'
     if any(k in n for k in ('wishbone', 'pushrod', 'rocker', 'damper', 'spring', 'upright', 'track rod', 'roll bar', 'steering rack', 'bracket')):
         return 'Suspension and steering'
@@ -37,9 +41,9 @@ def group(name: str, colour: str) -> str:
         return 'Exhaust'
     if any(k in n for k in ('turbo', 'turbine', 'compressor', 'bearing housing', 'charge cooler', 'air filter', 'inlet box')):
         return 'Turbos and charge air'
-    if any(k in n for k in ('water', 'radiator', 'oil ')):
+    if any(k in n for k in ('water', 'radiator')):
         return 'Water, oil and radiators'
-    if any(k in n for k in ('fuel', 'filler')):
+    if any(k in n for k in ('fuel', 'filler', 'injectors')):
         return 'Fuel'
     if 'engine' in n:
         return 'Engine'
@@ -72,7 +76,7 @@ def facts(proof: dict) -> list:
     return [['Top speed', f'{min(d["top"], RATED) * 3.6:.0f} km/h' + (', where the tyres set the end' if d['top'] >= RATED * 0.999 else '')], ['what power, air and gears would allow', free], ['Fastest measured car that is sold (Yangwang U9 Xtreme, one way)', f'{SHOWN * 3.6:.1f} km/h'], ['Highest speed that a tyre is reported to be rated for', f'{RATED * 3.6:.0f} km/h'],
             ['0 to 100, 200, 300, 400 km/h', ', '.join(f'{up[k]:.1f}' for k in (100, 200, 300, 400) if k in up) + ' s'], ['0 to 400 to 0 km/h', f'{back["time"]:.1f} s'], ['Lap of the test track', f'{d["lap"]:.1f} s'], ['the same lap, real cars in the same simulator', ', '.join(f'{name} {t:.1f} s' for name, t in others())],
             ['Power, likely', f'{c["power"] * n / 1e3:.0f} kW ({c["power"] * n / 1e3 * hp:.0f} hp)'], ['likely range', f'{c["low"] * n / 1e3:.0f} to {c["high"] * n / 1e3:.0f} kW'], ['Weight, full of fuel, no driver', f'{car.kerb:.0f} kg'], ['with driver and half a tank', f'{car.mass:.0f} kg'],
-            ['On the front wheels', f'{car.on_front:.0%}'], ['Drag area at top speed', f'{d["fast"]["drag"]:.3f} m2'], ['Drag area on the track', f'{d["slow"]["drag"]:.3f} m2'], ['Pressed down at 250 km/h on the track', f'{0.6 * (250 / 3.6)**2 * (d["slow"]["front"] + d["slow"]["rear"]) / 9.81 + (car.fan["force"] / 9.81 if car.plan.fan else 0):.0f} kg'],
+            ['On the front wheels', f'{car.on_front:.0%}'], ['Drag area at top speed', f'{d["fast"]["drag"]:.3f} m2'], ['Drag area on the track', f'{d["slow"]["drag"]:.3f} m2'], ['Pressed down at 250 km/h on the track', f'{0.6 * (250 / 3.6)**2 * (d["slow"]["front"] + d["slow"]["rear"]) / 9.81 + (car.fan["force"] / 9.81 if car.plan.fan else 0):.0f} kg' + (f', {car.fan["force"] / 9.81:.0f} of them by the fan' if car.plan.fan else '')],
             ['Length, width, height', f'{car.at["end"]:.2f} x {car.v["wide"]:.2f} x {d["slow"]["size"]["height"]:.2f} m'], ['Tub, finite elements', f'{proof["twist"]["stiff"]:,.0f} Nm per degree']]
 
 

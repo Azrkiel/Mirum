@@ -146,7 +146,8 @@ def body(car) -> list:
     out.append(('floor and diffuser', one(under), 'carbon'))
     back = box((d1 + 45, big * 2), (-big, big), (0, big))
     ahead = box((-10, d1 + 45 - SLIT), (-big, big), (0, big))
-    out.append(('body, front', one(whole.intersect(ahead)), 'paint'))
+    for k, piece in enumerate(sorted(one(whole.intersect(ahead)).Solids(), key=lambda s: -s.Volume())):  # where doors and glass meet, the roof is a panel of its own
+        out.append(('body, front' if k == 0 else 'body, roof' if piece.BoundingBox().zmax > 0.8 * a['top'] * mm else f'body, panel {k}', piece, 'paint'))
     out.append(('body, rear', one(whole.intersect(back)), 'paint'))
     out += glass
     del SIDE
