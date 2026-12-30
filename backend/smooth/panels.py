@@ -29,6 +29,7 @@ LEAST_FORM = 0.15  # of the friction: no closed body gets its pressure back in f
 SEPARATES = 1.65  # shape factor past which a layer this thin stops following the skin: where the 3D solutions flatten out
 RECOVERS = 0.3  # part of the outer pressure rise that still arrives after that
 ROUNDS = 5  # of layer and outer air, each for the other
+FASTEST = 10.0  # times the free speed: past this the air at a panel is the panels' own mistake, at slivers thinner than their point sources can stand for
 THICKEST, MOST_BLOWING = 2.8, 0.12  # past these the layer has let go and the two no longer hold each other
 
 
@@ -117,6 +118,7 @@ class Outer:
         strength = lu_solve(self.solver, out)
         velocity = stream + np.stack([part @ strength for part in self.pull], axis=1)
         velocity -= (velocity * self.normal).sum(axis=1)[:, None] * self.normal
+        velocity *= np.minimum(1.0, FASTEST / np.maximum(np.linalg.norm(velocity, axis=1), 1e-9))[:, None]
         full = np.zeros((len(self.real), 3))
         full[self.real] = velocity
         return full, 1 - (full**2).sum(axis=1)
