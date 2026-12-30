@@ -29,6 +29,7 @@ says that any tyre for road cars was run faster than that.
 | Czinger 21C | [Motor1](https://www.motor1.com/news/541913/) | Lap of Austin |
 | Porsche 911 GT3 RS | [Porsche newsroom](https://newsroom.porsche.com) | Downforce, times |
 | McMurtry Speirling | [Wikipedia](https://en.wikipedia.org/wiki/McMurtry_Sp%C3%A9irling) | How much a fan can press a car down |
+| Brabham BT46B | [Wikipedia](https://en.wikipedia.org/wiki/Brabham_BT46) | Formula 1 has not allowed cars with a fan since 1978 |
 | GMA T.50 | [technical specification](https://gordonmurray-production.s3-eu-west-2.amazonaws.com/media/documents/GMA_T.50_Technical_Specification.pdf) | Weights of parts: the sum of this program's weights was set to its 986 kg |
 
 The lines round real tracks for that comparison came from [TUM's racetrack database](https://github.com/TUMFTM/racetrack-database) (LGPL). They are not part of Mirum; its own test track is drawn in `backend/cars/road.py`.
