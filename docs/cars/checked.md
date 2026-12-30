@@ -50,3 +50,26 @@ What to take from it:
 - **Above 300 km/h the simulator is too kind to some cars**: 0 to 400 km/h took the Chiron and the Nevera 13 to 17 % longer than simulated, and stops from 400 km/h took up to a quarter longer than simulated. The Jesko Absolut, the lightest of them and driven by two wheels like most of Mirum's cars, came out within 1 % on the way up and 6 % on the way down.
 - **Laps** come out within 3 % for the McLaren P1 and the Mercedes-AMG ONE, and 7 % too fast for the Czinger 21C.
 - Three numbers of the tyres and the driver were set so that these cars came out as they do, all three the same for every car. `backend/tests/test_cars_road.py` holds the simulator to these results.
+
+## The parts of the simulator, each against something else
+
+| What | Held against | Off by |
+|---|---|---|
+| Twist of a closed tube, finite elements | Bredt's formula | 4.5 % |
+| Bending of a sandwich strip, finite elements | Beam theory | 2 % |
+| Stiffness of a tub, quick rule | Finite elements on 26 random tubs | 11 % (one spread) |
+| Drag of a body, rough 3D solution | Fine 3D solution on two cars | 3 % |
+| Weights of all parts together | GMA T.50, 986 kg | set to it |
+
+## The learned air
+
+A 3D solution takes minutes, and a search asks for the air a hundred thousand times. So the search uses an estimate that learned from 84 solutions in 3D, of random cars and of the leaders of earlier searches. Each solution was left out once and estimated from the others:
+
+| What | Off by (one spread) | Share of the differences between cars that it explains |
+|---|---|---|
+| Drag | 0.037 m2 | 82% |
+| Downforce of the body | 0.137 m2 | 82% |
+| Downforce moved from one axle to the other | 0.084 m2 | 76% |
+
+Leaders of a search are cars that such an estimate is too kind to. That is why the search is always told the worse end of the estimate, and why the finalists' own air is solved in 3D before one of them wins. Wing, flaps, fin and what the radiators take are not in the 3D
+solution of the body: they are rules on top of it.
