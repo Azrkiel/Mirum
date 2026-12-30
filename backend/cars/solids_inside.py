@@ -1,0 +1,433 @@
+"""Everything between the wheels and under the skin, put into its place: heat, charge air, exhaust, oil, fuel, electricity. And the whole car as one list of solids, with a check of what runs into what."""
+from __future__ import annotations
+
+import cadquery as cq
+import numpy as np
+
+from .forms import ball, bent, box, fuse, one, rod
+from .route import MM, Room
+from .solids_tub import cabin, cooler, frames, heart, pack, tub, turbo
+
+
+def _line(room, out, name, start, end, radius, colour, *, bend=None, lost=None, open_=80.0, gap=4.0):
+    """A pipe from start to end, along the way that the room finds; marked as taken."""
+    way = room.route(start, end, radius, open_=open_, gap=gap)
+    if way is None and radius > 14:
+        way, radius = room.route(start, end, radius * 0.72, open_=open_ * 1.4, gap=1.0), radius * 0.72
+    if way is None:
+        if lost is not None:
+            lost.append(name)
+        return None
+    shape = bent(way, radius, bend or 2.2 * radius)
+    out.append((name, shape, colour))
+    room.mark(shape)
+    room.ends[name] = (way[0], way[-1])
+    return way
+
+
+def _drum(middle, way, radius, long):
+    middle, way = np.asarray(middle, float), np.asarray(way, float)
+    return rod(middle - way * long / 2, middle + way * long / 2, radius)
+
+
+def services(car, room: Room, gear: dict, wiring: dict) -> tuple[list, list]:
+    """(parts, names of what found no room)."""
+    a, v, p, c = car.at, car.v, car.plan, car.card
+    out, lost, spots = [], [], {}
+    x_eng = next(a[k] for k in ('rear_engine', 'front_engine') if k in a)
+    e0, e1 = x_eng[0] * MM, x_eng[1] * MM
+    floor, shaft = a['floor'] * MM, a['shaft'] * MM
+    X = np.array([1.0, 0, 0])
+
+    def add(name, shape, colour, soft=False):
+        out.append((name, shape, colour))
+        room.mark(shape, soft)
+
+    def unit(name, size_, near, colour='black', **more):
+        size_ = np.asarray(size_, float)
+        at = room.settle(size_, near, **more)
+        if at is None:
+            lost.append(name)
+            return np.asarray(near, float)
+        add(name, box(*zip(at - size_ / 2, at + size_ / 2), 4), colour)
+        way = (hub if hub is not None else at + (0, 0, 1)) - at
+        return at + way * 0.97 * float((size_ / 2 / np.maximum(np.abs(way), 1e-6)).min())  # its plug: where the way to the fuse box leaves it
+
+    y_free, where, hub = -240.0, {}, None
+    spine = p.seats != 'line' and not (p.place in ('front', 'both') and shaft < floor + 170)  # with room in the tunnel, under a shaft or without one
+
+    def electric():
+        """Battery, fuse and relay box and engine control unit: (middle of the battery, its size, middle of the box)."""
+        kilos = wiring['battery_kg']
+        under = p.place in ('front', 'both') or p.drive == 'all'  # a shaft runs above it
+        size = np.array([kilos / 2.1 * 1e6 / 130 / 112, 130, 112]) if spine and under else np.array([kilos / 2.1 * 1e6 / 116 / 165, 116, 165]) if spine else np.array([1.35, 1.0, 1.05]) * (kilos / 2.1 / (1.35 * 1.05)) ** (1 / 3) * 100
+        if spine:  # all of it lies in the tunnel, low and in the middle
+            bat = np.array([wiring['box'] * MM, 0.0, floor + size[2] / 2 + 10])
+        else:
+            bat = room.settle(size, (wiring['box'] * MM if p.seats == 'line' else (a['tank'][1] + 0.12) * MM, 0.0 if p.seats == 'line' else 260.0, floor + size[2] / 2 + 10))
+        if bat is not None:
+            add('battery, 12 V', fuse([box(*zip(bat - size / 2, bat + size / 2), 6), rod(bat + (size[0] * 0.3, -size[1] * 0.25, size[2] / 2 - 3), bat + (size[0] * 0.3, -size[1] * 0.25, size[2] / 2 + 12), 8), rod(bat + (size[0] * 0.3, size[1] * 0.25, size[2] / 2 - 3), bat + (size[0] * 0.3, size[1] * 0.25, size[2] / 2 + 12), 8)]), 'battery')
+        else:
+            lost.append('battery, 12 V')
+        relays = sorted(wiring['relays'])
+        fuses = [r['fuse'] for r in wiring['rows']]
+        wide = np.array([max(34 * int(np.ceil(len(relays) / 2)) + 16, 13 * int(np.ceil(len(fuses) / 2)) + 16), 128.0, 74.0])
+        hub = bat + ((size[0] + wide[0]) / 2 + 45, 0, (wide[2] - size[2]) / 2) if spine else room.settle(wide, (bat if bat is not None else np.array([wiring['box'] * MM, y_free, floor + 80])) + (0, 0, 0), weigh=(1, 1, 1))
+        if hub is not None:
+            lo, hi = hub - wide / 2, hub + wide / 2
+            case = box(*zip(lo, hi)).cut(box((lo[0] + 3, hi[0] - 3), (lo[1] + 3, hi[1] - 3), (lo[2] + 3, hi[2] + 9)))
+            add('fuse and relay box', one(case), 'black')
+            room.mark(box(*zip(lo, hi)))
+            out.append(('board of the fuse box', box((lo[0] + 5, hi[0] - 5), (lo[1] + 5, hi[1] - 5), (lo[2] + 12, lo[2] + 14)), 'board'))
+            for k, name in enumerate(relays):
+                x, y = lo[0] + 22 + 34 * (k // 2), lo[1] + 22 + 32 * (k % 2)
+                out.append((name, fuse([box((x - 13, x + 13), (y - 13, y + 13), (lo[2] + 19, lo[2] + 46), 1.5), *[box((x + i * 8 - 3, x + i * 8 + 3), (y + j * 7 - 0.5, y + j * 7 + 0.5), (lo[2] + 14.2, lo[2] + 20)) for i in (-1, 1) for j in (-1, 1)]]), 'relay'))
+            for k, amps in enumerate(fuses):
+                x, y = lo[0] + 14 + 13 * (k // 2), lo[1] + 83 + 23 * (k % 2)
+                out.append((f'fuse {k + 1}, {amps:g} A, {wiring["rows"][k]["name"]}', box((x - 3, x + 3), (y - 9, y + 9), (lo[2] + 14.2, lo[2] + 31), 1), 'fuse'))
+        else:
+            lost.append('fuse and relay box')
+            hub = np.array([wiring['box'] * MM, y_free, floor + 80])
+        mind = hub + ((wide[0] + 220) / 2 + 40, 0, 0)
+        if spine and mind[0] + 105 < a['wall'] * MM - 20:
+            add('engine control unit', box((mind[0] - 100, mind[0] + 100), *(((-65, 65), (floor + 16, floor + 50)) if under else ((24, 58), (floor + 16, floor + 146))), 4), 'black')
+            where['engine control unit'] = np.array([mind[0] - 60, 40, floor + (52 if under else 60)])
+        else:
+            where['engine control unit'] = unit('engine control unit', (190, 150, 36), (a['wall'] * MM - 60, 0, floor + 60))
+        return bat, size, hub
+
+    if spine:  # they have the tunnel, and pipes and wires pass over them
+        bat, size, hub = electric()
+    # ---- tank first: it has the one place between the people and what is behind them
+    tank = a['tank']
+    whole = box((tank[0] * MM + 4, tank[1] * MM - 4), (-500, 500), (floor + 2, floor + 434), 22).cut(box((tank[0] * MM - 9, tank[1] * MM + 9), (-68, 68), (floor - 9, max(floor + 170, max(shaft, gear['crank']) + 50 if p.place == 'front' else 0)), 0))  # loom and pipes go through under its middle
+    add('fuel tank', one(whole), 'tank')
+    # ---- radiators and coolers at both sides, turbos and what hangs on them
+    span = ((a['hip'] - 0.10) * MM, a['rear'] * MM - car.tyres[1].outer / 2 * MM - 60)
+    for side, name in ((1, 'left'), (-1, 'right')):
+        spot = pack(room, v['radiator'] / 2, 52, 11, span, side)
+        if spot is None:  # smaller and thicker
+            spot = pack(room, v['radiator'] / 2 * 0.62, 84, 12, span, side) or pack(room, v['radiator'] / 2 * 0.62, 84, 13, span, side, tries=40000)
+        if spot is None:
+            lost.append(f'radiator, {name}')
+            spot = {'at': (a['wall'] * MM, side * 700, floor + 200), 'long': 300, 'high': 300, 'turn': 0, 'lean': 0, 'thick': 50}
+        else:
+            add(f'radiator for water and oil, {name}', cooler(spot), 'fins')
+            n = np.array([-np.sin(np.radians(spot['turn'])), np.cos(np.radians(spot['turn'])), 0]) * np.cos(np.radians(spot['lean'])) + np.array([0, 0, np.sin(np.radians(spot['lean']))])
+            inner = -side * n
+            r = min(0.42 * spot['high'], 0.24 * spot['long'], 165)
+            for k in (-1, 1):
+                at = np.array(spot['at']) + inner * (spot['thick'] / 2 + 14) + np.array([np.cos(np.radians(spot['turn'])), np.sin(np.radians(spot['turn'])), 0]) * k * spot['long'] * 0.23
+                if room.fits((at + inner * 10)[None] + np.random.default_rng(0).uniform(-r * 0.5, r * 0.5, (30, 3)) * [1, 0.05, 1]):
+                    ring = rod(at - inner * 8, at + inner * 8, r, r - 5)
+                    blades = [cq.Workplane('XY').box(r - 8, 14, 3).translate((r / 2, 0, 0)).val().rotate(cq.Vector(0, 0, 0), cq.Vector(1, 0, 0), 28).rotate(cq.Vector(0, 0, 0), cq.Vector(0, 0, 1), 360 / 7 * j) for j in range(7)]
+                    wheel = fuse([cq.Solid.makeCylinder(r * 0.25, 14, cq.Vector(0, 0, -7), cq.Vector(0, 0, 1)), *blades])
+                    plane = cq.Plane(origin=tuple(map(float, at)), normal=tuple(map(float, inner)))
+                    out.append((f'radiator fan, {name} {"front" if k < 0 else "rear"}', one(ring.fuse(wheel.moved(plane.location)).clean()), 'black'))
+        spots[f'radiator {name}'] = spot
+        if c['turbo']:
+            spot = next((q for q in (pack(room, v['cooler'] / 2 * part, thick, seed, span, side, tries=tries) for part, thick, seed, tries in ((1.0, 64, 21, 9000), (0.60, 106, 22, 9000), (0.60, 106, 23, 40000), (0.42, 152, 24, 40000))) if q), None)  # smaller and thicker where there is no room for a wide one
+            if spot is None:
+                lost.append(f'charge cooler, {name}')
+            else:
+                add(f'charge cooler, {name}', cooler(spot), 'fins')
+            spots[f'cooler {name}'] = spot
+    brake_ducts(car, room, out, lost)
+    if p.fan:
+        fans(car, room, gear, out, lost)
+    if p.hybrid:
+        hybrid(car, room, out, lost)
+    ports = gear['ports']
+    behind = e1 if gear['way'] > 0 or p.place == 'front' else e0
+    y_out = a['engine_wide'] / 2 * MM
+    gas = {}
+    exs = sorted((q for q in ports if q[1] == 'ex'), key=lambda q: -q[2][1])
+    if c['turbo']:
+        for side, name in ((1, 'left'), (-1, 'right')):
+            at = room.settle((236, 172, 172), (behind + 60, side * y_out, shaft + 40), weigh=(1, 1.4, 1), reach=(900, 1e9, 1e9)) if side > 0 else room.settle((236, 172, 172), (behind + 60, side * y_out, shaft + 40), weigh=(1, 1.4, 1), reach=(900, 1e9, 1e9))
+            if at is None:
+                lost.append(f'turbo, {name}')
+                continue
+            for n, s, colour in turbo(at + (15, 0, 0), side):
+                add(f'{n}, {name}', s, colour)
+            gas[side] = at + (15, 0, 0)
+    # the hot side first: its pipes are thick and short
+    ends = []
+    if gas:
+        for n, (tag, _, q, w) in enumerate(exs, 1):
+            side = 1 if q[1] > 5 or (abs(q[1]) <= 5 and n % 2) else -1
+            side = side if side in gas else next(iter(gas))
+            t = gas[side]
+            _line(room, out, f'{tag}pipe from exhaust manifold {n} to its turbo', q + w * 4, t + (56, -side * 78 if abs(q[1]) > 5 else 0, 0 if abs(q[1]) > 5 else -78), 23, 'hot', lost=lost, open_=50)
+        ends = [(s, t + (112, 0, 0)) for s, t in gas.items()]
+    else:
+        ends = [(1 if q[1] >= 0 else -1, q + w * 4) for _, _, q, w in exs]
+    tail = a['end'] * MM
+    tail_z = float(np.clip(car.shell().hull(np.array([a['end'] - 0.03]))['wide'][0] * MM + 25, a['end'] * 0 + 250, 900))
+    quiet = room.settle((230, 430, 130), (a['rear'] * MM + 330, 0, gear['high'] + 110), weigh=(0.6, 2, 1.6)) if p.place != 'front' else room.settle((230, 430, 130), (a['rear'] * MM + 250, 0, 420), weigh=(0.6, 2, 1))
+    if quiet is not None:
+        add('silencer', box((quiet[0] - 112, quiet[0] + 112), (quiet[1] - 212, quiet[1] + 212), (quiet[2] - 62, quiet[2] + 62), 24), 'hot')
+    else:
+        lost.append('silencer')
+    for s, q in ends:
+        name = 'left' if s > 0 else 'right'
+        cat = room.settle((160, 132, 132), q + (170, 0, 30), weigh=(0.8, 1, 1), reach=(900, 1e9, 1e9))
+        if cat is not None:
+            add(f'catalyst, {name}', fuse([_drum(cat, X, 62, 100), *[cq.Solid.makeCone(62, 34, 28, cq.Vector(*(cat + X * k * 49)), cq.Vector(k, 0, 0)) for k in (-1, 1)]]), 'hot')
+            _line(room, out, f'pipe from turbo to catalyst, {name}', q, cat - (76, 0, 0), 34, 'hot', lost=lost, open_=70)
+            q = cat + (76, 0, 0)
+        if quiet is not None:
+            _line(room, out, f'pipe to the silencer, {name}', q, quiet + (-60, s * 214, 0), 32, 'hot', lost=lost, open_=80)
+            _line(room, out, f'tail pipe, {name}', quiet + (112, s * 120, 0), (tail - 4, s * 120, tail_z), 38, 'hot', lost=lost, open_=60)
+    # ---- the cold side
+    ins = [q for q in ports if q[1] == 'in']
+    for n, (side, t) in enumerate(gas.items()):
+        name = 'left' if side > 0 else 'right'
+        spot = spots.get(f'cooler {name}')
+        clean = room.settle((190, 150, 150), t + (-230, side * 60, 90), reach=(900, 1e9, 1e9))
+        if clean is not None:
+            add(f'air filter, {name}', box(*zip(clean - (88, 68, 68), clean + (88, 68, 68)), 20), 'black')
+            _line(room, out, f'pipe from air filter to turbo, {name}', clean + (0, 0, -68), t + (-108, 0, 0), 30, 'carbon', lost=lost, open_=70)
+        else:
+            lost.append(f'air filter, {name}')
+        if spot:
+            u = np.array([np.cos(np.radians(spot['turn'])), np.sin(np.radians(spot['turn'])), 0]) * (spot['long'] / 2 - 20)
+            first, last = np.array(spot['at']) + u, np.array(spot['at']) - u
+            if np.linalg.norm(first - t) > np.linalg.norm(last - t):
+                first, last = last, first
+            up = np.array([0, 0, spot['high'] / 2 * 0.9])
+            _line(room, out, f'pipe from turbo to charge cooler, {name}', t + (-56, 0, 78), first + up, 27, 'metal', lost=lost, open_=85)
+            if ins:
+                tag, _, q, w = ins[n % len(ins)]
+                _line(room, out, f'pipe from charge cooler to the engine, {name}', last + up, q + w * 6, 28, 'metal', lost=lost, open_=95)
+    front_end = e0 if behind == e1 else e1
+    s_front = -1 if front_end == e0 else 1
+    middles = [('', 0.0)] if p.place != 'pair' else [(f', {n} engine', s * (a['engine_wide'] / 4 * MM + 12)) for n, s in (('left', 1), ('right', -1))]
+    face = front_end - s_front * 8  # pipes for water, oil and fuel end at the face that looks away from the clutch
+    # ---- water and oil
+    pump = room.settle((110, 110, 110), (front_end + s_front * 40, 0, shaft + 120), reach=(500, 400, 400)) if p.place != 'pair' else room.settle((110, 110, 110), (front_end + s_front * 40, 0, shaft + 200))
+    if pump is None:
+        pump = room.settle((110, 110, 110), ((e0 + e1) / 2, 0, shaft))
+    if pump is not None:
+        add('water pump, electric', fuse([_drum(pump, X, 46, 60), _drum(pump + (0, 0, 0), np.array([0, 1.0, 0]), 26, 100)]), 'metal')
+        for side, name in ((1, 'left'), (-1, 'right')):
+            spot = spots[f'radiator {name}']
+            u = np.array([np.cos(np.radians(spot['turn'])), np.sin(np.radians(spot['turn'])), 0]) * (spot['long'] / 2 - 20)
+            q = np.array(spot['at'])
+            _line(room, out, f'water pipe from the radiator, {name}', q - u + (0, 0, -0.35 * spot['high']), pump + (0, side * 50, 0), 17, 'blue', lost=lost)
+            _line(room, out, f'water pipe to the radiator, {name}', (face, middles[0 if side > 0 else -1][1] + side * 62, shaft + 55), q + u + (0, 0, 0.35 * spot['high']), 17, 'blue', lost=lost, open_=95)
+    else:
+        lost.append('water pump, electric')
+    dry = room.settle((160, 160, 300), (e0 - 60, 0.42e3, floor + 260), weigh=(1, 1, 0.6))
+    if dry is not None:
+        add('oil tank', rod(dry - (0, 0, 145), dry + (0, 0, 145), 74), 'metal')
+        for n, y in middles:
+            _line(room, out, f'oil pipe to the engine{n}', dry - (0, 0, 100), (face, y + 45, shaft - 55), 11, 'gold', lost=lost, open_=80)
+        _line(room, out, 'oil pipe from the radiator', np.array(spots['radiator left']['at']) + (0, 0, 0), dry + (0, 0, 100), 11, 'gold', lost=lost)
+    else:
+        lost.append('oil tank')
+    for n, y in middles:
+        _line(room, out, f'fuel line to the injectors{n}', (tank[1] * MM - 6 if p.place != 'front' else tank[0] * MM + 10, 120, floor + 380), (face, y - 30, shaft + 95), 6, 'red', lost=lost, open_=80)
+    neck = room.wide(sum(tank) / 2 * MM, a['wall'] * 0 + car.shell().hull(np.array([sum(tank) / 2]))['wide'][0] * MM + 60)
+    _line(room, out, 'filler neck', (sum(tank) / 2 * MM, 380, floor + 410), (sum(tank) / 2 * MM, -0 + max(neck - 10, 300), car.shell().hull(np.array([sum(tank) / 2]))['wide'][0] * MM + 60), 24, 'black', lost=lost, open_=110)
+    # ---- electricity
+    if not spine:
+        bat, size, hub = electric()
+    where['gear and clutch actuators'] = unit('gear and clutch actuators', (150, 80, 70), (a['rear'] * MM + 160 * gear['way'], 0, gear['high'] + 50), 'metal')
+    where['brakes with ABS'] = unit('ABS unit with pump', (120, 110, 100), (a['front'] * MM - 60, 0, floor + 300), 'metal')
+    where['climate'] = unit('climate unit', (240, 260, 170), (a['feet'] * MM + 190, -120, floor + 420), 'black')
+    where['flaps and diffuser drives'] = unit('drive of the flaps and the diffuser', (90, 70, 60), (a['rear'] * MM + 200, 260, gear['low'] + 20), 'metal')
+    where['nose lift'] = unit('pump of the nose lift', (110, 90, 90), (a['front'] * MM, 0, floor + 320), 'metal')
+    for name, r, long, near in (('starter', 40, 150, (behind + 40 * gear['way'], 150, shaft - 90)), ('generator', 66, 130, (front_end, 200, shaft + 100))):
+        at = room.settle((long + 8, 2 * r + 4, 2 * r + 4), near)
+        if at is None:
+            lost.append(name)
+            at = np.asarray(near, float)
+        else:
+            add(name, _drum(at, X, r, long), 'metal')
+        where[name] = at
+    if car.wing:
+        where['wing drive'] = unit('drive of the wing', (90, 70, 70), (tail - 200, 0, car.shell().hull(np.array([a['end'] - 0.2]))['top'][0] * MM - 90), 'metal')
+    h = lambda x, k: float(car.shell().hull(np.array([x / MM]))[k][0]) * MM  # noqa: E731
+    where.update({'coils and injectors': np.array([(e0 + e1) / 2, 0, shaft + c['tall'] / 2 * MM]), 'fuel pumps': np.array([tank[0] * MM + 60, 0, floor + 400]), 'water pumps': pump if pump is not None else np.array([e0, 0, shaft]), 'oil pump of the gearbox': np.array([a['rear'] * MM, 100, gear['low'] + 60]),
+                  'radiator fans': np.array(spots['radiator left']['at']), 'steering assistance': np.array([(a['front'] + a['rack']) * MM, 160, floor + 215]), 'headlamps': np.array([0.30 * a['front'] * MM + 60, (car.tracks[0] / 2 - 0.16) * MM * 0.9, h(0.30 * a['front'] * MM + 60, 'wide') - 10]),
+                  'tail and brake lamps': np.array([tail - 45, 0, h(tail - 20, 'wide') + 0.4 * (h(tail - 20, 'top') - h(tail - 20, 'wide'))]), 'wiper and washer': np.array([car.shell().canopy.start * MM + 60, 0, h(car.shell().canopy.start * MM + 60, 'top') - 60]),
+                  'screen, radio, cameras': np.array([a['hip'] * MM - 510, 0, floor + 500]), 'doors, windows, horn': np.array([a['hip'] * MM, car.tub['half'] * MM - 30, floor + 330]), 'fan control': np.array([a['rear'] * MM + 250, 150, gear['low'] + 60])})
+    rows = wiring['rows']
+    names = [r['name'] for r in rows]
+    goals = [where.get(n_, where['engine control unit']) for n_ in names] + ([bat + (0, 0, size[2] / 2)] if bat is not None else [])
+    areas = [2 * r['size'] * 1.7 + 4 for r in rows] + ([2 * 70 * 1.6] if bat is not None else [])
+    for name in ('generator',):
+        goals.append(where[name])
+        areas.append(2 * 50 * 1.6)
+        names.append(name)
+    runs, missed = room.tree(hub + (0, 0, 20), goals, areas)
+    lost += [f'wire to {names[k]}' for k in missed if k < len(names)]
+    for k, (points, area, count) in enumerate(runs, 1):
+        r = float(np.sqrt(area / np.pi / 0.72)) + 0.8
+        if np.linalg.norm(np.diff(points, axis=0), axis=1).sum() < 4:
+            continue
+        shape = bent(points, r, max(3 * r, 18))
+        name = f'wiring loom {k}, {count} circuit{"s" if count > 1 else ""}'
+        out.append((name, shape, 'wire'))
+        room.ends[name] = (points[0], points[-1])
+        if r > 4:
+            room.mark(shape)
+    for k, (points, area, _) in enumerate(runs, 1):
+        r = float(np.sqrt(area / np.pi / 0.72)) + 0.8
+        if k > 1 and r > 6:
+            out.append((f'knot of the loom {k}', ball(points[0], r * 1.12), 'wire'))
+    # ---- brakes: a line to every wheel
+    main = where['brakes with ABS']
+    for end, k in (('front', 0), ('rear', 1)):
+        for side, name in ((1, 'left'), (-1, 'right')):
+            y = side * (car.tracks[k] / 2 - car.tyres[k].width / 2 - 0.13) * MM
+            _line(room, out, f'brake line, {end} {name}', main, (a[end] * MM, y, car.tyres[k].outer / 2 * MM + 40), 3.2, 'red', lost=lost, open_=130, gap=2.0)
+    return out, lost
+
+
+def brake_ducts(car, room, out, lost):
+    """From two holes in the nose and from behind the side openings to the inner side of every brake disc."""
+    from .solids_body import brake_inlets
+    a = car.at
+    for side, (x, y, z, r) in brake_inlets(car).items():
+        s = 1 if y > 0 else -1
+        for end, k, start in (('front', 0, (x + 15, y, z)), ('rear', 1, ((a['rear'] - car.tyres[1].outer / 2 - 0.20) * MM, s * (car.half - 0.16) * MM, (a['floor'] + 0.16) * MM))):
+            t = car.tyres[k]
+            goal = (a[end] * MM, s * ((car.tracks[k] - t.width) / 2 - 0.10) * MM, t.outer / 2 * MM + 30)
+            _line(room, out, f'brake duct, {end} {side}', start, goal, r, 'carbon', lost=lost, open_=120 if end == 'front' else 60, gap=1.0)
+
+
+def fans(car, room, gear, out, lost):
+    """Two fans in the tail that suck the air from under the floor, each with its motor and its duct; and the skirts that keep new air out."""
+    q, a = car.fan, car.at
+    # an axial fan moves its air at some 55 m/s through its ring; as large as that asks, and as there is room
+    d = float(np.clip(np.sqrt(q['flow'] / 2 / 55.0 * 4 / np.pi / 0.80) * MM, 160, 380))
+    for side, name in ((1, 'left'), (-1, 'right')):
+        at = None
+        for size in (d, 0.85 * d, 0.72 * d, 0.60 * d):
+            at = room.settle((150, size + 10, size + 10), (a['end'] * MM - 190, side * (size / 2 + 60), (car.floor_at(a['end'] - 0.19)) * MM + size / 2 + 30), weigh=(0.5, 1, 1.5), reach=(900, 600, 500))
+            if at is not None:
+                break
+        if at is None:
+            lost.append(f'fan, {name}')
+            continue
+        r = size / 2
+        ring = rod(at - (62, 0, 0), at + (62, 0, 0), r, r - 5)
+        hub = rod(at - (40, 0, 0), at + (30, 0, 0), 0.30 * r)
+        blades = [cq.Workplane('XY').box(46, 3.0, 0.72 * r).translate((0, 0, 0.60 * r)).val().rotate(cq.Vector(0, 0, 0), cq.Vector(0, 0, 1), 38).rotate(cq.Vector(0, 0, 0), cq.Vector(1, 0, 0), 360 / 11 * k).moved(cq.Location(cq.Vector(*map(float, at)))) for k in range(11)]
+        vanes = [cq.Workplane('XY').box(14, 4, 0.82 * r).translate((52, 0, 0.62 * r)).val().rotate(cq.Vector(0, 0, 0), cq.Vector(1, 0, 0), 360 / 5 * k + 12).moved(cq.Location(cq.Vector(*map(float, at)))) for k in range(5)]
+        motor = rod(at + (33, 0, 0), at + (62, 0, 0), 0.28 * r)
+        for part, shape, colour in ((f'fan wheel, {name}', one(hub.fuse(*blades)), 'carbon'), (f'fan ring with its motor, {name}', one(ring.fuse(motor, *vanes)), 'black')):
+            out.append((part, shape, colour))
+            room.mark(shape)
+        foot = (at[0] - 260, at[1], car.floor_at((at[0] - 260) / MM) * MM + 34)
+        _line(room, out, f'duct from the floor to the fan, {name}', foot, at - (64, 0, 0), min(0.55 * r, 95), 'carbon', lost=lost, open_=140, bend=130, gap=1.0)
+    y, x0, x1 = q['wide'] / 2 * MM, (q['middle'] - q['long'] / 2) * MM, (q['middle'] + q['long'] / 2) * MM
+    z = lambda x: float(car.floor_at(x / MM)) * MM - 2  # noqa: E731
+    from .forms import plate
+    for side, name in ((1, 'left'), (-1, 'right')):
+        out.append((f'skirt, {name}', plate([(x0, 3.5), (x1, 3.5), *[(x, z(x)) for x in np.linspace(x1, x0, 7)]], 7, at=side * y - 3.5), 'black'))
+    for x, name in ((x0, 'front'), (x1, 'rear')):
+        out.append((f'skirt, {name}', box((x - 3.5, x + 3.5), (-y + 5, y - 5), (3.5, z(x))), 'black'))
+
+
+def hybrid(car, room, out, lost):
+    """A motor for each front wheel with its gears, their inverter, and the traction battery."""
+    a, v = car.at, car.v
+    x, z = a['front'] * MM, car.tyres[0].outer / 2 * MM
+    r = float(np.clip(70 + 0.16 * v['motors'], 75, 120))
+    for side, name in ((1, 'left'), (-1, 'right')):
+        shape = fuse([rod((x, side * 8, z), (x, side * 96, z), r), rod((x, side * 94, z), (x, side * 122, z), 0.62 * r)])
+        out.append((f'front motor with its gears, {name}', shape, 'metal'))
+        room.mark(shape)
+    for name, size, near, colour in (('inverter', (300, 220, 80), (x + 60, 0, z + r + 60), 'metal'), ('traction battery', None, ((a['wall'] - 0.15) * MM, 0, a['floor'] * MM + 100), 'battery')):
+        if size is None:
+            litres = car.pack['kg'] / 1.9
+            size = np.array([litres * 1e6 / 480 / 150, 480, 150])
+        at = room.settle(size, near)
+        if at is None:
+            lost.append(name)
+            continue
+        size = np.asarray(size, float)
+        shape = box(*zip(at - size / 2, at + size / 2), 8)
+        out.append((name, shape, colour))
+        room.mark(shape)
+
+
+def whole(car, detail: dict, *, say=lambda text: None) -> tuple[list, dict]:
+    """Every part of the car as (name, solid, colour), and what is to be known about them. ``detail``: from ``judge(car, detail=True)``."""
+    from . import suspension
+    from .judge import gears
+    from .solids_body import body, extras, grilles, skins
+    from .solids_run import brackets, running_gear
+    room = Room(car)
+    say('Skin, doors, glass, floor')
+    outside = body(car) + extras(car)
+    outside += grilles(car, skins(car)[0])
+    say('Wheels, brakes, suspension')
+    design = suspension.design(car, detail)
+    run = running_gear(car, design)
+    say('Engine and gearbox')
+    power, gear = heart(car, room, gears(car))
+    run += brackets(car, design, gear)
+    shell = tub(car)
+    room.mark(shell[0][1], soft=True)
+    for _, s, _ in run + power:
+        room.mark(s)
+    carry = frames(car, room, gear)
+    for _, s, _ in carry:
+        room.mark(s)
+    seats = cabin(car, room)
+    for _, s, _ in seats:
+        room.mark(s)
+    _people(car, room)
+    say('Heat, air, fuel, electricity')
+    more, lost = services(car, room, gear, car.wiring)
+    # holes in the tub for what goes through it
+    arms, cross = [s for n, s, _ in run if 'rear' in n and 'wishbone' in n], [s for n, s, _ in run if n == 'steering rack']
+    outside = [(n, one(_through(s, arms)) if 'strake' in n or n == 'floor and diffuser' else s, c) for n, s, c in outside]  # the wishbones pass through strakes and floor, the rack through the crash tubes
+    carry = [(n, one(_through(s, cross)) if n.startswith('front crash tube') else s, c) for n, s, c in carry]
+    holes = [s for n, s, _ in more if n.startswith(('wiring', 'brake line', 'water pipe', 'oil pipe', 'pipe', 'fuel line', 'filler', 'knot'))] + [s for n, s, _ in seats if 'column' in n] + [s for n, s, _ in power if n.startswith('tube of')]
+    wall = shell[0][1]
+    for s in holes:
+        if _touch(wall, s):
+            wall = wall.cut(s)
+    parts = [('carbon tub', one(wall), 'tub')] + carry + power + run + seats + more + outside
+    return parts, {'lost': lost, 'gear': gear, 'design': design, 'ends': room.ends}
+
+
+def _people(car, room):
+    """The room that people need stays free: legs, bodies, heads. Pipes and wires go round the cabin, or through the tunnel."""
+    a, t, z = car.at, car.tub, car.at['floor'] * MM
+    room.price(((a['feet'] - 0.05) * MM, a['wall'] * MM - 15), (-t['half'] * MM, t['half'] * MM), (z, 1300), 9.0)
+    for s in (-1, 1):  # and through the sills, which are hollow
+        room.price((t['wide_from'] * MM, a['wall'] * MM + 30), sorted((s * (t['half'] * MM + 14), s * (t['wide'] / 2 * MM - 14))), (z, z + car.v['sill'] * MM - 10), 0.35)
+    if car.plan.seats != 'line':
+        room.price((0.3 * a['feet'] * MM, a['wall'] * MM + 30), (-t['tunnel'][0] / 2 * MM, t['tunnel'][0] / 2 * MM), (z, z + min(t['tunnel'][1], car.v['sill']) * MM), 0.5)
+    for b in car.room:
+        if b.name.startswith(('driver', 'passenger')):
+            lo, hi = (room.index([q[k] * MM for q in (b.x, b.y, b.z)]) for k in (0, 1))
+            lo, hi = np.maximum(lo, 0), np.minimum(hi + 1, room.count)
+            if 'legs' in b.name:
+                lo[2] += 5  # the battery may lie under the knees
+            room.full[lo[0]:hi[0], lo[1]:hi[1], lo[2]:hi[2]] = True
+
+
+def _through(wall, bars, room=6.0):
+    """A wall with holes, a little larger than the bars that pass through it."""
+    for s in bars:
+        if _touch(wall, s):
+            b = s.intersect(wall)
+            for q in b.Solids():
+                k = q.BoundingBox()
+                wall = wall.cut(box((k.xmin - room, k.xmax + room), (k.ymin - room, k.ymax + room), (k.zmin - room, k.zmax + room)))
+    return wall
+
+
+def _touch(a, b) -> bool:
+    p, q = a.BoundingBox(), b.BoundingBox()
+    return not any(getattr(p, f'{k}min') > getattr(q, f'{k}max') or getattr(q, f'{k}min') > getattr(p, f'{k}max') for k in 'xyz')
+
+
+__all__ = ['services', 'whole']
