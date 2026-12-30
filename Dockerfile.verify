@@ -42,6 +42,13 @@ RUN python -m pip install --no-cache-dir -c /tmp/requirements-linux.lock -c /tmp
 COPY requirements-verify-test.txt /tmp/requirements-verify-test.txt
 RUN python -m pip install --no-cache-dir -c /tmp/requirements-linux.lock -r /tmp/requirements-verify-test.txt \
     && python -m pip check
+# The wide-beam settings worker imports both solver paths. Test-only and pinned by hash; gmsh opens these X libraries when it loads.
+COPY requirements-wide-beam-test.txt /tmp/requirements-wide-beam-test.txt
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libxft2 libxcursor1 libxinerama1 libxfixes3 libfontconfig1 \
+    && rm -rf /var/lib/apt/lists/* \
+    && python -m pip install --no-cache-dir --require-hashes --no-deps --only-binary=:all: -r /tmp/requirements-wide-beam-test.txt \
+    && python -m pip check && python -c "import gmsh, skfem"
 RUN groupadd --gid 10001 caduser && useradd --uid 10001 --gid 10001 \
     --no-create-home --home-dir /tmp --shell /usr/sbin/nologin caduser
 # The canonical browser/Python geometry regressions execute model.js with Node.
@@ -62,6 +69,9 @@ RUN sha256sum -c /workspace/native-kernel/mirum-native.sha256     && chown root:
 COPY data_pipeline/ /workspace/data_pipeline/
 COPY scripts/ /workspace/scripts/
 COPY output/wing_assembly_oml_reference.json /workspace/output/wing_assembly_oml_reference.json
+# The wide-beam checker: its programs, and the protocols and reviewed evidence whose digests it is bound to.
+COPY tools/wide_beam_fea/ /workspace/tools/wide_beam_fea/
+COPY docs/cad-evaluations/ /workspace/docs/cad-evaluations/
 COPY docs/testing/cem-coordinate-window-results.json /workspace/docs/testing/cem-coordinate-window-results.json
 COPY pytest.ini /workspace/pytest.ini
 # Git-Bash checkouts may contain CRLF shebangs; normalize trusted test shims.

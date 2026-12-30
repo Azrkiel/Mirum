@@ -60,6 +60,9 @@ def test_a_part_that_is_blocked_or_missing_is_found():
 # ---- control
 
 @settings(max_examples=examples(12))
+@example(700.0, 0.0, 0, Layout(1, 3))  # a slow, uneven three: how fast it turns changes a lot from tooth to tooth
+@example(700.0, 0.0, 900, Layout(1, 3))  # started just after the cam's edge, which comes again only two turns later
+@example(9081.8, 42.896, 935, V8)  # 40 us at this speed are more than two degrees
 @example(7241.4, 89.63, 0, Layout(1, 4, 2, kind='opposed'))  # just after the missing teeth, too near to the first tooth
 @given(st.floats(700, 12000), st.floats(0, 60), st.integers(0, 1000), st.sampled_from([V8, Layout(1, 3), Layout(3, 5, gap=60), Layout(2, 2, 2, gap=180), Layout(1, 4, 2, kind='opposed')]))
 def test_every_spark_comes_and_within_a_degree(rpm, advance, seed, q):

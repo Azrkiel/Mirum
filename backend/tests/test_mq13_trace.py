@@ -1300,14 +1300,14 @@ def test_mq13_execution_lock_is_parsed_and_bound(monkeypatch):
     from engineering.language.semantic import compile_source
     from engineering.program.hashing import canonical_json, execution_lock_v0_2_sha256
     from engineering.program.ir import execution_lock_v0_2
-    from engineering.program.kernel import NativeVersion, ProbeResult, backend_lock, make_description
+    from engineering.program.kernel import NativeVersion, ProbeResult, backend_lock
+    from engineering.program.wide_beam_bridge import wide_beam_description
 
     monkeypatch.setenv('MIRUM_WIDE_BEAM_STUDY', '1')
     ir = compile_source(_source('8')).ir
-    description = make_description('occt', mode='native', adapter_version='adapter_1')
     probe = ProbeResult(backend='occt', mode='native', available=True,
                         native_versions=(NativeVersion(name='cadquery', version='2.6.1'),))
-    lock = execution_lock_v0_2(ir, backend_lock(description, probe))
+    lock = execution_lock_v0_2(ir, backend_lock(wide_beam_description('native'), probe))
     data = canonical_json(lock).encode()
     staged = {'lock_sha256': execution_lock_v0_2_sha256(lock)}
     identity = _lock_identity(data, staged)
