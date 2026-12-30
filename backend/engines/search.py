@@ -16,7 +16,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 
 from . import engine, prove
-from .engine import OPEN, Brief
+from .engine import Brief
 from .evolve import Evolution
 from .gas import FUELS
 from .layout import Layout, name
@@ -121,7 +121,7 @@ def grow(task: tuple) -> Grown:
     """The numbers of one idea, searched for some generations."""
     idea, start, sigma, rounds, many, seed, brief, born = task
     np.seterr(all='ignore')
-    b, n, rng = _for(brief, idea), len(OPEN[idea.layout.kind]), np.random.default_rng(seed)
+    b, n, rng = _for(brief, idea), engine.width(idea.layout, brief), np.random.default_rng(seed)
 
     def score(u, cycles=5):
         return engine.value(engine.judge(engine.decode(u, idea.layout, b, idea.turbo), idea.layout, idea.turbo, b, fuel=idea.fuel, cycles=cycles), b)
@@ -149,7 +149,7 @@ def refine(task: tuple) -> dict:
         v = engine.decode(numbers, q, b, idea.turbo)
         found, flames = prove.strict(v, q, idea.turbo, b, idea.fuel, given=best and best['burn'])
         value = float(engine.value(found, b)[0])
-        now = {'numbers': numbers, 'value': value, 'burn': float(np.ravel(found['chamber']['burn'])[0]), 'per_kg': float(found['per_kg'][0]), 'power': float(found['power'][0] * b.engines), 'bad': float(found['bad'][0]),
+        now = {'numbers': numbers, 'value': value, 'burn': float(np.ravel(found['chamber']['burn'])[0]), 'score': float(found['score'][0]) if 'score' in found else None, 'per_kg': float(found['per_kg'][0]), 'power': float(found['power'][0] * b.engines), 'bad': float(found['bad'][0]),
                'burned': flames[0]['burned'], 'length': flames[0]['length'], 'misses': {k: float(np.ravel(m)[0]) for k, m in found['misses'].items() if np.ravel(m)[0] > 0.0}}
         steps.append(now)
         if best is None or value < best['value']:
@@ -206,7 +206,7 @@ def evolve(brief: Brief, *, effort: str = 'normal', seed: int = 0, workers: int 
         say(f'{len(few)} finalists go on with pressure waves and flames')
         finalists = sorted(pool.map(refine, [(g, brief, how['turns'], how['slow'], how['few'], seeds()) for g in few]), key=lambda f: f['value'])
     for f in finalists:
-        say(f'{f["idea"].words()}: {f["per_kg"] / 1e3:.2f} kW per kg, {f["power"] / 1e3:.0f} kW' + (f', but {len(f["misses"])} limits missed' if f['bad'] > 0 else ''))
+        say(f'{f["idea"].words()}: ' + ('' if f['score'] is None else f'score {f["score"]:.0f}, ') + f'{f["per_kg"] / 1e3:.2f} kW per kg, {f["power"] / 1e3:.0f} kW' + (f', but {len(f["misses"])} limits missed' if f['bad'] > 0 else ''))
     return {'finalists': finalists, 'history': history, 'judged': count[0]}
 
 
@@ -233,7 +233,9 @@ def _different(herd, count):
 
 
 def _tell(g: Grown, brief: Brief) -> str:
-    return f'{-g.value:.2f} kW per kg' if brief.goal == 'power-to-weight' and g.value < 0 else f'value {g.value:.2f}'
+    if g.value >= 0:
+        return 'still over a limit'
+    return f'{-g.value:.2f} kW per kg' if brief.mix is None else f'score {-g.value / 0.06:.0f}'
 
 
 def _note(r, herd):

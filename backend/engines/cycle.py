@@ -154,7 +154,7 @@ def run(tables: dict, e: dict, rpm, *, cycles: int = 8, trace: bool = False, pip
     ca50, knock, length = np.full(n, BEST_CA50 + 6), np.zeros(n), np.full(n, 30.0)
     wall = e['head_area'] * a_piston, e['crown_area'] * a_piston
     told, pulled = np.isfinite(e['spark']), np.zeros(n)  # a spark by the map, and what the knock sensor takes away from it
-    lines = []
+    lines, pressure = [], np.zeros((n, int(period // 2)))  # Pa every other degree of the last cycle
     for cycle in range(cycles):
         last = cycle == cycles - 1
         work, pump, heat, out_m, out_h, induced, film, film_T = (np.zeros(n) for _ in range(8))
@@ -248,6 +248,8 @@ def run(tables: dict, e: dict, rpm, *, cycles: int = 8, trace: bool = False, pip
             higher = p > p_max
             p_max, at_max = np.where(higher, p, p_max), np.where(higher, (k + 1) * step - fire, at_max)
             air.move(mi_dot, me_dot, T_here, y_here, p_ex, dt)
+            if last:
+                pressure[:, int(k * step // 2)] = p_was  # of steps shorter than that, the last one
             if last and trace:
                 lines.append((np.full(n, (k + 1) * step - fire), p, T, V2, np.where(closed, xb, 0.0), air.p_in, air.p_out, mi_dot, me_dot, Tu, Tb, closed))
         trapped = mu0 * (1 - spent)  # fresh mixture when the valves had closed
@@ -264,7 +266,7 @@ def run(tables: dict, e: dict, rpm, *, cycles: int = 8, trace: bool = False, pip
     out = dict(imep=work / swept, pmep=-pump / swept, filling=trapped * (1 - share) * R_AIR * AMBIENT_T / (AMBIENT_P * swept), air=trapped * (1 - share),
                fuel=np.where(e['direct'] > 0, trapped, induced) * share, burned_fuel=trapped * share, p_max=p_max, at_max=at_max, ca50=ca50, length=length, spent=spent,
                T_exhaust=T_out, heat=heat, knock=knock, end_T=end_T, T_burned=burning_T, p_exhaust=p_ex, piston_speed=piston_speed, through=out_m, spark=ignite - fire, pulled=pulled, swept=swept,
-               gas_in=induced * (1 - share), film=film / (dt * steps), film_T=film_T / np.maximum(film, 1e-12), energy=trapped * share * released(e['phi'], fuel))
+               gas_in=induced * (1 - share), film=film / (dt * steps), film_T=film_T / np.maximum(film, 1e-12), energy=trapped * share * released(e['phi'], fuel), pressure=pressure)
     if trace:
         out['trace'] = dict(zip(('angle', 'p', 'T', 'V', 'burned', 'p_in', 'p_ex', 'in_kg_s', 'out_kg_s', 'T_fresh', 'T_burned', 'closed'), (np.array(c).T for c in zip(*lines))))
     return out

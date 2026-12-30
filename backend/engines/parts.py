@@ -5,7 +5,7 @@ with the reserve stated below. The allowed stresses are those of sports and raci
 Honda RA005E's, Koenigsegg Jesko's, BMW S54's and other parts. SI units, arrays over many engines of one layout."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -36,6 +36,11 @@ GRADES = {
     'steel': Grade('steel', 380.0, 210e6, 480e6, STEEL, 100e6, 1200e6, 0.0042, 2.0, STEEL),
     'road': Grade('road', 760.0, 150e6, 300e6, STEEL, 80e6, 950e6, 0.0050, 2.65, STEEL),
 }
+
+
+def stronger(grade: Grade, by) -> Grade:
+    """The same materials with ``by`` times less stress in them: for engines that have to last."""
+    return replace(grade, piston=grade.piston * by**0.7, rod_pull=grade.rod_pull / by, rod_push=grade.rod_push / by, bearing=grade.bearing / by, reserve=grade.reserve * by**0.5)
 
 
 def _fillet(pin, main, web, width, radius, throw):
@@ -198,7 +203,7 @@ def size(q: Layout, e: dict, grade: Grade, *, turn: Turning | None = None) -> di
     out.update(piston_kg=pistons_kg, rods_kg=rods_kg, crank_kg=crank_kg, block_kg=block, heads_kg=heads, valves_kg=valves, drive_kg=gear, one_piston=piston, one_rod=rod, one_crank=shaft,
                pin=pin, main=main, web=web, main_width=main_width, pin_width=pin_width, rod_width=rod_width, wrist=pin_d, shank=shank, pitch=pitch, deck=deck, height=height, skirt=skirt, foot=foot,
                barrel=barrel, swing=swing, tip=tip, length=length, width=width, tall=height_, below=below, litres=litres, mains=np.full_like(B, float(mains * q.shafts)), counter=counter,
-               pull=pull, push=push, heavy=heavy, fillet=radius)
+               pull=pull, push=push, heavy=heavy, fillet=radius, p_design=p)
     big_r = S / 2
     w2 = omega**2
     both = piston + small
@@ -238,7 +243,7 @@ def _ring(q, e, grade, out, piston, rod, shank, pin_d, bridge, height, push, tor
                one_crank=shaft + plate, pin=main * 1.15, main=main, web=plate_h, main_width=0.7 * main, pin_width=0.5 * main, rod_width=0.5 * pin_d, wrist=pin_d, shank=shank, pitch=B + bridge,
                deck=L + S / 2 + height, height=height, skirt=0.42 * B, foot=L - S / 2, barrel=B + 0.02, swing=ring, tip=L + S / 2 + height + high, length=long + L + S + height + high,
                width=2 * around, tall=2 * around, below=around, litres=np.pi / 4 * B**2 * S * n * 1e3, mains=3 * ones, counter=0 * ones, pull=piston * S / 2 * (e['rpm_max'] * np.pi / 30) ** 2, push=push,
-               heavy=0 * ones, fillet=0.004 * ones, spokes_clear=ones, rod_clear=ones, skirt_clear=ones, crank_reserve=grade.reserve * ones, shake_primary=0 * ones, shake_secondary=0 * ones,
+               heavy=0 * ones, fillet=0.004 * ones, p_design=e['p_max'], spokes_clear=ones, rod_clear=ones, skirt_clear=ones, crank_reserve=grade.reserve * ones, shake_primary=0 * ones, shake_secondary=0 * ones,
                shake_moment=0 * ones, twist_hz=2000 * ones, ring=ring, lean=lean)
     del torque
     return out

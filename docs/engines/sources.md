@@ -34,6 +34,8 @@ What was read, all of it open, and what each figure was used for. Figures were u
 | Knock | Douaud and Eyzat, SAE 780080 |
 | Friction | Patton, Nitschke and Heywood, [SAE 890836](https://doi.org/10.4271/890836); Sandoval, [MIT thesis](https://dspace.mit.edu/handle/1721.1/80657) |
 | Fatigue at a crankshaft's fillets | [IACS UR M53](https://turkloydu.org/pdf-files/iacs-karar-ve-csr-degisimleri/iacs-es-gereklilikleri/UR_M53_Rev3_TR_EN.pdf) |
+| Oil film in bearings | Booker 1965 and 1971, mobility method; Ocvirk, short bearing |
+| How long parts last, and the fuel map | [life.md](life.md) names every source at its place |
 | Search | Hansen, [The CMA evolution strategy: a tutorial](https://arxiv.org/abs/1604.00772) |
 
 Formulas from papers behind a paywall were taken as open theses and textbooks quote them; no paywall was passed.
