@@ -72,7 +72,7 @@ def fit(x, y, *, starts=3, seed=0, prior=1.2) -> dict:
     back = np.linalg.inv(k)
     w = back @ t
     alone = w / np.diag(back)  # what is wrong with the guess for each case when it is left out
-    return {'bent': float(how['bent']), 'flat': float(how['flat']), 'noise': float(how['noise']), 'long': how['long'].tolist(), 'middle': middle.tolist(), 'spread': spread.tolist(), 'level': level, 'scale': scale, 'weights': w.tolist(), 'back': back.round(7).tolist(), 'missed': float(np.sqrt((alone**2).mean()) * scale), 'knew': float(1 - (alone**2).mean())}
+    return {'bent': float(how['bent']), 'flat': float(how['flat']), 'noise': float(how['noise']), 'long': how['long'].tolist(), 'middle': middle.tolist(), 'spread': spread.tolist(), 'level': level, 'scale': scale, 'weights': w.tolist(), 'missed': float(np.sqrt((alone**2).mean()) * scale), 'knew': float(1 - (alone**2).mean())}
 
 
 class Learned:
@@ -83,7 +83,9 @@ class Learned:
             long = np.array(m['long'])
             how = {'bent': m['bent'], 'flat': m['flat'], 'long': long, 'slope': 1 / long}
             middle, spread = np.array(m['middle']), np.array(m['spread'])
-            self.gives[name] = (m, how, middle, spread, (self.x - middle) / spread, np.array(m['weights']), np.array(m['back']))
+            u = (self.x - middle) / spread
+            back = np.linalg.inv(_kernel(u, u, how) + (m['noise'] ** 2 + 1e-6) * np.eye(len(u)))  # never from a rounded copy: far away its error hides all that is not known
+            self.gives[name] = (m, how, middle, spread, u, np.array(m['weights']), back)
 
     def say(self, x) -> dict:
         """{answer: (the likely value, one spread of what is not known)}."""
