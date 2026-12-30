@@ -38,7 +38,7 @@ def describe():
 
 
 async def worker(python, operation, spec, *, step=None, seconds=30):
-    from process_runner import ProcessRunner
+    from process_runner import ProcessRunner, _minimal_env
     payload = {'operation': operation, 'specification': spec}
     if step is not None:
         if len(step) > MAX_STEP_BYTES:
@@ -46,7 +46,8 @@ async def worker(python, operation, spec, *, step=None, seconds=30):
         payload['step'] = b64encode(step).decode('ascii')
     runner = ProcessRunner(timeout=min(seconds, 30), output_limit=1024**2, memory_mb=1536)
     try:
-        result = await runner.run([python, str(WORKER)], input=canonical_json(payload).encode())
+        env = dict(_minimal_env(), OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1')
+        result = await runner.run([python, str(WORKER)], input=canonical_json(payload).encode(), env=env)
     finally:
         await runner.close()
     if result.get('returncode') != 0 or result.get('code'):

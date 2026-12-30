@@ -411,6 +411,8 @@ def attach_v1_routes(app,limiter):
         record=job.model_dump(mode='json')
         # What a passing run means, next to every outcome: clients never read 'accepted' alone.
         capability_id=record['capability']['id']
+        if capability_id == 'wide_beam':
+            raise HTTPException(404, 'Engineering record or format not found')
         descriptor=get_generator(capability_id)
         record['claim']='checked_design' if capability_id==CAPABILITY.id else (descriptor.claim if descriptor else None)
         if record.get('expired'): return dict(record,delivery='expired',artifacts={})
@@ -444,6 +446,9 @@ def attach_v1_routes(app,limiter):
         client=client_key(request)
         # The revision admission key space is internal: a public key there could pre-empt a native revision's job.
         if body.idempotency_key.startswith(RESERVED_KEY_PREFIX): raise ValueError('Reserved idempotency key prefix')
+        public_brief = await asyncio.to_thread(value.briefs.read_brief, body.brief_id)
+        if public_brief.content.capability.id == 'wide_beam':
+            raise HTTPException(409, 'Use the reviewed program revision route')
         # Admission (cleanup, quota, slot claim, insert) is blocking: run it in a worker thread,
         # then create the asyncio task on the loop. If this request is cancelled in between, the
         # already-admitted job is still started on the loop rather than leaking its slot.
@@ -462,6 +467,9 @@ def attach_v1_routes(app,limiter):
     @limiter.limit('30/minute')
     async def cancel_job(job_id:str,request:Request):
         value=runtime(request)
+        job = await asyncio.to_thread(value.jobs.read, job_id)
+        if job.capability.id == 'wide_beam':
+            raise HTTPException(404, 'Engineering record or format not found')
         return await asyncio.to_thread(lambda:job_view(value,value.jobs.cancel(job_id)))
 
     @router.get('/jobs/{job_id}/artifacts/{format}')
@@ -469,6 +477,8 @@ def attach_v1_routes(app,limiter):
     async def download(job_id:str,format:str,request:Request):
         value=runtime(request)
         job=await asyncio.to_thread(value.jobs.read,job_id)
+        if job.capability.id == 'wide_beam':
+            raise HTTPException(404, 'Engineering record or format not found')
         if getattr(job,'expired',False): raise ArtifactExpired('Expired')
         if format not in ALL_FORMATS: raise KeyError(format)
         if job.lifecycle not in ('completed','unavailable','cancelled'):
