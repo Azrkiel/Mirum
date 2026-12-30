@@ -25,7 +25,7 @@ def use(browser, view, pictures):
 
     # Without its shell the car shows what is inside it.
     for name in ('Body', 'Glass and lamps'):
-        page.locator('#parts').get_by_label(name, exact=True).first.uncheck()
+        page.locator('#parts label', has=page.get_by_text(name, exact=True)).locator('input').uncheck()
     page.wait_for_timeout(800)
     assert page.locator('#view').screenshot(path=pictures / f'{view.parent.name}-bare.png') != whole
     assert not trouble and not asked, (trouble, asked)
