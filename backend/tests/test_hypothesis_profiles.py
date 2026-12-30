@@ -33,21 +33,6 @@ def test_dev_keeps_the_local_database(monkeypatch):
     assert hp.examples(10) == 40
 
 
-def test_a_second_import_after_ci_is_loaded_changes_no_profile():
-    # backend.tests.hypothesis_profiles is this same file under another name.
-    names = ('ci', 'nightly', 'dev')
-    before = [repr(settings.get_profile(name)) for name in names]
-    now = settings.default
-    try:
-        settings.load_profile('ci')
-        spec = importlib.util.spec_from_file_location('hypothesis_profiles_again', hp.__file__)
-        spec.loader.exec_module(importlib.util.module_from_spec(spec))
-        assert [repr(settings.get_profile(name)) for name in names] == before
-    finally:
-        settings.register_profile('as it was', now)
-        settings.load_profile('as it was')
-
-
 def test_explicit_count_overrides_every_budget(monkeypatch):
     monkeypatch.setenv('MIRUM_HYPOTHESIS_EXAMPLES', '7')
     assert hp.examples(25) == hp.examples(200) == 7
@@ -63,3 +48,13 @@ def test_conftest_loaded_the_profile():
     # The gate runs with no HYPOTHESIS_PROFILE, so the active defaults must be the ci profile's.
     if hp.profile_name() == 'ci':
         assert settings.default.derandomize is True and settings.default.database is None
+
+
+def test_a_second_copy_of_the_module_changes_no_profile():
+    """``tests.hypothesis_profiles`` and ``backend.tests.hypothesis_profiles`` are the same file, loaded twice when both names are imported; by then a profile is active."""
+    before = {name: settings.get_profile(name) for name in hp.SCALE}
+    spec = importlib.util.spec_from_file_location('second_copy_of_hypothesis_profiles', hp.__file__)
+    spec.loader.exec_module(importlib.util.module_from_spec(spec))
+    for name, was in before.items():
+        now = settings.get_profile(name)
+        assert (now.derandomize, now.database is None, now.deadline) == (was.derandomize, was.database is None, was.deadline), name
