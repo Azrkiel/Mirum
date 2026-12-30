@@ -6,13 +6,14 @@ services:
       context: .
       dockerfile: backend/Dockerfile
       target: deps
+    init: true   # collects solver processes that outlive their parent
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
       - ./backend:/app:ro
       - ./analysis:/opt/analysis:ro   # Phase 3: standalone XFOIL analysis package. Mounted outside /app to avoid nested-bind-mount on read-only rootfs. PYTHONPATH adds /opt in the Dockerfile.
-      - backend_tmp_parts:/app/tmp_parts
-      - backend_telemetry:/app/telemetry_logs
+      - backend_tmp_parts:/tmp/mirum/parts
+      - backend_telemetry:/tmp/mirum/telemetry
       - engineering_data:/tmp/mirum/engineering
     environment:
       MIRUM_DEPLOYMENT: development
@@ -20,6 +21,9 @@ services:
       MIRUM_CHATGPT_URL: http://chatgpt:8765
       NO_PROXY: chatgpt,localhost,127.0.0.1
       no_proxy: chatgpt,localhost,127.0.0.1
+      # Keep mutable outputs outside the read-only study fingerprint.
+      MIRUM_PARTS_DIR: /tmp/mirum/parts
+      MIRUM_TELEMETRY_DIR: /tmp/mirum/telemetry
       MIRUM_ENGINEERING_DATA_DIR: /tmp/mirum/engineering
       WEB_CONCURRENCY: "1"
       MIRUM_API_REPLICAS: "1"

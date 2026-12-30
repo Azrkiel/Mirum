@@ -46,6 +46,7 @@ from . import offline
 from .interface import InterfaceFailure
 from .planning import PlanRefusal
 from .revisions import BundleDigests, PayloadDigest, ProgramRevision, RevisionRefusal
+from .wide_beam_attempts import AttemptRefusal
 
 __all__ = ['ProgramInterface', 'ProgramQuota', 'ExportResult', 'ExportStream', 'InterfaceFailure', 'map_exception',
            'DEFAULT_SOURCE_ID', 'PROGRAM_QUOTA_DEFAULTS', 'PROGRAM_QUOTA_ENV', 'MAX_EXPORT_BYTES']
@@ -57,6 +58,14 @@ _CHUNK = 1024 * 1024
 _STATELESS_SLOTS = 2
 _ID_KEYS = frozenset({'draft_id', 'brief_id', 'job_id'})
 _REASON_RE = re.compile(r'^[a-z0-9_]{1,64}$')
+# Wide-beam refusals a client can act on; any other reason is an operational service_unavailable.
+_ATTEMPT_REFUSAL_CODES = {
+    'settings_mismatch': 'settings_mismatch', 'case_mismatch': 'review_mismatch',
+    'settings_unavailable': 'runtime_missing', 'unavailable': 'runtime_missing',
+    'wide_beam_unavailable': 'runtime_missing', 'archive_capacity': 'capacity',
+    'selection_missing': 'review_mismatch', 'selection_mismatch': 'review_mismatch',
+    'idempotency_conflict': 'revision_conflict', 'attempt_active': 'revision_conflict',
+    'attempt_unavailable': 'revision_conflict', 'cancelled': 'revision_conflict', 'not_staged': 'revision_conflict'}
 _CHECK_REASON_RE = re.compile(r'^[a-z_]{1,64}$')
 
 PROGRAM_QUOTA_DEFAULTS = {'programs': 8, 'staged': 4, 'operations': 32, 'payload_bytes': 2 * 1024 * 1024}
@@ -344,6 +353,8 @@ class ProgramInterface:
         if isinstance(result, PlanRefusal):
             raise _fail(api.from_plan_refusal(result.outcome, result.reasons,
                                               diagnostic_code=result.diagnostic_code))
+        if isinstance(result, AttemptRefusal):
+            raise _fail(api.error(_ATTEMPT_REFUSAL_CODES.get(result.reason, 'service_unavailable')))
         return result
 
     def _revision_result(self, result, client) -> api.RevisionResponse:
@@ -592,6 +603,55 @@ class ProgramInterface:
         brief_id = self._brief_for(rev)
         if brief_id is None:
             raise _fail(api.from_plan_refusal('refused', ('not_finalized',)))
+        if rev.lock.capability_id == 'wide_beam':
+            from .wide_beam_bridge import study_enabled, WideBeamBriefContent
+            from .wide_beam_attempts import Selection
+            attempts = getattr(self.service, 'wide_beam', None)
+            if not study_enabled() or attempts is None:
+                raise _fail(api.from_plan_refusal('unavailable', ('runtime_missing',)))
+            brief = self.briefs.read_brief(brief_id)
+            if not isinstance(brief.content, WideBeamBriefContent) or brief.brief_sha256 != rev.brief_sha256:
+                raise _fail(api.error('review_mismatch'))
+            spec = brief.content.specification
+            permitted = {'kind':'range', 'low_mm':spec.thickness_min_mm, 'high_mm':spec.thickness_max_mm}
+            from .wide_beam_bridge import StockSpecification
+            if isinstance(spec, StockSpecification):
+                permitted = {'kind': 'catalogue', 'values_mm': spec.values_mm}
+            # Preserve the authored numeral and unit separately from the normalized brief.
+            # Read only this client's revision; never infer the unit from canonical IR.
+            from engineering.language.parser import parse
+            from engineering.language.syntax import Quantity
+            from .hashing import source_sha256
+            from .wide_beam_attempts import SelectionError, to_mm
+            payload = self._refusal(self.service.source(rev.revision_id, client=client))
+            if payload is None:
+                raise _fail(api.error('history_expired'))
+            if source_sha256(payload.source) != rev.source_sha256:
+                raise _fail(api.error('record_altered'))
+            try:
+                program = await asyncio.to_thread(parse, payload.source)
+                field, = [a for a in program.assignments if a.name == 'thickness']
+                raw = field.value
+                if not isinstance(raw, Quantity) or to_mm(raw.number, raw.unit) != spec.thickness_mm:
+                    raise _fail(api.error('record_altered'))
+            except (ReverieError, SelectionError, ValueError, ArithmeticError):
+                raise _fail(api.error('record_altered')) from None
+            choice = attempts.select(rev.revision_id, client=client, value=raw.number, unit=raw.unit,
+                permitted=permitted,
+                case_sha256=spec.case_sha256, reviewed_by=brief.review.reviewed_by)
+            if isinstance(choice, AttemptRefusal):
+                if choice.reason == 'selection_conflict':
+                    # A pre-retention selection can be numerically identical but has a
+                    # different reviewed representation. Never rewrite a frozen choice.
+                    raise _fail(api.error('selection_conflict'))
+                if choice.reason == 'not_staged':
+                    # Another caller may have admitted the job since the initial view.
+                    # A pending cancellation on a still-staged revision is not success.
+                    latest = self._view(rev.revision_id, client).revision
+                    if latest.state != 'staged':
+                        return self._response(rev.revision_id, client)
+            if not isinstance(choice, Selection):
+                raise _fail(api.error('review_mismatch'))
         result = await self.service.run(rev.revision_id, brief_id, client=client)
         return self._revision_result(result, client)
 
@@ -620,6 +680,14 @@ class ProgramInterface:
         evidence = self.service.evidence(request.revision_id, client=client)
         journal = self.service.journal(view.revision.program_id, client=client)
         lines = tuple(_journal_line(e) for e in journal)[-1024:]
+        if view.revision.lock.capability_id == 'wide_beam':
+            # Disabling the study stops admission; retained evidence stays readable.
+            attempts = self.service.wide_beam or self.service.wide_beam_retained
+            if attempts is not None:
+                # A restored revision shows the evidence of the revision it names.
+                report = attempts.report(view.revision.evidence_revision_id or request.revision_id, client=client)
+                return api.WideBeamInspectBundle(revision=revision_status(view), evidence=_evidence_view(evidence),
+                                                 journal=lines, wide_beam=report)
         return api.InspectBundle(revision=revision_status(view), evidence=_evidence_view(evidence),
                                  journal=lines)
 

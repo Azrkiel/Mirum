@@ -6,9 +6,10 @@ import numpy as np
 from scipy.sparse.linalg import MatrixRankWarning, spsolve
 from skfem import Basis, ElementHex2, ElementVector, FacetBasis, LinearForm, MeshHex, asm
 from skfem.models.elasticity import lame_parameters, linear_elasticity
+from skfem.quadrature import get_quadrature
 
 from .model import (FORCE, GEOMETRY_TOL, MEASURE_TOL, MODULUS, POISSON, REGIONS, NumericalError, artifact, boundary_measure,
-                    equilibrium, mesh_measure, require)
+                    equilibrium, mesh_measure, oriented_measures, require)
 
 
 @LinearForm
@@ -38,25 +39,44 @@ def map_face(basis, geometry, role):
     return face, dofs, measured
 
 
+def tip_weights(face, dofs, size, area):
+    weights = asm(unit_traction, face)
+    outside = np.setdiff1d(np.arange(size), dofs)
+    fraction = float(np.linalg.norm(weights[outside], ord=1) / area)
+    require(np.isfinite(weights).all() and fraction <= MEASURE_TOL, "load outside tip DOFs")
+    weights[outside] = 0.
+    return weights, fraction
+
+
+def mean_tip(weights, components, area):
+    return float(weights @ components / area)
+
+
+SOLID_QUADRATURE = get_quadrature(ElementHex2(), 5)
+
+
+def signed_determinants(mesh):
+    points, _ = SOLID_QUADRATURE
+    require(points.shape[1] == 27, "incorrect primary solid quadrature")
+    # DF retains zero samples even for a mesh on which a basis cannot be built.
+    derivatives = mesh.mapping().DF(points)
+    return np.linalg.det(np.moveaxis(derivatives, (0, 1), (-2, -1)))
+
+
 def solve(geometry, grid, path):
     lower, upper = np.asarray(geometry["bounds_mm"]).reshape(2, 3)
     axes = [np.linspace(lo, hi, count + 1) for lo, hi, count in zip(lower, upper, grid)]
     mesh = MeshHex.init_tensor(*axes)
-    basis = Basis(mesh, ElementVector(ElementHex2()), intorder=5)
-    require(basis.X.shape[1] == 27, "incorrect primary solid quadrature")
-    determinants = np.abs(basis.mapping.detDF(basis.X))
+    signed = signed_determinants(mesh)
+    determinants = oriented_measures(signed, -1, 1., mesh.nelements, geometry["volume_mm3"] / mesh.nelements)
     quality = mesh_measure(geometry, grid, determinants, mesh.nelements)
+    basis = Basis(mesh, ElementVector(ElementHex2()), quadrature=SOLID_QUADRATURE)
     faces = {role: map_face(basis, geometry, role) for role in REGIONS}
     _, fixed, clamp = faces["support"]
     tip_face, tip_dofs, tip = faces["load"]
     require(not np.intersect1d(fixed, tip_dofs).size, "overlapping mesh boundary DOFs")
-    weights = asm(unit_traction, tip_face)
     area = geometry["boundaries"]["load"]["area_mm2"]
-    outside_tip = np.setdiff1d(np.arange(basis.N), tip_dofs)
-    # These shape functions vanish on the face. Remove only bounded evaluation roundoff.
-    outside_weight = float(np.linalg.norm(weights[outside_tip], ord=1) / area)
-    require(outside_weight <= MEASURE_TOL, "load outside tip DOFs")
-    weights[outside_tip] = 0.0
+    weights, outside_weight = tip_weights(tip_face, tip_dofs, basis.N, area)
     force = weights * (FORCE / area)
 
     stiffness = asm(linear_elasticity(*lame_parameters(MODULUS, POISSON)), basis)
@@ -73,7 +93,7 @@ def solve(geometry, grid, path):
     residual = stiffness @ u - force
     free_residual = float(np.linalg.norm(residual[free]) / np.linalg.norm(force[free]))
     require(free_residual <= 1e-6, "primary free-DOF residual")
-    displacement = float(weights @ u / area)
+    displacement = mean_tip(weights, u, area)
     require(0 < displacement <= 0.02 * geometry["dimensions_mm"][0], "primary displacement outside model domain")
 
     components = np.stack(basis.split_indices(), axis=-1)

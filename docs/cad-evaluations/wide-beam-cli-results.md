@@ -1,6 +1,6 @@
 # Wide-beam offline CAD evaluation
 
-The local contract is [`mirum-cad-wide-beam-v1`](../../backend/cad_evaluations/wide-beam-v1.json), case `wide-cantilever-50n`, with canonical case SHA-256 `8f18af1208e73733b9c3aaf07d4b3ed83d9c959f47e368f32d935b13684e0820`. The [qualification protocol](wide-beam-cli-protocol.md) was committed as `d612dd776cf2c205c736335664a4816f46658cb2` before scouting or changing admission. The CLI implementation is `9de8d97cda12cbd6534b2406f3611691fca2d2c7` on PR #176's merge `d2aae4d655032eb44a731a2b80ab38596a412745`.
+The local contract is [`mirum-cad-wide-beam-v1`](../../backend/cad_evaluations/wide-beam-v1.json), case `wide-cantilever-50n`, with canonical case SHA-256 `8f18af1208e73733b9c3aaf07d4b3ed83d9c959f47e368f32d935b13684e0820`. That digest is the version 1 case used by the receipts below. The linked file now names receipt schema `mirum-cad-wide-beam-score/2`, its only change, and its canonical SHA-256 is `cf3a0dcf5f15e32f9b1e155c68ba41f8e1f76b2f8680e90582e7b1e399ea1806`. Scope, error classes and sign conventions are in [scope and checks](wide-beam-scope-and-checks.md). The [qualification protocol](wide-beam-cli-protocol.md) was committed as `d612dd776cf2c205c736335664a4816f46658cb2` before scouting or changing admission. The CLI implementation is `9de8d97cda12cbd6534b2406f3611691fca2d2c7` on PR #176's merge `d2aae4d655032eb44a731a2b80ab38596a412745`.
 
 ## Qualified controls
 

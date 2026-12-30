@@ -16,9 +16,10 @@ from .evidence import CheckPlan, DeliveredEvidence
 from .ir import ExecutionLock, ProgramIR
 from .kernel import ExecutionLockV0_2
 from .interface import API_SCHEMA_MODELS
-from .revisions import JournalEntry, ProgramRevision, RevisionDiff
+from .revisions import JournalEntry, ProgramRevision, RevisionDiff, WideBeamPublishedRevision
 from .registry import (
     BAY_REGISTRY, DEFAULT_REGISTRY, NATIVE_BAY_REGISTRY, NATIVE_REGISTRY, PLATE_REGISTRY, REGISTRY_V0_1, THERMAL_REGISTRY,
+    WIDE_BEAM_REGISTRY,
     ArtifactGraph, OperationDescriptor, OpStream,
 )
 from .versions import REGISTRY_VERSION, REGISTRY_VERSION_V0_1
@@ -37,6 +38,7 @@ SCHEMA_MODELS = {
     'mirum_artifact_graph_v0_1.schema.json': ArtifactGraph,
     'mirum_program_diagnostic_v0_1.schema.json': Diagnostic,
     'mirum_program_revision_v0_1.schema.json': ProgramRevision,
+    'mirum_program_revision_v0_2.schema.json': WideBeamPublishedRevision,
     'mirum_program_journal_v0_1.schema.json': JournalEntry,
     'mirum_revision_diff_v0_1.schema.json': RevisionDiff,
     'mirum_check_plan_v0_1.schema.json': CheckPlan,
@@ -66,7 +68,8 @@ def generated() -> dict[str, str]:
         'registry_version': REGISTRY_VERSION,
         'operations': [d.model_dump(mode='json') for d in DEFAULT_REGISTRY.descriptors()],
     })
-    for registry in (BAY_REGISTRY, PLATE_REGISTRY, THERMAL_REGISTRY, NATIVE_REGISTRY, NATIVE_BAY_REGISTRY):
+    for registry in (BAY_REGISTRY, PLATE_REGISTRY, THERMAL_REGISTRY, NATIVE_REGISTRY, NATIVE_BAY_REGISTRY,
+                     WIDE_BEAM_REGISTRY):
         out[f'{registry.version}.json'] = _dump({
             'registry_version': registry.version,
             'operations': [d.model_dump(mode='json') for d in registry.descriptors()],

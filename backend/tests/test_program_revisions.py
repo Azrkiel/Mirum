@@ -37,7 +37,7 @@ class HostStore:
         self.db.execute('PRAGMA foreign_keys=ON')
         self.db.executescript('''
             CREATE TABLE briefs(id TEXT PRIMARY KEY, record TEXT);
-            CREATE TABLE jobs(id TEXT PRIMARY KEY, brief TEXT, record TEXT,
+            CREATE TABLE jobs(id TEXT PRIMARY KEY, brief TEXT, record TEXT, expires REAL,
                 FOREIGN KEY(brief) REFERENCES briefs(id));
             CREATE TABLE publications(job TEXT PRIMARY KEY, record TEXT, expires REAL);
         ''')
@@ -203,7 +203,7 @@ def test_no_foreign_key_into_existing_tables(rs, host):
 
 def test_deleting_jobs_row_with_revisions_present(rs, host, lock, bundle):
     host.db.execute("INSERT INTO briefs VALUES ('b', '{}')")
-    host.db.execute("INSERT INTO jobs VALUES ('j', 'b', '{}')")
+    host.db.execute("INSERT INTO jobs(id, brief, record) VALUES ('j', 'b', '{}')")
     pid = new_program(rs, host)
     rev = in_state(staged(lock, bundle, pid, 1), 'running', bundle)
     raw_insert(host, rs, rev)
