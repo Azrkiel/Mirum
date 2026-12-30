@@ -240,7 +240,14 @@ def _review(client, revision, current_source):
     fields = st.session_state.get('reverie_review_fields', {}).get(rid)
     if fields is None:
         ir = json.loads(client.artifact(rid, 'program-ir'))
-        if ir['capability']['id'] == 'equipment_bay':
+        if ir['capability']['id'] == 'wide_beam':
+            fields = ['specification.' + name for name in (
+                'contract', 'case_id', 'case_sha256', 'length_mm', 'width_mm', 'material_model',
+                'youngs_modulus_mpa', 'poisson_ratio', 'support_region', 'load_region', 'tip_force_n',
+                'readout', 'max_tip_deflection_mm', 'thickness_min_mm', 'thickness_max_mm', 'thickness_mm')]
+            if any(r['id'] == 'permission.stock_mm' for r in ir['requirements']['requirements']):
+                fields.extend(['specification.stock_mm', 'specification.objective'])
+        elif ir['capability']['id'] == 'equipment_bay':
             fields = ['specification.' + name for name in
                       ('length_mm', 'module_count', 'preferred_angle_rad', 'supplier', 'width_mm')]
         elif ir['capability']['id'] == _PICO:
@@ -408,7 +415,7 @@ def render_program(backend, headers, typed, preview=None):
                 st.session_state['reverie_base_parent'] = history['head_revision_id']
                 st.rerun()
         head = next((rev for rev in history['revisions'] if rev['is_current']), None)
-        if head and head['bundle'] and any(row['path'] == 'model.step' for row in head['bundle']['payloads']):
+        if typed is not None and head and head['bundle'] and any(row['path'] == 'model.step' for row in head['bundle']['payloads']):
             with st.expander('AI-assisted beam proposal'):
                 _proposal(client, typed, head)
         guard = st.session_state.get('reverie_proposal_guard')

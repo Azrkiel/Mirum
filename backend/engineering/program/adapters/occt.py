@@ -163,12 +163,15 @@ class OcctAdapter:
     mode = 'native'
 
     def __init__(self, *, python: str | None = None, capability: str = 'rectangular_cantilever'):
-        if capability not in ('rectangular_cantilever', 'equipment_bay', 'editable_plate', 'thermal_bar'):
+        if capability not in ('rectangular_cantilever', 'equipment_bay', 'editable_plate', 'thermal_bar', 'wide_beam'):
             raise ValueError('unsupported OCCT capability')
         self._python = python or sys.executable
         self._capability = capability
 
     def describe(self) -> BackendDescription:
+        if self._capability == 'wide_beam':
+            from ..wide_beam_bridge import wide_beam_description
+            return wide_beam_description()
         if self._capability == 'equipment_bay':
             from engineering.equipment_bay_adapter import describe
             return describe()
@@ -854,16 +857,10 @@ def _kill_token_processes(token: str) -> None:
     """Linux: SIGKILL every process that still carries this worker's MIRUM_PROCESS_TOKEN, as ProcessRunner does
     after a one-shot build (a descendant that left the worker's process group is found this way)."""
     try:
-        from process_runner import ProcessRunner, _token_pids
+        from process_runner import sweep_process_tag
     except ImportError:  # pragma: no cover - backend/ is always on the path where the worker runs
         return
-    for _ in range(5):
-        pids = _token_pids(token)
-        if not pids:
-            return
-        for pid in pids:
-            ProcessRunner._kill_token_process(pid)
-        time.sleep(0.01)
+    sweep_process_tag(b'MIRUM_PROCESS_TOKEN=' + token.encode('ascii'))
 
 
 class WarmConstructWorker:
