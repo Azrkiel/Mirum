@@ -14,6 +14,7 @@ class PlanBinding:
     model: str
     prompt: str = field(repr=False)
     references: tuple = ()  # (file id, role) pairs; a plan made from other files is another plan
+    study_attempt: str | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True)
@@ -60,6 +61,12 @@ class GenerationPlans:
             self._entries[plan_id] = (now + ttl, binding, plan)
             self._drop_oldest_files()
         return plan_id
+
+    def discard(self, plan_id: str, binding: PlanBinding) -> None:
+        with self._lock:
+            entry = self._entries.get(plan_id)
+            if entry is not None and entry[1] == binding:
+                del self._entries[plan_id]
 
     def lookup(self, plan_id: str, binding: PlanBinding) -> GenerationPlan | None:
         with self._lock:

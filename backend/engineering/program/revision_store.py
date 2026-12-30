@@ -20,7 +20,8 @@ from engineering.admission import AdmissionBusy
 from engineering.capabilities import CAPABILITY
 
 from .revisions import (
-    JournalEntry, ProgramRevision, RevisionPayload, RevisionRefusal, can_transition,
+    JournalEntry, ProgramRevision, RevisionPayload, RevisionRefusal, RevisionView, WideBeamPublishedRevision,
+    WideBeamPublishedRevisionV0_1, load_revision, revision_model, can_transition,
 )
 
 __all__ = ['MAX_PROGRAMS', 'MAX_REVISIONS_PER_PROGRAM', 'MAX_STAGED_PER_PROGRAM', 'MAX_PAYLOAD_BYTES',
@@ -74,9 +75,27 @@ def _utc(ts: float) -> datetime:
     return datetime.fromtimestamp(ts, tz=timezone.utc)
 
 
+# Journal key used by an earlier study build; it is outside the published v0_1 key pattern.
+_LEGACY_ELIGIBILITY_KEY = 'wide_beam_eligibility_sha256'
+ELIGIBILITY_KEY = 'wide_beam_eligibility_digest'
+
+
+class WideBeamPublishedRevisionView(RevisionView):
+    revision: WideBeamPublishedRevision | WideBeamPublishedRevisionV0_1
+
+
+def revision_view(revision, **fields):
+    wide = isinstance(revision, (WideBeamPublishedRevision, WideBeamPublishedRevisionV0_1))
+    return (WideBeamPublishedRevisionView if wide else RevisionView)(revision=revision, **fields)
+
+
 def published_revision(revision, seq, bundle, now):
-    return ProgramRevision.model_validate(dict(
-        revision.model_dump(), state='published', published_seq=seq, bundle=bundle, updated_at=now))
+    model = revision_model(bundle)
+    if model is WideBeamPublishedRevision and revision.lock.capability_id != 'wide_beam':
+        raise ValueError('Private build bundle requires a wide-beam revision')
+    return model.model_validate(dict(
+        revision.model_dump(), schema_version=model.model_fields['schema_version'].default,
+        state='published', published_seq=seq, bundle=bundle, updated_at=now))
 
 
 class RevisionStore:
@@ -109,8 +128,11 @@ class RevisionStore:
 
     def retire(self, db, program_id: str) -> None:
         """Remove one history after the operator has durably archived and rechecked it."""
+        from .wide_beam_attempts import retire_program
+
         db.execute('DELETE FROM program_evidence WHERE revision_id IN '
                    '(SELECT id FROM program_revisions WHERE program_id=?)', (program_id,))
+        retire_program(db, program_id)
         # SQLite rolls back the trigger change with the data on interruption.
         db.execute('DROP TRIGGER program_journal_no_delete')
         db.execute('DELETE FROM program_journal WHERE program_id=?', (program_id,))
@@ -136,9 +158,12 @@ class RevisionStore:
         for row in db.execute('SELECT * FROM program_journal WHERE program_id=? ORDER BY seq',
                               (program_id,)).fetchall():
             try:
+                detail = json.loads(row['detail'])
+                if isinstance(detail, dict) and _LEGACY_ELIGIBILITY_KEY in detail:
+                    detail[ELIGIBILITY_KEY] = detail.pop(_LEGACY_ELIGIBILITY_KEY)
                 out.append(JournalEntry(seq=row['seq'], program_id=row['program_id'],
                                         revision_id=row['revision_id'], event=row['event'],
-                                        detail=json.loads(row['detail']), created_at=_utc(row['created'])))
+                                        detail=detail, created_at=_utc(row['created'])))
             except (ValidationError, ValueError, TypeError) as exc:
                 raise RuntimeError('Program journal row is altered') from exc
         return tuple(out)
@@ -221,8 +246,8 @@ class RevisionStore:
         row is not running or the head is not ``expected_head``."""
         if revision.state != 'running':
             raise ValueError('promote takes the running record')
-        row = db.execute('SELECT state FROM program_revisions WHERE id=?', (revision.revision_id,)).fetchone()
-        if row is None or row['state'] != 'running':
+        row = db.execute('SELECT state, cancel FROM program_revisions WHERE id=?', (revision.revision_id,)).fetchone()
+        if row is None or row['state'] != 'running' or row['cancel']:
             return None
         cur = db.execute('UPDATE programs SET head=?, head_seq=head_seq+1, updated=? WHERE id=? AND head IS ?',
                          (revision.revision_id, self.clock(), revision.program_id, expected_head))
@@ -252,7 +277,7 @@ class RevisionStore:
         if cur.rowcount != 1:
             return RevisionRefusal(('stale_parent',))
         seq = db.execute('SELECT head_seq FROM programs WHERE id=?', (revision.program_id,)).fetchone()[0]
-        restored = ProgramRevision.model_validate(dict(revision.model_dump(), published_seq=seq))
+        restored = type(revision).model_validate(dict(revision.model_dump(), published_seq=seq))
         self._insert(db, restored, None, self.clock())
         self.append_journal(db, restored.program_id, restored.revision_id, 'restored', detail)
         return restored
@@ -267,7 +292,7 @@ class RevisionStore:
 
     def _load(self, row) -> ProgramRevision:
         try:
-            rev = ProgramRevision.model_validate_json(row['record'])
+            rev = load_revision(row['record'])
         except (ValidationError, ValueError, TypeError) as exc:
             raise RuntimeError('Program revision record is altered') from exc
         if rev.revision_id != row['id'] or rev.program_id != row['program_id']:

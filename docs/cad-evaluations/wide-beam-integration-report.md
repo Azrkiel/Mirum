@@ -16,7 +16,7 @@ PR #177 added the case and CLI in `backend/cad_evaluations/`, the CLI tests in `
 
 ## Requirement and attempt evidence
 
-Case `wide-cantilever-50n`, contract `mirum-cad-wide-beam-v1`, canonical case SHA-256 `8f18af1208e73733b9c3aaf07d4b3ed83d9c959f47e368f32d935b13684e0820`. A 100 × 20 mm uniform rectangular prism is fixed on its entire root face. Uniform traction on the opposite face carries a 50 N resultant in +Z. The material is linear elastic with E = 70,000 MPa and ν = 0.30. Compare the area-weighted mean +Z displacement with 0.500 mm. A pass requires the entire numerical interval below the limit, a fail requires the entire interval above it, and contact gives an inconclusive result.
+Case `wide-cantilever-50n`, contract `mirum-cad-wide-beam-v1`, canonical case SHA-256 `8f18af1208e73733b9c3aaf07d4b3ed83d9c959f47e368f32d935b13684e0820`. That digest is the version 1 case used by the receipts below. The linked file now names receipt schema `mirum-cad-wide-beam-score/2`, its only change, and its canonical SHA-256 is `cf3a0dcf5f15e32f9b1e155c68ba41f8e1f76b2f8680e90582e7b1e399ea1806`. A 100 × 20 mm uniform rectangular prism is fixed on its entire root face. Uniform traction on the opposite face carries a 50 N resultant in +Z. The material is linear elastic with E = 70,000 MPa and ν = 0.30. Compare the area-weighted mean +Z displacement with 0.500 mm. A pass requires the entire numerical interval below the limit, a fail requires the entire interval above it, and contact gives an inconclusive result.
 
 | Offline attempt and receipt | STEP input (thickness) | Primary mean (mm) | Numerical interval (mm) | Verdict | Native scoring wall (s) | Peak process RSS (GiB) |
 |---|---|---:|---:|---|---:|---:|

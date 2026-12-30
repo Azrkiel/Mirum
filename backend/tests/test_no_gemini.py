@@ -38,7 +38,6 @@ ALLOWED_LINES = {
     'backend/engineering/program/__init__.py': ['google.genai, fastapi or httpx (a test pins this)'],
     'backend/engineering/proposer.py': ["# 'gemini' is only ever read back: audit records written before 2026-12-22",
                                         "provider: Literal['chatgpt', 'gemini', 'fixture']"],
-    'backend/process_runner.py': ["'SIG', 'COOKIE', 'SESSION', 'GOOGLE_', 'GEMINI_')"],
     'chatgpt_connection/provider.py': ['RESOURCE = "https://api.openai.com/v1"'],
     'data_pipeline/deepcad_to_cadquery.py': ['Switched off (2026-12-22): this used Gemini',
                                              'DeepCAD annotation used Gemini and is switched off'],
