@@ -15,6 +15,41 @@ from tests.test_program_interface_parity import BASE, TOKEN, V1, bridge, http_he
 from tests.test_program_thermal_units import SOURCE
 
 
+def test_reviewed_thermal_compile_deadline_is_not_corruption(tmp_path, monkeypatch):
+    from engineering.program import transactions
+    with parity_app(tmp_path, monkeypatch, 'native', strict=True) as world:
+        headers = http_headers(CLIENT)
+        pid = world.c.post(f'{V1}/programs', headers=headers).json()['program_id']
+        rid = review(world, stage(world, pid, SOURCE))
+        url = f'{V1}/programs/{pid}/history'
+        before = world.c.get(url, headers=headers).json()
+        compiler = transactions.compile_source
+
+        def overdue(*args, **kwargs):
+            ticks = iter((0.0, 3.0))
+            return compiler(*args, **kwargs, clock=lambda: next(ticks, 3.0))
+
+        monkeypatch.setattr(transactions, 'compile_source', overdue)
+        response = world.c.post(f'{V1}/revisions/{rid}/run', headers=headers)
+        assert response.status_code == 503, response.text
+        assert response.json()['code'] == 'deadline_exceeded'
+        assert response.json()['retryable'] is True
+        # Inject changed source at the load boundary without touching stored bytes.
+        gate = world.service._gate
+
+        def altered(*args, **kwargs):
+            stop, (rev, cancel, payload) = gate(*args, **kwargs)
+            return stop, (rev, cancel, payload.model_copy(update={'source': payload.source + '\n'}))
+
+        monkeypatch.setattr(world.service, '_gate', altered)
+        refused = world.c.post(f'{V1}/revisions/{rid}/run', headers=headers)
+        assert refused.status_code == 409, refused.text
+        assert refused.json()['code'] == 'record_altered'
+        assert world.c.get(url, headers=headers).json() == before
+        with world.service.store.transaction() as db:
+            assert not db.execute('SELECT 1 FROM jobs').fetchone()
+
+
 @pytest.mark.skipif(os.name != 'posix', reason='native subprocess isolation requires POSIX')
 def test_thermal_review_verification_and_archive(tmp_path, monkeypatch):
     with parity_app(tmp_path, monkeypatch, 'native', strict=True) as world:

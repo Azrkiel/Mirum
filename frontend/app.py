@@ -329,7 +329,7 @@ def fetch_route(prompt: str) -> dict | str | None:
 
 
 def stream_pipeline(prompt: str, progress_ph, selection: GenerationSelection, plan_id: str,
-                    confirmed_dimensions: list[str] | None = None) -> None:
+                    confirmed_dimensions: list[str] | None = None, *, study_attempt: str | None = None) -> str | None:
     """Stream SSE events from /generate, updating session state."""
     steps, idx = [], {}
     script_code, glb_bytes = "", None
@@ -348,14 +348,14 @@ def stream_pipeline(prompt: str, progress_ph, selection: GenerationSelection, pl
     struct_report = None  # Phase 6: structural & flight-envelope report
     reference_comparison = None
     geometry_cert = None  # G-05: geometry certificate
-    # Phase 3: opt-in aerodynamic analysis (checkbox state lives in session)
-    run_aero = bool(st.session_state.get("run_aero", False))
-    run_struct = bool(st.session_state.get("run_struct", False))
+    # Frozen study requests must not inherit the operator's ordinary analysis toggles.
+    run_aero = study_attempt is None and bool(st.session_state.get("run_aero", False))
+    run_struct = study_attempt is None and bool(st.session_state.get("run_struct", False))
 
     try:
         with _generation_client() as client, client.post(
             f"{BACKEND_URL}/generate",
-            headers=selection.headers(),
+            headers={**selection.headers(), **({"X-Mirum-Study-Attempt": study_attempt} if study_attempt else {})},
             json={**selection.payload(prompt), "plan_id": plan_id,
                   "run_aero": run_aero, "run_struct": run_struct,
                   **({"confirmed_dimensions": confirmed_dimensions} if confirmed_dimensions else {})},
@@ -386,6 +386,8 @@ def stream_pipeline(prompt: str, progress_ph, selection: GenerationSelection, pl
                 step, status = ev["step"], ev["status"]
 
                 if step == "route":
+                    if study_attempt:
+                        raise ValueError("Study generation cannot follow a route")
                     if apply_route(ev, prompt):
                         return
                     continue
@@ -499,6 +501,7 @@ def stream_pipeline(prompt: str, progress_ph, selection: GenerationSelection, pl
     else:
         st.session_state.status = "Ready"
         progress_ph.empty()
+        return run_id
 
 
 def run_script(script: str) -> None:
@@ -570,13 +573,15 @@ def run_script(script: str) -> None:
 
 
 def _fetch_generation_preview(
-    endpoint: str, prompt: str, selection: GenerationSelection, timeout: int,
+    endpoint: str, prompt: str, selection: GenerationSelection, timeout: int, *, study: bool = False,
+    study_attempt: str | None = None,
 ) -> dict | None:
     try:
         with _generation_client() as client:
             response = client.post(
                 f"{BACKEND_URL}/{endpoint}",
-                headers=selection.headers(),
+                headers={**selection.headers(), **({"X-Mirum-Study-Attempt": study_attempt}
+                                                    if study and study_attempt else {})},
                 json=selection.payload(prompt),
                 allow_redirects=False,
                 timeout=timeout,
@@ -599,6 +604,10 @@ def _fetch_generation_preview(
             forget_uploads()
         st.error(detail if isinstance(detail, str) else "Could not load the generation preview.")
         return None
+    if "route" in data and study:
+        # A frozen study slot must not switch workflow; the caller records preview_failed.
+        st.error("This study prompt matched a checked capability, so the slot cannot run.")
+        return None
     if isinstance(data.get("route"), dict):
         if not apply_route(data["route"], prompt):
             st.error("This request matched a checked capability this page cannot open. Please reload.")
@@ -618,8 +627,10 @@ def fetch_clarifications(prompt: str, selection: GenerationSelection) -> list[st
     return questions
 
 
-def fetch_plan(prompt: str, selection: GenerationSelection) -> dict | None:
-    data = _fetch_generation_preview("plan", prompt, selection, timeout=310)
+def fetch_plan(prompt: str, selection: GenerationSelection, *, study: bool = False,
+               study_attempt: str | None = None) -> dict | None:
+    data = _fetch_generation_preview("plan", prompt, selection, timeout=310, study=study,
+                                     study_attempt=study_attempt)
     if data is None:
         return None
     if data.get("status") == "ok" and isinstance(data.get("plan_id"), str) and data["plan_id"]:
@@ -655,7 +666,7 @@ def _preview_generation(prompt: str, selection: GenerationSelection, progress_ph
         st.rerun()
 
 
-def render_plan_review(plan: dict) -> bool:
+def render_plan_review(plan: dict, *, study=False) -> bool:
     """Show the assembly plan for user review. Returns True if user approves."""
     st.subheader(f"{'Part' if plan['is_single_part'] else 'Assembly'} plan — {plan['assembly_name']}")
     st.caption(f"{plan['part_count']} part(s) · {'Single part' if plan['is_single_part'] else 'Assembly'}")
@@ -681,10 +692,13 @@ def render_plan_review(plan: dict) -> bool:
     col_ok, col_cancel = st.columns([1, 1])
     with col_ok:
         _approve = "Generate part" if plan["is_single_part"] else "Generate assembly"
-        if st.button(_approve, type="primary", use_container_width=True, key="plan_approve"):
+        if st.button(_approve, type="primary", use_container_width=True, key="study_approve" if study else "plan_approve"):
             return True
     with col_cancel:
-        if st.button("Cancel", use_container_width=True, key="plan_cancel"):
+        if st.button("Cancel", use_container_width=True, key="study_cancel" if study else "plan_cancel"):
+            if study:
+                st.session_state.study_cancelled = True
+                return False
             _clear_generation_preview()
             st.rerun()
     return False
@@ -1216,6 +1230,11 @@ with inputs_col:
             key="run_struct",
             help="Simplified wing-box and flight-envelope estimates, not engineering certification.",
         )
+        if os.environ.get("MIRUM_STUDY_UI") == "1":
+            from study_ui import render as render_study
+            render_study(st, BACKEND_URL, _generation_client, _auth_headers, "chatgpt", chatgpt_account,
+                         lambda _provider, account: GenerationSelection(account), fetch_plan, render_plan_review, stream_pipeline)
+
         generate = st.button(
             "Generate model", key="generate_model", type="primary", use_container_width=True,
             disabled=not references_ready or not (prompt.strip() or references),

@@ -7,25 +7,28 @@ only pydantic, the stdlib and the pure program/contracts modules. Every validato
 from __future__ import annotations
 
 from dataclasses import dataclass
+import json
 from typing import Annotated, Literal
 
 from pydantic import (
     AwareDatetime, ConfigDict, Field, StringConstraints, field_validator, model_validator,
 )
 
+from engineering.contracts import PrivateBuildBundleIdentity
 from engineering.contracts import BundleIdentity, ContractModel
 from engineering.contracts import Sha256 as _Sha256
 
 from .hashing import canonical_json
 from .ir import ProgramIR
 from .kernel import ExecutionLockV0_2, ExecutionLockV0_3
-from .versions import PROGRAM_JOURNAL_VERSION, PROGRAM_REVISION_VERSION
+from .versions import PROGRAM_JOURNAL_VERSION, PROGRAM_REVISION_VERSION, PROGRAM_REVISION_VERSION_V0_2
 
 __all__ = [
     'REVISION_KINDS', 'REVISION_STATES', 'TERMINAL_STATES', 'TRANSITIONS', 'JOURNAL_EVENTS',
     'REFUSAL_REASONS', 'MAX_SOURCE_BYTES', 'MAX_IR_JSON_BYTES', 'MAX_LOCK_JSON_BYTES',
     'MAX_DETAIL_KEYS', 'MAX_DETAIL_VALUE_CHARS', 'can_transition', 'RevisionRefusal',
-    'ProgramRevision', 'RevisionPayload', 'JournalEntry', 'RevisionView', 'build_payload',
+    'ProgramRevision', 'WideBeamPublishedRevision', 'WideBeamPublishedRevisionV0_1', 'revision_model',
+    'load_revision', 'RevisionPayload', 'JournalEntry', 'RevisionView', 'build_payload',
 ]
 
 REVISION_KINDS = ('edit', 'restore', 'rebuild')
@@ -147,6 +150,38 @@ class ProgramRevision(ContractModel):
             if self.kind == 'rebuild' and (self.derived_from is None or self.parent is None):
                 raise ValueError('rebuild needs parent and derived_from')
         return self
+
+
+class WideBeamPublishedRevision(ProgramRevision):
+    """v0_2: a published wide-beam revision keeps the discriminator of its private build envelope."""
+
+    schema_version: Literal['mirum_program_revision_v0_2'] = PROGRAM_REVISION_VERSION_V0_2
+    bundle: PrivateBuildBundleIdentity
+
+
+class WideBeamPublishedRevisionV0_1(ProgramRevision):
+    """Reader for rows an earlier study build stored under the v0_1 name. Never written."""
+
+    bundle: PrivateBuildBundleIdentity
+
+
+def revision_model(bundle):
+    """The model that writes a published revision with this bundle."""
+    return WideBeamPublishedRevision if isinstance(bundle, PrivateBuildBundleIdentity) else ProgramRevision
+
+
+def load_revision(text: str) -> ProgramRevision:
+    """Validate a stored revision record with the model of its own shape and version. Fails closed."""
+    data = json.loads(text)
+    bundle = data.get('bundle') if isinstance(data, dict) else None
+    if not (isinstance(bundle, dict) and bundle.get('kind') == 'private_build'):
+        return ProgramRevision.model_validate_json(text)
+    model = (WideBeamPublishedRevisionV0_1 if data.get('schema_version') == PROGRAM_REVISION_VERSION
+             else WideBeamPublishedRevision)
+    revision = model.model_validate_json(text)
+    if revision.lock.capability_id != 'wide_beam' or revision.state != 'published':
+        raise ValueError('Private build bundle requires a published wide-beam revision')
+    return revision
 
 
 class RevisionPayload(ContractModel):
