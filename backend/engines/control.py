@@ -18,6 +18,8 @@ import numpy as np
 from .layout import Layout, turning
 
 TEETH, GAP = 60, 2
+LAST = 6  # teeth: in the first cycle the way to a spark is told from these
+LEAST = 40e-6  # s: a spark that comes sooner after a tooth has to be planned from the tooth before
 SCATTER = 0.06  # degrees: how far the edges of a good wheel and sensor lie off their place, rms
 CLOCK = 1e-6  # s: the step of the timers that switch the outputs
 SWITCH = 2e-6  # s: how much the moment varies at which the coil's current is really cut
@@ -124,15 +126,16 @@ def run(q: Layout, rpm: float, advance: float, *, pulse: float, inertia: float, 
     half = dwell > room
     if half:
         dwell = float(np.interp(volts, *COIL_LOW)) * 1e-3
-    gaps, cam_seen = [], 0
+    gaps, cam_seen, cam_since = [], 0, False
     pending = {}
+    cycle = (TEETH - GAP) * period // 360
     position = None
     for k, t in enumerate(edges):
         if k == 0:
             continue
         gaps.append(t - edges[k - 1])
         if len(gaps) >= 3 and gaps[-1] > 1.8 * gaps[-2] and gaps[-2] < 1.4 * gaps[-3]:  # the missing teeth
-            count, synced = 0, True
+            count, synced, cam_since = 0, True, False
             if turn_known is not None:
                 turn_known += 1
         elif count is not None:
@@ -141,20 +144,35 @@ def run(q: Layout, rpm: float, advance: float, *, pulse: float, inertia: float, 
                 count, synced = None, False
         while cam_seen < len(cam) and cam[cam_seen] < t:
             if cam[cam_seen] > edges[k - 1] and count is not None:
-                turn_known = 0  # the cam's edge comes in the first turn of the cycle
+                turn_known, cam_since = 0, True  # the cam's edge comes in the first turn of the cycle
             cam_seen += 1
+        if synced and turn_known is None and count * pitch > 90.0 + pitch and not cam_since:
+            turn_known = 1  # its place went by without an edge, so this is the second turn
         if not synced or turn_known is None or count is None:
             continue
         position = (count * pitch + 360 * (turn_known % 2)) % period
-        slow = gaps[-1] / pitch if count > 0 else gaps[-1] / (pitch * (GAP + 1))  # s for each degree, from the last teeth
-        if len(gaps) > 2 and count > 1:
-            slow += 0.5 * (gaps[-1] - gaps[-2]) / pitch  # and how it changes
+        speed = pitch * (1 if count > 0 else GAP + 1) / gaps[-1]  # degrees for each s
+        reach = pitch * (GAP + 1) + 2.0 + LEAST * speed  # across the missing teeth to a spark that is too near to the first tooth after them
+        # How long the shaft takes to each of the next teeth. It slows down and speeds up in the same places every cycle, so the last cycle tells it, made faster or slower by as much as the last four teeth were.
+        ago = k - cycle
+        if ago >= 4:
+            pace = (t - edges[k - 4]) / (edges[ago] - edges[ago - 4])
+            place = np.cumsum([0.0, *(pitch * (GAP + 1 if (count + n) % (TEETH - GAP) == 0 else 1) for n in range(1, 6))])
+            after = (edges[ago:ago + 6] - edges[ago]) * pace
+        else:  # no cycle is known yet: a parabola through the last teeth, which also has how the speed changes
+            place = np.arange(0.0, reach + 1.0)
+            if k >= LAST:
+                back = -np.cumsum([0.0, *(pitch * (GAP + 1 if (count - n) % (TEETH - GAP) == 0 else 1) for n in range(LAST))])
+                a, b, _ = np.polyfit(back, edges[k - LAST:k + 1][::-1] - t, 2)
+                after = (a * place + b) * place
+            else:
+                after = place / speed
         for f in fires:
             want = (f - advance) % period
             ahead = (want - position) % period
-            # the last tooth from which the spark can still be planned sets it; two degrees more, for a spark just after the missing teeth
-            if ahead < pitch * (GAP + 1) + 2.0 and ahead * slow > 40e-6:
-                at = t + ahead * slow
+            # the last tooth from which the spark can still be planned sets it
+            if ahead < reach and (wait := float(np.interp(ahead, place, after))) > LEAST:
+                at = t + wait
                 pending[f, int((k) // (TEETH - GAP))] = (at, want)
                 found.append((f, want, at, t))
     # the last plan before each spark is the one that counts

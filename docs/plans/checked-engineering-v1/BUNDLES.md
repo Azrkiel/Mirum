@@ -35,7 +35,10 @@ stream closes, including error/disconnect paths. A filename or filesystem path i
 never accepted from a caller. Native accepted formats require a committed job.
 The explicit envelope argument is only an internal publisher-test seam.
 
-Expiry rejects new leases at six hours. Existing streams keep their files until
+Expiry rejects new leases at six hours. For a program revision the six hours run from
+publication: the transaction that moves the accepted head sets the expiry of the package
+and of its job. For a run without a published revision they run from storage. A restore
+does not renew them. Existing streams keep their files until
 the last lease closes. Expiry removes packages and private brief/draft input,
 compacts job state to `engineering_expired_run_v1`, and preserves known-ID/expiry
 information and idempotency for seven days. Expired records contain identities,
