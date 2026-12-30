@@ -252,7 +252,8 @@ def airs(body: Body, trips, *, speed: float = 20.0, along: int = 56, around: int
         lean = velocity[:outer.keep].reshape(*shape, 3)[..., 0] / np.maximum(v, 1e-6)
         # Air that has let go still rubs. Theory says nothing about it here, so it counts as a plain turbulent plate would.
         plate = 0.0592 * np.maximum(path * speed / NU, 1e3) ** -0.2
-        friction = 2 * float((np.where(gone, plate, rub) * v**2 * size * np.where(gone, np.abs(lean), lean)).sum()) * 1e6
+        # Where the air outside turns back, as in front of a steep bulge, its rubbing is a cost as well and never a push forward.
+        friction = 2 * float((np.where(gone, plate, rub) * v**2 * size * np.abs(lean)).sum()) * 1e6
         # Without friction the push on nose and tail cancels out. What is left is what the layer took from the tail.
         rest = np.arange(len(whole)) >= outer.keep
         ideal = still[:outer.keep].reshape(shape)
