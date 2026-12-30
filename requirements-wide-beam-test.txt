@@ -1,0 +1,4 @@
+# Test-only solver packages for the offline native gate (Dockerfile.verify), so that the wide-beam settings worker runs there.
+# No reviewed result comes from them: those need the pinned image of tools/wide_beam_fea/Dockerfile, which has gmsh 4.8.4.
+scikit-fem==11.0.0 --hash=sha256:cc9f2f2ab0f608f228a72f1eb53e0efb93c900991aad0ca355d9355b5034fe5f
+gmsh==4.11.1 --hash=sha256:69d56865d80e6e7bdb665426333487bc3679bc778b9fee500eb8cf0d2714ad99

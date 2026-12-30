@@ -1,4 +1,6 @@
 """The shared Hypothesis profiles keep CI reproducible and let the nightly run search wider."""
+import importlib.util
+
 import pytest
 
 pytest.importorskip('hypothesis')
@@ -46,3 +48,13 @@ def test_conftest_loaded_the_profile():
     # The gate runs with no HYPOTHESIS_PROFILE, so the active defaults must be the ci profile's.
     if hp.profile_name() == 'ci':
         assert settings.default.derandomize is True and settings.default.database is None
+
+
+def test_a_second_copy_of_the_module_changes_no_profile():
+    """``tests.hypothesis_profiles`` and ``backend.tests.hypothesis_profiles`` are the same file, loaded twice when both names are imported; by then a profile is active."""
+    before = {name: settings.get_profile(name) for name in hp.SCALE}
+    spec = importlib.util.spec_from_file_location('second_copy_of_hypothesis_profiles', hp.__file__)
+    spec.loader.exec_module(importlib.util.module_from_spec(spec))
+    for name, was in before.items():
+        now = settings.get_profile(name)
+        assert (now.derandomize, now.database is None, now.deadline) == (was.derandomize, was.database is None, was.deadline), name
