@@ -16,9 +16,11 @@ on:
       - "docs/components.md"
       - "docs/chips.md"
       - "docs/devices.md"
+      - "docs/cars/**"
       - "docs/engines/**"
       - "examples/assemblies/**"
       - "examples/boards/**"
+      - "examples/cars/**"
       - "examples/chips/**"
       - "examples/circuits/**"
       - "examples/devices/**"
@@ -280,6 +282,10 @@ jobs:
         run: |
           "$(uv tool dir --bin)/mirum" engine examples/engines/evolved --no-view --out engines
           "$RUNNER_TEMP/browser/bin/python" mirum_terminal/tests/engine_in_browser.py shots/engine engines/*/engine.html
+      - name: Build the car that a search found and turn it in Chrome
+        run: |
+          "$(uv tool dir --bin)/mirum" car examples/cars/evolved --no-view --out cars
+          "$RUNNER_TEMP/browser/bin/python" mirum_terminal/tests/car_in_browser.py shots/car cars/*/view.html
       - name: Make a board, open its KiCad files again and use both pages in Chrome
         run: |
           mirum="$(uv tool dir --bin)/mirum"

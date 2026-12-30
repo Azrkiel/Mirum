@@ -4,6 +4,7 @@
 for number: the same Reynolds number, and forces that scale with the square of the size."""
 from __future__ import annotations
 
+import re
 import shutil
 from pathlib import Path
 
@@ -11,6 +12,8 @@ import numpy as np
 
 SCALE = 16.0
 SPEED = 70.0  # m/s at full size
+ROUGH = {'cell': 28.0, 'layers': 4, 'steps': 150}  # what the learned air learns from: a minute or two
+SETTLED = {'cell': 28.0, 'layers': 4, 'steps': 600}  # what decides between finalists: the mean of many steps, within 3 % in drag of a grid with nearly three times the cells
 
 
 def mesh(shell, along=260, around=140):
@@ -69,8 +72,16 @@ def pieces(car, folder: Path, fast=False, level=(4, 5)):
     return out
 
 
-def solve(car, folder: Path, *, fast=False, cores=4, steps=300, keep=False, cell=20.0, layers=5) -> dict:
-    """m2 of drag and downforce of the shell with its wheels, and where the downforce acts (m from the nose). ``cell``: mm of the widest cells at model size; 20 is the fine answer, 28 a rough one in a quarter of the time."""
+def _average(case: Path, steps: int, saves=12):
+    """The air behind a blunt car never comes to rest, and a single step can be off by a third in downforce. So a long run saves many steps of its last six tenths, and ``rans.read_forces`` takes the mean of all of them."""
+    file = case / 'system/controlDict'
+    text = re.sub(r'writeInterval \d+', f'writeInterval {max(round(0.6 * steps / saves), 1)}', file.read_text())
+    file.write_text(re.sub(r'purgeWrite \d+', f'purgeWrite {saves}', text))
+
+
+def solve(car, folder: Path, *, fast=False, cores=4, steps=600, keep=False, cell=24.0, layers=5) -> dict:
+    """m2 of drag and downforce of the shell with its wheels, and where the downforce acts (m from the nose). ``cell``: mm of the widest cells at model size.
+    ``swing``: half the range of the drag over the steps that were averaged."""
     from smooth import rans
     folder = Path(folder)
     if folder.exists():
@@ -79,6 +90,8 @@ def solve(car, folder: Path, *, fast=False, cores=4, steps=300, keep=False, cell
     size = car.shell(fast).sized
     box = (0.0, size['length'] * 1e3 / SCALE, size['width'] / 2 * 1e3 / SCALE, size['height'] * 1e3 / SCALE)
     rans.write_case(folder / 'case', bits, box=box, speed=SPEED * SCALE, cores=cores, steps=steps, every=max(steps // 10, 10), cell=cell, layers=layers)
+    if steps >= 300:
+        _average(folder / 'case', steps)
     rans.solve(folder / 'case', cores=cores)
     found = rans.read_forces(folder / 'case', [p.name for p in bits], speed=SPEED * SCALE)
     k = SCALE**2 / 1e6

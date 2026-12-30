@@ -42,10 +42,10 @@ def fits_together(seed: int):
 
 
 def case(car, fast: bool, *, cores=4, origin='random') -> dict:
-    from ..flow import solve
+    from ..flow import ROUGH, solve
     from ..learned import traits
     with tempfile.TemporaryDirectory() as folder:
-        found = solve(car, Path(folder) / 'run', fast=fast, cores=cores, steps=150, cell=28, layers=4)
+        found = solve(car, Path(folder) / 'run', fast=fast, cores=cores, **ROUGH)
     return {'x': traits(car, fast).round(6).tolist(), 'fast': fast, 'drag': found['drag'], 'down': found['down'], 'turn': found['turn'], 'swing': found['swing'], 'from': origin}
 
 

@@ -58,7 +58,7 @@ What to take from it:
 | Twist of a closed tube, finite elements | Bredt's formula | 4.5 % |
 | Bending of a sandwich strip, finite elements | Beam theory | 2 % |
 | Stiffness of a tub, quick rule | Finite elements on 26 random tubs | 11 % (one spread) |
-| Drag of a body, rough 3D solution | Fine 3D solution on two cars | 3 % |
+| Drag of a body, 3D solution averaged over many steps | The same on a grid with nearly three times the cells | 3 % |
 | Weights of all parts together | GMA T.50, 986 kg | set to it |
 
 ## The learned air
@@ -73,3 +73,8 @@ A 3D solution takes minutes, and a search asks for the air a hundred thousand ti
 
 Leaders of a search are cars that such an estimate is too kind to. That is why the search is always told the worse end of the estimate, and why the finalists' own air is solved in 3D before one of them wins. Wing, flaps, fin and what the radiators take are not in the 3D
 solution of the body: they are rules on top of it.
+
+### Air that does not come to rest
+
+The air behind these cars swings from side to side of a mean and never settles. On the car that won, single moments of one long solution gave between 0.58 and 0.69 m2 of drag, and between 0.2 and 0.8 m2 of downforce on the rear axle. The learned air learned from short solutions that stop after 150 steps, which made that car look 13 % too slippery.
+So the finalists get 600 steps, and what counts is the mean of the last 360 of them.

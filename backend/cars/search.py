@@ -1,0 +1,255 @@
+"""Cars that grow: from random plans with random numbers to a few that stand every check.
+
+1. Random plans (which engine, one or two, where, who sits where, which wheels, a fan or none), each with its numbers searched for a while.
+2. The best have children: another place for the engine, another engine, other seats, a fan added. A child starts from its parent's numbers. New random plans keep coming in. Weak ones go.
+3. The best few of different kinds are searched for longer.
+4. Their air is solved in 3D (``flow.py``), the quick estimate learns from what came out, and they are searched on with that. Only what stands there counts.
+
+No car that exists is read here, neither as a start nor as a shape."""
+from __future__ import annotations
+
+import os
+from concurrent.futures import ProcessPoolExecutor
+from contextlib import nullcontext
+from dataclasses import dataclass, replace
+
+import numpy as np
+
+from . import motor
+from .car import NAMES, PLACES, SEATS, Built, Plan, decode
+from .judge import judge
+
+
+POWER = (800e3, 2600e3)  # W of all engines together
+
+
+@dataclass(frozen=True)
+class Brief:
+    drive: str = 'petrol'  # petrol, hybrid or any
+    engine: str = 'any'  # a key of engines/
+    fan: str = 'any'  # yes, no or any
+
+
+@dataclass(eq=False)
+class Grown:
+    plan: Plan
+    numbers: np.ndarray  # in the unit cube
+    value: float
+    born: str = 'random'
+    tried: int = 0
+
+
+def allowed(plan: Plan, brief: Brief) -> bool:
+    kw = motor.cards()[plan.engine]['power'] * plan.engines
+    if not POWER[0] < kw < POWER[1]:  # too weak for the speed, or more heat than two radiators can shed
+        return False
+    if plan.hybrid != (brief.drive == 'hybrid') and brief.drive != 'any':
+        return False
+    if plan.hybrid and (plan.drive == 'all' or plan.place in ('front', 'both')):  # the motors need the place of the front differential
+        return False
+    if plan.place == 'both' and plan.drive != 'all':
+        return False
+    return (brief.engine in ('any', plan.engine)) and (brief.fan == 'any' or plan.fan == (brief.fan == 'yes'))
+
+
+def random_plan(rng, brief: Brief) -> Plan:
+    keys = sorted(motor.cards())
+    while True:
+        plan = Plan(str(rng.choice(keys)), str(rng.choice(PLACES)), str(rng.choice(SEATS)), str(rng.choice(['rear', 'all'])), bool(rng.random() < 0.5), bool(rng.random() < 0.5))
+        plan = replace(plan, hybrid=False) if brief.drive == 'petrol' else replace(plan, hybrid=True) if brief.drive == 'hybrid' else plan
+        if allowed(plan, brief):
+            return plan
+
+
+def child(rng, plan: Plan, brief: Brief) -> Plan:
+    for _ in range(300):
+        what = rng.choice(['engine', 'engine', 'place', 'place', 'seats', 'drive', 'fan', 'hybrid'])
+        new = plan
+        if what == 'engine':
+            new = replace(plan, engine=str(rng.choice(sorted(motor.cards()))))
+        elif what == 'place':
+            new = replace(plan, place=str(rng.choice(PLACES)))
+            if new.engines != plan.engines:  # one engine becomes two smaller ones, or the other way round
+                fits = [k for k, c in sorted(motor.cards().items()) if POWER[0] < c['power'] * new.engines < POWER[1]]
+                new = replace(new, engine=str(rng.choice(fits)))
+            if new.place == 'both':
+                new = replace(new, drive='all')
+        elif what == 'seats':
+            new = replace(plan, seats=str(rng.choice(SEATS)))
+        elif what == 'drive':
+            new = replace(plan, drive='rear' if plan.drive == 'all' else 'all')
+        elif what == 'fan':
+            new = replace(plan, fan=not plan.fan)
+        elif brief.drive == 'any':
+            new = replace(plan, hybrid=not plan.hybrid)
+        if new != plan and allowed(new, brief):
+            return new
+    return plan
+
+
+def score(plan: Plan, u, fix=None) -> float:
+    try:
+        return judge(Built(plan, decode(u)), hasty=True, solved=fix)['value']
+    except (ValueError, FloatingPointError, np.linalg.LinAlgError, ZeroDivisionError):
+        return 1e6
+
+
+def grow(task: tuple) -> Grown:
+    """The numbers of one plan, searched for some generations."""
+    from engines.evolve import Evolution
+    plan, start, sigma, rounds, many, seed, born, *fix = task
+    fix = fix[0] if fix else None
+    np.seterr(all='ignore')
+    rng = np.random.default_rng(seed)
+    tried = 0
+    if start is None:
+        u = rng.random((2 * many, len(NAMES)))
+        values = [score(plan, x, fix) for x in u]
+        start, tried = u[int(np.argmin(values))], len(u)
+    walk = Evolution(start, sigma=sigma, many=many, seed=seed)
+    for _ in range(rounds):
+        walk.tell(np.array([score(plan, x, fix) for x in walk.ask()]))
+        tried += many
+        if walk.spread < 1.5e-3:
+            break
+    best, value = walk.best, walk.value
+    first = score(plan, start, fix)
+    if first < value:
+        best, value = start, first
+    return Grown(plan, best, float(value), born, tried + 1)
+
+
+EFFORT = {'quick': dict(plans=8, rounds=1, children=4, keep=3, first=12, later=12, last=20, many=14, finalists=1),
+          'normal': dict(plans=28, rounds=4, children=12, keep=7, first=40, later=30, last=110, many=16, finalists=4),
+          'deep': dict(plans=56, rounds=6, children=20, keep=10, first=60, later=50, last=250, many=20, finalists=6)}
+
+
+def evolve(brief: Brief = Brief(), *, effort: str = 'normal', seed: int = 0, workers: int | None = None, pool=None, say=lambda text: None, saved=lambda herd: None) -> dict:
+    how, rng = EFFORT[effort], np.random.default_rng(seed)
+    workers = workers or max(1, os.cpu_count() or 2)
+    history, count, tried = [], [0], [0]
+
+    def seeds():
+        count[0] += 1
+        return seed * 100003 + count[0]
+
+    def go(tasks):
+        out = []
+        for g in pool.map(grow, tasks):
+            tried[0] += g.tried
+            out.append(g)
+        return out
+    with ProcessPoolExecutor(workers) if pool is None else nullcontext(pool) as pool:
+        plans = []
+        while len(plans) < how['plans']:
+            plan = random_plan(rng, brief)
+            if plan not in plans:
+                plans.append(plan)
+        say(f'{len(plans)} random plans')
+        herd = go([(q, None, 0.25, how['first'], how['many'], seeds(), 'random') for q in plans])
+        history.append(note(0, herd))
+        herd = best_of(herd, how['keep'])
+        saved(herd)
+        say(f'{tried[0]:,} cars; best: {herd[0].plan.words()}, {herd[0].value:.1f}')
+        for r in range(how['rounds']):
+            tasks = [(g.plan, g.numbers, 0.09, how['later'], how['many'], seeds(), g.born) for g in herd]
+            for k in range(how['children']):
+                if k % 5 == 4:
+                    tasks.append((random_plan(rng, brief), None, 0.25, how['first'] + how['later'], how['many'], seeds(), 'random'))
+                else:
+                    parent = herd[min(int(rng.exponential(len(herd) / 3)), len(herd) - 1)]
+                    tasks.append((child(rng, parent.plan, brief), parent.numbers, 0.16, how['first'], how['many'], seeds(), parent.plan.words()))
+            every = herd + go(tasks)
+            history.append(note(r + 1, every))
+            herd = best_of(every, how['keep'])
+            saved(herd)
+            say(f'Generation {r + 1}, {tried[0]:,} cars; best: {herd[0].plan.words()}, {herd[0].value:.1f}')
+        few = go([(g.plan, g.numbers, 0.06, how['last'], how['many'], seeds(), g.born) for g in herd[:how['finalists']]])
+        history.append(note(how['rounds'] + 1, few))
+        few.sort(key=lambda g: g.value)
+        saved(few)
+    return {'finalists': few, 'herd': herd, 'history': history, 'tried': tried[0]}
+
+
+def best_of(herd, keep):
+    """The best, each plan once, and no more than two with the engine in the same place, so that the herd stays mixed."""
+    out, seen = [], {}
+    for g in sorted(herd, key=lambda g: g.value):
+        family = (g.plan.place, g.plan.fan)
+        if any(g.plan == o.plan for o in out) or seen.get(family, 0) >= 2:
+            continue
+        seen[family] = seen.get(family, 0) + 1
+        out.append(g)
+    return out[:keep]
+
+
+def note(r, herd):
+    return {'generation': r, 'herd': [{'plan': g.plan.words(), 'value': round(g.value, 2), 'from': g.born, 'tried': g.tried} for g in sorted(herd, key=lambda g: g.value)]}
+
+
+# ---------------------------------------------------------------- the finalists, in 3D air
+
+def lesson(car: Built, fast: bool, found: dict) -> tuple:
+    """One 3D solution as the learned air takes it: (traits, drag, down, turn)."""
+    from .learned import traits
+    down = found['front'] + found['rear']
+    return tuple(float(q) for q in traits(car, fast)), float(found['drag']), float(down), float(down / 2 - found['front'])
+
+
+def _off(step: dict, fast: bool, extra: tuple) -> dict:
+    """What the learned air is still off by for a car that was solved. The search keeps its doubt on top of that, since the next car is another one."""
+    from .air import body
+    likely, found = body(Built(step['plan'], decode(step['numbers'])), fast, extra=extra)['likely'], step['solved'][fast]
+    return {k: float(found[k] - likely[k]) for k in ('drag', 'front', 'rear')}
+
+
+# What can change under a finished skin: its 3D solution stays true
+INSIDE = ('span', 'chord', 'above', 'lift', 'flap', 'lift_fast', 'flap_fast', 'fin', 'suck', 'suck_front', 'radiator', 'cooler', 'grille', 'front_disc', 'rear_disc', 'front_thick', 'rear_thick', 'stiff_front', 'stiff_rear', 'roll_front', 'ply', 'first', 'over', 'split', 'motors', 'battery', 'brake_air')
+
+
+def tune(step: dict, *, rounds=80, many=16, seed=0) -> dict:
+    """The last word on a solved car: wing, flaps, fan, brakes, cooling, springs and gears set for the air that the 3D solution found, with the shape left alone."""
+    from engines.evolve import Evolution
+    np.seterr(all='ignore')
+    plan, solved = step['plan'], tuple(step['solved'])
+    k = np.array([NAMES.index(n) for n in INSIDE])
+
+    def whole(x):
+        u = np.array(step['numbers'], float)
+        u[k] = x
+        return u
+    walk = Evolution(np.asarray(step['numbers'], float)[k], sigma=0.05, many=many, seed=seed)
+    for _ in range(rounds):
+        walk.tell(np.array([score(plan, whole(x), solved) for x in walk.ask()]))
+    best = min((np.asarray(step['numbers'], float), whole(walk.best)), key=lambda u: score(plan, u, solved))
+    q = judge(Built(plan, decode(best)), solved=solved)
+    return {**step, 'numbers': best, 'value': q['value'], 'time': q['time'], 'top': q['top'], 'bad': q['bad'], 'misses': {n: round(m, 3) for n, m in q['misses'].items() if m > 0.001}}
+
+
+def _tuned(job):
+    step, rounds, many, seed = job
+    return tune(step, rounds=rounds, many=many, seed=seed)
+
+
+def refine(grown: Grown, solver, *, pool, rounds=3, last=60, many=16, copies=3, seed=1, say=lambda text: None) -> dict:
+    """One finalist: solved in 3D, set right under its skin for that air, searched on nearby with the learned air that now knows this solution too, solved again, and so on. ``solver(car, fast)`` gives ``flow.solve``'s answer.
+
+    Returns the car with the best value that a 3D solution of that very car stands behind."""
+    done, now, extra = [], grown, ()
+    for r in range(rounds + 1):
+        car = Built(now.plan, decode(now.numbers))
+        solved = tuple(solver(car, fast) for fast in (False, True))
+        extra += tuple(lesson(car, fast, q) for fast, q in zip((False, True), solved))
+        true = judge(car, solved=solved)
+        step = {'plan': now.plan, 'numbers': now.numbers, 'solved': solved, 'value': true['value'], 'believed': now.value, 'time': true['time'], 'top': true['top'], 'bad': true['bad'], 'misses': {k: round(m, 3) for k, m in true['misses'].items() if m > 0.001}}
+        done.append(min(pool.map(_tuned, [(step, last, many, seed + 100 * r + k) for k in range(copies)]), key=lambda d: d['value']))
+        say(f'{now.plan.words()}: in 3D air {true["value"]:.1f} (believed {now.value:.1f}), {done[-1]["value"]:.1f} with everything under the skin set for it')
+        if r == rounds:
+            break
+        fixes = {id(d): tuple({'extra': extra, 'off': _off(d, fast, extra)} for fast in (False, True)) for d in done}
+        starts = sorted(done, key=lambda d: d['value'])[:2]  # from the best, and from the one after it
+        tasks = [(q['plan'], q['numbers'], 0.05 / (1 + 0.5 * r), last, many, seed * 977 + 31 * r + k, grown.born, fixes[id(q)]) for k in range(copies) for q in (starts[k % len(starts)],)]
+        found = list(pool.map(grow, tasks))
+        now = min(found, key=lambda g: g.value)
+    best = min(done, key=lambda d: d['value'])
+    return {**best, 'steps': done, 'born': grown.born}

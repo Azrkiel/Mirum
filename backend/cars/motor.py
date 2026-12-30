@@ -4,6 +4,7 @@ Power is the likely one: what the simulator predicts, times what real engines ga
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
 
@@ -19,7 +20,7 @@ def study(data: dict) -> dict:
     from engines.layout import name
     v, q, turbo, fuel = engine.read(data)
     count = max(1, int(data.get('engines', 1)))
-    brief = Brief(power=1.0, most=9e9, fuel=data['fuel'], grade=data.get('grade', 'supercar'), engines=count)
+    brief = Brief(power=1.0, most=9e9, fuel=data['fuel'], grade=data.get('grade', 'supercar'), engines=count, car=replace(car.Car(), **data.get('car', {})))  # 'car': the tank and radiators it was grown for, where they are not the usual ones
     proof = prove.prove(v, q, turbo, brief, fuel)
     f, band, s, c = proof['found'], proof['band'], proof['found']['sized'], proof['found']['cycle']
 
