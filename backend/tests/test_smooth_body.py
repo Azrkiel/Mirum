@@ -113,8 +113,8 @@ def test_friction_of_a_long_slender_body_is_close_to_a_flat_plate():
 
 
 def test_air_that_turns_back_does_not_push():
-    """The property below found this one: a bulge of 56 mm in 15 mm of length turns the air round in front of it, and its rubbing there
-    was booked as thrust. An ordinary body has no such air, and its estimate is the same as before."""
+    """The property below found this one: at a bulge of 56 mm in 15 mm of length the air came out at 180 times the free speed, some of it
+    the wrong way round, and its rubbing there was booked as thrust."""
     from smooth.panels import air
     found = air(Body([Station(0, 0, 20, 20, 20), Station(15, 19, 16.8125, 5.34375, 11.078125), Station(30, 8, 63.5, 7.5, 35.5), Station(70, 8, 27, 19, 23), Station(100, 8, 10, 2, 6)]), along=32, around=9)
     assert found.friction > 0.0015 * found.wetted

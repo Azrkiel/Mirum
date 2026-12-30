@@ -29,6 +29,7 @@ LEAST_FORM = 0.15  # of the friction: no closed body gets its pressure back in f
 SEPARATES = 1.65  # shape factor past which a layer this thin stops following the skin: where the 3D solutions flatten out
 RECOVERS = 0.3  # part of the outer pressure rise that still arrives after that
 ROUNDS = 5  # of layer and outer air, each for the other
+FASTEST = 10.0  # times the free speed: past this the air at a panel is the panels' own mistake, at slivers thinner than their point sources can stand for
 THICKEST, MOST_BLOWING = 2.8, 0.12  # past these the layer has let go and the two no longer hold each other
 
 
@@ -117,6 +118,7 @@ class Outer:
         strength = lu_solve(self.solver, out)
         velocity = stream + np.stack([part @ strength for part in self.pull], axis=1)
         velocity -= (velocity * self.normal).sum(axis=1)[:, None] * self.normal
+        velocity *= np.minimum(1.0, FASTEST / np.maximum(np.linalg.norm(velocity, axis=1), 1e-9))[:, None]
         full = np.zeros((len(self.real), 3))
         full[self.real] = velocity
         return full, 1 - (full**2).sum(axis=1)
@@ -252,8 +254,7 @@ def airs(body: Body, trips, *, speed: float = 20.0, along: int = 56, around: int
         lean = velocity[:outer.keep].reshape(*shape, 3)[..., 0] / np.maximum(v, 1e-6)
         # Air that has let go still rubs. Theory says nothing about it here, so it counts as a plain turbulent plate would.
         plate = 0.0592 * np.maximum(path * speed / NU, 1e3) ** -0.2
-        # Where the air outside turns back, as in front of a steep bulge, its rubbing is a cost as well and never a push forward.
-        friction = 2 * float((np.where(gone, plate, rub) * v**2 * size * np.abs(lean)).sum()) * 1e6
+        friction = 2 * float((np.where(gone, plate, rub) * v**2 * size * np.where(gone, np.abs(lean), lean)).sum()) * 1e6
         # Without friction the push on nose and tail cancels out. What is left is what the layer took from the tail.
         rest = np.arange(len(whole)) >= outer.keep
         ideal = still[:outer.keep].reshape(shape)
