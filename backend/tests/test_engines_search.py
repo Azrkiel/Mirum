@@ -100,8 +100,10 @@ def test_a_mixed_herd_keeps_no_idea_twice():
 
 def test_the_range_of_real_engines_is_a_range():
     b = prove.band()
-    for x in b.values():
-        assert 0.4 < x['low'] < x['middle'] < x['high'] < 1.6 and x['engines'] >= 8
+    assert set(b) >= {'power', 'mass', 'per_kg', 'hours'}
+    for name, x in b.items():
+        assert 0.4 < x['low'] < x['middle'] < x['high'] < 1.6
+        assert x['engines'] >= (7 if name == 'hours' else 8)  # of the ten with published hours, seven have a planned rebuild; for the three road cars there is only a least life
     assert b['power']['middle'] < 1  # the model promises more than most real engines give, and says so
 
 
