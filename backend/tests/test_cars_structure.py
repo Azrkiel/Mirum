@@ -118,6 +118,18 @@ def test_the_learned_air_finds_a_rule_again():
     assert far > 2 * near  # it knows what it does not know
 
 
+@settings(max_examples=examples(12))
+@given(st.integers(0, 2**32 - 1))
+def test_far_from_every_case_the_learned_air_is_less_sure(seed):
+    rng = np.random.default_rng(seed)
+    x = rng.normal(size=(40, 6))
+    y = 0.5 + 0.10 * x[:, 0] - 0.06 * x[:, 1] + 0.04 * np.sin(2 * x[:, 2])  # no noise at all: here a rounded matrix once said "sure" everywhere
+    know = learned.Learned({'x': x, 'models': {'drag': learned.fit(x, y, starts=1)}})
+    away = rng.normal(size=6)
+    near, some, far = (know.say(x[0] + d * away / np.linalg.norm(away))['drag'][1] for d in (0, 20, 100))
+    assert near < some < far
+
+
 def test_what_was_learned_of_air_is_good_enough():
     know = learned.known()
     models = {k: m for k, (m, *_) in know.gives.items()}
