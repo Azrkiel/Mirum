@@ -1,4 +1,6 @@
 """The shared Hypothesis profiles keep CI reproducible and let the nightly run search wider."""
+import importlib.util
+
 import pytest
 
 pytest.importorskip('hypothesis')
@@ -29,6 +31,21 @@ def test_dev_keeps_the_local_database(monkeypatch):
     monkeypatch.setenv('HYPOTHESIS_PROFILE', 'dev')
     monkeypatch.delenv('MIRUM_HYPOTHESIS_EXAMPLES', raising=False)
     assert hp.examples(10) == 40
+
+
+def test_a_second_import_after_ci_is_loaded_changes_no_profile():
+    # backend.tests.hypothesis_profiles is this same file under another name.
+    names = ('ci', 'nightly', 'dev')
+    before = [repr(settings.get_profile(name)) for name in names]
+    now = settings.default
+    try:
+        settings.load_profile('ci')
+        spec = importlib.util.spec_from_file_location('hypothesis_profiles_again', hp.__file__)
+        spec.loader.exec_module(importlib.util.module_from_spec(spec))
+        assert [repr(settings.get_profile(name)) for name in names] == before
+    finally:
+        settings.register_profile('as it was', now)
+        settings.load_profile('as it was')
 
 
 def test_explicit_count_overrides_every_budget(monkeypatch):

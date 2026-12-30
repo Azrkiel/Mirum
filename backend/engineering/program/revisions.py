@@ -176,12 +176,13 @@ def load_revision(text: str) -> ProgramRevision:
     bundle = data.get('bundle') if isinstance(data, dict) else None
     if not (isinstance(bundle, dict) and bundle.get('kind') == 'private_build'):
         return ProgramRevision.model_validate_json(text)
+    # First, because the lock's own check would refuse another capability for its registry and hide this reason.
+    lock = data.get('lock')
+    if not isinstance(lock, dict) or lock.get('capability_id') != 'wide_beam' or data.get('state') != 'published':
+        raise ValueError('Private build bundle requires a published wide-beam revision')
     model = (WideBeamPublishedRevisionV0_1 if data.get('schema_version') == PROGRAM_REVISION_VERSION
              else WideBeamPublishedRevision)
-    revision = model.model_validate_json(text)
-    if revision.lock.capability_id != 'wide_beam' or revision.state != 'published':
-        raise ValueError('Private build bundle requires a published wide-beam revision')
-    return revision
+    return model.model_validate_json(text)
 
 
 class RevisionPayload(ContractModel):
