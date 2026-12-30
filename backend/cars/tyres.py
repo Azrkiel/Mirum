@@ -11,6 +11,7 @@ import numpy as np
 G = 9.81
 RATED = 530 / 3.6  # m/s: the highest speed that any car tyre is reported to be rated for (Giti's for the Yangwang U9 Xtreme, 2026)
 SHOWN = 503.17 / 3.6  # m/s: the highest speed that a car has been measured at on such tyres
+SURE = SHOWN / 0.94  # m/s that a car needs by its likely numbers so that some nineteen of twenty of them, with everything as unsure as it is, are faster than that
 FADES = 0.12  # power with which grip falls as load per width and diameter rises
 TIRES = 0.0025  # share of its grip that a tyre loses for every m/s: from the braking of the Chiron and the Jesko from 400 km/h
 USUAL = 45e3  # Pa: load over width and diameter at which ``Compound.grip`` holds

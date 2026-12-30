@@ -4,7 +4,8 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from cars import fits, forms, motor, route, solids_power
+from cars import fits, forms, listing, motor, route, solids_power
+from cars.deliver import GROUPS
 from cars.car import NAMES, Built, Plan, decode, read
 from cars.judge import gears
 from hypothesis import given, settings
@@ -70,6 +71,22 @@ def test_a_loom_carries_every_wire_from_the_box_to_its_end():
         assert any(np.allclose(points[-1], e) for points, _, _ in runs)
 
 
+@settings(max_examples=examples(200))
+@given(POINT, POINT, st.floats(1, 8))
+def test_a_wire_ends_at_the_wall_of_its_box_and_never_runs_through_it(start, plug, radius):
+    from cars.solids_inside import _outside
+    lo, hi = np.array([-60.0, -40, -30]), np.array([60.0, 40, 30])
+    if np.all(start > lo) and np.all(start < hi):
+        return
+    plug = np.clip(plug, 0.97 * lo, 0.97 * hi)
+    way = _outside([start, plug], [(lo, hi)], radius)
+    inside = [q for q in np.linspace(way[0], way[-1], 200) if np.all(q > lo + 1e-6) and np.all(q < hi - 1e-6)]
+    assert np.allclose(way[0], start) and len(inside) / 200 * np.linalg.norm(way[-1] - way[0]) < 3 * radius + 8
+    assert np.linalg.norm(way[-1] - start) <= np.linalg.norm(plug - start) + 1e-6
+    back = _outside([plug, start], [(lo, hi)], radius)
+    assert np.allclose(back[0], way[-1]) and np.allclose(back[-1], start)
+
+
 @pytest.mark.parametrize('key', sorted(motor.cards()))
 def test_every_engine_has_a_block_with_heads_and_pipes_in_the_room_it_asks_for(key):
     card = motor.cards()[key]
@@ -100,6 +117,30 @@ def test_the_gears_have_the_ratios_that_were_asked_for():
     names = [n for n, _, _ in parts]
     assert sum(n.startswith('gear ') for n in names) == len(wanted) and 'gearbox housing' in names
     assert all(s.isValid() and len(s.Solids()) == 1 for _, s, _ in parts)
+
+
+def test_the_engine_has_rings_springs_and_injectors_and_the_list_counts_them():
+    made, _ = solids_power.engine(motor.cards()['v6'])
+    parts = [(f'engine, {n}', s, c) for n, s, c in made]
+    listed = listing.rows(parts)
+    assert sum(r['count'] for r in listed) == len(parts) and all(r['group'] in GROUPS and r['material'] for r in listed)
+    count = {r['part']: r['count'] for r in listed}
+    assert (count['engine, piston'], count['engine, valve spring'], count['engine, valve'], count['engine, injector'], count['engine, spark plug with coil']) == (6, 24, 24, 6, 6)
+    assert [count[f'engine, piston ring {k}'] for k in (1, 2, 3)] == [6, 6, 6]
+    assert not fits.clashes(parts, {}, least=20.0)
+    text = listing.text(listed)
+    assert 'What a real car has beside that' in text and f'{len(parts)} parts of' in text
+
+
+@settings(max_examples=examples(200))
+@given(st.sampled_from(['front', 'rear']), st.sampled_from(['left', 'right']), st.integers(1, 99), st.integers(1, 99))
+def test_equal_parts_are_one_line_and_different_ones_are_not(end, side, a, b):
+    kind = listing.kind
+    assert kind(f'{end} {side} tyre') == f'{end} tyre' and kind(f'engine, valve {a}, bank {b}') == 'engine, valve' != kind(f'engine, valve spring {a}, bank {b}')
+    assert kind(f'engine, piston-{a}') != kind(f'engine, piston-pin-{a}') and kind(f'engine, piston ring 2 of piston {a}') == 'engine, piston ring 2'
+    assert kind(f'fuse {a}, {b} A, headlamps') == f'fuse, {b} A, headlamps'
+    assert listing.material('floor and diffuser', 'carbon')[0] == 'carbon fibre' and listing.how('floor and diffuser') == 'designed'  # 'diffuser' has a fuse in it
+    assert all(kind(kind(n)) == kind(n) for n in (f'{end} {side} tyre', f'engine, rod-{a}', f'wiring loom {a}, {b} circuits', f'grille, side {side}, bar {a}'))
 
 
 def test_two_things_in_one_place_are_found():

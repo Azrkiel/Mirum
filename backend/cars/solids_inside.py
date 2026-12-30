@@ -6,6 +6,8 @@ import numpy as np
 
 from .forms import ball, bent, box, fuse, one, rod
 from .route import MM, Room
+
+FAN_BLADES, VANES, COOLER_BLADES = 11, 5, 7  # on each fan under the tail, behind each of them, and on each fan of a radiator
 from .solids_tub import cabin, cooler, frames, heart, pack, tub, turbo
 
 
@@ -43,6 +45,8 @@ def services(car, room: Room, gear: dict, wiring: dict) -> tuple[list, list]:
         out.append((name, shape, colour))
         room.mark(shape, soft)
 
+    cases = []  # corners of every box that a wire ends at
+
     def unit(name, size_, near, colour='black', **more):
         size_ = np.asarray(size_, float)
         at = room.settle(size_, near, **more)
@@ -50,6 +54,7 @@ def services(car, room: Room, gear: dict, wiring: dict) -> tuple[list, list]:
             lost.append(name)
             return np.asarray(near, float)
         add(name, box(*zip(at - size_ / 2, at + size_ / 2), 4), colour)
+        cases.append((at - size_ / 2, at + size_ / 2))
         way = (hub if hub is not None else at + (0, 0, 1)) - at
         return at + way * 0.97 * float((size_ / 2 / np.maximum(np.abs(way), 1e-6)).min())  # its plug: where the way to the fuse box leaves it
 
@@ -96,12 +101,12 @@ def services(car, room: Room, gear: dict, wiring: dict) -> tuple[list, list]:
             where['engine control unit'] = unit('engine control unit', (190, 150, 36), (a['wall'] * MM - 60, 0, floor + 60))
         return bat, size, hub
 
-    if spine:  # they have the tunnel, and pipes and wires pass over them
-        bat, size, hub = electric()
     # ---- tank first: it has the one place between the people and what is behind them
     tank = a['tank']
     whole = box((tank[0] * MM + 4, tank[1] * MM - 4), (-500, 500), (floor + 2, floor + 434), 22).cut(box((tank[0] * MM - 9, tank[1] * MM + 9), (-68, 68), (floor - 9, max(floor + 170, max(shaft, gear['crank']) + 50 if p.place == 'front' else 0)), 0))  # loom and pipes go through under its middle
     add('fuel tank', one(whole), 'tank')
+    if spine:  # battery and boxes have the tunnel, and pipes and wires pass over them
+        bat, size, hub = electric()
     # ---- radiators and coolers at both sides, turbos and what hangs on them
     span = ((a['hip'] - 0.10) * MM, a['rear'] * MM - car.tyres[1].outer / 2 * MM - 60)
     for side, name in ((1, 'left'), (-1, 'right')):
@@ -120,7 +125,7 @@ def services(car, room: Room, gear: dict, wiring: dict) -> tuple[list, list]:
                 at = np.array(spot['at']) + inner * (spot['thick'] / 2 + 14) + np.array([np.cos(np.radians(spot['turn'])), np.sin(np.radians(spot['turn'])), 0]) * k * spot['long'] * 0.23
                 if room.fits((at + inner * 10)[None] + np.random.default_rng(0).uniform(-r * 0.5, r * 0.5, (30, 3)) * [1, 0.05, 1]):
                     ring = rod(at - inner * 8, at + inner * 8, r, r - 5)
-                    blades = [cq.Workplane('XY').box(r - 8, 14, 3).translate((r / 2, 0, 0)).val().rotate(cq.Vector(0, 0, 0), cq.Vector(1, 0, 0), 28).rotate(cq.Vector(0, 0, 0), cq.Vector(0, 0, 1), 360 / 7 * j) for j in range(7)]
+                    blades = [cq.Workplane('XY').box(r - 8, 14, 3).translate((r / 2, 0, 0)).val().rotate(cq.Vector(0, 0, 0), cq.Vector(1, 0, 0), 28).rotate(cq.Vector(0, 0, 0), cq.Vector(0, 0, 1), 360 / COOLER_BLADES * j) for j in range(COOLER_BLADES)]
                     wheel = fuse([cq.Solid.makeCylinder(r * 0.25, 14, cq.Vector(0, 0, -7), cq.Vector(0, 0, 1)), *blades])
                     plane = cq.Plane(origin=tuple(map(float, at)), normal=tuple(map(float, inner)))
                     out.append((f'radiator fan, {name} {"front" if k < 0 else "rear"}', one(ring.fuse(wheel.moved(plane.location)).clean()), 'black'))
@@ -246,10 +251,17 @@ def services(car, room: Room, gear: dict, wiring: dict) -> tuple[list, list]:
         else:
             add(name, _drum(at, X, r, long), 'metal')
         where[name] = at
+    where['fuel pumps'] = unit('fuel pumps', (110, 70, 60), (tank[1] * MM + 60 if p.place != 'front' else tank[0] * MM - 60, 200, floor + 120), 'metal')
+    where['oil pump of the gearbox'] = unit('oil pump of the gearbox', (90, 70, 70), (a['rear'] * MM, 150, gear['low'] - 40), 'metal')
+    sump = room.settle((110, 90, 80), (front_end + s_front * 60, 0, shaft - (100 if p.place == 'pair' else 60)))
+    if sump is None:
+        lost.append('oil pump of the engine')
+    else:
+        add('oil pump of the engine', box(*zip(sump - (55, 45, 40), sump + (55, 45, 40)), 4), 'metal')
     if car.wing:
         where['wing drive'] = unit('drive of the wing', (90, 70, 70), (tail - 200, 0, car.shell().hull(np.array([a['end'] - 0.2]))['top'][0] * MM - 90), 'metal')
     h = lambda x, k: float(car.shell().hull(np.array([x / MM]))[k][0]) * MM  # noqa: E731
-    where.update({'coils and injectors': np.array([(e0 + e1) / 2, 0, shaft + c['tall'] / 2 * MM]), 'fuel pumps': np.array([tank[0] * MM + 60, 0, floor + 400]), 'water pumps': pump if pump is not None else np.array([e0, 0, shaft]), 'oil pump of the gearbox': np.array([a['rear'] * MM, 100, gear['low'] + 60]),
+    where.update({'coils and injectors': np.array([(e0 + e1) / 2, 0, shaft + (c['tall'] - c['below']) * MM]), 'water pumps': pump if pump is not None else np.array([e0, 0, shaft]),
                   'radiator fans': np.array(spots['radiator left']['at']), 'steering assistance': np.array([(a['front'] + a['rack']) * MM, 160, floor + 215]), 'headlamps': np.array([0.30 * a['front'] * MM + 60, (car.tracks[0] / 2 - 0.16) * MM * 0.9, h(0.30 * a['front'] * MM + 60, 'wide') - 10]),
                   'tail and brake lamps': np.array([tail - 45, 0, h(tail - 20, 'wide') + 0.4 * (h(tail - 20, 'top') - h(tail - 20, 'wide'))]), 'wiper and washer': np.array([car.shell().canopy.start * MM + 60, 0, h(car.shell().canopy.start * MM + 60, 'top') - 60]),
                   'screen, radio, cameras': np.array([a['hip'] * MM - 510, 0, floor + 500]), 'doors, windows, horn': np.array([a['hip'] * MM, car.tub['half'] * MM - 30, floor + 330]), 'fan control': np.array([a['rear'] * MM + 250, 150, gear['low'] + 60])})
@@ -265,6 +277,7 @@ def services(car, room: Room, gear: dict, wiring: dict) -> tuple[list, list]:
     lost += [f'wire to {names[k]}' for k in missed if k < len(names)]
     for k, (points, area, count) in enumerate(runs, 1):
         r = float(np.sqrt(area / np.pi / 0.72)) + 0.8
+        points = _outside(points, cases, r)
         if np.linalg.norm(np.diff(points, axis=0), axis=1).sum() < 4:
             continue
         shape = bent(points, r, max(3 * r, 18))
@@ -284,6 +297,25 @@ def services(car, room: Room, gear: dict, wiring: dict) -> tuple[list, list]:
             y = side * (car.tracks[k] / 2 - car.tyres[k].width / 2 - 0.13) * MM
             _line(room, out, f'brake line, {end} {name}', main, (a[end] * MM, y, car.tyres[k].outer / 2 * MM + 40), 3.2, 'red', lost=lost, open_=130, gap=2.0)
     return out, lost
+
+
+def _outside(points, cases, r) -> list:
+    """A wire that comes to a box from behind ends at its wall, not at the plug on the other side."""
+    points = [np.asarray(p, float) for p in points]
+    for lo, hi in cases:
+        for _ in range(2):  # from the one end, then from the other
+            points = points[::-1]
+            if np.any(points[-1] < lo - 12) or np.any(points[-1] > hi + 12):
+                continue
+            for k in range(len(points) - 1):
+                a, way = points[k], points[k + 1] - points[k]
+                with np.errstate(divide='ignore', invalid='ignore'):
+                    near, far = np.sort(np.stack([(lo - a) / way, (hi - a) / way]), axis=0)
+                into, out_ = np.nanmax(near), np.nanmin(far)
+                if 0 < into < min(out_, 1) and np.linalg.norm(way) * (min(out_, 1) - into) > 3 * r + 6:
+                    points = points[:k + 1] + [a + way * into]
+                    break
+    return points
 
 
 def brake_ducts(car, room, out, lost):
@@ -315,8 +347,8 @@ def fans(car, room, gear, out, lost):
         r = size / 2
         ring = rod(at - (62, 0, 0), at + (62, 0, 0), r, r - 5)
         hub = rod(at - (40, 0, 0), at + (30, 0, 0), 0.30 * r)
-        blades = [cq.Workplane('XY').box(46, 3.0, 0.72 * r).translate((0, 0, 0.60 * r)).val().rotate(cq.Vector(0, 0, 0), cq.Vector(0, 0, 1), 38).rotate(cq.Vector(0, 0, 0), cq.Vector(1, 0, 0), 360 / 11 * k).moved(cq.Location(cq.Vector(*map(float, at)))) for k in range(11)]
-        vanes = [cq.Workplane('XY').box(14, 4, 0.82 * r).translate((52, 0, 0.62 * r)).val().rotate(cq.Vector(0, 0, 0), cq.Vector(1, 0, 0), 360 / 5 * k + 12).moved(cq.Location(cq.Vector(*map(float, at)))) for k in range(5)]
+        blades = [cq.Workplane('XY').box(46, 3.0, 0.72 * r).translate((0, 0, 0.60 * r)).val().rotate(cq.Vector(0, 0, 0), cq.Vector(0, 0, 1), 38).rotate(cq.Vector(0, 0, 0), cq.Vector(1, 0, 0), 360 / FAN_BLADES * k).moved(cq.Location(cq.Vector(*map(float, at)))) for k in range(FAN_BLADES)]
+        vanes = [cq.Workplane('XY').box(14, 4, 0.82 * r).translate((52, 0, 0.62 * r)).val().rotate(cq.Vector(0, 0, 0), cq.Vector(1, 0, 0), 360 / VANES * k + 12).moved(cq.Location(cq.Vector(*map(float, at)))) for k in range(VANES)]
         motor = rod(at + (33, 0, 0), at + (62, 0, 0), 0.28 * r)
         for part, shape, colour in ((f'fan wheel, {name}', one(hub.fuse(*blades)), 'carbon'), (f'fan ring with its motor, {name}', one(ring.fuse(motor, *vanes)), 'black')):
             out.append((part, shape, colour))

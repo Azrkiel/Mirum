@@ -10,19 +10,24 @@ mirum car --drive hybrid           # with electric motors on the front wheels
 mirum car my-car/car.json          # judge and build a car that you changed
 ```
 
-A folder comes out with `view.html` (the car in 3D: hide the shell, pull it apart, click any part), `car.step` (every part as a solid with its name), `scorecard.md`, `car.json` (the car as numbers, to change and try again) and tables of weights, wires, rods and speeds.
+A folder comes out with `view.html` (the car in 3D: hide the shell, pull it apart, click any part), `car.step` (every part as a solid with its name), `scorecard.md`, `car.json` (the car as numbers, to change and try again) `parts.md` (every part down to piston rings, fuses and fan blades, and what a real car has beside that) and tables of weights, wires, rods and speeds.
+
+The first car that came out is described [here](first-car.md): its figures, where its engine ended up and why, and what each wing and fan is worth.
 
 ## What it is after
 
 A car has to have the power, the gears, the cooling, the tyres and the stability for 530 km/h, the highest speed that any tyre for road cars is reported to be rated for ([sources](sources.md)). Above that speed nothing more is asked for, because no tyre could show it.
+It also needs enough in hand to be faster than any car measured so far (503 km/h) in some nineteen of twenty cases, with power, drag and losses as uncertain as they are.
 Among the cars that can do that, the fastest on a race track wins: the time for a lap of a test track plus the time from standing to 400 km/h and back.
 
 ## How a car is described
 
-- **A plan**: which of the engines that `mirum engine` grew; behind the seats, in front of them, behind the rear axle, one at each end, or two side by side; seats side by side, staggered or in line; rear or all wheels driven; with or without fans that suck the car to the road; petrol or hybrid.
+- **A plan**: which of ten engines that `mirum engine` grew (`backend/cars/engines`); behind the seats, in front of them, behind the rear axle, one at each end, or two side by side; seats side by side, staggered or in line; rear or all wheels driven; with or without fans that suck the car to the road (`--fan no` leaves them out: Formula 1 has not allowed them since 1978, and other series may not either); petrol or hybrid.
 - **Some 70 numbers**, nearly all of them extras over what people, engine, wheels and crash need. So a random car is odd, but it is a car.
 
 The shell is one smooth surface, melted together from a hull, a canopy over the helmets and four fenders. Its shape is Mirum's own.
+
+Whatever does not help goes: at the end every wing, flap, fin and duct is taken away or made smaller on its own, and stays so if the car is no worse for it.
 
 ## How a car is judged
 

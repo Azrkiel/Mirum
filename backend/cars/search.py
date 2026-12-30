@@ -16,7 +16,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 
 from . import motor
-from .car import NAMES, PLACES, SEATS, Built, Plan, decode
+from .car import NAMES, PLACES, SEATS, Built, Plan, decode, encode
 from .judge import judge
 
 
@@ -207,6 +207,21 @@ def _off(step: dict, fast: bool, extra: tuple) -> dict:
 INSIDE = ('span', 'chord', 'above', 'lift', 'flap', 'lift_fast', 'flap_fast', 'fin', 'suck', 'suck_front', 'radiator', 'cooler', 'grille', 'front_disc', 'rear_disc', 'front_thick', 'rear_thick', 'stiff_front', 'stiff_rear', 'roll_front', 'ply', 'first', 'over', 'split', 'motors', 'battery', 'brake_air')
 
 
+def earned(plan, u, solved) -> np.ndarray:
+    """The car without what does not help it. The search hardly feels a part that costs next to nothing, so each of these is taken away or made smaller on its own, and stays so when the car is no worse for it."""
+    now, u = score(plan, u, solved), np.array(u, float)
+    for name in ('fin', 'brake_air', 'chord', 'span', 'above', 'flap', 'flap_fast', 'battery', 'suck'):
+        k = NAMES.index(name)
+        for share in (0.0, 0.25, 0.5, 0.75, 0.9):
+            less = u.copy()
+            less[k] *= share
+            value = score(plan, less, solved)
+            if value <= now + 0.02:  # s; what is not worth two hundredths is not worth a part
+                now, u = value, less
+                break
+    return u
+
+
 def tune(step: dict, *, rounds=80, many=16, seed=0) -> dict:
     """The last word on a solved car: wing, flaps, fan, brakes, cooling, springs and gears set for the air that the 3D solution found, with the shape left alone."""
     from engines.evolve import Evolution
@@ -221,9 +236,25 @@ def tune(step: dict, *, rounds=80, many=16, seed=0) -> dict:
     walk = Evolution(np.asarray(step['numbers'], float)[k], sigma=0.05, many=many, seed=seed)
     for _ in range(rounds):
         walk.tell(np.array([score(plan, whole(x), solved) for x in walk.ask()]))
-    best = min((np.asarray(step['numbers'], float), whole(walk.best)), key=lambda u: score(plan, u, solved))
+    best = earned(plan, min((np.asarray(step['numbers'], float), whole(walk.best)), key=lambda u: score(plan, u, solved)), solved)
     q = judge(Built(plan, decode(best)), solved=solved)
     return {**step, 'numbers': best, 'value': q['value'], 'time': q['time'], 'top': q['top'], 'bad': q['bad'], 'misses': {n: round(m, 3) for n, m in q['misses'].items() if m > 0.001}}
+
+
+def stiffened(step: dict) -> dict:
+    """The quick rule for the tub is some 10 % off either way. So finite elements have the last word, and the tub gets the carbon that they ask for."""
+    from .judge import LIMITS
+    from .shells import twist
+    k, u, solved = NAMES.index('ply'), np.array(step['numbers'], float), step.get('solved') and tuple(step['solved'])
+    for _ in range(4):
+        found = twist(Built(step['plan'], decode(u)))['stiff']
+        if found >= LIMITS['stiff'] or u[k] >= 1:
+            break
+        v = decode(u)
+        v['ply'] *= 1.01 * LIMITS['stiff'] / found
+        u[k] = min(encode(v)[k], 1.0)
+    q = judge(Built(step['plan'], decode(u)), solved=solved)
+    return {**step, 'numbers': u, 'value': q['value'], 'time': q['time'], 'top': q['top'], 'bad': q['bad'], 'misses': {n: round(m, 3) for n, m in q['misses'].items() if m > 0.001}}
 
 
 def _tuned(job):
@@ -251,5 +282,5 @@ def refine(grown: Grown, solver, *, pool, rounds=3, last=60, many=16, copies=3, 
         tasks = [(q['plan'], q['numbers'], 0.05 / (1 + 0.5 * r), last, many, seed * 977 + 31 * r + k, grown.born, fixes[id(q)]) for k in range(copies) for q in (starts[k % len(starts)],)]
         found = list(pool.map(grow, tasks))
         now = min(found, key=lambda g: g.value)
-    best = min(done, key=lambda d: d['value'])
+    best = stiffened(min(done, key=lambda d: d['value']))
     return {**best, 'steps': done, 'born': grown.born}

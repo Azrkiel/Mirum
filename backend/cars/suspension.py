@@ -37,7 +37,11 @@ def points(car, end: str) -> dict:
         'upper front': (x - back * 0.8, inner + 0.05, high - 0.045), 'upper rear': (x + back * 0.8, inner + 0.05, high - 0.055),
         'rod ball': (x + rack, hub - 0.012, low + 0.055 + car.at['rack_up'] if front else low + 0.03), 'rod inner': (x + rack, inner + 0.012 if front else inner, low + 0.062 + car.at['rack_up'] if front else low + 0.034),
         'push low': (x + aside, hub - 0.055, low + 0.030), 'push high': (x + aside + (0.03 if front else -0.03), inner + 0.045, high + 0.075), 'wheel': (x, y, R), 'patch': (x, y, 0.0)}
-    return _no_bump_steer({k: np.array(v, float) for k, v in p.items()})
+    p = {k: np.array(v, float) for k, v in p.items()}
+    if not front:
+        for k in ('lower front', 'lower rear', 'rod inner'):  # above the floor, that rises behind the wheels
+            p[k][2] = max(p[k][2], float(car.floor_at(np.array([p[k][0]]))[0]) + 0.024)
+    return _no_bump_steer(p)
 
 
 RODS = (('lower front', 'lower ball'), ('lower rear', 'lower ball'), ('upper front', 'upper ball'), ('upper rear', 'upper ball'), ('rod inner', 'rod ball'))

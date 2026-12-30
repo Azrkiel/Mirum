@@ -91,15 +91,16 @@ def corner(car, end, made, travel=0.0) -> list:
     out.append(('hub', hub.moved(at), 'metal'))
     out.append(('wheel nut', cq.Workplane('XZ').polygon(6, 78).circle(31.5).extrude(-26).translate((0, seat + 48, 0)).val().moved(at), 'gold'))
     y_low = c[1] + seat - 112
-    core = ring_y(0, 0, [(25, seat - 112), (52, seat - 112), (52, seat - 40), (25, seat - 40)]).moved(at)
+    core = ring_y(0, 0, [(40.3, seat - 112), (50, seat - 112), (50, seat - 40), (40.3, seat - 40)]).moved(at)
+    out.append(('wheel bearing', ring_y(0, 0, [(24.2, seat - 108), (40, seat - 108), (40, seat - 44), (24.2, seat - 44)]).moved(at), 'metal'))
     bars = []
     for name in ('lower ball', 'upper ball', 'rod ball'):
         q = p[name]
         away = np.hypot(q[0] - c[0], q[2] - c[2])
-        near = 40.0 / max(away, 1.0)  # the bar begins inside the ring round the bearing
+        near = 47.0 / max(away, 1.0)  # the bar begins inside the ring round the bearing
         foot = np.array([c[0] + (q[0] - c[0]) * near, y_low + 34, c[2] + (q[2] - c[2]) * near])
         bars += [rod(foot, q, 13), ball(q, 17)]
-    upright = core.fuse(*bars).cut(ring_y(0, 0, [(0, seat - 200), (25, seat - 200), (25, seat + 90), (0, seat + 90)]).moved(at)).clean()
+    upright = core.fuse(*bars).cut(ring_y(0, 0, [(0, seat - 200), (40.3, seat - 200), (40.3, seat + 90), (0, seat + 90)]).moved(at)).clean()
     out.append(('upright', one(upright), 'metal'))
     # wishbones, track rod, pushrod
     for wish, a, b, c_ in (('lower wishbone', 'lower front', 'lower rear', 'lower ball'), ('upper wishbone', 'upper front', 'upper rear', 'upper ball')):
@@ -119,7 +120,14 @@ def corner(car, end, made, travel=0.0) -> list:
     s = made['coil']
     along = -1.0
     pivot = high + np.array([0, -52.0, -8.0])
-    arm = high + np.array([along * 58.0, -46.0, 14.0])
+    long = s['long'] * MM
+    for drop, down in ((d, w) for d in (0, 15, 30, 45) for w in range(0, 31, 5)):  # under a low nose the damper hangs lower and points down, as far as it has to
+        arm = high + np.array([along * 58.0, -46.0, 14.0 - drop])
+        start = arm + np.array([along * 24.0, 0, 0])
+        x = np.array([along * np.cos(np.radians(down)), 0, -np.sin(np.radians(down))])
+        reach = [(start + x * k + np.array([0, q, s['across'] * MM / 2 + 10])) / MM for k in np.linspace(0, long + 46, 9) for q in (-22, 22)]
+        if car.shell().depth(*np.array(reach).T).max() < 0.985:
+            break
     rocker = plate([(0, 0), (1, 0), (0, 1)], 1)
     del rocker
     normal = np.cross(high - pivot, arm - pivot)
@@ -127,10 +135,7 @@ def corner(car, end, made, travel=0.0) -> list:
     outline = [pivot + (pivot - (high + arm) / 2) / np.linalg.norm(pivot - (high + arm) / 2) * 16, high + (high - pivot) / np.linalg.norm(high - pivot) * 12, arm + (arm - pivot) / np.linalg.norm(arm - pivot) * 12]
     face = cq.Face.makeFromWires(cq.Wire.makePolygon([vec(q - normal * 6) for q in outline], close=True))
     out.append(('rocker', cq.Solid.extrudeLinear(face, vec(normal * 12)).cut(rod(pivot - normal * 20, pivot + normal * 20, 6)), 'metal'))
-    long = s['long'] * MM
-    start = arm + np.array([along * 24.0, 0, 0])
-    far = start + np.array([along * (long + 46), 0, 0])
-    x = np.array([along, 0, 0])
+    far = start + x * (long + 46)
     damper = rod(start - x * 6, start + x * (0.45 * long), 7).fuse(rod(start + x * 0.40 * long, far, s['across'] * MM / 2 - s['wire'] * MM / 2 - 3), rod(start + x * 1, start + x * 7, s['across'] * MM / 2 + s['wire'] * MM / 2), rod(start + x * (long + 7), start + x * (long + 14), s['across'] * MM / 2 + s['wire'] * MM / 2)).clean()
     out.append(('damper', one(damper), 'gold'))
     out.append(('spring', spring(start + x * 7.5, x, long - 1, s), 'spring'))

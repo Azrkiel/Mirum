@@ -88,7 +88,7 @@ def test_a_finalist_is_corrected_by_what_the_3d_air_says(saved):
     car = read(saved)
     grown = search.Grown(car.plan, encode(car.v), 0.0)
     best = search.refine(grown, solver, pool=Here, rounds=1, last=2, many=6, copies=1)
-    assert len(asked) == 4 and best['value'] == min(s['value'] for s in best['steps'])
+    assert len(asked) == 4 and best['value'] <= min(s['value'] for s in best['steps']) + 2  # carbon that finite elements ask for
     step = {'plan': car.plan, 'numbers': encode(car.v), 'solved': tuple(solver(car, fast) for fast in (False, True))}
     for fast in (False, True):  # and the learned air leans toward the solution, with the rest of the way known as what it is still off by
         extra, true = (search.lesson(car, fast, step['solved'][fast]),), step['solved'][fast]['drag']
@@ -151,3 +151,23 @@ def test_a_long_run_of_the_air_is_averaged_over_its_last_six_tenths(tmp_path):
     file.write_text('endTime 600; deltaT 1; writeControl timeStep; writeInterval 60;\npurgeWrite 3; writeFormat ascii;\n')
     _average(tmp_path, 600)
     assert file.read_text() == 'endTime 600; deltaT 1; writeControl timeStep; writeInterval 30;\npurgeWrite 12; writeFormat ascii;\n'
+
+
+def test_a_part_that_does_not_help_is_taken_away(saved):
+    from cars.car import encode
+    car, solved, k = read(saved), tuple(saved['solved']), NAMES.index('fin')
+    more = encode(car.v)
+    more[k] = 1.0
+    less = search.earned(car.plan, more, solved)
+    assert less[k] < 1.0 and search.score(car.plan, less, solved) <= search.score(car.plan, more, solved) + 0.2
+
+
+def test_finite_elements_decide_on_the_carbon_of_the_tub(saved):
+    from cars.car import encode
+    from cars.judge import LIMITS
+    from cars.shells import twist
+    car, k = read(saved), NAMES.index('ply')
+    thin = encode({**car.v, 'ply': 0.8 * car.v['ply']})
+    done = search.stiffened({'plan': car.plan, 'numbers': thin, 'solved': tuple(saved['solved'])})
+    assert done['numbers'][k] > thin[k]
+    assert twist(Built(car.plan, decode(done['numbers'])))['stiff'] >= 0.99 * LIMITS['stiff']

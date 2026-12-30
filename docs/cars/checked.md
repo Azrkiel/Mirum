@@ -63,13 +63,13 @@ What to take from it:
 
 ## The learned air
 
-A 3D solution takes minutes, and a search asks for the air a hundred thousand times. So the search uses an estimate that learned from 84 solutions in 3D, of random cars and of the leaders of earlier searches. Each solution was left out once and estimated from the others:
+A 3D solution takes minutes, and a search asks for the air a hundred thousand times. So the search uses an estimate that learned from 103 solutions in 3D, of random cars and of the leaders of earlier searches. Each solution was left out once and estimated from the others:
 
 | What | Off by (one spread) | Share of the differences between cars that it explains |
 |---|---|---|
-| Drag | 0.037 m2 | 82% |
-| Downforce of the body | 0.137 m2 | 82% |
-| Downforce moved from one axle to the other | 0.084 m2 | 76% |
+| Drag | 0.038 m2 | 82% |
+| Downforce of the body | 0.154 m2 | 75% |
+| Downforce moved from one axle to the other | 0.085 m2 | 75% |
 
 Leaders of a search are cars that such an estimate is too kind to. That is why the search is always told the worse end of the estimate, and why the finalists' own air is solved in 3D before one of them wins. Wing, flaps, fin and what the radiators take are not in the 3D
 solution of the body: they are rules on top of it.

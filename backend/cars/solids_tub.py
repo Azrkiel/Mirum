@@ -116,19 +116,20 @@ def frames(car, room: Room, gear: dict) -> list:
     out += [('roof bar, left', bar, 'tub'), ('roof bar, right', mirrored(bar), 'tub')]
     # in front: two tubes and a beam, a frame for the front suspension on the tub's front wall
     legs = t['legs'] * MM
+    aside = max(0.62 * legs, min(car.card['width'] / 2 * MM + 68, legs - 58)) if car.plan.place in ('front', 'both') else 0.62 * legs  # past an engine in front
     x0 = (a['feet'] - 0.06) * MM
     nose = 0.0
     beam_z = z0 + 130
     beam_x = 60.0
-    while room.deep([(beam_x - 26, 0.62 * legs + 40, beam_z + 45), (beam_x - 26, 0.62 * legs + 40, beam_z - 45), (beam_x - 26, 0, beam_z + 45)]).max() > 0.95 and beam_x < x0 - 120:
+    while room.deep([(beam_x - 26, aside + 40, beam_z + 45), (beam_x - 26, aside + 40, beam_z - 45), (beam_x - 26, 0, beam_z + 45)]).max() > 0.95 and beam_x < x0 - 120:
         beam_x += 8
     del nose
     for s, name in ((1, 'left'), (-1, 'right')):
-        y = s * 0.62 * legs
+        y = s * aside
         tube = loft([[(x0 - 2, y + p * 55, beam_z + q * 62) for p, q in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [(beam_x + 14, y + p * 38, beam_z + q * 42) for p, q in ((-1, -1), (1, -1), (1, 1), (-1, 1))]])
         core = loft([[(x0 - 1, y + p * 52, beam_z + q * 59) for p, q in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [(beam_x + 13, y + p * 35, beam_z + q * 39) for p, q in ((-1, -1), (1, -1), (1, 1), (-1, 1))]])
         out.append((f'front crash tube, {name}', one(tube.cut(core)), 'carbon'))
-    wide = min(0.62 * legs + 120, room.wide(beam_x - 20, beam_z + 40, margin=10), room.wide(beam_x - 20, beam_z - 40, margin=10))
+    wide = min(aside + 120, room.wide(beam_x - 20, beam_z + 40, margin=10), room.wide(beam_x - 20, beam_z - 40, margin=10))
     out.append(('front bumper beam', box((beam_x - 14, beam_x + 14), (-max(wide, 80), max(wide, 80)), (beam_z - 42, beam_z + 42), 6), 'metal'))
     # behind: tubes from the wall past the engine to the gearbox, and a crash tube to the tail
     gx = sorted((gear['start'], gear['far']))
@@ -185,6 +186,10 @@ def cabin(car, room: Room) -> list:
     y = 0.0 if car.plan.seats == 'line' else SIDE[car.plan.seats] * MM
     lean_wheel = np.radians(24)
     c = np.array([a['hip'] * MM - 395, y, a['floor'] * MM + 455.0])
+    rim = c + 158 * np.array([-np.sin(lean_wheel), 0, np.cos(lean_wheel)])
+    skin = car.shell().section(car.shell().s_of(np.array([rim[0]])), 121)
+    upper = int(np.argmax(skin[0][0]))
+    c[2] -= max(rim[2] + 15 + 64 - float(np.interp(-abs(y) - 60, -skin[0][0][upper:], skin[1][0][upper:])), 0)  # the roof bar passes between it and the skin
     way = np.array([-np.cos(lean_wheel), 0, -np.sin(lean_wheel)])
     ring = cq.Solid.makeTorus(158, 15, cq.Vector(*map(float, c)), cq.Vector(*map(float, way)))
     side = np.array([0, 1.0, 0])
@@ -193,7 +198,7 @@ def cabin(car, room: Room) -> list:
     rack = np.array([(a['front'] + a['rack']) * MM, y * 0.75, a['floor'] * MM + 215.0 + a['rack_up'] * MM])
     mid = c + way * 330
     out.append(('steering column', bent([c + way * 28, mid, rack + (60, 0, 30)], 11, 40), 'metal'))
-    out.append(('dash with its bar', loft([[(c[0] - 150 + dx, yy, c[2] + dz) for dx, dz in ((-150, 20), (0, -30), (20, 60), (-130, 95))] for yy in (-_side_room(car) + 0, _side_room(car))]), 'seat'))
+    out.append(('dash with its bar', loft([[(c[0] - 150 + dx, yy, c[2] + dz) for dx, dz in ((-147, 38), (-138, 17), (-18, -23), (-2, -20), (10, 20), (18, 55), (8, 62), (-112, 90), (-133, 88))] for yy in (-_side_room(car), _side_room(car))]), 'black'))
     high = 178.0
     while high > 60 and room.deep([(c[0] - 128, y + s * 145, c[2] + high) for s in (-1, 1)]).max() > 0.86:  # under the windscreen and the bars along it
         high -= 6
