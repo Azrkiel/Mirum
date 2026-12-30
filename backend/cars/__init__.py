@@ -1,1 +1,1 @@
-"""Whole cars: how they drive, and what they are made of. See docs/plans/2026-12-29-whole-car.md."""
+"""Whole cars: created, simulated and grown from random ones. See docs/cars/car.md."""
