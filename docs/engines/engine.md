@@ -1,7 +1,7 @@
 # Grow a car engine
 
 ```bash
-mirum engine                       # from random engines to one that stands every check, half an hour or so
+mirum engine                       # from random engines to one that stands every check, up to an hour
 mirum engine --effort quick        # some minutes, to see how it goes
 mirum engine --goal power-to-weight                       # only the most power for its weight
 mirum engine --weights weight=50,life=30,use=20           # your own mix
@@ -63,7 +63,7 @@ With this goal the search may also make parts stronger than the loads ask (`stou
 | `moving-parts.step` | Crankshaft, rods, pistons, pins and bores as solids |
 | `curve.csv`, `fuel-line.csv`, `car.csv` | Power and torque; every part from the tank to the injectors; every link to the car |
 | `ignition.cir` | The ignition circuit, for `mirum circuit` |
-| `search.json` | How the engine grew |
+| `search.json` | How the engine grew: for every generation each layout that was tried, what it came from, how its numbers got better, whether it stayed, and what the finalists did in the slow method |
 
 ## What is checked
 

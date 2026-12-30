@@ -121,7 +121,7 @@ def deliver(data: dict, wanted, *, tune: Path | None, solids: bool, root: Path |
         say('Trying other maps')
         files = saving.write(proof, v, q, turbo, wanted, fuel, stage) + files
         if history:
-            (stage / 'search.json').write_text(json.dumps(history, indent=1), encoding='utf-8')
+            (stage / 'search.json').write_text('[\n' + ',\n'.join(json.dumps(round_) for round_ in history) + '\n]\n', encoding='utf-8')
             files.append(('search.json', 'how the engine grew, generation by generation'))
         folder = build._folder(root, 'engine')
         stage.rename(folder)

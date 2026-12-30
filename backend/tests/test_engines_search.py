@@ -75,6 +75,10 @@ def test_a_search_betters_random_engines_and_ends_with_the_slow_method(monkeypat
     one = found['finalists'][0]
     assert len(one['steps']) == 2 and one['value'] == min(s['value'] for s in one['steps']) and 0 < one['burned'] <= 1
     assert told and json.dumps(found['history'])
+    tried = [len(h['tried']) for h in found['history']]
+    assert tried == [3, 4, 1]  # every idea is on record, also those that went: three random ones, two that stayed with two children, and one finalist
+    assert all(len(t['numbers']) == engine.width(Layout(kind='ring' if 'ring' in t['layout'] else 'opposed' if 'opposed' in t['layout'] else 'crank'), engine.Brief()) and t['path'] for h in found['history'] for t in h['tried'])
+    assert sum(t['kept'] for t in found['history'][0]['tried']) == 2 and found['history'][-1]['finalists'][0]['steps'][0]['value'] == round(one['steps'][0]['value'], 99)
 
 
 def test_the_same_seed_grows_the_same_engine():

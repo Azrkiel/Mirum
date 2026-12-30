@@ -70,7 +70,7 @@ def day(proof: dict, brief) -> str:
              *(f'| {SHORT[k][0].upper() + SHORT[k][1:]} | {_one(got[k]):{show[k][2]}} {show[k][0]} | {engine.YARD[k]:{show[k][2]}} | {w:.0%} |' for k, w in mix.items()), '', '| Factor | How it counts |', '|---|---|', *(f'| {a} | {b} |' for a, b in COUNTS), '']
     duty = life.DUTIES[brief.duty]
     low, middle, high = lasts(proof)
-    lines += ['## How long it lasts', '', f'As {duty.name}: ' + ', '.join(f'{w:.0%} of the time at {s:.0%} speed and {load:.0%} load' for w, s, load in duty.points) + f', and {duty.starts:g} cold starts an hour.', '',
+    lines += ['## How long it lasts', '', f'As {duty.name}: ' + ', '.join(f'{w * 100:g} % of the time at {s * 100:g} % of full speed and {load * 100:g} % of full load' for w, s, load in duty.points) + f'. Cold starts an hour: {duty.starts:g}.', '',
               f'Hours to a rebuild: likely {middle:,.0f} ({low:,.0f} to {high:,.0f}), about {middle * duty.kmh:,.0f} km at {duty.kmh:.0f} km/h. The range is how the published hours of real engines lay against this model; a new kind of engine can lie further off.', '',
               '| Part | Hours, predicted |', '|---|---|', *(f'| {k[0].upper() + k[1:]} | {"more than 100,000" if _one(x) > 1e5 else format(_one(x), ",.0f")} |' for k, x in sorted(use['parts'].items(), key=lambda kv: _one(kv[1]))), f'| All together | {_one(use["hours"]):,.0f} |', '',
               f'Thinnest oil film: {_one(use["film"]) * 1e6:.1f} thousandths of a mm, with oil at {_one(use["film_T"]) - 273:.0f} C. Fuel on such a day: {_one(use["fuel_kg_h"]) * brief.engines:.0f} kg an hour.', '']

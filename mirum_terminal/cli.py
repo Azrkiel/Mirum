@@ -1097,7 +1097,7 @@ def parser() -> argparse.ArgumentParser:
     grown.add_argument('--goal', choices=['all', 'power-to-weight', 'economy'], default='all', help='what to be best at: power for weight, power curve, fuel and life together (all), only the first, or mostly fuel')
     grown.add_argument('--weights', metavar='LIST', help='your own mix in place of --goal, like weight=40,curve=15,fuel=10,use=15,life=20')
     grown.add_argument('--duty', choices=['sports', 'race', 'road', 'aircraft'], default='sports', help='what the engine does all day, for its fuel and its life')
-    grown.add_argument('--effort', choices=['quick', 'normal', 'deep'], default='normal', help='how long to search: minutes, half an hour, or a night')
+    grown.add_argument('--effort', choices=['quick', 'normal', 'deep'], default='normal', help='how long to search: minutes, up to an hour, or a night')
     grown.add_argument('--cores', type=int, help='how many cores to use')
     grown.add_argument('--seed', type=int, default=1, help='another number starts from other random engines')
     grown.add_argument('--no-solid', action='store_true', help='leave out the moving parts as solids (STEP)')
