@@ -1,0 +1,23 @@
+language mirum "0.1";
+design wide_beam_reference {
+  capability = "wide_beam";
+  capability_version = "1.0.0";
+  backend = "occt";
+  numerical_policy = "mirum-cad-wide-beam-v1";
+  resource_policy = "wide_beam_study_resources_v1";
+  case = "wide-cantilever-50n";
+  length = 100 mm;
+  width = 20 mm;
+  material_model = "synthetic_homogeneous_linear_elastic";
+  youngs_modulus = 70 GPa;
+  poisson_ratio = 0.3;
+  support_region = "clamp";
+  load_region = "tip";
+  tip_force = 50 N;
+  readout = "area_weighted_mean_tip_uz";
+  max_tip_deflection = 0.5 mm;
+  thickness_min = 6 mm;
+  thickness_max = 8 mm;
+  thickness = 8 mm;
+  exports = ["step"];
+}

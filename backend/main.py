@@ -26,6 +26,8 @@ import config
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import request_validation_exception_handler
 from pydantic import BaseModel, ConfigDict, Field
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
@@ -69,9 +71,8 @@ from postprocessing import parameterize_script, has_tolerance_callouts, extract_
 logger = logging.getLogger("mirum.api")
 
 # Writable scratch directory for .glb outputs. Must be writable by the
-# caduser the backend runs as; /app is read-only, Docker's named
-# volumes (/app/tmp_parts, /app/telemetry_logs) are root-owned, so we
-# use the /tmp tmpfs. Override via MIRUM_WORK_DIR when a persistent
+# caduser the backend runs as; /app is read-only, so development
+# uses the /tmp tmpfs. Override via MIRUM_WORK_DIR when a persistent
 # location is available (e.g. in local dev on a host filesystem).
 _WORK_DIR = pathlib.Path(os.environ.get("MIRUM_WORK_DIR", "/tmp/mirum/work"))
 _WORK_DIR.mkdir(parents=True, exist_ok=True)
@@ -361,10 +362,33 @@ def _selection_kwargs(selection: GenerationSelection | None) -> dict[str, Genera
     return {"selection": selection} if selection is not None else {}
 
 
-def _plan_binding(body: FreeformRequest, selection: GenerationSelection) -> PlanBinding:
+def _study_attempt(body: FreeformRequest, request: Request) -> str | None:
+    attempt = request.headers.get('X-Mirum-Study-Attempt')
+    if attempt is None:
+        return None
+    headers = {"Cache-Control": "no-store"}
+    if not re.fullmatch('[0-9a-f]{32}', attempt):
+        if isinstance(body, BuildRequest):
+            raise HTTPException(409, 'Plan is invalid or expired. Preview the design again.', headers=headers)
+        raise HTTPException(400, 'Invalid study attempt.', headers=headers)
+    if body.references or body.answers or getattr(body, 'confirmed_dimensions', None):
+        raise HTTPException(409, 'Study inputs must match the frozen prompt.', headers=headers)
+    return attempt
+
+
+def _plan_binding(body: FreeformRequest, selection: GenerationSelection, attempt: str | None = None) -> PlanBinding:
     digest = hashlib.sha256(f"{SESSION_HEADER}:{selection.session}".encode()).digest()
     return PlanBinding(digest, selection.model, body.brief(),
-                       tuple((r.reference_id, r.role) for r in body.references))
+                       tuple((r.reference_id, r.role) for r in body.references), study_attempt=attempt)
+
+
+@app.exception_handler(RequestValidationError)
+async def _invalid_generation_input(request: Request, exc: RequestValidationError):
+    # Study slots require a fixed request. Refuse before validation details echo input.
+    if 'X-Mirum-Study-Attempt' in request.headers and request.url.path in ('/plan', '/generate'):
+        return JSONResponse(status_code=400 if request.url.path == '/plan' else 409,
+                            content={'detail': 'Invalid study request.'}, headers={'Cache-Control': 'no-store'})
+    return await request_validation_exception_handler(request, exc)
 
 
 @app.exception_handler(ChatGPTGenerationError)
@@ -1765,19 +1789,45 @@ async def plan_assembly(body: FreeformRequest, request: Request, response: Respo
     """
     if (event := _request_route(body)) is not None:
         return {"status": "routed", "route": event}
+    attempt = _study_attempt(body, request)
+    if attempt is not None and not session_token(request.headers.get(SESSION_HEADER)):
+        raise HTTPException(400, "Invalid study selection.", headers={"Cache-Control": "no-store"})
     selection = _generation_selection(body, request)
     selection_kwargs = _selection_kwargs(selection)
-    binding = _plan_binding(body, selection)
+    binding = _plan_binding(body, selection, attempt)
+    if attempt is not None:
+        from cad_evaluations import study_binding
+        from starlette.concurrency import run_in_threadpool
+        try:
+            await run_in_threadpool(study_binding.reserve_preview, attempt, selection, body.prompt)
+        except (ValueError, OSError, study_binding.sqlite3.Error) as exc:
+            raise HTTPException(409, "Study preview rejected.", headers={"Cache-Control": "no-store"}) from exc
     response.headers["Cache-Control"] = "no-store"
+    async def claim_budget(limit):
+        # Planning and review share the original claim; reservation never renews it.
+        if attempt is None:
+            return limit
+        try:
+            left = await run_in_threadpool(study_binding.preview_remaining, attempt, selection)
+        except (ValueError, OSError, study_binding.sqlite3.Error) as exc:
+            raise HTTPException(409, "Study preview rejected.", headers={"Cache-Control": "no-store"}) from exc
+        if left is None:
+            return limit
+        if left <= 0 and limit:
+            # Equality permits dispatch of an existing plan, not a new provider call.
+            raise HTTPException(409, "Study preview rejected.", headers={"Cache-Control": "no-store"})
+        return min(limit, left)
+
     plan_t0 = time.monotonic()
     logger.info("/plan: received prompt (%d chars, %d files)", len(body.prompt), len(body.references))
-    references = await _read_references(body, selection)
+    references = None if attempt is not None else await _read_references(body, selection)
     reference_kwargs = {"references": references} if references is not None else {}
     stated_dimensions: dict | None = None
     try:
         rea_t0 = time.monotonic()
         try:
-            requirements = await asyncio.wait_for(_text_requirements(body, selection_kwargs), timeout=45)
+            rea_budget = await claim_budget(45)
+            requirements = await asyncio.wait_for(_text_requirements(body, selection_kwargs), timeout=rea_budget)
             logger.info(
                 "/plan: REA finished in %.1fs (requirements=%s)",
                 time.monotonic() - rea_t0,
@@ -1790,10 +1840,11 @@ async def plan_assembly(body: FreeformRequest, request: Request, response: Respo
             requirements = references.apply(requirements, purpose=body.brief())
 
         planner_t0 = time.monotonic()
+        planner_budget = await claim_budget(150)
         try:
             manifest = await asyncio.wait_for(
                 run_planner(body.brief(), requirements=requirements, **selection_kwargs, **reference_kwargs),
-                timeout=150,
+                timeout=planner_budget,
             )
         except TimeoutError:
             logger.error("/plan: Planner timed out after %.1fs", time.monotonic() - planner_t0)
@@ -1805,13 +1856,17 @@ async def plan_assembly(body: FreeformRequest, request: Request, response: Respo
             len(manifest.mating_rules),
             time.monotonic() - plan_t0,
         )
+    except HTTPException:
+        raise
     except ChatGPTGenerationError:
+        await claim_budget(0)
         raise
     except Exception as e:
         logger.exception("/plan: failed after %.1fs", time.monotonic() - plan_t0)
         debug_log_error("planner_preview", e, {"prompt": body.prompt[:500]})
         return {"status": "error", "detail": _safe_error(e)}
 
+    await claim_budget(0)
     dof_violations = validate_dof_ranges(manifest)
     kinematic_meta = extract_kinematic_metadata(manifest)
     plan_id = _generation_plans.store(
@@ -1820,7 +1875,7 @@ async def plan_assembly(body: FreeformRequest, request: Request, response: Respo
     if references is not None:  # its pictures leave memory on time, not with the next plan
         asyncio.get_running_loop().call_later(PLAN_TTL_SECONDS + 1, _generation_plans.purge)
 
-    return {
+    preview_response = {
         "status": "ok",
         "plan_id": plan_id,
         "assembly_name": manifest.assembly_name,
@@ -1853,6 +1908,13 @@ async def plan_assembly(body: FreeformRequest, request: Request, response: Respo
         "kinematic": kinematic_meta,        # T2-03
         **({"references": references.report(stated_dimensions)} if references is not None else {}),
     }
+    if attempt is not None:
+        try:
+            await run_in_threadpool(study_binding.bind_preview, attempt, selection, plan_id)
+        except (ValueError, OSError, study_binding.sqlite3.Error) as exc:
+            _generation_plans.discard(plan_id, binding)
+            raise HTTPException(409, "Study preview rejected.", headers={"Cache-Control": "no-store"}) from exc
+    return preview_response
 
 
 async def _execute_accepted(script: str, output_path: str, output_variable: str = "auto") -> dict:
@@ -1929,24 +1991,49 @@ app.router.add_api_route("/dragsters/interpret", interpret_dragster, methods=["P
 @limiter.limit("5/minute")
 async def generate(body: BuildRequest, request: Request):
     stream_headers = {"Cache-Control": "no-store"}
+    attempt = _study_attempt(body, request)
+    if attempt is not None and (body.run_aero or body.run_struct):
+        raise HTTPException(409, 'Study analysis flags must be disabled.', headers=stream_headers)
+    if attempt is not None and (body.provider != 'chatgpt' or not body.plan_id):
+        raise HTTPException(409, 'Study generation requires the signed-in reviewed plan.', headers=stream_headers)
     plan = None
     if body.plan_id is not None:
-        plan = _generation_plans.lookup(
-            body.plan_id, _plan_binding(body, _generation_selection(body, request)))
+        selection = _generation_selection(body, request)
+        if attempt is not None and body.model is not None and body.model != selection.model:
+            raise HTTPException(409, 'Study dispatch rejected.', headers=stream_headers)
+        plan = _generation_plans.lookup(body.plan_id, _plan_binding(body, selection, attempt))
         if plan is None:
             raise HTTPException(409, "Plan is invalid or expired. Preview the design again.", headers=stream_headers)
     elif (event := _request_route(body)) is not None:
         return StreamingResponse(iter([f"data: {json.dumps(event)}\n\n"]),
                                  media_type="text/event-stream", headers=stream_headers)
 
-    selection = _generation_selection(body, request)
+    else:
+        selection = _generation_selection(body, request)
+    stream = _pipeline(body.brief(), run_aero=body.run_aero, run_struct=body.run_struct,
+                       selection=selection, plan=plan, check_route=False,
+                       **({"body": body, "confirmed_dimensions": body.confirmed_dimensions} if body.references else {}))
+    if attempt is not None:
+        from cad_evaluations import study_binding
+        from cad_evaluations.study_stream import bind_stream
+        from starlette.concurrency import run_in_threadpool
+        try:
+            # Bind the selection the pipeline runs with (model and signed-in session), not body fields.
+            budget = await run_in_threadpool(study_binding.dispatch, attempt, selection,
+                                             body.prompt, body.plan_id, require_preview=True)
+        except (ValueError, OSError, study_binding.sqlite3.Error) as exc:
+            await stream.aclose()
+            raise HTTPException(409, 'Study dispatch rejected.', headers=stream_headers) from exc
+        stream = bind_stream(stream, attempt, study_binding, budget_s=budget)
     return StreamingResponse(
-        _pipeline(body.brief(), run_aero=body.run_aero, run_struct=body.run_struct,
-                  selection=selection, plan=plan, check_route=False,
-                  **({"body": body, "confirmed_dimensions": body.confirmed_dimensions} if body.references else {})),
-        media_type="text/event-stream",
+        stream, media_type="text/event-stream",
         headers=stream_headers,
     )
+
+
+if os.environ.get('MIRUM_STUDY_ROOT') and os.environ.get('MIRUM_STUDY_PIN'):
+    from cad_evaluations.study_binding import attach as attach_study_routes
+    attach_study_routes(app, limiter)
 
 
 @app.get("/download/{run_id}/{fmt}")

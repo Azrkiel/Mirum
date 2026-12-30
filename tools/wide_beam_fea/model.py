@@ -95,13 +95,30 @@ def boundary_measure(geometry, role, xyz, areas, centers):
     return {"area_mm2": area, "centroid_mm": center.tolist(), "facet_count": len(areas), "node_count": len(xyz)}
 
 
+def oriented_measures(samples, expected_sign, scale, element_count, cell_volume):
+    """Validate signed mapping in the adapter's own reference convention."""
+    require(isinstance(element_count, (int, np.integer)) and not isinstance(element_count, bool)
+            and element_count > 0, "invalid Jacobian element count")
+    try:
+        values = np.asarray(samples)
+    except (TypeError, ValueError) as exc:
+        raise NumericalError("invalid Jacobian samples") from exc
+    require(values.shape in ((27 * element_count,), (element_count, 27))
+            and values.dtype.kind in "fiu" and np.isfinite(values).all(), "invalid Jacobian samples")
+    cells = values.reshape(element_count, 27)
+    tol = 1e-12 * cell_volume / scale
+    require(not np.any((cells.min(axis=1) < -tol) & (cells.max(axis=1) > tol)), 'folded solid mapping')
+    require(np.all(np.abs(cells) > tol), 'degenerate solid mapping')
+    require(np.all(cells * expected_sign > 0), 'wrong solid orientation')
+    return values * (scale * expected_sign)
+
+
 def mesh_measure(geometry, grid, determinants, element_count):
     sizes = np.asarray(geometry["dimensions_mm"]) / grid
     aspect = float(max(sizes) / min(sizes))
     cell_volume = float(np.prod(sizes))
     require(element_count == math.prod(grid) and aspect <= 3.5, "mesh element count or aspect ratio")
-    require(np.all(determinants > 0) and np.allclose(determinants, cell_volume, rtol=MEASURE_TOL, atol=0),
-            "nonpositive or nonaffine solid Jacobian")
+    require(np.allclose(determinants, cell_volume, rtol=MEASURE_TOL, atol=0), "nonaffine solid Jacobian")
     volume = float(np.mean(determinants) * element_count)
     require(math.isclose(volume, geometry["volume_mm3"], rel_tol=MEASURE_TOL), "mesh volume mismatch")
     return {"grid_xyz": list(grid), "elements": element_count, "max_aspect_ratio": aspect,

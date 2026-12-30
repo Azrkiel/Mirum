@@ -59,9 +59,58 @@ async def test_a_program_that_is_not_python_gets_exactly_its_environment(tmp_pat
     assert {"LANG", "MIRUM_PROCESS_TOKEN"} <= names <= {"LANG", "LC_CTYPE", "MIRUM_PROCESS_TOKEN", "MIRUM_ENGINEERING_OWNER"}
 
 
+@pytest.mark.parametrize('failed_phase', ['spawned', 'cleanup', 'reaped'])
+async def test_observation_failure_never_changes_child_result(failed_phase):
+    from backend.process_runner import process_observer
+    seen = []
+    def observer(token, phase):
+        seen.append(phase)
+        if phase == failed_phase:
+            raise OSError('unavailable process telemetry')
+    ctx = process_observer.set(observer)
+    try:
+        child = await run()
+        assert len(child['MIRUM_PROCESS_TOKEN']) == 32
+        assert seen == ['spawned', 'cleanup', 'reaped']
+    finally:
+        process_observer.reset(ctx)
+
+
+async def test_explicit_child_cannot_inherit_credentials_or_claim_ownership(monkeypatch):
+    monkeypatch.setenv('MIRUM_WORKSPACE_TOKEN', 'ambient')
+    monkeypatch.setenv('MIRUM_RUN_ID', 'ambient-run')
+    assert 'MIRUM_WORKSPACE_TOKEN' not in await run(env=dict(os.environ))
+    monkeypatch.setenv('MIRUM_ENGINEERING_OWNER', 'forged')
+    child = await run(env={'ADMIN_API_KEY': 'private', 'MIRUM_ENGINEERING_OWNER': 'forged',
+                           'DATABASE_URL': 'private', 'OMP_NUM_THREADS': '1'})
+    assert 'ADMIN_API_KEY' not in child and 'DATABASE_URL' not in child
+    assert 'MIRUM_ENGINEERING_OWNER' not in child
+    assert child['OMP_NUM_THREADS'] == '1'
+    assert 'MIRUM_ENGINEERING_OWNER' not in await run()
+
+
+@pytest.mark.parametrize('name,value', [
+    ('MALLOC_ARENA_MAX', '2'),
+    ('MPLCONFIGDIR', '/tmp/job/matplotlib'),
+    ('MIRUM_XFOIL_BIN', '/opt/solver/xfoil'),
+    ('MIRUM_AVL_BIN', '/opt/solver/avl'),
+])
+async def test_native_worker_controls_are_explicit_only(monkeypatch, name, value):
+    monkeypatch.setenv(name, 'ambient')
+    defaults = await run()
+    if name == 'MALLOC_ARENA_MAX':
+        assert defaults[name] == '2'  # main's safe Python default, never inherited 'ambient'
+    else:
+        assert name not in defaults
+    child = await run(env={name: value, 'ADMIN_API_KEY': 'private'})
+    assert 'ADMIN_API_KEY' not in child
+    assert child.get(name) == value
+
+
 async def test_explicit_env_is_honoured():
-    child = await run(env={"PATH": os.environ.get("PATH", ""), "CUSTOM_FLAG": "1"})
-    assert child["CUSTOM_FLAG"] == "1"
+    child = await run(env={'OMP_NUM_THREADS': '2', 'CUSTOM_FLAG': 'private'})
+    assert child['OMP_NUM_THREADS'] == '2'
+    assert 'CUSTOM_FLAG' not in child
     assert "MIRUM_PROCESS_TOKEN" in child
 
 
