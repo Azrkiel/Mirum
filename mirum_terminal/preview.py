@@ -30,7 +30,7 @@ def _pack(array) -> str:
 def view_data(title: str, meshes, *, sizes=(), checks=(), facts=(), notes=(), files=(), cut=None,
               simplified=False, steps=(), placed=None, joints=(), colors=()) -> dict:
     """``meshes`` are the different parts, each in its own place. ``placed`` says where each of them goes in an assembly:
-    {name, mesh (its number), group (what is shown and hidden together), place (3 rows of 4: turn and move)},
+    {name, mesh (its number), group (what is shown and hidden together; a word is also its name in the list), place (3 rows of 4: turn and move)},
     and ``joints`` what turns and slides there, as ``worker._joints`` has it. ``colors`` has the color of each mesh that asks for one."""
     import numpy as np
     parts = []
