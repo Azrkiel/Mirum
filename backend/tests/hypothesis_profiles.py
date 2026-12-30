@@ -30,6 +30,9 @@ _COMMON = dict(
     suppress_health_check=[HealthCheck.too_slow, HealthCheck.filter_too_much],
     print_blob=True,  # a failure prints the @reproduce_failure line to replay it exactly
 )
+# Built on Hypothesis's own defaults and not on the active profile: some tests import this file under a second name,
+# after "ci" is loaded, and "dev" would then take over its missing database.
+_COMMON["parent"] = settings.get_profile("default")
 settings.register_profile("ci", derandomize=True, database=None, **_COMMON)
 settings.register_profile("nightly", derandomize=False, database=None, **_COMMON)
 settings.register_profile("dev", derandomize=False, **_COMMON)
