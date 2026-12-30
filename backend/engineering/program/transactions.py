@@ -46,7 +46,7 @@ from .hashing import execution_lock_v0_2_sha256, semantic_sha256, source_sha256
 from .ir import load_execution_lock_json, load_program_json
 from .revision_store import ELIGIBILITY_KEY, RevisionStore, published_revision, revision_view
 from .revisions import (
-    ProgramRevision, RevisionDiff, RevisionRefusal, build_payload, diff, evidence_from_run, revision_model,
+    ProgramRevision, RevisionDiff, RevisionRefusal, RevisionView, build_payload, diff, evidence_from_run, revision_model,
 )
 from .wide_beam_attempts import (MAX_STEP_BYTES, AttemptRefusal, EligibilityRefused, WideBeamAttempts, bundle_step,
                                  is_wide_beam, settings_check_sha256)

@@ -29,6 +29,7 @@ _COMMON = dict(
     deadline=None,  # CAD timings vary too much on shared runners for a per-example deadline
     suppress_health_check=[HealthCheck.too_slow, HealthCheck.filter_too_much],
     print_blob=True,  # a failure prints the @reproduce_failure line to replay it exactly
+    parent=settings.get_profile("default"),  # not the profile that is active when a second copy of this file is imported
 )
 settings.register_profile("ci", derandomize=True, database=None, **_COMMON)
 settings.register_profile("nightly", derandomize=False, database=None, **_COMMON)
