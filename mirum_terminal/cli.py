@@ -1100,6 +1100,19 @@ def parser() -> argparse.ArgumentParser:
     grown.add_argument('--no-solid', action='store_true', help='leave out the moving parts as solids (STEP)')
     grown.add_argument('--out', type=Path, metavar='FOLDER', help='where to save (a new folder is made inside it)')
     grown.add_argument('--no-view', action='store_true', help='do not open the page on which it runs')
+    whole = sub.add_parser('car', help='grow a whole petrol or hybrid car from random ones, or judge and build one that Mirum saved')
+    whole.add_argument('car', nargs='?', type=Path, help='a car.json that Mirum saved and you changed, or its folder, to judge and build instead of searching')
+    whole.add_argument('--engine', type=Path, nargs='+', metavar='FILE', help='an engine.json that mirum engine saved, or several to pick from, instead of growing engines first; with a given car: put this engine in it')
+    whole.add_argument('--drive', choices=['petrol', 'hybrid', 'any'], default='petrol', help='petrol only, with electric motors on the front wheels, or whatever turns out best')
+    whole.add_argument('--fan', choices=['yes', 'no', 'any'], default='any', help='with fans that press the car down, without, or whatever turns out best')
+    whole.add_argument('--effort', choices=['quick', 'normal', 'deep'], default='normal', help='how long to search: some twenty minutes, an hour or two, or a night')
+    whole.add_argument('--air', action='store_true', help='solve the air of the given car again in 3D (needs OpenFOAM)')
+    whole.add_argument('--no-air', action='store_true', help='leave out the 3D air that corrects the finalists of a search (it runs where OpenFOAM is installed)')
+    whole.add_argument('--cores', type=int, help='how many cores to use')
+    whole.add_argument('--seed', type=int, default=1, help='another number starts from other random cars')
+    whole.add_argument('--no-solid', action='store_true', help='only the numbers: leave out the parts as solids and the 3D view')
+    whole.add_argument('--out', type=Path, metavar='FOLDER', help='where to save (a new folder is made inside it)')
+    whole.add_argument('--no-view', action='store_true', help='do not open the 3D view')
     seen = sub.add_parser('view', help='open the 3D view of a finished part, or the page of a circuit')
     seen.add_argument('folder', type=Path)
     signed = sub.add_parser('login', help='sign in with ChatGPT')
@@ -1186,6 +1199,12 @@ def run(args, screen: Screen, store: Store) -> int:
         from .engines import engine
         folder, good = engine(screen, args)
         if not args.no_view:
+            open_view(screen, folder)
+        return EXIT_OK if good else EXIT_FAILED
+    elif command == 'car':
+        from .cars import car
+        folder, good = car(screen, args)
+        if not args.no_view and not args.no_solid:
             open_view(screen, folder)
         return EXIT_OK if good else EXIT_FAILED
     elif command == 'race':
