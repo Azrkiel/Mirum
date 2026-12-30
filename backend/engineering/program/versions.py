@@ -19,6 +19,8 @@ REVERIE_LANGUAGE_VERSION = '0.1'
 REVERIE_COMPILER_VERSION = 'mirum_mel_compiler_v0_1'
 # F06: transactional program revisions, journal and compare records.
 PROGRAM_REVISION_VERSION = 'mirum_program_revision_v0_1'
+# v0_2: a published wide-beam revision, whose bundle is a private build envelope.
+PROGRAM_REVISION_VERSION_V0_2 = 'mirum_program_revision_v0_2'
 PROGRAM_JOURNAL_VERSION = 'mirum_program_journal_v0_1'
 REVISION_DIFF_VERSION = 'mirum_revision_diff_v0_1'
 # F07: delivered-geometry evidence.

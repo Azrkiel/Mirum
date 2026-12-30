@@ -35,7 +35,7 @@ from engineering.language.diagnostics import HINTS as _REVERIE_HINTS
 from engineering.language.diagnostics import LEXICAL as _REVERIE_LEXICAL
 from engineering.language.diagnostics import SEMANTIC as _REVERIE_SEMANTIC
 from engineering.language.diagnostics import SYNTAX as _REVERIE_SYNTAX
-from .revisions import BundleDigests, EvidenceSummary, RevisionDiff
+from .revisions import BundleDigests, DetailKey, EvidenceSummary, RevisionDiff
 from .versions import INTERFACE_ERROR_VERSION, PROGRAM_API_VERSION
 
 __all__ = [
@@ -469,8 +469,7 @@ class JournalLine(_Model):
     seq: Annotated[int, Field(ge=1, le=2 ** 53)]
     revision_id: Id32 | None = None
     event: Annotated[str, StringConstraints(max_length=32, pattern=r'^[a-z_]{1,32}$')]
-    detail: dict[Annotated[str, StringConstraints(pattern=r'^[a-z_]{1,32}$')],
-                 str | int | bool | None]
+    detail: dict[DetailKey, str | int | bool | None]
     created_at: Stamp
 
 
@@ -502,6 +501,11 @@ class InspectBundle(_Response):
     revision: RevisionStatus
     evidence: EvidenceView
     journal: Annotated[tuple[JournalLine, ...], Field(max_length=1024)] = ()
+
+
+class WideBeamInspectBundle(InspectBundle):
+    # Only constructed for the local study; historical InspectBundle serialization is unchanged.
+    wide_beam: dict
 
 
 class HistoryView(_Response):
@@ -788,6 +792,12 @@ ERROR_TABLE: dict[str, ErrorEntry] = {
                           'Review the revision again.', action='re_review'),
     'semantic_mismatch': _e('refused', 'revision', 'The program meaning changed since the review.',
                             'Review the revision again.', action='re_review'),
+    'selection_conflict': _e('refused', 'revision', 'This revision already has a different frozen selection.',
+                             'Keep the existing record. Stage a new revision and review its thickness and unit.',
+                             action='restage'),
+    'settings_mismatch': _e('refused', 'revision', 'The solver settings do not match the reviewed case.',
+                            'No job was started. The wide_beam journal of this revision lists each differing setting.',
+                            action='contact_operator'),
     'candidate_mismatch': _e('refused', 'revision', 'The candidates differ from the reviewed candidates.',
                              'Review the revision again.', action='re_review'),
     'not_restorable': _e('refused', 'revision', 'This revision cannot be restored.', action='none'),

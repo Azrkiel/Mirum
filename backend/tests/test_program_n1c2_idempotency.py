@@ -103,12 +103,23 @@ def test_public_jobs_route_refuses_the_reserved_revision_key_prefix():
 
     app = FastAPI()
     app.state.limiter = limiter = Limiter(key_func=get_remote_address)
-    app.state.engineering = SimpleNamespace(jobs=Jobs())
+    reads = []
+
+    def read_brief(brief_id):
+        reads.append(brief_id)
+        capability = SimpleNamespace(id='wide_beam' if brief_id == 'wide' else 'beam')
+        return SimpleNamespace(content=SimpleNamespace(capability=capability))
+
+    app.state.engineering = SimpleNamespace(jobs=Jobs(), briefs=SimpleNamespace(read_brief=read_brief))
     attach_v1_routes(app, limiter)
     with TestClient(app) as http:
         for key in (KEY, 'program-revision:', 'program-revision:' + 'x' * 100):
             response = http.post('/engineering/v1/jobs', json={'brief_id': 'b', 'idempotency_key': key})
             assert response.status_code == 422, (key, response.text)
-        assert calls == []                                    # nothing was admitted under a reserved key
+        assert reads == []  # reserved keys must fail before any brief lookup
+        denied = http.post('/engineering/v1/jobs', json={'brief_id': 'wide', 'idempotency_key': 'normal'})
+        assert denied.status_code == 409, denied.text
+        assert calls == []                                    # neither path admitted a job
         http.post('/engineering/v1/jobs', json={'brief_id': 'b', 'idempotency_key': 'ordinary'})
+        assert reads == ['wide', 'b']
         assert len(calls) == 1                                # control: a normal key still reaches admit
