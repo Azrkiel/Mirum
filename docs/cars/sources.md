@@ -51,6 +51,21 @@ Read on 30 December 2026. A machine that is sold sets the rule; faster ones from
 
 Gears and housings of the motors, cables, the mass of the cooling loop and the lag of a turbocharger with a motor (0.12 s instead of 0.35) are estimates.
 
+## Faster tyres, more carbon, open pipes and a rocket
+
+Read on 30 and 31 December 2026.
+
+| What | Rule | Source |
+|---|---|---|
+| Tyres of record cars | 475 mph and more at 6.2 bar for 26.5 x 9.0-18, no longer made | Table of the [Dry Lakes Racers Australia](https://www.dlra.org.au/technical-tyres.htm). The Speed Demon ran 470 mph both ways on such tyres |
+| Their grip | that of a sports tyre for the road, less by the usual rule for a narrow patch | An assumption: nobody has published it |
+| A car tyre for 600 km/h | nobody makes one | An assumption, to see what it would be worth |
+| Carbon in place of steel tubes | 60 % lighter in Lamborghini's engine frame, beside parts of 116 C, with resin that holds to 149 to 177 C | [CompositesWorld](https://compositesworld.com/articles/focus-on-design-composite-engine-subframe-a-popular-option-on-open-cockpit-supercar). `carbon.py` sizes each tube for the strength of the steel one |
+| Carbon round a gearbox | raced in Formula 1 since 2004 | [Crash.net](https://www.crash.net/f1/news/50532/1/bar-receive-award-for-gearbox), without figures; the weight is for the same stiffness as aluminium |
+| Engine blocks of plastic | raced in 1984 and 1985 with metal round every flame, 76 kg, about half of the metal one | [Polimotor](https://en.wikipedia.org/wiki/Plastic_automotive_engine). Not used here |
+| Pressure behind the turbine with an open pipe | 1.05 bar in place of 1.20 | Sums in `motor.py`, for one 110 mm pipe to each turbocharger |
+| Cold gas rocket | nitrogen at 700 bar, 65 s of specific impulse, 85 % of it usable, tanks of 0.72 kg for a litre | Textbook figures for cold nitrogen, tanks as those of hydrogen cars; the numbers are given to `road.Runner` by who asks |
+
 ## Physics
 
 | What | Source |
