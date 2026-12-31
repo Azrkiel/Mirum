@@ -16,7 +16,7 @@ def _p(port, off=0.0):
 
 
 def _world(port, m):
-    return Port(m @ port.at, port.r, port.name)
+    return Port(m @ port.at, port.r, port.name, arms=port.arms)
 
 
 def oil_pipes(S, P, U, F: Filter, turbos: dict, T) -> list:

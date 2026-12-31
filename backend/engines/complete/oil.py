@@ -160,13 +160,14 @@ def pieces(U, turned=0.0) -> list:
     F = U.frame
     a = U.T.pumps['oil'][1] + TILT - turned * abs(U.T.speed['pump'])
     drive, second = F @ turn('Z', a), F @ at(APART, 0, 0) @ turn('Z', mesh(Z, a, Z, 0.0))
-    out = [(plate(U, 'front'), F), (plate(U, 'rear'), F @ at(0, 0, U.long - REAR)), (shaft(U, True), drive), (shaft(U, False), second)]
+    out = [(plate(U, 'front'), F), (shaft(U, True), drive), (shaft(U, False), second)]  # put together from the front, on the bench
     for k, (z, w) in enumerate(U.stages):
         g = gear(U, w, 'pressure' if k == 0 else 'suction')
         out.append((body(U, k), F @ at(0, 0, z)))
-        out += [(g, drive @ at(0, 0, z)), (g, second @ at(0, 0, z)), (key(), drive @ at(0, 0, z + w / 2)), (key(), second @ at(0, 0, z + w / 2))]
+        out += [(key(), drive @ at(0, 0, z + w / 2)), (key(), second @ at(0, 0, z + w / 2)), (g, drive @ at(0, 0, z)), (g, second @ at(0, 0, z))]
         if k < len(U.stages) - 1:
             out.append((plate(U, 'div'), F @ at(0, 0, z + w)))
+    out.append((plate(U, 'rear'), F @ at(0, 0, U.long - REAR)))
     rod = stock.stud(6, 8.0, U.long - 9.0, 8.0, material='screw 12.9', name='oil_pump_stud', why='holds the pump together')
     nut = stock.nut(6)
     front = plate(U, 'front')
@@ -219,5 +220,5 @@ class Filter:
         c.cut(solid, c.cyl(8.0, z0 - 13.0, z0 + 2.0), c.cyl(20.0, z0 + 1.0, z0 + 8.0), c.tube(R + 1, R - 2.0, z0 + 2.6, z0 + 5.6), *self.lid.through(c, inv), *self.inlet.joint.thread(c, inv))
         ring = once(stock.o_ring, 2 * (R - 2.0), 2.4, gap=2.0)
         s = Part('oil_filter_spring', 'spring steel', 'loads', '', title='spring of the oil filter')
-        s.move(s.coil([('circle', 16.0, 0, 0.75)], 3.4, 2.5), at(0, 0, z0 + 2.2))
+        s.move(s.coil([('circle', 16.0, 0, 0.75)], 3.57, 2.5), at(0, 0, z0 + 1.77))
         return [(h, self.axis), (e, self.axis), (i, self.axis), (c, self.axis), (ring, self.axis @ at(0, 0, z0 + 2.7)), (s, self.axis)]

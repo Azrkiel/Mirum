@@ -107,11 +107,11 @@ class Engine:
         def make(g):
             S = self.S
             g.put(self.kind(cams.valve, S, kind))
+            g.put(self.kind(cams.retainer, S))
+            g.put(self.kind(cams.piston_seal, S))
             c = self.kind(cams.collet, S)
             g.put(c)
             g.put(c, turn('Z', 180))
-            g.put(self.kind(cams.retainer, S))
-            g.put(self.kind(cams.piston_seal, S))
         return make
 
     def _nest(self, kind):
@@ -269,16 +269,20 @@ class Engine:
         for z in S.studs(m):
             for u in (-S.stud_u, S.stud_u):
                 self._stud(g, frame((u, -20.0, z), (0, 1, 0), (1, 0, 0)), stud, 20.0 + head.NUT_Y)
+        for kind, side in (('in', H.side), ('ex', -H.side)):
+            nest = self.group(f'valve_seat_{kind}_group', self._nest(kind))
+            for z in H.z:
+                for q in (-S.valve_z, S.valve_z):
+                    g.put(nest, at(0, 0, z) @ S.valve(kind, side, q))
         pads = {}
         for kind, side in (('in', H.side), ('ex', -H.side)):
-            nest, moving, finger = self.group(f'valve_seat_{kind}_group', self._nest(kind)), self.group(f'valve_{kind}_group', self._valve(kind)), self.kind(cams.finger_part, S, kind)
+            moving, finger = self.group(f'valve_{kind}_group', self._valve(kind)), self.kind(cams.finger_part, S, kind)
             tp, sp = S.v[f'pivot_{kind}']
             for j, z in enumerate(H.z):
                 y = self.lift(turned, kind, j, m)
                 turned_down = math.degrees(float(cams.finger(S, kind, y)))
                 for q in (-S.valve_z, S.valve_z):
                     f = at(0, 0, z) @ S.valve(kind, side, q)
-                    g.put(nest, f)
                     g.put(moving, f @ at(0, 0, -y))
                     pivot = np.array([[1, 0, 0, tp], [0, 0, -1, 0], [0, 1, 0, sp], [0, 0, 0, 1.0]])
                     g.put(finger, f @ pivot @ turn('Z', turned_down))
@@ -307,20 +311,20 @@ class Engine:
         front = S.main_z[0] - S.main_width / 2
         gear, shaft = self.kind(drive.crank_gear, T), self.kind(crank.shaft, S)
         R = turn('Z', -turned)
+        g.put(self.kind(drive.plate, T))
         g.put(gear, R @ drive.on_plate(T, (0, 0)))
         g.put(once(stock.dowel, 5, 12), R @ turn('Z', 30) @ at(S.gear_bolts_r, 0, front))
         screw = once(stock.cap_screw, 6, 22)
         for i in range(6):
             f = R @ turn('Z', 60 * i) @ at(S.gear_bolts_r, 0, front) @ turn('X', 180)
             g.put(screw, f @ at(0, 0, 9.0) @ turn('Z', -stock.meshed(screw.meta['ridge'], 9.0, -shaft.meta['gear_ridge'], 1.0)))
-        g.put(self.kind(drive.plate, T))
         nest = self.group('gear_stub_group', self._gear_stub)
         for c, t in T.pairs:
-            g.put(nest, drive.on_plate(T, c))
             g.put(self.kind(drive.pair_gear, T), drive.on_plate(T, c, t - turned * T.speed['pair']))
-        for c, t in T.idlers:
             g.put(nest, drive.on_plate(T, c))
+        for c, t in T.idlers:
             g.put(self.kind(drive.idler_gear, T), drive.on_plate(T, c, t - turned * T.speed['idler']))
+            g.put(nest, drive.on_plate(T, c))
         self._joint(g, T.stub_block)
         for m in range(S.spokes):
             self._joint(g, T.stub_head[m], self.EYE)
@@ -341,11 +345,11 @@ class Engine:
         for key, U, pieces in (('fuel', self.fuel_pump, fuel.pump_parts), ('oil', self.oil_pump, oil.pieces)):
             c, t = T.pumps[key]
             turnt = -turned * T.speed['pump'] * -1.0
-            g.put(self.kind(drive.pump_gear, T, key), drive.on_plate(T, c, t - turned * abs(T.speed['pump'])))
             del turnt
             for part, f in pieces(U, turned):
                 g.put(part, f)
             self._joint(g, T.pump_screws[key])
+            g.put(self.kind(drive.pump_gear, T, key), drive.on_plate(T, c, t - turned * abs(T.speed['pump'])))
             end = self.kind(fuel.cam, U) if key == 'fuel' else self.kind(oil.shaft, U, True)
             f = drive.on_plate(T, c, t - turned * abs(T.speed['pump'])) @ at(0, 0, drive.HOLD)
             washer = self.group_part('pump_washer', drive.pump_washer)
@@ -363,14 +367,15 @@ class Engine:
             h = Group(f'cover_group_{m + 1}', f'Cam cover, plugs and coils, bank {m + 1}')
             ridge = self._still[f'head {m}'].meta['plug_ridge']
             for z in H.z:
+                h.put(self.group_part('well ring', head.well_ring), at(0, 0, z) @ UP @ at(0, 0, head.WELL - 1.42))
+            h.put(self.kind(misc.cover_gasket, S, H))
+            h.put(self.kind(head.cover, S, H))
+            self._joint(h, H.cover)
+            for z in H.z:
                 f = at(0, 0, z) @ UP
                 h.put(shell, f @ turn('Z', -stock.meshed(shell.meta['ridge'], 0.0, ridge, 1.0)))
                 h.put(core, f)
                 h.put(self.group_part('coil', lambda H=H: misc.coil(S, H)), f)
-                h.put(self.group_part('well ring', head.well_ring), f @ at(0, 0, head.WELL - 1.42))
-            h.put(self.kind(misc.cover_gasket, S, H))
-            h.put(self.kind(head.cover, S, H))
-            self._joint(h, H.cover)
             g.put(h, S.bank(m) @ at(0, S.deck, 0), name=f'bank_{m + 1}')
 
     def rails(self) -> list:
@@ -494,6 +499,12 @@ class Engine:
 
     def _put_water(self, g, turned):
         S, P = self.S, self.P
+        for m, H in enumerate(self.H):
+            b = S.bank(m) @ at(0, S.deck, 0)
+            g.put(self.kind(water.rail, S, H), b)
+            for f in H.outlets:
+                g.put(water.spigot_ring(), b @ f @ at(0, 0, -3.4))
+            self._joint(g, H.water, b)
         for part, f in self.group_part('water pump', lambda: water.pump_parts(self.water_pump)):
             g.put(part, f)
         self._joint(g, self.water_pump.case, self.water_pump.at)
@@ -502,14 +513,8 @@ class Engine:
             g.put(pipe)
             self._port(g, *ports)
             for e in ends:
-                g.put(water.elbow_ring(), e.at @ at(0, 0, -4.7))
+                g.put(water.elbow_ring(), e.at @ at(0, 0, 0.03))
                 self._joint(g, e.joint)
-        for m, H in enumerate(self.H):
-            b = S.bank(m) @ at(0, S.deck, 0)
-            g.put(self.kind(water.rail, S, H), b)
-            for f in H.outlets:
-                g.put(water.spigot_ring(), b @ f @ at(0, 0, -3.4))
-            self._joint(g, H.water, b)
 
     def _put_oil(self, g, turned):
         S, P = self.S, self.P
@@ -517,9 +522,12 @@ class Engine:
             g.put(part, f)
         self._joint(g, self.filter.lid)
         self._port(g, P.oil_in)
+        late = Group('turbo_oil_group', 'Oil lines of the turbochargers')
         for pipe, ports in self.group_part('oil pipes', lambda: lines.oil_pipes(S, P, self.oil_pump, self.filter, self.pipes.turbo, self.turbo)):
-            g.put(pipe)
-            self._port(g, *ports)
+            h = late if pipe.name.startswith('turbo') else g
+            h.put(pipe)
+            self._port(h, *ports)
+        g.put(late, name='turbos')
 
     def _put_wires(self, g, turned):
         for part, f in self.group_part('wiring', self._wiring):

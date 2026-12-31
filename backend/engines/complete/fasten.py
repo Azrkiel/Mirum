@@ -111,12 +111,13 @@ class Port:
         self.at, self.r, self.name = frame @ turn('Z', turned), r, name
         self.off = r + 7.5
         self.arms = arms or (-self.off, self.off)
-        self.joint = Joint(name + ' screw', 5, self.THICK, [self.at @ at(x, 0, 0) for x in self.arms], head='cap', engage=8.0, upper=name)
+        self.hexagon = min(map(abs, self.arms)) > r + 10  # screws that stand wide get a hexagon, for a spanner from the side where the pipe bends over them
+        self.joint = Joint(name + ' screw', 5, self.THICK, [self.at @ at(x, 0, 0) for x in self.arms], head='flange' if self.hexagon else 'cap', engage=8.0, upper=name)
 
     def shape(self, p, low, high, m=None, grow=0.0):
         """The outline of the flange from ``low`` to ``high``."""
         f = self.at if m is None else m @ self.at
-        return p.prism(hull([(0, 0, self.r + 4.2 + grow), *[(x, 0, 5.0 + grow) for x in self.arms]]), low, high, f)
+        return p.prism(hull([(0, 0, self.r + 4.2 + grow), *[(x, 0, (6.2 if self.hexagon else 5.0) + grow) for x in self.arms]]), low, high, f)
 
     def ring(self) -> tuple:
         o = once(stock.o_ring, 2 * (self.r + 1.2), 1.78)

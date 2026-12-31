@@ -41,7 +41,7 @@ class Hot:
                 d, e = np.array([math.sin(half), math.cos(half)]), np.array([math.cos(half), -math.sin(half)])
                 c = 1.88 * S.deck * d - 46.0 * e - np.array([0, S.deck])
             else:
-                c = self.ports + np.array([58.0, 24.0])  # clear of the cover and of the flanges' screws
+                c = self.ports + np.array([58.0, 30.0])  # clear of the cover and of the flanges' screws
             self.kinds[m] = ('valley' if mate else 'side', c)
 
     def at(self, m, z) -> np.ndarray:

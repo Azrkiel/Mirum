@@ -114,7 +114,7 @@ def clamps(H: Pipes) -> list:
     """(clamp, frame) of every joint of the pipes: at the logs, the branches, the turbines and the waste gates."""
     big, small, inlet, gate = clamp(H.X.log), clamp(BRANCH), clamp(H.inlet), clamp(WASTE)
     out = [(big, at(*H.X.end(m)) @ turn('Z', a)) for m, a in zip(range(H.S.spokes), (150.0, 60.0, -30.0))]
-    out += [(small, H.stub('join_right')), (gate, gate_place(H) @ turn('Z', 90))]
+    out += [(small, H.stub('join_right')), (gate, gate_place(H) @ turn('Z', 270))]
     for k in ('left', 'right'):
         w = getattr(H, k)
         out.append((inlet, frame(w[-1], w[-1] - w[-2], (0, 0, 1))))
@@ -134,8 +134,8 @@ def gate(r=WASTE) -> list:
     d = Part('waste_gate_piston', 'wrought aluminium', 'loads', 'boost lifts it', title='piston of a waste gate')
     d.revolve([(4.02, 60.05), (4.02, 57.0), (8.0, 57.0), (8.0, 54.0), (r + 6.9, 54.0), (r + 6.9, 60.0), (r + 4.0, 60.0), (r + 4.0, 57.0), (10.0, 57.0), (10.0, 60.05)])
     s = Part('waste_gate_spring', 'spring steel', 'loads', 'opens at the boost that the engine needs', title='spring of a waste gate')
-    s.move(s.coil([('circle', 17.0, 0, 1.6)], 6.2, 4.5), at(0, 0, 58.7))
+    s.move(s.coil([('circle', 17.0, 0, 1.6)], 6.2, 4.5), at(0, 0, 58.62))
     c = Part('waste_gate_cap', 'wrought aluminium', 'loads', 'screwed on like a lid', title='cap of a waste gate')
-    c.revolve([(0, 88.6), (0, 92.0), (r + 9.0, 92.0), (r + 14.0, 88.0), (r + 14.0, 49.0), (r + 11.1, 49.0), (r + 11.1, 56.1), (r + 7.0, 56.1), (r + 7.0, 88.6)])
+    c.revolve([(0, 88.6), (0, 92.0), (r + 9.0, 92.0), (r + 14.0, 88.0), (r + 14.0, 49.0), (r + 11.02, 49.0), (r + 11.02, 56.02), (r + 7.0, 56.02), (r + 7.0, 88.6)])
     return [(x, at()) for x in (b, v, d, s, c)]
 

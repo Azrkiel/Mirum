@@ -112,7 +112,7 @@ def cap_screw(d, long, *, material='screw 12.9', fine=None, name=None) -> Part:
     body = p.join(body, tooth)
     flats = key / math.sqrt(3)
     p.cut(body, p.prism(ring_points(flats, 6), high - deep, high + 1))
-    p.meta = {'d': d, 'long': long, 'pitch': pt, 'ridge': ridge, 'head': (head / 2, high), 'key': key, 'tool': (key / 2 + 1.0, 60.0), 'area': _area(d, fine)}
+    p.meta = {'d': d, 'long': long, 'pitch': pt, 'ridge': ridge, 'head': (head / 2, high), 'key': key, 'tool': (key / math.sqrt(3) + 0.25, 60.0), 'area': _area(d, fine)}
     return p
 
 
@@ -129,7 +129,7 @@ def flange_screw(d, long, *, material='screw 10.9', fine=None, name=None) -> Par
     tooth, _, ridge = _outer(p, d, pt, -long + 0.5 * pt, b - 0.5 * pt)
     hexagon = p.prism(ring_points(flats / math.sqrt(3), 6), 0.2 * high, high)
     p.join(body, tooth, hexagon)
-    p.meta = {'d': d, 'long': long, 'pitch': pt, 'ridge': ridge, 'head': (wide / 2, high), 'key': flats, 'tool': (flats / 2 + 2.6, 60.0), 'area': _area(d, fine)}
+    p.meta = {'d': d, 'long': long, 'pitch': pt, 'ridge': ridge, 'head': (wide / 2, high), 'key': flats, 'tool': (flats / math.sqrt(3) + 1.6, 60.0), 'area': _area(d, fine)}
     return p
 
 
@@ -158,7 +158,7 @@ def nut(d, *, fine=None, material='steel', high=None, flats=None, twelve=False) 
     body = p.join(p.revolve([(0, 0), (collar, 0), (collar, 0.12 * d), (flats / 2 * 0.99, 0.3 * d), (flats / 2 * 0.99, high), (0, high)]), p.prism(ring_points(flats / math.sqrt(3), 6), 0.15 * d, high))
     tool, ridge = _inner(p, d, pt, 0, high)
     p.cut(body, tool)
-    p.meta = {'d': d, 'pitch': pt, 'ridge': ridge, 'head': (collar, high), 'tool': (flats / 2 + 2.6, 60.0)}
+    p.meta = {'d': d, 'pitch': pt, 'ridge': ridge, 'head': (collar, high), 'tool': (flats / math.sqrt(3) + 1.6, 60.0)}
     return p
 
 

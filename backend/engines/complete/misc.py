@@ -31,7 +31,7 @@ def coil(S, H) -> Part:
     top = H.cam_y + 8.0
     p = Part('ignition_coil', 'electronics', 'stand-in', 'bought pencil coil, outside only; held by its rubber collar in the well', title='ignition coil')
     a, b = PLUG_SEAT + 20.0, PLUG_SEAT + 49.0
-    body = p.revolve([(4.9, a), (9.0, a), (9.0, top - 4.0), (10.8, top - 3.0), (10.8, top + 0.2), (0, top + 0.2), (0, b), (4.9, b)])
+    body = p.revolve([(4.82, a), (9.0, a), (9.0, top - 4.0), (10.8, top - 3.0), (10.8, top + 0.2), (0, top + 0.2), (0, b), (4.82, b)])
     p.join(body, p.box((-12.5, 12.5), (-11.0, 11.0), (top + 0.15, top + 20.0)), p.box((-7.0, 7.0), (10.0, 20.0), (top + 9.0, top + 19.0)))
     p.meta['plug'] = np.array([0, top + 14.0, 20.0])  # in the head's frame, from the bore
     return p

@@ -159,7 +159,7 @@ def housing(U: Pump) -> Part:
     tower = p.prism(hull([(U.z[0] - 9.0, s * 19.0, 6.6) for s in (-1, 1)] + [(U.z[1] + 9.0, s * 19.0, 6.6) for s in (-1, 1)]), 0, U.deck, way)
     ears = p.prism(hull([(x, y, 6.5) for x, y in _bolts(U)] + [(0, 0, 20.0)]), 0, 9.0)
     body = p.join(base, tower, ears)
-    cuts = [p.cyl(18.2, 8.0, L - 9.0), p.cyl(14.0, -1, 8.5), p.cyl(14.0, L - 9.5, L + 1)]
+    cuts = [p.cyl(18.2, 8.0, L - 9.0), p.cyl(12.02, 1.9, 8.5), p.cyl(9.5, -1, 8.5), p.cyl(17.6, L - 9.5, L + 1)]  # the cam goes in from behind, past its noses
     for z in U.z:
         cuts += [p.cyl(10.02, 0, U.deck + 1, way @ at(z, 0, 0))]
     for j, m in ((U.head, None), (U.T.pump_screws['fuel'], None)):
@@ -249,33 +249,36 @@ def inlet_valve(U) -> Part:
 
 
 def pump_end(U) -> Part:
-    p = Part('fuel_pump_cap', 'wrought aluminium', 'loads', 'pressed in behind the rear bearing', title='cap of the fuel pump')
-    p.cyl(13.98, U.long - 2.0, U.long)
+    p = Part('fuel_pump_cap', 'wrought aluminium', 'loads', 'pressed in; the rear bearing sits in it', title='cap of the fuel pump')
+    p.cut(p.cyl(17.58, U.long - 8.4, U.long), p.cyl(12.02, U.long - 9.0, U.long - 2.9), p.cyl(9.0, U.long - 3.0, U.long - 1.5))
     return p
 
 
 def pump_parts(U, turned=0.0) -> list:
     """(part, frame in the engine) of the whole pump with the engine's shaft ``turned`` degrees."""
     F = U.frame
-    out = [(housing(U), F), (pump_head(U), F), (pump_end(U), F)]
+    out, late = [(housing(U), F)], []
     spin = F @ turn('Z', -U.lean)
     c = cam(U)
     now = turn_of(U) - turned * abs(U.T.speed['pump'])
-    out.append((c, spin @ turn('Z', now)))
+    ball = stock.bearing('61802')
+    for z in (4.5, U.long - 5.5):
+        if z > 10:
+            out.append((c, spin @ turn('Z', now)))
+        f = F @ at(0, 0, z)
+        out += [(ball['inner'], f), (ball['outer'], f), (ball['cage'], f), *[(ball['ball'], f @ turn('Z', 360 * i / ball['n']) @ at(ball['middle'], 0, 0)) for i in range(ball['n'])]]
+    out.append((pump_end(U), F))
     a = now - U.lean
     for k, z in enumerate(U.z):
         up = U.rise(-a, k)
         m = F @ at(0, 0, z)
-        out.append((tappet(U), m @ at(up, 0, 0)))
         out += [(p, m @ at(up, 0, 0) @ q) for p, q in roller(U)]
+        out.append((tappet(U), m @ at(up, 0, 0)))
         got = plunger(U, U.rise(U.lean - turn_of(U), k), f'_{k + 1}')  # a spring is drawn as with the shaft at 0
         out += [(p, m @ at(up, 0, 0)) for p, _ in got[:2]] + [(got[2][0], m @ at(up, 0, 0))]
-        out += [(barrel(U), m), (inlet_valve(U), m)]
-    ball = stock.bearing('61802')
-    for z in (4.5, U.long - 5.5):
-        f = F @ at(0, 0, z)
-        out += [(ball['inner'], f), (ball['outer'], f), (ball['cage'], f), *[(ball['ball'], f @ turn('Z', 360 * i / ball['n']) @ at(ball['middle'], 0, 0)) for i in range(ball['n'])]]
-    return out
+        out.append((barrel(U), m))
+        late.append((inlet_valve(U), m))
+    return [*out, (pump_head(U), F), *late]
 
 
 def turn_of(U) -> float:

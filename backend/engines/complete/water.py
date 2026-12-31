@@ -19,19 +19,19 @@ RAIL_X, RAIL_Y, RAIL_R = SIDE + 9.0, -18.5, 8.5  # of a rail beside the block, f
 
 
 class Inlet:
-    """The end of a pipe at a bank: a spigot with an O-ring and a flange for two screws."""
+    """The end of a pipe at a bank: a flange for two screws with an O-ring in its face, so that a pipe between two banks slides in from between them."""
 
     def __init__(self, S, P, m):
         self.at, self.joint, self.r = flange_frame(S, P, m), P.water[m], ELBOW_R
 
     def flange(self, p, m=None) -> tuple:
         f = self.at
-        solids = [p.prism(hull([(0, 0, 18.5), (30.0, 0, 7.5), (-30.0, 0, 7.5)]), 0, 6.0, f), p.cyl(ELBOW_R - 0.05, -7.0, 0.5, f)]
-        return solids, [p.cyl(PIPE - 0.8, -8.0, 8.0, f), p.tube(ELBOW_R + 0.5, ELBOW_R - 1.5, -5.0, -2.4, f), *[p.cyl(3.3, -1, 7, f @ at(q, 0, 0)) for q in (-30, 30)]]
+        solids = [p.prism(hull([(0, 0, 18.5), (30.0, 0, 7.5), (-30.0, 0, 7.5)]), 0, 6.0, f)]
+        return solids, [p.cyl(PIPE - 0.8, -8.0, 8.0, f), p.tube(ELBOW_R + 3.6, ELBOW_R + 1.15, -1.0, 1.45, f), *[p.cyl(3.3, -1, 7, f @ at(q, 0, 0)) for q in (-30, 30)]]
 
 
 def elbow_ring() -> Part:
-    return once(stock.o_ring, 2 * (ELBOW_R - 1.5), 1.78, gap=1.5)
+    return once(stock.o_ring, 2 * (ELBOW_R + 1.2), 1.78)
 
 
 def flange_frame(S, P, m) -> np.ndarray:
@@ -85,7 +85,7 @@ class Pump:
         self.at = at(0.0, -4.0, T.z - DEPTH - FOOT - 62.0) @ turn('X', 180)
         self.rpm = 60 / math.tau / (self.R2 / 1e3) * math.sqrt(2.0e5 / 1000 / 0.45)
         self.case = Joint('water pump screw', 5, 5.0, [turn('Z', 45 + 90 * i) @ at(44.0, 0, 18.0) for i in range(4)], head='cap', engage=8.0, lower='water pump housing', upper='water pump cover')
-        self.outs = {'low': Port(frame((36.0, 54.0, 4.0), (0, 1, 0), (1, 0, 0)), 12.0, 'water pipe'), 'high': Port(frame((-36.0, -54.0, 4.0), (0, -1, 0), (1, 0, 0)), 14.0, 'water pipe')}  # half a turn apart, so that the wheel is pushed from both sides alike
+        self.outs = {'low': Port(frame((36.0, 54.0, 4.0), (0, 1, 0), (1, 0, 0)), 12.0, 'water pipe'), 'high': Port(frame((-36.0, -54.0, 4.0), (0, -1, 0), (1, 0, 0)), 14.0, 'water pipe', arms=(-26.0, 26.0))}  # half a turn apart, so that the wheel is pushed from both sides alike
 
 
 def pump_parts(U: Pump) -> list:
@@ -110,7 +110,7 @@ def pump_parts(U: Pump) -> list:
     whole = body.join(cup, *spouts, motor, *pads, *feet)
     n = 20
     half = [((34.0 + 6.0 * i / n) * math.cos(math.pi * i / n), (34.0 + 6.0 * i / n) * math.sin(math.pi * i / n)) for i in range(n + 1)]
-    cuts = [body.prism([half[0], ('curve', half[1:]), (-34.0, 0.0), ('curve', [(-x, -y) for x, y in half[1:]])], -0.6, 19.0), body.cyl(30.0, -61.0, -14.0), *U.T.mount.through(body, np.linalg.inv(U.at)), *[body.cyl(6.0, 6.0, 14.0, np.linalg.inv(U.at) @ q) for q in U.T.mount.places], body.cyl(6.0, -15.0, 0), body.cyl(11.0, -8.0, 1.0)]
+    cuts = [body.prism([half[0], ('curve', half[1:]), (-34.0, 0.0), ('curve', [(-x, -y) for x, y in half[1:]])], -0.6, 19.0), body.cyl(30.0, -75.0, -14.0), *U.T.mount.through(body, np.linalg.inv(U.at)), *[body.cyl(6.0, 6.0, 14.0, np.linalg.inv(U.at) @ q) for q in U.T.mount.places], body.cyl(6.0, -15.0, 0), body.cyl(11.0, -8.0, 1.0)]
     cuts.append(body.box((-90, 90), (-90, 90), (18.0, 40.0)))
     cuts += [body.cyl(q.r, -46.0, 1.0, q.at) for q in U.outs.values()]
     cuts += U.case.thread(body) + [t for q in U.outs.values() for t in q.joint.thread(body)]
@@ -122,6 +122,6 @@ def pump_parts(U: Pump) -> list:
     motor = Part('water_pump_motor', 'motor', 'stand-in', 'bought: electric motor, its inside not drawn', title='motor of the water pump')
     motor.join(motor.cyl(29.9, -60.9, -14.1), motor.cyl(3.0, -14.5, 5.9))
     seal = Part('water_pump_seal', 'ceramic', 'stand-in', 'bought face seal, drawn as one ring', title='seal of the water pump')
-    seal.tube(10.9, 3.1, -7.9, -4.2)
-    return [(w, U.at), (body, U.at), (lid, U.at), (motor, U.at), (seal, U.at)]
+    seal.tube(10.98, 3.04, -7.9, -4.2)
+    return [(body, U.at), (motor, U.at), (seal, U.at), (w, U.at), (lid, U.at)]
 

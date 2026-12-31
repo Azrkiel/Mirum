@@ -38,7 +38,7 @@ class Turbo:
         self.t1 = round(46.0 * k, 1)
         self.facts = {'air_kg_s': air, 'gas_kg_s': gas, 'pressure_ratio': ratio, 'compressor_work_J_kg': work, 'tip_speed_m_s': self.tip, 'rpm': self.rpm, 'eye_mach_relative': self.eye_mach, 'turbine_speed_ratio': self.u_c0,
                       'wheel_mm': 2 * self.r2, 'power_kW': work * air / 1e3}
-        self.ports = {'feed': Port(frame((0, 46.0, -6.0), (0, 1, 0), (1, 0, 0)), 3.0, 'oil line of a turbocharger'), 'drain': Port(frame((0, -48.0, -6.0), (0, -1, 0), (1, 0, 0)), 8.5, 'drain pipe of a turbocharger')}
+        self.ports = {'feed': Port(frame((0, 46.0, -6.0), (0, 1, 0), (1, 0, 0)), 3.0, 'oil line of a turbocharger'), 'drain': Port(frame((0, -48.0, -6.0), (0, -1, 0), (1, 0, 0)), 8.5, 'drain pipe of a turbocharger', arms=(-19.5, 19.5))}
         self.screws = Joint('compressor housing screw', 6, 7.0, [at(0, 0, -47.0 * 1.0) @ turn('Z', 22.5 + 45 * i) @ at(self.plate - 7.5, 0, 0) for i in range(8)], lower='compressor housing', upper='back plate of the compressor', engage=9.0)
 
     @property
@@ -129,18 +129,22 @@ def rotor_parts(T: Turbo) -> dict:
     out = {}
     s = Part('turbo_oil_slinger', 'steel', 'loads', 'throws the oil off before the seal of the compressor and carries its ring', title='slinger on the compressor side')
     body = s.tube(10.0, 4.02, -44.2, -28.05 - 3.6)
-    fan = s.tube(14.0, 5.0, -35.5, -33.0)
+    fan = s.tube(11.5, 5.0, -35.5, -33.0)  # small enough to go in through the seat of its ring
     s.cut(s.join(body, fan), s.tube(11, 8.2, -41.4, -39.6))
     out['slinger'] = s, at()
     q = Part('turbo_inner_spacer', 'steel', 'loads', 'between the inner rings of the bearings', title='inner spacer')
     q.tube(10.2, 7.52, -17.0, 17.0)
     out['spacer'] = q, at()
     r = Part('turbo_seal_ring', 'steel', 'standard', 'a piston ring that stands still in the housing', title='seal ring of the turbo shaft')
-    ring = r.tube(11.6, 8.5, -0.7, 0.7)
+    ring = r.tube(11.68, 8.5, -0.7, 0.7)
     r.cut(ring, r.box((0, 13), (-0.15, 0.15), (-2, 2)))
     out['ring'] = r, at(0, 0, -40.5)
+    c = Part('turbo_carrier_ring', 'spring steel', 'standard', 'ring in a bore after DIN 472, drawn without its eyes', title='ring that keeps the bearing carrier')
+    ring = c.tube(14.95, 12.4, 26.15, 27.45)
+    c.cut(ring, c.box((0, 16), (-3.0, 3.0), (25, 29)))
+    out['keeper'] = c, turn('Z', 90)
     w = Part('turbo_seal_ring_hot', 'inconel 718', 'standard', 'a piston ring that stands still in the housing', title='seal ring on the turbine side')
-    ring = w.tube(14.6, 11.3, -0.7, 0.7)
+    ring = w.tube(14.68, 11.3, -0.7, 0.7)
     w.cut(ring, w.box((0, 16), (-0.15, 0.15), (-2, 2)))
     out['hot ring'] = w, at(0, 0, 43.4)
     return out
@@ -156,8 +160,9 @@ def bearing_housing(T: Turbo) -> Part:
     body = p.revolve([(12.0, -39.0), (22.0, -39.0), (22.0, -46.8), (pl, -46.8), (pl, -40.0), (52.0, -40.0), (38.0, -32.0), (34.0, -20.0), (34.0, 20.0), (38.0, 30.0), (56.0, 36.0), (72.0, 37.7), (77.4, 40.7), (77.4, 43.0), (60.0, 43.0), (60.0, 42.0), (15.5, 42.0), (15.5, 40.0), (12.0, 40.0)])
     boss = [*[q.shape(p, -16.0, 0.0) for q in T.ports.values()]]
     body = p.join(body, *boss)
-    cuts = [p.cyl(14.0, -26.0, 26.0), p.revolve([(0, -47.5), (22.1, -47.5), (22.1, -43.6), (11.7, -43.6), (11.7, -38.0), (15.5, -38.0), (15.5, -31.5), (12.0, -31.5), (12.0, -26.0), (0, -26.0)]), p.revolve([(0, 25), (12.0, 25), (12.0, 31.0), (17.0, 31.0), (17.0, 38.0), (14.7, 38.0), (14.7, 50.0), (0, 50.0)]),
+    cuts = [p.cyl(14.0, -26.0, 26.0), p.revolve([(0, -47.5), (22.1, -47.5), (22.1, -43.6), (11.7, -43.6), (11.7, -38.0), (15.5, -38.0), (15.5, -31.5), (12.0, -31.5), (12.0, -26.0), (0, -26.0)]), p.revolve([(0, 25), (14.05, 25), (14.05, 31.0), (17.0, 31.0), (17.0, 38.0), (14.7, 38.0), (14.7, 50.0), (0, 50.0)]),
             ]
+    cuts.append(p.tube(15.0, 13.5, 26.05, 27.55))  # groove of the ring that keeps the carrier in: it goes in from the hot side
     cuts += [p.cyl(1.6, 10.0, 47.0, frame((0, 0, -6), (0, 1, 0)))]
     cuts += [p.cyl(8.5, 10.0, 49.0, frame((0, 0, -6), (0, -1, 0))), p.box((-7, 7), (-16.4, -12), (-36, 36))]
     cuts += U_ports(T, p)
@@ -176,7 +181,7 @@ def carrier(T: Turbo) -> Part:
 
 def heat_shield(T: Turbo) -> Part:
     p = Part('turbo_heat_shield', 'inconel 625', 'loads', '1 mm of sheet between the turbine and the bearings', title='heat shield')
-    p.revolve([(15.3, 43.2), (24.0, 43.2), (59.6, 42.4), (59.6, 43.4), (24.0, 44.2), (15.3, 44.2)])
+    p.revolve([(15.3, 43.2), (24.0, 43.2), (56.0, 42.02), (59.6, 42.02), (59.6, 43.02), (56.0, 43.02), (24.0, 44.2), (15.3, 44.2)])
     return p
 
 
@@ -251,12 +256,13 @@ def turbine_housing(T: Turbo, inlet) -> Part:
 def parts(T: Turbo, inlet, level=0.0, clock=0.0) -> list:
     """(part, frame) of everything in one turbocharger. ``level``: degrees by which the housing of the bearings is turned against the scrolls, so that its drain looks down; ``clock``: those by which that of the compressor is turned (its eight screws allow every 45)."""
     b = turn('Z', level)
-    out = [(compressor_wheel(T), at()), (turbine(T), at()), (bearing_housing(T), b), (carrier(T), b), (heat_shield(T), at()), (compressor_housing(T), turn('Z', clock)), (turbine_housing(T, inlet), at())]
-    out += list(rotor_parts(T).values())
+    rotor = rotor_parts(T)
+    out = [(bearing_housing(T), b), (carrier(T), b), rotor['keeper'], rotor['spacer']]
     ball = stock.bearing('61802')
     for z in (-21.5, 21.5):
         out += [(ball['inner'], at(0, 0, z)), (ball['outer'], at(0, 0, z)), (ball['cage'], at(0, 0, z)), *[(ball['ball'], at(0, 0, z) @ turn('Z', 360 * i / ball['n']) @ at(ball['middle'], 0, 0)) for i in range(ball['n'])]]
-    return out
+    out += [(heat_shield(T), at()), rotor['hot ring'], (turbine(T), at()), rotor['slinger'], rotor['ring'], (compressor_wheel(T), at())]  # the shaft goes in from the hot side
+    return [*out, (compressor_housing(T), turn('Z', clock)), (turbine_housing(T, inlet), at())]
 
 
 def band(T: Turbo) -> dict:

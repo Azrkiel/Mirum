@@ -46,7 +46,7 @@ class Plan:
             b = S.bores(m)
             self.end[m] = (-F, max(b[-1] + S.stud_end + 10.5, self.rear))
         mid = [z for z in S.throw_z]
-        self.ports = [Port(outward(np.eye(4), s * 86.0, SUCK_Y, z, (s, 0, 0)), r, name) for z, s, r, name in sucks(S)]
+        self.ports = [Port(outward(np.eye(4), s * 86.0, SUCK_Y, z, (s, 0, 0)), r, name, arms=None if name == 'suction pipe' else (-19.0, 19.0)) for z, s, r, name in sucks(S)]
 
         def clear(z, s):  # a screw of the sump steps aside for the flange of a pipe
             for f in self.ports:
@@ -160,7 +160,7 @@ def jets(S, P) -> list:
 
 def jet(S) -> Part:
     p = Part('oil_jet', 'steel', 'loads', 'pressed into a hole from the gallery, throws oil under the crown', title='piston oil jet')
-    p.revolve([(0.8, 5.6), (2.5, 5.6), (2.5, 15.0), (0.8, 15.0)])
+    p.revolve([(0.8, 5.6), (2.5, 5.6), (2.5, 12.2), (0.8, 12.2)])  # short enough for the big ends to pass when the rods go in
     return p
 
 
