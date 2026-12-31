@@ -12,7 +12,12 @@ from cars.tyres import G, SURE
 
 QUICKEST = 60.0  # s: no lap and sprint together are quicker, so a floor under every time
 SOFT = ('front crash', 'rear crash', 'stiffness of the tub', 'weight on the front wheels', 'length', 'sight over the hood')  # limits that a car can miss and still exist
+SLOPE = 0.0  # ``judge`` counts no miss for more than 3: a car that misses a limit by 6 then looks no worse than one that misses it by 4, and the search has nothing to go by. With ``SLOPE`` (3 makes the join smooth) it still sees which way is better
 STAGES = ('room', 'weight', 'air', 'top speed', 'lap')
+
+
+def _sloped(m):
+    return max(m, 0.0) if m < 3 else 3.0 + SLOPE * np.log(m / 3)
 
 
 class Staged:
@@ -25,6 +30,8 @@ class Staged:
         self.aim, self.least, self.plain = aim, QUICKEST if aim == 0.5 else 2 * (45 * aim + 6 * (1 - aim)), None  # ``aim``: how much of the score is the lap; the rest is the sprint
 
     def _bad(self):
+        if SLOPE:
+            return sum(_sloped(m) if np.isfinite(m) else 3.0 + 10 * SLOPE for m in self.miss.values())
         return sum(min(max(m, 0.0), 3.0) if np.isfinite(m) else 3.0 for m in self.miss.values())
 
     def _crowded(self):

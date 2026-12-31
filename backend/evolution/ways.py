@@ -170,6 +170,12 @@ def again(P, q, seed, sigma):
     return n
 
 
+def renew(P, q, seed):
+    """The same island, its strategy started again from its best design with smaller steps, as today's search does it after every round."""
+    from engines.evolve import Evolution
+    q.walk = Evolution(q.best, sigma=min(P.sigma[1], max(q.walk.sigma, P.sigma[3])) if q.rounds > 1 else q.walk.sigma, many=P.many, seed=seed)
+
+
 def race(P, clock, log, islands, rounds, how):
     """Stop the weak ones early: all run a quarter of the way, the better half goes on to the half, and so on, for the same time in all."""
     turn, going = max(rounds // 4, 1), list(islands)
@@ -251,17 +257,17 @@ def dragsters(P, clock, log, seed, *, model=0):
 
 # ---------------------------------------------------------------------- the way that came out of it
 
-def blanket(P, clock, log, seed, *, novel=0.15, rung=10, most=5, eta=2.0, model=0, inside=0, final=0.30, protect=True, apart=True, width=0, leaders=6, watch=None, library=None, hide=()):
+def blanket(P, clock, log, seed, *, novel=0.15, rung=10, most=5, eta=2.0, model=0, inside=0, final=0.30, protect=True, apart=True, shrink=False, second=0.0, width=0, leaders=6, watch=None, library=None, hide=()):
     """One way for every problem. No kind is ever thrown away: whatever does not go on is parked with all that its strategy has learned, and can be taken up again.
 
-    Time is dealt out in rungs of ``rung``, twice that, four times that ... generations. From each rung the best ``1/eta`` go on, and so does the best of every family. Kinds that start from random numbers are only
+    Time is dealt out in rungs of ``rung``, twice that, four times that ... generations. From each rung the best ``1/eta`` go on, and so does the best of every family (``protect``: on every rung, or on so many of the lowest). Kinds that start from random numbers are only
     compared with others that did (``apart``), since a child begins where its parent ended. ``novel`` is the share of all designs that goes to kinds as unlike everything tried as can be found.
-    The last ``final`` of the time goes to the leaders of different families, half of which stop at each half of what is left."""
+    ``second``: share of the designs that goes to parked kinds drawn by lot, one rung further. ``shrink``: on every new rung a kind's strategy starts again from its best design with smaller steps. The last ``final`` of the time goes to the leaders of different families, half of which stop at each half of what is left."""
     rng, seeds = np.random.default_rng(seed), Seeds(seed)
     width = width or (12 if P.name == 'car' else 24)
     how = dict(model=model, inside=inside)
     reach = [rung * 2**k for k in range(most + 1)]
-    bag, spent_new, few = [], 0, []
+    bag, spent_new, spent_second, few = [], 0, 0, []
     done = {}  # island -> rungs that it has left behind
 
     def level(q):
@@ -274,7 +280,7 @@ def blanket(P, clock, log, seed, *, novel=0.15, rung=10, most=5, eta=2.0, model=
             for cohort in (('new', 'child') if apart else (None,)):
                 row = sorted((q for q in here if cohort is None or (q.born == 'new') == (cohort == 'new')), key=lambda q: q.story[min(reach[k], len(q.story)) - 1])
                 go_on = row[:int(len(row) / eta)]
-                if protect:
+                if k < (99 if protect is True else int(protect)):
                     seen = set()
                     for q in row:
                         if P.family(q.kind) not in seen:
@@ -290,7 +296,7 @@ def blanket(P, clock, log, seed, *, novel=0.15, rung=10, most=5, eta=2.0, model=
             k = P.random(rng) if len(first) < 4 + len(hide) else strange(P, rng, first, 12)
             if k not in first:
                 first.append(k)
-        bag = fresh(P, clock, log, first, seeds, P.sigma[0], 'new')
+        bag = fresh(P, clock, log, first, seeds, P.sigma[0], 'new', library=library)
         advance(P, clock, log, bag, rung, **how)
         while clock.spent < (1 - final) * clock.limit:
             jobs, taken, new = [], set(), []
@@ -300,7 +306,14 @@ def blanket(P, clock, log, seed, *, novel=0.15, rung=10, most=5, eta=2.0, model=
                     new.append(k)
                     spent_new += rung * P.many
                     continue
-                q = promote()
+                q = None
+                if spent_second < second * clock.count:  # a second look at a parked kind, drawn by lot
+                    parked = [o for o in bag if id(o) not in taken and 0 <= level(o) < most - 2 and o.walk.spread >= 1.5e-3]
+                    if parked:
+                        o = parked[int(rng.integers(len(parked)))]
+                        q = o, reach[level(o) + 1] - o.rounds
+                        spent_second += q[1] * P.many
+                q = q or promote()
                 if q is None:
                     lead = leading(P, bag, leaders)
                     parent = lead[min(int(rng.exponential(max(len(lead) / 3, 1))), len(lead) - 1)]
@@ -318,6 +331,8 @@ def blanket(P, clock, log, seed, *, novel=0.15, rung=10, most=5, eta=2.0, model=
                     n.tag = len(bag)
                     bag.append(n)
                     q = n, rung
+                elif shrink:
+                    renew(P, q[0], seeds())
                 taken.add(id(q[0]))
                 jobs.append(q)
                 if q[0].born == 'new':
