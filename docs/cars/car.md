@@ -43,6 +43,15 @@ A lap ends with as much in the battery as it began with, so that every lap can b
 
 Not modelled: how a cold or an old battery gives less, the electrical design inside motors and inverters, and what 650 V asks for in a crash.
 
+## Tyres, carbon, open pipes and a rocket
+
+Four choices that a saved car can make in its `plan`; none is taken unless it is asked for.
+
+- `tyres`: `car` is the highest rating that a car tyre is reported to have, 530 km/h. `record` is a tyre of the record cars on salt: far more speed, a narrow patch, less grip. `wish` is a car tyre for 600 km/h that nobody makes, to see what it would be worth. With another tyre the whole car is judged at that tyre's speed: power, cooling, side wind, a straight run.
+- `carbon`: engine frame, roll hoop, gearbox housing, cam covers and sump of carbon in place of steel, aluminium and magnesium, each only where its strength holds (`backend/cars/carbon.py`, which also says what stays metal and why).
+- `straight`: open pipes behind the turbochargers, without catalysts and silencer. The engine simulator works the engine out again with less pressure behind the turbine.
+- A cold gas rocket is no part of the plan yet: `road.Runner` takes its push, its angle, its gas and how long that lasts, for the sprint.
+
 ## How a car is judged
 
 | What | Quick, for every car | Slow, for the finalists |
