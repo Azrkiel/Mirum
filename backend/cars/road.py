@@ -352,7 +352,7 @@ def _hybrid_lap(car: Runner, s, bend, last) -> dict:
     """A lap with motors. The battery helps below a certain speed, where a kilojoule gains the most, and that speed is the highest at which braking, exhaust and spare engine power give back all that was taken."""
     table, side, brake, back, ratio = _tables(car)
     strong, plain = shares(car, table), shares(car, table, boost=False)
-    heavy = car.mass * inertia(car, strong['gear'])
+    heavy = np.broadcast_to(car.mass * inertia(car, strong['gear']), table.shape)
     hold_f, hold_r = holds(car, table)
     if car.drive == 'all':
         hold_r = hold_f + hold_r
@@ -374,7 +374,7 @@ def _hybrid_lap(car: Runner, s, bend, last) -> dict:
             w = x - 1 - i
             ay, top = x * x * kk[a], t_side[i] + (t_side[i + 1] - t_side[i]) * w
             left = max(1 - (ay / max(top, 1e-6)) ** 2, 0.0) ** 0.5
-            f, r = ways[x < cut]
+            f, r = ways[1 if x < cut else 0]
             ahead = (min(f[i] + (f[i + 1] - f[i]) * w, (able[0][i] + (able[0][i + 1] - able[0][i]) * w) * left) + min(r[i] + (r[i + 1] - r[i]) * w, (able[1][i] + (able[1][i + 1] - able[1][i]) * w) * left)
                      - t_back[i] - (t_back[i + 1] - t_back[i]) * w - ay * SLIPS * 0.6)
             new = max(x * x + 2 * ahead * dd[a], 1.0) ** 0.5
