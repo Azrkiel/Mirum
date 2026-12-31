@@ -735,10 +735,15 @@ PROBE = 2e-4  # mm to either side of a face at which a boolean's result is held 
 PROBES = 6  # places on a face that are tried before the face counts as wrong
 
 
+MARGIN = 1e-5  # mm, a twentieth of PROBE
+
+
 def _sure_boolean(kind: str, targets: list, tools: list, sid: str):
     """A boolean whose result has been held against its operands. The kernel can give a closed, valid and wrong body when it takes many tools that run
-    through each other in one go. So every face of the result is probed on both sides, and on a wrong face the tools are taken in
-    rounds of tools that do not meet, then one after the other; the same when the body is not sound. A body that is still wrong is a kernel failure."""
+    through each other in one go, and it can miss that two bodies meet at all where an edge of one runs along a face of the other, as the foot of a thread
+    does on its shank. So every face of the result is probed on both sides, and on a wrong face the kernel is asked again to take what lies within ``MARGIN``
+    of each other as touching, then the tools are taken in rounds of tools that do not meet, then one after the other; the same when the body is not sound.
+    A body that is still wrong is a kernel failure."""
     tries = [[tools]]
     if len(tools) > 1 and kind != 'intersect':
         rounds = _apart(tools)
@@ -748,12 +753,12 @@ def _sure_boolean(kind: str, targets: list, tools: list, sid: str):
     wrong = 'the boolean operation failed'
     skins = [_Skin(b) for b in targets], [_Skin(b) for b in tools]
     before = len(_HIST) if _HIST is not None else 0
-    for plan in tries:
+    for plan, margin in ((p, m) for p in tries for m in (0.0, MARGIN)):
         if _HIST is not None:
             del _HIST[before:]  # what a turned down try did to the faces
         made = targets
         for some in plan:
-            made = _boolean_once(kind, made, some)
+            made = _boolean_once(kind, made, some, margin)
             if not made:
                 break
         if made is None:
@@ -769,7 +774,7 @@ def _sure_boolean(kind: str, targets: list, tools: list, sid: str):
     raise StepFailure('MEL-X002', sid, wrong)
 
 
-def _boolean_once(kind: str, targets: list, tools: list) -> list | None:
+def _boolean_once(kind: str, targets: list, tools: list, margin: float = 0.0) -> list | None:
     A = O['BRepAlgoAPI']
     maker = {'union': A.BRepAlgoAPI_Fuse, 'subtract': A.BRepAlgoAPI_Cut, 'intersect': A.BRepAlgoAPI_Common}[kind]()
     for put, some in ((maker.SetArguments, targets), (maker.SetTools, tools)):
@@ -777,6 +782,8 @@ def _boolean_once(kind: str, targets: list, tools: list) -> list | None:
         for s in some:
             lst.Append(s)
         put(lst)
+    if margin:
+        maker.SetFuzzyValue(margin)
     maker.Build()
     if not maker.IsDone():
         return None

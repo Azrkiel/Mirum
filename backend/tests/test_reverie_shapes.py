@@ -376,7 +376,7 @@ def test_a_wrong_face_is_found_and_a_body_that_stays_wrong_is_refused(monkeypatc
     half = worker._boolean_once('subtract', [body], tools[:1])[0]
     assert worker._missed('subtract', half, [body], tools) is not None
     assert worker._wrong_face('subtract', half, [body], [box((2, 2, 2), (5, 5, 11))]) is not None
-    monkeypatch.setattr(worker, '_boolean_once', lambda kind, targets, tools_: targets)
+    monkeypatch.setattr(worker, '_boolean_once', lambda kind, targets, tools_, margin=0.0: targets)
     with pytest.raises(worker.StepFailure) as e:
         worker._sure_boolean('subtract', [body], tools, 'x')
     assert e.value.code == 'MEL-X002' and 'wrong body near' in e.value.message
@@ -404,3 +404,15 @@ def test_a_clean_up_that_spoils_a_sound_body_is_left_out(monkeypatch):
     monkeypatch.setattr(worker, '_clean', lambda shape: TopoDS_Shell())
     made = worker._sure_boolean('subtract', [body], [tool], 'x')
     assert worker._volume(made) == pytest.approx(1000 - 125)
+
+
+def test_a_thread_whose_foot_runs_along_its_shank_joins_it():
+    """At this height the kernel finds nothing in common between the two and leaves them as two solids that run through each other."""
+    foot, low = 4.3846075, 8.8028954
+    W, made = built(f'''sketch s {{ plane = "XZ"; offset = 0 mm; profile = [["start", 4.2346075 mm, {low} mm], ["line", "u", {foot} mm, "v", {low} mm],
+        ["line", "u", 4.98 mm, "v", 9.1466454 mm], ["line", "u", 4.98 mm, "v", 9.2716454 mm], ["line", "u", {foot} mm, "v", 9.6153954 mm], ["line", "u", 4.2346075 mm, "v", 9.6153954 mm], ["close"]]; }}
+        coil c {{ profile = s; axis = "Z"; pitch = 1 mm; turns = 11.1971046; hand = "right"; }}
+        sketch r {{ plane = "XY"; offset = 8.2028954 mm; profile = [["circle", 0 mm, 0 mm, {foot} mm]]; }} extrude e {{ profile = r; distance = 13.8971046 mm; }}
+        boolean b {{ operation = "union"; target = e; tool = c; }}''')
+    assert len(W.solids(made)) == 1
+    assert W._volume(made) == pytest.approx(929.844, abs=0.01)
