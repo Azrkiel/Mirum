@@ -3,7 +3,6 @@ own code: crossings by a sweep over sorted ends, bends by the law of cosines. St
 from __future__ import annotations
 
 import math
-from bisect import insort
 from fractions import Fraction
 
 from .derive import (AXIS_DIR, FRAMES, KIND_FIELDS, STEP_KINDS, Derivation, Entity, Sketch, _no, outline_points, quantity_ir, ref_ir, text_ir)
@@ -104,7 +103,8 @@ class DerivationV0_10(Derivation):
                 if max(r[1], s[1]) < low or not self.clash(p, q, r, s):
                     continue
                 raise _no('MEL-C016', entries[max(idx, jdx)]['span'], 'the outline crosses itself')
-            insort(alive, (low, k))
+            alive.append((low, k))
+            alive.sort()
 
     @staticmethod
     def clash(p, q, r, s) -> bool:
