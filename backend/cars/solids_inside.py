@@ -507,7 +507,7 @@ def whole(car, detail: dict, *, say=lambda text: None) -> tuple[list, dict]:
     arms, cross = [s for n, s, _ in run if 'rear' in n and 'wishbone' in n], [s for n, s, _ in run if n == 'steering rack']
     outside = [(n, one(_through(s, arms)) if 'strake' in n or n == 'floor and diffuser' else s, c) for n, s, c in outside]  # the wishbones pass through strakes and floor, the rack through the crash tubes
     carry = [(n, one(_through(s, cross)) if n.startswith('front crash tube') else s, c) for n, s, c in carry]
-    holes = [s for n, s, _ in more if n.startswith(('wiring', 'brake line', 'water pipe', 'oil pipe', 'pipe', 'fuel line', 'filler', 'knot'))] + [s for n, s, _ in seats if 'column' in n] + [s for n, s, _ in power if n.startswith('tube of')]
+    holes = [s for n, s, _ in more if n.startswith(('wiring', 'high-voltage cable', 'brake line', 'water pipe', 'oil pipe', 'pipe', 'fuel line', 'filler', 'knot'))] + [s for n, s, _ in seats if 'column' in n] + [s for n, s, _ in power if n.startswith('tube of')]
     wall = shell[0][1]
     for s in holes:
         if _touch(wall, s):
