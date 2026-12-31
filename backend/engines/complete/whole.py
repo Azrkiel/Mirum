@@ -20,6 +20,9 @@ ORDER = (('block', 'Block, liners and oil jets'), ('shafts', 'Crankshaft with it
          ('wires', 'Sensors and wiring'))
 
 
+INJECTOR_LOOM = ((-37.0, -26.0), (-32.0, 2.0), (-7.0, 50.0))  # mm across the shaft, from an injector's plug to the bundle of its bank, between the rail and the pipes
+
+
 class Engine:
     def __init__(self, S):
         self.S = S
@@ -550,6 +553,11 @@ class Engine:
             for z in H.z:
                 f = b @ head.injector_place(S, H, z) @ turn('Z', fuel.PLUG_TURN * H.side) @ inj.meta['plug']
                 out.append((plug, frame(f[:3, 3], f[:3, 0], (0, 0, 1))))
+            ends = sorted((q[:3, 3] + 24.0 * q[:3, 2] for part, q in out[-len(H.z):]), key=lambda e: e[2])
+            way, aside = f[:3, 0], np.array([*INJECTOR_LOOM[m], 0.0])
+            out.append((misc.trunk(f'injector_loom_{m + 1}', [ends[0] + 7.0 * way + aside - (0, 0, 6), ends[-1] + 7.0 * way + aside + (0, 0, 60)], 3.2, f'wiring of the injectors, bank {m + 1}', 2 * S.rows), EYE))
+            branch = misc.branch(f'injector_lead_{m + 1}', [0.02 * way, 7.0 * way, 7.0 * way + (1.0 - 3.18 / np.linalg.norm(aside)) * aside], f'lead of an injector, bank {m + 1}')
+            out += [(branch, at(*e)) for e in ends]
         for b in self.sensors():
             out += b.pieces()
         return out

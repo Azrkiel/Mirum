@@ -40,7 +40,7 @@ STEPS = (
     ('Sensors and wiring', r'wires/.*', False),
 )
 SCREWS = re.compile(r'(cap_screw|flange_screw|nut)_.*|rod_screw')
-SOFT = re.compile(r'(throttle_plate_screw|o_ring|ring_|pin_clip|lip_seal|collet|coil_l|injector_tip|v_band|turbo_seal_ring|slip_joint|bearing_|fuel_pump_spring|stem_seal|spring_piston_seal|.*_gasket|line_union|insert_|connector|.*_wire).*')  # these bend, open or come in halves
+SOFT = re.compile(r'(throttle_plate_screw|o_ring|ring_|pin_clip|lip_seal|collet|coil_l|injector_l|injector_tip|v_band|turbo_seal_ring|slip_joint|bearing_|fuel_pump_spring|stem_seal|spring_piston_seal|.*_gasket|line_union|insert_|connector|.*_wire).*')  # these bend, open or come in halves
 
 
 def step_of(path, name) -> int:

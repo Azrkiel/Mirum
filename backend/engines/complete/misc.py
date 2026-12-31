@@ -100,6 +100,13 @@ def coil_lead() -> Part:
     return p
 
 
+def branch(name, points, title) -> Part:
+    """A lead with bends from the end of a plug (0) to the bundle."""
+    p = Part(name, 'wire', 'loads', 'two wires in a sleeve', title=title)
+    p.pipe(points, 4.0, 2.2)
+    return p
+
+
 def trunk(name, points, radius, title, wires) -> Part:
     p = Part(name, 'wire', 'loads', f'bundle of {wires} wires in a sleeve', title=title)
     p.pipe(points, max(radius * 2.2, 6.0), radius)
