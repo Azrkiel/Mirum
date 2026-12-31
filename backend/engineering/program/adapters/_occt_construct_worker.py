@@ -849,6 +849,8 @@ class _Skin:
         self.locator = vtkStaticCellLocator()
         self.locator.SetDataSet(self.skin)
         self.locator.BuildLocator()
+        points, corners = vtk_to_numpy(made.GetPoints().GetData()), vtk_to_numpy(made.GetPolys().GetConnectivityArray()).reshape(-1, 3)
+        self.tri = points[corners].astype(float)
         self.long = math.dist(self.box[:3], self.box[3:]) + 10.0
 
     def _parity(self, p) -> bool:
@@ -884,7 +886,8 @@ class _Skin:
         near = vtkIdList()
         w = self.NEAR
         self.locator.FindCellsWithinBounds((p[0] - w, p[0] + w, p[1] - w, p[1] + w, p[2] - w, p[2] + w), near)
-        faces = {int(self.of[near.GetId(k)]) for k in range(near.GetNumberOfIds())}
+        cells = [near.GetId(k) for k in range(near.GetNumberOfIds())]
+        faces = {int(k) for k in self.of[cells][_near_triangles(p, self.tri[cells], w)]}
         if not faces:
             inside = self._parity(p)
             return inside, inside
@@ -921,6 +924,27 @@ class _Skin:
         if min(abs(one), abs(two)) < 0.2 * probe:
             return None
         return one < 0, two < 0
+
+
+def _near_triangles(p, tri, most: float):
+    """Which triangles (n x 3 x 3) come within ``most`` of ``p``."""
+    import numpy as np
+    a, b, c, p = tri[:, 0], tri[:, 1], tri[:, 2], np.asarray(p, float)
+
+    def dot(u, v):
+        return np.einsum('ij,ij->i', u, v)
+    best = np.full(len(tri), np.inf)
+    for u, v in ((a, b), (b, c), (c, a)):  # to the edges
+        w = v - u
+        t = np.clip(dot(p - u, w) / np.maximum(dot(w, w), 1e-30), 0, 1)
+        best = np.minimum(best, np.linalg.norm(u + t[:, None] * w - p, axis=1))
+    n = np.cross(b - a, c - a)
+    long = np.linalg.norm(n, axis=1)
+    inside = long > 1e-15
+    for u, v in ((a, b), (b, c), (c, a)):
+        inside &= dot(np.cross(v - u, p - u), n) >= 0
+    best = np.where(inside, np.minimum(best, np.abs(dot(p - a, n)) / np.maximum(long, 1e-30)), best)
+    return best <= most
 
 
 def _union(bodies: list, p, n, probe: float, ask: bool = True) -> list:
