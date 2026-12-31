@@ -217,6 +217,7 @@ def services(car, room: Room, gear: dict, wiring: dict) -> tuple[list, list]:
         pump = room.settle((110, 110, 110), ((e0 + e1) / 2, 0, shaft))
     if pump is not None:
         add('water pump, electric', fuse([_drum(pump, X, 46, 60), _drum(pump + (0, 0, 0), np.array([0, 1.0, 0]), 26, 100)]), 'metal')
+        cases.append((pump - (30, 50, 46), pump + (30, 50, 46)))
         for side, name in ((1, 'left'), (-1, 'right')):
             spot = spots[f'radiator {name}']
             u = np.array([np.cos(np.radians(spot['turn'])), np.sin(np.radians(spot['turn'])), 0]) * (spot['long'] / 2 - 20)
@@ -401,7 +402,7 @@ def motors(car, room, gear, out, lost) -> dict:
     if e['front']:
         x, z, r = a['front'] * MM, car.tyres[0].outer / 2 * MM, electric.radius(v['motors']) * MM
         for side, name in ((1, 'left'), (-1, 'right')):
-            add(f'front motor with its gears, {name}', fuse([rod((x, side * 8, z), (x, side * 96, z), r), rod((x, side * 94, z), (x, side * 122, z), 0.62 * r)]), 'metal')
+            add(f'front motor with its gears, {name}', fuse([rod((x, side * 8, z), (x, side * 96, z), r), rod((x, side * 94, z), (x, side * 119, z), 0.62 * r)]), 'metal')
         ends['front'] = np.array([x, 0.0, z])
     for key, kw, near in (('front', e['front'], ends.get('front', np.zeros(3)) + (0, 0, 190)), ('rear', e['rear'], np.array([(a['gearbox'][0] + 0.10) * MM, 0, gear['high'] + 90]))):
         if not kw:
