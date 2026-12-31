@@ -154,9 +154,8 @@ class Engine:
     def put(self, turned=0.0) -> Group:
         whole = Group('engine')
         for name, title in ORDER:
-            g = Group(name, title)
-            still = getattr(self, '_put_' + name)(g, turned)
-            del still
+            g = Group('engine_' + name, title)
+            getattr(self, '_put_' + name)(g, turned)
             whole.put(g, name=name)
         return whole
 

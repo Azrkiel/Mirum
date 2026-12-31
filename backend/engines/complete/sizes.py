@@ -45,8 +45,8 @@ class Sizes:
     def __post_init__(self):
         g, v = self.g, self.v
         rows, spokes = g['layout']['rows'], g['layout']['spokes']
-        if g['layout']['kind'] != 'crank' or g['layout']['shafts'] != 1 or spokes > 3:
-            raise ValueError('Drawn complete are engines with one shaft and one to three banks; a star, a ring or two shafts need parts of their own')
+        if g['layout']['kind'] != 'crank' or g['layout']['shafts'] != 1 or spokes != 3:
+            raise ValueError('Drawn complete are engines with one shaft and three banks, because the pipes, turbochargers and pumps are laid out round three; other layouts need a layout of these of their own')
         v.update(rows=rows, spokes=spokes, n=rows * spokes, R=g['bore'] / 2, r=g['stroke'] / 2)
         v['throw_z'] = [(k - (rows - 1) / 2) * g['pitch'] for k in range(rows)]
         v['main_z'] = [(k - rows / 2) * g['pitch'] for k in range(rows + 1)]

@@ -70,22 +70,25 @@ class Train:
         self.z = P.front - PLATE  # front face of the plate
         gap = min((b - a for a, b in zip(S.dirs, S.dirs[1:])), default=180.0)
         best = None
-        for z1 in range(34, 40):
-            for za in range(36, 76, 2):
-                r1 = M / 2 * (z1 + za)
-                if S.spokes > 1 and 2 * r1 * math.sin(math.radians(gap) / 2) < M * (za + 2) + 0.7:
-                    continue
-                for zi in range(28, 70):
-                    zb, zc = za // 2, z1
-                    if M / 2 * zc + M > self.u_cam - 1.5 or M / 2 * (zi + zc) <= self.u_cam + 1:
+        for most in (76, 90, 110, 140):  # gears no larger than the way to the cams asks for
+            if best is not None:
+                break
+            for z1 in range(34, 40):
+                for za in range(36, most, 2):
+                    r1 = M / 2 * (z1 + za)
+                    if S.spokes > 1 and 2 * r1 * math.sin(math.radians(gap) / 2) < M * (za + 2) + 0.7:
                         continue
-                    v3 = self.v_cam - math.sqrt((M / 2 * (zi + zc)) ** 2 - self.u_cam**2)
-                    d = M / 2 * (zb + zi)
-                    if not abs(r1 - d) < v3 < r1 + d + 1e-9 or abs(v3 - S.deck - 0.5) < 14.5:
-                        continue
-                    bend = math.degrees(math.acos((r1 * r1 + v3 * v3 - d * d) / (2 * r1 * v3)))  # how far the first pair stands beside the bank's middle
-                    if best is None or bend + 0.05 * zi < best[0]:
-                        best = (bend + 0.05 * zi, z1, za, zb, zi, zc, r1, v3, bend)
+                    for zi in range(28, most - 6):
+                        zb, zc = za // 2, z1
+                        if M / 2 * zc + M > self.u_cam - 1.5 or M / 2 * (zi + zc) <= self.u_cam + 1:
+                            continue
+                        v3 = self.v_cam - math.sqrt((M / 2 * (zi + zc)) ** 2 - self.u_cam**2)
+                        d = M / 2 * (zb + zi)
+                        if not abs(r1 - d) < v3 < r1 + d + 1e-9 or abs(v3 - S.deck - 0.5) < 14.5:
+                            continue
+                        bend = math.degrees(math.acos((r1 * r1 + v3 * v3 - d * d) / (2 * r1 * v3)))  # how far the first pair stands beside the bank's middle
+                        if best is None or bend + 0.05 * zi < best[0]:
+                            best = (bend + 0.05 * zi, z1, za, zb, zi, zc, r1, v3, bend)
         if best is None:
             raise ValueError('No train of gears fits between the shaft and the cams of this engine')
         _, self.z1, self.za, self.zb, self.zi, self.zc, self.r1, self.v3, self.bend = best
