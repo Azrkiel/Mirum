@@ -51,9 +51,10 @@ def is_assembly(source: bytes) -> bool:
 
 @lru_cache(512)
 def _parse(source: bytes):
+    from engineering.language.lexer import most_bytes
     from engineering.language.parser import CONSTRUCTION_VERSIONS, parse_construction, sniff_version
-    if len(source) > reverie.MAX_SOURCE:
-        raise SizeError('A design file is larger than 64 KB')
+    if len(source) > most_bytes(source):
+        raise SizeError('A design file is larger than 64 KB, or than 1 MB for Reverie 0.10')
     if sniff_version(source) not in CONSTRUCTION_VERSIONS:
         raise SizeError('It is not a Reverie design that Mirum in the terminal builds')
     return parse_construction(source)

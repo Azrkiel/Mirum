@@ -11,10 +11,11 @@ from .lower_construct import (AXES, PRODUCES, STEP_FIELDS, _Compiler, _err, _f, 
 from .sketch_solver import Segment, arc_center, cross, segments_intersect
 from .syntax import ListV2, Ref, String
 
-__all__ = ['CompilerV0_10', 'MAX_COPIES', 'MAX_TURNS']
+__all__ = ['CompilerV0_10', 'MAX_COPIES', 'MAX_TURNS', 'MAX_WORK']
 
 MAX_COPIES = 1000  # of one pattern, of all patterns of a file, and solids of one set
 MAX_TURNS = 200  # of a coil
+MAX_WORK = 10_000_000  # work units
 MAX_PIPE_POINTS = 100
 MAX_CURVE_POINTS = 255  # a list holds 256 elements, and one is the word
 STRAIGHT = 0.001  # deg: a pipe that turns less at a point goes straight on
@@ -57,6 +58,7 @@ def _extent(sketch: _Sketch, k: int) -> tuple[float, float]:
 
 
 class CompilerV0_10(_Compiler):
+    most_work = MAX_WORK
     step_fields = {**STEP_FIELDS,
                    'move': {'target': 'solid_or_set', 'turn': 'turns', 'by': 'lengths'},
                    'coil': {'profile': 'sketch_closed', 'axis': 'axis', 'pitch': 'length_pos', 'turns': 'number', 'hand': 'hand'},
@@ -140,6 +142,14 @@ class CompilerV0_10(_Compiler):
                 elif not shared and not segments_intersect(a, b, c, d):
                     continue
                 raise _err('MEL-C016', entries[max(origin, other)].span, 'the outline crosses itself', 'profile')
+
+    def _solver_cost(self, equations, n_points: int) -> int:
+        """A point whose own entry gives both of its coordinates costs the solver nothing to speak of; the cube is for the others."""
+        own: dict = {}
+        for eq in equations:
+            own.setdefault(max(v for v, _ in eq.coeffs) // 2, []).append(max(v for v, _ in eq.coeffs))
+        loose = sum(sorted(own.get(p, ())) != [2 * p, 2 * p + 1] for p in range(n_points))
+        return 10 + 10 * n_points + (2 * loose) ** 3
 
     def _handlers(self) -> dict:
         return {**super()._handlers(), 'move': self._step_move, 'coil': self._step_coil, 'pipe': self._step_pipe,

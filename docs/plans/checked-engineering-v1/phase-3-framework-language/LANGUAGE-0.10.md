@@ -179,7 +179,19 @@ result is right to 1e-6 of the volume. This holds for bodies of every version, b
 
 ## 9. Caps
 
-Those of 0.5, except: 1,000 pattern copies (section 5), 512 joints (section 7).
+Those of 0.5, except: 1,000 pattern copies (section 5), 512 joints (section 7), and what follows. A crankshaft with its oil holes and threads has more than
+10,000 tokens, and a cylinder head with its ports, jackets and 150 holes several times that.
+
+| Cap | 0.2 to 0.9 | 0.10 |
+|---|---|---|
+| Source | 64 KB | 1 MB |
+| Tokens | 10,000 | 200,000 |
+| Work units | 1,000,000 | 10,000,000 |
+| Compile deadline | 2 s | 20 s |
+
+- A sketch costs `10 + 10p + (2m)^3` work units, with `p` its points and `m` the points whose own entry does not give both of their coordinates. Only those make work for the solver: an outline of
+  40 points that all stand at given coordinates cost 512,000 units before and costs 410 now.
+- The caps are those of the version that the first line names, so a file of another version is refused where it was before.
 
 ## 10. Gates
 

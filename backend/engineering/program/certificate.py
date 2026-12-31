@@ -26,6 +26,7 @@ MAX_STEPS = 2000
 MAX_INSTANCES = 256
 MAX_WORK = 1_000_000
 MAX_INSTANCES_V0_10 = 1000
+MAX_WORK_V0_10 = 10_000_000
 RULE_TEXT = {'gt0': '> 0', 'in(0,360]': 'in (0, 360]', 'int[2,256]': 'a whole number from 2 to 256',
              'range': '0 <= low < high', 'int[2,1000]': 'a whole number from 2 to 1000',
              # Reverie 0.3 (R1) operator obligations, decided exactly at compile time
@@ -223,7 +224,7 @@ def obligations_of(ir, source_map: dict, work_units: int, operator_obligations=(
     block = source_map['block_span']
     add('design.steps', block, len(steps), 'steps', f'le:{MAX_STEPS}')
     add('design.pattern_instances', block, instances, 'instances', f'le:{MAX_INSTANCES_V0_10 if later else MAX_INSTANCES}')
-    add('design.work_units', block, work_units, 'units', f'le:{MAX_WORK}')
+    add('design.work_units', block, work_units, 'units', f'le:{MAX_WORK_V0_10 if later else MAX_WORK}')
     return out
 
 
