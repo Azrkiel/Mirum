@@ -109,7 +109,7 @@ def turbine(T: Turbo) -> Part:
     p = Part('turbine_shaft', 'inconel 713', 'loads', f'wheel of {2 * T.t2:.0f} mm with ten blades, welded to its steel shaft; drawn and weighed as one piece', title='turbine wheel with shaft')
     k, r2, r1 = T.k, T.t2, T.t1
     a, b = 47.0, 86.0
-    hub = p.revolve([(0, a - 5.0), (13.0, a - 5.0), (13.0, a - 2.0), (26.0, a - 2.0), (r2 - 5.0, a), (r2 - 5.0, a + 1.5), ('curve', [(33.0 * k, a + 6.0), (21.0 * k, a + 15.0), (15.5 * k, a + 27.0), (14.0 * k, b + 2.0)]), (10.0, b + 6.0), (0, b + 6.0)])
+    hub = p.revolve([(0, a - 5.0), (14.3, a - 5.0), (14.3, a - 4.4), (11.2, a - 4.4), (11.2, a - 2.8), (14.3, a - 2.8), (14.3, a - 2.0), (26.0, a - 2.0), (r2 - 5.0, a), (r2 - 5.0, a + 1.5), ('curve', [(33.0 * k, a + 6.0), (21.0 * k, a + 15.0), (15.5 * k, a + 27.0), (14.0 * k, b + 2.0)]), (10.0, b + 6.0), (0, b + 6.0)])
     twist = 1.6 / r1 * 33.0
 
     def theta(z):
@@ -162,7 +162,7 @@ def bearing_housing(T: Turbo) -> Part:
     cuts += [p.cyl(8.5, 10.0, 49.0, frame((0, 0, -6), (0, -1, 0))), p.box((-7, 7), (-16.4, -12), (-36, 36))]
     cuts += U_ports(T, p)
     cuts += [p.cyl(3.3, 0, 8.0, q @ at(0, 0, -0.5)) for q in T.screws.places]
-    cuts += [p.tube(T.r2 + 32.6, T.r2 + 30.6, -47.5, -45.4)]
+    cuts += [p.tube(T.r2 + 34.7, T.r2 + 32.05, -47.5, -45.4), p.cyl(T.r2 + 0.8, -47.5, -44.1)]
     p.cut(body, *cuts)
     return p
 
@@ -191,7 +191,7 @@ def compressor_housing(T: Turbo) -> Part:
     disc = p.revolve([(r1 + 4.0, -58.0), (r2 + 24.0, -58.0), (pl - 14.0, -56.0), (pl, -56.0), (pl, -47.0), (r1 + 4.0, -47.0)])
     intake = p.revolve([(r1 - 3.0, -122.0), (r1 + 5.0, -122.0), (r1 + 7.0, -119.5), (r1 + 5.0, -117.0), (r1 + 5.0, -58.0), (r1 + 14.0, -50.0), (r1 - 3.0, -50.0)])
     web = p.revolve([(r1 + 3.0, -62.0 - 14.0), (rin + h0, -76.0), (rin + h0, -56.0), (r1 + 3.0, -56.0)])
-    out = frame((rin + h1, 0, zc), (0, 1, 0), (1, 0, 0))
+    out = frame((rin + h1, 0, zc), (0, 1, -0.14), (1, 0, 0))  # leans to the front, clear of the flange
     r_out = 32.0 * k
     long = 96.0
     spout = p.revolve([(0, -2.0), (h1 + wall, -2.0), (h1 + wall, 6.0), (r_out + 3.4, long - 34.0), (r_out + 3.4, long - 9.0), (r_out + 5.4, long - 6.5), (r_out + 3.4, long - 4.0), (r_out + 3.4, long), (0, long)], out)
@@ -208,35 +208,50 @@ def compressor_housing(T: Turbo) -> Part:
     return p
 
 
+SCROLL, END = 60.0, 138.0  # where the inside of the turbine's scroll begins, and where its housing ends
+
+
+def _turbine_mouth(T: Turbo) -> np.ndarray:
+    """Where the straight inlet of the scroll begins; it leans outward, so that a clamp finds room beside the scroll."""
+    a = math.radians(25.0)
+    return frame((T.t2 + 8.0 + 35.0 * T.k, 0, SCROLL + 34.0 * T.k), (math.sin(a), math.cos(a), 0), (0, 0, -1))
+
+
+def inlet_place(T: Turbo) -> np.ndarray:
+    """The end of the turbine's inlet, Z out of it."""
+    return _turbine_mouth(T) @ at(0, 0, 92.0)
+
+
 def turbine_housing(T: Turbo, inlet) -> Part:
     p = Part('turbine_housing', 'cast steel', 'loads', f'scroll for {T.facts["gas_kg_s"]:.2f} kg/s of gas; its inlet takes a pipe of {2 * inlet:g} mm', title='turbine housing')
     k, r2, r1 = T.k, T.t2, T.t1
     a, b = 47.0, 86.0
     w = 34.0 * k
-    zc, rin = a + 1.5 + w, r2 + 8.0
+    zc, rin = SCROLL + w, r2 + 8.0  # beside the clamp of the housing
     h0, h1 = 7.0, 35.0 * k
     wall = 4.0
     outer = T.scroll(p, rin, h0, h1, zc, w, wall)
-    core = p.revolve([(r1 - 3.0, 43.6), (77.4, 43.6), (77.4, 46.2), (72.0, 49.2), (r2 + 24.0, 52.0), (r2 + 14.0, zc), (r1 + 6.0, b + 22.0), (r1 + 6.0, 120.0), (r1 - 3.0, 120.0)])
-    out = frame((rin + h1, 0, zc), (0, 1, 0), (1, 0, 0))
+    core = p.revolve([(r1 - 3.0, 43.6), (77.4, 43.6), (77.4, 46.2), (72.0, 49.2), (72.0, 52.0), (r2 + 32.0, 66.0), (r2 + 30.0, zc), (r1 + 6.0, zc + w), (r1 + 6.0, END - 3.0), (r1 - 3.0, END - 3.0)])
+    out = _turbine_mouth(T)
     long = 92.0
     spout = p.revolve([(0, -2.0), (h1 + wall, -2.0), (h1 + wall, 6.0), (inlet + wall, 40.0), (inlet + wall, long - 12.0), (inlet + SHEET + 0.6, long - 6.0), (inlet + SHEET + 5.4, long - 2.6), (inlet + SHEET + 5.4, long), (0, long)], out)
-    rear = lip(p, r1 + 2.0, at(0, 0, 124.0))
+    rear = lip(p, r1 + 2.0, at(0, 0, END))
     body = p.join(outer, core, spout, rear)
     gas = T.scroll(p, rin, h0, h1, zc, w, 0.0)
     island = p.revolve([(r1 - 5, a + 14.0), (rin + 1.0, a + 14.0), (rin + 1.0, zc + w + 3), (r1 - 5, zc + w + 3)])
     gas = p.cut(gas, island)
-    contour = p.revolve([(0, 42.0), (60.2, 42.0), (60.2, 44.4), (r2 + 0.5, 44.4), (r2 + 10.0, a + 1.0), (r2 + 10.0, a + 11.35), (r2 + 0.4, a + 11.35), ('curve', [(r2 - 2.6 * k, a + 16.2), (r1 + 2.2 * k, a + 22.2), (r1 + 0.6, a + 29.2), (r1 + 0.3, b)]), (r1 + 2.0, 118.0), (r1 + 2.0, 125.0), (0, 125.0)])
+    ring = p.revolve([(r2 + 2.0, a + 0.9), (r2 + 8.0, a + 1.4), (r2 + 26.0, 64.0), (r2 + 26.0, zc), (rin + 0.9, zc), (rin + 0.9, a + 17.0), (r2 + 2.0, a + 11.3)])  # from the scroll down to the wheel
+    contour = p.revolve([(0, 42.0), (60.2, 42.0), (60.2, 44.4), (r2 + 0.5, 44.4), (r2 + 3.0, a + 0.9), (r2 + 3.0, a + 11.35), (r2 + 0.4, a + 11.35), ('curve', [(r2 - 2.6 * k, a + 16.2), (r1 + 2.2 * k, a + 22.2), (r1 + 0.6, a + 29.2), (r1 + 0.3, b)]), (r1 + 2.0, END - 6.0), (r1 + 2.0, END + 1.0), (0, END + 1.0)])
     through = p.revolve([(0, -3.0), (h1 * 0.985, -3.0), (h1 * 0.985, 6.0), (inlet, 40.0), (inlet, long + 1), (0, long + 1)], out)
-    p.cut(body, gas, contour, through)
-    p.meta.update(inlet=out @ at(0, 0, long), outlet=at(0, 0, 124.0), outlet_r=r1 + 2.0)
+    p.cut(body, gas, ring, contour, through)
+    p.meta.update(inlet=out @ at(0, 0, long), outlet=at(0, 0, END), outlet_r=r1 + 2.0)
     return p
 
 
-def parts(T: Turbo, inlet, level=0.0) -> list:
-    """(part, frame) of everything in one turbocharger. ``level``: degrees by which the housing of the bearings is turned against the scrolls, so that its drain looks down."""
+def parts(T: Turbo, inlet, level=0.0, clock=0.0) -> list:
+    """(part, frame) of everything in one turbocharger. ``level``: degrees by which the housing of the bearings is turned against the scrolls, so that its drain looks down; ``clock``: those by which that of the compressor is turned (its eight screws allow every 45)."""
     b = turn('Z', level)
-    out = [(compressor_wheel(T), at()), (turbine(T), at()), (bearing_housing(T), b), (carrier(T), b), (heat_shield(T), at()), (compressor_housing(T), at()), (turbine_housing(T, inlet), at())]
+    out = [(compressor_wheel(T), at()), (turbine(T), at()), (bearing_housing(T), b), (carrier(T), b), (heat_shield(T), at()), (compressor_housing(T), turn('Z', clock)), (turbine_housing(T, inlet), at())]
     out += list(rotor_parts(T).values())
     ball = stock.bearing('61802')
     for z in (-21.5, 21.5):

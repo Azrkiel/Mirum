@@ -10,10 +10,11 @@ from .fasten import Joint, Port
 from .mir import Part, at, frame, hull, ring_points, rounded, turn
 
 CASE_R = 77.0  # mm outside of the crankcase
-BAY_R = 70.5  # inside: 2 mm past the corner of the rods' big ends
+BAY_R = 73.2  # inside: 1 mm past the heads of the rods' screws
 SKIRT = 58.0  # from the shaft down to the sump's face
-CAP_X, CAP_Y = 62.0, 56.0
-STUD_X, SIDE_Y = 47.0, -49.5
+CAP_X, CAP_Y = 66.0, 56.0
+STUD_X, SIDE_Y = 47.0, -46.5
+SIDE_GRIP = 12.0  # of the screws through the block's legs into the caps
 JACKET_LOW, DECK_PLATE = 98.0, 10.0  # the jacket stands from here to 10 mm under the deck
 GALLERY_R = 80.0
 WATER_V = 118.0  # of the holes by which water comes into the banks
@@ -33,13 +34,13 @@ class Plan:
         self.front, self.rear = -F, S.main_z[-1] + S.main_width / 2 - 0.4  # of the crankcase
         self.valleys = [(a + b) / 2 for a, b in zip(S.dirs, S.dirs[1:])] or [40.0]
         self.water_z = [S.bores(m)[-1 if S.spokes > 1 and m == 0 and S.inlet[m] < 0 else 0] for m in range(S.spokes)]  # under an outer bank the pumps fill the front
-        self.water = {m: Joint('water flange screw', 6, 6.0, [outward(S.bank(m), water_side(S, m) * S.half, WATER_V, z + q, (water_side(S, m), 0, 0)) for z in (self.water_z[m],) for q in (-38, 38)], engage=9.0, lower='block', upper='water elbow') for m in range(S.spokes)}
+        self.water = {m: Joint('water flange screw', 6, 6.0, [outward(S.bank(m), water_side(S, m) * S.half, WATER_V, z + q, (water_side(S, m), 0, 0)) for z in (self.water_z[m],) for q in (-30, 30)], engage=9.0, lower='block', upper='water elbow') for m in range(S.spokes)}
         sides = [z for z in S.main_z]
-        self.side_bolts = Joint('main cap side screw', 8, 16.0, [outward(np.eye(4), s * CAP_X, SIDE_Y, z, (s, 0, 0)) for z in sides for s in (-1, 1)], insert=False, engage=16.0, lower='main_cap', upper='block')
+        self.side_bolts = Joint('main cap side screw', 8, SIDE_GRIP, [outward(np.eye(4), s * CAP_X, SIDE_Y, z, (s, 0, 0)) for z in sides for s in (-1, 1)], insert=False, engage=10.0, lower='main_cap', upper='block')
         way = np.array([math.sin(math.radians(self.valleys[-1])), math.cos(math.radians(self.valleys[-1])), 0])
         self.filter_way = way
-        self.oil_in = Port(frame(way * 96.0 + (0, 0, S.main_z[len(S.main_z) // 2] + 16.0), way, (0, 0, 1)), 7.0, 'oil filter')  # where the filter gives the oil to the gallery
-        self.oil_foot = Port(frame(way * 96.0 + (0, 0, self.oil_in.at[2, 3] - 105.0), way, (0, 0, 1)), 7.0, 'oil filter')
+        self.oil_in = Port(frame(way * 100.0 + (0, 0, S.main_z[len(S.main_z) // 2] + 46.0), way, (0, 0, 1)), 7.0, 'oil filter', arms=(15.0, 37.0))  # where the filter gives the oil to the gallery
+        self.oil_in.joint = Joint('oil filter screw', 6, 53.0, self.oil_in.joint.places, head='cap', engage=9.0, lower='block', upper='housing of the oil filter')
         self.end = {}
         for m in range(S.spokes):
             b = S.bores(m)
@@ -50,12 +51,14 @@ class Plan:
         def clear(z, s):  # a screw of the sump steps aside for the flange of a pipe
             for f in self.ports:
                 near = z - f.at[2, 3]
-                if f.at[0, 3] * s > 0 and abs(near) < 32:
-                    return f.at[2, 3] + math.copysign(36.0, near)
+                room = f.off + 12.0
+                if f.at[0, 3] * s > 0 and abs(near) < room:
+                    return f.at[2, 3] + math.copysign(room, near)
             return z
         rail = [outward(np.eye(4), s * 74.0, -SKIRT, clear(z + q, s), (0, -1, 0)) for z in mid for s in (-1, 1) for q in (-26, 26)]
         self.sump = Joint('sump screw', 6, 6.0, rail, lower='block', upper='sump')
-        self.seal_carrier = Joint('rear seal carrier screw', 6, 6.0, [outward(np.eye(4), 58 * math.cos(math.radians(a)), 58 * math.sin(math.radians(a)), self.rear, (0, 0, 1)) for a in (18, 50, 90, 130, 162)], lower='block', upper='rear_seal_carrier')
+        self.seal_carrier = Joint('rear seal carrier screw', 6, 6.0, [outward(np.eye(4), 58 * math.cos(math.radians(a)), 58 * math.sin(math.radians(a)), self.rear, (0, 0, 1)) for a in (35, 62, 90, 118, 145)], lower='block', upper='rear_seal_carrier')
+        self.seal_low = Joint('rear seal carrier screw', 5, 6.0, [outward(np.eye(4), s * 71.8, -34.0, self.rear, (0, 0, 1)) for s in (-1, 1)], lower='block', upper='rear_seal_carrier')
         self.bell = Joint('bell housing screw', 10, 12.0, [S.bank(m) @ at(u, v, self.end[m][1]) for m in range(S.spokes) for u in (-40, 40) for v in ((108,) if abs(S.dirs[m]) < 1 else (92, 138))], lower='block', upper='bell housing of the car')
 
 
@@ -74,9 +77,9 @@ def block(S, P: Plan, joints: list) -> Part:
     body = p.prism(hull([(0, 0, CASE_R), (-74, -54, 4.5), (74, -54, 4.5)]), P.front, P.rear)
     banks = [p.prism([(-h, 40.0), (h, 40.0), (h, d), (-h, d)], P.end[m][0], P.end[m][1], S.bank(m)) for m in range(S.spokes)]
     ribs = [p.cyl(11.0, P.front, P.rear, at(GALLERY_R * math.sin(math.radians(a)), GALLERY_R * math.cos(math.radians(a)), 0)) for a in P.valleys]
-    body = p.join(body, *banks, *ribs, P.oil_in.shape(p, -16.0, 0.0), P.oil_foot.shape(p, -16.0, 0.0))
+    body = p.join(body, *banks, *ribs, P.oil_in.shape(p, -16.0, 0.0, grow=2.0))
     body = p.cut(body, p.box((-140, 140), (-140, -SKIRT), (P.front - 1, P.end[S.spokes - 1][1] + 1)))
-    cuts = [p.box((-CAP_X, CAP_X), (-SKIRT - 1, 0), (P.front - 1, P.rear + 1)), p.cyl(S.main_house, P.front - 1, P.rear + 1)]
+    cuts = [p.box((-CAP_X, CAP_X), (-SKIRT - 1, 0), (P.front - 1, P.rear + 1)), p.cyl(S.main_house, P.front - 1, P.rear + 1), carrier_shape(p, P.rear, P.rear + 40.0, 1.0)]  # an outer bank is longer than the case: it makes room for the seal carrier
     bay = p.cyl(BAY_R, S.throw_z[0] - (S.pitch - S.bulk) / 2, S.throw_z[0] + (S.pitch - S.bulk) / 2)
     cuts.append(p.row(bay, S.rows, S.pitch))
     body = p.cut(body, *cuts)
@@ -117,9 +120,9 @@ def block(S, P: Plan, joints: list) -> Part:
     for f, _ in jets(S, P):
         cuts.append(p.cyl(2.5, 0, 40.0, f))
     for f in P.side_bolts.places:
-        cuts += [p.cyl(4.5, -1, 20, f), p.cyl(11.0, 16.0, 34, f)]
-    cuts += [p.cyl(7.0, -14.0, 1.0, P.oil_in.at), *P.oil_in.joint.thread(p), *P.oil_foot.joint.thread(p)]
-    for j in (P.sump, P.seal_carrier, P.bell, *P.water.values(), *joints):
+        cuts += [p.cyl(4.5, -1, 20, f), p.cyl(10.0, SIDE_GRIP, SIDE_GRIP + 18.0, f)]
+    cuts += [p.cyl(7.0, -14.0, 1.0, P.oil_in.at), *P.oil_in.joint.thread(p)]
+    for j in (P.sump, P.seal_carrier, P.seal_low, P.bell, *P.water.values(), *joints):
         cuts += j.thread(p)
     p.cut(body, *cuts)
     return p
@@ -145,7 +148,7 @@ def jets(S, P) -> list:
         side = 1 if near > S.dirs[m] else -1
         rel = math.radians(near - S.dirs[m])
         g = np.array([GALLERY_R * math.sin(rel), GALLERY_R * math.cos(rel), 0])
-        to = np.array([side * 38.0, S.foot + 0.5, 0])
+        to = np.array([side * 38.0, S.foot - 3.5, 0])  # under the foot of the liner
         for z in S.bores(m):
             o = np.array([0, 0, z])
             out.append((S.bank(m) @ frame(g + o, to - g, (0, 0, 1)), m))
@@ -174,7 +177,7 @@ def main_cap(S, P: Plan) -> Part:
     cuts = [p.cyl(S.main_house, -b - 1, b + 1)]
     for s in (-1, 1):
         cuts.append(p.cyl(6.3, -1, y + 1, frame((s * STUD_X, 0, 0), (0, -1, 0), (1, 0, 0))))
-        one = Joint('x', 8, P.side_bolts.grip, [outward(np.eye(4), s * CAP_X, SIDE_Y, 0, (s, 0, 0))], insert=False, engage=16.0)
+        one = Joint('x', 8, P.side_bolts.grip, [outward(np.eye(4), s * CAP_X, SIDE_Y, 0, (s, 0, 0))], insert=False, engage=P.side_bolts.engage)
         cuts += one.thread(p)
         P.side_bolts.extra['ridge'] = one.extra['ridge']
     p.cut(body, *cuts)
@@ -184,9 +187,9 @@ def main_cap(S, P: Plan) -> Part:
 def sump(S, P: Plan) -> Part:
     p = Part('sump', 'magnesium', 'loads', 'dry sump: a flat pan close under the rods, from which the pump draws oil and air', title='sump')
     top, low = -SKIRT - 0.3, -82.0
-    F0, F1 = P.front, P.rear
+    F0, F1 = P.front, P.rear + 6.0  # its rear wall stands under the seal carrier
     body = p.prism(rounded([(-80.5, top), (-80.5, top - 6), (-70, top - 9), (-62, low), (62, low), (70, top - 9), (80.5, top - 6), (80.5, top)], [0, 1, 3, 4, 4, 3, 1, 0]), F0, F1)
-    inner = p.prism([(-64, top + 1), (-64, top - 10), (-58, low + 3.5), (58, low + 3.5), (64, top - 10), (64, top + 1)], F0 + 6, F1 - 6)
+    inner = p.prism([(-64, top + 1), (-64, top - 10), (-58, low + 3.5), (58, low + 3.5), (64, top - 10), (64, top + 1)], F0 + 6, F1 - 4.5)
     keep = [p.box((-66, 66), (low, low + 9.0), (z - 1.6, z + 1.6)) for z in S.main_z[1:-1]]  # low walls keep the oil of each pair of throws apart
     pads = [p.box((q.at[0, 3] - 24.0, q.at[0, 3]) if q.at[0, 3] > 0 else (q.at[0, 3], q.at[0, 3] + 24.0), (low, top), (q.at[2, 3] - 22.0, q.at[2, 3] + 22.0)) for q in P.ports]
     body = p.cut(p.join(body, *pads), inner)
@@ -209,15 +212,18 @@ def sucks(S) -> list:
     t = S.throw_z
     front = -S.face + 200.0  # the oil pump stands on the right side up to here
     out = [((a + b) / 2, 1 if (a + b) / 2 > front else -1, 9.0, 'suction pipe') for a, b in zip(t[::2], t[1::2])] or [(t[0], -1, 9.0, 'suction pipe')]
-    return out + [(t[-1] + 26.0, s, 8.0, 'drain of a turbocharger') for s in (-1, 1)]
+    return out + [(t[-1] + 4.2, s, 8.0, 'drain of a turbocharger') for s in (-1, 1)]
+
+
+def carrier_shape(p, z0, z1, grow=0.0):
+    """The outline of the rear seal carrier: its foot is flush with the face of the sump."""
+    return p.prism(hull([(0, 0, 65.0 + grow), (-68.5, -SKIRT + 8.0, 8.0 + grow), (68.5, -SKIRT + 8.0, 8.0 + grow)]), z0, z1)
 
 
 def seal_carrier(S, P: Plan) -> Part:
     p = Part('rear_seal_carrier', 'wrought aluminium', 'loads', 'closes the case round the flange of the shaft', title='carrier of the rear seal')
-    outer = 64.0
-    body = p.prism(hull([(0, 0, outer), (-54, -50, 6), (54, -50, 6)]), P.rear + 0.3, P.rear + 6.0)
-    body = p.join(body, p.cyl(S.flange_r + 12.0, P.rear + 0.3, P.rear + 10.0))
+    body = p.join(carrier_shape(p, P.rear + 0.3, P.rear + 6.0), p.cyl(S.flange_r + 12.0, P.rear + 0.3, P.rear + 10.0))
     cuts = [p.cyl(S.flange_r + 8.0, P.rear + 2.3, P.rear + 11), p.cyl(S.flange_r + 2.0, P.rear - 1, P.rear + 11)]
-    cuts += P.seal_carrier.through(p)
+    cuts += P.seal_carrier.through(p) + P.seal_low.through(p)
     p.cut(body, *cuts)
     return p

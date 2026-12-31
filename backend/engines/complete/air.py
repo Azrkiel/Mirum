@@ -10,8 +10,8 @@ import numpy as np
 
 from . import stock
 from .block import outward
-from .fasten import Joint, once
-from .head import SIDE, injector_place
+from .fasten import Boss, Joint, once
+from .head import IN_SCREWS, SIDE, injector_place
 from .mir import Part, at, frame, hull, rounded, turn
 
 WALL = 2.2
@@ -54,11 +54,11 @@ class Box:
             self.bore = 88.0
         else:
             self.d = np.array([1.0, 0.0])
-            p1 = self.port + out * 14.0
-            self.y = 69.0
-            self.end = np.array([104.0, self.y])
-            self.points = [self.port, p1, np.array([p1[0] + (self.y - p1[1]) / math.tan(math.radians(58)), self.y])]
-            self.low, self.high_y, self.high = 42.0, 112.0, 38.0
+            p1 = self.port + out * 18.0
+            self.low, self.high_y, self.high = 55.0, 125.0, 38.0  # beside the rail and its screws
+            self.y = 82.0
+            self.end = np.array([108.0, self.y])
+            self.points = [self.port, p1, np.array([p1[0] + (self.y - p1[1]) / math.tan(math.radians(66)), self.y])]
             self.bore = 58.0
         zs = [z for m in banks for z in S.bores(m)]
         self.z = min(zs) - self.spread - COLLAR - 9.0, max(zs) + self.spread + COLLAR + 9.0
@@ -117,6 +117,7 @@ class Box:
         self.throat_y = cy
         r = t + 9.0
         angles = (45, 135, 225, 315)
+        self.sensor = Boss(F @ at(-w * 0.35, cy * 0.9, z0 - 3.4 - 5.6) @ turn('X', 180), 'pressure and temperature of the air', 12.0, name='air_sensor')
         self.throttle = Joint('throttle screw', 6, 10.0, [F @ at(r * math.cos(math.radians(a)), cy + r * math.sin(math.radians(a)), z1 + 8.0) for a in angles], head='cap', engage=9.0, lower='air box', upper='throttle body')
 
 
@@ -133,10 +134,10 @@ def runner(S, B: Box) -> Part:
     top = frame(end, d3, (0, 0, 1))  # its Z into the box, its X along the shaft
     face = face_frame()
     y = B.port[1]
-    corners = [(-40.0, 10.5, 7.5), (40.0, 10.5, 7.5), (0.0, 48.0, 9.0), (-B.spread, y, B.r + 5.0), (B.spread, y, B.r + 5.0)]
+    corners = [*[(q, v, 6.5 if v < 20 else 5.8) for v, q in IN_SCREWS], (-B.spread, y, B.r + 5.0), (B.spread, y, B.r + 5.0)]
     flange = p.prism(hull(corners), 0, FLANGE, face)
     solid, hollow = [], []
-    bend = 30.0 if B.valley else 24.0
+    bend = 30.0 if B.valley else 20.0
     for s in (-1, 1):
         way = [np.array([*q, s * B.spread]) for q in B.points] + [end + (0, 0, s * B.spread)]
         solid.append(p.pipe(way, bend, B.r + WALL))
@@ -149,7 +150,7 @@ def runner(S, B: Box) -> Part:
     lug = p.prism(hull([(-B.spread, 0, COLLAR - 0.6), (B.spread, 0, COLLAR - 0.6), (0, 16.5, 6.2), (0, -16.5, 6.2)]), -12.0, -0.02, top)
     body = p.join(flange, *solid, lug)
     cuts = [*hollow, p.box((20.0, SIDE), (-20, 80), (-70, 70))]
-    cuts += [p.cyl(3.3, -1, FLANGE + 1, face @ at(z, yy, 0)) for z, yy in ((-40, 10.5), (40, 10.5), (0, 48.0))]
+    cuts += [p.cyl(3.3, -1, FLANGE + 1, face @ at(z, yy, 0)) for yy, z in IN_SCREWS]
     cuts += [p.cyl(stock.insert_hole(5), -8.5, 1.0, top @ at(0, q, 0)) for q in (-16.5, 16.5)] + [p.cyl(2.6, -13, -8, top @ at(0, q, 0)) for q in (-16.5, 16.5)]
     cuts.append(p.cyl(9.5, 0, 40, injector_place(S, B.heads[B.banks[0]], 0.0) if B.heads[B.banks[0]].side > 0 else turn('Y', 180) @ injector_place(S, B.heads[B.banks[0]], 0.0)))  # room for the injector
     p.cut(body, *cuts)
@@ -159,9 +160,11 @@ def runner(S, B: Box) -> Part:
 def runner_gasket(S, B: Box) -> Part:
     p = Part('inlet_gasket', 'gasket steel', 'loads', '0.3 mm of coated sheet', title='gasket of an inlet flange')
     y = B.port[1]
-    corners = [(-40.0, 10.5, 7.5), (40.0, 10.5, 7.5), (0.0, 48.0, 9.0), (-B.spread, y, B.r + 5.0), (B.spread, y, B.r + 5.0)]
+    corners = [*[(q, v, 6.5 if v < 20 else 5.8) for v, q in IN_SCREWS], (-B.spread, y, B.r + 5.0), (B.spread, y, B.r + 5.0)]
     body = p.prism(hull(corners), 0, 0.3)
-    cuts = [p.cyl(B.r + 0.3, -1, 1, at(s * B.spread, y, 0)) for s in (-1, 1)] + [p.cyl(3.4, -1, 1, at(z, q, 0)) for z, q in ((-40, 10.5), (40, 10.5), (0, 48.0))]
+    side = B.heads[B.banks[0]].side
+    injector = np.linalg.inv(face_frame()) @ (np.eye(4) if side > 0 else turn('Y', 180)) @ injector_place(S, B.heads[B.banks[0]], 0.0)
+    cuts = [p.cyl(9.5, 0, 40, injector)] + [p.cyl(B.r + 0.3, -1, 1, at(s * B.spread, y, 0)) for s in (-1, 1)] + [p.cyl(3.4, -1, 1, at(z, q, 0)) for q, z in IN_SCREWS]
     p.cut(body, *cuts)
     return p
 
@@ -204,11 +207,12 @@ def lid(S, B: Box, key) -> Part:
     cy = B.throat_y
     pad = p.prism(hull([(0, cy, t + 5.0), *[((t + 9.0) * math.cos(math.radians(a)), cy + (t + 9.0) * math.sin(math.radians(a)), 8.0) for a in (45, 135, 225, 315)]]), z1 + 0.5, z1 + 8.0)
     pad = p.cut(pad, p.box((-200, 200), (-60, 0.0), (z1, z1 + 9)))
-    body = p.join(body, rim, pad)
-    cuts = [p.cyl(t, z1 - 1, z1 + 9, at(0, cy, 0)), p.tube(t + 3.8, t + 1.6, z1 + 6.6, z1 + 9, at(0, cy, 0))]
+    inv = np.linalg.inv(B.frame())
+    body = p.join(body, rim, pad, B.sensor.shape(p, -6.0, inv))
+    cuts = [p.cyl(t, z1 - 1, z1 + 9, at(0, cy, 0)), p.tube(t + 4.3, t + 1.55, z1 + 6.6, z1 + 9, at(0, cy, 0))]
     cuts += [p.cyl(2.75, -1, 5, frame((x, 0, z), (0, 1, 0), (1, 0, 0))) for x, z in B.lid_local]
     cuts += [p.cyl(5.4, 4.0, 30, frame((x, 0, z), (0, 1, 0), (1, 0, 0))) for x, z in B.lid_local]
-    cuts += B.throttle.thread(p, np.linalg.inv(B.frame()))
+    cuts += [*B.throttle.thread(p, inv), B.sensor.hole(p, inv)]
     p.cut(body, *cuts)
     return p
 

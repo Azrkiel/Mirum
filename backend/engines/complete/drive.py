@@ -10,16 +10,19 @@ import numpy as np
 
 from . import stock
 from .block import outward
-from .fasten import Joint, once
+from .fasten import Boss, Joint, once
 from .mir import Part, at, frame, hull, ring_points, turn
 
 M = 2.0  # mm, module
+HOLD = 15.4  # where the washer of a pump's gear lies
 PLATE = 2.0  # thickness of the plate behind the gears
 A, B = (1.0, 9.0), (10.0, 18.0)  # the two layers, from the plate's front face
 DEPTH = 28.6  # from the plate's front face to the outside of the cover
 CASE_WALL = 3.4
 HUB_R = 16.0  # outer ring of the gears' bearings (61804)
 STUB_R = 10.0
+WATER_FEET = [(57.0 * math.cos(math.radians(a)), -4.0 - 57.0 * math.sin(math.radians(a))) for a in (120, 150, 300, 330)]  # of the water pump on the cover
+FUEL_LEAN = 208.0  # degrees of the plungers of the fuel pump
 PUMP_BOLTS = ((-20.0, 0.0), (20.0, 0.0), (0.0, -20.0))  # of a pump behind the plate, from its shaft
 
 
@@ -104,18 +107,22 @@ class Train:
         self.speed = {'pump': self.z1 / self.za * self.zb / 50, 'pair': -self.z1 / self.za, 'idler': self.z1 / self.za * self.zb / self.zi, 'cam': -0.5}  # against the shaft: minus turns the other way; the shaft itself turns against the engine's Z
         self._pumps()
         self._screws()
+        self.mount = Joint('water pump screw', 5, 6.0, [at(x, y, self.z - DEPTH) @ turn('X', 180) for x, y in WATER_FEET], head='cap', engage=8.0, lower='timing cover', upper='water pump housing')
+        self.sensors = speed_sensors(self)
 
     def _pumps(self):
         """The oil pump under the last bank and the cam of the fuel pump under the first, both from the small gear of their pair."""
         S = self.S
         self.zo = self.zf = 50
         self.pumps = {}
-        for key, m, z, low in (('oil', S.spokes - 1, self.zo, 60.0), ('fuel', 0, self.zf, 60.0)):
+        for key, m, z, body in (('oil', S.spokes - 1, self.zo, 23.0), ('fuel', 0, self.zf, 22.5)):
             c, t = self.pairs[m]
             d = M / 2 * (self.zb + z)
-            y = -low
             side = 1 if key == 'oil' else -1
-            x = c[0] + side * math.sqrt(max(d * d - (c[1] - y) ** 2, 0.0))
+            for y in np.arange(-60.0, -30.0, 0.1):  # as low as it can stand, but beside the foot of the crankcase
+                x = c[0] + side * math.sqrt(max(d * d - (c[1] - y) ** 2, 0.0))
+                if math.hypot(x - side * 74.0, y + 54.0) > 4.5 + body + 1.5:
+                    break
             self.pumps[key] = (np.array([x, y]), mesh(self.zb, t, z, _way(c, (x, y))))
 
     def outline(self, grow) -> list:
@@ -146,13 +153,18 @@ class Train:
         F = self.P.front
         self.rim = Joint('timing cover screw', 5, PLATE, [outward(np.eye(4), *p, self.z, (0, 0, 1)) for p in spots], engage=8.0, lower='timing cover', upper='timing plate')
         self.pump_screws = {k: Joint('pump screw', 6, PLATE, [outward(np.eye(4), c[0] + x, c[1] + y, F, (0, 0, -1)) for x, y in PUMP_BOLTS], engage=8.0, lower=f'{k} pump', upper='timing plate') for k, (c, _) in self.pumps.items()}
-        self.stub_block = Joint('gear stub screw', 8, PLATE + 10.0, [outward(np.eye(4), *c, F, (0, 0, -1)) for c, _ in self.pairs] + [outward(np.eye(4), *c, F, (0, 0, -1)) for c, _ in self.idlers if self.v3 < S.deck], head='cap', lower='block', upper='gear stub')
+        self.stub_block = Joint('gear stub screw', 8, PLATE + 10.0, [outward(np.eye(4), *c, F, (0, 0, -1)) for c, _ in self.pairs] + [outward(np.eye(4), *c, F, (0, 0, -1)) for c, _ in self.idlers if self.v3 < S.deck], head='cap', engage=9.5, lower='block', upper='gear stub')
         self.stub_head = {m: Joint('gear stub screw', 8, PLATE + 10.0, [outward(np.eye(4), *self.idlers[m][0], F, (0, 0, -1))] if self.v3 > S.deck else [], head='cap', engage=12.0, lower='cylinder head', upper='gear stub') for m in range(S.spokes)}
 
 
     def _free(self, p) -> bool:
         """Room for a screw's head and a tool behind the plate: no block, head or sump there."""
         S, r = self.S, 8.0
+        for key, lean, long, wide in (('oil', -30.0, 54.0, 24.0), ('fuel', FUEL_LEAN, 104.0, 26.0)):
+            c, a = self.pumps[key][0], math.radians(lean)
+            way = np.array([math.cos(a), math.sin(a)])
+            if np.linalg.norm(p - c - way * np.clip((p - c) @ way, 0, long)) < wide + r - 1.0:
+                return False
         if abs(p[0]) < 82 + r and -84 - r < p[1] < 30:
             return False
         if math.hypot(*p) < 92 + r:
@@ -269,7 +281,7 @@ def pump_gear(T, key) -> Part:
     big = p.extrude(p.outline(gear_outline(z), 'XY', B[0]), B[1] - B[0])
     big = _light(p, big, z, 13.0, *B)
     flat = p.cut(p.cyl(7.02, A[0], B[1] + 1), p.box((5.5, 9), (-9, 9), (0, 30)))
-    p.cut(p.join(big, p.cyl(12.0, B[0] - 5.0, B[1])), flat)
+    p.cut(p.join(big, p.cyl(12.0, B[0] - 5.0, B[1])), flat, p.cyl(10.4, HOLD, B[1] + 1))
     return p
 
 
@@ -314,15 +326,37 @@ def plate(T) -> Part:
 
 
 
+def speed_sensors(T) -> list:
+    """One on the teeth of the first big gear, which gives the angle of the shaft finely, and one on a cam of every bank, which says in which of its two turns the cycle is."""
+    out = []
+    discs = [(c, T.zi * M / 2 + M) for c, _ in T.idlers] + [(c, T.zc * M / 2 + M) for _, _, c, _ in T.cams] + [(c, 50 * M / 2 + M) for c, _ in T.pumps.values()]
+    ears = [f[:2, 3] for f in T.rim.places]
+
+    def best(c, r, layer, name, title):
+        def free(a):
+            q = c + r * np.array([math.cos(a), math.sin(a)])
+            over = [np.linalg.norm(q - o) - k for o, k in discs] if layer is A else []
+            return min([*[v - 5.0 for v in over], *[np.linalg.norm(q - e) - 17.0 for e in ears], np.linalg.norm(q) - 75.0 if layer is A else 99.0]), tuple(q)
+        room, q = max(free(math.radians(a)) for a in range(0, 360, 3))
+        return Boss(at(*q, T.z - DEPTH - 6.0) @ turn('X', 180), title, DEPTH + 6.0 - layer[1] - 1.0, name=name)
+    out.append(best(T.pairs[0][0], T.za * M / 2, A, 'crank_sensor', 'speed sensor of the shaft'))
+    seen = set()
+    for m, kind, c, _ in T.cams:
+        if kind == 'ex' and m not in seen:
+            seen.add(m)
+            out.append(best(c, T.zc * M / 2, B, 'cam_sensor', 'sensor of a cam'))
+    return out
+
+
 def cover(T) -> Part:
     p = Part('timing_cover', 'magnesium', 'loads', 'case of the gears that turn cams and pumps', title='timing cover')
     front = T.z - DEPTH
     outer = [p.prism(hull(c), front, T.z) for c in T.outline(CASE_WALL)]
     inner = [p.prism(hull(c), front + 3.4, T.z + 1) for c in T.outline(0.0)]
     body = p.cut(p.join(outer[0], *outer[1:]), *inner)
-    ears = [p.cyl(7.0, -11.0, 0, f) for f in T.rim.places]
-    body = p.join(body, *ears)
-    p.cut(body, *T.rim.thread(p))
+    ears = [p.cyl(7.0, -11.0, 0, f) for f in T.rim.places] + [p.cyl(7.0, -9.5, -1.0, f) for f in T.mount.places]
+    body = p.join(body, *ears, *[q.shape(p, -7.0) for q in T.sensors])
+    p.cut(body, *T.rim.thread(p), *T.mount.thread(p), *[q.hole(p) for q in T.sensors])
     return p
 
 

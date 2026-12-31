@@ -48,7 +48,7 @@ def shaft(S) -> Part:
     solids.append(p.cyl(S.flange_r, rear + 0.5, rear + 0.5 + S.flange_thick))
     solids.append(p.cyl(S.main_r + S.fillet, rear - 0.5, rear + 1))
     body = p.join(solids[0], *solids[1:])
-    cuts = []
+    cuts = [p.tube(S.main_r + S.fillet + 1, S.nose_r, front - 2.0, front)]  # the gear stands on a flat face
     for m, face, side in faces:
         for radius, a, r, deep in plugs(S):
             q = math.radians(a)

@@ -3,14 +3,16 @@
 The log of the middle bank parts in two, so that each turbocharger gets the gas of half the cylinders. The places are those behind an engine that stands ahead of its gearbox."""
 from __future__ import annotations
 
+import math
 import numpy as np
 
 from .exhaust import SHEET, bellows, clamp, lip
+from .fasten import Boss
 from .mir import Part, at, frame, turn
+from .turbo import inlet_place
 
 BRANCH = 25.0  # inside radius of each half of the middle bank's gas
-WASTE = 19.0
-STUB = 30.0
+WASTE = 25.0
 
 
 class Pipes:
@@ -18,91 +20,100 @@ class Pipes:
         self.S, self.X, self.T = S, X, T
         self.inlet = 38.0  # inside radius of a turbine's inlet
         end = {m: X.end(m) for m in range(S.spokes)}
-        z0 = X.end_z + 150.0
-        zi = z0 + 82.5 * 1.0
-        self.turbo = {'left': at(-300.0, 75.0, z0), 'right': at(300.0, 118.0, z0) @ turn('Z', 180)}
+        z0 = X.end_z + 130.0
+        self.turbo = {'left': at(-367.0, 80.0, z0), 'right': at(367.0, 145.0, z0) @ turn('Z', 180)}
         self.last = S.spokes - 1
         a, b, c = end[0], end[1], end[self.last]
-        x = -300.0 + 99.0 * T.k
-        self.left = [a, a + (0, 0, 45.0), np.array([x - 14.0, 214.0, a[2] + 110.0]), np.array([x, 214.0, zi]), np.array([x, 75.0 + 92.0, zi])]
-        x = 300.0 - 99.0 * T.k
-        self.right = [c, c + (0, 0, 42.0), np.array([x + 12.0, -24.0, c[2] + 100.0]), np.array([x, -24.0, zi]), np.array([x, 118.0 - 92.0, zi])]
+        for side, o in (('left', a), ('right', c)):
+            f = self.turbo[side] @ inlet_place(T)
+            before = f[:3, 3] + f[:3, 2] * 50.0
+            setattr(self, side, [o, o + (0, 0, 45.0), np.array([before[0], before[1], o[2] + 108.0]), before, f[:3, 3]])
         self.fork = b
         # where a branch comes into a main pipe: a point of its middle line, and the frame of the stub's end
         p = self.left[1] + (self.left[2] - self.left[1]) * 0.72
         self.heart = b + (0, 0, 44.0)  # the middle of the fork
         way = self.heart - p
-        self.join_left = p, way / np.linalg.norm(way), float(np.linalg.norm(way)) - self.X.log - 14.0
+        self.join_left = p, way / np.linalg.norm(way), float(np.linalg.norm(way))
         p = self.right[1] + (self.right[2] - self.right[1]) * 0.80
         way = np.array([-0.52, 0.83, -0.20])
         self.join_right = p, way / np.linalg.norm(way), 74.0
-        self.gate_left = self.left[2] + (0, 0, 55.0), np.array([-0.55, 0.835, 0.0]), 78.0
-        self.gate_right = self.right[2] + (0, 0, 60.0), np.array([0.62, -0.78, 0.0]), 78.0
+        self.corner = np.array([100.0, b[1] - 18.0, b[2] + 52.0])
+        way = np.array([0.25, 0.93, 0.27])
+        self.gate = self.corner, way / np.linalg.norm(way), 56.0  # one valve for both turbochargers: their pipes are one room
 
     def stub(self, which) -> np.ndarray:
         p, way, long = getattr(self, which)
-        return frame(p + way * long, way)
+        return frame(p + way * long, way, (0, 0, 1))
+
+
+def gas_sensors(H: Pipes, which) -> list:
+    """Two on the straight end of a log's pipe: one for the oxygen that is left, one for the heat."""
+    o = getattr(H, which)[0] + (0, 0, 30.0)
+    s = -1 if which == 'left' else 1
+    out = []
+    for name, title, d, lean in (('oxygen_sensor', 'oxygen sensor', 18, 35.0), ('gas_sensor', 'temperature of the exhaust gas', 10, -10.0)):
+        way = np.array([s * math.cos(math.radians(lean)), math.sin(math.radians(lean)), 0.0])
+        out.append(Boss(frame(o + way * (H.inlet + SHEET + 7.0), way, (0, 0, 1)), title, 14.0 if d == 10 else 16.0, d=d, name=name))
+    return out
 
 
 def main(H: Pipes, which) -> Part:
+    """The left one takes the middle bank's gas too and parts it: half goes on to the other side."""
     p = Part(f'exhaust_pipe_{which}', 'inconel 625', 'loads', 'takes the gas of one bank and of half the middle one to its turbine', title=f'exhaust pipe, {which}')
     way = getattr(H, which)
     r0, r = H.X.log, H.inlet
     start = way[0]
     end_way = (way[-1] - way[-2]) / np.linalg.norm(way[-1] - way[-2])
-    first = start + (0, 0, 20.0)
-    pts = [first, *way[1:]]
+    pts = [start + (0, 0, 20.0), *way[1:]]
     solids = [p.pipe(pts, 44.0, r + SHEET), p.cone(r0 + SHEET, r + SHEET, 4.0, 20.5, at(*start)), lip(p, r0, at(*start) @ turn('X', 180)), lip(p, r, frame(way[-1], end_way))]
     hollow = [p.pipe([*pts[:-1], pts[-1] + end_way], 44.0, r), p.cone(r0, r, 4.0, 20.6, at(*start)), p.cyl(r0, -1, 5.0, at(*start))]
-    for key, q in ((f'join_{which}', BRANCH), (f'gate_{which}', WASTE)):
-        o, d, long = getattr(H, key)
-        f = frame(o, d)
-        solids += [p.cyl(q + SHEET, 0, long - 1.0, f), lip(p, q, f @ at(0, 0, long))]
-        hollow.append(p.cyl(q, 0, long + 1, f))
-    body = p.join(solids[0], *solids[1:])
-    p.cut(body, *hollow)
+    o, d, long = getattr(H, f'join_{which}')
+    f = frame(o, d)
+    if which == 'right':
+        solids += [p.cyl(BRANCH + SHEET, 0, long - 1.0, f), lip(p, BRANCH, f @ at(0, 0, long))]
+        hollow.append(p.cyl(BRANCH, 0, long + 1, f))
+    else:
+        b, heart = H.fork, H.heart
+        solids += [p.cyl(BRANCH + SHEET, 0, long, f), p.cyl(r0 + SHEET, 1.0, 44.0, at(*b)), p.ball(r0 + SHEET, at(*heart)), lip(p, r0, at(*b) @ turn('X', 180))]
+        hollow += [p.cyl(BRANCH, 0, long, f), p.cyl(r0, -1.0, 44.0, at(*b)), p.ball(r0, at(*heart))]
+        cut_at = _cross(H)
+        over = [heart, np.array([heart[0] + 34.0, H.corner[1], H.corner[2]]), cut_at]
+        solids.append(p.pipe(over, 32.0, BRANCH + SHEET))
+        hollow.append(p.pipe([*over[:-1], cut_at + (1.0, 0, 0)], 32.0, BRANCH))
+    bosses = gas_sensors(H, which)
+    body = p.join(solids[0], *solids[1:], *[q.shape(p, -9.5) for q in bosses])
+    p.cut(body, *hollow, *[q.hole(p) for q in bosses])
     return p
 
 
-def fork(H: Pipes) -> list:
-    """The middle bank: a fork, a long pipe across with a bellows in it."""
-    b = H.fork
-    r0 = H.X.log
-    p = Part('exhaust_fork', 'inconel 625', 'loads', 'parts the gas of the middle bank in two', title='fork of the middle exhaust log')
-    o = H.heart
-    L = H.stub('join_left')
-    to_left = frame(o, L[:3, 3] - o)
-    long = float(np.linalg.norm(L[:3, 3] - o))
-    R = H.stub('join_right')
-    corner = np.array([150.0, b[1] - 18.0, b[2] + 52.0])
-    cut_at = np.array([-60.0, b[1] - 18.0, b[2] + 52.0])
-    to_right = [o, np.array([o[0] + 34.0, b[1] - 18.0, b[2] + 52.0]), cut_at]
-    solids = [p.cyl(r0 + SHEET, 1.0, 44.0, at(*b)), p.ball(r0 + SHEET, at(*o)), lip(p, r0, at(*b) @ turn('X', 180))]
-    hollow = [p.cyl(r0, -1.0, 44.0, at(*b)), p.ball(r0, at(*o))]
-    # to the left: along the stub's own line, then to the middle of the ball
-    solids.append(p.cyl(BRANCH + SHEET, 0, long - 0.5, to_left))
-    hollow.append(p.cyl(BRANCH, 0, long + 1.0, to_left))
-    solids.append(lip(p, BRANCH, L @ turn('X', 180)))
-    solids.append(p.pipe(to_right, 32.0, BRANCH + SHEET))
-    hollow.append(p.pipe([*to_right[:-1], cut_at + (1.0, 0, 0)], 32.0, BRANCH))
-    body = p.join(solids[0], *solids[1:])
-    p.cut(body, *hollow)
+def _cross(H) -> np.ndarray:
+    """Where the pipe to the other side begins."""
+    return np.array([-60.0, H.corner[1], H.corner[2]])
+
+
+def cross(H: Pipes) -> list:
+    """The long pipe across, with a bellows in it and the stub of the waste gate."""
     q = Part('exhaust_cross_pipe', 'inconel 625', 'loads', 'over the motor at the gearbox to the right turbocharger', title='cross pipe of the exhaust')
+    R, cut_at = H.stub('join_right'), _cross(H)
     start = cut_at + (60.0 - 16.0, 0, 0)
-    near = R[:3, 3] + R[:3, 2] * 44.0
-    points = [start, corner, near, R[:3, 3]]
-    pipe = q.pipe(points, 32.0, BRANCH + SHEET)
-    whole = q.join(pipe, lip(q, BRANCH, R @ turn('X', 180)))
-    q.cut(whole, q.pipe([start - (1.0, 0, 0), *points[1:-1], R[:3, 3] - R[:3, 2]], 32.0, BRANCH))
-    B = bellows(BRANCH + SHEET - 1.0 + 0.02, 60.0)
-    return [(p, at()), (q, at()), (B, frame(cut_at - (8.0, 0, 0), (1, 0, 0)))]
+    points = [start, H.corner, R[:3, 3] + R[:3, 2] * 44.0, R[:3, 3]]
+    o, d, long = H.gate
+    stub = frame(o - (12.0, 0, 0), d, (0, 0, 1))
+    whole = q.join(q.pipe(points, 32.0, BRANCH + SHEET), lip(q, BRANCH, R @ turn('X', 180)), q.cyl(WASTE + SHEET, 0, long - 1.0, stub), lip(q, WASTE, stub @ at(0, 0, long)))
+    q.cut(whole, q.pipe([start - (1.0, 0, 0), *points[1:-1], R[:3, 3] - R[:3, 2]], 32.0, BRANCH), q.cyl(WASTE, 0, long + 1.0, stub))
+    return [(q, at()), (bellows(BRANCH + SHEET - 1.0 + 0.02, 60.0), frame(cut_at - (8.0, 0, 0), (1, 0, 0)))]
+
+
+def gate_place(H: Pipes) -> np.ndarray:
+    o, d, long = H.gate
+    return frame(o - (12.0, 0, 0), d, (0, 0, 1)) @ at(0, 0, long)
 
 
 def clamps(H: Pipes) -> list:
     """(clamp, frame) of every joint of the pipes: at the logs, the branches, the turbines and the waste gates."""
     big, small, inlet, gate = clamp(H.X.log), clamp(BRANCH), clamp(H.inlet), clamp(WASTE)
     out = [(big, at(*H.X.end(m)) @ turn('Z', a)) for m, a in zip(range(H.S.spokes), (150.0, 60.0, -30.0))]
-    out += [(small, H.stub('join_left')), (small, H.stub('join_right')), (gate, H.stub('gate_left')), (gate, H.stub('gate_right'))]
+    out += [(small, H.stub('join_right')), (gate, gate_place(H) @ turn('Z', 90))]
     for k in ('left', 'right'):
         w = getattr(H, k)
         out.append((inlet, frame(w[-1], w[-1] - w[-2], (0, 0, 1))))

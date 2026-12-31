@@ -7,19 +7,23 @@ import numpy as np
 
 from . import stock
 from .block import outward, transfers
-from .fasten import Joint
+from .fasten import Joint, once
 from .mir import Part, at, frame, hull, rounded, turn
 
 FLOOR, NUT_Y, TOP = 54.0, 42.0, 78.0  # of the oil tub, under the nuts of the studs, of the wall that carries the cover
+COVER = 2.6  # wall of the cover
+WELL = 80.0  # where the cover's wells for the plugs meet those of the head
+FRONT_HALF = 6.4  # half the width of the first cam bearing
 SIDE, WIDE = 56.0, 70.0  # half widths: where the pipes are screwed on, and of the tub
 PORT_IN, PORT_EX = 15.0, 10.0  # degrees of the ports over the deck
+IN_SCREWS = [(10.5, -38.5), (10.5, 38.5), (48.0, 0.0)]  # of an inlet flange: y, z from the bore
 RAIL = 84.0  # from the tip of an injector to the middle of the fuel rail
 INJECT = 20.0  # degrees of the injector over the deck
 AIR_T, AIR_S, AIR_R = -8.5, 42.4, 1.9  # the gallery that brings air to the springs, in the plane of a valve
 SPRING_S = 43.0  # floor of the air spring
 SPRING_R = 13.0  # outside of its sleeve: 17 mm from the middle of the bore there has to be room for a pillar of the cam bearing and its screw
 PLUG_SEAT = 22.0
-EX_SCREWS = [(y, q) for y in (11.0, 45.5) for q in (-36.0, 36.0)]  # of an exhaust flange: y, z from the bore
+EX_SCREWS = [(11.0, -36.0), (11.0, 36.0), (45.5, -30.0), (45.5, 30.0)]  # of an exhaust flange: y, z from the bore
 OUT_Y, OUT_R = 23.5, 7.0  # of the spigots of the water rail
 
 
@@ -36,16 +40,19 @@ class HeadPlan:
         self.cam_u, self.cam_y = abs(cam_u), cam_y
         F0, F1 = self.ends
         self.front, self.rear = F0, F1
-        self.bearings = [F0 + 7.0, *self.z]  # z of the middles of the cam bearings
-        cover = [outward(np.eye(4), s * WIDE, TOP, z, (0, 1, 0)) for z in zs for s in (-1, 1)] + [outward(np.eye(4), u, TOP, F1 - 7.0, (0, 1, 0)) for u in (-24, 24)]
-        self.cover = Joint('cam cover screw', 6, 6.0, cover, lower='cylinder head', upper='cam cover')
+        # the first bearing stands beside the nuts of the first studs, so that they can be turned with the caps off
+        first = zs[0] - F0
+        self.front_half = FRONT_HALF
+        self.bearings = [F0 + (first + 10.7 + FRONT_HALF if first < 10.7 + 2 * FRONT_HALF + 0.3 else FRONT_HALF + 0.3), *self.z]  # z of the middles of the cam bearings
+        self.post = self.cam_y + 8.0 - COVER  # the cover is pulled down by screws in its middle, between the plugs, on posts of the head
+        self.cover = Joint('cam cover screw', 6, COVER + 0.02, [outward(np.eye(4), 0.0, self.post - 0.02, z, (0, 1, 0)) for z in zs], engage=9.0, lower='cylinder head', upper='cam cover')
         self.caps = Joint('cam cap screw', 6, 16.0, [outward(np.eye(4), s * self.cam_u + q, self.cam_y, z, (0, 1, 0)) for z in self.bearings for s in (-1, 1) for q in (-18, 18)], head='cap', engage=12.0, lower='cylinder head', upper='cam cap')
-        self.inlet = Joint('inlet flange screw', 6, 7.3, [outward(np.eye(4), inn * SIDE, y, z + q, (inn, 0, 0)) for z in self.z for y, q in ((10.5, -40.0), (10.5, 40.0), (48.0, 0.0))], head='cap', engage=8.5, lower='cylinder head', upper='inlet flange')
+        self.inlet = Joint('inlet flange screw', 6, 7.3, [outward(np.eye(4), inn * SIDE, y, z + q, (inn, 0, 0)) for z in self.z for y, q in IN_SCREWS], head='cap', engage=8.5, lower='cylinder head', upper='inlet flange')
         f = injector_place(S, self, 0.0)
         far = (SIDE - abs(f[0, 3])) / abs(f[0, 2])  # along an injector from its tip to the head's face
         self.rail_at = far
         mids = [(a + b) / 2 for a, b in zip(self.z, self.z[1:])] or [self.z[0] - 48.0, self.z[0] + 48.0]
-        self.rail = Joint('fuel rail screw', 6, RAIL - far + 2.5 + 9.0, [injector_place(S, self, z) @ at(0, 0, far - 2.5) for z in mids], head='cap', engage=9.0, lower='cylinder head', upper='fuel rail')
+        self.rail = Joint('fuel rail screw', 6, RAIL + 10.0 - far - 2.5, [injector_place(S, self, z) @ at(0, 0, far + 2.5) for z in mids], head='cap', engage=6.0, lower='cylinder head', upper='fuel rail')
         self.exhaust = Joint('exhaust flange screw', 6, 8.4, [outward(np.eye(4), -inn * SIDE, y, z + q, (-inn, 0, 0)) for z in self.z for y, q in EX_SCREWS], material='screw A286', engage=9.0, lower='cylinder head', upper='exhaust flange')
         self.outlets = [outward(np.eye(4), -inn * SIDE, OUT_Y, z, (-inn, 0, 0)) for z in zs]  # water leaves between the exhaust ports: these cut the jacket into rooms, one beside every row of studs
         self.water = Joint('water rail screw', 5, 4.0, [outward(np.eye(4), -inn * SIDE, 9.5, z, (-inn, 0, 0)) for z in ((a + b) / 2 for a, b in zip(self.z, self.z[1:]))], head='cap', engage=7.5, lower='cylinder head', upper='water rail')
@@ -103,15 +110,15 @@ def head(S, H: HeadPlan, joints: list) -> Part:
     add = []
     cu, cy = H.cam_u, H.cam_y
     for s in (-1, 1):
-        pillar = [(s * 17.0, FLOOR - 2), (s * 51.0, FLOOR - 2), (s * 57.5, FLOOR + 2), (s * 66.5, 66.8), (s * 66.5, cy), (s * 17.0, cy)]
+        pillar = [(s * 17.0, FLOOR - 2), (s * 51.0, FLOOR - 2), (s * 57.5, FLOOR + 2), (s * 66.4, 66.8), (s * 66.4, cy), (s * 17.0, cy)]
         add.append(row(p.prism(pillar, z0 - 9, z0 + 9)))
-        add.append(p.prism([(s * 17.0, FLOOR), (s * 51.0, FLOOR), (s * 57.5, FLOOR + 2), (s * 66.5, 66.8), (s * 66.5, cy), (s * 17.0, cy)], F0, F0 + 14))
+        add.append(p.prism([(s * 17.0, FLOOR), (s * 51.0, FLOOR), (s * 57.5, FLOOR + 2), (s * 66.4, 66.8), (s * 66.4, cy), (s * 17.0, cy)], H.bearings[0] - FRONT_HALF, H.bearings[0] + FRONT_HALF))
         foot = [(s * 50.0, FLOOR - 2), (s * 57.5, FLOOR + 2), (s * 66.5, 66.8), (s * 66.5, 72.5), (s * 50.0, 72.5)]
-        for q in (-25.0, 25.0):
-            add.append(row(p.prism(foot, z0 + q - 3, z0 + q + 3)))
-    add.append(row(p.cyl(13.5, FLOOR - 2, TOP + 2, frame((0, 0, z0), (0, 1, 0), (1, 0, 0)))))
-    for f in H.cover.places[:-2]:
-        add.append(p.cyl(7.5, -15.0, 0, f))
+        for q, w in ((-25.0, 3.0), (25.0, 3.0), (-10.4, 1.5), (10.4, 1.5)):  # the fingers stand between these with a tenth of play
+            add.append(row(p.prism(foot, z0 + q - w, z0 + q + w)))
+    add.append(row(p.cyl(15.0, FLOOR - 2, WELL, frame((0, 0, z0), (0, 1, 0), (1, 0, 0)))))
+    add += [p.cyl(8.0, FLOOR - 2 - f[1, 3], 0, f) for f in H.cover.places]
+    add += [p.cyl(6.4, -5.0, 0, f) for f in H.rail.places]
     body = p.join(body, *add)
 
     cuts = []
@@ -156,7 +163,7 @@ def head(S, H: HeadPlan, joints: list) -> Part:
         cuts.append(p.cyl(6.0, F1 - 8, F1 + 1, at(side * v['u'], v['y'], 0)))
         # bearings of the cams and their oil
         cx, cyy = H.cam(kind)
-        cuts.append(p.cyl(S.cam_journal + 0.02, F0 - 1, z0 - S.pitch / 3, at(cx, cyy, 0)))
+        cuts.append(p.cyl(S.cam_journal + 0.02, F0 - 1, H.bearings[0] + FRONT_HALF + 0.5, at(cx, cyy, 0)))
         cuts.append(row(p.cyl(S.cam_journal + 0.02, z0 - 10, z0 + 10, at(cx, cyy, 0))))
         way = np.array([cx - side * v['u'], cyy - v['y'], 0])
         for z in H.bearings:
@@ -166,14 +173,15 @@ def head(S, H: HeadPlan, joints: list) -> Part:
     p.meta['plug_ridge'] = ridge
     cuts.append(row(p.move(tool, frame((0, 0, z0), (0, 1, 0), (1, 0, 0)) @ at(0, 0, 0))))
     cuts.append(row(p.cyl(10.5, PLUG_SEAT, TOP + 3, frame((0, 0, z0), (0, 1, 0), (1, 0, 0)))))
+    cuts.append(row(p.tube(12.0 + 2.05, 12.0, WELL - 1.45, WELL + 1, frame((0, 0, z0), (0, 1, 0), (1, 0, 0)))))  # groove of the ring that seals the well
     f = injector_place(S, H, z0)
-    cuts += [row(p.cyl(3.05, -6.0, 40.0, f)), row(p.cyl(5.05, 14.0, 45.0, f))]
+    cuts += [row(p.cyl(3.05, -14.0, 40.0, f)), row(p.cyl(5.05, 13.5, 45.0, f))]
     # studs
     zs = S.studs(H.m)
     for z in zs:
         for u in (-S.stud_u, S.stud_u):
             q = frame((u, 0, z), (0, 1, 0), (1, 0, 0))
-            cuts += [p.cyl(6.75, g - 1, NUT_Y + 1, q), p.cyl(10.6, NUT_Y, FLOOR + 6, q)]
+            cuts += [p.cyl(6.75, g - 1, NUT_Y + 1, q), p.cyl(10.6, NUT_Y, TOP + 1, q)]
     # water: a room beside every row of studs, for the ports and the plug fill the head from side to side
     mid = [(a + b) / 2 for a, b in zip(H.z, H.z[1:])]
     if mid:
@@ -184,7 +192,6 @@ def head(S, H: HeadPlan, joints: list) -> Part:
         cuts.append(row(p.cyl(3.0, g - 1, 13.0, frame((u, 0, z0 + w), (0, 1, 0), (1, 0, 0)))))
     for f in H.outlets:
         cuts += [p.cyl(5.0, -6, 1, f), p.cyl(OUT_R + 0.02, -5.0, 1, f)]
-    cuts += [p.cyl(6.2, 0, 8.0, f) for f in H.rail.places]
     for j in (H.cover, H.caps, H.inlet, H.exhaust, H.rail, H.water, *joints):
         cuts += j.thread(p)
     p.cut(body, *cuts)
@@ -219,10 +226,10 @@ def water_room(p, S, H, throat, z, bores, span):
 
 
 def injector_place(S, H, z) -> np.ndarray:
-    """The frame of an injector: its tip at the origin on the roof, Z outward along it."""
+    """The frame of an injector: its tip at the origin, drawn back into a pocket over the roof so that it stays clear of the piston, Z outward along it."""
     a = math.radians(INJECT)
-    u = 33.0 * S.bore / 81.305
-    return frame((H.side * u, S.gasket + S.tan * (S.R - u) - 0.2, z), (H.side * math.cos(a), math.sin(a), 0), (0, 0, 1))
+    u = 36.0 * S.bore / 81.305
+    return frame((H.side * u, S.gasket + 0.3 + 3.0 * math.cos(a), z), (H.side * math.cos(a), math.sin(a), 0), (0, 0, 1))
 
 
 def gasket(S, H, thick, which) -> Part:
@@ -262,34 +269,34 @@ def stem_seal(S) -> Part:
     return p
 
 
-def cam_cap(S, H) -> Part:
-    p = Part('cam_cap', 'wrought aluminium', 'loads', 'upper half of a cam bearing', title='cam bearing cap')
+def cam_cap(S, H, half=8.9) -> Part:
+    p = Part('cam_cap' if half > 8 else 'cam_cap_front', 'wrought aluminium', 'loads', 'upper half of a cam bearing', title='cam bearing cap' if half > 8 else 'front cam bearing cap')
     r = S.cam_journal + 0.02
-    w = 8.9
-    body = p.prism([(-24.5, 0), (24.5, 0), (24.5, 15.0), (23.5, 16.0), (12.5, 16.0), (8.0, r + 4.5), (-8.0, r + 4.5), (-12.5, 16.0), (-23.5, 16.0), (-24.5, 15.0)], -w, w)
-    cuts = [p.cyl(r, -w - 1, w + 1)] + [p.cyl(3.3, -1, 18, frame((q, 0, 0), (0, 1, 0), (1, 0, 0))) for q in (-18, 18)]
+    out = 22.9  # its inner end stands beside the well of the plugs
+    body = p.prism([(-out, 0), (out, 0), (out, 15.0), (out - 1, 16.0), (12.5, 16.0), (8.0, r + 4.5), (-8.0, r + 4.5), (-12.5, 16.0), (-out + 1, 16.0), (-out, 15.0)], -half, half)
+    cuts = [p.cyl(r, -half - 1, half + 1)] + [p.cyl(3.3, -1, 18, frame((q, 0, 0), (0, 1, 0), (1, 0, 0))) for q in (-18, 18)]
     p.cut(body, *cuts)
     return p
 
 
+def well_ring() -> Part:
+    return once(stock.o_ring, 24.0, 1.78)
+
+
 def cover(S, H) -> Part:
-    p = Part(f'cam_cover_{H.m + 1}', 'magnesium', 'loads', 'closes the tub over the cams; the coils stand in its wells', title=f'cam cover, bank {H.m + 1}')
+    p = Part(f'cam_cover_{H.m + 1}', 'magnesium', 'loads', 'closes the tub over the cams; the coils stand in the wells along its middle, and the screws between them pull it down', title=f'cam cover, bank {H.m + 1}')
     F0, F1 = H.ends
-    cu, cy = H.cam_u, H.cam_y
-    t, r = 2.6, S.cam_reach + 2.0
-    top = TOP + 0.3
-    q = 0.72
-    outer = rounded([(-WIDE, top), (WIDE, top), (WIDE, cy + 6), (cu + r * q + 4, cy + r + t), (cu - r * q - 2, cy + r + t), (15, cy + 8), (-15, cy + 8), (-cu + r * q + 2, cy + r + t), (-cu - r * q - 4, cy + r + t), (-WIDE, cy + 6)], [0, 0, 3, 8, 8, 5, 5, 8, 8, 3])
+    cy = H.cam_y
+    t = COVER
+    r = max(S.cam_reach + 2.0, 16.0 + 6.0 + 1.5)  # over the cams and over the screws of their caps
+    low, top, floor = TOP + 0.3, cy + r + t, cy + 8.0
+    outer = rounded([(-WIDE, low), (WIDE, low), (WIDE, top - 5), (WIDE - 5, top), (16.6, top), (15.4, floor), (-15.4, floor), (-16.6, top), (-WIDE + 5, top), (-WIDE, top - 5)], [0, 0, 4, 4, 2, 0, 0, 2, 4, 4])
     body = p.prism(outer, F0, F1)
-    k = t
-    inner = rounded([(-WIDE + 4, top - 1), (WIDE - 4, top - 1), (WIDE - 4, cy + 6 - k * 0.4), (cu + r * q + 4 - k * 0.4, cy + r), (cu - r * q - 2 + k * 0.5, cy + r), (15 - k * 0.0, cy + 8 - k), (-15, cy + 8 - k), (-cu + r * q + 2 - k * 0.5, cy + r), (-cu - r * q - 4 + k * 0.4, cy + r), (-WIDE + 4, cy + 6 - k * 0.4)], [0, 0, 2, 6, 6, 5, 5, 6, 6, 2])
+    w = WIDE - t
+    inner = rounded([(-w, low - 1), (w, low - 1), (w, top - 5 - t * 0.4), (w - 5 + t * 0.6, top - t), (16.6 + t, top - t), (15.4 + t, floor - t), (-15.4 - t, floor - t), (-16.6 - t, top - t), (-w + 5 - t * 0.6, top - t), (-w, top - 5 - t * 0.4)], [0, 0, 3, 3, 1, 0, 0, 1, 3, 3])
     body = p.cut(body, p.prism(inner, F0 - 1, F1 - 4.0))
     z0, n = H.z[0], S.rows
     up = frame((0, 0, z0), (0, 1, 0), (1, 0, 0))
-    ears = [p.cyl(7.5, 0.3, 6.0, f) for f in H.cover.places]
-    wells = p.row(p.cyl(13.4, top + 1.8, cy + 8.0, up), n, S.pitch)
-    body = p.join(body, *ears, wells)
-    cuts = [p.row(p.cyl(11.0, top - 2, cy + 20, up), n, S.pitch), *H.cover.through(p)]
-    cuts += [p.cyl(7.4, 6.0, 14.0, f) for f in H.cover.places[:-2]]
-    p.cut(body, *cuts)
+    body = p.join(body, p.row(p.cyl(14.8, WELL, floor - 0.1, up), n, S.pitch))
+    p.cut(body, p.row(p.cyl(11.0, low - 2, cy + 20, up), n, S.pitch), *H.cover.through(p))
     return p

@@ -6,8 +6,8 @@ import math
 import numpy as np
 
 from . import stock
-from .drive import PLATE, mesh, tooth
-from .fasten import Joint, Port, once
+from .drive import HOLD, PLATE, mesh, tooth
+from .fasten import Boss, Joint, Port, once
 from .mir import Part, at, frame, hull, turn
 
 M, Z = 3.0, 10
@@ -55,7 +55,7 @@ class Pump:
 
     def back(self) -> Port:
         """Where all that was drawn from the sump goes to the tank of the car."""
-        return Port(self.frame @ at(*WAY, self.long + 4.0), 7.0, 'return pipe', 90.0)
+        return Port(self.frame @ at(*WAY, self.long + 4.0), 7.0, 'return pipe')
 
 
 def _around(U) -> list:
@@ -86,7 +86,7 @@ def gear(U, wide, key) -> Part:
 
 def shaft(U, drive: bool) -> Part:
     p = Part('oil_pump_shaft' if drive else 'oil_pump_second_shaft', 'gear steel', 'loads', 'one key for every gear', title='shaft of the oil pump' if drive else 'second shaft of the oil pump')
-    front = -PLATE - 18.0
+    front = -PLATE - HOLD + 0.2
     if drive:
         body = p.join(p.cyl(SHAFT, -PLATE - 4.8, U.long - 3.0), p.cut(p.cyl(6.98, front, -PLATE - 4.0), p.box((5.48, 9), (-9, 9), (front - 1, -PLATE - 3.0))))
     else:
@@ -179,36 +179,35 @@ def pieces(U, turned=0.0) -> list:
 
 
 class Filter:
-    """In the valley between two banks: oil comes in at the front, goes through the element from outside and leaves by the rear foot into the gallery."""
+    """In the valley between two banks: oil comes in at the front, goes through the element from outside and leaves by its tail into the gallery."""
 
     R = 25.5
 
     def __init__(self, S, P):
         self.S, self.P = S, P
-        rear = P.oil_in.at[2, 3]
-        self.z0, self.z1 = rear - 132.0, rear + 18.0
+        self.foot = P.oil_in.at[2, 3]  # middle of the tail that stands on the block
+        rear = self.foot - 30.0
+        self.z0, self.z1 = rear - 132.0, rear + 10.0
         self.web = rear - 17.0
-        self.r = 133.0
+        self.r = 143.0  # where a round housing finds room between the banks
         self.axis = at(*(P.filter_way * self.r)) @ turn('Z', 90.0 - P.valleys[-1])  # X away from the shaft
         self.lid = Joint('filter screw', 5, 6.0, [self.axis @ at(0, 0, self.z0) @ turn('Y', 180) @ turn('Z', 60.0 + 120 * k) @ at(self.R + 6.6, 0, 0) for k in range(3)], head='cap', engage=8.0, lower='housing of the oil filter', upper='lid of the oil filter')
         self.inlet = Port(self.axis @ at(0, 0, self.z0 - 6.0 - 6.0) @ turn('Y', 180), 8.0, 'pressure pipe', 90.0)
-        self.tap = Port(self.axis @ at(0, 0, self.z1), 5.0, 'oil line to the turbochargers', 90.0)
+        self.sensor = Boss(self.axis @ frame((self.R + 3.0 + 6.5, 0, self.z0 + 40.0), (1, 0, 0), (0, 0, 1)), 'pressure and temperature of the oil', 10.0, name='oil_sensor')
+        self.tap = Port(self.axis @ frame((10.0, 0, self.foot), (1, 0, 0), (0, 1, 0)), 5.0, 'oil line to the turbochargers')
 
     def pieces(self) -> list:
         R, z0, z1, web = self.R, self.z0, self.z1, self.web
         inv = np.linalg.inv(self.axis)
-        h = Part('oil_filter_housing', 'wrought aluminium', 'loads', 'stands on two feet on the block', title='housing of the oil filter')
-        solids = [h.cyl(R + 3.0, z0, z1), h.cyl(R + 12.0, z0, z0 + 10.0), h.cyl(12.0, z1 - 1, z1)]
-        cuts = [h.cyl(R, z0 - 1, web - 3.0), h.cyl(R - 4.0, web, z1 - 4.0), h.cyl(8.0, web - 4, web + 1), *self.lid.thread(h, inv)]
-        solids.append(self.tap.shape(h, -9.0, 0.0, inv))
-        cuts += [h.cyl(3.0, z1 - 12.0, z1 + 1), *self.tap.joint.thread(h, inv)]
-        for q, open_ in ((self.P.oil_in, True), (self.P.oil_foot, False)):
-            a, b = q.flange(h, inv)
-            f = inv @ q.at
-            solids += [*a, h.cyl(9.5, 0, self.r - 96.0 - R + 4.0, f)]
-            cuts += b
-            if open_:
-                cuts.append(h.cyl(7.0, -1, self.r - 96.0 - R + 9.0, f))
+        h = Part('oil_filter_housing', 'wrought aluminium', 'loads', 'stands on the block with a tail through which the clean oil goes into the gallery', title='housing of the oil filter')
+        q, e = self.P.oil_in, self.foot
+        f, tail = inv @ q.at, q.joint.grip
+        solids = [h.cyl(R + 3.0, z0, z1), h.cyl(R + 12.0, z0, z0 + 10.0), q.shape(h, 0.0, tail, inv)]
+        cuts = [h.cyl(R, z0 - 1, web - 3.0), h.cyl(R - 4.0, web, z1 - 4.0), h.cyl(8.0, web - 4, web + 1), h.cyl(7.0, z1 - 5.0, e), h.cyl(7.0, -1.0, tail - 10.0, f), h.tube(q.r + 3.6, q.r + 1.15, -1.0, 1.45, f), *q.joint.through(h, inv), *self.lid.thread(h, inv)]
+        solids.append(self.tap.shape(h, -10.0, 0.0, inv))
+        cuts += [h.cyl(3.0, -11.0, 1.0, inv @ self.tap.at), *self.tap.joint.thread(h, inv)]
+        solids.append(self.sensor.shape(h, -8.5, inv))
+        cuts.append(self.sensor.hole(h, inv))
         body = h.join(solids[0], *solids[1:])
         h.cut(body, *cuts)
         e = Part('oil_filter_element', 'stainless steel', 'stand-in', 'bought: pleated steel mesh of 25 thousandths, drawn as a plain ring', title='element of the oil filter')

@@ -1,12 +1,13 @@
 """Screwed joints: one list of places from which the holes, the screws, the washers and the inserts of a joint all come, so that they cannot miss each other."""
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
 import numpy as np
 
 from . import stock
-from .mir import Part, at, hull, turn
+from .mir import ring_points, Part, at, hull, turn
 
 LENGTHS = (8, 10, 12, 14, 16, 18, 20, 22, 25, 28, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 90, 100, 110, 120)
 _made: dict = {}
@@ -106,15 +107,16 @@ class Port:
 
     THICK = 6.0
 
-    def __init__(self, frame, r, name, turned=0.0):
+    def __init__(self, frame, r, name, turned=0.0, arms=None):
         self.at, self.r, self.name = frame @ turn('Z', turned), r, name
         self.off = r + 7.5
-        self.joint = Joint(name + ' screw', 5, self.THICK, [self.at @ at(s * self.off, 0, 0) for s in (-1, 1)], head='cap', engage=8.0, upper=name)
+        self.arms = arms or (-self.off, self.off)
+        self.joint = Joint(name + ' screw', 5, self.THICK, [self.at @ at(x, 0, 0) for x in self.arms], head='cap', engage=8.0, upper=name)
 
     def shape(self, p, low, high, m=None, grow=0.0):
         """The outline of the flange from ``low`` to ``high``."""
         f = self.at if m is None else m @ self.at
-        return p.prism(hull([(0, 0, self.r + 4.2 + grow), (self.off, 0, 5.0 + grow), (-self.off, 0, 5.0 + grow)]), low, high, f)
+        return p.prism(hull([(0, 0, self.r + 4.2 + grow), *[(x, 0, 5.0 + grow) for x in self.arms]]), low, high, f)
 
     def ring(self) -> tuple:
         o = once(stock.o_ring, 2 * (self.r + 1.2), 1.78)
@@ -142,4 +144,38 @@ def tube(name, material, ends, way, radius, hole, bend, title, why='', made='loa
             cuts += b
     body = p.join(solids[0], *solids[1:])
     p.cut(body, p.pipe(inner, bend, hole), *cuts)
+    return p
+
+
+class Boss:
+    """A place where a sensor is screwed in: ``at`` stands on its seat, Z out of the part. The hole goes right through, M10 x 1 or M18 x 1.5."""
+
+    def __init__(self, f, title, nose=0.0, d=10, name='sensor', deep=9.0):
+        self.at, self.title, self.nose, self.d, self.name, self.deep = f, title, nose, d, name, deep
+        self.pitch = 1.0 if d < 14 else 1.5
+
+    def shape(self, p, low, m=None):
+        return p.cyl(self.d / 2 + 4.0, low, 0.0, self.at if m is None else m @ self.at)
+
+    def hole(self, p, m=None):
+        tool, self.ridge = stock._inner(p, self.d, self.pitch, -self.deep, self.deep)
+        return p.move(tool, self.at if m is None else m @ self.at)
+
+    def pieces(self) -> list:
+        """(part, frame): the sensor with its thread in that of the hole, its plug, and a lead to the wiring."""
+        s = once(sensor, self.d, self.pitch, self.nose, self.name, self.title)
+        ridge = -self.deep - self.pitch / 2
+        return [(s, self.at @ turn('Z', -stock.meshed(s.meta['ridge'], 0.0, -ridge, self.pitch)))]
+
+
+def sensor(d, pitch, nose, name, title) -> Part:
+    """0 on its seat; the thread below, then the nose of ``nose`` mm from the seat."""
+    p = Part(name, 'electronics', 'stand-in', f'bought, M{d} x {pitch:g}; outside only', title=title)
+    core = stock._core(d, pitch)
+    long = 7.0
+    body = p.join(p.cyl(core, -long - 0.8, 0.1), p.cyl(d / 2 + 3.0, 0, 1.6), p.prism(ring_points((d / 2 + 2.6) / math.cos(math.pi / 6), 6), 1.5, 8.0), p.cyl(d / 2, 7.9, 19.0))
+    tooth, _, ridge = stock._outer(p, d, pitch, -long, long - 1.2)
+    more = [p.cyl(d / 2 - 1.2, -nose, -long)] if nose > long + 1 else []
+    p.join(body, tooth, *more, p.cyl(1.9, 18.5, 60.0), p.box((-5.0, 5.0), (-4.0, 4.0), (59.5, 80.0)))
+    p.meta['ridge'] = ridge
     return p

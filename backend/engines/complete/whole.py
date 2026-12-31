@@ -5,6 +5,7 @@ every angle, so that two trees can be compared leaf by leaf. The groups stand in
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 import numpy as np
 
@@ -233,13 +234,14 @@ class Engine:
         g.put(self.kind(misc.carrier_gasket, S, P))
         g.put(self.kind(block.seal_carrier, S, P))
         self._joint(g, P.seal_carrier)
+        self._joint(g, P.seal_low)
         g.put(once(stock.lip_seal, 2 * S.flange_r, 2 * (S.flange_r + 8.0), 7.5), at(0, 0, P.rear + 2.35))
         R = turn('Z', -turned)
         end = S.main_z[-1] + S.main_width / 2 + 0.5 + S.flange_thick
         g.put(self.kind(misc.hub, S, end), R @ at(0, 0, end))
-        pin = once(stock.dowel, 8, 14)
+        pin = once(stock.dowel, 8, 14)  # its rear end stays under the heads of the screws
         for x, y in ring_points(S.wheel_bolts_r, 2, 0):
-            g.put(pin, R @ at(x, y, end - 1.0))
+            g.put(pin, R @ at(x, y, end - 4.2))
         screw = once(stock.cap_screw, 10, 25, fine=1.0)
         shaft = self.kind(crank.shaft, S)
         for i in range(8):
@@ -259,7 +261,9 @@ class Engine:
             g.put(q, at(0, low, 0) @ q.meta['place'])
         key = f'head {m}'
         if key not in self._still:
-            self._still[key] = head.head(S, H, [self.T.stub_head[m]])
+            J = self.T.stub_head[m]
+            here = np.linalg.inv(S.bank(m) @ at(0, S.deck, 0))
+            self._still[key] = head.head(S, H, [replace(J, places=[here @ f for f in J.places])])
         g.put(self._still[key])
         low, plain, high = block.head_stud(S, 44.0)
         stud = stock.stud(12, low, plain, high, fine=1.25, name='head_stud', why=f'M12: {S.p_max / 10 * math.pi * S.R**2 / 4 / 1e3:.0f} kN of gas on each of the four round a bore')
@@ -291,7 +295,7 @@ class Engine:
             g.put(shaft, at(cx, cy, 0) @ turn('Z', turned / 2))
             cap = self.group_part('cam_cap', lambda: head.cam_cap(S, H))
             for z in H.bearings:
-                g.put(cap, at(cx, cy, z))
+                g.put(cap if z in H.z else self.group_part('cam_cap_front', lambda: head.cam_cap(S, H, H.front_half - 0.1)), at(cx, cy, z))
         self._joint(g, H.caps)
 
     def group_part(self, key, make):
@@ -344,7 +348,7 @@ class Engine:
                 g.put(part, f)
             self._joint(g, T.pump_screws[key])
             end = self.kind(fuel.cam, U) if key == 'fuel' else self.kind(oil.shaft, U, True)
-            f = drive.on_plate(T, c, t - turned * abs(T.speed['pump'])) @ at(0, 0, 18.0)
+            f = drive.on_plate(T, c, t - turned * abs(T.speed['pump'])) @ at(0, 0, drive.HOLD)
             washer = self.group_part('pump_washer', drive.pump_washer)
             g.put(washer, f)
             bolt = once(stock.cap_screw, 6, 14)
@@ -364,6 +368,7 @@ class Engine:
                 h.put(shell, f @ turn('Z', -stock.meshed(shell.meta['ridge'], 0.0, ridge, 1.0)))
                 h.put(core, f)
                 h.put(self.group_part('coil', lambda H=H: misc.coil(S, H)), f)
+                h.put(self.group_part('well ring', head.well_ring), f @ at(0, 0, head.WELL - 1.42))
             h.put(self.kind(misc.cover_gasket, S, H))
             h.put(self.kind(head.cover, S, H))
             self._joint(h, H.cover)
@@ -386,7 +391,7 @@ class Engine:
         for m, H in enumerate(self.H):
             b = S.bank(m) @ at(0, S.deck, 0)
             for z in H.z:
-                f = b @ head.injector_place(S, H, z)
+                f = b @ head.injector_place(S, H, z) @ turn('Z', 90 * H.side)  # its plug looks away from the pipes of the air
                 g.put(injector, f)
                 g.put(tip, f)
                 g.put(once(stock.o_ring, 8.4, 2.0, gap=1.9), f @ at(0, 0, 68.4))
@@ -403,10 +408,10 @@ class Engine:
         for line, (a, b) in used:
             g.put(line)
             for f in (a, b):
-                ridge = pump.meta['ridge'] if np.allclose(f, self.fuel_pump.frame @ pump.meta['out']) else rails[0][0].meta['ridge']
+                ridge = pump.meta['ridge'] if any(np.allclose(f, self.fuel_pump.frame @ pump.meta[k]) for k in ('out', 'out2')) else rails[0][0].meta['ridge']
                 screwed(union, f, ridge)
-        if len(rails) > 1:
-            screwed(gauge, rails[1][3], rails[1][0].meta['ridge'])
+        screwed(gauge, rails[0][3], rails[0][0].meta['ridge'])
+        screwed(self.group_part('plug m12', fuel.plug_m12), rails[-1][2], rails[-1][0].meta['ridge'])
 
     def _put_inlet(self, g, turned):
         S = self.S
@@ -456,13 +461,12 @@ class Engine:
         Y = self.pipes
         for k in ('left', 'right'):
             g.put(self.kind(hot.main, Y, k))
-        for part, f in self.group_part('fork', lambda: hot.fork(Y)):
+        for part, f in self.group_part('cross', lambda: hot.cross(Y)):
             g.put(part, f)
         for c, f in self.group_part('clamps', lambda: hot.clamps(Y)):
             self._clamp(g, c, f)
-        for k in ('gate_left', 'gate_right'):
-            for part, f in self.group_part('gate', hot.gate):
-                g.put(part, Y.stub(k) @ f)
+        for part, f in self.group_part('gate', hot.gate):
+            g.put(part, hot.gate_place(Y) @ f)
 
     def _clamp(self, g, c, f):
         """A band with its screw and nut."""
@@ -477,12 +481,12 @@ class Engine:
 
         def make(level):
             def fill(h):
-                for part, f in turbo.parts(T, self.pipes.inlet, level):
+                for part, f in turbo.parts(T, self.pipes.inlet, level, 45.0):
                     h.put(part, f)
                 nut = once(stock.nut, 8)
                 shaft = next(p for p, _ in turbo.parts(T, self.pipes.inlet) if p.name == 'turbine_shaft')
                 h.put(nut, at(0, 0, -84.05) @ turn('X', 180) @ turn('Z', stock.meshed(-shaft.meta['ridge'], -84.05, nut.meta['ridge'], 1.25)))
-                h.put(once(stock.o_ring, 2 * (T.r2 + 30.6), 2.0, squeeze=0.31), at(0, 0, -46.78))
+                h.put(once(stock.o_ring, 2 * (T.r2 + 32.1), 2.0, squeeze=0.31), at(0, 0, -46.79))
                 self._joint(h, T.screws)
                 self._clamp(h, self.group_part('turbo band', lambda: turbo.band(T)), at(0, 0, 43.3) @ turn('Z', 200))
             return fill
@@ -494,6 +498,7 @@ class Engine:
         for part, f in self.group_part('water pump', lambda: water.pump_parts(self.water_pump)):
             g.put(part, f)
         self._joint(g, self.water_pump.case, self.water_pump.at)
+        self._joint(g, self.T.mount)
         for pipe, ports, ends in self.group_part('water pipes', lambda: lines.water_pipes(S, P, self.water_pump, self.H)):
             g.put(pipe)
             self._port(g, *ports)
@@ -512,12 +517,10 @@ class Engine:
         for part, f in self.group_part('filter', self.filter.pieces):
             g.put(part, f)
         self._joint(g, self.filter.lid)
-        self._port(g, P.oil_in, P.oil_foot)
-        level = {}
+        self._port(g, P.oil_in)
         for pipe, ports in self.group_part('oil pipes', lambda: lines.oil_pipes(S, P, self.oil_pump, self.filter, self.pipes.turbo, self.turbo)):
             g.put(pipe)
             self._port(g, *ports)
-        del level
 
     def _put_wires(self, g, turned):
         for part, f in self.group_part('wiring', self._wiring):
@@ -528,17 +531,25 @@ class Engine:
         S, out = self.S, []
         coil, plug = self._still['coil'], self.group_part('connector', misc.connector)
         inj = self.kind(fuel.injector, S)
+        lead = self.group_part('coil lead', misc.coil_lead)
         for m, H in enumerate(self.H):
             b = S.bank(m) @ at(0, S.deck, 0)
-            top = coil.meta['plug']
-            u, y = top[0] + 24.0, top[2]
-            zs = H.z
-            out.append((misc.trunk(f'coil_loom_{m + 1}', [b[:3, :3] @ np.array(q) + b[:3, 3] for q in ((u + 9.0, y, zs[0] - 26.0), (u + 9.0, y, zs[-1] + 40.0))], 4.0, f'wiring of the coils, bank {m + 1}', 4 * S.rows), EYE))
-            for z in zs:
-                out.append((plug, b @ frame((top[0], y, z), (1, 0, 0), (0, 0, 1))))
-            f0 = head.injector_place(S, H, 0.0) @ inj.meta['plug']
-            way = f0[:3, 0]
-            for z in zs:
-                f = head.injector_place(S, H, z) @ inj.meta['plug']
-                out.append((plug, b @ frame(f[:3, 3], way, (0, 0, 1))))
+            _, y, q = coil.meta['plug']
+            high = y + misc.OVER
+            out.append((misc.trunk(f'coil_loom_{m + 1}', [(b @ np.array([0, high, z, 1]))[:3] for z in (H.z[0] + q + 24.0, H.z[-1] + q + 70.0)], 4.0, f'wiring of the coils, bank {m + 1}', 4 * S.rows), EYE))
+            for z in H.z:
+                out.append((plug, b @ frame((0, y, z + q), (0, 0, 1), (0, 1, 0))))
+                out.append((lead, b @ frame((0, y, z + q + 24.0), (0, 0, 1), (0, 1, 0))))
+            for z in H.z:
+                f = b @ head.injector_place(S, H, z) @ turn('Z', 90 * H.side) @ inj.meta['plug']
+                out.append((plug, frame(f[:3, 3], f[:3, 0], (0, 0, 1))))
+        for b in self.sensors():
+            out += b.pieces()
+        return out
+
+    def sensors(self) -> list:
+        out = [*self.T.sensors, *[B.sensor for B in self.boxes], self.filter.sensor]
+        for k in ('left', 'right'):
+            out += hot.gas_sensors(self.pipes, k)
+        out += [p.meta['sensor'] for p, *_ in self.group_part('water pipes', lambda: lines.water_pipes(self.S, self.P, self.water_pump, self.H)) if 'sensor' in p.meta]
         return out

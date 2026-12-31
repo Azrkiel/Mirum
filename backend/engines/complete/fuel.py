@@ -6,7 +6,7 @@ import math
 import numpy as np
 
 from . import stock
-from .drive import PLATE
+from .drive import FUEL_LEAN, HOLD, PLATE
 from .fasten import Joint
 from .head import RAIL, injector_place
 from .mir import Part, at, frame, hull, turn
@@ -47,12 +47,12 @@ def rail(S, H) -> Part:
     n = S.rows - 1
     lug = f.copy()
     lug[2, 3] += S.pitch / 2
-    lugs = p.row(p.cyl(7.6, RAIL - 9.0, RAIL + 9.0, lug), n, S.pitch) if n else None
+    lugs = p.row(p.cyl(7.6, RAIL - 10.0, RAIL + 10.0, lug), n, S.pitch) if n else None
     ends = [p.prism([(9.0 * math.cos(math.radians(60 * k)) + o[0], 9.0 * math.sin(math.radians(60 * k)) + o[1]) for k in range(6)], a, b) for a, b in ((lo - 4.0, lo + 1), (hi - 1, hi + 4.0))]
     body = p.join(tube, cups, *([lugs] if n else []), *ends)
     cuts = [p.cyl(RAIL_HOLE, lo + 12.0, hi - 12.0, at(o[0], o[1], 0)), p.row(p.cyl(CUP, RAIL - 19.0, RAIL - 7.0, f), S.rows, S.pitch), p.row(p.cyl(1.2, RAIL - 8.0, RAIL, f), S.rows, S.pitch)]
     if n:  # the screws pass beside the hole for the fuel: it is bridged by two drilled ways
-        cuts.append(p.row(p.cyl(3.3, RAIL - 10, RAIL + 10, lug), n, S.pitch))
+        cuts.append(p.row(p.cyl(3.3, RAIL - 11, RAIL + 11, lug), n, S.pitch))
     for f in (at(o[0], o[1], lo - 4.6), at(o[0], o[1], hi + 4.6) @ turn('X', 180)):
         tool, ridge = stock._inner(p, 12, 1.5, 0, 13.0)
         cuts.append(p.move(tool, f))
@@ -63,7 +63,7 @@ def rail(S, H) -> Part:
 
 def rail_post(S, H) -> Part:
     p = Part('fuel_rail_post', 'steel', 'loads', 'holds the rail off the head; the screw goes through it', title='post of the fuel rail')
-    p.tube(6.0, 3.3, 0.0, RAIL - 9.0 - (H.rail_at - 2.5))
+    p.tube(6.0, 3.3, 0.0, RAIL - 10.0 - (H.rail_at + 2.5))
     return p
 
 
@@ -75,6 +75,17 @@ def union(name='m12') -> Part:
     body = p.join(p.cyl(core, -10.0, 0.2), p.cyl(8.5, 0, 3.0), p.prism([(8.0 * math.cos(math.radians(60 * k)), 8.0 * math.sin(math.radians(60 * k))) for k in range(6)], 2.5, 10.0))
     tooth, _, ridge = stock._outer(p, 12, pt, -9.6, 9.0)
     p.cut(p.join(body, tooth), p.cyl(2.0, -11, 11), p.cyl(4.0, 4.0, 11))
+    p.meta['ridge'] = ridge
+    return p
+
+
+def plug_m12() -> Part:
+    p = Part('rail_plug_m12', 'stainless steel', 'standard', 'closes the end of a rail', title='plug M12 x 1.5')
+    pt = 1.5
+    core = stock._core(12, pt)
+    body = p.join(p.cyl(core, -10.0, 0.2), p.cyl(8.5, 0, 3.0), p.prism([(8.0 * math.cos(math.radians(60 * k)), 8.0 * math.sin(math.radians(60 * k))) for k in range(6)], 2.5, 8.0))
+    tooth, _, ridge = stock._outer(p, 12, pt, -9.6, 9.0)
+    p.join(body, tooth)
     p.meta['ridge'] = ridge
     return p
 
@@ -101,7 +112,7 @@ class Pump:
     def __init__(self, S, T):
         self.S, self.T = S, T
         self.c = T.pumps['fuel'][0]
-        self.lean = 205.0  # outward and down
+        self.lean = FUEL_LEAN  # outward and down
         self.frame = at(self.c[0], self.c[1], T.P.front) @ turn('Z', self.lean)
         self.z = [18.0, 18.0 + UNIT]
         self.long = 18.0 + UNIT + 22.0
@@ -127,7 +138,7 @@ def cam(U: Pump) -> Part:
         dx, dy = d * math.cos(a) - s * math.sin(a), d * math.sin(a) + s * math.cos(a)
         k = ROLLER / math.hypot(dx, dy)
         pts.append((x - dy * k, y + dx * k))
-    front = -PLATE - 18.0  # through the plate and the gear
+    front = -PLATE - HOLD + 0.2  # through the plate and the gear
     body = p.join(p.cyl(7.5, -PLATE - 4.8, U.long - 2.0), p.cyl(9.4, 8.0, U.long - 11.0), p.cut(p.cyl(6.98, front, -PLATE - 4.0), p.box((5.48, 9), (-9, 9), (front - 1, -PLATE - 4.0))))
     # the outline looks to +X with its low side at 0 degrees: the second plunger comes half a lobe later
     for k, z in enumerate(U.z):
@@ -212,25 +223,27 @@ def pump_head(U) -> Part:
     way = frame((0, 0, 0), (1, 0, 0), (0, 0, 1))
     body = p.prism(hull([(U.z[0] - 9.0, s * 19.0, 6.6) for s in (-1, 1)] + [(U.z[1] + 9.0, s * 19.0, 6.6) for s in (-1, 1)]), U.deck, U.deck + 24.0, way)
     cuts = [p.cyl(11.55, U.deck - 1, U.deck + 3.5, way @ at(z, 0, 0)) for z in U.z]
-    cuts += [p.cyl(4.8, U.deck + 3, U.deck + 6.5, way @ at(z, 0, 0)) for z in U.z]
+    cuts += [p.cyl(4.8, U.deck + 3, U.deck + 8.0, way @ at(z, 0, 0)) for z in U.z]
     cuts += [p.cyl(2.0, U.deck + 6, U.deck + 15.0, way @ at(z, 0, 0)) for z in U.z]  # up to the way that joins both
     x = U.deck + 13.0
-    cuts.append(p.cyl(2.0, U.z[0], U.z[1] + 17.0, at(x, 0, 0)))
+    cuts.append(p.cyl(2.0, 0.0, U.z[1] + 17.0, at(x, 0, 0)))
     cuts += [p.cyl(4.6, U.deck + 15.0, U.deck + 25.0, way @ at(z, 0, 0)) for z in U.z]  # inlet valves from above
     for f in U.head.places:
         cuts.append(p.cyl(3.3, -1, 25, np.linalg.inv(U.frame) @ f))
     tool, ridge = stock._inner(p, 12, 1.5, 0, 11.0)
     out = at(x, 0, U.z[1] + 15.6) @ turn('X', 180)
-    cuts.append(p.move(tool, out @ at(0, 0, -0.6)))
+    tool2, _ = stock._inner(p, 12, 1.5, 0, 11.0)
+    front = U.z[0] - 15.6
+    cuts += [p.move(tool, out @ at(0, 0, -0.6)), p.move(tool2, at(x, 0, front - 0.6))]
     p.cut(body, *cuts)
-    p.meta.update(ridge=ridge - 0.6, out=at(x, 0, U.z[1] + 15.6))
+    p.meta.update(ridge=ridge - 0.6, out=at(x, 0, U.z[1] + 15.6), out2=at(x, 0, front) @ turn('X', 180))
     return p
 
 
 def inlet_valve(U) -> Part:
     p = Part('fuel_inlet_valve', 'stainless steel', 'stand-in', 'bought: electric valve that lets in as much fuel as is needed; outside only', title='inlet valve of the fuel pump')
     f = frame((0, 0, 0), (1, 0, 0), (0, 0, 1))
-    p.join(p.revolve([(0, U.deck + 15.2), (4.55, U.deck + 15.2), (4.55, U.deck + 24.05), (11.0, U.deck + 24.05), (11.0, U.deck + 38.0), (0, U.deck + 38.0)], f), p.cyl(4.0, U.deck + 24.05, U.deck + 44.0, f))
+    p.join(p.revolve([(0, U.deck + 15.2), (4.55, U.deck + 15.2), (4.55, U.deck + 24.05), (11.0, U.deck + 24.05), (11.0, U.deck + 36.0), (0, U.deck + 36.0)], f))
     return p
 
 

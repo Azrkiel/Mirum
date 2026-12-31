@@ -41,7 +41,7 @@ class Hot:
                 d, e = np.array([math.sin(half), math.cos(half)]), np.array([math.cos(half), -math.sin(half)])
                 c = 1.88 * S.deck * d - 46.0 * e - np.array([0, S.deck])
             else:
-                c = self.ports + np.array([48.0, 27.0])
+                c = self.ports + np.array([58.0, 24.0])  # clear of the cover and of the flanges' screws
             self.kinds[m] = ('valley' if mate else 'side', c)
 
     def at(self, m, z) -> np.ndarray:
@@ -59,8 +59,8 @@ def lip(p, r, m, out=1.0):
 
 def plate(p, X: Hot, thick, m=None):
     """The outline of a flange: round the port, with a lug to every screw; the water of the head passes between two of them."""
-    (y0, _), (y1, z1) = EX_SCREWS[0], EX_SCREWS[-1]
-    arms = [p.prism(hull([(z1 * s, y1, 6.5), (-z1 * s, y0, 6.5)]), 0, thick, m) for s in (-1, 1)]
+    (y0, z0), (y1, z1) = EX_SCREWS[1], EX_SCREWS[-1]
+    arms = [p.prism(hull([(z1 * s, y1, 6.5), (-z0 * s, y0, 6.5)]), 0, thick, m) for s in (-1, 1)]
     return p.join(p.prism(hull([(-X.half, X.y, X.r + 4.0), (X.half, X.y, X.r + 4.0)]), 0, thick, m), *arms)
 
 

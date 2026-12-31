@@ -150,7 +150,7 @@ def finger_part(S, kind) -> Part:
     def ring(q):  # on the round end that pushes the stem
         return tip[0] + tr * math.cos(math.radians(q)), tip[1] + tr * math.sin(math.radians(q))
     body = p.prism([ring(-62), ('arc', *ring(-120), *ring(-178)), (tip[0] - tr * 0.72, tip[1] + tr * 0.32), *top, (-4.0, 6.2), (0, 6.2), (0, -6.2), (-6.0, -4.5), (tip[0] + 9.5, tip[1] - 4.2)], -w, w)
-    hub = p.cyl(7.4, -w - 1.0, w + 1.0)
+    hub = p.cyl(7.4, -w - 0.9, w + 0.9)
     body = p.join(body, hub)
     cuts = [p.cyl(S.finger_shaft + 0.015, -w - 3, w + 3)]
     way = np.array([c[0], c[1] + S.pad_r, 0])
@@ -193,7 +193,7 @@ def camshaft(S, H, kind) -> Part:
     points = [(side * (s * math.sin(a) + t * math.cos(a)), s * math.cos(a) - t * math.sin(a)) for t, s in L['points']]
     j, core, face = S.cam_journal, 10.5, H.front - S.cam_nose
     z0 = H.z[0]
-    solids = [p.cyl(core, face + 1, H.z[-1] + 24.0), p.cyl(S.cam_flange, face, H.front - 1.0), p.cyl(j, H.front - 1.5, H.front + 16.5), p.row(p.cyl(j, z0 - 9.5, z0 + 9.5), S.rows, S.pitch)]
+    solids = [p.cyl(core, face + 1, H.z[-1] + 24.0), p.cyl(S.cam_flange, face, H.front - 1.0), p.cyl(j, H.front - 1.5, H.bearings[0] + H.front_half + 0.6), p.row(p.cyl(j, z0 - 9.5, z0 + 9.5), S.rows, S.pitch)]
     solids += [p.cyl(15.0, z0 + q, z0 + q + 1.4) for q in (-10.8, 9.4)]
     w = 4.6
     outline = [('loop', points)]
