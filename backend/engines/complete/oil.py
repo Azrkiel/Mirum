@@ -58,8 +58,12 @@ class Pump:
         return Port(self.frame @ at(*WAY, self.long + 4.0), 7.0, 'return pipe', 90.0)
 
 
-def _outline(U, grow=0.0):
-    return hull([(0, 0, 23.0 + grow), (APART, 0, 23.0 + grow), (*WAY, 11.0 + grow), *[(x, y, 6.0 + grow) for x, y in U.rods]])
+def _around(U) -> list:
+    return [(0, 0, 23.0), (APART, 0, 23.0), (*WAY, 11.0), *[(x, y, 6.0) for x, y in U.rods]]
+
+
+def _outline(U):
+    return hull(_around(U))
 
 
 def _rod_holes(p, U, a, b, r=3.3):
@@ -106,11 +110,11 @@ def plate(U, which) -> Part:
     """front, div or rear."""
     thick = {'front': FRONT, 'div': DIV, 'rear': REAR}[which]
     p = Part(f'oil_pump_{which}_plate', 'steel' if which != 'rear' else 'wrought aluminium', 'loads', 'carries both shafts on a film of oil', title={'front': 'front plate', 'div': 'dividing plate', 'rear': 'rear plate'}[which] + ' of the oil pump')
-    body = p.prism(_outline(U), 0, thick)
+    body = None if which == 'front' else p.prism(_outline(U), 0, thick)
     if which == 'front':
         inv = np.linalg.inv(U.frame)
         ears = [tuple((inv @ f)[:2, 3]) for f in U.T.pump_screws['oil'].places]
-        body = p.join(body, p.prism(hull([(x, y, 6.4) for x, y in ears] + [(0, 0, 20)]), 0, thick))
+        body = p.prism(hull([*_around(U), *[(x, y, 6.4) for x, y in ears]]), 0, thick)
         cuts = [p.cyl(SHAFT + 0.02, -1, thick + 1), p.cyl(SHAFT + 0.02, 1.5, thick + 1, at(APART, 0, 0)), *U.T.pump_screws['oil'].thread(p, inv)]
         for x, y in U.rods:
             tool, ridge = stock._inner(p, 6, 1.0, -1.0, 11.0)
