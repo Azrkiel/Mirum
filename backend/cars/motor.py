@@ -88,6 +88,52 @@ def known(data: dict) -> Engine:
     return _known(json.dumps({**data, 'engines': 1}, sort_keys=True))
 
 
+HARVEST = (0.0, 25e3, 50e3, 75e3, 100e3)  # J of electricity from every kilogram of exhaust
+
+
+@lru_cache(maxsize=64)
+def _turbined(text: str) -> tuple:
+    """What the engine gives and sheds with a generator on its turbochargers' shafts, for each of ``HARVEST``: all gas goes through the turbine, and it stands before it at a higher pressure."""
+    from engines import car, engine, prove
+    from engines.engine import Brief
+    data = json.loads(text)
+    v, q, turbo, fuel = engine.read(data)
+    n = len(HARVEST)
+    many = {k: np.repeat(x, n + 1) for k, x in v.items()}
+    many['given'] = {'harvest': np.array([0.0, *HARVEST]), 'through_turbine': np.array([0.9, *np.ones(n)])}
+    brief = Brief(power=1.0, most=9e9, fuel=data['fuel'], grade=data.get('grade', 'supercar'), engines=1, car=replace(car.Car(), **data.get('car', {})))
+    f, _ = prove.strict(many, q, turbo, brief, fuel)
+    c, turns = f['cycle'], 60.0 if q.two_stroke else 120.0
+    likely = prove.band()['power']['middle']
+    burned, walls = (np.asarray(c[k]) * q.cylinders * f['rpm'] / turns for k in ('energy', 'heat'))
+    water, oil = car.heats(walls, burned, f['fmep'] * f['sized']['litres'] / 1e3 * f['rpm'] / 120)
+    rows = []
+    for k in range(1, n + 1):
+        if k > 1 and f['bad'][k] > f['bad'][0] + 0.004:  # the exhaust gets too hot, the old gas too much or the flame too slow
+            break
+        rows.append({'made': HARVEST[k - 1] * float(f['air'][k]) * 1.07 * likely, 'power': float(f['power'][k] / f['power'][0]), 'water': float(water[k] / water[0]), 'oil': float(oil[k] / oil[0]), 'before_turbine': float(c['p_exhaust'][k]), 'exhaust_T': float(c['T_exhaust'][k])})
+    return tuple(rows)
+
+
+def turbined(e: Engine) -> Engine:
+    """The same engine, with what its exhaust can give. It takes a minute, once. An engine without turbochargers has none."""
+    if 'harvest' in e.card:
+        return e
+    data = {**e.card['engine'], 'engines': 1}
+    return Engine(e.key, {**e.card, 'harvest': _turbined(json.dumps(data, sort_keys=True)) if e.card['turbo'] else ()})
+
+
+def harvested(card: dict, share: float) -> dict:
+    """The card with that share of the most electricity that its exhaust can give."""
+    rows = card.get('harvest') or ()
+    if len(rows) < 2 or share <= 0.02:  # a generator that gives next to nothing stays away
+        return {**card, 'made': 0.0}
+    made = np.array([r['made'] for r in rows])
+    want = share * made[-1]
+    f = {k: float(np.interp(want, made, [r[k] for r in rows])) for k in ('power', 'water', 'oil')}
+    return {**card, 'made': float(want), **{k: card[k] * f['power'] for k in ('power', 'low', 'high', 'torque')}, 'curve': [[r, p * f['power']] for r, p in card['curve']], 'water': card['water'] * f['water'], 'oil': card['oil'] * f['oil']}
+
+
 def named(engines: list) -> list:
     """The same engines, each with a name of its own."""
     out = []

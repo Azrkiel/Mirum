@@ -19,6 +19,7 @@ import numpy as np
 
 from . import motor
 from .car import NAMES, PLACES, SEATS, Built, Plan, decode, encode
+from .electric import MOTORS, PACKS
 from .judge import judge
 
 
@@ -46,7 +47,9 @@ def allowed(plan: Plan, brief: Brief) -> bool:
         return False
     if plan.hybrid != (brief.drive == 'hybrid') and brief.drive != 'any':
         return False
-    if plan.hybrid and (plan.drive == 'all' or plan.place in ('front', 'both')):  # the motors need the place of the front differential
+    if plan.hybrid and plan.motors != 'gearbox' and (plan.drive == 'all' or plan.place in ('front', 'both')):  # motors at the wheels need the place of the engine or of the front differential
+        return False
+    if not plan.hybrid and (plan.motors, plan.pack) != ('front', 'back'):  # one petrol car, one plan
         return False
     if plan.place == 'both' and plan.drive != 'all':
         return False
@@ -64,13 +67,15 @@ def random_plan(rng, brief: Brief, engines: list) -> Plan:
     while True:
         plan = Plan(engines[int(rng.integers(len(engines)))], str(rng.choice(PLACES)), str(rng.choice(SEATS)), str(rng.choice(['rear', 'all'])), bool(rng.random() < 0.5), bool(rng.random() < 0.5))
         plan = replace(plan, hybrid=False) if brief.drive == 'petrol' else replace(plan, hybrid=True) if brief.drive == 'hybrid' else plan
+        if plan.hybrid:
+            plan = replace(plan, motors=str(rng.choice(MOTORS)), pack=str(rng.choice(PACKS)))
         if allowed(plan, brief):
             return plan
 
 
 def child(rng, plan: Plan, brief: Brief, engines: list) -> Plan:
     for _ in range(300):
-        what = rng.choice(['engine', 'engine', 'place', 'place', 'seats', 'drive', 'fan', 'hybrid'])
+        what = rng.choice(['engine', 'engine', 'place', 'place', 'seats', 'drive', 'fan', 'hybrid', *(['motors', 'motors', 'pack'] if plan.hybrid else [])])
         new = plan
         if what == 'engine':
             new = replace(plan, engine=engines[int(rng.integers(len(engines)))])
@@ -83,6 +88,12 @@ def child(rng, plan: Plan, brief: Brief, engines: list) -> Plan:
                 new = replace(new, engine=fits[int(rng.integers(len(fits)))])
             if new.place == 'both':
                 new = replace(new, drive='all')
+            if new.hybrid and new.place in ('front', 'both'):  # no room for motors at those wheels
+                new = replace(new, motors='gearbox')
+        elif what == 'motors':
+            new = replace(plan, motors=str(rng.choice(MOTORS)))
+        elif what == 'pack':
+            new = replace(plan, pack=str(rng.choice(PACKS)))
         elif what == 'seats':
             new = replace(plan, seats=str(rng.choice(SEATS)))
         elif what == 'drive':
@@ -90,7 +101,7 @@ def child(rng, plan: Plan, brief: Brief, engines: list) -> Plan:
         elif what == 'fan':
             new = replace(plan, fan=not plan.fan)
         elif brief.drive == 'any':
-            new = replace(plan, hybrid=not plan.hybrid)
+            new = replace(plan, hybrid=not plan.hybrid, motors='gearbox' if not plan.hybrid and (plan.drive == 'all' or plan.place in ('front', 'both')) else 'front', pack='back')
         if new != plan and allowed(new, brief):
             return new
     return plan
@@ -150,6 +161,9 @@ def evolve(brief: Brief = Brief(), *, engines: list | None = None, effort: str =
         return out
     with ProcessPoolExecutor(workers) if pool is None else nullcontext(pool) as pool:
         engines = engines or motor.grow(effort=effort, seed=seed, pool=pool, say=say)
+        if brief.drive != 'petrol':
+            say('Finding how much electricity their exhaust can make')
+            engines = list(pool.map(motor.turbined, engines))
         plans = []
         for _ in range(100 * how['plans']):  # one engine alone allows only so many plans
             plan = random_plan(rng, brief, engines)
@@ -185,7 +199,7 @@ def best_of(herd, keep):
     """The best, each plan once, and no more than two with the engine in the same place, so that the herd stays mixed."""
     out, seen = [], {}
     for g in sorted(herd, key=lambda g: g.value):
-        family = (g.plan.place, g.plan.fan)
+        family = (g.plan.place, g.plan.fan, g.plan.motors if g.plan.hybrid else '')
         if any(g.plan == o.plan for o in out) or seen.get(family, 0) >= 2:
             continue
         seen[family] = seen.get(family, 0) + 1
@@ -214,7 +228,7 @@ def _off(step: dict, fast: bool, extra: tuple) -> dict:
 
 
 # What can change under a finished skin: its 3D solution stays true
-INSIDE = ('span', 'chord', 'above', 'lift', 'flap', 'lift_fast', 'flap_fast', 'fin', 'suck', 'suck_front', 'radiator', 'cooler', 'grille', 'front_disc', 'rear_disc', 'front_thick', 'rear_thick', 'stiff_front', 'stiff_rear', 'roll_front', 'ply', 'first', 'over', 'split', 'motors', 'battery', 'brake_air')
+INSIDE = ('span', 'chord', 'above', 'lift', 'flap', 'lift_fast', 'flap_fast', 'fin', 'suck', 'suck_front', 'radiator', 'cooler', 'grille', 'front_disc', 'rear_disc', 'front_thick', 'rear_thick', 'stiff_front', 'stiff_rear', 'roll_front', 'ply', 'first', 'over', 'split', 'motors', 'battery', 'brake_air', 'motor_rear', 'motors_to', 'harvest', 'chill')
 
 
 def earned(plan, u, solved) -> np.ndarray:
