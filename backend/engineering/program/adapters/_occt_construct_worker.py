@@ -22,8 +22,9 @@ from engineering.program import construct_geometry as G  # noqa: E402
 
 TOL = 1e-5  # mm: selector matching tolerance (signatures are exact points of the defining geometry)
 VOLUME_EPS = 1e-10  # relative precision of the adaptive volume integration
-SPAN_EPS = 1e-4  # asked of the one that goes piece by piece along splines; what comes out is a hundred times closer
-SPAN_SLACK = 1e-5  # how far two of those may be apart for the same body
+SPAN_EPS = 1e-4  # asked of the integral that goes piece by piece along splines
+SPAN_EPS_CLOSE = 1e-6  # the same where it does not agree with the usual one: right to about a millionth, and slow
+SPAN_SLACK = 1e-5  # how far two integrals may be apart for the same body
 
 
 class StepFailure(Exception):
@@ -307,7 +308,7 @@ def build(ir: dict, times: list | None = None, cache: 'StepCache | None' = None,
 
 CACHE_VERSION = 'mirum_step_cache_v0_1'
 CACHE_MAX_ENTRIES = 512
-TOLERANCE_POLICY = (f'selector_tol={TOL};volume_eps={VOLUME_EPS};span_eps={SPAN_EPS};shell_join=1e-6;loft=1e-6;'
+TOLERANCE_POLICY = (f'selector_tol={TOL};volume_eps={VOLUME_EPS};span_eps={SPAN_EPS},{SPAN_EPS_CLOSE};shell_join=1e-6;loft=1e-6;'
                     'unify_same_domain=edges,faces,concat_bsplines')
 _CACHE: dict = {}  # step hash -> entry; insertion order is least recently used first
 
@@ -539,14 +540,23 @@ def _many_spans(shape) -> bool:
 
 def volume_properties(shape):
     """Volume and centre of a shape. The kernel's adaptive integral takes a face for one smooth piece. Where a spline of several pieces bounds
-    it, the integral is off (by 4 % for a cam of 96 points) and still reports an error of 1e-16. There the integral that goes
-    piece by piece is used."""
-    props = O['GProp_GProps']()
+    it, the integral can be off (by 4 % for a cam of 96 points) and still report an error of 1e-16. The integral that goes piece by piece has no such
+    fault, but is coarse unless it is asked for more than most bodies need. So it checks the first: quickly, and closely where the two part."""
+    def measured(piecewise: float = 0.0):
+        props = O['GProp_GProps']()
+        if piecewise:
+            O['BRepGProp'].VolumePropertiesGK_s(shape, props, piecewise, False, True, True, False, True)
+        else:
+            O['BRepGProp'].VolumeProperties_s(shape, props, VOLUME_EPS, False)
+        return props
+    usual = measured()
     if _many_spans(shape):
-        O['BRepGProp'].VolumePropertiesGK_s(shape, props, SPAN_EPS, False, True, True, False, True)
-    else:
-        O['BRepGProp'].VolumeProperties_s(shape, props, VOLUME_EPS, False)
-    return props
+        for eps in (SPAN_EPS, SPAN_EPS_CLOSE):
+            check = measured(eps)
+            if abs(check.Mass() - usual.Mass()) <= SPAN_SLACK * abs(usual.Mass()):
+                return usual
+        return check
+    return usual
 
 
 def _volume(shape) -> float:

@@ -138,8 +138,9 @@ on parts as fine as an engine's, the way of 0.7 (go as far as the distance allow
 ### Measuring free curves
 
 The kernel's adaptive volume integral takes every face for one smooth piece. Along a spline of many pieces it is wrong and does not notice: a cam through 96 points
-comes out 4.4 % too small, with a reported error of 1e-16. Bodies with such a spline are therefore measured by the integral that goes piece by piece, whose
-result is right to 1e-6 of the volume. This holds for bodies of every version, because a wrong weight helps nobody. Bodies without such a spline are measured as before, to the last bit.
+comes out 4.4 % too small, with a reported error of 1e-16. The integral that goes piece by piece has no such
+fault, so a body with such a spline is measured both ways. Where the two agree to 1e-5 of the volume, the usual result stands, to the last bit as before. Where they do not, the
+piecewise one is asked for 1e-6 and stands. This holds for bodies of every version, because a wrong weight helps nobody.
 
 ## 9. Caps
 
