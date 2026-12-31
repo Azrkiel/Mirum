@@ -138,17 +138,17 @@ def finger_part(S, kind) -> Part:
     tip = (-tp, S.tip_s + S.tip_r - sp)
     pt, ps = pad(S, kind)
     c = (pt - tp, ps - sp)
-    # the pad: an arc of its radius over the finger, as far to both sides as the cam comes: 39 degrees inward, 20 outward, and some more
+    # the pad: an arc of its radius over the finger, as far to both sides as the cam comes: 13 degrees inward, 38 outward, and some more
     def on(q):
         return c[0] + S.pad_r * math.sin(math.radians(q)), c[1] + S.pad_r * math.cos(math.radians(q))
-    a, b, m = on(-44), on(30), on(-7)
+    a, b, m = on(-30), on(42), on(6)
     w = FINGER_W
     tr = S.tip_r
     top = [a, ('arc', *m, *b)]
 
     def ring(q):  # on the round end that pushes the stem
         return tip[0] + tr * math.cos(math.radians(q)), tip[1] + tr * math.sin(math.radians(q))
-    body = p.prism([ring(-50), ('arc', *ring(-114), *ring(-178)), (tip[0] - tr * 0.72, tip[1] + tr * 0.32), *top, (-4.0, 6.2), (0, 6.2), (0, -6.2), (-6.0, -4.5), (tip[0] + 9.5, tip[1] - 3.4)], -w, w)
+    body = p.prism([ring(-50), ('arc', *ring(-114), *ring(-178)), (tip[0] - tr * 0.72, tip[1] + tr * 0.32), *top, (-5.5, 4.4), (0, 6.2), (0, -6.2), (-6.0, -4.5), (tip[0] + 9.5, tip[1] - 3.4)], -w, w)
     hub = p.cyl(7.1, -w - 0.9, w + 0.9)
     body = p.join(body, hub)
     cuts = [p.cyl(S.finger_shaft + 0.015, -w - 3, w + 3)]

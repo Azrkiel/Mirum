@@ -169,7 +169,7 @@ def rod_cap(S) -> Part:
 
 
 def bush(S) -> Part:
-    p = Part('rod_bush', 'bronze', 'loads', 'pressed into the small end', title='small end bush')
+    p = Part('rod_bush', 'copper beryllium', 'loads', 'pressed into the small end; takes more than tin bronze', title='small end bush')
     a, b, w = S.wrist / 2 + 0.012, rod_sizes(S)['small'], S.rod_width / 2 - 0.2
     p.cut(p.tube(b, a, -w, w), p.cyl(1.5, a - 1, b + 1, frame((0, 0, 0), (0, 1, 0), (0, 0, 1))))
     return p
