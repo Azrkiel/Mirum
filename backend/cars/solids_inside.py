@@ -12,11 +12,11 @@ FAN_BLADES, VANES, COOLER_BLADES = 11, 5, 7  # on each fan under the tail, behin
 from .solids_tub import cabin, cooler, frames, heart, pack, tub, turbo
 
 
-def _line(room, out, name, start, end, radius, colour, *, bend=None, lost=None, open_=80.0, gap=4.0):
+def _line(room, out, name, start, end, radius, colour, *, bend=None, lost=None, open_=80.0, gap=4.0, through=0.0):
     """A pipe from start to end, along the way that the room finds; marked as taken."""
-    way = room.route(start, end, radius, open_=open_, gap=gap)
+    way = room.route(start, end, radius, open_=open_, gap=gap, through=through)
     if way is None and radius > 14:
-        way, radius = room.route(start, end, radius * 0.72, open_=open_ * 1.4, gap=1.0), radius * 0.72
+        way, radius = room.route(start, end, radius * 0.72, open_=open_ * 1.4, gap=1.0, through=through), radius * 0.72
     if way is None:
         if lost is not None:
             lost.append(name)
@@ -334,7 +334,7 @@ def brake_ducts(car, room, out, lost):
         for end, k, start in (('front', 0, (x + 15, y, z)), ('rear', 1, ((a['rear'] - car.tyres[1].outer / 2 - 0.20) * MM, s * (car.half - 0.16) * MM, (a['floor'] + 0.16) * MM))):
             t = car.tyres[k]
             goal = (a[end] * MM, s * ((car.tracks[k] - t.width) / 2 - 0.10) * MM, t.outer / 2 * MM + 30)
-            _line(room, out, f'brake duct, {end} {side}', start, goal, r, 'carbon', lost=lost, open_=120 if end == 'front' else 60, gap=1.0)
+            _line(room, out, f'brake duct, {end} {side}', start, goal, r, 'carbon', lost=lost, open_=120 if end == 'front' else 60, gap=1.0, through=12.0)  # round the pushrod
 
 
 def fans(car, room, gear, out, lost):
