@@ -4,13 +4,14 @@
 the test track plus the time from standing to 400 km/h and back, for cars that have the power for the highest speed that a tyre is rated for."""
 from __future__ import annotations
 
+from dataclasses import replace
 from functools import lru_cache
 
 import numpy as np
 
 from . import air, electric, road, strength
 from .car import CLEAR, SIDE, TRAVEL, Built, disc_kg
-from .tyres import G, RATED, SURE, stretch
+from .tyres import G, SURE, stretch
 
 LIMITS = {
     'crash_g': 22.0,  # mean pull on people head on at 56 km/h; belts and bags of road cars work with 20 to 25
@@ -22,6 +23,7 @@ LIMITS = {
     'disc': 1050.0,  # C: carbon with silicon carbide loses its bite and its skin above
     'minutes': 8.0,  # at top speed on a tank
     'generator': 4500.0,  # W at 12 V
+    'droop': 0.050,  # m that a wheel hangs out on its wishbones: so far the car may rise when the fan stops
     'gust': 0.30,  # of the front tyres' grip that may be needed to hold the car against a side wind of 6 m/s at top speed; records are driven in calmer air
 }
 
@@ -216,7 +218,7 @@ def judge(car: Built, *, solved: tuple | None = None, detail: bool = False, hast
     # top speed
     rated = car.make.rated
     reach = road.top_speed(run)
-    miss['power for the top speed'] = 1 - reach / max(rated, SURE)
+    miss['power for the top speed'] = 1 - reach / max(rated, min(SURE, rated / 0.94))
     q = 0.6 * rated**2
     on = np.array([(mass * G * car.on_front + q * fast['front']) / 2 / f.carries / car.make.holds, (mass * G * (1 - car.on_front) + q * fast['rear']) / 2 / r.carries / car.make.holds])
     miss['tyre load at top speed'] = float(on.max()) / LIMITS['tyre_fast'] - 1
@@ -234,6 +236,9 @@ def judge(car: Built, *, solved: tuple | None = None, detail: bool = False, hast
     miss['cooling at top speed'] = air.cooling(car, rated, float(share), fast=True, electric=0.13 * car.electric.get('made', 0.0))['short']
     # track
     s, bend = _ring()
+    quick = run
+    if car.make.laps:  # the other set of wheels
+        run = replace(run, compound=car.make.laps, lap_top=car.make.laps_to)
     lap = road.lap(run, s, bend, detail=True)
     back = road.there_and_back(run)
     duty = min(max(lap['duty'], 0.2), 1.0)
@@ -264,10 +269,12 @@ def judge(car: Built, *, solved: tuple | None = None, detail: bool = False, hast
         miss['battery holds what a lap needs'] = lap['swing'] / max(run.battery, 1.0) - 1
         miss['every lap can be repeated'] = -lap['left'] / max(lap['used_j'], 1e3) - 0.03
     if p.fan:
-        miss['fan'] = car.fan['press'] / 9000 - 1
+        miss['fan'] = car.fan['press'] / air.BUILT - 1
+        for end, share, on_axle, hz in (('front', v['suck_front'], car.on_front, v['stiff_front']), ('rear', 1 - v['suck_front'], 1 - car.on_front, v['stiff_rear'])):
+            miss[f'springs hold the fan, {end}'] = car.fan['force'] * share / ((2 * np.pi * hz) ** 2 * mass * on_axle) / LIMITS['droop'] - 1
     bad = sum(min(max(m, 0.0), 3.0) if np.isfinite(m) else 3.0 for m in miss.values())
     total = lap['time'] + back['time']
     out = {'time': total, 'lap': lap['time'], 'back': back['time'], 'top': reach, 'mass': mass, 'kerb': car.kerb, 'bad': float(bad), 'misses': {k: float(m) for k, m in miss.items()}, 'value': float(min(total, 400.0) + 1000 * bad + min(bad, 0.02) * 50)}
     if detail:
-        out.update(runner=run, slow=slow, fast=fast, lap_run=lap, back_run=back, straight=straight, brakes=heat, tyres_on=on, tyre_bend=held, sink=sink, stretch=[float(stretch(t, rated, car.make.tread, car.make.belts)) for t in (f, r)], share=float(share), duty=duty)
+        out.update(runner=run, quick=quick, slow=slow, fast=fast, lap_run=lap, back_run=back, straight=straight, brakes=heat, tyres_on=on, tyre_bend=held, sink=sink, stretch=[float(stretch(t, rated, car.make.tread, car.make.belts)) for t in (f, r)], share=float(share), duty=duty)
     return out

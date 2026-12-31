@@ -47,7 +47,7 @@ class Plan:
 OPEN = (
     ('lean', 32, 66, 'backs lean back, degrees from upright'),
     ('feet', 0.62, 1.30, 'pedals behind the nose'), ('axle', -0.42, 0.42, 'front axle behind the pedals'), ('slack', 0.0, 0.40, 'free length between engine and rear axle'), ('tail', 0.50, 1.50, 'body behind the rear axle'),
-    ('wide', 1.78, 2.08, 'width over the wheels'), ('front_tyre', 0.225, 0.325, 'width of a front tyre'), ('rear_tyre', 0.265, 0.385, 'width of a rear tyre'), ('front_wheel', 0.62, 0.74, 'front tyre across'), ('rear_wheel', 0.66, 0.78, 'rear tyre across'),
+    ('wide', 1.78, 2.08, 'width over the wheels'), ('front_tyre', 0.225, 0.340, 'width of a front tyre'), ('rear_tyre', 0.265, 0.400, 'width of a rear tyre'), ('front_wheel', 0.62, 0.74, 'front tyre across'), ('rear_wheel', 0.66, 0.78, 'rear tyre across'),
     # skin
     ('ride', 0.045, 0.095, 'floor above the road, front'), ('rake', 0.0, 0.050, 'floor higher at the rear by'), ('lip', 0.0, 0.16, 'floor higher at the nose by'), ('throat', 0.0, 1.0, 'where the diffuser starts'), ('diffuser', 0.0, 15.0, 'diffuser for the track, degrees'),
     ('diffuser_fast', 0.0, 9.0, 'diffuser for top speed, degrees'),
@@ -60,7 +60,7 @@ OPEN = (
     # what presses it down
     ('span', 0.55, 1.0, 'wing over the width'), ('chord', 0.12, 0.46, 'depth of the wing'), ('above', 0.06, 0.40, 'wing above the tail'), ('lift', 0.0, 2.4, 'lift coefficient of the wing on the track'), ('flap', 0.0, 0.40, 'm2 of downforce area from flaps at the nose'),
     ('lift_fast', 0.0, 0.8, 'lift coefficient of the wing for top speed'), ('flap_fast', 0.0, 0.30, 'm2 from the flaps for top speed'),
-    ('fin', 0.0, 0.70, 'm2 of upright fin at the tail'), ('suck', 0.0, 20.0, 'kN that the fan presses down with'), ('suck_front', 0.35, 0.60, 'share of that on the front axle'),
+    ('fin', 0.0, 0.70, 'm2 of upright fin at the tail'), ('suck', 0.0, 45.0, 'kN that the fan presses down with'), ('suck_front', 0.35, 0.60, 'share of that on the front axle'),
     # the rest
     ('radiator', 0.25, 1.30, 'm2 of radiator'), ('cooler', 0.10, 0.80, 'm2 of charge cooler'), ('grille', 0.15, 0.80, 'openings over the face behind them'), ('tank', 55, 120, 'litres'),
     ('front_disc', 0.34, 0.43, 'front brake disc across'), ('rear_disc', 0.32, 0.42, 'rear brake disc across'), ('front_thick', 0.030, 0.046, 'front disc, thick'), ('rear_thick', 0.026, 0.044, 'rear disc, thick'),
@@ -68,7 +68,7 @@ OPEN = (
     ('sill', 0.20, 0.42, 'height of the sills'), ('sill_wide', 0.09, 0.20, 'width of the sills'), ('ply', 0.8, 3.0, 'mm of carbon on each face of the tub'),
     ('first', 82, 125, 'km/h in first gear'), ('over', 1.00, 1.16, 'top gear, over 530 km/h at the greatest power'), ('split', 0.10, 0.45, 'share of the push that can go to the front'),
     ('motors', 60, 750, 'kW of motors in front'), ('battery', 0.6, 12.0, 'kWh'),
-    ('brake_air', 0.0, 0.06, 'm2 of openings that blow air through the four brake discs, shut for top speed'),
+    ('brake_air', 0.0, 0.10, 'm2 of openings that blow air through the four brake discs, shut for top speed'),
     ('motor_rear', 40, 600, 'kW of the motor at the gearbox'), ('motors_to', 250, 560, 'km/h up to which the front motors turn along'), ('harvest', 0.0, 1.0, 'how much electricity the exhaust makes, of the most that the engine can bear'), ('chill', 0.03, 0.50, 'm2 of radiator for battery, motors and inverters'),
 )
 NAMES = tuple(r[0] for r in OPEN)
@@ -432,6 +432,7 @@ class Built:
             q = self.fan
             add('fans with motors', q['kg'], a['rear'] + 0.35, 0.35, 'fan')
             add('skirts with their drive', q['skirt_kg'], (a['front'] + a['rear']) / 2, v['ride'] / 2 + 0.02, 'fan')
+            add('floor that the fan pulls at, and its hangers', q['floor_kg'], a['rear'] - 0.6, v['ride'] + 0.02, 'fan')
         e = self.electric
         if e:
             at_pack = sum(a['pack']) / 2 if p.pack == 'back' else a['hip'] - 0.28

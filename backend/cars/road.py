@@ -60,6 +60,7 @@ class Runner:
     held: float = 1.0  # share of the weight on driven wheels that a real clutch and driver bring to the road
     roll_front: float = 0.55  # share of the leaning that the front springs hold
     tuck: float = 1.0  # what the suspension makes of the tyres in a bend: 1 keeps them flat on the road
+    lap_top: float = float('inf')  # m/s that the tyres of the lap stand
 
     @property
     def hybrid(self) -> bool:
@@ -335,7 +336,7 @@ def lap(car: Runner, s: np.ndarray, bend: np.ndarray, *, detail: bool = False, l
     ratio = side / need  # falls with speed: the bend that each speed still holds
     ratio = np.minimum.accumulate(ratio)
     limit = np.interp(-k, -ratio, table)
-    limit = np.where(k < ratio[-1], most, limit)
+    limit = np.minimum(np.where(k < ratio[-1], most, limit), car.lap_top)
     n, ds = len(s), np.diff(np.append(s, s[-1] + (s[1] - s[0])))
     start = int(np.argmin(limit))
     order = [(start + i) % n for i in range(n + 1)]
@@ -381,7 +382,7 @@ def _hybrid_lap(car: Runner, s, bend, last) -> dict:
     if car.drive == 'all':
         hold_r = hold_f + hold_r
     k = np.abs(bend)
-    limit = np.where(k < ratio[-1], table[-1], np.interp(-k, -ratio, table))
+    limit = np.minimum(np.where(k < ratio[-1], table[-1], np.interp(-k, -ratio, table)), car.lap_top)
     n, ds = len(s), np.diff(np.append(s, s[-1] + (s[1] - s[0])))
     start = int(np.argmin(limit))
     order = [(start + i) % n for i in range(n + 1)]
