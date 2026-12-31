@@ -237,8 +237,8 @@ def judge(car: Built, *, solved: tuple | None = None, detail: bool = False, hast
     # track
     s, bend = _ring()
     quick = run
-    if car.make.laps:  # the other set of wheels
-        run = replace(run, compound=car.make.laps, lap_top=car.make.laps_to)
+    if car.make.laps_to < np.inf:  # racing tyres, perhaps on another set of wheels
+        run = replace(run, compound=car.make.laps or car.make.compound, lap_top=car.make.laps_to)
     lap = road.lap(run, s, bend, detail=True)
     back = road.there_and_back(run)
     duty = min(max(lap['duty'], 0.2), 1.0)
