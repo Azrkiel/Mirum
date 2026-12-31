@@ -7,7 +7,7 @@ import math
 from fractions import Fraction
 
 import pytest
-from hypothesis import assume, given, settings, strategies as st
+from hypothesis import assume, example, given, settings, strategies as st
 from tests.hypothesis_profiles import examples
 
 import mirum_recheck
@@ -239,6 +239,30 @@ def test_a_loop_through_an_ellipse_has_its_area(a, b, n, phase):
     W, shape = built(path(f'["loop", {points}]', ' extrude e { profile = k; distance = 1 mm; }'))
     # a cubic spline is off by the fourth power of the distance of its points; chord lengths of an ellipse cost a little more
     assert W._volume(shape) == pytest.approx(math.pi * a * b / 100, rel=3 * (math.tau / n) ** 4)
+
+
+@settings(max_examples=examples(25), deadline=None)
+@example([(7.5445, 0.0), (0.0, 4.2717), (-4.028, 0.0), (0.0, -5.6166)])
+@given(st.lists(st.floats(4, 8).map(lambda r: round(r, 4)), min_size=4, max_size=9).map(
+    lambda rs: [(round(r * math.cos(math.tau * k / len(rs)), 4), round(r * math.sin(math.tau * k / len(rs)), 4)) for k, r in enumerate(rs)]))
+def test_a_loop_has_no_first_point(points):
+    """Slope and curvature do not jump anywhere on it, so it is the same curve whichever of its points is named first."""
+    pytest.importorskip('OCP')
+    from engineering.program.adapters import _occt_construct_worker as W
+    W.O = W.O or W._occ()
+    scale, areas = max(map(math.hypot, *zip(*points))), []
+    for k in range(len(points)):
+        curve = W._spline([(*p, 0.0) for p in points[k:] + points[:k]], True)
+        first, last = curve.FirstParameter(), curve.LastParameter()
+        for i, p in enumerate(points[k:] + points[:k]):
+            at = curve.Value(curve.Knot(i + 1))
+            assert math.dist((at.X(), at.Y()), p) < 1e-9 * scale
+        for order in (1, 2):
+            before, after = curve.DN(last - 1e-9 * last, order), curve.DN(first + 1e-9 * last, order)
+            assert math.dist((before.X(), before.Y()), (after.X(), after.Y())) < 1e-6
+        at = [curve.Value(first + (last - first) * i / 2000) for i in range(2001)]  # the kernel's own volume is up to 1e-5 off on such sides
+        areas.append(math.fsum(p.X() * q.Y() - q.X() * p.Y() for p, q in zip(at, at[1:])) / 2)
+    assert areas == pytest.approx([areas[0]] * len(points), rel=2e-6)
 
 
 @settings(max_examples=examples(6), deadline=None)
