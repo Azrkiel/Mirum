@@ -58,7 +58,7 @@ def oil_pipes(S, P, U, F: Filter, turbos: dict, T) -> list:
         if side == 'left':
             pts = [_p(d), _p(d, 26.0), [-275.0, -30.0, z], [-150.0, -42.0, z - 69.0], [w[0], -66.0, 300.0], w, _p(s)]
         else:
-            pts = [_p(d), _p(d, 66.0), [300.0, -36.0, z], [185.0, -40.5, z], [158.0, -45.0, z - 44.0], [w[0] + 5.0, -64.0, 310.0], w, _p(s)]
+            pts = [_p(d), _p(d, 66.0), [300.0, -36.0, z + 16.0], [185.0, -40.5, z + 12.0], [158.0, -45.0, z - 44.0], [w[0] + 5.0, -64.0, 310.0], w, _p(s)]
         out.append((tube(f'turbo_drain_{side}', 'stainless steel', (d, s), pts, 9.0, 8.0, 12.0, f'drain pipe, {side} turbocharger'), (d, s)))
     tap, left, right = F.tap, feeds['left'], feeds['right']
     z, rear = right.at[2, 3], S.face + 18.0

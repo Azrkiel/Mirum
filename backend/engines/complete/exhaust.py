@@ -60,7 +60,7 @@ def lip(p, r, m, out=1.0):
 def plate(p, X: Hot, thick, m=None):
     """The outline of a flange: round the port, with a lug to every screw; the water of the head passes between two of them."""
     (y0, z0), (y1, z1) = EX_SCREWS[1], EX_SCREWS[-1]
-    arms = [p.prism(hull([(z1 * s, y1, 6.5), (-z0 * s, y0, 6.5)]), 0, thick, m) for s in (-1, 1)]
+    arms = [p.prism(hull([(z1 * s, y1, 6.2), (-z0 * s, y0, 6.5)]), 0, thick, m) for s in (-1, 1)]
     return p.join(p.prism(hull([(-X.half, X.y, X.r + 4.0), (X.half, X.y, X.r + 4.0)]), 0, thick, m), *arms)
 
 

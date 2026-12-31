@@ -23,7 +23,7 @@ HUB_R = 16.0  # outer ring of the gears' bearings (61804)
 STUB_R = 10.0
 WATER_FEET = [(57.0 * math.cos(math.radians(a)), -4.0 - 57.0 * math.sin(math.radians(a))) for a in (120, 150, 300, 330)]  # of the water pump on the cover
 FUEL_LEAN = 214.0  # degrees of the plungers of the fuel pump
-PUMP_BOLTS = {'oil': ((-20.0, 0.0), (20.0, 0.0), (0.0, -20.0)), 'fuel': ((-14.1, 14.1), (-14.1, -14.1), (10.0, -17.3))}  # of the pumps behind the plate, from their shafts
+PUMP_BOLTS = {'oil': ((-19.1, 5.8), (20.0, 0.0), (0.0, -20.0)), 'fuel': ((-17.3, 10.0), (-2.8, -19.8), (14.1, -14.1))}  # of the pumps behind the plate, from their shafts
 
 
 def tooth(z, m=M, thin=0.04, tip=None) -> list:

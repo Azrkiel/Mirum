@@ -23,7 +23,7 @@ AIR_T, AIR_S, AIR_R = -8.5, 42.4, 1.9  # the gallery that brings air to the spri
 SPRING_S = 43.0  # floor of the air spring
 SPRING_R = 13.0  # outside of its sleeve: 17 mm from the middle of the bore there has to be room for a pillar of the cam bearing and its screw
 PLUG_SEAT = 22.0
-EX_SCREWS = [(11.0, -33.0), (11.0, 33.0), (47.0, -30.5), (47.0, 30.5)]  # of an exhaust flange: y, z from the bore
+EX_SCREWS = [(11.0, -33.0), (11.0, 33.0), (47.6, -30.8), (47.6, 30.8)]  # of an exhaust flange: y, z from the bore
 OUT_Y, OUT_R = 23.5, 7.0  # of the spigots of the water rail
 
 

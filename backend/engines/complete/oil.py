@@ -51,7 +51,7 @@ class Pump:
 
     def outlet(self) -> Port:
         z, w = self.stages[0]
-        return Port(self.frame @ frame((70.0, WAY[1], z + w / 2), (1, 0, 0), (0, 0, 1)), 8.0, 'pressure pipe', 90.0)
+        return Port(self.frame @ frame((70.0, WAY[1], z + w / 2 - 4.0), (1, 0, 0), (0, 0, 1)), 8.0, 'pressure pipe', 90.0)
 
     def back(self) -> Port:
         """Where all that was drawn from the sump goes to the tank of the car."""

@@ -18,8 +18,7 @@ def finger(S, kind, lift):
     """Angle (rad) by which a finger has turned down when its valve is ``lift`` open."""
     tp, sp = S.v[f'pivot_{kind}']
     rest = S.tip_s + S.tip_r  # height of the middle of the finger's tip
-    long = S.arm
-    # the tip's middle lies ``arm`` from the pivot; the stem's end is flat, so only its height counts
+    long = math.hypot(tp, rest - sp)  # from the pivot to the tip's middle; the stem's end is flat, so only its height counts
     start = math.asin((rest - sp) / long)
     return start - np.arcsin(np.clip((rest - np.asarray(lift, float) - sp) / long, -1, 1))
 
