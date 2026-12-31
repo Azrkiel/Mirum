@@ -11,7 +11,7 @@ import numpy as np
 
 from . import electric, motor
 from .shape import Canopy, Fender, Lines, Shell
-from .tyres import G, Tyre
+from .tyres import G, MAKES, Make, Tyre
 
 INCH = 0.0254
 PLACES = ('middle', 'front', 'rear', 'both', 'pair')
@@ -29,6 +29,7 @@ class Plan:
     hybrid: bool = False  # electric motors, a generator on every turbocharger's shaft and a battery
     motors: str = 'front'  # of a hybrid: one at each front wheel; one at the gearbox; all three
     pack: str = 'back'  # its battery: between the seats and the tank; or in two halves under the knees
+    tyres: str = 'car'  # what it stands on: one of ``tyres.MAKES``
 
     @property
     def engines(self) -> int:
@@ -37,7 +38,7 @@ class Plan:
     def words(self) -> str:
         where = {'middle': 'behind the seats', 'front': 'in front of the seats', 'rear': 'behind the rear axle', 'both': 'one at each end', 'pair': 'two side by side behind the seats'}[self.place]
         seats = {'side': 'seats side by side', 'stagger': 'staggered seats', 'line': 'seats in line'}[self.seats]
-        return f'{self.engine.card["name"]} {where}, {seats}, {"all four wheels" if self.drive == "all" else "rear wheels"} driven' + (', fan' if self.fan else '') + (', hybrid with ' + {'front': 'motors at the front wheels', 'gearbox': 'a motor at the gearbox', 'both': 'motors at the front wheels and at the gearbox'}[self.motors] + {'back': ', battery behind the seats', 'knees': ', battery under the knees'}[self.pack] if self.hybrid else '')
+        return f'{self.engine.card["name"]} {where}, {seats}, {"all four wheels" if self.drive == "all" else "rear wheels"} driven' + (', fan' if self.fan else '') + (', hybrid with ' + {'front': 'motors at the front wheels', 'gearbox': 'a motor at the gearbox', 'both': 'motors at the front wheels and at the gearbox'}[self.motors] + {'back': ', battery behind the seats', 'knees': ', battery under the knees'}[self.pack] if self.hybrid else '') + (f', on {MAKES[self.tyres].words}' if self.tyres != 'car' else '')
 
 
 # (name, low, high, in words)
@@ -139,9 +140,15 @@ class Built:
     def electric(self) -> dict:
         return electric.equip(self)
 
+    @property
+    def make(self) -> Make:
+        return MAKES[self.plan.tyres]
+
     @cached_property
     def tyres(self) -> tuple[Tyre, Tyre]:
         v = self.v
+        if self.make.size:
+            return (tyre_of(*self.make.size),) * 2
         return tyre_of(v['front_tyre'], v['front_wheel']), tyre_of(v['rear_tyre'], v['rear_wheel'])
 
     @cached_property
@@ -367,7 +374,7 @@ class Built:
         for end, t, disc, thick, x, wide in (('front', f, v['front_disc'], v['front_thick'], a['front'], self.tracks[0]), ('rear', r, v['rear_disc'], v['rear_thick'], a['rear'], self.tracks[1])):
             rim = 6.3 * (t.rim * (t.width + 0.02)) / (0.508 * 0.260) * 1.12
             add(f'{end} wheels', 2 * rim, x, t.rolling, 'wheels', how='designed')
-            add(f'{end} tyres', 2 * t.mass, x, t.rolling, 'wheels')
+            add(f'{end} tyres', 2 * t.mass * self.make.heavy, x, t.rolling, 'wheels')
             add(f'{end} brake discs', 2 * disc_kg(disc, thick), x, t.rolling, 'brakes')
             add(f'{end} calipers and pads', 2 * (4.1 * disc / 0.40 * (1.0 if end == 'front' else 0.85)), x, t.rolling, 'brakes')
             add(f'{end} uprights, hubs and bearings', 2 * 6.3, x, t.rolling, 'suspension', how='designed')
@@ -505,7 +512,7 @@ def read(data: dict) -> Built:
         numbers = {n: float(data['numbers'].get(n, LOW[NAMES.index(n)]) if n in NEWER else data['numbers'][n]) for n in NAMES}
     except (KeyError, TypeError, ValueError) as exc:
         raise ValueError(f'Not a car that Mirum saved: {type(exc).__name__} {exc}') from None
-    if plan.get('place', 'middle') not in PLACES or plan.get('seats', 'side') not in SEATS or plan.get('drive', 'rear') not in ('rear', 'all') or plan.get('motors', 'front') not in electric.MOTORS or plan.get('pack', 'back') not in electric.PACKS or set(plan) - {f.name for f in fields(Plan)}:
+    if plan.get('place', 'middle') not in PLACES or plan.get('seats', 'side') not in SEATS or plan.get('drive', 'rear') not in ('rear', 'all') or plan.get('motors', 'front') not in electric.MOTORS or plan.get('pack', 'back') not in electric.PACKS or plan.get('tyres', 'car') not in MAKES or set(plan) - {f.name for f in fields(Plan)}:
         raise ValueError('This car asks for a place, seats, a drive or something else that Mirum does not know')
     for row in OPEN:
         if not row[1] - 1e-3 <= numbers[row[0]] <= row[2] + 1e-3:
