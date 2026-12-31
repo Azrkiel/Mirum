@@ -579,8 +579,12 @@ def _postcheck(op: str, sid: str, a: dict, shapes: dict, volumes: dict, strict: 
     if result <= 0:
         raise StepFailure('MEL-X002', sid, 'the step produced a solid without volume')
     if op == 'boolean':
-        tool = volume(a['tool']['target'])
         kind = a['operation']['text']
+        if strict:  # Reverie 0.10: every face has been probed, and the volume of tools that run through each other says nothing
+            if kind != 'intersect' and abs(result - target) <= 1e-9 * scale:
+                raise StepFailure('MEL-X002', sid, 'the cut takes nothing away' if kind == 'subtract' else 'the union adds nothing')
+            return
+        tool = volume(a['tool']['target'])
         slack = _slack(shapes[sid], shapes[a['target']['target']], shapes[a['tool']['target']]) * max(scale, abs(tool))
         if kind == 'union' and result < max(target, 0) - slack:
             raise StepFailure('MEL-X002', sid, 'union is smaller than its target')
@@ -588,8 +592,6 @@ def _postcheck(op: str, sid: str, a: dict, shapes: dict, volumes: dict, strict: 
             raise StepFailure('MEL-X002', sid, 'subtraction is larger than its target')
         if kind == 'intersect' and result > min(target, tool) + slack:
             raise StepFailure('MEL-X002', sid, 'intersection is larger than an operand')
-        if strict and kind != 'intersect' and abs(result - target) <= 1e-9 * scale:  # Reverie 0.10
-            raise StepFailure('MEL-X002', sid, 'the cut takes nothing away' if kind == 'subtract' else 'the union adds nothing')
         return
     if op == 'move':  # Reverie 0.10
         if abs(result - target) > _slack(shapes[sid]) * scale:
@@ -729,21 +731,168 @@ def _compound(shapes: list):
     return comp
 
 
+PROBE = 2e-4  # mm to either side of a face at which a boolean's result is held against its operands
+PROBES = 6  # places on a face that are tried before the face counts as wrong
+
+
+def _sure_boolean(kind: str, targets: list, tools: list, sid: str):
+    """A boolean whose result has been held against its operands. The kernel can give a closed, valid and wrong body when it takes many tools that run
+    through each other in one go. So every face of the result is probed on both sides, and on a wrong face the tools are taken in
+    rounds of tools that do not meet, then one after the other. A body that is still wrong is a kernel failure."""
+    tries = [[tools]]
+    if len(tools) > 1 and kind != 'intersect':
+        rounds = _apart(tools)
+        if 1 < len(rounds) < len(tools):
+            tries.append(rounds)
+        tries += [[[t] for t in tools], [[t] for t in reversed(tools)]]
+    wrong = 'the boolean operation failed'
+    before = len(_HIST) if _HIST is not None else 0
+    for plan in tries:
+        if _HIST is not None:
+            del _HIST[before:]  # what a turned down try did to the faces
+        made = targets
+        for some in plan:
+            made = _boolean_once(kind, made, some)
+            if not made:
+                break
+        if made is None:
+            continue
+        shape = _compound(made) if len(made) != 1 else made[0]
+        at = _wrong_face(kind, shape, targets, tools)
+        if at is None:
+            return shape
+        wrong = 'the boolean operation gave a wrong body near ({:.3f}, {:.3f}, {:.3f}) mm'.format(*at)
+    raise StepFailure('MEL-X002', sid, wrong)
+
+
+def _boolean_once(kind: str, targets: list, tools: list) -> list | None:
+    A = O['BRepAlgoAPI']
+    maker = {'union': A.BRepAlgoAPI_Fuse, 'subtract': A.BRepAlgoAPI_Cut, 'intersect': A.BRepAlgoAPI_Common}[kind]()
+    for put, some in ((maker.SetArguments, targets), (maker.SetTools, tools)):
+        lst = O['TopTools_ListOfShape']()
+        for s in some:
+            lst.Append(s)
+        put(lst)
+    maker.Build()
+    if not maker.IsDone():
+        return None
+    _history('maker', maker)
+    return solids(_clean(maker.Shape()))
+
+
+def _box_of(shape) -> tuple:
+    from OCP.Bnd import Bnd_Box
+    from OCP.BRepBndLib import BRepBndLib
+    box = Bnd_Box()
+    BRepBndLib.Add_s(shape, box, False)
+    return box.Get()
+
+
+def _apart(tools: list) -> list:
+    """The tools in as few rounds as a first fit gives, so that no two boxes of one round meet."""
+    rounds: list = []
+    for t in tools:
+        b = _box_of(t)
+        for some in rounds:
+            if all(b[0] > q[3] or q[0] > b[3] or b[1] > q[4] or q[1] > b[4] or b[2] > q[5] or q[2] > b[5] for _, q in some):
+                some.append((t, b))
+                break
+        else:
+            rounds.append([(t, b)])
+    return [[t for t, _ in some] for some in rounds]
+
+
+class _Inside:
+    """Says whether points lie inside one of some solids; None where a point lies on a face."""
+
+    def __init__(self, bodies: list):
+        self.all = [[_box_of(b), b, None] for b in bodies]
+
+    def __call__(self, p) -> bool | None:
+        from OCP.BRepClass3d import BRepClass3d_SolidClassifier
+        from OCP.gp import gp_Pnt
+        from OCP.TopAbs import TopAbs_IN, TopAbs_ON
+        x, y, z = p
+        on = False
+        for row in self.all:
+            b = row[0]
+            if not (b[0] <= x <= b[3] and b[1] <= y <= b[4] and b[2] <= z <= b[5]):
+                continue
+            if row[2] is None:
+                row[2] = BRepClass3d_SolidClassifier(row[1])
+            row[2].Perform(gp_Pnt(x, y, z), 1e-7)
+            state = row[2].State()
+            if state == TopAbs_IN:
+                return True
+            on = on or state == TopAbs_ON
+        return None if on else False
+
+
+def _wrong_face(kind: str, shape, targets: list, tools: list):
+    """A point on a face of ``shape`` that does not part inside from outside as the operands say, or None."""
+    of_target, of_tool = _Inside(targets), _Inside(tools)
+
+    def want(p):
+        a = of_target(p)
+        if (kind == 'union' and a) or (kind != 'union' and a is False):
+            return kind == 'union'
+        b = of_tool(p)
+        if a is None or b is None:
+            return None
+        return b if kind != 'subtract' else not b
+    for face in _faces(shape):
+        first = None
+        for p, n in _places_on(face):
+            inner, outer = (tuple(x + side * PROBE * w for x, w in zip(p, n)) for side in (-1, 1))
+            if want(inner) is not False and want(outer) is not True:
+                break
+            first = first or p
+        else:
+            if first is not None:
+                return first
+    return None
+
+
+def _places_on(face):
+    """Up to ``PROBES`` points inside a face with the direction that leads out of its body."""
+    from OCP.BRepTopAdaptor import BRepTopAdaptor_FClass2d
+    from OCP.BRepTools import BRepTools
+    from OCP.gp import gp_Pnt, gp_Pnt2d, gp_Vec
+    from OCP.TopAbs import TopAbs_IN, TopAbs_REVERSED
+    surface = O['BRepAdaptor_Surface'](face)
+    u0, u1, v0, v1 = BRepTools.UVBounds_s(face)
+    inside = BRepTopAdaptor_FClass2d(face, 1e-9)
+    found = 0
+    for k in range(1, 400):  # points of a Halton row, which fill the face evenly
+        u, v = u0 + (u1 - u0) * _halton(k, 2), v0 + (v1 - v0) * _halton(k, 3)
+        if inside.Perform(gp_Pnt2d(u, v)) != TopAbs_IN:
+            continue
+        p, du, dv = gp_Pnt(), gp_Vec(), gp_Vec()
+        surface.D1(u, v, p, du, dv)
+        n = du.Crossed(dv)
+        long = n.Magnitude()
+        if long < 1e-12:
+            continue
+        sign = (-1 if face.Orientation() == TopAbs_REVERSED else 1) / long
+        yield (p.X(), p.Y(), p.Z()), (n.X() * sign, n.Y() * sign, n.Z() * sign)
+        found += 1
+        if found == PROBES:
+            return
+
+
+def _halton(k: int, base: int) -> float:
+    f, r = 1.0, 0.0
+    while k:
+        f /= base
+        r += f * (k % base)
+        k //= base
+    return r
+
+
 def _step_v0_10(op, sid, a, shapes, sketches, signatures):
     """The steps that Reverie 0.10 added or changed (LANGUAGE-0.10.md sections 2 to 5)."""
     if op == 'boolean':
-        A = O['BRepAlgoAPI']
-        maker = {'union': A.BRepAlgoAPI_Fuse, 'subtract': A.BRepAlgoAPI_Cut, 'intersect': A.BRepAlgoAPI_Common}[a['operation']['text']]()
-        for put, key in ((maker.SetArguments, 'target'), (maker.SetTools, 'tool')):
-            lst = O['TopTools_ListOfShape']()
-            for s in solids(_target(a, key, shapes)):
-                lst.Append(s)
-            put(lst)
-        maker.Build()
-        if not maker.IsDone():
-            raise StepFailure('MEL-X002', sid, 'the boolean operation failed')
-        _history('maker', maker)
-        return _clean(maker.Shape())
+        return _sure_boolean(a['operation']['text'], solids(_target(a, 'target', shapes)), solids(_target(a, 'tool', shapes)), sid)
     if op == 'group':
         return _compound([s for r in a['solids']['items'] for s in solids(shapes[r['target']])])
     if op in ('pattern', 'move'):
