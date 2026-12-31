@@ -27,6 +27,7 @@ STEPS = (
     ('Cam gears, turned to their marks and screwed', r'front/(cam_gear|cap_screw_m6x18)', False),
     ('Oil pump and fuel pump behind the plate, each put together on the bench', r'front/(fuel_pump_(?!gear$).*|fuel_inlet.*|oil_pump_(?!gear$).*|key_.*|bearing_61802.*|nut_m6|insert_m6x9.*|cap_screw_m6x30)', True),
     ('Screws of the pumps from the front, then their gears', r'front/(insert_m6.*|flange_screw_m6.*|(fuel|oil)_pump_gear|pump_gear_washer|cap_screw_m6x14)', False),
+    ('Cam covers, spark plugs, coils', r'covers/.*', False),
     ('Timing cover', r'front/.*', False),
     ('Water pump, put together on the bench', r'water/water_pump_.*', True),
     ('Oil filter and the pipes of the oil pump', r'^oil/(?!turbos/).*', False),
@@ -36,7 +37,6 @@ STEPS = (
     ('Turbochargers, each put together on the bench', r'turbos/.*', True),
     ('Exhaust pipes, waste gate and clamps', r'exhaust/.*', False),
     ('Oil lines of the turbochargers', r'oil/.*', False),
-    ('Cam covers, spark plugs, coils', r'covers/.*', False),
     ('Sensors and wiring', r'wires/.*', False),
 )
 SCREWS = re.compile(r'(cap_screw|flange_screw|nut)_.*|rod_screw')
