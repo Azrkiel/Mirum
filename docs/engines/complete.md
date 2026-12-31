@@ -36,4 +36,4 @@ open('engine.mir', 'w').write(tree.text())
 - The walls of block, heads and housings are usual racing walls. No stress is worked out for them.
 - Bought parts (plugs, coils, injectors, sensors, connectors, motors) are drawn from outside only. The parts list calls them stand-ins.
 - Reverie cannot turn an engine by its shaft yet: `put(angle)` places every part anew.
-- One engine takes about 10 minutes to build on four cores, and 15 more as one STEP file.
+- One engine takes 11 minutes to build on four cores, and 15 more as one STEP file.
