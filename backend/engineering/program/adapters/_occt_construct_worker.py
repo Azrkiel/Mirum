@@ -859,7 +859,7 @@ class _Skin:
         said = []
         for way in ((0.5377, 0.4142, 0.7343), (-0.6271, 0.7071, -0.3266), (0.2357, -0.8819, 0.4082)):
             hits, cells = vtkPoints(), vtkIdList()
-            self.locator.IntersectWithLine(p, tuple(x + self.long * w for x, w in zip(p, way)), 0.0, hits, cells)
+            self.locator.IntersectWithLine(p, tuple(x + self.long * w for x, w in zip(p, way)), 1e-6, hits, cells)  # with 0 the search misses some
             said.append(cells.GetNumberOfIds() % 2 == 1)
             if len(said) == 2 and said[0] == said[1]:
                 return said[0]
