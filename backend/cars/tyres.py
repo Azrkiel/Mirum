@@ -28,6 +28,29 @@ TRACK = Compound('track tyre that may drive on roads', 1.47)
 
 
 @dataclass(frozen=True)
+class Make:
+    """A kind of tyre that a car can stand on. ``sold``: whether anybody has made one."""
+    words: str
+    rated: float  # m/s
+    compound: Compound = TRACK
+    size: tuple | None = None  # (width, diameter) in m where it comes in one size only
+    heavy: float = 1.0  # weight against ``Tyre.mass``
+    holds: float = 1.0  # load against ``Tyre.carries``
+    tread: float = 0.0050  # m
+    belts: float = 4.0  # kg/m2
+    sold: bool = True
+
+
+MAKES = {
+    'car': Make('the car tyre with the highest rating', RATED),
+    # Mickey Thompson's Bonneville 26.5 x 9.0-18: more than 475 mph at 6.2 bar on salt, bias plies under a skin of rubber. No longer made. Its grip was never published; the compound is taken as that of a sports tyre, the narrow patch costs grip by the usual rule, and twice the air carries 1.8 times the load
+    'record': Make('a tyre of the record cars on salt', 475 * 1.609344 / 3.6, ROAD, (0.229, 0.673), 0.9, 1.8, 0.0020, 3.0),
+    # nobody sells it: a car tyre with 3 mm of tread in place of 5 and belts of carbon that weigh 2.5 kg/m2 in place of 4. At 678 km/h its belts pull as hard as those of a car tyre at 530 (``stretch``)
+    'wish': Make('a car tyre for 600 km/h that nobody makes', 600 / 3.6, tread=0.0030, belts=2.5, sold=False),
+}
+
+
+@dataclass(frozen=True)
 class Tyre:
     width: float  # m
     outer: float  # m, diameter
@@ -70,9 +93,9 @@ def rolling(v):
     return 0.0110 + 0.4e-7 * (np.asarray(v) * 3.6) ** 2
 
 
-def stretch(tyre: Tyre, v, tread: float = 0.0050):
-    """How hard the belt is pulled by its own spin, as a share of what air at 3.2 bar does. ``tread``: m of rubber, 1150 kg/m3, on 4 kg/m2 of belts.
+def stretch(tyre: Tyre, v, tread: float = 0.0050, belts: float = 4.0):
+    """How hard the belt is pulled by its own spin, as a share of what air at 3.2 bar does. ``tread``: m of rubber, 1150 kg/m3, on ``belts`` kg/m2.
 
     The pull per width is mass per area times speed squared, whatever the diameter: a larger wheel does not help the belt."""
-    spin = (1150 * tread + 4.0) * np.asarray(v) ** 2
+    spin = (1150 * tread + belts) * np.asarray(v) ** 2
     return spin / (3.2e5 * tyre.outer / 2)

@@ -7,20 +7,22 @@ from pathlib import Path
 
 import numpy as np
 
-from .tyres import RATED, SHOWN
+from .tyres import SHOWN
 
 NOTE = ('A prediction, not a measurement, and not a car that is ready to build or to drive on a road. Not simulated: crash with folding parts (energy and lengths are summed), tyres above the speed that their makers test, how the body bends in the wind, '
         'gusts and other cars, noise, exhaust clean-up, wear, and everything that comfort asks for. Seats, dash, pedals, lamps, pumps and control units are stand-in shapes with a sensible size and weight.')
 MADE = {'designed': 'designed: its shape was searched or worked out part by part', 'sized': 'sized by a rule that fits real parts', 'stand-in': 'a stand-in shape and weight'}
-GROUPS = ('Body', 'Glass and lamps', 'Wheels and brakes', 'Suspension and steering', 'Engine', 'Gearbox and drive', 'Turbos and charge air', 'Exhaust', 'Water, oil and radiators', 'Fuel', 'Tub, frames and crash tubes', 'Cabin', 'Battery, relays and wires')
+GROUPS = ('Body', 'Glass and lamps', 'Wheels and brakes', 'Suspension and steering', 'Engine', 'Gearbox and drive', 'Turbos and charge air', 'Exhaust', 'Water, oil and radiators', 'Fuel', 'Tub, frames and crash tubes', 'Cabin', 'Battery, relays and wires', 'Motors, traction battery and high voltage')
 COLORS = {'paint': [0.42, 0.03, 0.05], 'glass': [0.09, 0.11, 0.14], 'carbon': [0.12, 0.12, 0.13], 'black': [0.06, 0.06, 0.07], 'lens': [0.85, 0.90, 0.95], 'red': [0.80, 0.06, 0.05], 'metal': [0.68, 0.70, 0.73], 'gold': [0.72, 0.52, 0.18], 'rubber': [0.07, 0.07, 0.07], 'steel': [0.55, 0.57, 0.60],
           'titanium': [0.60, 0.55, 0.50], 'liner': [0.75, 0.75, 0.72], 'cast': [0.50, 0.52, 0.55], 'cover': [0.55, 0.08, 0.08], 'hot': [0.55, 0.38, 0.25], 'tub': [0.17, 0.18, 0.20], 'fins': [0.36, 0.37, 0.39], 'tank': [0.24, 0.27, 0.36], 'seat': [0.28, 0.13, 0.10], 'blue': [0.12, 0.33, 0.75], 'battery': [0.13, 0.42, 0.24],
-          'board': [0.04, 0.34, 0.15], 'relay': [0.10, 0.10, 0.11], 'fuse': [0.90, 0.58, 0.10], 'wire': [0.93, 0.52, 0.05], 'wheel': [0.30, 0.30, 0.32], 'disc': [0.40, 0.40, 0.42], 'spring': [0.75, 0.10, 0.10]}
+          'board': [0.04, 0.34, 0.15], 'relay': [0.10, 0.10, 0.11], 'fuse': [0.90, 0.58, 0.10], 'wire': [0.93, 0.52, 0.05], 'cable': [0.98, 0.38, 0.02], 'wheel': [0.30, 0.30, 0.32], 'disc': [0.40, 0.40, 0.42], 'spring': [0.75, 0.10, 0.10]}
 
 
 def group(name: str, colour: str) -> str:
     """Which of ``GROUPS`` a part belongs to."""
     n = name
+    if colour == 'cable' or 'electric loop' in n or n.startswith(('traction battery', 'front motor', 'motor at the gearbox', 'inverter', 'generator on')):
+        return 'Motors, traction battery and high voltage'
     if n.startswith(('floor', 'diffuser')) or colour == 'paint':
         return 'Body'
     if n.startswith('engine,') and 'manifold' not in n and 'inlet box' not in n:
@@ -37,7 +39,7 @@ def group(name: str, colour: str) -> str:
         return 'Suspension and steering'
     if any(k in n for k in ('gear', 'clutch', 'differential', 'half shaft', 'pinion', 'bevel', 'output shaft', 'main shaft', 'input shaft', 'shaft along', 'propeller')):
         return 'Gearbox and drive'
-    if any(k in n for k in ('silencer', 'catalyst', 'tail pipe', 'exhaust manifold', 'turbo to catalyst')):
+    if any(k in n for k in ('silencer', 'catalyst', 'tail pipe', 'open exhaust pipe', 'exhaust manifold', 'turbo to catalyst')):
         return 'Exhaust'
     if any(k in n for k in ('turbo', 'turbine', 'compressor', 'bearing housing', 'charge cooler', 'air filter', 'inlet box')):
         return 'Turbos and charge air'
@@ -73,7 +75,7 @@ def facts(proof: dict) -> list:
     hp = 1 / 0.7457
     up = back['run']['speed']
     free = f'{d["top"] * 3.6:.0f} km/h, likely range {s[0]:.0f} to {s[2]:.0f} km/h'
-    return [['Top speed', f'{min(d["top"], RATED) * 3.6:.0f} km/h' + (', where the tyres set the end' if d['top'] >= RATED * 0.999 else '')], ['what power, air and gears would allow', free], ['Fastest measured car that is sold (Yangwang U9 Xtreme, one way)', f'{SHOWN * 3.6:.1f} km/h'], ['Highest speed that a tyre is reported to be rated for', f'{RATED * 3.6:.0f} km/h'],
+    return [['Top speed', f'{min(d["top"], car.make.rated) * 3.6:.0f} km/h' + (', where the tyres set the end' if d['top'] >= car.make.rated * 0.999 else '')], ['what power, air and gears would allow', free], ['Fastest measured car that is sold (Yangwang U9 Xtreme, one way)', f'{SHOWN * 3.6:.1f} km/h'], ['Rating of its tyres' if car.make.sold else 'Rating that its tyres would need', f'{car.make.rated * 3.6:.0f} km/h, {car.make.words}'],
             ['0 to 100, 200, 300, 400 km/h', ', '.join(f'{up[k]:.1f}' for k in (100, 200, 300, 400) if k in up) + ' s'], ['0 to 400 to 0 km/h', f'{back["time"]:.1f} s'], ['Lap of the test track', f'{d["lap"]:.1f} s'], ['the same lap, real cars in the same simulator', ', '.join(f'{name} {t:.1f} s' for name, t in others())],
             ['Power, likely', f'{c["power"] * n / 1e3:.0f} kW ({c["power"] * n / 1e3 * hp:.0f} hp)'], ['likely range', f'{c["low"] * n / 1e3:.0f} to {c["high"] * n / 1e3:.0f} kW'], ['Weight, full of fuel, no driver', f'{car.kerb:.0f} kg'], ['with driver and half a tank', f'{car.mass:.0f} kg'],
             ['On the front wheels', f'{car.on_front:.0%}'], ['Drag area at top speed', f'{d["fast"]["drag"]:.3f} m2'], ['Drag area on the track', f'{d["slow"]["drag"]:.3f} m2'], ['Pressed down at 250 km/h on the track', f'{0.6 * (250 / 3.6)**2 * (d["slow"]["front"] + d["slow"]["rear"]) / 9.81 + (car.fan["force"] / 9.81 if car.plan.fan else 0):.0f} kg' + (f', {car.fan["force"] / 9.81:.0f} of them by the fan' if car.plan.fan else '')],
@@ -84,7 +86,7 @@ def scorecard(proof: dict, drawn: dict | None = None) -> str:
     car, d = proof['car'], proof['detail']
     good = sum(c['passed'] for c in proof['checks'])
     lines = [f'# {words(car)}', '', NOTE, '', '| | |', '|---|---|', *(f'| {a} | {b} |' for a, b in facts(proof)), '', '## What sets the top speed', '', '| Alone | km/h |', '|---|---|', *(f'| {k} | {v:.0f} |' for k, v in sorted(proof['limits'].items(), key=lambda q: q[1])), '',
-             f'Of {proof["spread"]["tries"]} cars with other power, drag and losses inside their likely ranges, {proof["spread"]["beats_measured"]:.0%} are faster than {SHOWN * 3.6:.1f} km/h and {proof["spread"]["reaches_rated"]:.0%} reach {RATED * 3.6:.0f} km/h.', '',
+             f'Of {proof["spread"]["tries"]} cars with other power, drag and losses inside their likely ranges, {proof["spread"]["beats_measured"]:.0%} are faster than {SHOWN * 3.6:.1f} km/h and {proof["spread"]["reaches_rated"]:.0%} reach {car.make.rated * 3.6:.0f} km/h.', '',
              f'## Checks: {good} of {len(proof["checks"])} passed', '', '| Check | | |', '|---|---|---|', *(f'| {c["name"]} | {"ok" if c["passed"] else "**no**"} | {c["says"]} |' for c in proof['checks']), '', '## Air, m2 of drag', '', '| Part | Track | Top speed |', '|---|---|---|',
              *(f'| {k} | {v:.3f} | {d["fast"]["parts"].get(k, 0):.3f} |' for k, v in d['slow']['parts'].items()), '', '## Weight', '', '| Part | kg | How |', '|---|---|---|', *(f'| {q.name} | {q.kg:.1f} | {MADE[q.how]} |' for q in car.parts), f'| All | {car.mass:.1f} | with driver and half a tank |', '']
     if drawn and drawn.get('lost'):
