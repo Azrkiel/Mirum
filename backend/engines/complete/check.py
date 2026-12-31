@@ -1,6 +1,6 @@
 """Do parts run into each other? Asked of meshes, for thousands of parts at many angles of the shaft.
 
-Every kind of part is one closed mesh, not further than ``CHORD`` from the exact part. Two parts are compared by points on the skin of each, not more than ``step`` apart, and how deep they lie in the
+Every kind of part is one closed mesh, not further than ``CHORD`` from the exact part (``mirum_terminal.mesh``; the tolerance of CadQuery's own ``tessellate`` is not in millimetres). Two parts are compared by points on the skin of each, not more than ``step`` apart, and how deep they lie in the
 other one. What lies deeper than the two meshes can be wrong by is a collision; what lies less deep only touches, as a screw touches what it holds. The same two kinds in the same position to each other are compared once."""
 from __future__ import annotations
 
