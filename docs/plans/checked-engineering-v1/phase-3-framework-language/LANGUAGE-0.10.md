@@ -99,6 +99,9 @@ boolean drilled { operation = "subtract"; target = casting; tool = holes; }
 - A `boolean` in 0.10 takes all solids of a set in one operation, whether they overlap or not.
 - A `boolean` in 0.10 that changes nothing is refused by the worker (**MEL-X002**): a cut that takes nothing away, or a union that adds nothing, means that something is in the wrong
   place. An error of a kernel that hands back its input is caught by the same rule.
+- The worker does not take the kernel's word for a `boolean`. It probes every face of the result 0.0002 mm to either side, and every face of the operands, and asks the operands
+  themselves whether that point has to lie inside. On a wrong face it takes the tools again, in rounds of tools that do not meet, then one after the other, then in the
+  other order. A body that is still wrong is refused (**MEL-X002**, with the place). The kernel does give closed, valid and wrong bodies when tools run through each other.
 - A polar pattern goes round at most once: count x step <= 360 deg, with 1e-9 deg of slack, so that `360 deg / 7` can be written.
 
 ## 6. Free curves in a sketch
