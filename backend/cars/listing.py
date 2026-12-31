@@ -8,7 +8,7 @@ from .deliver import group
 # material by the first word that fits the name, then by the colour that the part is drawn in: (words, material, kg/m3)
 NAMED = (
     (('traction battery',), 'lithium cells in liquid, drawn as a block', None), (('front motor', 'motor at the gearbox', 'inverter', 'generator on', 'switch box'), 'motor, generator or electronics, drawn as a block', None), (('high-voltage cable',), 'copper cables', None), (('radiator of the electric',), 'aluminium core, drawn as a block', None),
-    (('relay', 'fuse ', 'board of'), 'bought unit, simplified', None), (('brake duct', 'brake line', 'fuel line', 'oil pipe', 'water pipe', 'filler', 'pipe from', 'pipe to', 'tail pipe'), 'tube, drawn full', None), (('windscreen', 'side window'), 'glass', 2500),
+    (('relay', 'fuse ', 'board of'), 'bought unit, simplified', None), (('brake duct', 'brake line', 'fuel line', 'oil pipe', 'water pipe', 'filler', 'pipe from', 'pipe to', 'tail pipe'), 'tube, drawn full', None), (('open exhaust pipe',), 'titanium tube, drawn full', None), (('windscreen', 'side window'), 'glass', 2500),
     (('wing strut',), 'carbon fibre', 1550), (('bearing housing',), 'steel, cast', 7800), (('wing',), 'carbon fibre over a core, drawn full', None), (('grille',), 'plastic', 1100),
     (('tyre',), 'rubber with steel and aramid cords', None), (('rim',), 'carbon fibre', 1550), (('brake disc',), 'carbon ceramic', 2400), (('brake pad',), 'friction lining', 2800), (('caliper',), 'aluminium', 2800),
     (('piston ring', 'valve spring'), 'spring steel', 7850), (('piston-pin', 'link-pin', 'crankshaft', 'camshaft', 'wobble'), 'steel', 7850), (('piston-',), 'aluminium, forged', 2750), (('rod-',), 'titanium', 4430), (('valve ',), 'titanium', 4430),
@@ -43,6 +43,8 @@ def material(name: str, colour: str) -> tuple:
     for words, what, heavy in NAMED:
         if any(w in name for w in words):
             return what, heavy
+    if name.startswith(('roll hoop', 'rear frame')):
+        return f'{COLOURS[colour][0]} tube, drawn full', None
     return COLOURS.get(colour, ('', None))
 
 

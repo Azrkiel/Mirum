@@ -233,7 +233,7 @@ def heart(car, room: Room, reductions) -> tuple[list, dict]:
         for y in sides:
             where = place(car, key, y)
             tag = '' if car.plan.engines == 1 else f'{"left " if y > 0 else "right " if y < 0 else key.split("_")[0] + " "}'
-            out += [(f'{tag}engine, {n}', s.moved(where), c) for n, s, c in drawn]
+            out += [(f'{tag}engine, {n}', s.moved(where), 'carbon' if car.plan.carbon and n.startswith('cam cover') else c) for n, s, c in drawn]
             m = np.array(where.toTuple()[0]), 1 if (a['gearbox'][0] + a['gearbox'][1]) / 2 > sum(a[key]) / 2 or key == 'front_engine' else -1
             turn = np.array([[0, 0, m[1]], [m[1], 0, 0], [0, 1, 0]], float)
             ports += [(tag, kind, turn @ p + m[0], turn @ w) for kind, p, w in ends]

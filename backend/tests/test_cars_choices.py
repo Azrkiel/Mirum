@@ -67,3 +67,10 @@ def test_a_rocket_pushes_while_its_gas_lasts_and_weighs_after_that():
     f0, r0 = road.loads(car, 50.0)
     f1, r1 = road.loads(replace(car, jet=5000.0, jet_up=90.0), 50.0)
     assert f1 + r1 == pytest.approx(f0 + r0 + 5000.0) and f1 < f0  # behind the rear axle it lifts the nose
+
+
+def test_the_list_of_parts_names_what_a_tube_is_made_of_and_weighs_no_full_bar():
+    from cars.listing import material
+    assert material('roll hoop', 'carbon') == ('carbon fibre tube, drawn full', None) and material('rear frame, upper left', 'steel') == ('steel tube, drawn full', None)
+    assert material('open exhaust pipe, left', 'hot') == ('titanium tube, drawn full', None)
+    assert material('front roll bar', 'metal')[1] and material('engine, cam cover, bank 1', 'carbon') == ('carbon fibre', 1550)
