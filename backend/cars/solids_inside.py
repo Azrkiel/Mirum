@@ -505,9 +505,9 @@ def whole(car, detail: dict, *, say=lambda text: None) -> tuple[list, dict]:
     say('Heat, air, fuel, electricity')
     more, lost = services(car, room, gear, car.wiring)
     # holes in the tub for what goes through it
-    arms, cross = [s for n, s, _ in run if 'rear' in n and 'wishbone' in n], [s for n, s, _ in run if n == 'steering rack']
-    outside = [(n, one(_through(s, arms)) if 'strake' in n or n == 'floor and diffuser' else s, c) for n, s, c in outside]  # the wishbones pass through strakes and floor, the rack through the crash tubes
-    carry = [(n, one(_through(s, cross)) if n.startswith('front crash tube') else s, c) for n, s, c in carry]
+    arms, cross = [s for n, s, _ in run if 'rear' in n and 'wishbone' in n], [s for n, s, _ in run if n == 'steering rack' or n.startswith('front') and n.endswith('half shaft')]
+    outside = [(n, one(_through(s, arms)) if 'strake' in n or n == 'floor and diffuser' else s, c) for n, s, c in outside]  # the wishbones pass through strakes and floor, the rack and the front half shafts through the crash tubes
+    carry = [(n, one(_through(s, cross, 14.0)) if n.startswith('front crash tube') else s, c) for n, s, c in carry]
     holes = [s for n, s, _ in more if n.startswith(('wiring', 'high-voltage cable', 'brake line', 'water pipe', 'oil pipe', 'pipe', 'fuel line', 'filler', 'knot'))] + [s for n, s, _ in seats if 'column' in n] + [s for n, s, _ in power if n.startswith('tube of')]
     wall = shell[0][1]
     for s in holes:

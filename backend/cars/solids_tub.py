@@ -140,8 +140,13 @@ def frames(car, room: Room, gear: dict) -> list:
         for k, (z_a, z_b) in enumerate(((z0 + 0.66 * 740, gear['high'] - 20), (z0 + 40, gear['low'] + 24))):
             start = (wall + 14, s * (half - (40 if k == 0 else 8)), z_a)
             past = (a['tank'][1] * MM + 60, start[1], z_a) if car.plan.place != 'rear' else (wall + 40, start[1], z_a)
-            mid = (gx[0] - 20 if car.plan.place != 'rear' else gx[0] + 40, s * out_w, (z_a + z_b) / 2)
-            end = (min(a['rear'] * MM - 60, gx[1] - 60), s * (y_box + 22), z_b)
+            ways = []
+            for up in (0, 45, 90, -35) if k else (0,):  # the lower tubes pass over the wishbones or under them, wherever there is most room
+                mid = (gx[0] - 20 if car.plan.place != 'rear' else gx[0] + 40, s * out_w, (z_a + z_b) / 2 + up)
+                end = (min(a['rear'] * MM - 60, gx[1] - 60), s * (y_box + 22), z_b + up)
+                p = np.concatenate([np.linspace(past, mid, 25), np.linspace(mid, end, 40)[:-12]])
+                ways.append((sum(int((~np.array([room.fits([q + (0, dy, dz)]) for q in p])).sum()) for dy, dz in ((0, 16), (0, -16), (16, 0), (-16, 0))), abs(up), mid, end))
+            _, _, mid, end = min(ways)
             out.append((f'rear frame, {"upper" if k == 0 else "lower"} {name}', bent([start, past, mid, end], 15, 70), 'steel'))
     last = max(gx[1], a.get('rear_engine', (0, 0))[1] * MM)
     end = a['end'] * MM - 70
