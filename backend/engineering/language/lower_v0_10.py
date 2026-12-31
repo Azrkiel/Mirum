@@ -141,6 +141,10 @@ class CompilerV0_10(_Compiler):
                     continue
                 raise _err('MEL-C016', entries[max(origin, other)].span, 'the outline crosses itself', 'profile')
 
+    def _handlers(self) -> dict:
+        return {**super()._handlers(), 'move': self._step_move, 'coil': self._step_coil, 'pipe': self._step_pipe,
+                'group': self._step_group}
+
     def _step_sweep(self, item, fields):
         tname, path = self._sketch_ref(fields, 'path', 'sketch_open')
         if any(s.through for s in path.segments):
