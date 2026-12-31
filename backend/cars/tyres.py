@@ -25,6 +25,9 @@ class Compound:
 
 ROAD = Compound('sports tyre for the road', 1.30)
 TRACK = Compound('track tyre that may drive on roads', 1.47)
+# One car on one day: 98.02 s on road tyres, 94.81 on track tyres, 92.33 and 91.79 on two racing slicks (Tyre Reviews, 2021). The first step gives 0.88 to 0.89 here, as ROAD and TRACK already have it; the second 1.10 to 1.15
+SLICK = Compound('racing slick', 1.12 * TRACK.grip)
+RACED = 256.948 * 1.609344 / 3.6  # m/s: the highest speed that could be found for a car on racing tyres that also take bends (Tracy, Michigan, 1996). The slicks that are sold are rated for 320 to 330 km/h
 
 
 @dataclass(frozen=True)
@@ -39,6 +42,8 @@ class Make:
     tread: float = 0.0050  # m
     belts: float = 4.0  # kg/m2
     sold: bool = True
+    laps: Compound | None = None  # other tyres on the same wheels for the track and for the sprint, and not for the top speed
+    laps_to: float = float('inf')  # m/s: no faster on the track
 
 
 MAKES = {
@@ -47,6 +52,8 @@ MAKES = {
     'record': Make('a tyre of the record cars on salt', 475 * 1.609344 / 3.6, ROAD, (0.229, 0.673), 0.9, 1.8, 0.0020, 3.0),
     # nobody sells it: a car tyre with 3 mm of tread in place of 5 and belts of carbon that weigh 2.5 kg/m2 in place of 4. At 678 km/h its belts pull as hard as those of a car tyre at 530 (``stretch``)
     'wish': Make('a car tyre for 600 km/h that nobody makes', 600 / 3.6, tread=0.0030, belts=2.5, sold=False),
+    'slick': Make('racing slicks', RACED, SLICK, tread=0.0040, laps_to=RACED),
+    'both': Make('two sets of wheels: racing slicks for the track, and for more than 413 km/h the car tyre with the highest rating', RATED, laps=SLICK, laps_to=RACED),
 }
 
 

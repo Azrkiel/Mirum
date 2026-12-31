@@ -7,7 +7,7 @@ from __future__ import annotations
 import numpy as np
 from scipy.optimize import fsolve
 
-from .tyres import G
+from .tyres import TRACK, G
 
 STEEL, STANDS, YOUNG = 7850.0, 900e6, 205e9  # tubes of 25CrMo4, heat treated
 SAFE = 1.6
@@ -169,7 +169,7 @@ def design(car, found: dict) -> dict:
         still = mass * G * share / 2 + run.fan * (run.fan_front if end == 'front' else 1 - run.fan_front) / 2
         heavy = still + max(down, 0) * fast / 2
         most = found['tyre_bend'] * tyre.carries * 0.95
-        grips = 1.45
+        grips = 1.45 * max(run.compound.grip / TRACK.grip, 1.0)
         cases = {'pothole at 3 g': ((mass * G * share / 2 * 1.0, 0, 3 * mass * G * share / 2 + run.fan / 4), (0, 0, 0)), 'hardest bend': ((0, -grips * most * 0.92, most), (0, 0, 0)), 'kerb in a bend': ((0.25 * most, -grips * heavy, 1.35 * most), (0, 0, 0)),
                  'hardest braking': ((grips * min(heavy * (1.35 if end == 'front' else 0.8), most), 0, min(heavy * (1.35 if end == 'front' else 0.8), most)), (0, 0, 0)), 'hardest push': ((0, 0, heavy), (-grips * heavy, 0, 0)), 'droop': ((0, 0, -400.0), (0, 0, 0))}
         worst = {}
