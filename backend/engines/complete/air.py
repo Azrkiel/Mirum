@@ -21,10 +21,13 @@ FLOOR = 5.0  # thickness of a box's floor
 FLANGE = 7.0
 
 
-def place(S, m, z, side) -> np.ndarray:
-    """The frame of a cylinder's inlet or exhaust side in the engine."""
+GASKET = 0.3
+
+
+def place(S, m, z, side, gasket=0.0) -> np.ndarray:
+    """The frame of a cylinder's inlet or exhaust side in the engine; what is screwed on stands off by the thickness of its gasket."""
     f = S.bank(m) @ at(0, S.deck, z)
-    return f if side > 0 else f @ turn('Y', 180)
+    return (f if side > 0 else f @ turn('Y', 180)) @ at(gasket, 0, 0)
 
 
 class Box:
@@ -68,7 +71,7 @@ class Box:
             a = math.radians(self.middle)
             m = np.eye(4)
             m[:3, 0], m[:3, 1] = (math.cos(a), -math.sin(a), 0), (math.sin(a), math.cos(a), 0)
-            m[:3, 3] = m[:3, 1] * (self.floor + FLOOR)
+            m[:3, 3] = m[:3, 1] * (self.floor + FLOOR + GASKET * self.d[0])
             return m
         b = self.banks[0]
         side = S.inlet[b]
@@ -76,7 +79,7 @@ class Box:
         m = np.eye(4)
         m[:3, 1] = side * base[:3, 0]  # outward from the head's face
         m[:3, 0] = np.cross(m[:3, 1], (0, 0, 1))
-        m[:3, 3] = base[:3, 1] * (S.deck + (self.low + self.high_y) / 2) + m[:3, 1] * (self.end[0] + FLOOR)
+        m[:3, 3] = base[:3, 1] * (S.deck + (self.low + self.high_y) / 2) + m[:3, 1] * (self.end[0] + FLOOR + GASKET)
         return m
 
     def mouths(self) -> list:
@@ -84,7 +87,7 @@ class Box:
         S, inv, out = self.S, np.linalg.inv(self.frame()), []
         for m in self.banks:
             for z in S.bores(m):
-                q = inv @ place(S, m, z, S.inlet[m]) @ np.array([*self.end, 0, 1])
+                q = inv @ place(S, m, z, S.inlet[m], GASKET) @ np.array([*self.end, 0, 1])
                 out.append((float(q[0]), float(q[2]), m))
         return out
 
@@ -154,7 +157,7 @@ def runner(S, B: Box) -> Part:
 
 
 def runner_gasket(S, B: Box) -> Part:
-    p = Part('inlet_gasket', 'gasket steel', 'loads', '0.3 mm of coated sheet; the head and the flange are drawn without the room it takes', title='gasket of an inlet flange')
+    p = Part('inlet_gasket', 'gasket steel', 'loads', '0.3 mm of coated sheet', title='gasket of an inlet flange')
     y = B.port[1]
     corners = [(-40.0, 10.5, 7.5), (40.0, 10.5, 7.5), (0.0, 48.0, 9.0), (-B.spread, y, B.r + 5.0), (B.spread, y, B.r + 5.0)]
     body = p.prism(hull(corners), 0, 0.3)
@@ -165,11 +168,11 @@ def runner_gasket(S, B: Box) -> Part:
 
 def ring_place(B: Box, s) -> np.ndarray:
     """An O-ring of a runner in the cylinder's frame."""
-    return frame((*B.end, 0), (*B.d, 0.0), (0, 0, 1)) @ at(s * B.spread, 0, 1.2 + (3.0 - 2.62 * 0.8) / 2)
+    return frame((*B.end, 0), (*B.d, 0.0), (0, 0, 1)) @ at(s * B.spread, 0, 1.4)
 
 
 def o_ring() -> Part:
-    return once(stock.o_ring, 2 * (COLLAR - 2.1), 2.62)
+    return once(stock.o_ring, 2 * (COLLAR - 2.1), 2.62, gap=2.18)
 
 
 def floor(S, B: Box, key) -> Part:
@@ -240,3 +243,9 @@ def throttle(B: Box) -> dict:
     drive = Part(f'throttle_motor_{key}', 'motor', 'stand-in', 'electric motor of the throttle, its windings not drawn', title='throttle motor')
     drive.cyl(19.8, 2.5, 30.0, frame((-t - 34.0, 0, mid + 1.0), (0, 1, 0), (1, 0, 0)))
     return {'body': body, 'spindle': spindle, 'plate': plate, 'motor': drive, 'mid': mid, 'bearings': [axis @ at(0, 0, s * (t + 8.0)) for s in (-1, 1)], 'screws': [frame((x, 0, mid), (0, 0, 1)) for x in (-t / 2, t / 2)]}
+
+
+def plate_screw() -> Part:
+    p = Part('throttle_plate_screw', 'stainless steel', 'standard', 'M2.5 x 7, its thread drawn as a plain cylinder', title='screw of a throttle plate')
+    p.join(p.cyl(1.24, -3.4, 5.0), p.cyl(2.3, 5.0, 6.4))
+    return p

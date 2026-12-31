@@ -101,7 +101,7 @@ class Train:
                 u, y = heads[m].cam(kind)
                 c3 = K[:2, 0] * u + K[:2, 1] * (S.deck + y)
                 self.cams.append((m, kind, c3, mesh(self.zi, t2, self.zc, _way(c2, c3))))
-        self.speed = {'pump': self.z1 / self.za * self.zb / 50, 'pair': -self.z1 / self.za, 'idler': self.z1 / self.za * self.zb / self.zi, 'cam': -0.5}  # against the shaft: minus turns the other way
+        self.speed = {'pump': self.z1 / self.za * self.zb / 50, 'pair': -self.z1 / self.za, 'idler': self.z1 / self.za * self.zb / self.zi, 'cam': -0.5}  # against the shaft: minus turns the other way; the shaft itself turns against the engine's Z
         self._pumps()
         self._screws()
 
@@ -270,6 +270,12 @@ def pump_gear(T, key) -> Part:
     big = _light(p, big, z, 13.0, *B)
     flat = p.cut(p.cyl(7.02, A[0], B[1] + 1), p.box((5.5, 9), (-9, 9), (0, 30)))
     p.cut(p.join(big, p.cyl(12.0, B[0] - 5.0, B[1])), flat)
+    return p
+
+
+def pump_washer() -> Part:
+    p = Part('pump_gear_washer', 'steel', 'loads', 'holds the gear on the shaft of a pump', title='washer of a pump gear')
+    p.tube(10.0, 3.3, 0.0, 2.0)
     return p
 
 

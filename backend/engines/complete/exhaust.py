@@ -15,6 +15,7 @@ from .mir import Part, at, frame, hull, turn
 
 SHEET = 1.6  # mm wall
 FLANGE = 8.0
+GASKET = 0.4
 SLIP = 38.4  # radius of the inner end of a slip joint
 LIP = 42.0  # radius of the rim of a flange for a clamp, over a pipe of 36.6 mm
 
@@ -44,7 +45,7 @@ class Hot:
             self.kinds[m] = ('valley' if mate else 'side', c)
 
     def at(self, m, z) -> np.ndarray:
-        return place(self.S, m, z, self.side[m])
+        return place(self.S, m, z, self.side[m], GASKET)
 
     def end(self, m) -> np.ndarray:
         """Middle of the rear end of a bank's log in the engine."""

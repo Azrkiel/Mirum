@@ -57,7 +57,7 @@ def rail(S, H) -> Part:
         tool, ridge = stock._inner(p, 12, 1.5, 0, 13.0)
         cuts.append(p.move(tool, f))
     p.cut(body, *cuts)
-    p.meta.update(ridge=ridge, axis=(o[0], o[1]), lo=lo - 4.0, hi=hi + 4.0)
+    p.meta.update(ridge=ridge - 0.6, axis=(o[0], o[1]), lo=lo - 4.0, hi=hi + 4.0)
     return p
 
 
@@ -240,20 +240,21 @@ def pump_end(U) -> Part:
     return p
 
 
-def pump_parts(U) -> list:
-    """(part, frame in the engine) of the whole pump, its shaft as it stands with the engine's at 0."""
+def pump_parts(U, turned=0.0) -> list:
+    """(part, frame in the engine) of the whole pump with the engine's shaft ``turned`` degrees."""
     F = U.frame
     out = [(housing(U), F), (pump_head(U), F), (pump_end(U), F)]
     spin = F @ turn('Z', -U.lean)
     c = cam(U)
-    out.append((c, spin @ turn('Z', turn_of(U))))
-    a = turn_of(U) - U.lean
+    now = turn_of(U) - turned * abs(U.T.speed['pump'])
+    out.append((c, spin @ turn('Z', now)))
+    a = now - U.lean
     for k, z in enumerate(U.z):
         up = U.rise(-a, k)
         m = F @ at(0, 0, z)
         out.append((tappet(U), m @ at(up, 0, 0)))
         out += [(p, m @ at(up, 0, 0) @ q) for p, q in roller(U)]
-        got = plunger(U, up, f'_{k + 1}')
+        got = plunger(U, U.rise(U.lean - turn_of(U), k), f'_{k + 1}')  # a spring is drawn as with the shaft at 0
         out += [(p, m @ at(up, 0, 0)) for p, _ in got[:2]] + [(got[2][0], m @ at(up, 0, 0))]
         out += [(barrel(U), m), (inlet_valve(U), m)]
     ball = stock.bearing('61802')

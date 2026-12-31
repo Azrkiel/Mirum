@@ -144,7 +144,7 @@ def stud(d, below, plain, above, *, material='screw 12.9', fine=None, name=None,
     high, _, second = _outer(p, d, pf, plain + 0.1 * pf, above - 0.6 * pf)
     body = p.join(body, low, high)
     p.cut(body, p.prism(ring_points(0.28 * d / math.cos(math.pi / 6), 6), plain + above - 0.4 * d, plain + above + 1))
-    p.meta = {'d': d, 'long': below + plain + above, 'pitch': pt, 'ridge': ridge, 'pitch_nut': pf, 'ridge_nut': second, 'area': _area(d, fine)}
+    p.meta = {'d': d, 'below': below, 'long': below + plain + above, 'pitch': pt, 'ridge': ridge, 'pitch_nut': pf, 'ridge_nut': second, 'area': _area(d, fine)}
     return p
 
 
@@ -198,12 +198,18 @@ def dowel(d, long, *, hollow=0.0, material='bearing steel') -> Part:
     return p
 
 
-def o_ring(inside, thick, *, material='viton', squeeze=0.2) -> Part:
-    """ISO 3601, drawn as it lies in its groove: ``squeeze`` flatter and as much wider. On z = 0, up to ``height``."""
-    high = thick * (1 - squeeze)
-    wide = math.pi / 4 * thick**2 / high * 1.06
-    p = Part(f'o_ring_{_label(round(inside, 2))}x{_label(thick)}', material, 'standard', f'ISO 3601 {inside:g} x {thick:g}, drawn as squeezed in its groove', title=f'O-ring {inside:g} x {thick:g}')
-    r, c = inside / 2, 0.22 * high
+def o_ring(inside, thick, *, material='viton', squeeze=0.2, gap=0.0) -> Part:
+    """ISO 3601, drawn as it lies in its groove. Pressed flat between two faces it is ``squeeze`` lower and as much wider; round a spigot it fills the ``gap`` between
+    the bottom of its groove and the bore. On z = 0, up to ``height``."""
+    area = math.pi / 4 * thick**2
+    if gap:
+        wide, high = gap - 0.01, area / gap * 1.03
+    else:
+        high = thick * (1 - squeeze)
+        wide = area / high * 1.06
+    name = f'o_ring_{_label(round(inside, 2))}x{_label(thick)}' + (f'_in_{_label(round(gap, 2))}' if gap else '')
+    p = Part(name, material, 'standard', f'ISO 3601 {inside:g} x {thick:g}, drawn as squeezed in its groove', title=f'O-ring {inside:g} x {thick:g}')
+    r, c = inside / 2, 0.22 * min(high, wide)
     p.revolve([(r + c, 0), (r + wide - c, 0), ('arc', r + wide - c * 0.293, c * 0.293, r + wide, c), (r + wide, high - c), ('arc', r + wide - c * 0.293, high - c * 0.293, r + wide - c, high), (r + c, high),
                ('arc', r + c * 0.293, high - c * 0.293, r, high - c), (r, c), ('arc', r + c * 0.293, c * 0.293, r + c, 0)])
     p.meta = {'height': high, 'inside': r, 'outside': r + wide}

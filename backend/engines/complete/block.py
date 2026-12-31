@@ -32,11 +32,14 @@ class Plan:
         F, d = S.face, S.deck
         self.front, self.rear = -F, S.main_z[-1] + S.main_width / 2 - 0.4  # of the crankcase
         self.valleys = [(a + b) / 2 for a, b in zip(S.dirs, S.dirs[1:])] or [40.0]
-        self.water_z = [S.bores(m)[-1 if S.spokes > 1 and m == 0 and S.inlet[m] < 0 else 0] for m in range(S.spokes)]  # under an outer bank the oil pump fills the front
+        self.water_z = [S.bores(m)[-1 if S.spokes > 1 and m == 0 and S.inlet[m] < 0 else 0] for m in range(S.spokes)]  # under an outer bank the pumps fill the front
         self.water = {m: Joint('water flange screw', 6, 6.0, [outward(S.bank(m), water_side(S, m) * S.half, WATER_V, z + q, (water_side(S, m), 0, 0)) for z in (self.water_z[m],) for q in (-38, 38)], engage=9.0, lower='block', upper='water elbow') for m in range(S.spokes)}
         sides = [z for z in S.main_z]
         self.side_bolts = Joint('main cap side screw', 8, 16.0, [outward(np.eye(4), s * CAP_X, SIDE_Y, z, (s, 0, 0)) for z in sides for s in (-1, 1)], insert=False, engage=16.0, lower='main_cap', upper='block')
-        self.oil_z = S.main_z[1] - 30.0
+        way = np.array([math.sin(math.radians(self.valleys[-1])), math.cos(math.radians(self.valleys[-1])), 0])
+        self.filter_way = way
+        self.oil_in = Port(frame(way * 96.0 + (0, 0, S.main_z[len(S.main_z) // 2] + 16.0), way, (0, 0, 1)), 7.0, 'oil filter')  # where the filter gives the oil to the gallery
+        self.oil_foot = Port(frame(way * 96.0 + (0, 0, self.oil_in.at[2, 3] - 105.0), way, (0, 0, 1)), 7.0, 'oil filter')
         self.end = {}
         for m in range(S.spokes):
             b = S.bores(m)
@@ -71,7 +74,7 @@ def block(S, P: Plan, joints: list) -> Part:
     body = p.prism(hull([(0, 0, CASE_R), (-74, -54, 4.5), (74, -54, 4.5)]), P.front, P.rear)
     banks = [p.prism([(-h, 40.0), (h, 40.0), (h, d), (-h, d)], P.end[m][0], P.end[m][1], S.bank(m)) for m in range(S.spokes)]
     ribs = [p.cyl(11.0, P.front, P.rear, at(GALLERY_R * math.sin(math.radians(a)), GALLERY_R * math.cos(math.radians(a)), 0)) for a in P.valleys]
-    body = p.join(body, *banks, *ribs)
+    body = p.join(body, *banks, *ribs, P.oil_in.shape(p, -16.0, 0.0), P.oil_foot.shape(p, -16.0, 0.0))
     body = p.cut(body, p.box((-140, 140), (-140, -SKIRT), (P.front - 1, P.end[S.spokes - 1][1] + 1)))
     cuts = [p.box((-CAP_X, CAP_X), (-SKIRT - 1, 0), (P.front - 1, P.rear + 1)), p.cyl(S.main_house, P.front - 1, P.rear + 1)]
     bay = p.cyl(BAY_R, S.throw_z[0] - (S.pitch - S.bulk) / 2, S.throw_z[0] + (S.pitch - S.bulk) / 2)
@@ -115,10 +118,7 @@ def block(S, P: Plan, joints: list) -> Part:
         cuts.append(p.cyl(2.5, 0, 40.0, f))
     for f in P.side_bolts.places:
         cuts += [p.cyl(4.5, -1, 20, f), p.cyl(11.0, 16.0, 34, f)]
-    oil = np.array([math.sin(math.radians(P.valleys[-1])), math.cos(math.radians(P.valleys[-1])), 0])  # where the pump's oil comes in, and where its pressure is read
-    for z in (P.oil_z, P.oil_z + 2 * 30.0):
-        f = frame(oil * GALLERY_R + (0, 0, z), oil, (0, 0, 1))
-        cuts += [p.cyl(4.0, 0, 20, f), p.cyl(7.02, 7.0, 20, f)]
+    cuts += [p.cyl(7.0, -14.0, 1.0, P.oil_in.at), *P.oil_in.joint.thread(p), *P.oil_foot.joint.thread(p)]
     for j in (P.sump, P.seal_carrier, P.bell, *P.water.values(), *joints):
         cuts += j.thread(p)
     p.cut(body, *cuts)

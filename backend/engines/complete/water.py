@@ -16,17 +16,20 @@ PIPE = 12.0  # inside radius of the pipes to and from the banks
 RAIL_X, RAIL_Y, RAIL_R = SIDE + 9.0, -9.0, 8.5  # of a rail beside the block, from the bank's middle and its deck; its inside radius
 
 
-def elbow(S, P, m) -> Part:
-    """Flange and spigot that a pipe is welded to; Z out of the bank, X along the shaft."""
-    p = Part('water_flange', 'wrought aluminium', 'loads', f'{S.power * 0.28 / S.spokes / 1e3:.0f} kW a bank with 10 K need {S.power * 0.28 / S.spokes / 4180 / 10:.1f} l/s', title='water flange of a bank')
-    body = p.prism(hull([(0, 0, 18.5), (38.0, 0, 7.5), (-38.0, 0, 7.5)]), 0, 6.0)
-    body = p.join(body, p.cyl(ELBOW_R - 0.05, -7.0, 0.5), p.cyl(PIPE + 1.5, 5.5, 14.0))
-    p.cut(body, p.cyl(PIPE - 0.8, -8.0, 8.0), p.cyl(PIPE, 6.0, 15.0), p.tube(ELBOW_R + 0.5, ELBOW_R - 1.5, -5.0, -2.4), *[p.cyl(3.3, -1, 7, at(q, 0, 0)) for q in (-38, 38)])
-    return p
+class Inlet:
+    """The end of a pipe at a bank: a spigot with an O-ring and a flange for two screws."""
+
+    def __init__(self, S, P, m):
+        self.at, self.joint, self.r = flange_frame(S, P, m), P.water[m], ELBOW_R
+
+    def flange(self, p, m=None) -> tuple:
+        f = self.at
+        solids = [p.prism(hull([(0, 0, 18.5), (38.0, 0, 7.5), (-38.0, 0, 7.5)]), 0, 6.0, f), p.cyl(ELBOW_R - 0.05, -7.0, 0.5, f)]
+        return solids, [p.cyl(PIPE - 0.8, -8.0, 8.0, f), p.tube(ELBOW_R + 0.5, ELBOW_R - 1.5, -5.0, -2.4, f), *[p.cyl(3.3, -1, 7, f @ at(q, 0, 0)) for q in (-38, 38)]]
 
 
 def elbow_ring() -> Part:
-    return once(stock.o_ring, 2 * (ELBOW_R - 1.5), 1.78, squeeze=0.15)
+    return once(stock.o_ring, 2 * (ELBOW_R - 1.5), 1.78, gap=1.5)
 
 
 def flange_frame(S, P, m) -> np.ndarray:
@@ -48,10 +51,11 @@ def rail(S, H) -> Part:
     solids = [p.pipe(w, 7.0, 5.4) for w in ways] + [p.cyl(OUT_R - 0.05, -4.6, 0.6, f) for f in H.outlets]
     solids += [p.box((min(ex * SIDE, x), max(ex * SIDE, x)), (5.2, 13.8), (z - 5.2, z + 5.2)) for z in [f[2, 3] for f in H.water.places]]
     body = p.join(tube, *solids)
-    end = self_end(S, H, hi)
+    end = outlet(S, H)
+    rear = end.at[2, 2] > 0
     a, b = end.flange(p)
     body = p.join(body, *a)
-    cuts = [p.cyl(RAIL_R, lo + 2.0, hi + 1.0, at(x, RAIL_Y, 0))]
+    cuts = [p.cyl(RAIL_R, lo + 2.0 if rear else lo - 1.0, hi + 1.0 if rear else hi - 2.0, at(x, RAIL_Y, 0))]
     cuts += [p.pipe([(ex * (SIDE - 6.0), w[0][1], w[0][2]), *w[1:]], 7.0, 4.0) for w in ways]
     cuts += [p.tube(OUT_R + 0.5, OUT_R - 1.4, -3.6, -1.6, f) for f in H.outlets]
     cuts += [p.cyl(2.75, -1, 15.0, f) for f in H.water.places] + [p.cyl(4.6, 4.0, 15.0, f) for f in H.water.places]
@@ -59,13 +63,15 @@ def rail(S, H) -> Part:
     return p
 
 
-def self_end(S, H, z) -> Port:
-    """Where the rail gives its water on, at the rear."""
-    return Port(at(-H.side * RAIL_X, RAIL_Y, z), RAIL_R, 'water outlet pipe', 90.0)
+def outlet(S, H) -> Port:
+    """Where the rail gives its water on: at the front, or at the rear where the oil pump stands in front."""
+    zs = [float(f[2, 3]) for f in H.outlets]
+    f = at(-H.side * RAIL_X, RAIL_Y, 0)
+    return Port(f @ at(0, 0, zs[-1] + 9.0), RAIL_R, 'water outlet pipe', 90.0) if H.m == S.spokes - 1 and S.spokes > 1 else Port(f @ at(0, 0, zs[0] - 8.0) @ turn('Y', 180), RAIL_R, 'water outlet pipe', 90.0)
 
 
 def spigot_ring() -> Part:
-    return once(stock.o_ring, 2 * (OUT_R - 1.4), 1.5, squeeze=0.1)
+    return once(stock.o_ring, 2 * (OUT_R - 1.4), 1.6, gap=1.42)
 
 
 class Pump:
@@ -79,7 +85,7 @@ class Pump:
         self.at = at(0.0, -4.0, T.z - 28.6 - 60.0) @ turn('X', 180)
         self.rpm = 60 / math.tau / (self.R2 / 1e3) * math.sqrt(2.0e5 / 1000 / 0.45)
         self.case = Joint('water pump screw', 5, 5.0, [turn('Z', 45 + 90 * i) @ at(44.0, 0, 18.0) for i in range(4)], head='cap', engage=8.0, lower='water pump housing', upper='water pump cover')
-        self.out = Port(frame((36.0, 50.0, 8.0), (0, 1, 0), (0, 0, 1)), 14.0, 'water pipe')
+        self.outs = {'low': Port(frame((36.0, 54.0, 4.0), (0, 1, 0), (1, 0, 0)), 12.0, 'water pipe'), 'high': Port(frame((-36.0, -54.0, 4.0), (0, -1, 0), (1, 0, 0)), 14.0, 'water pipe')}  # half a turn apart, so that the wheel is pushed from both sides alike
 
 
 def pump_parts(U: Pump) -> list:
@@ -97,16 +103,15 @@ def pump_parts(U: Pump) -> list:
     w.join(disc, w.round(vane, 6))
     body = Part('water_pump_housing', 'wrought aluminium', 'loads', 'with the scroll', title='housing of the water pump')
     cup = body.cyl(50.0, -10.0, 18.0)
-    spout = body.box((18.0, 54.0), (0.0, 50.0), (-8.0, 18.0))
+    spouts = [body.box((14.0, 54.0), (0.0, 52.0), (-10.0, 18.0)), body.box((-56.0, -14.0), (-52.0, 0.0), (-10.0, 18.0))]
     motor = body.cyl(33.0, -62.0, -8.0)
-    pad = U.out.shape(body, -12.0, 0.0)
-    whole = body.join(cup, spout, motor, pad)
-    n = 40
-    spiral = [((34.0 + 9.0 * i / n) * math.cos(math.tau * i / n - math.pi * 0.0), (34.0 + 9.0 * i / n) * math.sin(math.tau * i / n)) for i in range(n + 1)]
-    cuts = [body.prism([spiral[0], ('curve', spiral[1:])], -0.6, 19.0), body.cyl(30.0, -61.0, -14.0), body.cyl(6.0, -15.0, 0), body.cyl(11.0, -8.0, 1.0)]
-    cuts.append(body.box((24.0, 48.0), (0.0, 30.0), (1.0, 15.0)))
-    cuts.append(body.cyl(11.5, -24.0, 1.0, U.out.at))
-    cuts += U.case.thread(body) + U.out.joint.thread(body)
+    pads = [q.shape(body, -12.0, 0.0) for q in U.outs.values()]
+    whole = body.join(cup, *spouts, motor, *pads)
+    n = 20
+    half = [((34.0 + 6.0 * i / n) * math.cos(math.pi * i / n), (34.0 + 6.0 * i / n) * math.sin(math.pi * i / n)) for i in range(n + 1)]
+    cuts = [body.prism([half[0], ('curve', half[1:]), (-34.0, 0.0), ('curve', [(-x, -y) for x, y in half[1:]])], -0.6, 19.0), body.cyl(30.0, -61.0, -14.0), body.cyl(6.0, -15.0, 0), body.cyl(11.0, -8.0, 1.0)]
+    cuts += [body.cyl(q.r, -46.0, 1.0, q.at) for q in U.outs.values()]
+    cuts += U.case.thread(body) + [t for q in U.outs.values() for t in q.joint.thread(body)]
     body.cut(whole, *cuts)
     lid = Part('water_pump_cover', 'wrought aluminium', 'loads', 'with the inlet', title='cover of the water pump')
     plate = lid.cyl(50.0, 18.0, 23.0)

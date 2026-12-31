@@ -9,7 +9,7 @@ import numpy as np
 
 from . import stock
 from .exhaust import SHEET, clamp, lip
-from .fasten import Joint
+from .fasten import Joint, Port
 from .mir import Part, at, frame, turn
 
 CP, CP_GAS = 1005.0, 1185.0
@@ -38,6 +38,7 @@ class Turbo:
         self.t1 = round(46.0 * k, 1)
         self.facts = {'air_kg_s': air, 'gas_kg_s': gas, 'pressure_ratio': ratio, 'compressor_work_J_kg': work, 'tip_speed_m_s': self.tip, 'rpm': self.rpm, 'eye_mach_relative': self.eye_mach, 'turbine_speed_ratio': self.u_c0,
                       'wheel_mm': 2 * self.r2, 'power_kW': work * air / 1e3}
+        self.ports = {'feed': Port(frame((0, 46.0, -6.0), (0, 1, 0), (1, 0, 0)), 3.0, 'oil line of a turbocharger'), 'drain': Port(frame((0, -48.0, -6.0), (0, -1, 0), (1, 0, 0)), 8.5, 'drain pipe of a turbocharger')}
         self.screws = Joint('compressor housing screw', 6, 7.0, [at(0, 0, -47.0 * 1.0) @ turn('Z', 22.5 + 45 * i) @ at(self.plate - 7.5, 0, 0) for i in range(8)], lower='compressor housing', upper='back plate of the compressor', engage=9.0)
 
     @property
@@ -145,17 +146,21 @@ def rotor_parts(T: Turbo) -> dict:
     return out
 
 
+def U_ports(T, p) -> list:
+    return [t for q in T.ports.values() for t in q.joint.thread(p)]
+
+
 def bearing_housing(T: Turbo) -> Part:
-    p = Part('turbo_bearing_housing', 'cast steel', 'loads', 'with oil from above, its drain below, and water round the hot bearing', title='bearing housing of the turbocharger')
+    p = Part('turbo_bearing_housing', 'cast steel', 'loads', 'with oil from above and its drain below', title='bearing housing of the turbocharger')
     pl = T.plate
     body = p.revolve([(12.0, -39.0), (22.0, -39.0), (22.0, -46.8), (pl, -46.8), (pl, -40.0), (52.0, -40.0), (38.0, -32.0), (34.0, -20.0), (34.0, 20.0), (38.0, 30.0), (56.0, 36.0), (72.0, 37.4), (77.4, 40.4), (77.4, 43.0), (60.0, 43.0), (60.0, 42.0), (15.5, 42.0), (15.5, 40.0), (12.0, 40.0)])
-    boss = [p.cyl(11.0, 28.0, 46.0, frame((0, 0, -6), (0, 1, 0))), p.cyl(14.0, 28.0, 48.0, frame((0, 0, -6), (0, -1, 0))), *[p.cyl(9.0, 28.0, 45.0, frame((0, 0, 14), (s, 0, 0))) for s in (-1, 1)]]
+    boss = [*[q.shape(p, -16.0, 0.0) for q in T.ports.values()]]
     body = p.join(body, *boss)
     cuts = [p.cyl(14.0, -26.0, 26.0), p.revolve([(0, -47.5), (22.1, -47.5), (22.1, -43.6), (11.7, -43.6), (11.7, -38.0), (15.5, -38.0), (15.5, -31.5), (12.0, -31.5), (12.0, -26.0), (0, -26.0)]), p.revolve([(0, 25), (12.0, 25), (12.0, 31.0), (17.0, 31.0), (17.0, 38.0), (14.7, 38.0), (14.7, 50.0), (0, 50.0)]),
-            p.revolve([(20.0, 6.0), (29.0, 6.0), (30.0, 26.0), (30.0, 32.0), (21.0, 32.0)])]
-    cuts += [p.cyl(1.6, 10.0, 40.0, frame((0, 0, -6), (0, 1, 0))), p.cyl(5.5, 34.0, 47.0, frame((0, 0, -6), (0, 1, 0)))]
+            ]
+    cuts += [p.cyl(1.6, 10.0, 47.0, frame((0, 0, -6), (0, 1, 0)))]
     cuts += [p.cyl(8.5, 10.0, 49.0, frame((0, 0, -6), (0, -1, 0))), p.box((-7, 7), (-16.4, -12), (-36, 36))]
-    cuts += [p.cyl(4.0, 24.0, 46.0, frame((0, 0, 14), (s, 0, 0))) for s in (-1, 1)]
+    cuts += U_ports(T, p)
     cuts += [p.cyl(3.3, 0, 8.0, q @ at(0, 0, -0.5)) for q in T.screws.places]
     cuts += [p.tube(T.r2 + 32.6, T.r2 + 30.6, -47.5, -45.4)]
     p.cut(body, *cuts)
@@ -228,9 +233,10 @@ def turbine_housing(T: Turbo, inlet) -> Part:
     return p
 
 
-def parts(T: Turbo, inlet) -> list:
-    """(part, frame) of everything in one turbocharger."""
-    out = [(compressor_wheel(T), at()), (turbine(T), at()), (bearing_housing(T), at()), (carrier(T), at()), (heat_shield(T), at()), (compressor_housing(T), at()), (turbine_housing(T, inlet), at())]
+def parts(T: Turbo, inlet, level=0.0) -> list:
+    """(part, frame) of everything in one turbocharger. ``level``: degrees by which the housing of the bearings is turned against the scrolls, so that its drain looks down."""
+    b = turn('Z', level)
+    out = [(compressor_wheel(T), at()), (turbine(T), at()), (bearing_housing(T), b), (carrier(T), b), (heat_shield(T), at()), (compressor_housing(T), at()), (turbine_housing(T, inlet), at())]
     out += list(rotor_parts(T).values())
     ball = stock.bearing('61802')
     for z in (-21.5, 21.5):

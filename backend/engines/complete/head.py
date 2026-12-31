@@ -40,13 +40,13 @@ class HeadPlan:
         cover = [outward(np.eye(4), s * WIDE, TOP, z, (0, 1, 0)) for z in zs for s in (-1, 1)] + [outward(np.eye(4), u, TOP, F1 - 7.0, (0, 1, 0)) for u in (-24, 24)]
         self.cover = Joint('cam cover screw', 6, 6.0, cover, lower='cylinder head', upper='cam cover')
         self.caps = Joint('cam cap screw', 6, 16.0, [outward(np.eye(4), s * self.cam_u + q, self.cam_y, z, (0, 1, 0)) for z in self.bearings for s in (-1, 1) for q in (-18, 18)], head='cap', engage=12.0, lower='cylinder head', upper='cam cap')
-        self.inlet = Joint('inlet flange screw', 6, 7.0, [outward(np.eye(4), inn * SIDE, y, z + q, (inn, 0, 0)) for z in self.z for y, q in ((10.5, -40.0), (10.5, 40.0), (48.0, 0.0))], head='cap', engage=8.5, lower='cylinder head', upper='inlet flange')
+        self.inlet = Joint('inlet flange screw', 6, 7.3, [outward(np.eye(4), inn * SIDE, y, z + q, (inn, 0, 0)) for z in self.z for y, q in ((10.5, -40.0), (10.5, 40.0), (48.0, 0.0))], head='cap', engage=8.5, lower='cylinder head', upper='inlet flange')
         f = injector_place(S, self, 0.0)
         far = (SIDE - abs(f[0, 3])) / abs(f[0, 2])  # along an injector from its tip to the head's face
         self.rail_at = far
         mids = [(a + b) / 2 for a, b in zip(self.z, self.z[1:])] or [self.z[0] - 48.0, self.z[0] + 48.0]
         self.rail = Joint('fuel rail screw', 6, RAIL - far + 2.5 + 9.0, [injector_place(S, self, z) @ at(0, 0, far - 2.5) for z in mids], head='cap', engage=9.0, lower='cylinder head', upper='fuel rail')
-        self.exhaust = Joint('exhaust flange screw', 6, 8.0, [outward(np.eye(4), -inn * SIDE, y, z + q, (-inn, 0, 0)) for z in self.z for y, q in EX_SCREWS], material='screw A286', engage=9.0, lower='cylinder head', upper='exhaust flange')
+        self.exhaust = Joint('exhaust flange screw', 6, 8.4, [outward(np.eye(4), -inn * SIDE, y, z + q, (-inn, 0, 0)) for z in self.z for y, q in EX_SCREWS], material='screw A286', engage=9.0, lower='cylinder head', upper='exhaust flange')
         self.outlets = [outward(np.eye(4), -inn * SIDE, OUT_Y, z, (-inn, 0, 0)) for z in zs]  # water leaves between the exhaust ports: these cut the jacket into rooms, one beside every row of studs
         self.water = Joint('water rail screw', 5, 4.0, [outward(np.eye(4), -inn * SIDE, 9.5, z, (-inn, 0, 0)) for z in ((a + b) / 2 for a, b in zip(self.z, self.z[1:]))], head='cap', engage=7.5, lower='cylinder head', upper='water rail')
         self.finger_plugs = [(s * k['u'], k['y']) for s, k in ((inn, self.pivot('in')), (-inn, self.pivot('ex')))]

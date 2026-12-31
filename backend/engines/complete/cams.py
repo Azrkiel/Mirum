@@ -159,14 +159,15 @@ def finger_part(S, kind) -> Part:
     return p
 
 
-def finger_shaft(S, H) -> Part:
+def finger_shaft(S, H, side=1) -> Part:
+    """``side``: +1 for the one at +u."""
     z0, z1 = H.front + 4.0 + 0.5, H.rear - 8.0
-    p = Part(f'finger_shaft_{H.m + 1}', 'bearing steel', 'loads', 'hollow: it also brings the oil to the fingers and the cams', title=f'shaft of the cam fingers, bank {H.m + 1}')
+    p = Part(f'finger_shaft_{H.m + 1}' + ('' if side > 0 else '_left'), 'bearing steel', 'loads', 'hollow: it also brings the oil to the fingers and the cams', title=f'shaft of the cam fingers, bank {H.m + 1}')
     body = p.tube(S.finger_shaft, 2.0, z0, z1)
     holes = []
     for z in H.z:
-        holes += [p.cyl(0.9, 0, 6, frame((0, 0, z + q), (-1, 0.4, 0), (0, 0, 1))) for q in (-S.valve_z, S.valve_z)]
-    holes += [p.cyl(0.9, 0, 6, frame((0, 0, z), (-0.5, 0.8, 0), (0, 0, 1))) for z in H.bearings]
+        holes += [p.cyl(0.9, 0, 6, frame((0, 0, z + q), (-side, 0.4, 0), (0, 0, 1))) for q in (-S.valve_z, S.valve_z)]
+    holes += [p.cyl(0.9, 0, 6, frame((0, 0, z), (-0.5 * side, 0.8, 0), (0, 0, 1))) for z in H.bearings]
     p.cut(body, *holes)
     return p
 
