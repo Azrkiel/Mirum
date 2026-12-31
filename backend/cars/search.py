@@ -19,7 +19,7 @@ import numpy as np
 
 from . import motor
 from .car import NAMES, PLACES, SEATS, Built, Plan, decode, encode
-from .judge import judge
+from .judge import judge, score_batch
 
 
 POWER = (800e3, 2600e3)  # W of all engines together
@@ -103,6 +103,19 @@ def score(plan: Plan, u, fix=None) -> float:
         return 1e6
 
 
+def score_many(plan, rows, fix=None):
+    """Score one generation in input order, preserving repeated candidates."""
+    from itertools import islice
+    from .accelerator import BATCH
+
+    stream = iter(rows)
+    chunks = []
+    while batch := list(islice(stream, BATCH)):
+        cars = [Built(plan, decode(row)) for row in batch]
+        chunks.append(score_batch(cars, fix))
+    return np.concatenate(chunks) if chunks else np.empty(0)
+
+
 def grow(task: tuple) -> Grown:
     """The numbers of one plan, searched for some generations."""
     from engines.evolve import Evolution
@@ -113,11 +126,11 @@ def grow(task: tuple) -> Grown:
     tried = 0
     if start is None:
         u = rng.random((2 * many, len(NAMES)))
-        values = [score(plan, x, fix) for x in u]
+        values = score_many(plan, u, fix)
         start, tried = u[int(np.argmin(values))], len(u)
     walk = Evolution(start, sigma=sigma, many=many, seed=seed)
     for _ in range(rounds):
-        walk.tell(np.array([score(plan, x, fix) for x in walk.ask()]))
+        walk.tell(score_many(plan, walk.ask(), fix))
         tried += many
         if walk.spread < 1.5e-3:
             break
@@ -153,8 +166,10 @@ def evolve(brief: Brief = Brief(), *, engines: list | None = None, effort: str =
         plans = []
         for _ in range(100 * how['plans']):  # one engine alone allows only so many plans
             plan = random_plan(rng, brief, engines)
-            if plan not in plans and len(plans) < how['plans']:
+            if plan not in plans:
                 plans.append(plan)
+                if len(plans) == how['plans']:
+                    break
         say(f'{len(plans)} random plans')
         herd = go([(q, None, 0.25, how['first'], how['many'], seeds(), 'random') for q in plans])
         history.append(note(0, herd))
@@ -245,7 +260,7 @@ def tune(step: dict, *, rounds=80, many=16, seed=0) -> dict:
         return u
     walk = Evolution(np.asarray(step['numbers'], float)[k], sigma=0.05, many=many, seed=seed)
     for _ in range(rounds):
-        walk.tell(np.array([score(plan, whole(x), solved) for x in walk.ask()]))
+        walk.tell(score_many(plan, (whole(x) for x in walk.ask()), solved))
     best = earned(plan, min((np.asarray(step['numbers'], float), whole(walk.best)), key=lambda u: score(plan, u, solved)), solved)
     q = judge(Built(plan, decode(best)), solved=solved)
     return {**step, 'numbers': best, 'value': q['value'], 'time': q['time'], 'top': q['top'], 'bad': q['bad'], 'misses': {n: round(m, 3) for n, m in q['misses'].items() if m > 0.001}}

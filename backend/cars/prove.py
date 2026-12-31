@@ -6,7 +6,7 @@ from dataclasses import replace
 import numpy as np
 
 from . import road, shells, wires
-from .car import Built, read
+from .car import Built, air_binding, read
 from .judge import LIMITS, judge
 from .suspension import design
 from .tyres import RATED, SHOWN
@@ -53,6 +53,15 @@ def prove(record: dict, *, solver=None, circuit=None, say=lambda text: None) -> 
     if solver:
         say('Solving the air in 3D')
         solved = [solver(car, fast) for fast in (False, True)]
+    elif solved is not None:
+        binding = record.get('air_binding')
+        try:
+            matches = binding and binding == air_binding(record)
+        except (TypeError, ValueError):
+            matches = False
+        if not matches:
+            say('Ignoring stale or unbound air; using the quick estimate. Use --air for a fresh solve.')
+            solved = None
     detail = judge(car, solved=solved and tuple(solved), detail=True)
     checks = [{'name': name[0].upper() + name[1:], 'passed': bool(m <= 0.005), 'says': 'kept' if m <= 0 else f'{m:.1%} over'} for name, m in detail['misses'].items()]
     say('Finite elements for the tub')

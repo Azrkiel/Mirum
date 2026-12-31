@@ -4,6 +4,9 @@
 !.env.example
 .hermes/
 
+# Local Rust vehicle scorer (platform-specific build products)
+/.vehicle-native/
+
 # Python
 __pycache__/
 *.py[cod]

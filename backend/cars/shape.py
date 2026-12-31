@@ -141,7 +141,7 @@ class Shell:
             whole = whole + there * np.maximum(size, 1e-3) ** -MELT
         return whole ** (-1 / MELT)
 
-    def _outline(self, x, count=RAYS):
+    def _columns(self, x, count):
         """(y, z) round the left half of the section at every ``x``, from the middle below to the middle above.
 
         Every form has its widest line at the same height, and gets no deeper away from it. So above that line the skin is a height over y, and below it a depth, each found in one go; nothing can hide behind a fender."""
@@ -156,6 +156,11 @@ class Shell:
         half = a
         n = count // 2 + 1
         y = half * (1 - (1 - np.linspace(0, 1, n)[None]) ** 2.6)  # columns crowd where the side stands upright
+        return rows, y
+
+    def _outline(self, x, count=RAYS):
+        rows, y = self._columns(x, count)
+        low = rows[0][2]
         found = []
         for sign, far in ((-1, 1.4 * np.max(rows[0][4]) + 0.05), (1, 1.4 * max(float(np.max(rows[0][3])), self.canopy.top, 0.3))):
             a, b = np.zeros_like(y), np.full_like(y, far)
@@ -168,11 +173,11 @@ class Shell:
         below[:, -1] = above[:, -1] = low[:, 0]
         return np.concatenate([y, y[:, -2::-1]], axis=1), np.concatenate([below, above[:, -2::-1]], axis=1)
 
-    def section(self, s, count: int, rays=RAYS):
+    def section(self, s, count: int, rays=RAYS, *, outline=None):
         """(y, z) in mm of the left half at each ``s``, ``count`` points evenly spaced from the middle below to the middle above."""
         s = np.atleast_1d(np.asarray(s, float))
         x = self.x_of(s) / 1e3
-        y, z = self._outline(x, rays)
+        y, z = self._outline(x, rays) if outline is None else outline(self, x, rays)
         steps = np.hypot(np.diff(y, axis=1), np.diff(z, axis=1))
         along = np.concatenate([np.zeros((len(s), 1)), np.cumsum(steps, axis=1)], axis=1)
         total = along[:, -1:]
@@ -186,9 +191,9 @@ class Shell:
         out[0, :, 0] = out[0, :, -1] = 0.0
         return out[0] * 1e3, out[1] * 1e3
 
-    def grid(self, along: int, around: int, s=None, rays=RAYS) -> np.ndarray:
+    def grid(self, along: int, around: int, s=None, rays=RAYS, *, outline=None) -> np.ndarray:
         s = np.linspace(0, 1, along) if s is None else np.asarray(s, float)
-        y, z = self.section(s, around, rays)
+        y, z = self.section(s, around, rays, outline=outline)
         return np.stack([np.broadcast_to(self.x_of(s)[:, None], y.shape), y, z], axis=-1)
 
     def areas(self, x) -> np.ndarray:
@@ -199,7 +204,17 @@ class Shell:
     # ---- sizes, in metres
     @cached_property
     def sized(self) -> dict:
-        g = self.grid(56, 45, rays=67) / 1e3
+        return self._sizes()
+
+    def prepare_sizes(self, cache, outline):
+        """Share only equal geometric definitions within one population chunk."""
+        key = (self.long, self.lines, self.canopy, self.fenders)
+        if key not in cache:
+            cache[key] = self._sizes(outline)
+        self.sized = cache[key].copy()
+
+    def _sizes(self, outline=None):
+        g = self.grid(56, 45, rays=67, outline=outline) / 1e3
         a, b, c, d = g[:-1, :-1], g[1:, :-1], g[1:, 1:], g[:-1, 1:]
         cross = np.cross(c - a, d - b) / 2
         area = np.linalg.norm(cross, axis=-1)

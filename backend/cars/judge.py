@@ -52,14 +52,13 @@ def runner(car: Built, slow: dict, fast: dict) -> road.Runner:
         lost = car.fan['watts'] / 0.85
         fan = {'fan': car.fan['force'], 'fan_front': v['suck_front']}
     curve = (tuple(curve[:, 0]), tuple(np.maximum(curve[:, 1] * n - lost, 1e3)))
-    down, quick = slow['front'] + slow['rear'], fast['front'] + fast['rear']
     more = {}
     if p.hybrid:
         watts = v['motors'] * 1e3
         more = {'motors': watts, 'motors_torque': watts / (100 / 3.6 / car.tyres[0].rolling), 'battery': car.pack['joules']}
     stiff = 0.5 * (v['stiff_front'] + v['stiff_rear'])
     return road.Runner(mass=car.mass, front=car.on_front, height=car.centre[1], wheelbase=a['wheelbase'], track=float(np.mean(car.tracks)), drag=slow['drag'], down_front=slow['front'], down_rear=slow['rear'], tyre_front=car.tyres[0],
-                       tyre_rear=car.tyres[1], power=c['power'] * n, drive=p.drive, split=v['split'], slip=slow['drag'] - fast['drag'], keeps=max(quick, 0.0) / down if down > 0.05 else 0.0, curve=curve, gears=gears(car), spin=c['spin'] * n + 0.03,
+                       tyre_rear=car.tyres[1], power=c['power'] * n, drive=p.drive, split=v['split'], slip=slow['drag'] - fast['drag'], fast_areas=(fast['front'], fast['rear']), curve=curve, gears=gears(car), spin=c['spin'] * n + 0.03,
                        shift=0.03, lag=0.35 if c['turbo'] else 0.0, compound=TRACK, held=0.94, roll_front=v['roll_front'], tuck=1 - 0.010 * max(stiff - 2.2, 0), brake_area=0.9 * slow['wing']['area'], **fan, **more)
 
 
@@ -192,16 +191,36 @@ def places(car: Built) -> dict:
     return miss
 
 
-def judge(car: Built, *, solved: tuple | None = None, detail: bool = False, hasty: bool = False) -> dict:
-    """``solved``: what ``flow.solve`` found for the track and for top speed, each with drag, down and at."""
-    v, c, p, (f, r) = car.v, car.card, car.plan, car.tyres
-    mass, n = car.mass, p.engines
+def _prepare(car, solved, hasty, size_cache=None):
+    if size_cache is not None:
+        from .accelerator import outline
+        car.shell().prepare_sizes(size_cache, outline)
     miss = places(car)
     crowded = sum(max(m, 0.0) for m in miss.values())
     if hasty and crowded > 0.6:  # parts that stick out make a car whose air and laps mean nothing: a search first puts everything in its place, and any car in which all has room is better than any in which it has not
-        return {'value': 1e5 * (1 + crowded), 'bad': crowded, 'misses': miss, 'time': np.inf}
+        return None, {'value': 1e5 * (1 + crowded), 'bad': crowded, 'misses': miss, 'time': np.inf}
+    if size_cache is not None:
+        car.shell(True).prepare_sizes(size_cache, outline)
     slow, fast = air.whole(car, False, solved and solved[0]), air.whole(car, True, solved and solved[1])
     run = runner(car, slow, fast)
+    return (car, slow, fast, miss, run), None
+
+
+def judge(car: Built, *, solved: tuple | None = None, detail: bool = False, hasty: bool = False) -> dict:
+    """``solved``: what ``flow.solve`` found for the track and for top speed, each with drag, down and at."""
+    prepared, rejected = _prepare(car, solved, hasty)
+    if rejected is not None:
+        return rejected
+    run = prepared[-1]
+    lap = road.lap(run, *_ring(), detail=True)
+    back = road.there_and_back(run)
+    return _finish(prepared, lap, back, detail)
+
+
+def _finish(prepared, lap, back, detail):
+    car, slow, fast, miss, run = prepared
+    v, c, p, (f, r) = car.v, car.card, car.plan, car.tyres
+    mass, n = car.mass, p.engines
     miss['height'] = slow['size']['height'] / LIMITS['height'] - 1
     # top speed
     reach = road.top_speed(run)
@@ -216,10 +235,6 @@ def judge(car: Built, *, solved: tuple | None = None, detail: bool = False, hast
     miss['side wind at top speed'] = straight['gust'] / LIMITS['gust'] - 1
     share = min(road.resists(run, RATED, True) * RATED / run.passes / run.power, 1.0)
     miss['cooling at top speed'] = air.cooling(car, RATED, float(share), fast=True)['short']
-    # track
-    s, bend = _ring()
-    lap = road.lap(run, s, bend, detail=True)
-    back = road.there_and_back(run)
     duty = min(max(lap['duty'], 0.2), 1.0)
     miss['cooling on the track'] = air.cooling(car, 0.80 * float((lap['v'] * lap['t']).sum() / lap['time']), duty)['short']
     speed = np.linspace(20, lap['fastest'], 12)
@@ -244,8 +259,49 @@ def judge(car: Built, *, solved: tuple | None = None, detail: bool = False, hast
     if p.fan:
         miss['fan'] = car.fan['press'] / 9000 - 1
     bad = sum(min(max(m, 0.0), 3.0) if np.isfinite(m) else 3.0 for m in miss.values())
-    total = lap['time'] + back['time']
-    out = {'time': total, 'lap': lap['time'], 'back': back['time'], 'top': reach, 'mass': mass, 'kerb': car.kerb, 'bad': float(bad), 'misses': {k: float(m) for k, m in miss.items()}, 'value': float(min(total, 400.0) + 1000 * bad + min(bad, 0.02) * 50)}
+    # Search time includes a penalty; back_run.time is the physical result or None.
+    total = lap['time'] + back['cost']
+    out = {'time': total, 'lap': lap['time'], 'back': back['cost'], 'top': reach, 'mass': mass, 'kerb': car.kerb, 'bad': float(bad), 'misses': {k: float(m) for k, m in miss.items()}, 'value': float(min(total, 400.0) + 1000 * bad + min(bad, 0.02) * 50)}
     if detail:
         out.update(runner=run, slow=slow, fast=fast, lap_run=lap, back_run=back, straight=straight, brakes=heat, tyres_on=on, tyre_bend=held, sink=sink, stretch=[float(stretch(t, RATED)) for t in (f, r)], share=float(share), duty=duty)
     return out
+
+
+def score_batch(cars, solved):
+    """Reject crowded cars before allocating force tables. Preserve row order."""
+    from .accelerator import integrate
+
+    penalties = (ValueError, FloatingPointError, np.linalg.LinAlgError, ZeroDivisionError)
+    scores = np.full(len(cars), 1e6)
+    ready = []
+    size_cache = {}
+    for index, car in enumerate(cars):
+        try:
+            prepared, rejected = _prepare(car, solved, True, size_cache)
+        except penalties:
+            continue
+        if rejected is not None:
+            scores[index] = rejected['value']
+        else:
+            ready.append((index, prepared))
+
+    def evaluate(group):
+        try:
+            results = integrate([item[-1] for _, item in group], *_ring())
+        except penalties:
+            # Bisect numerical failures on the same backend. A failed singleton
+            # keeps its scalar penalty. Native runtime errors still propagate.
+            if len(group) > 1:
+                middle = len(group) // 2
+                evaluate(group[:middle])
+                evaluate(group[middle:])
+            return
+        for (index, prepared), (lap, cost) in zip(group, results, strict=True):
+            try:
+                scores[index] = _finish(prepared, lap, {'cost': cost}, False)['value']
+            except penalties:
+                continue
+
+    if ready:
+        evaluate(ready)
+    return scores

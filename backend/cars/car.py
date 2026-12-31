@@ -4,6 +4,8 @@ The numbers are mostly *extras*: how much longer, higher or wider than the least
 from the numbers; ``judge.py`` drives it and holds it against its limits. Metres, kilograms, x from the nose, z from the road."""
 from __future__ import annotations
 
+import hashlib
+import json
 from dataclasses import dataclass, field, fields, replace
 from functools import cached_property
 
@@ -453,6 +455,17 @@ class Built:
 def disc_kg(across, thick) -> float:
     """A vented disc of carbon and silicon carbide with its bell."""
     return np.pi / 4 * across**2 * (1 - 0.58**2) * thick * 0.62 * 2450 + 1.4
+
+
+def air_binding(record: dict) -> str:
+    """Bind both air modes to the serialized design and coefficients, not to a file name.
+
+    Bump the version when the aerodynamic geometry or solver convention changes.
+    A match detects stale edits; it is not proof of a fresh CFD run.
+    """
+    payload = [record[key] for key in ('plan', 'engine', 'numbers', 'solved')]
+    raw = json.dumps(payload, sort_keys=True, separators=(',', ':'), allow_nan=False)
+    return 'air-v1:' + hashlib.sha256(raw.encode()).hexdigest()
 
 
 def read(data: dict) -> Built:

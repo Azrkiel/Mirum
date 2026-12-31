@@ -16,6 +16,28 @@ A folder comes out with `view.html` (the car in 3D: hide the shell, pull it apar
 No finished car and no ready-made engine lies in Mirum's code. A search starts by growing its engines from random ones, as [`mirum engine`](../engines/engine.md) does: for a car with one strong engine, for one or two of a middling size, and for two small ones. `car.json` holds the numbers
 of its engine too, so the file alone is enough to build the car again.
 
+## Rescoring a saved car
+
+The scorecard identifies the body airflow as a quick estimate or 3D coefficients. Mirum checks the saved coefficients against the plan, engine and dimensions in `car.json`. If any of them changed, or the file predates this check, Mirum discards the saved airflow and uses the quick estimate. Run `mirum car my-car/car.json --air` with OpenFOAM installed for a new solve. The binding detects edits, not the accuracy of the original solve.
+
+The road model uses the high-speed front and rear loads separately. A car that never reaches 400 km/h gets a search penalty, not a reported sprint time. Initial sampling stops when the population fills, so the same seed can take a different path from older versions. Keep the source revision with the seed for comparisons.
+
+## Optional Rust scoring for a local search
+
+From the checkout root, use Python 3.12 with Mirum's dependencies and a stable Rust compiler and linker:
+
+```sh
+python scripts/vehicle_scoring.py test
+python scripts/vehicle_scoring.py bench my-car/car.json
+python scripts/vehicle_scoring.py car --effort quick --seed 3 --no-air
+```
+
+`test` also needs pytest and Hypothesis. Omit the file from `bench` to use the repository's test engine. It compares two populations of eight against scalar Python, with a warm-up and five alternating timed pairs. It checks scores and rank order, not manufacturing suitability or solver fidelity.
+
+The launcher compiles `backend/cars/vehicle.rs` into `.vehicle-native/` and selects that library only for this process and its workers. A missing or incompatible requested library is an error. Normal `mirum car` uses Python unless `MIRUM_VEHICLE_LIB` names an absolute path to a trusted build. Rust is not required for normal installs.
+
+Search scores up to 64 candidates at a time, discards crowded plans before track simulation and shares dimensions only for identical shell definitions within the chunk. Rust computes the vertical outline intersections and the fixed-step sprint and lap loops. Python still supplies the force curves and grades the result. The final scorecard, CAD and CFD paths retain the reference implementation. No search result replaces a final check.
+
 ## What it is after
 
 A car has to have the power, the gears, the cooling, the tyres and the stability for 530 km/h, the highest speed that any tyre for road cars is reported to be rated for ([sources](sources.md)). Above that speed nothing more is asked for, because no tyre could show it.

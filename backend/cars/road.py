@@ -3,6 +3,7 @@
 A ``Runner`` is everything that the motion depends on. Real cars are given as one from published figures (``published.py``), Mirum's own come from ``car.py``."""
 from __future__ import annotations
 
+from bisect import bisect_right
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -49,6 +50,8 @@ class Runner:
     roll_front: float = 0.55  # share of the leaning that the front springs hold
     tuck: float = 1.0  # what the suspension makes of the tyres in a bend: 1 keeps them flat on the road
 
+    fast_areas: tuple[float, float] | None = None  # front and rear m²; published cars may only give keeps
+
     @property
     def passes(self) -> float:
         """Share of the power that arrives at the wheels."""
@@ -57,12 +60,18 @@ class Runner:
 
 def loads(car: Runner, v, ax=0.0, fast=False):
     """N on the front and on the rear axle at speed ``v`` and acceleration ``ax``."""
-    share = car.keeps if fast else 1.0
-    q = 0.5 * AIR * np.asarray(v, float) ** 2 * share
+    front_area, rear_area = car.down_front, car.down_rear
+    if fast:
+        if car.fast_areas is None:
+            front_area *= car.keeps
+            rear_area *= car.keeps
+        else:
+            front_area, rear_area = car.fast_areas
+    q = 0.5 * AIR * np.asarray(v, float) ** 2
     fan = 0.0 if fast else car.fan
     shift = car.mass * np.asarray(ax) * car.height / car.wheelbase
-    front = car.mass * G * car.front + q * car.down_front + fan * car.fan_front - shift
-    rear = car.mass * G * (1 - car.front) + q * car.down_rear + fan * (1 - car.fan_front) + shift
+    front = car.mass * G * car.front + q * front_area + fan * car.fan_front - shift
+    rear = car.mass * G * (1 - car.front) + q * rear_area + fan * (1 - car.fan_front) + shift
     return np.maximum(front, 0.0), np.maximum(rear, 0.0)
 
 
@@ -151,31 +160,46 @@ def geared(car: Runner) -> float:
 SPEEDS = (100, 200, 250, 300, 400, 500)
 
 
-def sprint(car: Runner, *, to: float = 400.0, fast: bool = False, step: float = 0.004, last: float = 90.0) -> dict:
-    """From standing, flat out: s and m to every round speed, and to 402 m. ``to`` in km/h: where it stops."""
+def _sprint_table(car, fast):
     table = np.concatenate([np.linspace(0.5, 40, 80), np.linspace(41, 180, 140)])
     with_, gear = pushes(car, table, fast)
     without = pushes(car, table, fast, motors=False)[0] if car.motors else with_
     back = resists(car, table, fast)
     heavy = car.mass * inertia(car, gear)
-    a_with, a_without = ((x - back) / heavy for x in (with_, without))
-    held = holds(car, table, 0.0, fast)[1]
+    return table, (with_ - back) / heavy, (without - back) / heavy, gear, back
+
+
+def sprint(car: Runner, *, to: float = 400.0, fast: bool = False, step: float = 0.004, last: float = 90.0) -> dict:
+    """From standing, flat out: s and m to every round speed, and to 402 m. ``to`` in km/h: where it stops."""
+    table, a_with, a_without, gear, back = _sprint_table(car, fast)
+    # All three curves share a grid. Find the interval once per step and
+    # interpolate Python scalars, clamping outside the grid as np.interp does.
+    grid = table.tolist()
+    inverse = (1.0 / np.diff(table)).tolist() + [0.0]
+    a_with, a_without, gear, back = (row.tolist() for row in (a_with, a_without, gear, back))
+    for row in (a_with, a_without, gear, back):
+        row.append(row[-1])
     v, x, t, wait, now, full, left = 0.0, -car.launch, 0.0, 0.0, 0, 0.35, car.battery
     out = {'speed': {}, 'far': {}, 'trace': []}
     clock = None
-    del held
     while t < last and v * 3.6 < to:
-        a = float(np.interp(v, table, a_with if left > 0 else a_without))
-        g = int(np.interp(v, table, gear))
+        i = bisect_right(grid, v) - 1
+        if i < 0:
+            i, fraction = 0, 0.0
+        else:
+            fraction = (v - grid[i]) * inverse[i]
+        accel = a_with if left > 0 else a_without
+        a = accel[i] + fraction * (accel[i + 1] - accel[i])
+        g = int(gear[i] + fraction * (gear[i + 1] - gear[i]))
         if g > now:
             now, wait = g, car.shift
         if car.lag and full < 1:
             full = min(1.0, full + step / car.lag * (1.1 - full) * 2)
-            a = min(a, (a + float(np.interp(v, table, back)) / car.mass) * max(full, 0.35) if v > 15 else a)
+            a = min(a, (a + (back[i] + fraction * (back[i + 1] - back[i])) / car.mass) * max(full, 0.35) if v > 15 else a)
         coasting = wait > 0
         if coasting:
             wait -= step
-            a = -float(np.interp(v, table, back)) / car.mass
+            a = -(back[i] + fraction * (back[i + 1] - back[i])) / car.mass
         if left > 0 and car.motors:
             left -= min(car.motors, 1e9) * step
         v2 = max(v + a * step, 0.0)
@@ -226,8 +250,7 @@ def corners(car: Runner, v, ax=0.0):
 SLIPS = np.radians(4.5)  # angle that the tyres need at their limit: it holds the car back in every bend
 
 
-def lap(car: Runner, s: np.ndarray, bend: np.ndarray, *, detail: bool = False):
-    """Seconds round a closed track: ``s`` (m) along it, ``bend`` (1/m) at each point. As fast as the tyres allow in every bend, braking as late and pushing as early as they allow in between."""
+def _lap_table(car, s, bend):
     table = np.linspace(1.0, 160.0, 160)
     side, brake = LAPS * corners(car, table), LAPS * brakes(car, table)
     push, gear = pushes(car, table)
@@ -245,46 +268,61 @@ def lap(car: Runner, s: np.ndarray, bend: np.ndarray, *, detail: bool = False):
     ratio = np.minimum.accumulate(ratio)
     limit = np.interp(-k, -ratio, table)
     limit = np.where(k < ratio[-1], most, limit)
-    n, ds = len(s), np.diff(np.append(s, s[-1] + (s[1] - s[0])))
+    ds = np.diff(np.append(s, s[-1] + (s[1] - s[0])))
+    return table, back, k, ds, limit, (side, brake, push / heavy, back / heavy, able, without / heavy)
+
+
+def lap(car: Runner, s: np.ndarray, bend: np.ndarray, *, detail: bool = False):
+    """Seconds round a closed track: ``s`` (m) along it, ``bend`` (1/m) at each point. As fast as the tyres allow in every bend, braking as late and pushing as early as they allow in between."""
+    table, back, k, ds, limit, curves = _lap_table(car, s, bend)
+    n = len(s)
     start = int(np.argmin(limit))
     order = [(start + i) % n for i in range(n + 1)]
-    v = limit.copy()
     lim, kk, dd = limit.tolist(), k.tolist(), ds.tolist()
-    gain = 1.0
-    tb = [x.tolist() for x in (side, brake, push / heavy, back / heavy, able, without / heavy)]
+    tb = [x.tolist() for x in curves]
 
-    def at(row, x):
-        i = min(max(int(x) - 1, 0), 158)
-        return row[i] + (row[i + 1] - row[i]) * (x - table[i])
-    del gain
-    vs = v.tolist()
-    spent, charged = 0.0, car.battery
+    def at(row, i, fraction):
+        return row[i] + (row[i + 1] - row[i]) * fraction
+
+    vs = lim.copy()
+    charged = car.battery
+    slip = float(SLIPS)
     for a, b in zip(order, order[1:]):  # forwards: pushing
         x = vs[a]
-        ay, top = x * x * kk[a], at(tb[0], x)
+        # The uniform 1..160 m/s grid has one bracket per track point.
+        i = min(int(x) - 1, 158)
+        fraction = x - (i + 1)
+        ay, top = x * x * kk[a], at(tb[0], i, fraction)
         left = max(1 - (ay / max(top, 1e-6)) ** 2, 0.0) ** 0.5
         motor = car.motors and charged > 0
-        ahead = min(at(tb[2 if motor or not car.motors else 5], x), at(tb[4], x) * left) - at(tb[3], x) - ay * SLIPS * 0.6
+        ahead = min(at(tb[2 if motor or not car.motors else 5], i, fraction), at(tb[4], i, fraction) * left) - at(tb[3], i, fraction) - ay * slip * 0.6
         if motor and ahead > 0:
             charged -= car.motors * dd[a] / max(x, 1)
         new = max(x * x + 2 * ahead * dd[a], 1.0) ** 0.5
         vs[b] = min(new, lim[b]) if b != start or a == order[-2] else vs[b]
     vs[start] = lim[start]
-    for a, b in zip(order[::-1], order[::-1][1:]):  # backwards: braking
+    for a, b in zip(reversed(order), reversed(order[:-1])):  # backwards: braking
         x = vs[a]
-        ay, top = x * x * kk[a], at(tb[0], x)
+        # The uniform 1..160 m/s grid has one bracket per track point.
+        i = min(int(x) - 1, 158)
+        fraction = x - (i + 1)
+        ay, top = x * x * kk[a], at(tb[0], i, fraction)
         left = max(1 - (ay / max(top, 1e-6)) ** 2, 0.0) ** 0.5
-        slow = at(tb[1], x) * left + at(tb[3], x) * (1 - left)
+        slow = at(tb[1], i, fraction) * left + at(tb[3], i, fraction) * (1 - left)
         vs[b] = min(vs[b], (x * x + 2 * slow * dd[b]) ** 0.5)
     v = np.array(vs)
+    return _lap_result(car, bend, table, back, ds, v, detail)
+
+
+def _lap_result(car, bend, table, back, ds, v, detail):
     after = np.roll(v, -1)
     t = 2 * ds / (v + after)
     if not detail:
         return float(t.sum())
     ax = (after**2 - v**2) / 2 / ds
-    pushing = np.maximum(car.mass * ax + np.interp(v, table, back), 0) * v * (ax > -0.5)
-    braking = np.maximum(-car.mass * ax - np.interp(v, table, back), 0) * v
-    del spent
+    resistance = np.interp(v, table, back)
+    pushing = np.maximum(car.mass * ax + resistance, 0) * v * (ax > -0.5)
+    braking = np.maximum(-car.mass * ax - resistance, 0) * v
     return {'time': float(t.sum()), 'v': v, 't': t, 'ax': ax, 'ay': v**2 * bend, 'push_j': float((pushing * t).sum()), 'brake_w': braking, 'duty': float((pushing * t).sum() / t.sum() / (car.power * car.passes)), 'fastest': float(v.max()), 'slowest': float(v.min())}
 
 
@@ -314,9 +352,10 @@ def ring() -> tuple[np.ndarray, np.ndarray]:
 
 
 def there_and_back(car: Runner) -> dict:
-    """0 to 400 km/h and back to standing; when a car never gets there, the seconds grow smoothly with what is missing."""
+    """0 to 400 km/h and back to standing; only the search cost is defined when the car never gets there."""
     run = sprint(replace(car, launch=0.0), to=400.001, fast=False)
     if 400 in run['speed']:
         t, x = stop(car, 400 / 3.6)
-        return {'time': run['speed'][400] + t, 'up': run['speed'][400], 'down': t, 'far': run['far'][400] + x, 'run': run}
-    return {'time': 60.0 + (400 - run['v'] * 3.6) * 0.5, 'up': np.inf, 'down': np.inf, 'far': np.inf, 'run': run}
+        elapsed = run['speed'][400] + t
+        return {'time': elapsed, 'cost': elapsed, 'up': run['speed'][400], 'down': t, 'far': run['far'][400] + x, 'run': run}
+    return {'time': None, 'cost': 60.0 + (400 - run['v'] * 3.6) * 0.5, 'up': np.inf, 'down': np.inf, 'far': np.inf, 'run': run}

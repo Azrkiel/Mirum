@@ -16,7 +16,7 @@ def read(path: Path, engine=None) -> dict:
     try:
         data = json.loads(file.read_text(encoding='utf-8'))
         if engine:
-            data = {k: x for k, x in data.items() if k != 'solved'} | {'plan': {**data['plan'], 'engine': engine.key}, 'engine': engine.card['engine']}  # another engine can change the skin, and with it the air
+            data = {k: x for k, x in data.items() if k not in ('solved', 'air_binding')} | {'plan': {**data['plan'], 'engine': engine.key}, 'engine': engine.card['engine']}  # another engine can change the skin, and with it the air
         if 'plan' in data and 'engine' not in data:
             raise SizeError(f'{file} names its engine, but its numbers are not in it. Give the engine too: --engine engine.json')
         use_backend()

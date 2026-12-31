@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .car import air_binding
 from .tyres import RATED, SHOWN
 
 NOTE = ('A prediction, not a measurement, and not a car that is ready to build or to drive on a road. Not simulated: crash with folding parts (energy and lengths are summed), tyres above the speed that their makers test, how the body bends in the wind, '
@@ -73,8 +74,9 @@ def facts(proof: dict) -> list:
     hp = 1 / 0.7457
     up = back['run']['speed']
     free = f'{d["top"] * 3.6:.0f} km/h, likely range {s[0]:.0f} to {s[2]:.0f} km/h'
-    return [['Top speed', f'{min(d["top"], RATED) * 3.6:.0f} km/h' + (', where the tyres set the end' if d['top'] >= RATED * 0.999 else '')], ['what power, air and gears would allow', free], ['Fastest measured car that is sold (Yangwang U9 Xtreme, one way)', f'{SHOWN * 3.6:.1f} km/h'], ['Highest speed that a tyre is reported to be rated for', f'{RATED * 3.6:.0f} km/h'],
-            ['0 to 100, 200, 300, 400 km/h', ', '.join(f'{up[k]:.1f}' for k in (100, 200, 300, 400) if k in up) + ' s'], ['0 to 400 to 0 km/h', f'{back["time"]:.1f} s'], ['Lap of the test track', f'{d["lap"]:.1f} s'], ['the same lap, real cars in the same simulator', ', '.join(f'{name} {t:.1f} s' for name, t in others())],
+    return [['Body airflow', '3D coefficients' if proof['solved'] else 'Quick estimate'],
+            ['Top speed', f'{min(d["top"], RATED) * 3.6:.0f} km/h' + (', where the tyres set the end' if d['top'] >= RATED * 0.999 else '')], ['what power, air and gears would allow', free], ['Fastest measured car that is sold (Yangwang U9 Xtreme, one way)', f'{SHOWN * 3.6:.1f} km/h'], ['Highest speed that a tyre is reported to be rated for', f'{RATED * 3.6:.0f} km/h'],
+            ['0 to 100, 200, 300, 400 km/h', ', '.join(f'{up[k]:.1f} s' if k in up else 'not reached' for k in (100, 200, 300, 400))], ['0 to 400 to 0 km/h', f'{back["time"]:.1f} s' if back['time'] is not None else '400 km/h not reached'], ['Lap of the test track', f'{d["lap"]:.1f} s'], ['the same lap, real cars in the same simulator', ', '.join(f'{name} {t:.1f} s' for name, t in others())],
             ['Power, likely', f'{c["power"] * n / 1e3:.0f} kW ({c["power"] * n / 1e3 * hp:.0f} hp)'], ['likely range', f'{c["low"] * n / 1e3:.0f} to {c["high"] * n / 1e3:.0f} kW'], ['Weight, full of fuel, no driver', f'{car.kerb:.0f} kg'], ['with driver and half a tank', f'{car.mass:.0f} kg'],
             ['On the front wheels', f'{car.on_front:.0%}'], ['Drag area at top speed', f'{d["fast"]["drag"]:.3f} m2'], ['Drag area on the track', f'{d["slow"]["drag"]:.3f} m2'], ['Pressed down at 250 km/h on the track', f'{0.6 * (250 / 3.6)**2 * (d["slow"]["front"] + d["slow"]["rear"]) / 9.81 + (car.fan["force"] / 9.81 if car.plan.fan else 0):.0f} kg' + (f', {car.fan["force"] / 9.81:.0f} of them by the fan' if car.plan.fan else '')],
             ['Length, width, height', f'{car.at["end"]:.2f} x {car.v["wide"]:.2f} x {d["slow"]["size"]["height"]:.2f} m'], ['Tub, finite elements', f'{proof["twist"]["stiff"]:,.0f} Nm per degree']]
@@ -104,6 +106,7 @@ def record(car, solved=None) -> dict:
     out = {'made_by': 'mirum car', **car.record()}
     if solved:
         out['solved'] = [{k: round(float(q[k]), 5) for k in ('drag', 'front', 'rear')} for q in solved]
+        out['air_binding'] = air_binding(out)
     return out
 
 
