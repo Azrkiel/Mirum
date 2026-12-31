@@ -211,28 +211,34 @@ def sprint(car: Runner, *, to: float = 400.0, fast: bool = False, step: float = 
     back = resists(car, table, fast)
     heavy = car.mass * inertia(car, gear)
     a_with, a_without = ((x - back) / heavy for x in (with_, without))
-    held = holds(car, table, 0.0, fast)[1]
+    rows = {k: x.tolist() for k, x in (('with', a_with), ('without', a_without), ('gear', np.asarray(gear, float)), ('back', back / car.mass), *((('draw', draw), ('between', between)) if draw is not None else ()))}
+    speeds, warms = table.tolist(), LOSES / max(car.battery_out, 1.0)
+
+    def at(key):
+        row = rows[key]
+        return row[i] + (row[i + 1] - row[i]) * w
     v, x, t, wait, now, full, left = 0.0, -car.launch, 0.0, 0.0, 0, 0.35, car.battery
     out = {'speed': {}, 'far': {}, 'trace': []}
     warm = 0.0  # J of heat in the cells
     clock = None
-    del held
     while t < last and v * 3.6 < to:
-        a = float(np.interp(v, table, a_with if left > 0 else a_without))
-        g = int(np.interp(v, table, gear))
+        i = min(max(int((v - 0.5) * 2) if v < 40 else 79 + int(v - 40), 0), 218)  # where v lies in the table
+        w = min(max((v - speeds[i]) / (speeds[i + 1] - speeds[i]), 0.0), 1.0)
+        a = at('with' if left > 0 else 'without')
+        g = int(at('gear'))
         if g > now:
             now, wait = g, car.shift
         if car.lag and full < 1:
             full = min(1.0, full + step / car.lag * (1.1 - full) * 2)
-            a = min(a, (a + float(np.interp(v, table, back)) / car.mass) * max(full, 0.35) if v > 15 else a)
+            a = min(a, (a + at('back')) * max(full, 0.35) if v > 15 else a)
         coasting = wait > 0
         if coasting:
             wait -= step
-            a = -float(np.interp(v, table, back)) / car.mass + (float(np.interp(v, table, between)) if draw is not None and left > 0 else 0.0)  # front motors go on pushing
+            a = -at('back') + (at('between') if draw is not None and left > 0 else 0.0)  # front motors go on pushing
         if left > 0 and draw is not None:
-            watts = float(np.interp(v, table, draw))
+            watts = at('draw')
             left = min(left - watts * step, car.battery)
-            warm += float(heats_cells(car, watts)) * step
+            warm += warms * watts**2 * step
         v2 = max(v + a * step, 0.0)
         x += (v + v2) / 2 * step
         t += step
