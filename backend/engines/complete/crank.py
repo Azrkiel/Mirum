@@ -193,7 +193,7 @@ def piston(S) -> Part:
     land, skirt = R - 0.25, R - 0.05
     belt = h - 15.0 * k
     body = p.revolve([(0, low), (skirt - 0.8, low), (skirt, low + 0.8), (skirt, belt), (land, belt + 0.4), (land, h - 0.5), (land - 0.5, h), (0, h)], up)
-    dome = S.v.get('dome', 1.5)
+    dome = S.dome
     run = R - 4.5
     if dome > 0.05:
         flat = run - dome / S.tan

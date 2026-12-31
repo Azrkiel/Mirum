@@ -138,10 +138,10 @@ def finger_part(S, kind) -> Part:
     tip = (-tp, S.tip_s + S.tip_r - sp)
     pt, ps = pad(S, kind)
     c = (pt - tp, ps - sp)
-    # the pad: an arc of its radius over the finger, as far to both sides as the cam comes: 13 degrees inward, 38 outward, and some more
+    # the pad: an arc of its radius over the finger, as far to both sides as the cam comes, 20 degrees inward and 27 outward, and some more to stay clear of its nose
     def on(q):
         return c[0] + S.pad_r * math.sin(math.radians(q)), c[1] + S.pad_r * math.cos(math.radians(q))
-    a, b, m = on(-30), on(42), on(6)
+    a, b, m = on(-44), on(42), on(-1)
     w = FINGER_W
     tr = S.tip_r
     top = [a, ('arc', *m, *b)]

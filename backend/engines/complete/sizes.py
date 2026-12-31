@@ -83,6 +83,38 @@ class Sizes:
         for k, room in (('in', 1.0), ('ex', 1.3)):  # mm between an open valve and the crown near the top: usual for racing engines with chains or gears to their cams
             v[f'pocket_{k}'] = float(np.max(self.lift(k, turned + 360) - drop * math.cos(math.radians(LEAN)))) + room
 
+        v['dome'] = self._dome()
+
+    def _dome(self) -> float:
+        """How high the crown has to stand in its middle for the compression that the search chose: 0 when a flat one is high enough already."""
+        g, v, R = self.g, self.v, self.R
+        x, z = (q.ravel() for q in np.meshgrid(*[np.linspace(-R, R, 241)[1:] - R / 240] * 2, indexing='ij'))
+        inside = np.hypot(x, z) < R
+        x, z = x[inside], z[inside]
+        roof = v['gasket'] + v['tan'] * (R - np.abs(x))
+        cell = (2 * R / 240) ** 2
+        run = R - 4.5
+        want = math.pi * R * R * g['stroke'] / (g['ratio'] - 1)
+        more = 480.0 * (g['bore'] / 81.305) ** 3  # round the plug and the injector and above the first ring: measured on a drawn engine
+
+        def room(dome):
+            crown = np.where(np.hypot(x, z) < run + 0.6, np.clip((run - np.abs(x)) * v['tan'], 0, dome), 0.0)
+            for kind, side in (('in', 1), ('ex', -1)):
+                for q in (-v['valve_z'], v['valve_z']):
+                    m = self.valve(kind, side, q)
+                    n, o = m[:3, 2], m[:3, 3] - v[f'pocket_{kind}'] * m[:3, 2]
+                    floor = o[1] - ((x - o[0]) * n[0] + (z - o[2]) * n[2]) / n[1]
+                    p = np.stack([x, floor, z]) - o[:, None]
+                    crown = np.where((p * p).sum(0) < (g[f'valve_{kind}'] / 2 + 1.6) ** 2, np.minimum(crown, floor), crown)
+            return float((roof - crown).sum() * cell) + more
+        low, high = 0.0, v['roof_y'] + v['tan'] * v['valve_u']
+        if room(low) <= want:
+            return 0.0
+        for _ in range(40):
+            middle = (low + high) / 2
+            low, high = (middle, high) if room(middle) > want else (low, middle)
+        return round((low + high) / 2, 3)
+
     def _train(self):
         """The valve train in the plane of a valve: ``t`` outward from its axis, ``s`` up along it from the roof."""
         g, v = self.g, self.v
