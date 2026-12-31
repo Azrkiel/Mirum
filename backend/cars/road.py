@@ -51,6 +51,11 @@ class Runner:
     battery_out: float = 0.0  # W that it can give
     battery_in: float = 0.0  # W that it can take
     battery_kg: float = 0.0
+    jet: float = 0.0  # N of a cold gas rocket at the tail
+    jet_up: float = 0.0  # degrees that it blows upwards: what it presses down with sits behind the rear axle
+    jet_gas: float = 0.0  # kg of gas
+    jet_for: float = 0.0  # s that the gas lasts
+    jet_behind: float = 0.7  # m behind the rear axle
     launch: float = 0.0  # m before the clock starts; 0.305 in American tests
     held: float = 1.0  # share of the weight on driven wheels that a real clutch and driver bring to the road
     roll_front: float = 0.55  # share of the leaning that the front springs hold
@@ -74,6 +79,10 @@ def loads(car: Runner, v, ax=0.0, fast=False):
     shift = car.mass * np.asarray(ax) * car.height / car.wheelbase
     front = car.mass * G * car.front + q * car.down_front + fan * car.fan_front - shift
     rear = car.mass * G * (1 - car.front) + q * car.down_rear + fan * (1 - car.fan_front) + shift
+    if car.jet:
+        down = car.jet * np.sin(np.radians(car.jet_up))
+        over = down * car.jet_behind / car.wheelbase
+        front, rear = front - over, rear + down + over
     return np.maximum(front, 0.0), np.maximum(rear, 0.0)
 
 
@@ -85,7 +94,7 @@ def holds(car: Runner, v, ax=0.0, fast=False):
 
 def resists(car: Runner, v, fast=False):
     front, rear = loads(car, v, 0.0, fast)
-    return 0.5 * AIR * np.asarray(v) ** 2 * (car.drag - (car.slip if fast else 0.0)) + rolling(v) * (front + rear)
+    return 0.5 * AIR * np.asarray(v) ** 2 * (car.drag - (car.slip if fast else 0.0)) + rolling(v) * (front + rear) - car.jet * np.cos(np.radians(car.jet_up))
 
 
 def engine_power(car: Runner, v):
@@ -197,9 +206,8 @@ def geared(car: Runner) -> float:
 SPEEDS = (100, 200, 250, 300, 400, 500)
 
 
-def sprint(car: Runner, *, to: float = 400.0, fast: bool = False, step: float = 0.004, last: float = 90.0) -> dict:
-    """From standing, flat out: s and m to every round speed, and to 402 m. ``to`` in km/h: where it stops."""
-    table = np.concatenate([np.linspace(0.5, 40, 80), np.linspace(41, 180, 140)])
+def _ahead(car: Runner, table, fast) -> dict:
+    """m/s2 and W at every speed of ``table``, as lists."""
     draw = between = None
     if car.hybrid:
         strong, plain = shares(car, table, fast), shares(car, table, fast, boost=False)
@@ -211,12 +219,20 @@ def sprint(car: Runner, *, to: float = 400.0, fast: bool = False, step: float = 
     back = resists(car, table, fast)
     heavy = car.mass * inertia(car, gear)
     a_with, a_without = ((x - back) / heavy for x in (with_, without))
-    rows = {k: x.tolist() for k, x in (('with', a_with), ('without', a_without), ('gear', np.asarray(gear, float)), ('back', back / car.mass), *((('draw', draw), ('between', between)) if draw is not None else ()))}
+    return {k: x.tolist() for k, x in (('with', a_with), ('without', a_without), ('gear', np.asarray(gear, float)), ('back', back / car.mass), *((('draw', draw), ('between', between)) if draw is not None else ()))}
+
+
+def sprint(car: Runner, *, to: float = 400.0, fast: bool = False, step: float = 0.004, last: float = 90.0) -> dict:
+    """From standing, flat out: s and m to every round speed, and to 402 m. ``to`` in km/h: where it stops. A rocket burns from the start until its gas is gone."""
+    table = np.concatenate([np.linspace(0.5, 40, 80), np.linspace(41, 180, 140)])
+    cold = _ahead(replace(car, jet=0.0) if car.jet else car, table, fast)
+    lit = _ahead(car, table, fast) if car.jet else cold
     speeds, warms = table.tolist(), LOSES / max(car.battery_out, 1.0)
 
     def at(key):
-        row = rows[key]
+        row = (lit if t < car.jet_for else cold)[key]
         return row[i] + (row[i + 1] - row[i]) * w
+    draw = car.hybrid
     v, x, t, wait, now, full, left = 0.0, -car.launch, 0.0, 0.0, 0, 0.35, car.battery
     out = {'speed': {}, 'far': {}, 'trace': []}
     warm = 0.0  # J of heat in the cells
@@ -234,11 +250,13 @@ def sprint(car: Runner, *, to: float = 400.0, fast: bool = False, step: float = 
         coasting = wait > 0
         if coasting:
             wait -= step
-            a = -at('back') + (at('between') if draw is not None and left > 0 else 0.0)  # front motors go on pushing
-        if left > 0 and draw is not None:
+            a = -at('back') + (at('between') if draw and left > 0 else 0.0)  # front motors go on pushing
+        if left > 0 and draw:
             watts = at('draw')
             left = min(left - watts * step, car.battery)
             warm += warms * watts**2 * step
+        if car.jet_gas:
+            a *= car.mass / (car.mass - car.jet_gas * min(t / car.jet_for, 1.0))
         v2 = max(v + a * step, 0.0)
         x += (v + v2) / 2 * step
         t += step
