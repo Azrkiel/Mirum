@@ -74,3 +74,67 @@ def test_the_list_of_parts_names_what_a_tube_is_made_of_and_weighs_no_full_bar()
     assert material('roll hoop', 'carbon') == ('carbon fibre tube, drawn full', None) and material('rear frame, upper left', 'steel') == ('steel tube, drawn full', None)
     assert material('open exhaust pipe, left', 'hot') == ('titanium tube, drawn full', None)
     assert material('front roll bar', 'metal')[1] and material('engine, cam cover, bank 1', 'carbon') == ('carbon fibre', 1550)
+
+
+FANNED = replace(PLAN, fan=True)
+
+
+def test_slicks_hold_more_on_the_track_and_only_to_their_own_speed():
+    from cars.tyres import RACED, SLICK, TRACK
+    car, slick, both = (judge(Built(replace(PLAN, tyres=t), MIDDLE), detail=True) for t in ('car', 'slick', 'both'))
+    assert SLICK.grip > TRACK.grip and slick['lap'] < car['lap'] and both['lap'] < car['lap']
+    assert slick['lap_run']['fastest'] <= RACED and both['lap_run']['fastest'] <= RACED
+    assert both['top'] == car['top'] and both['quick'].compound == TRACK and both['runner'].compound == SLICK  # the other wheels are for the top speed
+    for limit in ('tyre load at top speed', 'side wind at top speed', 'runs straight at top speed'):
+        assert both['misses'][limit] == car['misses'][limit]
+    assert slick['misses']['power for the top speed'] < car['misses']['power for the top speed']
+
+
+def test_a_lap_stops_at_what_the_tyres_stand():
+    from cars import road
+    s, bend = road.ring()
+    run = judge(Built(PLAN, MIDDLE), detail=True)['runner']
+    free = road.lap(run, s, bend, detail=True)
+    slow = road.lap(replace(run, lap_top=60.0), s, bend, detail=True)
+    assert slow['fastest'] <= 60.0 < free['fastest'] and slow['time'] > free['time']
+    assert road.lap(replace(run, lap_top=1e3), s, bend) == road.lap(run, s, bend)
+
+
+def test_a_stronger_fan_weighs_and_eats_more_and_ends_at_what_was_built():
+    from cars import air
+    fans = [Built(FANNED, {**MIDDLE, 'suck': k}).fan for k in (10.0, 20.0, 40.0)]
+    for key in ('press', 'watts', 'kg', 'floor_kg'):
+        assert fans[0][key] < fans[1][key] < fans[2][key]
+    assert fans[2]['watts'] / fans[1]['watts'] == pytest.approx(2**1.5)  # a leak's speed grows with the root of the pressure
+    assert air.panel(13e3, 1.1) > air.panel(5e3, 1.1) >= air.panel(0.0, 1.1) > 0
+    weak = Built(FANNED, {**MIDDLE, 'suck': air.BUILT * fans[0]['area'] / 1e3 * 0.99})
+    strong = Built(FANNED, {**MIDDLE, 'suck': air.BUILT * fans[0]['area'] / 1e3 * 1.01})
+    assert judge(weak)['misses']['fan'] < 0 < judge(strong)['misses']['fan']
+
+
+def test_the_fan_of_a_mcmurtry_takes_what_its_maker_is_said_to_give_it():
+    """2,000 kg on 1.5 m2 with 50 to 60 kW: sums of ``air.fan`` for a chamber of that size."""
+    from cars import air
+    long, wide, force = 1.5, 1.0, 2000 * 9.81
+    press = force / long / wide
+    leak = 0.62 * air.SKIRT * 2 * (long + wide) * np.sqrt(2 * press / air.RHO)
+    assert press == pytest.approx(air.BUILT, rel=0.01) and 45e3 < leak * press / air.FANS < 65e3
+
+
+def test_soft_springs_cannot_carry_a_strong_fan():
+    soft, hard = (judge(Built(FANNED, {**MIDDLE, 'suck': 20.0, 'stiff_rear': hz}))['misses']['springs hold the fan, rear'] for hz in (1.6, 5.0))
+    assert soft > 0 > hard
+    assert not any('springs hold' in k for k in judge(Built(PLAN, MIDDLE))['misses'])
+
+
+def test_wide_brake_ducts_are_two_pipes_with_the_same_air():
+    from cars.solids_body import ONE_DUCT, brake_inlets, brake_pipes
+    for air, pipes in ((0.02, 1), (0.06, 1), (0.10, 2)):
+        car = Built(PLAN, {**MIDDLE, 'brake_air': air})
+        rows = brake_pipes(car)
+        assert len(rows) == pipes and sum(np.pi * (r / 1e3) ** 2 for _, _, r in rows) == pytest.approx(air / 4) and all(r <= ONE_DUCT for _, _, r in rows)
+        holes = brake_inlets(car)
+        assert len(holes) == 2 * pipes and {k.split(',')[0] for k in holes} == {'left', 'right'}
+        if pipes == 2:
+            assert holes['left, upper'][2] - holes['left, lower'][2] > 2 * rows[0][2]  # they don't touch
+    assert brake_inlets(Built(PLAN, {**MIDDLE, 'brake_air': 0.0})) == {}
