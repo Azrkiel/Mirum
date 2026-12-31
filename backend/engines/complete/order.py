@@ -31,7 +31,7 @@ STEPS = (
     ('Water pump, put together on the bench', r'water/water_pump_.*', True),
     ('Oil filter and the pipes of the oil pump', r'^oil/(?!turbos/).*', False),
     ('Water pipes, sensors in the valley', r'water/.*|wires/(water|oil)_sensor', False),
-    ('Injectors with their seals, then the rails and the fuel pipes', r'fuel/.*', False),
+    ('Injectors with their seals, then the rails, the fuel pipes and the wires', r'^(fuel|wires/injectors)/.*', False),
     ('Inlet runners in the valley, floors of the air boxes, air boxes and throttles', r'inlet/.*', False),
     ('Turbochargers, each put together on the bench', r'turbos/.*', True),
     ('Exhaust pipes, waste gate and clamps', r'exhaust/.*', False),

@@ -533,12 +533,16 @@ class Engine:
         g.put(late, name='turbos')
 
     def _put_wires(self, g, turned):
-        for part, f in self.group_part('wiring', self._wiring):
-            g.put(part, f)
+        rest, early = self.group_part('wiring', self._wiring)
+        first = Group('injector_wires', 'Wires of the injectors')
+        for group, pieces in ((first, early), (g, rest)):
+            for part, f in pieces:
+                group.put(part, f)
+        g.put(first, name='injectors')
 
-    def _wiring(self) -> list:
-        """A bundle for every bank with a branch to each coil and each injector, and the sensors."""
-        S, out = self.S, []
+    def _wiring(self) -> tuple:
+        """A bundle for every bank with a branch to each coil, and the sensors; and one for the injectors, which goes on before the pipes of the air cover it."""
+        S, out, early = self.S, [], []
         coil, plug = self._still['coil'], self.group_part('connector', misc.connector)
         inj = self.kind(fuel.injector, S)
         lead = self.group_part('coil lead', misc.coil_lead)
@@ -552,15 +556,15 @@ class Engine:
                 out.append((lead, b @ frame((0, y, z + q + 24.0), (0, 0, 1), (0, 1, 0))))
             for z in H.z:
                 f = b @ head.injector_place(S, H, z) @ turn('Z', fuel.PLUG_TURN * H.side) @ inj.meta['plug']
-                out.append((plug, frame(f[:3, 3], f[:3, 0], (0, 0, 1))))
-            ends = sorted((q[:3, 3] + 24.0 * q[:3, 2] for part, q in out[-len(H.z):]), key=lambda e: e[2])
+                early.append((plug, frame(f[:3, 3], f[:3, 0], (0, 0, 1))))
+            ends = sorted((q[:3, 3] + 24.0 * q[:3, 2] for part, q in early[-len(H.z):]), key=lambda e: e[2])
             way, aside = f[:3, 0], np.array([*INJECTOR_LOOM[m], 0.0])
-            out.append((misc.trunk(f'injector_loom_{m + 1}', [ends[0] + 7.0 * way + aside - (0, 0, 6), ends[-1] + 7.0 * way + aside + (0, 0, 60)], 3.2, f'wiring of the injectors, bank {m + 1}', 2 * S.rows), EYE))
+            early.append((misc.trunk(f'injector_loom_{m + 1}', [ends[0] + 7.0 * way + aside - (0, 0, 6), ends[-1] + 7.0 * way + aside + (0, 0, 60)], 3.2, f'wiring of the injectors, bank {m + 1}', 2 * S.rows), EYE))
             branch = misc.branch(f'injector_lead_{m + 1}', [0.02 * way, 7.0 * way, 7.0 * way + (1.0 - 3.18 / np.linalg.norm(aside)) * aside], f'lead of an injector, bank {m + 1}')
-            out += [(branch, at(*e)) for e in ends]
+            early += [(branch, at(*e)) for e in ends]
         for b in self.sensors():
             out += b.pieces()
-        return out
+        return out, early
 
     def sensors(self) -> list:
         out = [*self.T.sensors, *[B.sensor for B in self.boxes], self.filter.sensor]
