@@ -20,6 +20,7 @@ DEPTH = 28.6  # from the plate's front face to the outside of the cover
 CASE_WALL = 3.4
 HUB_R = 16.0  # outer ring of the gears' bearings (61804)
 STUB_R = 10.0
+PUMP_BOLTS = ((-20.0, 0.0), (20.0, 0.0), (0.0, -20.0))  # of a pump behind the plate, from its shaft
 
 
 def tooth(z, m=M, thin=0.04) -> list:
@@ -100,20 +101,20 @@ class Train:
                 u, y = heads[m].cam(kind)
                 c3 = K[:2, 0] * u + K[:2, 1] * (S.deck + y)
                 self.cams.append((m, kind, c3, mesh(self.zi, t2, self.zc, _way(c2, c3))))
-        self.speed = {'pair': -self.z1 / self.za, 'idler': self.z1 / self.za * self.zb / self.zi, 'cam': -0.5}  # against the shaft: minus turns the other way
+        self.speed = {'pump': self.z1 / self.za * self.zb / 50, 'pair': -self.z1 / self.za, 'idler': self.z1 / self.za * self.zb / self.zi, 'cam': -0.5}  # against the shaft: minus turns the other way
         self._pumps()
         self._screws()
 
     def _pumps(self):
-        """The oil pump under the first bank and the cam of the fuel pumps under the last, both from the small gear of their pair."""
+        """The oil pump under the last bank and the cam of the fuel pump under the first, both from the small gear of their pair."""
         S = self.S
-        self.zo, self.zf = 42, self.z1  # fuel pumps turn like the cams
+        self.zo = self.zf = 50
         self.pumps = {}
-        for key, m, z, low in (('oil', 0, self.zo, 54.0), ('fuel', S.spokes - 1, self.zf, 48.0)):
+        for key, m, z, low in (('oil', S.spokes - 1, self.zo, 60.0), ('fuel', 0, self.zf, 60.0)):
             c, t = self.pairs[m]
             d = M / 2 * (self.zb + z)
             y = -low
-            side = -1 if key == 'oil' else 1
+            side = 1 if key == 'oil' else -1
             x = c[0] + side * math.sqrt(max(d * d - (c[1] - y) ** 2, 0.0))
             self.pumps[key] = (np.array([x, y]), mesh(self.zb, t, z, _way(c, (x, y))))
 
@@ -127,7 +128,7 @@ class Train:
             out.append([(0, 0, low + 6 + grow), (*self.pairs[m][0], self.za * M / 2 + M + 1.5 + grow), (*self.idlers[m][0], self.zi * M / 2 + M + 1.5 + grow),
                         *[(*c, self.zc * M / 2 + M + 1.5 + grow) for q, _, c, _ in self.cams if q == m]])
             del K
-        for key, z, m in (('oil', self.zo, 0), ('fuel', self.zf, S.spokes - 1)):
+        for key, z, m in (('oil', self.zo, S.spokes - 1), ('fuel', self.zf, 0)):
             out.append([(*self.pumps[key][0], z * M / 2 + M + 1.5 + grow), (*self.pairs[m][0], self.zb * M / 2 + grow), (0, 0, 30.0 + grow)])
         out.append([(0, 0, self.z1 * M / 2 + 8 + grow), (-60, -52, 4 + grow), (60, -52, 4 + grow)])
         return out
@@ -144,6 +145,7 @@ class Train:
         self.spots = spots
         F = self.P.front
         self.rim = Joint('timing cover screw', 5, PLATE, [outward(np.eye(4), *p, self.z, (0, 0, 1)) for p in spots], engage=8.0, lower='timing cover', upper='timing plate')
+        self.pump_screws = {k: Joint('pump screw', 6, PLATE, [outward(np.eye(4), c[0] + x, c[1] + y, F, (0, 0, -1)) for x, y in PUMP_BOLTS], engage=8.0, lower=f'{k} pump', upper='timing plate') for k, (c, _) in self.pumps.items()}
         self.stub_block = Joint('gear stub screw', 8, PLATE + 10.0, [outward(np.eye(4), *c, F, (0, 0, -1)) for c, _ in self.pairs] + [outward(np.eye(4), *c, F, (0, 0, -1)) for c, _ in self.idlers if self.v3 < S.deck], head='cap', lower='block', upper='gear stub')
         self.stub_head = {m: Joint('gear stub screw', 8, PLATE + 10.0, [outward(np.eye(4), *self.idlers[m][0], F, (0, 0, -1))] if self.v3 > S.deck else [], head='cap', engage=12.0, lower='cylinder head', upper='gear stub') for m in range(S.spokes)}
 
@@ -297,14 +299,13 @@ def plate(T) -> Part:
     for key in ('oil', 'fuel'):
         c = T.pumps[key][0]
         cuts.append(p.cyl(15.0, T.z - 1, T.z + 5, at(*c, 0)))
-        cuts += [p.cyl(3.3, T.z - 1, T.z + 5, at(c[0] + x, c[1] + y, 0)) for x, y in PUMP_BOLTS]
+        cuts += T.pump_screws[key].through(p, high=PLATE + 1)
     for q in T.P.valleys:  # oil from the galleries into the case's channel
         cuts.append(p.cyl(4.0, T.z - 1, T.z + 5, at(80.0 * math.sin(math.radians(q)), 80.0 * math.cos(math.radians(q)), 0)))
     p.cut(body, *cuts)
     return p
 
 
-PUMP_BOLTS = ((-20.0, 0.0), (20.0, 0.0), (0.0, -20.0))
 
 
 def cover(T) -> Part:

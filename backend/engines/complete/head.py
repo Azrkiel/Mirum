@@ -19,6 +19,7 @@ AIR_T, AIR_S, AIR_R = -8.5, 42.4, 1.9  # the gallery that brings air to the spri
 SPRING_S = 43.0  # floor of the air spring
 SPRING_R = 13.0  # outside of its sleeve: 17 mm from the middle of the bore there has to be room for a pillar of the cam bearing and its screw
 PLUG_SEAT = 22.0
+EX_SCREWS = [(y, q) for y in (11.0, 45.5) for q in (-36.0, 36.0)]  # of an exhaust flange: y, z from the bore
 OUT_Y, OUT_R = 23.5, 7.0  # of the spigots of the water rail
 
 
@@ -45,7 +46,7 @@ class HeadPlan:
         self.rail_at = far
         mids = [(a + b) / 2 for a, b in zip(self.z, self.z[1:])] or [self.z[0] - 48.0, self.z[0] + 48.0]
         self.rail = Joint('fuel rail screw', 6, RAIL - far + 2.5 + 9.0, [injector_place(S, self, z) @ at(0, 0, far - 2.5) for z in mids], head='cap', engage=9.0, lower='cylinder head', upper='fuel rail')
-        self.exhaust = Joint('exhaust flange screw', 6, 8.0, [outward(np.eye(4), -inn * SIDE, y, z + q, (-inn, 0, 0)) for z in self.z for y in (12.0, 44.0) for q in (-38, 38)], material='screw A286', engage=9.0, lower='cylinder head', upper='exhaust flange')
+        self.exhaust = Joint('exhaust flange screw', 6, 8.0, [outward(np.eye(4), -inn * SIDE, y, z + q, (-inn, 0, 0)) for z in self.z for y, q in EX_SCREWS], material='screw A286', engage=9.0, lower='cylinder head', upper='exhaust flange')
         self.outlets = [outward(np.eye(4), -inn * SIDE, OUT_Y, z, (-inn, 0, 0)) for z in zs]  # water leaves between the exhaust ports: these cut the jacket into rooms, one beside every row of studs
         self.finger_plugs = [(s * k['u'], k['y']) for s, k in ((inn, self.pivot('in')), (-inn, self.pivot('ex')))]
 

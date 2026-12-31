@@ -10,7 +10,7 @@ import numpy as np
 from . import stock
 from .air import face_frame, place
 from .fasten import Joint
-from .head import SIDE, oval
+from .head import EX_SCREWS, SIDE, oval
 from .mir import Part, at, frame, hull, turn
 
 SHEET = 1.6  # mm wall
@@ -56,6 +56,13 @@ def lip(p, r, m, out=1.0):
     return p.revolve([(r - 0.5, -9.0), (r + SHEET, -9.0), (r + SHEET, -5.5), (r + SHEET + 5.4, -2.6), (r + SHEET + 5.4, 0), (r - 0.5, 0)], m)
 
 
+def plate(p, X: Hot, thick, m=None):
+    """The outline of a flange: round the port, with a lug to every screw; the water of the head passes between two of them."""
+    (y0, _), (y1, z1) = EX_SCREWS[0], EX_SCREWS[-1]
+    arms = [p.prism(hull([(z1 * s, y1, 6.5), (-z1 * s, y0, 6.5)]), 0, thick, m) for s in (-1, 1)]
+    return p.join(p.prism(hull([(-X.half, X.y, X.r + 4.0), (X.half, X.y, X.r + 4.0)]), 0, thick, m), *arms)
+
+
 def segment(S, X: Hot, m, which) -> Part:
     """``which``: first (closed in front), mid, or last (with the flange at the rear). In the cylinder's frame as in ``air``; Z of the engine runs along -Z of it where the side is -1."""
     kind, c = X.kinds[m]
@@ -64,8 +71,7 @@ def segment(S, X: Hot, m, which) -> Part:
     p = Part(f'exhaust_{which}_{m + 1}' if which == 'last' else f'exhaust_{which}_{kind}' + ('' if back > 0 else '_mirrored'), 'inconel 625', 'loads', f'sheet of {SHEET:g} mm: {S.T_exhaust:.0f} K, {S.p_exhaust:.1f} bar; the slip joints take up 1.4 mm a cylinder when it gets hot', title={'first': 'front piece', 'mid': 'middle piece', 'last': 'rear piece'}[which] + ' of an exhaust log')
     face = face_frame()
     y0, half, r = X.y, X.half, X.r
-    corners = [(s * 38.0, q, 7.5) for s in (-1, 1) for q in (12.0, 44.0)]
-    flange = p.prism(hull(corners + [(-half, y0, r + 4.0), (half, y0, r + 4.0)]), 0, FLANGE, face)
+    flange = plate(p, X, FLANGE, face)
     up = X.out[1] / X.out[0]
     reach = 26.0
     y1 = y0 + reach * up
@@ -96,17 +102,16 @@ def segment(S, X: Hot, m, which) -> Part:
     holes.append(p.cyl(R, front, rear + (1.0 if which == 'last' else 0.0), f))
     body = p.join(flange, *outside, *parts)
     cuts = [*inside, *holes, p.box((SIDE - 20, SIDE), (-20, 90), (-60, 60))]
-    cuts += [p.cyl(3.4, -1, FLANGE + 1, face @ at(z, y, 0)) for z in (-38, 38) for y in (12.0, 44.0)]
+    cuts += [p.cyl(3.4, -1, FLANGE + 1, face @ at(z, y, 0)) for y, z in EX_SCREWS]
     p.cut(body, *cuts)
     return p
 
 
 def gasket(S, X: Hot) -> Part:
     p = Part('exhaust_gasket', 'inconel 718', 'loads', '0.4 mm, embossed', title='gasket of an exhaust flange')
-    corners = [(s * 38.0, q, 7.5) for s in (-1, 1) for q in (12.0, 44.0)]
-    body = p.prism(hull(corners + [(-X.half, X.y, X.r + 4.0), (X.half, X.y, X.r + 4.0)]), 0, 0.4)
+    body = plate(p, X, 0.4)
     hole = p.prism([(-X.half, X.y - X.r - 0.3), (X.half, X.y - X.r - 0.3), ('arc', X.half + X.r + 0.3, X.y, X.half, X.y + X.r + 0.3), (-X.half, X.y + X.r + 0.3), ('arc', -X.half - X.r - 0.3, X.y, -X.half, X.y - X.r - 0.3)], -1, 1)
-    p.cut(body, hole, *[p.cyl(3.5, -1, 1, at(z, y, 0)) for z in (-38, 38) for y in (12.0, 44.0)])
+    p.cut(body, hole, *[p.cyl(3.5, -1, 1, at(z, y, 0)) for y, z in EX_SCREWS])
     return p
 
 

@@ -165,8 +165,6 @@ def bearing_housing(T: Turbo) -> Part:
 def carrier(T: Turbo) -> Part:
     p = Part('turbo_bearing_carrier', 'steel', 'loads', 'holds both bearings, floats on a film of oil in the housing', title='bearing carrier')
     body = p.tube(13.96, 12.2, -25.8, 25.8)
-    seats = p.tube(14.0, 14.0 - 0.0, 0, 1) if False else None
-    del seats
     p.cut(body, p.round(p.cyl(1.0, 8, 16, frame((0, 0, -6), (1, 0, 0))), 6), p.box((-6, 6), (-15, 0), (-10, 10)))
     return p
 
