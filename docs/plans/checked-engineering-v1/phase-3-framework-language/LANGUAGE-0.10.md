@@ -186,6 +186,7 @@ Those of 0.5, except: 1,000 pattern copies (section 5), 512 joints (section 7), 
 |---|---|---|
 | Source | 64 KB | 1 MB |
 | Tokens | 10,000 | 200,000 |
+| Elements of a list | 256 | 2,000 |
 | Work units | 1,000,000 | 10,000,000 |
 | Compile deadline | 2 s | 20 s |
 
