@@ -155,6 +155,24 @@ def hull(circles, step=6.0) -> list:
     return out
 
 
+def fitted(points, bend, radius) -> tuple:
+    """(points, bend) of a pipe that can be made: as asked where that goes, else with the largest bend that has room between the points, and without a point that leaves none. So the same way fits
+    engines of other sizes; what it then meets is for the collision check to say."""
+    q = [np.asarray(p, float) for p in points]
+    while len(q) > 2:
+        ways = [(b - a) / np.linalg.norm(b - a) for a, b in zip(q, q[1:])]
+        t = [0.0, *(math.tan(math.acos(max(-1.0, min(1.0, float(a @ b)))) / 2) for a, b in zip(ways, ways[1:])), 0.0]
+        room = [np.linalg.norm(b - a) / max(t[k] + t[k + 1], 1e-9) for k, (a, b) in enumerate(zip(q, q[1:]))]
+        k = int(np.argmin(room))
+        if room[k] >= bend - 1e-9:
+            return points if len(q) == len(points) else q, bend
+        if room[k] > radius * 1.06 + 2.5:
+            return points if len(q) == len(points) else q, room[k] * 0.999
+        inner = [i for i in (k, k + 1) if 0 < i < len(q) - 1]
+        q.pop(min(inner, key=lambda i: t[i]))
+    return q, bend
+
+
 class Part:
     """One kind of part. ``material`` is a key of ``stock.MATERIALS``; ``made`` is 'loads', 'standard' or 'stand-in'; ``why`` says what sized it or what is left out."""
 
@@ -256,6 +274,7 @@ class Part:
         return self._step('coil', f'profile = {self.outline(points, "XZ")}; axis = "Z"; pitch = {mm(pitch)}; turns = {num(rounds)}; hand = "{hand}";')
 
     def pipe(self, points, bend, radius, hole=0.0) -> Solid:
+        points, bend = fitted(points, bend, radius)
         text = ', '.join('[' + ', '.join(mm(v) for v in p) + ']' for p in points)
         return self._step('pipe', f'points = [{text}]; bend = {mm(bend)}; radius = {mm(radius)}; hole = {mm(hole)};')
 
