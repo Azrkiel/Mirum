@@ -738,7 +738,7 @@ PROBES = 6  # places on a face that are tried before the face counts as wrong
 def _sure_boolean(kind: str, targets: list, tools: list, sid: str):
     """A boolean whose result has been held against its operands. The kernel can give a closed, valid and wrong body when it takes many tools that run
     through each other in one go. So every face of the result is probed on both sides, and on a wrong face the tools are taken in
-    rounds of tools that do not meet, then one after the other. A body that is still wrong is a kernel failure."""
+    rounds of tools that do not meet, then one after the other; the same when the body is not sound. A body that is still wrong is a kernel failure."""
     tries = [[tools]]
     if len(tools) > 1 and kind != 'intersect':
         rounds = _apart(tools)
@@ -758,6 +758,9 @@ def _sure_boolean(kind: str, targets: list, tools: list, sid: str):
         if made is None:
             continue
         shape = _compound(made) if len(made) != 1 else made[0]
+        if not O['BRepCheck_Analyzer'](shape).IsValid():
+            wrong = 'the boolean operation gave a body that is not sound'
+            continue
         at = _wrong_face(kind, shape, targets, tools) or _missed(kind, shape, targets, tools)
         if at is None:
             return shape
