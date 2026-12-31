@@ -781,7 +781,9 @@ def _boolean_once(kind: str, targets: list, tools: list) -> list | None:
         return None
     _history('maker', maker)
     raw, mark = maker.Shape(), len(_HIST or ())
-    clean, sound = _clean(raw), O['BRepCheck_Analyzer']
+    twin = O['BRepBuilderAPI'].BRepBuilderAPI_Copy(raw)  # the clean-up changes the body that it is given
+    _history('copy', twin)
+    clean, sound = _clean(twin.Shape()), O['BRepCheck_Analyzer']
     if not sound(clean).IsValid() and sound(raw).IsValid():  # joining the faces that lie in one surface can spoil a sound body
         if _HIST is not None:
             del _HIST[mark:]
