@@ -66,6 +66,24 @@ Read on 30 and 31 December 2026.
 | Pressure behind the turbine with an open pipe | 1.05 bar in place of 1.20 | Sums in `motor.py`, for one 110 mm pipe to each turbocharger |
 | Cold gas rocket | nitrogen at 700 bar, 65 s of specific impulse, 85 % of it usable, tanks of 0.72 kg for a litre | Textbook figures for cold nitrogen, tanks as those of hydrogen cars; the numbers are given to `road.Runner` by who asks |
 
+## A stronger fan and racing slicks
+
+Read on 31 December 2026. "Shown" means that a car has done it, not that a maker rates it for that.
+
+| What | Rule | Source |
+|---|---|---|
+| Pressure under the floor | up to 13.1 kPa, in place of 9 that had no source | The maker of the McMurtry Speirling gives 2,000 kg at a standstill ([Wikipedia](https://en.wikipedia.org/wiki/McMurtry_Sp%C3%A9irling)), on about 1.5 m2 ([an estimate by A. Streeter](https://aricstreeter.substack.com/p/mcmurtry-speirling-back-calculating)) |
+| What a fan takes | 36 % of its electric power arrives in the air, in place of 58 | The same estimate: 50 to 60 kW for some 1.5 m3/s |
+| The floor that it pulls at | carbon on 20 mm of honeycomb, held at its edges and along its middle, 1/200 of its span at the most | Sums in `air.panel` |
+| Springs | the fan may push the car down by 50 mm at the most, what a wheel hangs out on its wishbones when the fan stops | Sums in `judge.py` |
+| Load on a tyre in a bend | 1.6 times its load index stays. For the hybrid's tyres that is some 61 kPa over width and diameter | Formula 1's front left at Copse: 1,300 kg down and 1,400 kg sideways at 290 km/h, about 62 kPa ([Pirelli's M. Isola](https://www.racefans.net/?p=434902)). Bugatti's Bolide on slicks: close to 3 t of downforce and 2.5 g ([Bugatti](https://newsroom.bugatti.com/press-releases/bugatti-bolide-undertakes-extreme-track-testing-to-perfect-high-performance-aerodynamics)), about 64 kPa by our sums |
+| Width of the tyres | up to 340 mm in front and 400 mm behind | Michelin's for the [Bolide](https://www.carsales.com.au/editorial/details/bonkers-track-only-1361kw-bugatti-bolide-makes-debut-127039) |
+| Grip of slicks | 1.12 times that of a track tyre for the road | One car on one day: 98.02 s on road tyres, 94.81 on track tyres, 92.33 and 91.79 on slicks ([Motor1 on the test of Tyre Reviews](https://www.motor1.com/news/540774/slick-versus-track-tire-test/)). Here that needs 1.10 to 1.15 times the grip, and its first step 1.12 to 1.14, where `tyres.py` had 1.13 before |
+| Speed of slicks | no faster than 413 km/h on the track | Shown by an Indy car at Michigan in 1996 ([list of speeds](https://www.mat.uc.pt/~rps/f1/top_speed.html)). Slicks that are sold are rated for 320 to 330 km/h ([Michelin's guide for circuits](https://www.horag.com/de/documents/reifen/michelin-guidepro-motorsport-circuit-en.pdf)), and the Bolide is held to 380. Slicks of dragsters go beyond 540 km/h, but only straight on |
+| Air to the brakes | up to 0.10 m2 for four discs, in place of 0.06 | A choice: four pipes of 178 mm. How much it cools is an estimate in `judge.brakes_heat` |
+
+Not known: how fast slicks lose grip at the loads of a car with a fan. In Mirum they lose it like every other tyre. In TU Munich's open Formula 1 model they lose it about twice as fast.
+
 ## Physics
 
 | What | Source |
