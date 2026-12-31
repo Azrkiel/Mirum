@@ -149,9 +149,10 @@ def compile_design(source: bytes):
     from engineering.language.diagnostics import ReverieError
     from engineering.language.parser import V0_2, V0_3, V0_5, V0_7, V0_10, parse_construction, sniff_version
     from engineering.language.semantic import compile_construction
+    from engineering.language.lexer import most_bytes
     from engineering.program.adapters.occt import construct_supports
-    if len(source) > MAX_SOURCE:
-        raise SizeError('The design file is larger than 64 KB')
+    if len(source) > most_bytes(source):
+        raise SizeError('The design file is larger than 64 KB, or than 1 MB for Reverie 0.10')
     try:
         version = sniff_version(source)
         if version in (V0_2, V0_3):

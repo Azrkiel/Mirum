@@ -289,3 +289,35 @@ def test_quarter_turns_are_exact():
     plane = made.interface['exports'][0]['geometry']['plane']
     # z = 4 with normal z: about X it is y = -4 with normal -y, and a turn about Y leaves that
     assert plane == {'point': ['1', '-2', '3'], 'normal': ['0', '-1', '0']} and Fraction(plane['point'][1]) == -2
+
+
+# ---------------------------------------------------------------- caps of 0.10 (section 9)
+
+def _many(version, n):
+    steps = ''.join(f'  sketch s{k} {{ plane = "XY"; offset = 0 mm; profile = [["circle", {k} mm, 0 mm, 1 mm]]; }}\n  extrude e{k} {{ profile = s{k}; distance = 5 mm; }}\n' for k in range(n))
+    joins = ''.join(f'  group g{j} {{ solids = [{", ".join(f"e{k}" for k in range(j, min(j + 200, n)))}]; }}\n' for j in range(1, n, 200))
+    joins += f'  group all {{ solids = [{", ".join(f"g{j}" for j in range(1, n, 200))}]; }}\n  boolean out {{ operation = "union"; target = e0; tool = all; }}\n'
+    return f'language mirum "{version}";\ndesign d {{\n{steps}{joins}}}\n'.encode()
+
+
+def test_a_long_file_is_taken_in_0_10_and_refused_as_before_in_0_5():
+    source = _many('0.10', 600)
+    assert len(source) > 64 * 1024
+    compiled = compile_construction(source)
+    assert len(compiled.ir.construction.steps) == 1205
+    with pytest.raises(ReverieError) as old:
+        compile_construction(_many('0.5', 600))
+    assert old.value.diagnostic.code == 'MEL-L022'
+    with pytest.raises(ReverieError) as tokens:
+        compile_construction(_many('0.5', 330))
+    assert tokens.value.diagnostic.code == 'MEL-L023'
+
+
+def test_given_points_cost_the_solver_nothing_and_both_sides_count_alike():
+    from mirum_recheck.derive_v0_10 import DerivationV0_10
+    ring = [(20 * math.cos(math.tau * k / 80), 20 * math.sin(math.tau * k / 80)) for k in range(80)]
+    lines = ', '.join(f'["line", "u", {u:.6f} mm, "v", {v:.6f} mm]' for u, v in ring[1:])
+    source = f'language mirum "0.10";\ndesign d {{ sketch s {{ plane = "XY"; offset = 0 mm; profile = [["start", {ring[0][0]:.6f} mm, 0 mm], {lines}, ["close"]]; }} extrude e {{ profile = s; distance = 1 mm; }} }}'
+    assert compile_construction(source.encode()).work_units < 2500
+    rows = [({0: 1}, 0, 0), ({1: 1}, 0, 0), ({2: 1}, 0, 1), ({3: 1, 1: -1}, 0, 1), ({4: 1, 2: -1}, 0, 2), ({6: 1}, 0, 3), ({7: 1}, 0, 3)]
+    assert DerivationV0_10.solver_work(rows, 4) == 10 + 40 + 8

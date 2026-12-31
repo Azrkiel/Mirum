@@ -182,9 +182,15 @@ class Derivation:
             out['source_id'] = self.source_id
         return out
 
+    most_work = MAX_WORK
+
+    @staticmethod
+    def solver_work(rows, n) -> int:
+        return 10 + (2 * n) ** 3
+
     def charge(self, units: int, span: dict) -> None:
         self.work += units
-        if self.work > MAX_WORK:
+        if self.work > self.most_work:
             raise _no('MEL-R005', span, 'work units over the cap')
 
     def oblige(self, oid: str, span: dict, value, unit: str, rule: str, holds: bool = True) -> None:
@@ -390,7 +396,7 @@ class Derivation:
         self.oblige('design.steps', sm['block_span'], len(self.steps), 'steps', f'le:{MAX_STEPS}')
         self.oblige('design.pattern_instances', sm['block_span'], self.instances, 'instances',
                     f'le:{self.most_instances}')
-        self.oblige('design.work_units', sm['block_span'], self.work, 'units', f'le:{MAX_WORK}')
+        self.oblige('design.work_units', sm['block_span'], self.work, 'units', f'le:{self.most_work}')
         reads = [{'name': k, 'value': self.let_reads[k]} for k in sorted(self.let_reads)]
         return {
             'schema_version': 'mirum_program_ir_v0_2', 'language_version': sm['version'],
@@ -1019,7 +1025,7 @@ class Derivation:
             rows.extend(self.point_rows(rest, pnum, idx))
             segs.append((tag, idx, via))
         n = len(segs) + 1
-        self.charge(10 + (2 * n) ** 3, prof['span'])
+        self.charge(self.solver_work(rows, n), prof['span'])
         try:
             sol = solve_system(rows, 2 * n)
         except SystemIssue as issue:

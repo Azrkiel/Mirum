@@ -240,6 +240,8 @@ def convert_quantity(number_text: str, unit: str | None) -> tuple[str, float]:
 
 
 class _Compiler:
+    most_work = MAX_WORK_UNITS
+
     def __init__(self, program: ProgramV2, source: bytes, source_id: str | None, deadline):
         self.program = program
         self.source = source
@@ -279,8 +281,8 @@ class _Compiler:
     # ------------------------------------------------------------ resources
     def _cost(self, units: int, span: Span) -> None:
         self.work += units
-        if self.work > MAX_WORK_UNITS:
-            raise _err('MEL-R005', span, f'the design needs more than {MAX_WORK_UNITS:,} work units')
+        if self.work > self.most_work:
+            raise _err('MEL-R005', span, f'the design needs more than {self.most_work:,} work units')
 
     def _check(self, span: Span) -> None:
         self.deadline(span)
@@ -1205,6 +1207,9 @@ class _Compiler:
             self._move(value, span, name)
         return step
 
+    def _solver_cost(self, equations, n_points: int) -> int:
+        return 10 + (2 * n_points) ** 3
+
     def _handlers(self) -> dict:
         return {'sketch': self._step_sketch, 'extrude': self._step_extrude, 'revolve': self._step_revolve,
                 'boolean': self._step_boolean, 'fillet': self._step_fillet, 'chamfer': self._step_chamfer,
@@ -1372,7 +1377,7 @@ class _Compiler:
             segs.append((tag, idx, via))
         n_points = len(segs) + 1
         # Charge the solver's work before running it, so an over-cap sketch never starts solving.
-        self._cost(10 + (2 * n_points) ** 3, profile.span)
+        self._cost(self._solver_cost(equations, n_points), profile.span)
         result, issue = solve(equations, 2 * n_points, check=lambda: self._check(profile.span))
         if issue is not None:
             if issue.kind == 'free':

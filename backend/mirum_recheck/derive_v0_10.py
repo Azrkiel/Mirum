@@ -32,6 +32,16 @@ def reach(sk: Sketch, k: int) -> tuple:
 
 
 class DerivationV0_10(Derivation):
+    most_work = 10_000_000
+
+    @staticmethod
+    def solver_work(rows, n) -> int:
+        given: dict = {}
+        for variables, _, _ in rows:
+            newest = max(variables)
+            given[newest // 2] = given.get(newest // 2, 0) | (1 << newest % 2 if not given.get(newest // 2, 0) >> newest % 2 & 1 else 4)
+        return 10 + 10 * n + (2 * sum(given.get(p, 0) != 3 for p in range(n))) ** 3
+
     step_kinds = (*STEP_KINDS, 'move', 'coil', 'pipe', 'group')
     kind_fields = {**KIND_FIELDS, 'move': ('target', 'turn', 'by'), 'coil': ('profile', 'axis', 'pitch', 'turns', 'hand'),
                    'pipe': ('points', 'bend', 'radius', 'hole'), 'group': ('solids',)}
