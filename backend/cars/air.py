@@ -78,7 +78,19 @@ def cooling(car, speed, share_of_power, *, fast=False, electric: float = 0.0) ->
 
 
 SKIRT = 0.0035  # m that a sliding skirt stands above the road on the mean
-FANS = 0.58  # of the electric power that arrives in the air
+FANS = 0.36  # of the electric power that arrives in the air: McMurtry's two are said to take 50 to 60 kW for some 1.5 m3/s at 13 kPa
+BUILT = 13.1e3  # Pa under the floor: 2,000 kg on about 1.5 m2 at a standstill, the most that a car has shown (McMurtry Speirling)
+THICK, STANDS, LEVEL = 0.020, 250e6, 200.0  # the panel that the air pulls down: m of honeycomb, Pa in its carbon, and the share of its span that it may give way
+
+
+def panel(press: float, span: float) -> float:
+    """kg/m2 of a floor that is held at both edges and along its middle, and that ``press`` Pa pull down: carbon on both faces of a honeycomb, as thick as strength and stiffness ask."""
+    free = span / 2
+    strong = press * free**2 / 8 / THICK / STANDS
+    stiff = 5 * press * free**3 * LEVEL / (384 * 55e9) * 2 / THICK**2
+    return 2 * max(strong, stiff, 0.35e-3) * 1550.0 + THICK * 60.0 + 0.55
+
+
 
 
 def fan(car) -> dict:
@@ -92,7 +104,9 @@ def fan(car) -> dict:
     press = force / area
     leak = 0.62 * SKIRT * 2 * (long + wide) * np.sqrt(2 * press / RHO)
     watts = leak * press / FANS
-    return {'force': force, 'press': press, 'flow': leak, 'watts': watts, 'area': area, 'long': long, 'wide': wide, 'kg': 5.0 + 0.55 * watts / 1e3 + 0.35 * watts / 1e3, 'skirt_kg': 3.0 + 2.2 * (long + wide), 'middle': a['front'] + f.outer / 2 + 0.05 + long / 2}
+    tub = float(np.clip(a['wall'] - max(car.tub['wide_from'], a['front'] + f.outer / 2 + 0.05), 0, long))  # there the tub is the floor
+    held = max(panel(press, wide) - 2.35, 0.0) * wide * (long - tub) + 1.0 + 0.15 * force / 1e3  # more than the shell's floor weighs anyway, and what it hangs on
+    return {'force': force, 'press': press, 'flow': leak, 'watts': watts, 'area': area, 'long': long, 'wide': wide, 'kg': 5.0 + 0.55 * watts / 1e3 + 0.35 * watts / 1e3, 'skirt_kg': 3.0 + 2.2 * (long + wide), 'floor_kg': held, 'middle': a['front'] + f.outer / 2 + 0.05 + long / 2}
 
 
 def whole(car, fast=False, solved: dict | None = None) -> dict:

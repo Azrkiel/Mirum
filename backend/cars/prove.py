@@ -20,7 +20,7 @@ LOST = 0.02  # between engine and road
 def spread(car: Built, detail: dict, *, tries: int = 400, seed: int = 0) -> dict:
     """Top speed, 0 to 400 km/h and back, and a lap, when power, drag, rolling and grip are not what is likely but what is possible."""
     rng = np.random.default_rng(seed)
-    run, c = detail['runner'], car.card
+    run, c = detail['quick'], car.card
     low, high = c['low'] / c['power'], c['high'] / c['power']
     top, why = [], []
     for _ in range(tries):
@@ -39,7 +39,7 @@ def spread(car: Built, detail: dict, *, tries: int = 400, seed: int = 0) -> dict
 
 def limits(car: Built, detail: dict) -> dict:
     """Top speed as each cause alone would set it, km/h."""
-    run = detail['runner']
+    run = detail['quick']
     share = {'tyres': car.make.rated * 3.6, 'gears': road.geared(run) * 3.6}
     wide = replace(run, gears=tuple(g * 0.7 for g in run.gears))
     share['power against air and rolling'] = max(road.top_speed(run), road.top_speed(wide)) * 3.6
