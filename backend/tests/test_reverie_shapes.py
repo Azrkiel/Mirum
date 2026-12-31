@@ -380,3 +380,27 @@ def test_a_wrong_face_is_found_and_a_body_that_stays_wrong_is_refused(monkeypatc
     with pytest.raises(worker.StepFailure) as e:
         worker._sure_boolean('subtract', [body], tools, 'x')
     assert e.value.code == 'MEL-X002' and 'wrong body near' in e.value.message
+
+
+def test_a_clean_up_that_spoils_a_sound_body_is_left_out(monkeypatch):
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from OCP.gp import gp_Pnt
+    from OCP.TopoDS import TopoDS_Shell
+
+    from engineering.program.adapters import _occt_construct_worker as worker
+    monkeypatch.setattr(worker, 'O', worker._occ())
+    body, tool = BRepPrimAPI_MakeBox(gp_Pnt(0, 0, 0), gp_Pnt(10, 10, 10)).Shape(), BRepPrimAPI_MakeBox(gp_Pnt(5, 5, 5), gp_Pnt(11, 11, 11)).Shape()
+    real = worker.O['BRepCheck_Analyzer']
+
+    class Check:
+        """Says that whatever came out of the clean-up is not sound."""
+
+        def __init__(self, shape):
+            self.ok = not isinstance(shape, TopoDS_Shell) and real(shape).IsValid()
+
+        def IsValid(self):
+            return self.ok
+    monkeypatch.setitem(worker.O, 'BRepCheck_Analyzer', Check)
+    monkeypatch.setattr(worker, '_clean', lambda shape: TopoDS_Shell())
+    made = worker._sure_boolean('subtract', [body], [tool], 'x')
+    assert worker._volume(made) == pytest.approx(1000 - 125)
