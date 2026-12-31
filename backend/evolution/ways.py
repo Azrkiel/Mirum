@@ -355,3 +355,35 @@ def leading(P, bag, count):
         (rest if P.family(q.kind) in seen else one).append(q)
         seen.add(P.family(q.kind))
     return (one + rest)[:count]
+
+
+def sprinters(P, clock, log, seed, *, model=4, starts=3, rung=15):
+    """The new way for the dragsters: ``starts`` random cars for every layout of the wheels, all for a short while; then the better half and the best of every layout go on for twice as long, and so on, until two layouts share what is left."""
+    from .arena import Loose
+    bag, going = [], []
+    try:
+        for n, kind in enumerate(list(P.kinds) * starts):
+            value, u = P.start(kind, seed * 1000 + n, clock, log)
+            q = Loose(P, kind, u, seed * 1000 + n, 'random', value)
+            q.tag = n
+            bag.append(q)
+        going, turn = list(bag), rung
+        while len(going) > 2:
+            advance(P, clock, log, going, turn, still=2e-4, model=model)
+            row = sorted(going, key=lambda q: q.value)
+            going = row[:max(len(row) // 2, 2)]
+            if len(going) >= len(P.kinds):
+                going += [q for q in row if P.family(q.kind) not in {P.family(o.kind) for o in going} and q is min((o for o in row if o.kind == q.kind), key=lambda o: o.value)]
+            turn *= 2
+        while True:
+            advance(P, clock, log, going, 100000, still=2e-4, model=model)
+            new = []
+            for q in going:  # arrived: once more from there, a little wider
+                o = Loose(P, q.kind, q.best, seed * 1000 + 500 + len(bag) + len(new), 'random', q.value, sigma=0.015)
+                o.seen, o.tag = q.seen, q.tag
+                new.append(o)
+            bag += new
+            going = new
+    except Over:
+        pass
+    return sorted(bag, key=lambda q: q.value)
