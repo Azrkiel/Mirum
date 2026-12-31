@@ -98,7 +98,7 @@ A part made from a Reverie design also comes with a script that rebuilds it in S
 there. `mirum solidworks FOLDER` writes one for a part you made before. See [SolidWorks](solidworks.md).
 
 `mirum engine` grows a car engine from random ones, in any layout, simulates it down to the flame, the fuel line and the
-sparks, and shows it running on a page where you can tune it. See [Grow a car engine](engines/engine.md).
+sparks, and shows it running on a page where you can tune it. See [Grow a car engine](engines/engine.md), and [an engine drawn with every part](engines/complete.md).
 
 `mirum car` grows a whole car from random ones: engine and where it sits, seats, body, wheels, brakes, cooling and wiring together. It
 judges and builds it part by part as solids. See [Grow a whole car](cars/car.md).
