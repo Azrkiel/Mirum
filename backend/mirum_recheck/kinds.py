@@ -21,7 +21,10 @@ def centre(a, m, b):
 
 
 def _smooth(prev, cur) -> bool:
-    """True when piece ``prev`` ends tangent to piece ``cur``'s start (pieces are (tag, a, b, mid, idx))."""
+    """True when piece ``prev`` ends tangent to piece ``cur``'s start (pieces are (tag, a, b, mid, idx)), or when a free curve of Reverie
+    0.10 leaves it open."""
+    if 'curve' in (prev[0], cur[0]):
+        return True
     p = prev[2]
     if prev[0] == 'line' and cur[0] == 'line':
         d1 = (prev[2][0] - prev[1][0], prev[2][1] - prev[1][1])
@@ -66,18 +69,19 @@ def kinds(kind: str, sketch, axis: str | None = None, distance: Fraction | None 
         twice_area = sum(p[1][0] * p[2][1] - p[2][0] * p[1][1] for p in pieces)
         fu, fv, _ = FRAMES[sketch.plane]
         for k, piece in enumerate(pieces, start=1):
-            entry = {'surface': 'planar' if piece[0] == 'line' else 'cylindrical'}
+            entry = {'surface': {'line': 'planar', 'arc': 'cylindrical'}.get(piece[0], 'freeform')}
             if straight:
                 du, dv = piece[2][0] - piece[1][0], piece[2][1] - piece[1][1]
                 s = 1 if twice_area > 0 else -1
                 entry['plane'] = {'point': _at(sketch.plane, sketch.offset, *piece[1]),
                                   'normal': [s * (dv * fu[i] - du * fv[i]) for i in range(3)]}
             out[f'side_{k}'] = entry
-            curve = 'line' if piece[0] == 'line' else 'circular'
+            curve = {'line': 'line', 'arc': 'circular'}.get(piece[0], 'spline')
             out[f'start_edge_{k}'] = {'curve': curve, 'corner': True}
             out[f'end_edge_{k}'] = {'curve': curve, 'corner': True}
-            out[f'side_edge_{k}'] = {'curve': 'line', 'corner': not _smooth(pieces[k - 2], piece)}
-        for group in ('start_edge', 'end_edge', 'side_edge'):
+            if piece[0] != 'loop':
+                out[f'side_edge_{k}'] = {'curve': 'line', 'corner': not _smooth(pieces[k - 2], piece)}
+        for group in ('start_edge', 'end_edge', 'side_edge')[:2 if sketch.form == 'loop' else 3]:
             out[group + 's'] = {'members': [out[f'{group}_{k}'] for k in range(1, len(pieces) + 1)]}
     elif kind == 'revolve':
         fu, _, _ = FRAMES[sketch.plane]
@@ -86,7 +90,9 @@ def kinds(kind: str, sketch, axis: str | None = None, distance: Fraction | None 
             out['side_1'] = {'surface': 'toroidal'}
         for k, piece in enumerate(sketch.segments, start=1):
             a, b = piece[1], piece[2]
-            if piece[0] == 'arc':
+            if piece[0] in ('curve', 'loop'):
+                surface = 'freeform'
+            elif piece[0] == 'arc':
                 surface = 'spherical' if centre(a, piece[3], b)[away] == 0 else 'toroidal'
             elif a[away] == b[away]:
                 surface = 'none' if a[away] == 0 else 'cylindrical'
@@ -98,7 +104,7 @@ def kinds(kind: str, sketch, axis: str | None = None, distance: Fraction | None 
         if not full_turn:
             out['start_cap'] = {'surface': 'planar'}
             out['end_cap'] = {'surface': 'planar'}
-    elif kind == 'sweep':
+    elif kind in ('sweep', 'coil', 'pipe'):
         out['start_cap'] = {'surface': 'planar'}
         out['end_cap'] = {'surface': 'planar'}
     elif kind == 'loft':

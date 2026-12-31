@@ -15,8 +15,11 @@ PLANE_FRAMES = {
     'YZ': ((0, 1, 0), (0, 0, 1), (1, 0, 0)),
     'XZ': ((1, 0, 0), (0, 0, 1), (0, -1, 0)),
 }
+EDGES = ('line', 'circular', 'spline')
 AXIS_VECTORS = {'X': (1, 0, 0), 'Y': (0, 1, 0), 'Z': (0, 0, 1)}
-FACE_KINDS = ('planar', 'cylindrical', 'conical', 'spherical', 'toroidal', 'none')
+FACE_KINDS = ('planar', 'cylindrical', 'conical', 'spherical', 'toroidal', 'none', 'freeform')  # freeform: 0.10
+SIDES = {'line': 'planar', 'arc': 'cylindrical', 'curve': 'freeform', 'loop': 'freeform'}  # of an extruded segment
+CURVES = {'line': 'line', 'arc': 'circular', 'curve': 'spline', 'loop': 'spline'}
 
 
 def _world(plane: str, offset: Fraction, uv) -> tuple:
@@ -48,6 +51,8 @@ def _tangent(seg, at_start: bool) -> tuple:
 
 def _corner(prev, seg) -> bool:
     """Whether segment ``seg`` meets the previous one at a corner (not tangentially) at its start point."""
+    if prev.kind == 'curve' or seg.kind == 'curve':
+        return False  # Reverie 0.10: where a free curve goes is the kernel's, so no corner can be shown
     a, b = _tangent(prev, False), _tangent(seg, True)
     return a[0] * b[1] - a[1] * b[0] != 0
 
@@ -88,13 +93,14 @@ def selector_kinds(step_kind: str, sketch, *, axis: str | None = None, distance:
                 nu, nv = dv * orient, -du * orient  # outward in (u, v) for a counter-clockwise path
                 normal = tuple(nu * a + nv * b for a, b in zip(u_axis, v_axis))
                 plane = (_world(sketch.plane, sketch.offset, s.start), normal)
-            out[f'side_{k}'] = face('planar' if s.kind == 'line' else 'cylindrical', plane)
-            curve = 'line' if s.kind == 'line' else 'circular'
+            out[f'side_{k}'] = face(SIDES[s.kind], plane)
+            curve = CURVES[s.kind]
             out[f'start_edge_{k}'] = {'kind': curve, 'corner': True}
             out[f'end_edge_{k}'] = {'kind': curve, 'corner': True}
-            out[f'side_edge_{k}'] = {'kind': 'line', 'corner': _corner(segs[k - 2], s)}
+            if sketch.form != 'loop':
+                out[f'side_edge_{k}'] = {'kind': 'line', 'corner': _corner(segs[k - 2], s)}
         count = len(segs)
-        for group in ('start_edge', 'end_edge', 'side_edge'):
+        for group in ('start_edge', 'end_edge') if sketch.form == 'loop' else ('start_edge', 'end_edge', 'side_edge'):
             out[group + 's'] = {'members': [(f'{group}_{k}', out[f'{group}_{k}']) for k in range(1, count + 1)]}
     elif step_kind == 'revolve':
         u_axis, v_axis, _ = PLANE_FRAMES[sketch.plane]
@@ -103,7 +109,9 @@ def selector_kinds(step_kind: str, sketch, *, axis: str | None = None, distance:
         if sketch.form == 'circle':
             out['side_1'] = face('toroidal')
         for k, s in enumerate(sketch.segments, start=1):
-            if s.kind == 'arc':
+            if s.kind in ('curve', 'loop'):
+                kind = 'freeform'
+            elif s.kind == 'arc':
                 c = circumcentre(s.start, s.via, s.end)
                 kind = 'spherical' if c[perp] == 0 else 'toroidal'
             elif s.start[perp] == 0 and s.end[perp] == 0:
@@ -117,7 +125,7 @@ def selector_kinds(step_kind: str, sketch, *, axis: str | None = None, distance:
             out[f'side_{k}'] = face(kind)
         if not angle_full:
             out['start_cap'] = out['end_cap'] = face('planar')
-    elif step_kind == 'sweep':
+    elif step_kind in ('sweep', 'coil', 'pipe'):
         out['start_cap'] = out['end_cap'] = face('planar')
     elif step_kind == 'loft':
         first, last = profiles[0], profiles[-1]
@@ -131,7 +139,7 @@ def describe(record: dict) -> str:
     """A selector's kind in words, for messages."""
     if 'members' in record:
         return 'set of ' + ', '.join(sorted({describe(m) for _, m in record['members']}))
-    if record['kind'] in ('line', 'circular'):
+    if record['kind'] in EDGES:
         return f"{record['kind']} edge" + ('' if record.get('corner', True) else ' between tangent faces')
     return 'face that sweeps no area' if record['kind'] == 'none' else f"{record['kind']} face"
 
@@ -159,7 +167,7 @@ def kind_json(record: dict) -> dict:
     """A kind record as it stands in a 0.5 part interface (LANGUAGE-0.5.md section 2.3)."""
     if 'members' in record:
         return {'members': [kind_json(m) for _, m in record['members']]}
-    if record['kind'] in ('line', 'circular'):
+    if record['kind'] in EDGES:
         return {'curve': record['kind'], 'corner': record['corner']}
     out = {'surface': record['kind']}
     if record.get('plane') is not None:

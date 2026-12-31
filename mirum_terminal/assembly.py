@@ -324,7 +324,7 @@ def compile_model(model: Model) -> Compiled:
             program = _parse(model.sources[name])
         except ReverieError as exc:
             raise _refused(exc.diagnostic, name) from None
-        if program.version not in ('0.5', '0.7') or program.unit_kind == 'design':
+        if program.version not in ('0.5', '0.7', '0.10') or program.unit_kind == 'design':
             raise SizeError(f'{label(name)}: write it as language mirum "0.5"; with part {name} or assembly {name}')
         if program.design != name:
             raise SizeError(f'{label(name)}: the name of a design cannot change here')

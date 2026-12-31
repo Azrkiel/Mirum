@@ -35,7 +35,7 @@ def format_program(program: Program) -> str:
 def format_source(source: bytes | str) -> str:
     """Parse then format (raises the first ReverieError of the source). "0.2" sources use the 0.2
     formatter, which keeps comments; every other source takes the frozen v0.1 path above."""
-    from .parser import V0_2, V0_3, V0_4, V0_5, V0_6, V0_7, V0_8, parse_v0_2, parse_v0_3, parse_v0_4, parse_v0_5, parse_v0_6, parse_v0_7, parse_v0_8, sniff_version
+    from .parser import V0_2, V0_3, V0_4, V0_5, V0_6, V0_7, V0_8, V0_10, parse_v0_2, parse_v0_3, parse_v0_4, parse_v0_5, parse_v0_6, parse_v0_7, parse_v0_8, parse_v0_10, sniff_version
     version = sniff_version(source)
     if version == V0_2:
         return format_program_v0_2(parse_v0_2(source))
@@ -51,6 +51,8 @@ def format_source(source: bytes | str) -> str:
         return format_program_v0_2(parse_v0_7(source))
     if version == V0_8:  # Reverie 0.8: devices, in the 0.5 layout
         return format_program_v0_2(parse_v0_8(source))
+    if version == V0_10:  # Reverie 0.10: the 0.5 layout again
+        return format_program_v0_2(parse_v0_10(source))
     if version == '0.9':  # Reverie 0.9: chips, whose formulas are their own
         from .chip import format_chip
         return format_chip(source)

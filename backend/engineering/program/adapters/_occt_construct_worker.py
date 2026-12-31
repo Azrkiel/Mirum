@@ -22,6 +22,8 @@ from engineering.program import construct_geometry as G  # noqa: E402
 
 TOL = 1e-5  # mm: selector matching tolerance (signatures are exact points of the defining geometry)
 VOLUME_EPS = 1e-10  # relative precision of the adaptive volume integration
+SPAN_EPS = 1e-4  # asked of the one that goes piece by piece along splines; what comes out is a hundred times closer
+SPAN_SLACK = 1e-5  # how far two of those may be apart for the same body
 
 
 class StepFailure(Exception):
@@ -96,12 +98,26 @@ def wire_of(sketch: dict, step: str):
         a, b = pnt(G.world(sketch, seg['start'])), pnt(G.world(sketch, seg['end']))
         if seg['kind'] == 'line':
             curve = O['GC_MakeSegment'](a, b).Value()
+        elif 'points' in seg:  # Reverie 0.10
+            curve = _spline([G.world(sketch, p) for p in seg['points']], seg['kind'] == 'loop')
         else:
             curve = O['GC_MakeArcOfCircle'](a, pnt(G.world(sketch, seg['via'])), b).Value()
         maker.Add(BB.BRepBuilderAPI_MakeEdge(curve).Edge())
     if not maker.IsDone():
         raise StepFailure('MEL-X002', step, 'the profile does not form a connected wire')
     return maker.Wire()
+
+
+def _spline(points: list, closed: bool):
+    """The cubic spline through points, by chord length: slope and curvature do not jump, closed or not (Reverie 0.10)."""
+    from OCP.GeomAPI import GeomAPI_Interpolate
+    from OCP.TColgp import TColgp_HArray1OfPnt
+    array = TColgp_HArray1OfPnt(1, len(points))
+    for k, p in enumerate(points, 1):
+        array.SetValue(k, pnt(p))
+    maker = GeomAPI_Interpolate(array, closed, 1e-9)
+    maker.Perform()
+    return maker.Curve()
 
 
 def face_of(sketch: dict, step: str):
@@ -169,7 +185,7 @@ def match(shape, signature):
                 continue
             pt, d1 = O['gp_Pnt'](), O['gp_Vec']()
             curve.D1(param, pt, d1)
-            if _parallel((d1.X(), d1.Y(), d1.Z()), t, False):
+            if t is None or _parallel((d1.X(), d1.Y(), d1.Z()), t, False):
                 out.append(edge)
         return _unique(out)
     if kind == 'face_point':
@@ -232,6 +248,7 @@ def build(ir: dict, times: list | None = None, cache: 'StepCache | None' = None,
     sketches: dict[str, dict] = {}
     signatures = {} if signatures is None else signatures
     built = {} if built is None else built
+    volumes: dict[str, float] = {}  # of the steps of this unit, each measured once
     for step in steps:
         sid, op, a = step['id'], step['operation'].split('.')[1], step['args']
         try:
@@ -252,7 +269,8 @@ def build(ir: dict, times: list | None = None, cache: 'StepCache | None' = None,
             t0 = time.perf_counter_ns()
             _HIST = [] if origins is not None else None
             try:
-                shapes[sid] = _step(op, sid, a, shapes, sketches, signatures)
+                make = _step if step['operation_version'] == '0.2.0' else _step_v0_10
+                shapes[sid] = make(op, sid, a, shapes, sketches, signatures)
                 if origins is not None:
                     _carry(op, sid, a, shapes[sid], _HIST, origins)
             finally:
@@ -263,13 +281,15 @@ def build(ir: dict, times: list | None = None, cache: 'StepCache | None' = None,
             raise
         except Exception as exc:  # any kernel exception is a typed failure at this step
             raise StepFailure('MEL-X002', sid, f'{type(exc).__name__}: {str(exc)[:200]}') from None
-        if op not in ('pattern',):
+        if step['produces'] != 'solid_set':
             found = solids(shapes[sid])
             if len(found) != 1:
                 raise StepFailure('MEL-X004', sid, f'the step produced {len(found)} solids, not 1')
             if not O['BRepCheck_Analyzer'](shapes[sid]).IsValid():
                 raise StepFailure('MEL-X004', sid, 'the step produced an invalid solid')
-            _postcheck(op, sid, a, shapes)
+            _postcheck(op, sid, a, shapes, volumes, strict=step['operation_version'] != '0.2.0', sketches=sketches)
+        elif op == 'move':
+            _postcheck(op, sid, a, shapes, volumes)
         if geometry is not None and sid in geometry:
             geometry[sid] = geometry_sha256(shapes[sid])
         if cache is not None:
@@ -287,7 +307,7 @@ def build(ir: dict, times: list | None = None, cache: 'StepCache | None' = None,
 
 CACHE_VERSION = 'mirum_step_cache_v0_1'
 CACHE_MAX_ENTRIES = 512
-TOLERANCE_POLICY = (f'selector_tol={TOL};volume_eps={VOLUME_EPS};shell_join=1e-6;loft=1e-6;'
+TOLERANCE_POLICY = (f'selector_tol={TOL};volume_eps={VOLUME_EPS};span_eps={SPAN_EPS};shell_join=1e-6;loft=1e-6;'
                     'unify_same_domain=edges,faces,concat_bsplines')
 _CACHE: dict = {}  # step hash -> entry; insertion order is least recently used first
 
@@ -500,33 +520,80 @@ def _tamper(request: dict) -> dict:
     return {'ok': True}
 
 
-def _volume(shape) -> float:
+def _many_spans(shape) -> bool:
+    """Whether a face or an edge of the shape is a spline of more than one piece."""
+    from OCP.GeomAbs import GeomAbs_BSplineCurve, GeomAbs_BSplineSurface
+    for f in _faces(shape):
+        s = O['BRepAdaptor_Surface'](f)
+        if s.GetType() == GeomAbs_BSplineSurface and (s.NbUKnots() > 2 or s.NbVKnots() > 2):
+            return True
+    for e in explore(shape, O['TopAbs_EDGE']):
+        edge = O['TopoDS'].Edge_s(e)
+        if O['BRep_Tool'].Degenerated_s(edge):
+            continue
+        c = O['BRepAdaptor_Curve'](edge)
+        if c.GetType() == GeomAbs_BSplineCurve and c.NbKnots() > 2:
+            return True
+    return False
+
+
+def volume_properties(shape):
+    """Volume and centre of a shape. The kernel's adaptive integral takes a face for one smooth piece. Where a spline of several pieces bounds
+    it, the integral is off (by 4 % for a cam of 96 points) and still reports an error of 1e-16. There the integral that goes
+    piece by piece is used."""
     props = O['GProp_GProps']()
-    O['BRepGProp'].VolumeProperties_s(shape, props, VOLUME_EPS, False)
-    return props.Mass()
+    if _many_spans(shape):
+        O['BRepGProp'].VolumePropertiesGK_s(shape, props, SPAN_EPS, False, True, True, False, True)
+    else:
+        O['BRepGProp'].VolumeProperties_s(shape, props, VOLUME_EPS, False)
+    return props
 
 
-def _postcheck(op: str, sid: str, a: dict, shapes: dict) -> None:
+def _volume(shape) -> float:
+    return volume_properties(shape).Mass()
+
+
+def _slack(*bodies) -> float:
+    """How far the volumes of these bodies may be off, as a part of them."""
+    return SPAN_SLACK if any(map(_many_spans, bodies)) else 1e-9
+
+
+def _postcheck(op: str, sid: str, a: dict, shapes: dict, volumes: dict, strict: bool = False, sketches: dict | None = None) -> None:
     """Mathematical post-conditions a kernel result must meet; a result that breaks one is a kernel failure
     (MEL-X002), never accepted. OCCT can return its input unchanged instead of failing (for example a shell
     thicker than the body), so every modifying step must change the volume in the direction it implies."""
-    if op not in ('boolean', 'fillet', 'chamfer', 'shell'):
+    def volume(name: str) -> float:
+        if name not in volumes:
+            volumes[name] = _volume(shapes[name])
+        return volumes[name]
+    if op in ('coil', 'pipe'):  # Reverie 0.10: against the closed form
+        want, slack = _closed_form(op, sid, a, sketches or {})
+        if abs(volume(sid) - want) > slack * want:
+            raise StepFailure('MEL-X002', sid, f'the {op} came out with {volume(sid):.6g} mm3 instead of {want:.6g} mm3')
         return
-    result = _volume(shapes[sid])
-    target = _volume(_target(a, 'target', shapes))
+    if op not in ('boolean', 'fillet', 'chamfer', 'shell', 'move'):
+        return
+    result = volume(sid)
+    target = volume(a['target']['target'])
     scale = max(abs(target), 1.0)
     if result <= 0:
         raise StepFailure('MEL-X002', sid, 'the step produced a solid without volume')
     if op == 'boolean':
-        tool = _volume(_target(a, 'tool', shapes))
+        tool = volume(a['tool']['target'])
         kind = a['operation']['text']
-        slack = 1e-9 * max(scale, abs(tool))
+        slack = _slack(shapes[sid], shapes[a['target']['target']], shapes[a['tool']['target']]) * max(scale, abs(tool))
         if kind == 'union' and result < max(target, 0) - slack:
             raise StepFailure('MEL-X002', sid, 'union is smaller than its target')
         if kind == 'subtract' and result > target + slack:
             raise StepFailure('MEL-X002', sid, 'subtraction is larger than its target')
         if kind == 'intersect' and result > min(target, tool) + slack:
             raise StepFailure('MEL-X002', sid, 'intersection is larger than an operand')
+        if strict and kind != 'intersect' and abs(result - target) <= 1e-9 * scale:  # Reverie 0.10
+            raise StepFailure('MEL-X002', sid, 'the cut takes nothing away' if kind == 'subtract' else 'the union adds nothing')
+        return
+    if op == 'move':  # Reverie 0.10
+        if abs(result - target) > _slack(shapes[sid]) * scale:
+            raise StepFailure('MEL-X002', sid, 'the move changed the volume')
         return
     if abs(result - target) <= 1e-9 * scale:
         raise StepFailure('MEL-X002', sid, f'the kernel returned the body unchanged ({op} not applied)')
@@ -642,6 +709,156 @@ def _step(op, sid, a, shapes, sketches, signatures):
     raise StepFailure('MEL-X001', sid, f'operation construct.{op} is not supported by occt')
 
 
+def _place(turns: list, by) -> object:
+    """The transform of a move: ``turns`` in order about the world axes, then ``by``."""
+    t = O['gp_Trsf']()
+    for axis, angle in turns:
+        r = O['gp_Trsf']()
+        r.SetRotation(O['gp_Ax1'](O['gp_Pnt'](0, 0, 0), O['gp_Dir'](*G.AXIS_VECTORS[axis])), math.radians(angle))
+        t = r.Multiplied(t)
+    way = O['gp_Trsf']()
+    way.SetTranslation(vec(by))
+    return way.Multiplied(t)
+
+
+def _compound(shapes: list):
+    builder, comp = O['BRep_Builder'](), O['TopoDS_Compound']()
+    builder.MakeCompound(comp)
+    for s in shapes:
+        builder.Add(comp, s)
+    return comp
+
+
+def _step_v0_10(op, sid, a, shapes, sketches, signatures):
+    """The steps that Reverie 0.10 added or changed (LANGUAGE-0.10.md sections 2 to 5)."""
+    if op == 'boolean':
+        A = O['BRepAlgoAPI']
+        maker = {'union': A.BRepAlgoAPI_Fuse, 'subtract': A.BRepAlgoAPI_Cut, 'intersect': A.BRepAlgoAPI_Common}[a['operation']['text']]()
+        for put, key in ((maker.SetArguments, 'target'), (maker.SetTools, 'tool')):
+            lst = O['TopTools_ListOfShape']()
+            for s in solids(_target(a, key, shapes)):
+                lst.Append(s)
+            put(lst)
+        maker.Build()
+        if not maker.IsDone():
+            raise StepFailure('MEL-X002', sid, 'the boolean operation failed')
+        _history('maker', maker)
+        return _clean(maker.Shape())
+    if op == 'group':
+        return _compound([s for r in a['solids']['items'] for s in solids(shapes[r['target']])])
+    if op in ('pattern', 'move'):
+        target = _target(a, 'target', shapes)
+        if op == 'pattern':
+            linear = a['arrangement']['text'] == 'linear'
+            axis = G.AXIS_VECTORS[a['direction' if linear else 'axis']['text']]
+            places = [_place([], G.scale(axis, k * a['spacing']['value'])) if linear else
+                      _place([(a['axis']['text'], k * a['step']['value'])], (0.0, 0.0, 0.0)) for k in range(int(a['count']['value']))]
+        else:
+            turns = [(r['items'][0]['text'], r['items'][1]['value']) for r in a['turn']['items']]
+            by = tuple(q['value'] for q in a['by']['items'])
+            places = [_place(turns, by)]
+            if a['target']['target'] in signatures:
+                signatures[sid] = G.move_signatures(signatures[a['target']['target']], turns, by)
+        made = []
+        for t in places:
+            maker = O['BRepBuilderAPI'].BRepBuilderAPI_Transform(target, t, True)
+            _history('copy', maker)
+            made.append(maker.Shape())
+        return made[0] if op == 'move' else _compound([s for m in made for s in solids(m)])
+    if op == 'coil':
+        return _coil(sketches[a['profile']['target']], a, sid, signatures)
+    if op == 'pipe':
+        return _pipe(a, sid, signatures)
+    raise StepFailure('MEL-X001', sid, f'operation construct.{op} is not supported by occt')
+
+
+def _coil(sketch: dict, a: dict, sid: str, signatures: dict):
+    """A profile that goes along a helix, one edge of it for each turn. The binormal stays the axis, so the profile stays in the half
+    plane that holds the axis: a screw motion."""
+    from OCP.BRepLib import BRepLib
+    from OCP.Geom import Geom_CylindricalSurface
+    from OCP.Geom2d import Geom2d_Line
+    from OCP.gp import gp_Ax3, gp_Dir2d, gp_Pnt2d
+    from OCP.TopExp import TopExp
+    axis, pitch, turns = a['axis']['text'], a['pitch']['value'], a['turns']['value']
+    along = G.AXIS_VECTORS[axis]
+    points = [p for s in sketch['segments'] for p in ([(s['center'][0] + s['radius'], s['center'][1]), (s['center'][0] - s['radius'], s['center'][1])]
+                                                      if s['kind'] == 'circle' else s.get('points', [s['start'], s['end']]))]
+    far = max((G.world(sketch, p) for p in points), key=lambda p: sum((x * (1 - abs(k))) ** 2 for x, k in zip(p, along)))
+    out = tuple(x * (1 - abs(k)) for x, k in zip(far, along))  # from the axis to the profile
+    radius = math.hypot(*out)
+    surface = Geom_CylindricalSurface(gp_Ax3(pnt(tuple(x * abs(k) for x, k in zip(far, along))), O['gp_Dir'](*along), O['gp_Dir'](*out)), radius)
+    step, one = (math.tau if a['hand']['text'] == 'right' else -math.tau), math.hypot(math.tau, pitch)
+    line = Geom2d_Line(gp_Pnt2d(0, 0), gp_Dir2d(step, pitch))
+    maker, first = O['BRepBuilderAPI'].BRepBuilderAPI_MakeWire(), None
+    for k in range(math.ceil(turns)):
+        edge = O['BRepBuilderAPI'].BRepBuilderAPI_MakeEdge(line, surface, k * one, min(k + 1, turns) * one).Edge()
+        BRepLib.BuildCurves3d_s(edge)
+        maker.Add(edge)
+        first = first or edge
+    pipe = O['BRepOffsetAPI'].BRepOffsetAPI_MakePipeShell(maker.Wire())
+    pipe.SetMode(O['gp_Dir'](*along))
+    pipe.SetTolerance(1e-5, 1e-5, 1e-3)
+    # The profile belongs to the start of the way. Left alone the kernel takes the place that is nearest, which may be turns away.
+    pipe.Add(wire_of(sketch, sid), TopExp.FirstVertex_s(first), False, False)
+    signatures[sid] = G.coil_signatures(sketch, axis, pitch, turns, a['hand']['text'])
+    try:
+        pipe.Build()
+        done = pipe.IsDone() and pipe.MakeSolid()
+    except Exception:
+        done = False
+    if not done:
+        raise StepFailure('MEL-X002', sid, 'the kernel could not build this step')
+    return _outward(pipe.Shape())
+
+
+def _outward(shape):
+    """The solid of a shape, the right way out."""
+    from OCP.BRepLib import BRepLib
+    solid = O['TopoDS'].Solid_s(solids(shape)[0])
+    BRepLib.OrientClosedSolid_s(solid)
+    return solid
+
+
+def _pipe_points(a: dict) -> list:
+    return [tuple(q['value'] for q in p['items']) for p in a['points']['items']]
+
+
+def _pipe(a: dict, sid: str, signatures: dict):
+    BB = O['BRepBuilderAPI']
+    points = _pipe_points(a)
+    way, _ = G.pipe_way(points, a['bend']['value'])
+    maker = BB.BRepBuilderAPI_MakeWire()
+    for piece in way:
+        curve = O['GC_MakeSegment'](pnt(piece[1]), pnt(piece[2])).Value() if piece[0] == 'line' else \
+            O['GC_MakeArcOfCircle'](pnt(piece[1]), pnt(piece[2]), pnt(piece[3])).Value()
+        maker.Add(BB.BRepBuilderAPI_MakeEdge(curve).Edge())
+    if not maker.IsDone():
+        raise StepFailure('MEL-X002', sid, 'the way of the pipe does not hang together')
+    spine = maker.Wire()
+    ax = O['gp_Ax2'](pnt(points[0]), O['gp_Dir'](*(y - x for x, y in zip(points[0], points[1]))))
+
+    def ring(radius: float):
+        return BB.BRepBuilderAPI_MakeWire(BB.BRepBuilderAPI_MakeEdge(O['gp_Circ'](ax, radius)).Edge()).Wire()
+    face = BB.BRepBuilderAPI_MakeFace(ring(a['radius']['value']), True)
+    if a['hole']['value'] > 0:
+        face.Add(O['TopoDS'].Wire_s(ring(a['hole']['value']).Reversed()))
+    signatures[sid] = G.pipe_signatures(points)
+    return _done(O['BRepOffsetAPI'].BRepOffsetAPI_MakePipe(spine, face.Face()), sid)
+
+
+def _closed_form(op: str, sid: str, a: dict, sketches: dict) -> tuple[float, float]:
+    """(the volume that a coil or a pipe has by its definition, how far the kernel may be off, as a part of it)."""
+    if op == 'pipe':
+        return math.pi * (a['radius']['value'] ** 2 - a['hole']['value'] ** 2) * G.pipe_way(_pipe_points(a), a['bend']['value'])[1], 1e-6
+    props = O['GProp_GProps']()
+    O['BRepGProp'].SurfaceProperties_s(face_of(sketches[a['profile']['target']], sid), props, 1e-9)
+    c = props.CentreOfMass()
+    along = G.AXIS_VECTORS[a['axis']['text']]
+    away = math.hypot(*(x * (1 - abs(k)) for x, k in zip((c.X(), c.Y(), c.Z()), along)))
+    return props.Mass() * math.tau * away * a['turns']['value'], 1e-3
+
+
 def _fair_loft(outlines: list, sid: str, signatures: dict):
     """A smooth loft that is held between its outlines (``smooth.fair``). The one step that needs numpy and scipy."""
     from smooth.fair import loft
@@ -718,10 +935,14 @@ def _carry(op: str, sid: str, a: dict, result, hist: list, origins: dict) -> Non
                 got[i].extend(o for o in steps if o not in got[i])
                 return
     inputs = {'boolean': ('target', 'tool'), 'fillet': ('target',), 'chamfer': ('target',), 'shell': ('target',),
-              'pattern': ('target',)}.get(op, ())
+              'pattern': ('target',), 'move': ('target',)}.get(op, ())
+    if op == 'group':  # Reverie 0.10: the faces of its members themselves
+        for r in a['solids']['items']:
+            for f, steps in origins.get(r['target'], []):
+                assign(f, steps)
     for key in inputs:
         source = origins.get(a[key]['target'], [])
-        if op == 'pattern':  # each copy: the transform's own history
+        if op in ('pattern', 'move'):  # each copy: the transform's own history
             for _, h in hist:
                 for f, steps in source:
                     for g in list(h.Modified(f)) or [f]:
@@ -744,8 +965,7 @@ def face_map(ir: dict, origins: dict) -> list:
 # ---------------------------------------------------------------- measurement
 
 def measure(shape) -> dict:
-    props = O['GProp_GProps']()
-    O['BRepGProp'].VolumeProperties_s(shape, props, VOLUME_EPS, False)
+    props = volume_properties(shape)
     c = props.CentreOfMass()
     box = O['Bnd_Box']()
     O['BRepBndLib'].AddOptimal_s(shape, box, False, False)
