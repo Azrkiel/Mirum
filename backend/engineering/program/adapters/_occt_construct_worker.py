@@ -780,7 +780,13 @@ def _boolean_once(kind: str, targets: list, tools: list) -> list | None:
     if not maker.IsDone():
         return None
     _history('maker', maker)
-    return solids(_clean(maker.Shape()))
+    raw, mark = maker.Shape(), len(_HIST or ())
+    clean, sound = _clean(raw), O['BRepCheck_Analyzer']
+    if not sound(clean).IsValid() and sound(raw).IsValid():  # joining the faces that lie in one surface can spoil a sound body
+        if _HIST is not None:
+            del _HIST[mark:]
+        clean = raw
+    return solids(clean)
 
 
 def _box_of(shape) -> tuple:
