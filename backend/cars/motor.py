@@ -108,8 +108,9 @@ def _turbined(text: str) -> tuple:
     burned, walls = (np.asarray(c[k]) * q.cylinders * f['rpm'] / turns for k in ('energy', 'heat'))
     water, oil = car.heats(walls, burned, f['fmep'] * f['sized']['litres'] / 1e3 * f['rpm'] / 120)
     rows = []
+    bad = sum(np.maximum(np.broadcast_to(m, n + 1), 0.0) for name, m in f['misses'].items() if name not in ('balance of the car', 'tank'))  # those two speak of the car that the engine was grown for
     for k in range(1, n + 1):
-        if k > 1 and f['bad'][k] > f['bad'][0] + 0.004:  # the exhaust gets too hot, the old gas too much or the flame too slow
+        if k > 1 and bad[k] > bad[0] + 0.004:  # the exhaust gets too hot, the old gas too much or the flame too slow
             break
         rows.append({'made': HARVEST[k - 1] * float(f['air'][k]) * 1.07 * likely, 'power': float(f['power'][k] / f['power'][0]), 'water': float(water[k] / water[0]), 'oil': float(oil[k] / oil[0]), 'before_turbine': float(c['p_exhaust'][k]), 'exhaust_T': float(c['T_exhaust'][k])})
     return tuple(rows)
