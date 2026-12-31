@@ -321,3 +321,14 @@ def test_given_points_cost_the_solver_nothing_and_both_sides_count_alike():
     assert compile_construction(source.encode()).work_units < 2500
     rows = [({0: 1}, 0, 0), ({1: 1}, 0, 0), ({2: 1}, 0, 1), ({3: 1, 1: -1}, 0, 1), ({4: 1, 2: -1}, 0, 2), ({6: 1}, 0, 3), ({7: 1}, 0, 3)]
     assert DerivationV0_10.solver_work(rows, 4) == 10 + 40 + 8
+
+
+def test_a_list_holds_2000_elements():
+    def ring(n, version='0.10'):
+        lines = ', '.join(f'["line", "u", {20 * math.cos(math.tau * k / n):.6f} mm, "v", {20 * math.sin(math.tau * k / n):.6f} mm]' for k in range(1, n))
+        return f'language mirum "{version}";\ndesign d {{ sketch s {{ plane = "XY"; offset = 0 mm; profile = [["start", 20 mm, 0 mm], {lines}, ["close"]]; }} extrude e {{ profile = s; distance = 1 mm; }} }}'.encode()
+    assert compile_construction(ring(300)).work_units < 10_000
+    for source_ in (ring(2100), ring(300, '0.5')):
+        with pytest.raises(ReverieError) as e:
+            compile_construction(source_)
+        assert e.value.diagnostic.code == 'MEL-P010'
