@@ -125,3 +125,16 @@ def test_soft_springs_cannot_carry_a_strong_fan():
     soft, hard = (judge(Built(FANNED, {**MIDDLE, 'suck': 20.0, 'stiff_rear': hz}))['misses']['springs hold the fan, rear'] for hz in (1.6, 5.0))
     assert soft > 0 > hard
     assert not any('springs hold' in k for k in judge(Built(PLAN, MIDDLE))['misses'])
+
+
+def test_wide_brake_ducts_are_two_pipes_with_the_same_air():
+    from cars.solids_body import ONE_DUCT, brake_inlets, brake_pipes
+    for air, pipes in ((0.02, 1), (0.06, 1), (0.10, 2)):
+        car = Built(PLAN, {**MIDDLE, 'brake_air': air})
+        rows = brake_pipes(car)
+        assert len(rows) == pipes and sum(np.pi * (r / 1e3) ** 2 for _, _, r in rows) == pytest.approx(air / 4) and all(r <= ONE_DUCT for _, _, r in rows)
+        holes = brake_inlets(car)
+        assert len(holes) == 2 * pipes and {k.split(',')[0] for k in holes} == {'left', 'right'}
+        if pipes == 2:
+            assert holes['left, upper'][2] - holes['left, lower'][2] > 2 * rows[0][2]  # they don't touch
+    assert brake_inlets(Built(PLAN, {**MIDDLE, 'brake_air': 0.0})) == {}

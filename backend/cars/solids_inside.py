@@ -330,11 +330,14 @@ def brake_ducts(car, room, out, lost):
     from .solids_body import brake_inlets
     a = car.at
     for side, (x, y, z, r) in brake_inlets(car).items():
-        s = 1 if y > 0 else -1
-        for end, k, start in (('front', 0, (x + 15, y, z)), ('rear', 1, ((a['rear'] - car.tyres[1].outer / 2 - 0.20) * MM, s * (car.half - 0.16) * MM, (a['floor'] + 0.16) * MM))):
+        s, up = 1 if y > 0 else -1, (r + 5) * (1 if 'upper' in side else -1 if 'lower' in side else 0)
+        for end, k, start in (('front', 0, (x + 15, y, z)), ('rear', 1, ((a['rear'] - car.tyres[1].outer / 2 - 0.20) * MM, s * (car.half - 0.16) * MM, (a['floor'] + 0.16) * MM + up + abs(up)))):
             t = car.tyres[k]
-            goal = (a[end] * MM, s * ((car.tracks[k] - t.width) / 2 - 0.10) * MM, t.outer / 2 * MM + 30)
-            _line(room, out, f'brake duct, {end} {side}', start, goal, r, 'carbon', lost=lost, open_=120 if end == 'front' else 60, gap=1.0, through=12.0)  # round the pushrod
+            goal = (a[end] * MM, s * ((car.tracks[k] - t.width) / 2 - 0.10) * MM, t.outer / 2 * MM + 30 + 1.15 * up)
+            for k, (dx, dz) in enumerate(((0, 0), (-70, 0), (-70, 45), (30, 45), (-140, 0)) if end == 'rear' else ((0, 0),)):  # behind the side opening it may begin a little further on
+                last = end == 'front' or k == 4
+                if _line(room, out, f'brake duct, {end} {side}', (start[0] + dx, start[1], start[2] + dz), goal, r, 'carbon', lost=lost if last else None, open_=120 if end == 'front' else 60, gap=1.0, through=12.0) is not None:  # round the pushrod
+                    break
 
 
 def fans(car, room, gear, out, lost):
