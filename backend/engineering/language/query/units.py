@@ -46,12 +46,13 @@ def split_source(text: bytes) -> tuple[bytes, list[str]]:
     """(the source with each import's hex digits replaced by zeros, the hashes in order). A source that does not
     lex is returned unchanged; the front end reports its error."""
     from engineering.language.diagnostics import ReverieError
-    from engineering.language.lexer import tokenize_v0_4, tokenize_v0_5
+    from engineering.language.lexer import tokenize_v0_4, tokenize_v0_5, tokenize_v0_7
     from engineering.language.parser import sniff_version
     try:
-        if sniff_version(text) not in ('0.4', '0.5'):
+        lexer = {'0.4': tokenize_v0_4, '0.5': tokenize_v0_5, '0.10': tokenize_v0_7}.get(sniff_version(text))
+        if lexer is None:
             return text, []
-        tokens, _ = (tokenize_v0_5 if sniff_version(text) == '0.5' else tokenize_v0_4)(text)
+        tokens, _ = lexer(text)
     except ReverieError:
         return text, []
     out = bytearray(text)

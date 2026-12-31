@@ -39,10 +39,16 @@ FIELDS = {
     'sweep': (('profile', 'Sketch', 'sketch'), ('path', 'Path', 'sketch')),
     'loft': (('profiles', 'Sketches', 'sketches'), ('mode', 'Sides', ('fair', 'smooth', 'ruled'))),
     'copy': (('source', 'Copy of', 'body'),),
+    # Reverie 0.10
+    'move': (('target', 'Body', 'body'),),  # its turns and its way are lists, which the code edits
+    'coil': (('profile', 'Sketch', 'sketch'), ('axis', 'Around', _XYZ), ('pitch', 'Pitch', 'length'), ('turns', 'Turns', 'count'), ('hand', 'Hand', ('right', 'left'))),
+    'pipe': (('bend', 'Bend radius', 'length'), ('radius', 'Radius', 'length'), ('hole', 'Radius of the hole', 'length')),
+    'group': (('solids', 'Bodies', 'body'),),
 }
-TAKES = ('target', 'tool', 'profile', 'path', 'profiles', 'source')  # fields that name a whole step
+TAKES = ('target', 'tool', 'profile', 'path', 'profiles', 'source', 'solids')  # fields that name a whole step
 KINDS = {'sketch': 'Sketch', 'extrude': 'Extrude', 'revolve': 'Revolve', 'fillet': 'Fillet', 'chamfer': 'Chamfer',
-         'shell': 'Shell', 'pattern': 'Pattern', 'sweep': 'Sweep', 'loft': 'Loft', 'copy': 'Copy'}
+         'shell': 'Shell', 'pattern': 'Pattern', 'sweep': 'Sweep', 'loft': 'Loft', 'copy': 'Copy',
+         'move': 'Move', 'coil': 'Coil', 'pipe': 'Pipe', 'group': 'Group'}
 OPERATIONS = {'union': 'Join', 'subtract': 'Cut', 'intersect': 'Keep the overlap'}
 UNIT = {'length': 'mm', 'angle': 'deg', 'count': ''}
 FULL_TURN = '(360 deg - 0.000001 deg)'  # copies all the way round, a hair short so that rounding never passes 360
@@ -181,7 +187,7 @@ class Design(Values):
     def __init__(self, source: bytes):
         use_backend()
         compiled = reverie.compile_design(source)
-        from engineering.language.lower_construct import _Compiler
+        from engineering.language.lower_construct import compiler_for
         from engineering.language.parser import parse_construction
         from engineering.language.syntax import LetDecl, NameDecl, StepDecl
         self.source, self.ir = source, compiled.ir
@@ -192,7 +198,7 @@ class Design(Values):
         self.aliases = {i.name: i.target for i in items if isinstance(i, NameDecl)}
         self.names = {i.name for i in items if hasattr(i, 'name')}
         self.last = list(self.steps)[-1]
-        self._values = _Compiler(self.program, source, None, lambda span: None)
+        self._values = compiler_for(self.program, source, None, lambda span: None)
         self._values.run()  # the same compiler again, kept for what each name is worth
 
     # -------------------------------------------------------------- how the steps hang together
@@ -325,6 +331,10 @@ class Design(Values):
             return f'{worth("count")} copies'
         if step.kind == 'sketch':
             return self._string(step.get('plane').value)
+        if step.kind == 'coil':
+            return f'{worth("turns")} turns'
+        if step.kind == 'pipe':
+            return worth('radius')
         return ''
 
     def _outline(self, step) -> dict:
@@ -365,7 +375,13 @@ class Design(Values):
         lines = []
         for segment in record['args']['segments']['items']:
             tag, *values = segment['items']
-            lines.append([tag['text'], *(round(v['value'], 6) for v in values)])
+            values = [round(v['value'], 6) for v in values]
+            if tag['text'] in ('curve', 'loop'):  # Reverie 0.10: drawn from point to point
+                points = [values[k:k + 2] for k in range(0, len(values), 2)]
+                ends = zip(points, [*points[1:], points[0]] if tag['text'] == 'loop' else points[1:])
+                lines += [['line', *a, *b] for a, b in ends]
+                continue
+            lines.append([tag['text'], *values])
         return {'rows': rows, 'lines': lines, 'plane': plane, 'offset': record['args']['offset']['value'],
                 'axes': list(AXES[plane]), 'closed': not rows or rows[-1]['kind'] in ('close', 'circle')}
 

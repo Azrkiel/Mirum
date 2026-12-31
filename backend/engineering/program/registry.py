@@ -422,6 +422,39 @@ IMPORT_REGISTRY = OperationRegistry((*CONSTRUCT_REGISTRY.descriptors(), Operatio
     outputs=(OutputSpec(name='solid', type='solid'),), representations=('brep',), backend_requirements=('occt',),
     capability_versions=(), executable=True)), version=IMPORT_REGISTRY_VERSION)
 
+# Reverie 0.10 (LANGUAGE-0.10.md section 8): v0_9 plus the steps of 0.10, and the steps that 0.10 changed at a version of their own.
+CONSTRUCT_OPERATION_VERSION_V0_10 = '0.10.0'
+REGISTRY_VERSION_V0_11 = 'mirum_operation_registry_v0_11'
+
+
+def _construct_v0_10(*spec) -> OperationDescriptor:
+    return _construct(*spec).model_copy(update={'version': CONSTRUCT_OPERATION_VERSION_V0_10})
+
+
+REGISTRY_V0_11 = OperationRegistry((
+    *IMPORT_REGISTRY.descriptors(),
+    _construct_v0_10('sketch', 'Planar sketch: a solved path of lines, arcs and free curves, a circle, or a closed free curve.',
+                     (_text('plane', ('XY', 'YZ', 'XZ')), _q('offset', 'length'), _text('form', ('closed', 'open', 'circle', 'loop')), _text('segments')),
+                     ('segments are solved coordinates from the Reverie 0.10 compiler',), 'sketch'),
+    _construct_v0_10('boolean', 'Union, subtract or intersect a solid with a solid or with a set of them at once.',
+                     (_text('operation', ('union', 'subtract', 'intersect')), _ref('target'), _ref('tool')),
+                     ('result is one solid', 'a union adds and a cut takes away'), 'solid'),
+    _construct_v0_10('pattern', 'Linear or polar copies of a solid or a solid set (a solid set).',
+                     (_ref('target'), _text('arrangement', ('linear', 'polar')), _q('count', 'dimensionless'),
+                      ArgSpec(name='direction', kind='text', allowed=('X', 'Y', 'Z'), required=False),
+                      ArgSpec(name='spacing', kind='quantity', dimension='length', required=False),
+                      ArgSpec(name='axis', kind='text', allowed=('X', 'Y', 'Z'), required=False),
+                      ArgSpec(name='step', kind='quantity', dimension='angle', required=False)), ('2 <= count <= 1000',), 'solid'),
+    _construct_v0_10('move', 'Turn and move a solid or a solid set.', (_ref('target'), _text('turn'), _text('by')), ('it changes something',), 'solid'),
+    _construct_v0_10('coil', 'Turn a closed sketch about an axis while it moves along it: a thread or a spring.',
+                     (_ref('profile'), _text('axis', ('X', 'Y', 'Z')), _q('pitch', 'length'), _q('turns', 'dimensionless'), _text('hand', ('right', 'left'))),
+                     ('axis lies in the sketch plane', 'profile clear of the axis', 'profile lower than the pitch'), 'solid'),
+    _construct_v0_10('pipe', 'A round tube or rod along points in space, with round bends.',
+                     (_text('points'), _q('bend', 'length'), _q('radius', 'length'), _q('hole', 'length')),
+                     ('the bends fit between the points', 'bend > radius > hole'), 'solid'),
+    _construct_v0_10('group', 'Several solids as one solid set.', (_ref('solids'),), ('at most 1000 solids',), 'solid'),
+), version=REGISTRY_VERSION_V0_11)
+
 # H1: the reviewed wide-beam stiffness capability (local study) registers wide_beam@1.0.0 as new operation
 # version 0.8.0 on OCCT. The registry is a strict superset of v0_7; no earlier descriptor changes and every
 # other capability keeps its registry, so historical locks replay unchanged.

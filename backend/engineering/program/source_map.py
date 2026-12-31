@@ -12,8 +12,8 @@ from __future__ import annotations
 import hashlib
 
 from engineering.language.diagnostics import Span
-from engineering.language.parser import (CONSTRUCTION_VERSIONS, V0_3, V0_4, V0_5, V0_7, parse_v0_2, parse_v0_3, parse_v0_4,
-                                         parse_v0_5, parse_v0_7, sniff_version)
+from engineering.language.parser import (CONSTRUCTION_VERSIONS, V0_3, V0_4, V0_5, V0_7, V0_10, parse_v0_2, parse_v0_3,
+                                         parse_v0_4, parse_v0_5, parse_v0_7, parse_v0_10, sniff_version)
 from engineering.language.syntax import (BinOp, ContentHash, Field, LetDecl, ListV2, NameDecl, Neg, Paren, ProgramV2,
                                          Quantity, Ref, RequireDecl, Sqrt, StepDecl, String, UseDecl)
 from engineering.language.syntax import CheckDecl, ExportDecl, ImportDecl, JointDecl, PlaceDecl
@@ -154,5 +154,5 @@ def source_map(source: bytes | str, *, source_id: str | None = None) -> dict:
     version = sniff_version(data)
     if version not in CONSTRUCTION_VERSIONS:
         raise ValueError('not a Reverie 0.2, 0.3 or 0.4 source')
-    program = {V0_3: parse_v0_3, V0_4: parse_v0_4, V0_5: parse_v0_5, V0_7: parse_v0_7}.get(version, parse_v0_2)(data)
+    program = {V0_3: parse_v0_3, V0_4: parse_v0_4, V0_5: parse_v0_5, V0_7: parse_v0_7, V0_10: parse_v0_10}.get(version, parse_v0_2)(data)
     return program_source_map(program, data, source_id=source_id)
