@@ -228,13 +228,20 @@ def _off(step: dict, fast: bool, extra: tuple) -> dict:
 
 
 # What can change under a finished skin: its 3D solution stays true
-INSIDE = ('span', 'chord', 'above', 'lift', 'flap', 'lift_fast', 'flap_fast', 'fin', 'suck', 'suck_front', 'radiator', 'cooler', 'grille', 'front_disc', 'rear_disc', 'front_thick', 'rear_thick', 'stiff_front', 'stiff_rear', 'roll_front', 'ply', 'first', 'over', 'split', 'motors', 'battery', 'brake_air', 'motor_rear', 'motors_to', 'harvest', 'chill')
+INSIDE = ('span', 'chord', 'above', 'lift', 'flap', 'lift_fast', 'flap_fast', 'fin', 'suck', 'suck_front', 'radiator', 'cooler', 'grille', 'front_disc', 'rear_disc', 'front_thick', 'rear_thick', 'stiff_front', 'stiff_rear', 'roll_front', 'ply', 'first', 'over', 'split', 'brake_air', 'motors_to', 'chill')
+PACKED = ('motors', 'battery', 'harvest')  # these too with the battery under the knees; behind the seats a larger one pushes the engine and the tail back
+
+
+def inside(plan: Plan) -> tuple:
+    return INSIDE + (PACKED if not plan.hybrid or plan.pack == 'knees' else ())
 
 
 def earned(plan, u, solved) -> np.ndarray:
     """The car without what does not help it. The search hardly feels a part that costs next to nothing, so each of these is taken away or made smaller on its own, and stays so when the car is no worse for it."""
     now, u = score(plan, u, solved), np.array(u, float)
     for name in ('fin', 'brake_air', 'chord', 'span', 'above', 'flap', 'flap_fast', 'battery', 'suck'):
+        if name in PACKED and name not in inside(plan):
+            continue
         k = NAMES.index(name)
         for share in (0.0, 0.25, 0.5, 0.75, 0.9):
             less = u.copy()
@@ -251,7 +258,7 @@ def tune(step: dict, *, rounds=80, many=16, seed=0) -> dict:
     from engines.evolve import Evolution
     np.seterr(all='ignore')
     plan, solved = step['plan'], tuple(step['solved'])
-    k = np.array([NAMES.index(n) for n in INSIDE])
+    k = np.array([NAMES.index(n) for n in inside(plan)])
 
     def whole(x):
         u = np.array(step['numbers'], float)

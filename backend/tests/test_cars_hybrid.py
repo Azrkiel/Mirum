@@ -182,3 +182,14 @@ def test_a_motor_with_less_room_gets_longer_not_stronger(kw, room):
     wide, long = electric.around(kw, room)
     free, short = electric.around(kw, 1.0)
     assert wide <= max(room, 0.085) and wide**2 * long == pytest.approx(free**2 * short)
+
+
+def test_what_changes_under_a_solved_skin_leaves_the_skin_alone():
+    rng = np.random.default_rng(4)
+    for plan in PLANS:
+        u = np.full(len(NAMES), 0.5)
+        other = u.copy()
+        k = [NAMES.index(n) for n in search.inside(plan)]
+        other[k] = rng.random(len(k))
+        a, b = (Built(replace(plan, engine=engine(plan.engine.key)), decode(x)).shell().sized for x in (u, other))
+        assert a == b
