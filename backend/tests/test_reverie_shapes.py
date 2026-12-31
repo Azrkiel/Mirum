@@ -241,6 +241,22 @@ def test_a_loop_through_an_ellipse_has_its_area(a, b, n, phase):
     assert W._volume(shape) == pytest.approx(math.pi * a * b / 100, rel=3 * (math.tau / n) ** 4)
 
 
+@settings(max_examples=examples(6), deadline=None)
+@given(st.integers(20, 60), st.integers(20, 80), st.integers(10, 45))
+def test_a_hole_whose_rim_is_a_spline_is_measured_as_closely_as_any_body(radius, deep, share):
+    """The rim where two round faces meet is a spline of many pieces, but the faces are smooth: the usual integral is right there,
+    and the quick piecewise one alone was off by 3e-6, so that a part did not read back with its own volume (a disc capacitor of 4 mm)."""
+    from scipy.integrate import quad
+    R, r, x, top = radius / 10, radius * share / 1000, radius / 20, deep / 100 * radius / 10
+    assume(x + r < 0.95 * R)
+    W, shape = built(f"""sketch s {{ plane = "XZ"; offset = -1 mm; profile = [["circle", 0 mm, 0 mm, {R} mm]]; }} extrude disc {{ profile = s; distance = 2 mm; }}
+      sketch t {{ plane = "XY"; offset = {-2 * R} mm; profile = [["circle", {x} mm, 0 mm, {r} mm]]; }} extrude drill {{ profile = t; distance = {2 * R + top} mm; }}
+      boolean b {{ operation = "subtract"; target = disc; tool = drill; }}""") if r < 0.9 and top < 0.6 * R else (None, None)
+    assume(W is not None)
+    hole = quad(lambda u: 2 * math.sqrt(max(r * r - (u - x) ** 2, 0)) * (top + math.sqrt(R * R - u * u)), x - r, x + r, epsabs=1e-12, epsrel=1e-12, limit=200)[0]
+    assert W._volume(shape) == pytest.approx(2 * math.pi * R * R - hole, rel=2e-8)
+
+
 def test_what_changes_nothing_is_said():
     far = 'boolean b { operation = "%s"; target = bar; tool = box; }'
     assert failed(BAR + BOX + far % 'subtract') == ('MEL-X002', 'the cut takes nothing away')
