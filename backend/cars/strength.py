@@ -48,6 +48,9 @@ def crash(car) -> dict:
     """Head on at 56 km/h into a wall, 50 km/h from behind, and rolled over. Energy that has to go into tubes, over the length that is free for it."""
     a, p = car.at, car.plan
     guess = 1250.0 + 210 * (p.engines - 1)  # the weight depends on the crash and the crash on the weight: near enough here, judged with the real one in ``people``
+    e = car.electric
+    if e:  # what a hybrid carries on top has to be stopped too
+        guess += e['pack']['kg'] + e['front_kg'] + e['rear_kg']
     front = 0.5 * guess * 15.56**2
     free = a['front_engine'][0] - 0.02 if 'front_engine' in a else a['feet'] - 0.08
     hard = 0.12  # cooler, lamps, what does not fold
