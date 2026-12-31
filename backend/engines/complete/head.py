@@ -48,6 +48,7 @@ class HeadPlan:
         self.rail = Joint('fuel rail screw', 6, RAIL - far + 2.5 + 9.0, [injector_place(S, self, z) @ at(0, 0, far - 2.5) for z in mids], head='cap', engage=9.0, lower='cylinder head', upper='fuel rail')
         self.exhaust = Joint('exhaust flange screw', 6, 8.0, [outward(np.eye(4), -inn * SIDE, y, z + q, (-inn, 0, 0)) for z in self.z for y, q in EX_SCREWS], material='screw A286', engage=9.0, lower='cylinder head', upper='exhaust flange')
         self.outlets = [outward(np.eye(4), -inn * SIDE, OUT_Y, z, (-inn, 0, 0)) for z in zs]  # water leaves between the exhaust ports: these cut the jacket into rooms, one beside every row of studs
+        self.water = Joint('water rail screw', 5, 4.0, [outward(np.eye(4), -inn * SIDE, 9.5, z, (-inn, 0, 0)) for z in ((a + b) / 2 for a, b in zip(self.z, self.z[1:]))], head='cap', engage=7.5, lower='cylinder head', upper='water rail')
         self.finger_plugs = [(s * k['u'], k['y']) for s, k in ((inn, self.pivot('in')), (-inn, self.pivot('ex')))]
 
     # ---------------------------------------------------------------- places in the plane of a valve
@@ -184,7 +185,7 @@ def head(S, H: HeadPlan, joints: list) -> Part:
     for f in H.outlets:
         cuts += [p.cyl(5.0, -6, 1, f), p.cyl(OUT_R + 0.02, -5.0, 1, f)]
     cuts += [p.cyl(6.2, 0, 8.0, f) for f in H.rail.places]
-    for j in (H.cover, H.caps, H.inlet, H.exhaust, H.rail, *joints):
+    for j in (H.cover, H.caps, H.inlet, H.exhaust, H.rail, H.water, *joints):
         cuts += j.thread(p)
     p.cut(body, *cuts)
     return p

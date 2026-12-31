@@ -111,9 +111,10 @@ def plate(U, which) -> Part:
         ears = [tuple((inv @ f)[:2, 3]) for f in U.T.pump_screws['oil'].places]
         body = p.join(body, p.prism(hull([(x, y, 6.4) for x, y in ears] + [(0, 0, 20)]), 0, thick))
         cuts = [p.cyl(SHAFT + 0.02, -1, thick + 1), p.cyl(SHAFT + 0.02, 1.5, thick + 1, at(APART, 0, 0)), *U.T.pump_screws['oil'].thread(p, inv)]
-        tool, ridge = stock._inner(p, 6, 1.0, -1.0, 11.0)
-        cuts += [p.move(tool, at(x, y, 0)) for x, y in U.rods]
-        p.meta['ridge'] = ridge
+        for x, y in U.rods:
+            tool, ridge = stock._inner(p, 6, 1.0, -1.0, 11.0)
+            cuts.append(p.move(tool, at(x, y, 0)))
+            p.meta['ridge'] = ridge
     elif which == 'div':
         cuts = [p.cyl(SHAFT + 0.02, -1, thick + 1, at(x, 0, 0)) for x in (0, APART)] + _rod_holes(p, U, -1, thick + 1)
         cuts.append(p.cyl(7.0, -1, thick + 1, at(*WAY, 0)))

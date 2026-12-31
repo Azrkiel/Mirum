@@ -53,8 +53,9 @@ def rail(S, H) -> Part:
     cuts = [p.cyl(RAIL_HOLE, lo + 12.0, hi - 12.0, at(o[0], o[1], 0)), p.row(p.cyl(CUP, RAIL - 19.0, RAIL - 7.0, f), S.rows, S.pitch), p.row(p.cyl(1.2, RAIL - 8.0, RAIL, f), S.rows, S.pitch)]
     if n:  # the screws pass beside the hole for the fuel: it is bridged by two drilled ways
         cuts.append(p.row(p.cyl(3.3, RAIL - 10, RAIL + 10, lug), n, S.pitch))
-    tool, ridge = stock._inner(p, 12, 1.5, 0, 13.0)
-    cuts += [p.move(tool, at(o[0], o[1], lo - 4.6)), p.move(tool, at(o[0], o[1], hi + 4.6) @ turn('X', 180))]
+    for f in (at(o[0], o[1], lo - 4.6), at(o[0], o[1], hi + 4.6) @ turn('X', 180)):
+        tool, ridge = stock._inner(p, 12, 1.5, 0, 13.0)
+        cuts.append(p.move(tool, f))
     p.cut(body, *cuts)
     p.meta.update(ridge=ridge, axis=(o[0], o[1]), lo=lo - 4.0, hi=hi + 4.0)
     return p
@@ -188,7 +189,7 @@ def plunger(U, up=0.0, key='') -> list:
     q.cut(disc, q.box((s, s + 4), (0, 10), (-2.65, 2.65)))
     w = Part('fuel_pump_spring' + key, 'spring steel', 'loads', f'keeps the roller on the cam; drawn as it stands with the plunger {up:.1f} mm up', title='spring of the fuel pump')
     d, r, long = 1.7, 6.9, 14.0 - up
-    rounds = 4.0
+    rounds = 3.4
     coil = w.coil([('circle', r, 0, d / 2)], (long - d) / rounds, rounds)
     coil = w.move(coil, f @ at(0, 0, s + 2.95 + d / 2))
     return [(p, at()), (q, at()), (w, at())]

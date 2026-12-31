@@ -53,7 +53,7 @@ class Hot:
 
 def lip(p, r, m, out=1.0):
     """The rim of a flange for a V-band clamp at the origin of ``m``; its pipe comes from -Z."""
-    return p.revolve([(r - 0.5, -9.0), (r + SHEET, -9.0), (r + SHEET, -5.5), (r + SHEET + 5.4, -2.6), (r + SHEET + 5.4, 0), (r - 0.5, 0)], m)
+    return p.revolve([(r - 0.5, -9.0), (r + SHEET + 0.25, -9.0), (r + SHEET + 0.25, -5.5), (r + SHEET + 5.4, -2.6), (r + SHEET + 5.4, 0), (r - 0.5, 0)], m)
 
 
 def plate(p, X: Hot, thick, m=None):
