@@ -17,13 +17,13 @@ from pathlib import Path
 from . import reverie, solids, use_backend
 from .shapes import Shape, Size, SizeError, plain, slug, words
 
-MAX_DESIGNS = 100  # different parts and assemblies in one model
-MAX_PLACED = 2000  # parts it places, every copy counted: more than a browser page and a parts list are good for
+MAX_DESIGNS = 400  # different parts and assemblies in one model: a complete racing engine has about 300
+MAX_PLACED = 6000  # parts it places, every copy counted; the same engine has 3,400
 MAX_FILE = 4 * 1024 * 1024  # of a file with several designs in it
 PARTS = 'parts'  # the folder beside an assembly with the designs it places
 OVERLAP = 'Parts take up the same space'  # how a refusal for that starts
 MISFIT = 'A circuit board does not fit in its housing'  # the same for that
-MAX_BUILT = 400, 6000  # the same two limits with everything on the circuit boards counted too
+MAX_BUILT = 800, 12000  # the same two limits with everything on the circuit boards counted too
 BOARDS = 'boards'  # the folder beside an assembly with its circuit boards: their solids, and what is known about them
 KEPT = '// mirum board '  # how a line of a file with several designs starts that says what is known about a board
 LOCK = 'mirum.lock'  # which hash is which design (the language's own lock file)
