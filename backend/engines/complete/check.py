@@ -257,3 +257,23 @@ class Check:
                     best = Hit(a, b, float(d[k]), tuple(np.round(here, 2)), int((d > DEEP).sum()))
             self.known[key] = best
         return self.known[key]
+
+
+def common(a: str, b: str, rel) -> float:
+    """mm3 that two exact parts share: files of the kernel, ``rel`` puts the first into the frame of the second. For the few pairs about which the meshes are too coarse to tell."""
+    from engineering.program.assembly_build import _overlap
+    from OCP.BRep import BRep_Builder
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
+    from OCP.BRepTools import BRepTools
+    from OCP.gp import gp_Trsf
+    from OCP.TopoDS import TopoDS_Shape
+    shapes = []
+    for f in (a, b):
+        s = TopoDS_Shape()
+        BRepTools.Read_s(s, f, BRep_Builder())
+        shapes.append(s)
+    t = gp_Trsf()
+    u, _, v = np.linalg.svd(rel[:3, :3])
+    r = u @ v
+    t.SetValues(*[float(x) for row in range(3) for x in (*r[row], rel[row, 3])])
+    return _overlap(BRepBuilderAPI_Transform(shapes[0], t, True).Shape(), shapes[1])

@@ -67,7 +67,7 @@ def outlet(S, H) -> Port:
     """Where the rail gives its water on, away from the head: at the front, or at the rear where the oil pump stands in front."""
     zs, ex = [float(f[2, 3]) for f in H.outlets], -H.side
     z = zs[-1] - 16.0 if H.m == S.spokes - 1 and S.spokes > 1 else zs[0] + 16.0
-    return Port(frame((ex * (RAIL_X + RAIL_R + 7.0), RAIL_Y, z), (ex, 0, 0), (0, 0, 1)), RAIL_R, 'water outlet pipe')
+    return Port(frame((ex * (RAIL_X + RAIL_R + 7.0), RAIL_Y, z), (ex, 0, 0), (0, 0, 1)), RAIL_R, 'water outlet pipe', 90.0)
 
 
 def spigot_ring() -> Part:
@@ -111,6 +111,7 @@ def pump_parts(U: Pump) -> list:
     n = 20
     half = [((34.0 + 6.0 * i / n) * math.cos(math.pi * i / n), (34.0 + 6.0 * i / n) * math.sin(math.pi * i / n)) for i in range(n + 1)]
     cuts = [body.prism([half[0], ('curve', half[1:]), (-34.0, 0.0), ('curve', [(-x, -y) for x, y in half[1:]])], -0.6, 19.0), body.cyl(30.0, -61.0, -14.0), *U.T.mount.through(body, np.linalg.inv(U.at)), *[body.cyl(6.0, 6.0, 14.0, np.linalg.inv(U.at) @ q) for q in U.T.mount.places], body.cyl(6.0, -15.0, 0), body.cyl(11.0, -8.0, 1.0)]
+    cuts.append(body.box((-90, 90), (-90, 90), (18.0, 40.0)))
     cuts += [body.cyl(q.r, -46.0, 1.0, q.at) for q in U.outs.values()]
     cuts += U.case.thread(body) + [t for q in U.outs.values() for t in q.joint.thread(body)]
     body.cut(whole, *cuts)

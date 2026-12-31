@@ -96,6 +96,8 @@ def half_shell(name, title, radius, wall, wide, oil: bool, why) -> Part:
     p = Part(name, 'shell', 'loads', why, title=title)
     a, b = radius, radius + wall
     body = p.prism([(b, 0), ('arc', 0, b, -b, 0), (-a, 0), ('arc', 0, a, a, 0)], -wide / 2, wide / 2)
+    if not oil:  # its inner edges make room for the rounded corners of the pin
+        body = p.cut(body, p.cone(a + 0.45, a - 0.1, -wide / 2 - 0.05, -wide / 2 + 1.5), p.cone(a - 0.1, a + 0.45, wide / 2 - 1.5, wide / 2 + 0.05))
     if oil:  # a groove that keeps the hole of the shaft under pressure for half a turn, and two holes into the housing's gallery
         body = p.cut(body, p.tube(a + 0.9, a - 1, -1.75, 1.75), *[p.cyl(2.5, a - 1, b + 1, frame((0, 0, 0), (math.cos(math.radians(q)), math.sin(math.radians(q)), 0), (0, 0, 1))) for q in (50, 130)])
     return p

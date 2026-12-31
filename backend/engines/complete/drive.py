@@ -22,14 +22,14 @@ CASE_WALL = 3.4
 HUB_R = 16.0  # outer ring of the gears' bearings (61804)
 STUB_R = 10.0
 WATER_FEET = [(57.0 * math.cos(math.radians(a)), -4.0 - 57.0 * math.sin(math.radians(a))) for a in (120, 150, 300, 330)]  # of the water pump on the cover
-FUEL_LEAN = 208.0  # degrees of the plungers of the fuel pump
-PUMP_BOLTS = ((-20.0, 0.0), (20.0, 0.0), (0.0, -20.0))  # of a pump behind the plate, from its shaft
+FUEL_LEAN = 214.0  # degrees of the plungers of the fuel pump
+PUMP_BOLTS = {'oil': ((-20.0, 0.0), (20.0, 0.0), (0.0, -20.0)), 'fuel': ((-14.1, 14.1), (-14.1, -14.1), (10.0, -17.3))}  # of the pumps behind the plate, from their shafts
 
 
-def tooth(z, m=M, thin=0.04) -> list:
+def tooth(z, m=M, thin=0.04, tip=None) -> list:
     """Half of a tooth's flank as (radius, half angle in rad), from the root to the tip: an involute of 20 degrees; ``thin``: mm taken off each flank, the play of a pair."""
     r, base = z * m / 2, z * m / 2 * math.cos(math.radians(20))
-    tip, root = r + m, r - 1.25 * m
+    tip, root = tip or r + m, r - 1.25 * m
     inv = lambda q: math.tan(q) - q  # noqa: E731
     at_pitch = math.pi / (2 * z) - thin / r
 
@@ -121,7 +121,7 @@ class Train:
             side = 1 if key == 'oil' else -1
             for y in np.arange(-60.0, -30.0, 0.1):  # as low as it can stand, but beside the foot of the crankcase
                 x = c[0] + side * math.sqrt(max(d * d - (c[1] - y) ** 2, 0.0))
-                if math.hypot(x - side * 74.0, y + 54.0) > 4.5 + body + 1.5:
+                if abs(x) > 85.0 + body:  # clear of the sump and of the heads of the screws in the case's side
                     break
             self.pumps[key] = (np.array([x, y]), mesh(self.zb, t, z, _way(c, (x, y))))
 
@@ -152,7 +152,7 @@ class Train:
         self.spots = spots
         F = self.P.front
         self.rim = Joint('timing cover screw', 5, PLATE, [outward(np.eye(4), *p, self.z, (0, 0, 1)) for p in spots], engage=8.0, lower='timing cover', upper='timing plate')
-        self.pump_screws = {k: Joint('pump screw', 6, PLATE, [outward(np.eye(4), c[0] + x, c[1] + y, F, (0, 0, -1)) for x, y in PUMP_BOLTS], engage=8.0, lower=f'{k} pump', upper='timing plate') for k, (c, _) in self.pumps.items()}
+        self.pump_screws = {k: Joint('pump screw', 6, PLATE, [outward(np.eye(4), c[0] + x, c[1] + y, F, (0, 0, -1)) for x, y in PUMP_BOLTS[k]], engage=8.0, lower=f'{k} pump', upper='timing plate') for k, (c, _) in self.pumps.items()}
         self.stub_block = Joint('gear stub screw', 8, PLATE + 10.0, [outward(np.eye(4), *c, F, (0, 0, -1)) for c, _ in self.pairs] + [outward(np.eye(4), *c, F, (0, 0, -1)) for c, _ in self.idlers if self.v3 < S.deck], head='cap', engage=9.5, lower='block', upper='gear stub')
         self.stub_head = {m: Joint('gear stub screw', 8, PLATE + 10.0, [outward(np.eye(4), *self.idlers[m][0], F, (0, 0, -1))] if self.v3 > S.deck else [], head='cap', engage=12.0, lower='cylinder head', upper='gear stub') for m in range(S.spokes)}
 

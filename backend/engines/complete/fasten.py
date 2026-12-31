@@ -176,6 +176,6 @@ def sensor(d, pitch, nose, name, title) -> Part:
     body = p.join(p.cyl(core, -long - 0.8, 0.1), p.cyl(d / 2 + 3.0, 0, 1.6), p.prism(ring_points((d / 2 + 2.6) / math.cos(math.pi / 6), 6), 1.5, 8.0), p.cyl(d / 2, 7.9, 19.0))
     tooth, _, ridge = stock._outer(p, d, pitch, -long, long - 1.2)
     more = [p.cyl(d / 2 - 1.2, -nose, -long)] if nose > long + 1 else []
-    p.join(body, tooth, *more, p.cyl(1.9, 18.5, 60.0), p.box((-5.0, 5.0), (-4.0, 4.0), (59.5, 80.0)))
+    p.join(body, tooth, *more, p.cyl(1.9, 18.5, 44.0), p.box((-5.0, 5.0), (-4.0, 4.0), (43.5, 62.0)))
     p.meta['ridge'] = ridge
     return p

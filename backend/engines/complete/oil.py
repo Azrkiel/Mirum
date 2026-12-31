@@ -12,10 +12,10 @@ from .mir import Part, at, frame, hull, turn
 
 M, Z = 3.0, 10
 APART = M * Z  # mm between the two shafts
-TIP = M * Z / 2 + M
+TIP = M * Z / 2 + 0.75 * M  # with ten teeth a full tip would cut into the foot of its partner
 FRONT, DIV, REAR = 9.0, 6.0, 10.0
 SHAFT = 6.0
-TILT = 30.0
+TILT = 36.0
 WAY = 49.5, 14.0  # of the hole by which the oil leaves the stages, from the first shaft
 
 
@@ -30,7 +30,7 @@ class Pump:
         heat = oil_kW or 0.118 * S.power / 1e3
         flow = heat / (2.05 * 45.0) / 0.84  # l/s that take the heat with 45 K
         self.rpm = S.rpm * speed
-        area = 2 * math.pi * M * M * Z / 1e3  # cm3 a turn and mm of width
+        area = 2 * math.pi * M * M * Z / 1e3 * 0.875  # cm3 a turn and mm of width
         self.wide = round(flow * 1e3 / (self.rpm / 60) / area / 0.88)
         self.scav = round(self.wide * 2.0 / 3)
         self.facts = {'heat_kW': heat, 'flow_l_s': flow, 'pump_rpm': self.rpm, 'pressure_stage_mm': self.wide, 'scavenge_stage_mm': self.scav, 'cc_rev': area * self.wide}
@@ -41,7 +41,7 @@ class Pump:
             z += w + DIV
         self.long = z - DIV + REAR
         self.name = 'oil pump'
-        self.rods = [(-18.0, -18.5), (-23.0, 8.0), (APART + 18.0, -18.5), (APART + 24.0, -3.0)]
+        self.rods = [(-18.0, -18.5), (-22.6, 3.0), (APART + 18.0, -18.5), (APART + 24.0, -3.0)]
 
 
     def inlet(self, k) -> Port:
@@ -51,7 +51,7 @@ class Pump:
 
     def outlet(self) -> Port:
         z, w = self.stages[0]
-        return Port(self.frame @ frame((70.0, WAY[1], z + w / 2), (1, 0, 0), (0, 0, 1)), 8.0, 'pressure pipe')
+        return Port(self.frame @ frame((70.0, WAY[1], z + w / 2), (1, 0, 0), (0, 0, 1)), 8.0, 'pressure pipe', 90.0)
 
     def back(self) -> Port:
         """Where all that was drawn from the sump goes to the tank of the car."""
@@ -72,7 +72,7 @@ def _rod_holes(p, U, a, b, r=3.3):
 
 def gear(U, wide, key) -> Part:
     p = Part(f'oil_pump_gear_{key}', 'gear steel', 'loads', f'{Z} teeth, module {M:g}, {wide:g} mm wide', title='gear of the oil pump')
-    flank, root = tooth(Z, M, 0.05)
+    flank, root = tooth(Z, M, 0.12, TIP)
     foot = flank[0][1] + 0.12
     out = []
     for k in range(Z):
@@ -193,7 +193,7 @@ class Filter:
         self.axis = at(*(P.filter_way * self.r)) @ turn('Z', 90.0 - P.valleys[-1])  # X away from the shaft
         self.lid = Joint('filter screw', 5, 6.0, [self.axis @ at(0, 0, self.z0) @ turn('Y', 180) @ turn('Z', 60.0 + 120 * k) @ at(self.R + 6.6, 0, 0) for k in range(3)], head='cap', engage=8.0, lower='housing of the oil filter', upper='lid of the oil filter')
         self.inlet = Port(self.axis @ at(0, 0, self.z0 - 6.0 - 6.0) @ turn('Y', 180), 8.0, 'pressure pipe', 90.0)
-        self.sensor = Boss(self.axis @ frame((self.R + 3.0 + 6.5, 0, self.z0 + 40.0), (1, 0, 0), (0, 0, 1)), 'pressure and temperature of the oil', 10.0, name='oil_sensor')
+        self.sensor = Boss(self.axis @ frame((self.R + 3.0 + 6.5, 0, self.z0 + 40.0), (1, 0, 0), (0, 0, 1)), 'pressure and temperature of the oil', 10.0, name='oil_sensor', deep=11.0)
         self.tap = Port(self.axis @ frame((10.0, 0, self.foot), (1, 0, 0), (0, 1, 0)), 5.0, 'oil line to the turbochargers')
 
     def pieces(self) -> list:
@@ -202,7 +202,7 @@ class Filter:
         h = Part('oil_filter_housing', 'wrought aluminium', 'loads', 'stands on the block with a tail through which the clean oil goes into the gallery', title='housing of the oil filter')
         q, e = self.P.oil_in, self.foot
         f, tail = inv @ q.at, q.joint.grip
-        solids = [h.cyl(R + 3.0, z0, z1), h.cyl(R + 12.0, z0, z0 + 10.0), q.shape(h, 0.0, tail, inv)]
+        solids = [h.cyl(R + 3.0, z0, z1), h.cyl(R + 12.0, z0, z0 + 10.0), q.shape(h, 0.0, tail, inv), h.cyl(9.9, z1 - 1.0, e)]
         cuts = [h.cyl(R, z0 - 1, web - 3.0), h.cyl(R - 4.0, web, z1 - 4.0), h.cyl(8.0, web - 4, web + 1), h.cyl(7.0, z1 - 5.0, e), h.cyl(7.0, -1.0, tail - 10.0, f), h.tube(q.r + 3.6, q.r + 1.15, -1.0, 1.45, f), *q.joint.through(h, inv), *self.lid.thread(h, inv)]
         solids.append(self.tap.shape(h, -10.0, 0.0, inv))
         cuts += [h.cyl(3.0, -11.0, 1.0, inv @ self.tap.at), *self.tap.joint.thread(h, inv)]

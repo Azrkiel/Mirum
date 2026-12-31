@@ -39,7 +39,7 @@ class Plan:
         self.side_bolts = Joint('main cap side screw', 8, SIDE_GRIP, [outward(np.eye(4), s * CAP_X, SIDE_Y, z, (s, 0, 0)) for z in sides for s in (-1, 1)], insert=False, engage=10.0, lower='main_cap', upper='block')
         way = np.array([math.sin(math.radians(self.valleys[-1])), math.cos(math.radians(self.valleys[-1])), 0])
         self.filter_way = way
-        self.oil_in = Port(frame(way * 100.0 + (0, 0, S.main_z[len(S.main_z) // 2] + 46.0), way, (0, 0, 1)), 7.0, 'oil filter', arms=(15.0, 37.0))  # where the filter gives the oil to the gallery
+        self.oil_in = Port(frame(way * 100.0 + (0, 0, S.main_z[len(S.main_z) // 2] + 66.0), way, (0, 0, 1)), 7.0, 'oil filter', arms=(15.0, 37.0))  # where the filter gives the oil to the gallery
         self.oil_in.joint = Joint('oil filter screw', 6, 53.0, self.oil_in.joint.places, head='cap', engage=9.0, lower='block', upper='housing of the oil filter')
         self.end = {}
         for m in range(S.spokes):
@@ -57,7 +57,7 @@ class Plan:
             return z
         rail = [outward(np.eye(4), s * 74.0, -SKIRT, clear(z + q, s), (0, -1, 0)) for z in mid for s in (-1, 1) for q in (-26, 26)]
         self.sump = Joint('sump screw', 6, 6.0, rail, lower='block', upper='sump')
-        self.seal_carrier = Joint('rear seal carrier screw', 6, 6.0, [outward(np.eye(4), 58 * math.cos(math.radians(a)), 58 * math.sin(math.radians(a)), self.rear, (0, 0, 1)) for a in (35, 62, 90, 118, 145)], lower='block', upper='rear_seal_carrier')
+        self.seal_carrier = Joint('rear seal carrier screw', 6, 6.0, [outward(np.eye(4), 61.5 * math.cos(math.radians(a)), 61.5 * math.sin(math.radians(a)), self.rear, (0, 0, 1)) for a in (35, 62, 90, 118, 145)], lower='block', upper='rear_seal_carrier')
         self.seal_low = Joint('rear seal carrier screw', 5, 6.0, [outward(np.eye(4), s * 71.8, -34.0, self.rear, (0, 0, 1)) for s in (-1, 1)], lower='block', upper='rear_seal_carrier')
         self.bell = Joint('bell housing screw', 10, 12.0, [S.bank(m) @ at(u, v, self.end[m][1]) for m in range(S.spokes) for u in (-40, 40) for v in ((108,) if abs(S.dirs[m]) < 1 else (92, 138))], lower='block', upper='bell housing of the car')
 
@@ -121,6 +121,9 @@ def block(S, P: Plan, joints: list) -> Part:
         cuts.append(p.cyl(2.5, 0, 40.0, f))
     for f in P.side_bolts.places:
         cuts += [p.cyl(4.5, -1, 20, f), p.cyl(10.0, SIDE_GRIP, SIDE_GRIP + 18.0, f)]
+    cuts += [p.cyl(8.0, 6.0, 40.0, f) for f in (*P.seal_low.places, *P.seal_carrier.places)]  # room for the heads of the carrier's screws under a longer bank
+    end = S.main_z[0] - S.bulk / 2
+    cuts.append(p.cyl(S.main_house + 3.0, P.front - 1, end))
     cuts += [p.cyl(7.0, -14.0, 1.0, P.oil_in.at), *P.oil_in.joint.thread(p)]
     for j in (P.sump, P.seal_carrier, P.seal_low, P.bell, *P.water.values(), *joints):
         cuts += j.thread(p)
@@ -217,7 +220,7 @@ def sucks(S) -> list:
 
 def carrier_shape(p, z0, z1, grow=0.0):
     """The outline of the rear seal carrier: its foot is flush with the face of the sump."""
-    return p.prism(hull([(0, 0, 65.0 + grow), (-68.5, -SKIRT + 8.0, 8.0 + grow), (68.5, -SKIRT + 8.0, 8.0 + grow)]), z0, z1)
+    return p.cut(p.prism(hull([(0, 0, 68.5 + grow), (-68.5, -SKIRT + 8.0, 8.0 + grow), (68.5, -SKIRT + 8.0, 8.0 + grow)]), z0, z1), p.box((-90, 90), (-120, -SKIRT - 0.01 - grow), (z0 - 1, z1 + 1)))
 
 
 def seal_carrier(S, P: Plan) -> Part:

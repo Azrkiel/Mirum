@@ -352,7 +352,7 @@ class Engine:
             washer = self.group_part('pump_washer', drive.pump_washer)
             g.put(washer, f)
             bolt = once(stock.cap_screw, 6, 14)
-            g.put(bolt, f @ at(0, 0, 2.0) @ turn('Z', -stock.meshed(bolt.meta['ridge'], 2.0, -end.meta['ridge'], 1.0)))
+            g.put(bolt, f @ at(0, 0, 2.0) @ turn('Z', -stock.meshed(bolt.meta['ridge'], 2.2, -end.meta['ridge'], 1.0)))
         self._joint(g, self.fuel_pump.head)
 
     EYE = EYE
@@ -391,7 +391,7 @@ class Engine:
         for m, H in enumerate(self.H):
             b = S.bank(m) @ at(0, S.deck, 0)
             for z in H.z:
-                f = b @ head.injector_place(S, H, z) @ turn('Z', 90 * H.side)  # its plug looks away from the pipes of the air
+                f = b @ head.injector_place(S, H, z) @ turn('Z', fuel.PLUG_TURN * H.side)  # its plug looks away from the pipes of the air
                 g.put(injector, f)
                 g.put(tip, f)
                 g.put(once(stock.o_ring, 8.4, 2.0, gap=1.9), f @ at(0, 0, 68.4))
@@ -485,7 +485,7 @@ class Engine:
                     h.put(part, f)
                 nut = once(stock.nut, 8)
                 shaft = next(p for p, _ in turbo.parts(T, self.pipes.inlet) if p.name == 'turbine_shaft')
-                h.put(nut, at(0, 0, -84.05) @ turn('X', 180) @ turn('Z', stock.meshed(-shaft.meta['ridge'], -84.05, nut.meta['ridge'], 1.25)))
+                h.put(nut, at(0, 0, -84.05) @ turn('X', 180) @ turn('Z', -stock.meshed(shaft.meta['ridge'], 84.05, -nut.meta['ridge'], 1.25)))
                 h.put(once(stock.o_ring, 2 * (T.r2 + 32.1), 2.0, squeeze=0.31), at(0, 0, -46.79))
                 self._joint(h, T.screws)
                 self._clamp(h, self.group_part('turbo band', lambda: turbo.band(T)), at(0, 0, 43.3) @ turn('Z', 200))
@@ -541,7 +541,7 @@ class Engine:
                 out.append((plug, b @ frame((0, y, z + q), (0, 0, 1), (0, 1, 0))))
                 out.append((lead, b @ frame((0, y, z + q + 24.0), (0, 0, 1), (0, 1, 0))))
             for z in H.z:
-                f = b @ head.injector_place(S, H, z) @ turn('Z', 90 * H.side) @ inj.meta['plug']
+                f = b @ head.injector_place(S, H, z) @ turn('Z', fuel.PLUG_TURN * H.side) @ inj.meta['plug']
                 out.append((plug, frame(f[:3, 3], f[:3, 0], (0, 0, 1))))
         for b in self.sensors():
             out += b.pieces()

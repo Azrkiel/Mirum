@@ -16,6 +16,7 @@ CUP = 6.1  # radius of the bore that takes an injector's end
 STROKE, PLUNGER = 6.1, 4.75
 LOBES = 3
 BASE, ROLLER = 11.0, 7.0
+PLUG_TURN = 50.0  # degrees by which an injector is turned, so that its plug looks away from the pipes of the air
 UNIT = 27.0  # mm between the two plungers
 
 

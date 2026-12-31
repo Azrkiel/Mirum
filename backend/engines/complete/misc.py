@@ -32,8 +32,8 @@ def coil(S, H) -> Part:
     p = Part('ignition_coil', 'electronics', 'stand-in', 'bought pencil coil, outside only; held by its rubber collar in the well', title='ignition coil')
     a, b = PLUG_SEAT + 20.0, PLUG_SEAT + 49.0
     body = p.revolve([(4.9, a), (9.0, a), (9.0, top - 4.0), (10.8, top - 3.0), (10.8, top + 0.2), (0, top + 0.2), (0, b), (4.9, b)])
-    p.join(body, p.box((-12.5, 12.5), (-11.0, 11.0), (top + 0.15, top + 18.0)), p.box((-7.0, 7.0), (10.0, 20.0), (top + 4.0, top + 14.0)))
-    p.meta['plug'] = np.array([0, top + 9.0, 20.0])  # in the head's frame, from the bore
+    p.join(body, p.box((-12.5, 12.5), (-11.0, 11.0), (top + 0.15, top + 20.0)), p.box((-7.0, 7.0), (10.0, 20.0), (top + 9.0, top + 19.0)))
+    p.meta['plug'] = np.array([0, top + 14.0, 20.0])  # in the head's frame, from the bore
     return p
 
 
@@ -71,7 +71,7 @@ def cover_gasket(S, H) -> Part:
     F0, F1 = H.ends
     f = frame((0, TOP + 0.01, 0), (0, 1, 0), (1, 0, 0))
     body = p.box((-WIDE + 0.1, WIDE - 0.1), (-F1, -F0), (0, 0.28), f)
-    p.cut(body, p.box((-WIDE + 2.6, WIDE - 2.6), (-F1 + 4.0, -F0 + 1.0), (-1, 1), f))
+    p.cut(body, p.box((-WIDE + 2.6, WIDE - 2.6), (-F1 + 4.0, -F0 + 1.0), (-1, 1), f), p.cyl(8.3, -30.0, 0.0, H.cover.places[-1]))
     return p
 
 

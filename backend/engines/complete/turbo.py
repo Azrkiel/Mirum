@@ -118,8 +118,8 @@ def turbine(T: Turbo) -> Part:
 
     shroud = [(0, a + 0.2), (r2, a + 0.2), (r2, a + 11.0), ('curve', [(r2 - 3.0 * k, a + 16.0), (r1 + 1.8 * k, a + 22.0), (r1 + 0.2, a + 29.0), (r1 - 0.4, b)]), (0, b)]
     blade = p.keep(_blade(p, theta, lambda r: 0.0, 10.0, r2 + 1.0, (3.6, 1.6), np.linspace(a, b + 0.5, 7)), p.revolve(shroud))
-    shaft = p.revolve([(0, a - 4.5), (11.0, a - 4.5), (11.0, 34.0), (10.0, 34.0), (10.0, 28.5), (7.5, 28.5), (7.5, -28.0), (4.0, -28.0 - 3.5), (4.0, -88.0), (3.17, -88.0), (3.17, -96.5), (2.8, -97.0), (0, -97.0)])
-    tooth, _, ridge = stock._outer(p, 8, 1.25, -96.6, 8.6)
+    shaft = p.revolve([(0, a - 4.5), (11.0, a - 4.5), (11.0, 34.0), (10.0, 34.0), (10.0, 28.5), (7.5, 28.5), (7.5, -28.0), (4.0, -28.0 - 3.5), (4.0, -83.8), (3.17, -83.8), (3.17, -96.5), (2.8, -97.0), (0, -97.0)])
+    tooth, _, ridge = stock._outer(p, 8, 1.25, -96.6, 12.4)
     p.meta['ridge'] = ridge
     p.join(hub, p.round(blade, 10), shaft, tooth)
     return p
@@ -153,7 +153,7 @@ def U_ports(T, p) -> list:
 def bearing_housing(T: Turbo) -> Part:
     p = Part('turbo_bearing_housing', 'cast steel', 'loads', 'with oil from above and its drain below', title='bearing housing of the turbocharger')
     pl = T.plate
-    body = p.revolve([(12.0, -39.0), (22.0, -39.0), (22.0, -46.8), (pl, -46.8), (pl, -40.0), (52.0, -40.0), (38.0, -32.0), (34.0, -20.0), (34.0, 20.0), (38.0, 30.0), (56.0, 36.0), (72.0, 37.4), (77.4, 40.4), (77.4, 43.0), (60.0, 43.0), (60.0, 42.0), (15.5, 42.0), (15.5, 40.0), (12.0, 40.0)])
+    body = p.revolve([(12.0, -39.0), (22.0, -39.0), (22.0, -46.8), (pl, -46.8), (pl, -40.0), (52.0, -40.0), (38.0, -32.0), (34.0, -20.0), (34.0, 20.0), (38.0, 30.0), (56.0, 36.0), (72.0, 37.7), (77.4, 40.7), (77.4, 43.0), (60.0, 43.0), (60.0, 42.0), (15.5, 42.0), (15.5, 40.0), (12.0, 40.0)])
     boss = [*[q.shape(p, -16.0, 0.0) for q in T.ports.values()]]
     body = p.join(body, *boss)
     cuts = [p.cyl(14.0, -26.0, 26.0), p.revolve([(0, -47.5), (22.1, -47.5), (22.1, -43.6), (11.7, -43.6), (11.7, -38.0), (15.5, -38.0), (15.5, -31.5), (12.0, -31.5), (12.0, -26.0), (0, -26.0)]), p.revolve([(0, 25), (12.0, 25), (12.0, 31.0), (17.0, 31.0), (17.0, 38.0), (14.7, 38.0), (14.7, 50.0), (0, 50.0)]),
@@ -231,10 +231,10 @@ def turbine_housing(T: Turbo, inlet) -> Part:
     h0, h1 = 7.0, 35.0 * k
     wall = 4.0
     outer = T.scroll(p, rin, h0, h1, zc, w, wall)
-    core = p.revolve([(r1 - 3.0, 43.6), (77.4, 43.6), (77.4, 46.2), (72.0, 49.2), (72.0, 52.0), (r2 + 32.0, 66.0), (r2 + 30.0, zc), (r1 + 6.0, zc + w), (r1 + 6.0, END - 3.0), (r1 - 3.0, END - 3.0)])
+    core = p.revolve([(r1 - 3.0, 43.6), (77.4, 43.6), (77.4, 45.9), (72.0, 48.9), (72.0, 52.0), (r2 + 32.0, 66.0), (r2 + 30.0, zc), (r1 + 6.0, zc + w), (r1 + 6.0, END - 3.0), (r1 - 3.0, END - 3.0)])
     out = _turbine_mouth(T)
     long = 92.0
-    spout = p.revolve([(0, -2.0), (h1 + wall, -2.0), (h1 + wall, 6.0), (inlet + wall, 40.0), (inlet + wall, long - 12.0), (inlet + SHEET + 0.6, long - 6.0), (inlet + SHEET + 5.4, long - 2.6), (inlet + SHEET + 5.4, long), (0, long)], out)
+    spout = p.revolve([(0, -2.0), (h1 + wall, -2.0), (h1 + wall, 6.0), (inlet + wall, 40.0), (inlet + SHEET + 0.25, long - 11.0), (inlet + SHEET + 0.25, long - 5.5), (inlet + SHEET + 5.4, long - 2.6), (inlet + SHEET + 5.4, long), (0, long)], out)
     rear = lip(p, r1 + 2.0, at(0, 0, END))
     body = p.join(outer, core, spout, rear)
     gas = T.scroll(p, rin, h0, h1, zc, w, 0.0)

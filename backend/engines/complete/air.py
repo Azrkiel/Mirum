@@ -54,10 +54,10 @@ class Box:
             self.bore = 88.0
         else:
             self.d = np.array([1.0, 0.0])
-            p1 = self.port + out * 18.0
-            self.low, self.high_y, self.high = 55.0, 125.0, 38.0  # beside the rail and its screws
-            self.y = 82.0
-            self.end = np.array([108.0, self.y])
+            p1 = self.port + out * 27.0  # clear of the cover's edge
+            self.low, self.high_y, self.high = 57.0, 127.0, 38.0  # beside the rail and its screws
+            self.y = 84.0
+            self.end = np.array([122.5, self.y])
             self.points = [self.port, p1, np.array([p1[0] + (self.y - p1[1]) / math.tan(math.radians(66)), self.y])]
             self.bore = 58.0
         zs = [z for m in banks for z in S.bores(m)]
@@ -116,7 +116,7 @@ class Box:
         cy = (self.high * 0.51 if self.valley else self.high / 2)
         self.throat_y = cy
         r = t + 9.0
-        angles = (45, 135, 225, 315)
+        self.angles = angles = (45, 135, 225, 315) if self.valley else (20, 160, 200, 340)  # in a flat box beside its floor
         self.sensor = Boss(F @ at(-w * 0.35, cy * 0.9, z0 - 3.4 - 5.6) @ turn('X', 180), 'pressure and temperature of the air', 12.0, name='air_sensor')
         self.throttle = Joint('throttle screw', 6, 10.0, [F @ at(r * math.cos(math.radians(a)), cy + r * math.sin(math.radians(a)), z1 + 8.0) for a in angles], head='cap', engage=9.0, lower='air box', upper='throttle body')
 
@@ -134,10 +134,10 @@ def runner(S, B: Box) -> Part:
     top = frame(end, d3, (0, 0, 1))  # its Z into the box, its X along the shaft
     face = face_frame()
     y = B.port[1]
-    corners = [*[(q, v, 6.5 if v < 20 else 5.8) for v, q in IN_SCREWS], (-B.spread, y, B.r + 5.0), (B.spread, y, B.r + 5.0)]
+    corners = [*[(q, v, 6.5 if v < 20 else 5.8) for v, q in IN_SCREWS], (-B.spread, y, B.r + 3.2), (B.spread, y, B.r + 3.2)]
     flange = p.prism(hull(corners), 0, FLANGE, face)
     solid, hollow = [], []
-    bend = 30.0 if B.valley else 20.0
+    bend = 30.0
     for s in (-1, 1):
         way = [np.array([*q, s * B.spread]) for q in B.points] + [end + (0, 0, s * B.spread)]
         solid.append(p.pipe(way, bend, B.r + WALL))
@@ -160,7 +160,7 @@ def runner(S, B: Box) -> Part:
 def runner_gasket(S, B: Box) -> Part:
     p = Part('inlet_gasket', 'gasket steel', 'loads', '0.3 mm of coated sheet', title='gasket of an inlet flange')
     y = B.port[1]
-    corners = [*[(q, v, 6.5 if v < 20 else 5.8) for v, q in IN_SCREWS], (-B.spread, y, B.r + 5.0), (B.spread, y, B.r + 5.0)]
+    corners = [*[(q, v, 6.5 if v < 20 else 5.8) for v, q in IN_SCREWS], (-B.spread, y, B.r + 3.2), (B.spread, y, B.r + 3.2)]
     body = p.prism(hull(corners), 0, 0.3)
     side = B.heads[B.banks[0]].side
     injector = np.linalg.inv(face_frame()) @ (np.eye(4) if side > 0 else turn('Y', 180)) @ injector_place(S, B.heads[B.banks[0]], 0.0)
@@ -205,7 +205,7 @@ def lid(S, B: Box, key) -> Part:
     rim = p.cut(p.box((-w - 13.0, w + 13.0), (0, 4.0), (z0 - 3.4, z1 + 3.4)), p.box((-w - 1.0, w + 1.0), (-1, 5), (z0 - 1.0, z1 + 1.0)))
     t = B.bore / 2
     cy = B.throat_y
-    pad = p.prism(hull([(0, cy, t + 5.0), *[((t + 9.0) * math.cos(math.radians(a)), cy + (t + 9.0) * math.sin(math.radians(a)), 8.0) for a in (45, 135, 225, 315)]]), z1 + 0.5, z1 + 8.0)
+    pad = p.prism(hull([(0, cy, t + 5.0), *[((t + 9.0) * math.cos(math.radians(a)), cy + (t + 9.0) * math.sin(math.radians(a)), 8.0) for a in B.angles]]), z1 + 0.5, z1 + 8.0)
     pad = p.cut(pad, p.box((-200, 200), (-60, 0.0), (z1, z1 + 9)))
     inv = np.linalg.inv(B.frame())
     body = p.join(body, rim, pad, B.sensor.shape(p, -6.0, inv))
@@ -225,7 +225,7 @@ def throttle(B: Box) -> dict:
     long = 46.0
     body = Part(f'throttle_body_{key}', 'wrought aluminium', 'loads', f'{d:g} mm bore: about 65 m/s at full power', title=f'throttle body {d:g} mm')
     mid = long / 2
-    shell = body.prism(hull([(0, 0, t + 5.0), *[((t + 9.0) * math.cos(math.radians(a)), (t + 9.0) * math.sin(math.radians(a)), 8.0) for a in (45, 135, 225, 315)]]), 0, 10.0)
+    shell = body.prism(hull([(0, 0, t + 5.0), *[((t + 9.0) * math.cos(math.radians(a)), (t + 9.0) * math.sin(math.radians(a)), 8.0) for a in B.angles]]), 0, 10.0)
     barrel = body.cyl(t + 4.0, 0, long)
     bosses = body.cyl(14.0, -t - 13.0, t + 13.0, frame((0, 0, mid), (1, 0, 0), (0, 1, 0)))
     bead = body.revolve([(t, long - 7), (t + 4.0, long - 7), (t + 6.0, long - 4.5), (t + 4.0, long - 2), (t, long - 2)])
@@ -233,8 +233,8 @@ def throttle(B: Box) -> dict:
     whole = body.join(shell, barrel, bosses, bead, motor)
     axis = frame((0, 0, mid), (1, 0, 0), (0, 1, 0))
     cuts = [body.cyl(t, -1, long + 1), body.cyl(5.1, -t - 14, t + 9.0, axis), body.cyl(11.0, t + 5.0, t + 14.0, axis), body.cyl(11.0, -t - 14.0, -t - 5.0, axis)]
-    cuts += [body.cyl(3.3, -1, 12, at((t + 9.0) * math.cos(math.radians(a)), (t + 9.0) * math.sin(math.radians(a)), 0)) for a in (45, 135, 225, 315)]
-    cuts += [body.cyl(5.4, 10.0, 45, at((t + 9.0) * math.cos(math.radians(a)), (t + 9.0) * math.sin(math.radians(a)), 0)) for a in (45, 135, 225, 315)]
+    cuts += [body.cyl(3.3, -1, 12, at((t + 9.0) * math.cos(math.radians(a)), (t + 9.0) * math.sin(math.radians(a)), 0)) for a in B.angles]
+    cuts += [body.cyl(5.4, 10.0, 45, at((t + 9.0) * math.cos(math.radians(a)), (t + 9.0) * math.sin(math.radians(a)), 0)) for a in B.angles]
     cuts.append(body.cyl(20.0, 2.5, 31.0, frame((-t - 34.0, 0, mid + 1.0), (0, 1, 0), (1, 0, 0))))
     body.cut(whole, *cuts)
     spindle = Part(f'throttle_spindle_{key}', 'stainless steel', 'loads', 'carries the plate in two ball bearings', title='throttle spindle')

@@ -51,7 +51,8 @@ def gas_sensors(H: Pipes, which) -> list:
     o = getattr(H, which)[0] + (0, 0, 30.0)
     s = -1 if which == 'left' else 1
     out = []
-    for name, title, d, lean in (('oxygen_sensor', 'oxygen sensor', 18, 35.0), ('gas_sensor', 'temperature of the exhaust gas', 10, -10.0)):
+    leans = (75.0, 105.0) if which == 'left' else (35.0, -10.0)
+    for name, title, d, lean in (('oxygen_sensor', 'oxygen sensor', 18, leans[0]), ('gas_sensor', 'temperature of the exhaust gas', 10, leans[1])):
         way = np.array([s * math.cos(math.radians(lean)), math.sin(math.radians(lean)), 0.0])
         out.append(Boss(frame(o + way * (H.inlet + SHEET + 7.0), way, (0, 0, 1)), title, 14.0 if d == 10 else 16.0, d=d, name=name))
     return out
@@ -123,10 +124,11 @@ def clamps(H: Pipes) -> list:
 def gate(r=WASTE) -> list:
     """An outside waste gate: Z away from the pipe; gas comes in at 0 and leaves to the side when boost under the piston lifts the valve against its spring."""
     b = Part('waste_gate_body', 'cast steel', 'loads', 'lets about a tenth of the gas past the turbine', title='body of a waste gate')
+    q = min(r - 2.0, 17.0)  # outside radius of the way out
     outer = b.revolve([(0, 0), (r + SHEET + 5.4, 0), (r + SHEET + 5.4, 2.6), (r + SHEET, 5.5), (r + SHEET, 9.0), (r + 5.0, 12.0), (r + 5.0, 46.0), (r + 11.0, 48.0), (r + 11.0, 56.0), (0, 56.0)])
     side = frame((0, 0, 30.0), (0, 1, 0), (1, 0, 0))
-    outer = b.join(outer, b.cyl(r - 2.0, 0, r + 32.0, side), b.revolve([(r - 4.0, r + 23.0), (r - 2.0, r + 23.0), (r + 3.4, r + 29.0), (r + 3.4, r + 32.0), (r - 4.0, r + 32.0)], side))
-    b.cut(outer, b.cyl(r, -1, 6.0), b.revolve([(0, 5.0), (r, 5.0), (r + 1.0, 8.0), (r + 1.0, 44.0), (0, 44.0)]), b.cyl(r - 3.6, 0, r + 33.0, side), b.cyl(4.02, 40.0, 57.0), b.cyl(r + 7.0, 51.0, 57.0))
+    outer = b.join(outer, b.cyl(q, 0, r + 32.0, side), b.revolve([(q - 2.0, r + 23.0), (q, r + 23.0), (q + 5.4, r + 29.0), (q + 5.4, r + 32.0), (q - 2.0, r + 32.0)], side))
+    b.cut(outer, b.cyl(r, -1, 6.0), b.revolve([(0, 5.0), (r, 5.0), (r + 1.0, 8.0), (r + 1.0, 44.0), (0, 44.0)]), b.cyl(q - 1.6, 0, r + 33.0, side), b.cyl(4.02, 40.0, 57.0), b.cyl(r + 7.0, 51.0, 57.0))
     v = Part('waste_gate_valve', 'inconel 718', 'loads', 'valve and piston rod in one', title='valve of a waste gate')
     v.revolve([(0, 5.2), (r - 0.6, 5.2), (r + 0.6, 8.2), (r + 0.6, 10.0), (8.0, 13.0), (4.0, 17.0), (4.0, 60.0), (0, 60.0)])
     d = Part('waste_gate_piston', 'wrought aluminium', 'loads', 'boost lifts it', title='piston of a waste gate')

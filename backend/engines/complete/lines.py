@@ -43,10 +43,10 @@ def oil_pipes(S, P, U, F: Filter, turbos: dict, T) -> list:
         out.append((tube(f'oil_suction_pipe_{k + 1}', 'wrought aluminium', (q, stage), pts, 10.0, 9.0, 12.0, 'suction pipe of the oil pump'), (q, stage)))
     q = U.inlet(0)
     e = _p(q, 22.0)
-    out.append((tube('oil_tank_pipe', 'wrought aluminium', (q, None), [_p(q), e, [64.0, e[1] - 0.5, e[2] - 45.0], [64.0, e[1] + 1.0, e[2] - 90.0]], 13.0, 12.0, 18.0, 'pipe from the oil tank', 'its front end takes the hose from the tank of the car'), (q,)))
+    out.append((tube('oil_tank_pipe', 'wrought aluminium', (q, None), [_p(q), e, [60.0, -118.0, e[2] - 45.0], [60.0, -118.0, e[2] - 90.0]], 13.0, 12.0, 18.0, 'pipe from the oil tank', 'its front end takes the hose from the tank of the car'), (q,)))
     q = U.back()
     e = _p(q, 24.0)
-    out.append((tube('oil_return_pipe', 'wrought aluminium', (q, None), [_p(q), e, [e[0] + 3.0, -114.0, e[2]], [172.0, -114.0, front - 8.0]], 8.0, 7.0, 14.0, 'pipe back to the oil tank', 'its front end takes the hose to the tank of the car'), (q,)))
+    out.append((tube('oil_return_pipe', 'wrought aluminium', (q, None), [_p(q), e, [e[0] + 3.0, -122.0, e[2]], [172.0, -122.0, front - 8.0]], 8.0, 7.0, 14.0, 'pipe back to the oil tank', 'its front end takes the hose to the tank of the car'), (q,)))
     # turbochargers: thin lines from the clean side of the filter, wide pipes that fall all the way back into the sump
     drains = {('right' if q.at[0, 2] > 0 else 'left'): q for q in P.ports if q.name != 'suction pipe'}
     feeds = {}
@@ -58,7 +58,7 @@ def oil_pipes(S, P, U, F: Filter, turbos: dict, T) -> list:
         if side == 'left':
             pts = [_p(d), _p(d, 26.0), [-275.0, -30.0, z], [-150.0, -42.0, z - 69.0], [w[0], -66.0, 300.0], w, _p(s)]
         else:
-            pts = [_p(d), _p(d, 66.0), [300.0, -33.0, z], [185.0, -36.0, z], [158.0, -42.0, z - 44.0], [w[0] + 5.0, -64.0, 310.0], w, _p(s)]
+            pts = [_p(d), _p(d, 66.0), [300.0, -36.0, z], [185.0, -40.5, z], [158.0, -45.0, z - 44.0], [w[0] + 5.0, -64.0, 310.0], w, _p(s)]
         out.append((tube(f'turbo_drain_{side}', 'stainless steel', (d, s), pts, 9.0, 8.0, 12.0, f'drain pipe, {side} turbocharger'), (d, s)))
     tap, left, right = F.tap, feeds['left'], feeds['right']
     z, rear = right.at[2, 3], S.face + 18.0
@@ -114,7 +114,7 @@ def water_pipes(S, P, U, heads) -> list:
     s = _p(low, 24.0)
     o = e.at[:3, 3] + e.at[:3, 2] * 30.0
     x, y, F0 = -136.0, -98.0, P.front
-    pts = [_p(low), s, [8.0, y, F0 - 4.0], [8.0, y, F0 + 71.0], [x, y + 6.0, F0 + 97.0], [x, -78.0, F0 + 143.0], [x, o[1] - 8.0, e.at[2, 3] - 40.0], o, e.at[:3, 3] + e.at[:3, 2] * 4.0]
+    pts = [_p(low), s, [8.0, y, F0 - 4.0], [8.0, y, F0 + 71.0], [x, y - 1.0, F0 + 97.0], [x, -78.0, F0 + 143.0], [x, o[1] - 8.0, e.at[2, 3] - 40.0], o, e.at[:3, 3] + e.at[:3, 2] * 4.0]
     out.append((tube('water_pipe_low', 'wrought aluminium', (low, e), pts, 13.5, 12.0, 17.0, 'water pipe to the outer bank'), (low,), (e,)))
     for m, H in enumerate(heads):
         q = _world(outlet(S, H), S.bank(m) @ at(0, S.deck, 0))
@@ -139,8 +139,8 @@ def fuel_lines(S, P, U, rails: list) -> list:
         return f[:3, 3] + f[:3, 2] * q
     (f1, _), (f2, r2), (_, r3) = rails
     out = []
-    p0, p1 = e(a, 27.0), e(f1, 23.0)
-    out.append((line('fuel_line_1', [e(a, 4.2), p0, [p0[0] - 12.0, -122.0, p0[2] - 12.0], [p1[0] + 6.0, -122.0, p1[2] + 3.0], p1, e(f1, 4.2)]), (a, f1)))
+    p0, p1 = e(a, 36.0), e(f1, 32.0)
+    out.append((line('fuel_line_1', [e(a, 4.2), p0, [p1[0] - 5.0, p1[1] - 31.0, p0[2] - 8.0], [p1[0] - 5.0, p1[1] - 31.0, p1[2] + 2.0], p1, e(f1, 4.2)], bend=12.0), (a, f1)))
     z = U.T.z - DEPTH - 10.5
     o, q = b[:3, 3], f2[:3, 3]
     out.append((line('fuel_line_2', [e(b, 4.2), [o[0], o[1], z], [-120.0, 60.0, z], [-75.0, 165.0, z], [30.0, 190.0, z], [q[0], q[1], z], e(f2, 4.2)]), (b, f2)))
