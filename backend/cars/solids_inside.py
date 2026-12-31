@@ -171,13 +171,17 @@ def services(car, room: Room, gear: dict, wiring: dict) -> tuple[list, list]:
         ends = [(1 if q[1] >= 0 else -1, q + w * 4) for _, _, q, w in exs]
     tail = a['end'] * MM
     tail_z = float(np.clip(car.shell().hull(np.array([a['end'] - 0.03]))['wide'][0] * MM + 25, a['end'] * 0 + 250, 900))
-    quiet = room.settle((230, 430, 130), (a['rear'] * MM + 330, 0, gear['high'] + 110), weigh=(0.6, 2, 1.6)) if p.place != 'front' else room.settle((230, 430, 130), (a['rear'] * MM + 250, 0, 420), weigh=(0.6, 2, 1))
+    straight = p.straight
+    quiet = None if straight else room.settle((230, 430, 130), (a['rear'] * MM + 330, 0, gear['high'] + 110), weigh=(0.6, 2, 1.6)) if p.place != 'front' else room.settle((230, 430, 130), (a['rear'] * MM + 250, 0, 420), weigh=(0.6, 2, 1))
     if quiet is not None:
         add('silencer', box((quiet[0] - 112, quiet[0] + 112), (quiet[1] - 212, quiet[1] + 212), (quiet[2] - 62, quiet[2] + 62), 24), 'hot')
-    else:
+    elif not straight:
         lost.append('silencer')
     for s, q in ends:
         name = 'left' if s > 0 else 'right'
+        if straight:
+            _line(room, out, f'open exhaust pipe, {name}', q, (tail - 4, s * 120, tail_z), 50, 'hot', lost=lost, open_=70)
+            continue
         cat = room.settle((160, 132, 132), q + (170, 0, 30), weigh=(0.8, 1, 1), reach=(900, 1e9, 1e9))
         if cat is not None:
             add(f'catalyst, {name}', fuse([_drum(cat, X, 62, 100), *[cq.Solid.makeCone(62, 34, 28, cq.Vector(*(cat + X * k * 49)), cq.Vector(k, 0, 0)) for k in (-1, 1)]]), 'hot')
