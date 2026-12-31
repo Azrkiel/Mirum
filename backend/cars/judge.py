@@ -10,7 +10,7 @@ import numpy as np
 
 from . import air, electric, road, strength
 from .car import CLEAR, SIDE, TRAVEL, Built, disc_kg
-from .tyres import G, RATED, SURE, TRACK, stretch
+from .tyres import G, RATED, SURE, stretch
 
 LIMITS = {
     'crash_g': 22.0,  # mean pull on people head on at 56 km/h; belts and bags of road cars work with 20 to 25
@@ -36,7 +36,7 @@ def gears(car: Built) -> tuple:
     v, c = car.v, car.card
     wheel = car.tyres[1].rolling
     first = c['top_rpm'] * np.pi / 30 * wheel / (v['first'] / 3.6)
-    last = c['rpm'] * np.pi / 30 * wheel / (RATED * v['over'])
+    last = c['rpm'] * np.pi / 30 * wheel / (car.make.rated * v['over'])
     n = int(np.clip(np.ceil(np.log(first / last) / np.log(1 / 0.76)) + 1, 5, 9))
     return tuple(float(x) for x in np.geomspace(first, last, n))
 
@@ -61,7 +61,7 @@ def runner(car: Built, slow: dict, fast: dict) -> road.Runner:
     stiff = 0.5 * (v['stiff_front'] + v['stiff_rear'])
     return road.Runner(mass=car.mass, front=car.on_front, height=car.centre[1], wheelbase=a['wheelbase'], track=float(np.mean(car.tracks)), drag=slow['drag'], down_front=slow['front'], down_rear=slow['rear'], tyre_front=car.tyres[0],
                        tyre_rear=car.tyres[1], power=c['power'] * n, drive=p.drive, split=v['split'], slip=slow['drag'] - fast['drag'], keeps=max(quick, 0.0) / down if down > 0.05 else 0.0, curve=curve, gears=gears(car), spin=c['spin'] * n + 0.03,
-                       shift=0.03, lag=(0.12 if car.electric.get('made') else 0.35) if c['turbo'] else 0.0, compound=TRACK, held=0.94, roll_front=v['roll_front'], tuck=1 - 0.010 * max(stiff - 2.2, 0), brake_area=0.9 * slow['wing']['area'], **fan, **more)
+                       shift=0.03, lag=(0.12 if car.electric.get('made') else 0.35) if c['turbo'] else 0.0, compound=car.make.compound, held=0.94, roll_front=v['roll_front'], tuck=1 - 0.010 * max(stiff - 2.2, 0), brake_area=0.9 * slow['wing']['area'], **fan, **more)
 
 
 def _inside(car: Built) -> dict:
@@ -214,23 +214,24 @@ def judge(car: Built, *, solved: tuple | None = None, detail: bool = False, hast
     run = runner(car, slow, fast)
     miss['height'] = slow['size']['height'] / LIMITS['height'] - 1
     # top speed
+    rated = car.make.rated
     reach = road.top_speed(run)
-    miss['power for the top speed'] = 1 - reach / max(RATED, SURE)
-    q = 0.6 * RATED**2
-    on = np.array([(mass * G * car.on_front + q * fast['front']) / 2 / f.carries, (mass * G * (1 - car.on_front) + q * fast['rear']) / 2 / r.carries])
+    miss['power for the top speed'] = 1 - reach / max(rated, SURE)
+    q = 0.6 * rated**2
+    on = np.array([(mass * G * car.on_front + q * fast['front']) / 2 / f.carries / car.make.holds, (mass * G * (1 - car.on_front) + q * fast['rear']) / 2 / r.carries / car.make.holds])
     miss['tyre load at top speed'] = float(on.max()) / LIMITS['tyre_fast'] - 1
     miss['front stays down at top speed'] = (0.02 - fast['front']) * 5
     miss['rear stays down at top speed'] = (0.03 - fast['rear']) * 5
-    straight = steady(car, fast, RATED)
+    straight = steady(car, fast, rated)
     miss['runs straight at top speed'] = (straight['slowest'] + 1.0) / 4
     miss['side wind at top speed'] = straight['gust'] / LIMITS['gust'] - 1
     helped = 0.0
     if p.hybrid:  # what the motors take off the engine for good
-        way = road.shares(run, np.array([RATED]), True, boost=False)
-        helped = float(way['front'][0] + run.passes * max(way['mate'][0] if way['draw'][0] >= -1.0 else 0.0, 0.0) / RATED)
+        way = road.shares(run, np.array([rated]), True, boost=False)
+        helped = float(way['front'][0] + run.passes * max(way['mate'][0] if way['draw'][0] >= -1.0 else 0.0, 0.0) / rated)
         miss['motors at top speed'] = max(float(way['motor'][0]) / max(run.motors, 1.0), float(way['mate'][0]) / max(run.mate, 1.0)) / electric.STEADY - 1
-    share = min((road.resists(run, RATED, True) - helped) * RATED / run.passes / run.power, 1.0)
-    miss['cooling at top speed'] = air.cooling(car, RATED, float(share), fast=True, electric=0.13 * car.electric.get('made', 0.0))['short']
+    share = min((road.resists(run, rated, True) - helped) * rated / run.passes / run.power, 1.0)
+    miss['cooling at top speed'] = air.cooling(car, rated, float(share), fast=True, electric=0.13 * car.electric.get('made', 0.0))['short']
     # track
     s, bend = _ring()
     lap = road.lap(run, s, bend, detail=True)
@@ -242,7 +243,7 @@ def judge(car: Built, *, solved: tuple | None = None, detail: bool = False, hast
     side = road.LAPS * road.corners(run, speed)
     lean = mass * side * run.height / run.track
     held = max(float(((front / 2 + np.minimum(lean * run.roll_front, front / 2)) / f.carries).max()), float(((rear / 2 + np.minimum(lean * (1 - run.roll_front), rear / 2)) / r.carries).max()))
-    miss['tyre load in a bend'] = held / LIMITS['tyre_track'] - 1
+    miss['tyre load in a bend'] = held / car.make.holds / LIMITS['tyre_track'] - 1
     heat = brakes_heat(car, run, lap)
     miss['front brakes'] = (max(heat['front']['stop'], heat['front']['track']) - LIMITS['disc']) / 400
     miss['rear brakes'] = (max(heat['rear']['stop'], heat['rear']['track']) - LIMITS['disc']) / 400
@@ -268,5 +269,5 @@ def judge(car: Built, *, solved: tuple | None = None, detail: bool = False, hast
     total = lap['time'] + back['time']
     out = {'time': total, 'lap': lap['time'], 'back': back['time'], 'top': reach, 'mass': mass, 'kerb': car.kerb, 'bad': float(bad), 'misses': {k: float(m) for k, m in miss.items()}, 'value': float(min(total, 400.0) + 1000 * bad + min(bad, 0.02) * 50)}
     if detail:
-        out.update(runner=run, slow=slow, fast=fast, lap_run=lap, back_run=back, straight=straight, brakes=heat, tyres_on=on, tyre_bend=held, sink=sink, stretch=[float(stretch(t, RATED)) for t in (f, r)], share=float(share), duty=duty)
+        out.update(runner=run, slow=slow, fast=fast, lap_run=lap, back_run=back, straight=straight, brakes=heat, tyres_on=on, tyre_bend=held, sink=sink, stretch=[float(stretch(t, rated, car.make.tread, car.make.belts)) for t in (f, r)], share=float(share), duty=duty)
     return out
