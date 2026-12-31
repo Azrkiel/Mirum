@@ -265,6 +265,7 @@ def services(car, room: Room, gear: dict, wiring: dict) -> tuple[list, list]:
         lost.append('oil pump of the engine')
     else:
         add('oil pump of the engine', box(*zip(sump - (55, 45, 40), sump + (55, 45, 40)), 4), 'metal')
+        room.mark(box(*zip(sump - (55, 59, 40), sump + (55, 59, 40))))  # no wire ends here, and the loom that passes beside it is as thick as 30 mm
     if car.wing:
         where['wing drive'] = unit('drive of the wing', (90, 70, 70), (tail - 200, 0, car.shell().hull(np.array([a['end'] - 0.2]))['top'][0] * MM - 90), 'metal')
     h = lambda x, k: float(car.shell().hull(np.array([x / MM]))[k][0]) * MM  # noqa: E731
