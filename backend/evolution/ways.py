@@ -31,15 +31,30 @@ def advance(P, clock, log, islands, rounds, *, still=1.5e-3, model=0, inside=0, 
         tasks, asked = [], []
         for q in going:
             points = screen(q, model) if model else q.walk.ask()
+            if q.gift is not None:
+                points = give(q.walk, points, q.gift)
+                q.gift = None
             asked.append(points)
-            tasks.append((q.kind, points, P.many // 2, q.tag))
+            tasks.append((q.kind, points, P.many // 2, q.tag, q.aim))
         for q, points, values in zip(going, asked, P.score(clock, log, tasks)):
             if model:
                 q.seen = (points, values) if q.seen is None else (np.concatenate([q.seen[0], points])[-480:], np.concatenate([q.seen[1], values])[-480:])
             q.tell(points, values)
-        if inside and r % inside == inside - 1:
-            under(P, clock, log, going)
+        if inside:
+            under(P, clock, log, [q for q in going if q.rounds % inside == 0 and q.value < 1000])
         clock.check()
+
+
+def give(walk, points, u):
+    """Put a design from elsewhere into a generation (Hansen 2011): the strategy learns from it as from its own, but no step may be longer than its own longest usual one."""
+    step = (u - walk.middle) / walk.sigma
+    far = np.linalg.norm((walk._axes.T @ step) / walk._root)
+    step = step * min(1.0, (np.sqrt(walk.n) + 2 * walk.n / (walk.n + 2)) / max(far, 1e-9))
+    walk._steps[-1], walk._points[-1] = step, walk.middle + walk.sigma * step
+    points = np.array(points)
+    from engines.evolve import fold
+    points[-1] = fold(walk._points[-1])
+    return points
 
 
 def under(P, clock, log, islands, rounds=4):
@@ -54,22 +69,26 @@ def under(P, clock, log, islands, rounds=4):
         for _ in range(rounds):
             points = np.repeat(q.best[None], P.many, axis=0)
             points[:, k] = walk.ask()
-            values = P.score(clock, log, [(q.kind, points, P.many // 2, q.tag)])[0]
+            values = P.score(clock, log, [(q.kind, points, P.many // 2, q.tag, q.aim)])[0]
             walk.tell(np.asarray(values, float))
             b = int(np.argmin(values))
             if values[b] < q.value:
-                gone = points[b] - q.best
                 q.best, q.value = points[b].copy(), float(values[b])
-                q.walk.middle = q.walk.middle + 0.5 * gone  # the whole search leans towards what was found
+                q.gift = q.best  # goes into the whole search's next generation as one of its designs
         q.story[-1:] = [q.value]
 
 
-def fresh(P, clock, log, kinds, seeds, sigma, born='random', tag=0):
-    """Islands from random numbers: the best of some random designs is where each begins."""
+def fresh(P, clock, log, kinds, seeds, sigma, born='random', tag=0, library=None):
+    """Islands from random numbers: the best of some random designs is where each begins. ``library``: designs of earlier searches as (who may not use it, numbers); half of the random ones give way to some of those."""
     starts = []
     for _ in kinds:
         starts.append(seeds())
     points = [np.random.default_rng(s).random(((2 if P.name == 'car' else 3) * P.many, P.size(k))) for s, k in zip(starts, kinds)]
+    for u, k, s in zip(points, kinds, starts):
+        rows = [n for who, n in library or () if who not in P.key(k) and len(n) == u.shape[1]]
+        if rows:
+            pick = np.random.default_rng(s + 1).permutation(len(rows))[:len(u) // 2]
+            u[:len(pick)] = np.array(rows)[pick]
     values = P.score(clock, log, [(k, u, None, tag) for k, u in zip(kinds, points)])
     out = []
     for k, u, v, s in zip(kinds, points, values, starts):
@@ -79,18 +98,18 @@ def fresh(P, clock, log, kinds, seeds, sigma, born='random', tag=0):
     return out
 
 
-def classic(P, clock, log, seed, *, keep=False, halve=False, niche=False, novel=0.0, model=0, inside=0, natural=False, watch=None):
+def classic(P, clock, log, seed, *, keep=False, halve=False, niche=False, novel=0.0, model=0, inside=0, natural=False, watch=None, library=None, hide=()):
     """Today's search. Without a switch and with ``natural`` it is ``cars.search.evolve`` and ``engines.search.evolve``; with a limit on the clock it goes on in rounds until the finalists' share of the time is left."""
     rng, seeds = np.random.default_rng(seed), Seeds(seed)
     herd, few, parked, every = [], [], [], []
     how = dict(model=model, inside=inside)
     try:
-        kinds = []
+        kinds = list(hide)  # known winners, put among the random kinds without a word
         for _ in range(100 * P.plans):
             k = P.random(rng)
             if k not in kinds and len(kinds) < P.plans:
                 kinds.append(k)
-        born = every = fresh(P, clock, log, kinds, seeds, P.sigma[0])
+        born = every = fresh(P, clock, log, kinds, seeds, P.sigma[0], library=library)
         if halve:
             race(P, clock, log, born, P.first, how)
         else:
@@ -147,7 +166,7 @@ def classic(P, clock, log, seed, *, keep=False, halve=False, niche=False, novel=
 
 def again(P, q, seed, sigma):
     n = Island(q.kind, q.best, sigma, P.many, seed, q.born, q.value)
-    n.tag, n.seen, n.story = q.tag, q.seen, list(q.story)
+    n.tag, n.seen, n.story, n.aim = q.tag, q.seen, list(q.story), q.aim
     return n
 
 
@@ -232,7 +251,7 @@ def dragsters(P, clock, log, seed, *, model=0):
 
 # ---------------------------------------------------------------------- the way that came out of it
 
-def blanket(P, clock, log, seed, *, novel=0.15, rung=10, most=5, eta=2.0, model=0, inside=0, final=0.30, protect=True, apart=True, width=0, leaders=6, watch=None):
+def blanket(P, clock, log, seed, *, novel=0.15, rung=10, most=5, eta=2.0, model=0, inside=0, final=0.30, protect=True, apart=True, width=0, leaders=6, watch=None, library=None, hide=()):
     """One way for every problem. No kind is ever thrown away: whatever does not go on is parked with all that its strategy has learned, and can be taken up again.
 
     Time is dealt out in rungs of ``rung``, twice that, four times that ... generations. From each rung the best ``1/eta`` go on, and so does the best of every family. Kinds that start from random numbers are only
@@ -266,9 +285,9 @@ def blanket(P, clock, log, seed, *, novel=0.15, rung=10, most=5, eta=2.0, model=
                         return q, reach[k + 1] - q.rounds
         return None
     try:
-        first = []
+        first = list(hide)
         while len(first) < P.plans // 2:
-            k = P.random(rng) if len(first) < 4 else strange(P, rng, first, 12)
+            k = P.random(rng) if len(first) < 4 + len(hide) else strange(P, rng, first, 12)
             if k not in first:
                 first.append(k)
         bag = fresh(P, clock, log, first, seeds, P.sigma[0], 'new')

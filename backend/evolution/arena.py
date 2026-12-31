@@ -51,6 +51,7 @@ class Log:
 
     def __init__(self):
         self.kinds, self.names, self.rows, self.numbers = {}, {}, [], []
+        self.front = Front()
 
     def add(self, kind: str, u, value, stage=0, miss=None, tag=0):
         k = self.kinds.setdefault(kind, len(self.kinds))
@@ -69,6 +70,28 @@ class Log:
                             by=r[:, 7:10].astype(np.float32), kinds=np.array(list(self.kinds)), limits=np.array(['', *self.names]))
 
 
+class Front:
+    """The designs that keep every limit and that no other one of their kind beats in everything, for every kind. All goals are written so that less is better."""
+
+    def __init__(self):
+        self.kinds = {}
+
+    def add(self, kind, family, u, goals):
+        row = self.kinds.setdefault(kind, (family, []))[1]
+        g = np.asarray(goals, float)
+        if any(np.all(h <= g) for h, _ in row):
+            return
+        row[:] = [(h, w) for h, w in row if not np.all(g <= h)] + [(g, np.array(u, float))]
+
+    def rows(self):
+        return [(k, f, g, u) for k, (f, row) in self.kinds.items() for g, u in row]
+
+    def whole(self):
+        """What is left when all kinds are held against each other."""
+        rows = self.rows()
+        return [r for r in rows if not any(np.all(o[2] <= r[2]) and np.any(o[2] < r[2]) for o in rows)]
+
+
 # ---------------------------------------------------------------------- cars
 
 class Cars:
@@ -77,10 +100,11 @@ class Cars:
     first, later, last, sigma = 40, 30, 110, (0.25, 0.09, 0.16, 0.06)
     plans, rounds, children, keep, finalists = 28, 4, 12, 7, 4
 
-    def __init__(self, engines: list, brief=None, *, lazy=False, extra=None):
+    def __init__(self, engines: list, brief=None, *, lazy=False, extra=None, fits=False):
         from cars import search
         from cars.car import NAMES
         self.S, self.engines, self.brief, self.lazy = search, engines, brief or search.Brief('hybrid', 'any'), lazy
+        self.fits = fits
         self.names, self.skins, self.extra = NAMES, {}, extra
         self.inside = lambda plan: np.array([NAMES.index(n) for n in search.inside(plan)])
         self._share_skins()
@@ -127,17 +151,25 @@ class Cars:
 
         from .staged import STAGES, Staged, best
         out = []
-        for kind, points, need, tag in tasks:
-            cars = [Staged(kind, u, self.extra) for u in points]
+        for kind, points, need, tag, *aim in tasks:
+            aim = aim[0] if aim and aim[0] is not None else 0.5
+            cars = [Staged(kind, u, self.extra, aim=aim, fits=self.fits) for u in points]
             seen = Shell.measured
-            if self.lazy and need:
+            if need:  # the search goes the same way whether the worse half is worked out or not; without ``lazy`` it is paid for all the same
                 values = best(cars, need)
             else:
                 values = np.array([q.finish() for q in cars])
             dear = '' if kind.hybrid else ', petrol'
-            ms = COSTS['skin'] * (Shell.measured - seen)
+            skins = Shell.measured - seen
             for q in cars:
-                for name in STAGES[:q.stage]:
+                done = q.stage
+                if q.value is None and not self.lazy:
+                    done = 2 if q.floor >= 1e5 else len(STAGES)
+                    skins += (q.stage < 2) + (done > 2 and q.stage < 3)
+                q.paid = done
+            ms = COSTS['skin'] * skins
+            for q in cars:
+                for name in STAGES[:q.paid]:
                     ms += COSTS.get(name + dear, COSTS[name])
             clock.pay(ms / 1e3)
             for u, q, value in zip(points, cars, values):
@@ -145,7 +177,9 @@ class Cars:
                 clock.full += q.stage == len(STAGES)
                 log.add(self.key(kind), u, value, q.stage, q.miss, tag)
                 if q.value is not None:
-                    clock.see(q.value)
+                    clock.see(q.plain if q.plain is not None else q.value)
+                    if q.plain is not None and q.goals:
+                        log.front.add(self.key(kind), self.family(kind), u, q.goals)
             out.append(values)
         return out
 
@@ -250,7 +284,8 @@ class Engines:
                 b = self.S._for(self.brief, kind)
                 try:
                     found = engine.judge(engine.decode(points, kind.layout, b, kind.turbo), kind.layout, kind.turbo, b, fuel=kind.fuel, cycles=8 if final else cycles)
-                    out[k] = engine.value(found, b), found
+                    aim = tasks[k][4] if len(tasks[k]) > 4 else None
+                    out[k] = engine.value(found, replace(b, goal=aim) if aim else b), {**found, 'plain': engine.value(found, b)}
                 except Exception as error:  # noqa: BLE001
                     out[k] = error
                 finally:
@@ -267,12 +302,14 @@ class Engines:
                 raise q
         c = 8 if final else cycles
         clock.pay(_takes(sum(len(t[1]) for t in tasks), c) if self.together else sum(_takes(len(t[1]), c) for t in tasks))
-        for (kind, points, _, tag), (values, found) in zip(tasks, out):
+        for (kind, points, _, tag, *_), (values, found) in zip(tasks, out):
             for i, u in enumerate(points):
                 clock.count += 1
                 clock.full += 1
                 log.add(self.key(kind), u, values[i], 1, {k: float(m[i]) for k, m in found['misses'].items()}, tag)
-                clock.see(values[i])
+                clock.see(found['plain'][i])
+                if found['bad'][i] <= 1e-9:
+                    log.front.add(self.key(kind), self.family(kind), u, (-found['per_kg'][i] / 1e3, -found['efficiency'][i]))
         return [q[0] for q in out]
 
 
@@ -280,11 +317,11 @@ class Engines:
 
 class Island:
     """One kind of design with its own evolution strategy, which it keeps."""
-    __slots__ = ('kind', 'walk', 'best', 'value', 'born', 'rounds', 'story', 'inner', 'seen', 'tag')
+    __slots__ = ('kind', 'walk', 'best', 'value', 'born', 'rounds', 'story', 'inner', 'seen', 'tag', 'aim', 'gift')
 
     def __init__(self, kind, start, sigma, many, seed, born, value=np.inf):
         from engines.evolve import Evolution
-        self.kind, self.born, self.rounds, self.story, self.inner, self.seen, self.tag = kind, born, 0, [], None, None, 0
+        self.kind, self.born, self.rounds, self.story, self.inner, self.seen, self.tag, self.aim, self.gift = kind, born, 0, [], None, None, 0, None, None
         self.walk = Evolution(start, sigma=sigma, many=many, seed=seed)
         self.best, self.value = np.asarray(start, float), value
 
@@ -339,7 +376,7 @@ class Drags:
 
     def score(self, clock, log, tasks, final=False):
         out = []
-        for kind, points, _, tag in tasks:
+        for kind, points, _, tag, *_ in tasks:
             values = np.empty(len(points))
             for k, u in enumerate(points):
                 value, info = self.S.aim(u, kind)

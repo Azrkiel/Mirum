@@ -11,18 +11,24 @@ from cars.judge import LIMITS, _apart, _inside, _ring, brakes_heat, runner, stea
 from cars.tyres import G, SURE
 
 QUICKEST = 60.0  # s: no lap and sprint together are quicker, so a floor under every time
+SOFT = ('front crash', 'rear crash', 'stiffness of the tub', 'weight on the front wheels', 'length', 'sight over the hood')  # limits that a car can miss and still exist
 STAGES = ('room', 'weight', 'air', 'top speed', 'lap')
 
 
 class Staged:
     """One car on its way through the steps. ``floor`` never lies above the final value."""
 
-    def __init__(self, plan, u, solved=None, v=None):
+    def __init__(self, plan, u, solved=None, v=None, aim=0.5, fits=False):
         self.car = Built(plan, v if v is not None else decode(u))
         self.solved, self.stage, self.floor, self.value, self.miss, self.why = solved, 0, 0.0, None, {}, None
+        self.fits = fits  # stop a car early only when its parts do not fit, not when it misses a limit
+        self.aim, self.least, self.plain = aim, QUICKEST if aim == 0.5 else 2 * (45 * aim + 6 * (1 - aim)), None  # ``aim``: how much of the score is the lap; the rest is the sprint
 
     def _bad(self):
         return sum(min(max(m, 0.0), 3.0) if np.isfinite(m) else 3.0 for m in self.miss.values())
+
+    def _crowded(self):
+        return sum(max(m, 0.0) for n, m in self.miss.items() if not (self.fits and n in SOFT))
 
     def step(self) -> None:
         try:
@@ -61,25 +67,25 @@ class Staged:
         miss['sight over the hood'] = float(np.max(hood - (eye[1] - (eye[0] - ahead) * eye[1] / 12.0))) / 0.15
         need = v['radiator'] * 0.27 + (v['cooler'] * 0.27 if c['turbo'] else 0.0) + (v['chill'] * 0.27 if car.plan.hybrid else 0.0)
         miss['room for the radiators'] = need / max(car.pods['volume'], 0.02) - 1
-        crowded = sum(max(m, 0.0) for m in miss.values())
-        self.floor = 1e5 * (1 + crowded) if crowded > 0.6 else QUICKEST + 1000 * self._bad()
+        crowded = self._crowded()
+        self.floor = 1e5 * (1 + crowded) if crowded > 0.6 else self.least + 1000 * self._bad()
 
     def _weight(self):
         car, miss = self.car, self.miss
         miss['front crash'] = strength.people(car, car.mass)['front_g'] / LIMITS['crash_g'] - 1
         miss['stiffness of the tub'] = 1 - car.tub['stiff'] / LIMITS['stiff']
         miss['weight on the front wheels'] = max(LIMITS['front'][0] - car.on_front, car.on_front - LIMITS['front'][1]) * 8
-        crowded = sum(max(m, 0.0) for m in miss.values())
+        crowded = self._crowded()
         if crowded > 0.6:
             self.value, self.why = 1e5 * (1 + crowded), 'no room'
-        self.floor = QUICKEST + 1000 * self._bad()
+        self.floor = self.least + 1000 * self._bad()
 
     def _air(self):
         car, solved = self.car, self.solved
         self.slow, self.fast = air.whole(car, False, solved and solved[0]), air.whole(car, True, solved and solved[1])
         self.run = runner(car, self.slow, self.fast)
         self.miss['height'] = self.slow['size']['height'] / LIMITS['height'] - 1
-        self.floor = QUICKEST + 1000 * self._bad()
+        self.floor = self.least + 1000 * self._bad()
 
     def _top_speed(self):
         car, miss, run, fast = self.car, self.miss, self.run, self.fast
@@ -107,7 +113,7 @@ class Staged:
         miss['generator'] = car.wiring['steady'] / LIMITS['generator'] - 1
         if p.fan:
             miss['fan'] = car.fan['press'] / 9000 - 1
-        self.floor = QUICKEST + 1000 * self._bad()
+        self.floor = self.least + 1000 * self._bad()
 
     def _lap(self):
         car, miss, run, slow = self.car, self.miss, self.run, self.slow
@@ -138,7 +144,9 @@ class Staged:
             miss['battery holds what a lap needs'] = lap['swing'] / max(run.battery, 1.0) - 1
             miss['every lap can be repeated'] = -lap['left'] / max(lap['used_j'], 1e3) - 0.03
         self.lap_s, self.back_s, bad = lap['time'], back['time'], self._bad()
-        self.value = float(min(self.lap_s + self.back_s, 400.0) + 1000 * bad + min(bad, 0.02) * 50)
+        self.plain = float(min(self.lap_s + self.back_s, 400.0) + 1000 * bad + min(bad, 0.02) * 50)
+        self.value = self.plain if self.aim == 0.5 else float(min(2 * (self.aim * self.lap_s + (1 - self.aim) * self.back_s), 400.0) + 1000 * bad + min(bad, 0.02) * 50)
+        self.goals = (self.lap_s, self.back_s, car.kerb) if bad <= 1e-9 else None
 
 
 def best(cars: list, need: int) -> np.ndarray:
