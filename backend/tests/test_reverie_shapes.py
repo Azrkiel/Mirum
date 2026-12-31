@@ -372,7 +372,7 @@ def test_a_cut_that_the_kernel_gets_wrong_at_once_is_made_again():
     """Two tools that run through each other: taken in one go the kernel leaves a crumb of 0.2 mm3 that lies inside a tool, closed and valid."""
     W, made = built(WRONG_AT_ONCE)
     assert len(W.solids(made)) == 1
-    assert W._volume(made) == pytest.approx(75052.864, abs=0.01)
+    assert W._volume(made) == pytest.approx(75052.9355, abs=0.001)
 
 
 def test_a_wrong_face_is_found_and_a_body_that_stays_wrong_is_refused(monkeypatch):

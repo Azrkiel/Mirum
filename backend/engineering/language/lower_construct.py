@@ -203,7 +203,9 @@ def selectors_for(step_kind: str, sketch: _Sketch | None, angle_full: bool = Tru
             out[f'side_{k}'] = 'face'
             out[f'start_edge_{k}'] = 'edge'
             out[f'end_edge_{k}'] = 'edge'
-        if sketch.form not in ('circle', 'loop'):
+        if sketch.form == 'loop':  # Reverie 0.10: one side all round, so no edge between two sides
+            return out
+        if sketch.form != 'circle':
             out['side_edges'] = 'edges'
             for k in range(1, n + 1):
                 out[f'side_edge_{k}'] = 'edge'
@@ -1207,8 +1209,8 @@ class _Compiler:
             self._move(value, span, name)
         return step
 
-    def _solver_cost(self, equations, n_points: int) -> int:
-        return 10 + (2 * n_points) ** 3
+    def _charge_solver(self, equations, n_points: int, profile) -> None:
+        self._cost(10 + (2 * n_points) ** 3, profile.span)
 
     def _handlers(self) -> dict:
         return {'sketch': self._step_sketch, 'extrude': self._step_extrude, 'revolve': self._step_revolve,
@@ -1377,7 +1379,7 @@ class _Compiler:
             segs.append((tag, idx, via))
         n_points = len(segs) + 1
         # Charge the solver's work before running it, so an over-cap sketch never starts solving.
-        self._cost(self._solver_cost(equations, n_points), profile.span)
+        self._charge_solver(equations, n_points, profile)
         result, issue = solve(equations, 2 * n_points, check=lambda: self._check(profile.span))
         if issue is not None:
             if issue.kind == 'free':
@@ -1408,7 +1410,8 @@ class _Compiler:
             self._uncrossed(segments, closed, entries)
         segments_ir = []
         for s in segments:
-            coords = [s.start, s.via, s.end] if s.kind == 'arc' else [s.start, *s.through, s.end]
+            coords = [s.start, s.via, s.end] if s.kind == 'arc' else [s.start, s.end]
+            coords[1:1] = s.through
             items = [{'kind': 'text', 'text': s.kind}]
             for p in coords:
                 items += [self._q('length', _f(p[0])), self._q('length', _f(p[1]))]
@@ -1479,8 +1482,8 @@ class _Compiler:
             if s.kind == 'arc' and (cross(s.start, s.via, s.end) == 0):
                 raise bad(s, 'arc points are collinear')
         if closed:
-            has_arc = any(s.kind == 'arc' for s in segments)
-            if len(segments) < (2 if has_arc or any(s.through for s in segments) else 3):
+            has_arc = any(s.kind == 'arc' or s.through for s in segments)  # a free curve bends as an arc does
+            if len(segments) < (2 if has_arc else 3):
                 raise _err('MEL-C016', entries[-1].span, 'a closed path needs at least three segments '
                            '(two if one is an arc)', 'profile')
         lines = [s for s in segments if s.kind == 'line']
