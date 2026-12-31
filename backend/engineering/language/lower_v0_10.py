@@ -143,13 +143,13 @@ class CompilerV0_10(_Compiler):
                     continue
                 raise _err('MEL-C016', entries[max(origin, other)].span, 'the outline crosses itself', 'profile')
 
-    def _solver_cost(self, equations, n_points: int) -> int:
+    def _charge_solver(self, equations, n_points: int, profile) -> None:
         """A point whose own entry gives both of its coordinates costs the solver nothing to speak of; the cube is for the others."""
         own: dict = {}
         for eq in equations:
             own.setdefault(max(v for v, _ in eq.coeffs) // 2, []).append(max(v for v, _ in eq.coeffs))
         loose = sum(sorted(own.get(p, ())) != [2 * p, 2 * p + 1] for p in range(n_points))
-        return 10 + 10 * n_points + (2 * loose) ** 3
+        self._cost(10 + 10 * n_points + (2 * loose) ** 3, profile.span)
 
     def _handlers(self) -> dict:
         return {**super()._handlers(), 'move': self._step_move, 'coil': self._step_coil, 'pipe': self._step_pipe,

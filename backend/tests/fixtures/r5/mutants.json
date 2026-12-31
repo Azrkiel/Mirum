@@ -277,8 +277,8 @@
   {
    "id": "cost_sketch",
    "file": "backend/engineering/language/lower_construct.py",
-   "find": "return 10 + (2 * n_points) ** 3",
-   "replace": "return 10 + (2 * n_points) ** 2",
+   "find": "self._cost(10 + (2 * n_points) ** 3, profile.span)",
+   "replace": "self._cost(10 + (2 * n_points) ** 2, profile.span)",
    "area": "lowering"
   },
   {
@@ -333,8 +333,8 @@
   {
    "id": "arc_order",
    "file": "backend/engineering/language/lower_construct.py",
-   "find": "coords = [s.start, s.via, s.end] if s.kind == 'arc' else [s.start, *s.through, s.end]",
-   "replace": "coords = [s.start, s.end, s.via] if s.kind == 'arc' else [s.start, *s.through, s.end]",
+   "find": "coords = [s.start, s.via, s.end] if s.kind == 'arc' else [s.start, s.end]",
+   "replace": "coords = [s.start, s.end, s.via] if s.kind == 'arc' else [s.start, s.end]",
    "area": "lowering"
   },
   {
@@ -375,7 +375,7 @@
   {
    "id": "circle_side_edges",
    "file": "backend/engineering/language/lower_construct.py",
-   "find": "        if sketch.form not in ('circle', 'loop'):\n            out['side_edges'] = 'edges'",
+   "find": "        if sketch.form != 'circle':\n            out['side_edges'] = 'edges'",
    "replace": "        if True:\n            out['side_edges'] = 'edges'",
    "area": "lowering"
   },
@@ -459,8 +459,8 @@
   {
    "id": "closed_two_lines",
    "file": "backend/engineering/language/lower_construct.py",
-   "find": "if len(segments) < (2 if has_arc or any(s.through for s in segments) else 3):",
-   "replace": "if len(segments) < (2 if has_arc or any(s.through for s in segments) else 2):",
+   "find": "if len(segments) < (2 if has_arc else 3):",
+   "replace": "if len(segments) < (2 if has_arc else 2):",
    "area": "lowering"
   },
   {
