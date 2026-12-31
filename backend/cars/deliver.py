@@ -12,15 +12,17 @@ from .tyres import RATED, SHOWN
 NOTE = ('A prediction, not a measurement, and not a car that is ready to build or to drive on a road. Not simulated: crash with folding parts (energy and lengths are summed), tyres above the speed that their makers test, how the body bends in the wind, '
         'gusts and other cars, noise, exhaust clean-up, wear, and everything that comfort asks for. Seats, dash, pedals, lamps, pumps and control units are stand-in shapes with a sensible size and weight.')
 MADE = {'designed': 'designed: its shape was searched or worked out part by part', 'sized': 'sized by a rule that fits real parts', 'stand-in': 'a stand-in shape and weight'}
-GROUPS = ('Body', 'Glass and lamps', 'Wheels and brakes', 'Suspension and steering', 'Engine', 'Gearbox and drive', 'Turbos and charge air', 'Exhaust', 'Water, oil and radiators', 'Fuel', 'Tub, frames and crash tubes', 'Cabin', 'Battery, relays and wires')
+GROUPS = ('Body', 'Glass and lamps', 'Wheels and brakes', 'Suspension and steering', 'Engine', 'Gearbox and drive', 'Turbos and charge air', 'Exhaust', 'Water, oil and radiators', 'Fuel', 'Tub, frames and crash tubes', 'Cabin', 'Battery, relays and wires', 'Motors, traction battery and high voltage')
 COLORS = {'paint': [0.42, 0.03, 0.05], 'glass': [0.09, 0.11, 0.14], 'carbon': [0.12, 0.12, 0.13], 'black': [0.06, 0.06, 0.07], 'lens': [0.85, 0.90, 0.95], 'red': [0.80, 0.06, 0.05], 'metal': [0.68, 0.70, 0.73], 'gold': [0.72, 0.52, 0.18], 'rubber': [0.07, 0.07, 0.07], 'steel': [0.55, 0.57, 0.60],
           'titanium': [0.60, 0.55, 0.50], 'liner': [0.75, 0.75, 0.72], 'cast': [0.50, 0.52, 0.55], 'cover': [0.55, 0.08, 0.08], 'hot': [0.55, 0.38, 0.25], 'tub': [0.17, 0.18, 0.20], 'fins': [0.36, 0.37, 0.39], 'tank': [0.24, 0.27, 0.36], 'seat': [0.28, 0.13, 0.10], 'blue': [0.12, 0.33, 0.75], 'battery': [0.13, 0.42, 0.24],
-          'board': [0.04, 0.34, 0.15], 'relay': [0.10, 0.10, 0.11], 'fuse': [0.90, 0.58, 0.10], 'wire': [0.93, 0.52, 0.05], 'wheel': [0.30, 0.30, 0.32], 'disc': [0.40, 0.40, 0.42], 'spring': [0.75, 0.10, 0.10]}
+          'board': [0.04, 0.34, 0.15], 'relay': [0.10, 0.10, 0.11], 'fuse': [0.90, 0.58, 0.10], 'wire': [0.93, 0.52, 0.05], 'cable': [0.98, 0.38, 0.02], 'wheel': [0.30, 0.30, 0.32], 'disc': [0.40, 0.40, 0.42], 'spring': [0.75, 0.10, 0.10]}
 
 
 def group(name: str, colour: str) -> str:
     """Which of ``GROUPS`` a part belongs to."""
     n = name
+    if colour == 'cable' or 'electric loop' in n or n.startswith(('traction battery', 'front motor', 'motor at the gearbox', 'inverter', 'generator on')):
+        return 'Motors, traction battery and high voltage'
     if n.startswith(('floor', 'diffuser')) or colour == 'paint':
         return 'Body'
     if n.startswith('engine,') and 'manifold' not in n and 'inlet box' not in n:

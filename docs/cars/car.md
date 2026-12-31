@@ -1,12 +1,12 @@
 # Grow a whole car
 
-`mirum car` lets Mirum design a complete petrol car, from the engine to the wiring. It starts from random cars, not from one that exists, and lets them grow: engine, its place, seats, body, wing, wheels, brakes, radiators, tank, springs and
+`mirum car` lets Mirum design a complete petrol or hybrid car, from the engine to the wiring. It starts from random cars, not from one that exists, and lets them grow: engine, its place, seats, body, wing, wheels, brakes, radiators, tank, springs and
 gears are searched together, because each of them changes what is best for the others.
 
 ```sh
 mirum car                          # an hour or two on a laptop
 mirum car --effort quick           # some twenty minutes, for a first look
-mirum car --drive hybrid           # with electric motors on the front wheels
+mirum car --drive hybrid           # with electric motors, a battery and a generator on the exhaust
 mirum car --engine my/engine.json  # around an engine of yours (or several to pick from) instead of growing them first
 mirum car my-car/car.json          # judge and build a car that you changed
 ```
@@ -30,6 +30,18 @@ Among the cars that can do that, the fastest on a race track wins: the time for 
 The shell is one smooth surface, melted together from a hull, a canopy over the helmets and four fenders. Its shape is Mirum's own.
 
 Whatever does not help goes: at the end every wing, flap, fin and duct is taken away or made smaller on its own, and stays so if the car is no worse for it.
+
+## Hybrids
+
+`--drive hybrid` asks for one, `--drive any` lets petrol and hybrid cars compete. A hybrid has, beside its engine:
+
+- **Motors**: one at each front wheel, one at the gearbox, or all three. The search picks which, how strong they are, and up to which speed the front ones turn along. Motors at the front wheels can't share that place with an engine in front or with shafts to all wheels.
+- **A generator on the shaft of each turbocharger.** All exhaust then goes through the turbine, and what the compressor does not need becomes electricity. That raises the pressure before the turbine and costs the engine power, so the engine simulator works out both for every engine.
+- **A battery** behind the seats or under the knees, as heavy as its power and its energy ask. It has a limit for giving and one for taking, warms in a sprint, and its cooling has a radiator of its own with its weight and its drag.
+
+A lap ends with as much in the battery as it began with, so that every lap can be repeated: braking, the exhaust, and engine power that the rear tyres can't hold give back what the motors take. Speed for good counts only what the exhaust gives. The motors' and the battery's weights follow machines that are built ([sources](sources.md)).
+
+Not modelled: how a cold or an old battery gives less, the electrical design inside motors and inverters, and what 650 V asks for in a crash.
 
 ## How a car is judged
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 import cadquery as cq
 import numpy as np
 
+from . import electric
 from .forms import ball, bent, box, fuse, one, rod
 from .route import MM, Room
 
@@ -105,6 +106,7 @@ def services(car, room: Room, gear: dict, wiring: dict) -> tuple[list, list]:
     tank = a['tank']
     whole = box((tank[0] * MM + 4, tank[1] * MM - 4), (-500, 500), (floor + 2, floor + 434), 22).cut(box((tank[0] * MM - 9, tank[1] * MM + 9), (-68, 68), (floor - 9, max(floor + 170, max(shaft, gear['crank']) + 50 if p.place == 'front' else 0)), 0))  # loom and pipes go through under its middle
     add('fuel tank', one(whole), 'tank')
+    ends = motors(car, room, gear, out, lost) if p.hybrid else {}
     if spine:  # battery and boxes have the tunnel, and pipes and wires pass over them
         bat, size, hub = electric()
     # ---- radiators and coolers at both sides, turbos and what hangs on them
@@ -140,8 +142,6 @@ def services(car, room: Room, gear: dict, wiring: dict) -> tuple[list, list]:
     brake_ducts(car, room, out, lost)
     if p.fan:
         fans(car, room, gear, out, lost)
-    if p.hybrid:
-        hybrid(car, room, out, lost)
     ports = gear['ports']
     behind = e1 if gear['way'] > 0 or p.place == 'front' else e0
     y_out = a['engine_wide'] / 2 * MM
@@ -156,6 +156,8 @@ def services(car, room: Room, gear: dict, wiring: dict) -> tuple[list, list]:
             for n, s, colour in turbo(at + (15, 0, 0), side):
                 add(f'{n}, {name}', s, colour)
             gas[side] = at + (15, 0, 0)
+    if p.hybrid:
+        high_voltage(car, room, ends, gas, out, lost)
     # the hot side first: its pipes are thick and short
     ends = []
     if gas:
@@ -364,27 +366,112 @@ def fans(car, room, gear, out, lost):
         out.append((f'skirt, {name}', box((x - 3.5, x + 3.5), (-y + 5, y - 5), (3.5, z(x))), 'black'))
 
 
-def hybrid(car, room, out, lost):
-    """A motor for each front wheel with its gears, their inverter, and the traction battery."""
-    a, v = car.at, car.v
-    x, z = a['front'] * MM, car.tyres[0].outer / 2 * MM
-    r = float(np.clip(70 + 0.16 * v['motors'], 75, 120))
-    for side, name in ((1, 'left'), (-1, 'right')):
-        shape = fuse([rod((x, side * 8, z), (x, side * 96, z), r), rod((x, side * 94, z), (x, side * 122, z), 0.62 * r)])
-        out.append((f'front motor with its gears, {name}', shape, 'metal'))
-        room.mark(shape)
-    for name, size, near, colour in (('inverter', (300, 220, 80), (x + 60, 0, z + r + 60), 'metal'), ('traction battery', None, ((a['wall'] - 0.15) * MM, 0, a['floor'] * MM + 100), 'battery')):
-        if size is None:
-            litres = car.pack['kg'] / 1.9
-            size = np.array([litres * 1e6 / 480 / 150, 480, 150])
-        at = room.settle(size, near)
-        if at is None:
-            lost.append(name)
-            continue
-        size = np.asarray(size, float)
-        shape = box(*zip(at - size / 2, at + size / 2), 8)
+def _knees(car) -> list:
+    """The two halves of a battery that lies under the knees, as boxes in mm."""
+    a, litres = car.at, car.pack['litres']
+    x1, z0 = (a['hip'] - 0.06) * MM, a['floor'] * MM + 14
+    wide, high = 300.0, 92.0
+    long = min(litres / 2 * 1e6 / wide / high, 440.0)
+    if car.plan.seats == 'line':  # one behind the other: both halves side by side under the driver
+        return [((x1 - long, x1), (s * 4, s * (wide * 0.55 + 4)), (z0, z0 + high)) for s in (1, -1)]
+    return [((x1 - long, x1), (s * 92, s * (92 + wide)), (z0, z0 + high)) for s in (1, -1)]
+
+
+def motors(car, room, gear, out, lost) -> dict:
+    """Of a hybrid: the battery, a motor for each front wheel with its gears, and the inverters. The motor at the gearbox is drawn with it. Returns where cables end."""
+    a, v, e, p = car.at, car.v, car.electric, car.plan
+    floor, ends = a['floor'] * MM, {}
+
+    def add(name, shape, colour):
         out.append((name, shape, colour))
         room.mark(shape)
+    if p.pack == 'back':
+        x0, x1 = a['pack'][0] * MM + 4, a['pack'][1] * MM - 4
+        arch = floor + 170 if p.place != 'front' else max(floor + 170, max(a['shaft'] * MM, gear['crank']) + 50)
+        under = 136.0 * (arch - floor)
+        high = min((car.pack['litres'] * 1e6 / (x1 - x0) + under) / 1000.0, 400.0)
+        block = box((x0, x1), (-500, 500), (floor + 2, floor + 2 + high), 8).cut(box((x0 - 9, x1 + 9), (-68, 68), (floor - 9, arch)))
+        add('traction battery', one(block), 'battery')
+        ends['pack'] = np.array([(x0 + x1) / 2, 200.0, floor + high + 6])
+        ends['pack side'] = np.array([(x0 + x1) / 2, 504.0, floor + 0.6 * high])
+    else:
+        for (x, y, z), name in zip(_knees(car), ('left', 'right')):
+            add(f'traction battery, {name} half', box(x, y, z, 8), 'battery')
+        ends['pack'] = np.array([sum(_knees(car)[0][0]) / 2, 84.0, floor + 60])
+    if e['front']:
+        x, z, r = a['front'] * MM, car.tyres[0].outer / 2 * MM, electric.radius(v['motors']) * MM
+        for side, name in ((1, 'left'), (-1, 'right')):
+            add(f'front motor with its gears, {name}', fuse([rod((x, side * 8, z), (x, side * 96, z), r), rod((x, side * 94, z), (x, side * 122, z), 0.62 * r)]), 'metal')
+        ends['front'] = np.array([x, 0.0, z])
+    for key, kw, near in (('front', e['front'], ends.get('front', np.zeros(3)) + (0, 0, 190)), ('rear', e['rear'], np.array([(a['gearbox'][0] + 0.10) * MM, 0, gear['high'] + 90]))):
+        if not kw:
+            continue
+        litres = 10.0 * kw / 750e3 + 1.0  # Koenigsegg's: 10 litres for 750 kW
+        size = np.array([1.35, 1.0, 0.36]) * (litres * 1e6 / (1.35 * 0.36)) ** (1 / 3)
+        at = room.settle(size, near)
+        if at is None:
+            lost.append(f'inverter, {key}')
+            continue
+        add(f'inverter of the {"front motors" if key == "front" else "motor at the gearbox"}', box(*zip(at - size / 2, at + size / 2), 5), 'metal')
+        ends[f'inverter {key}'] = at - (0, 0, 0)
+        ends[f'half {key}'] = size / 2
+    return ends
+
+
+def _side(at, half, to):
+    """Where a cable leaves a box on its way to ``to``: the middle of the wall that looks there."""
+    way = np.asarray(to, float) - at
+    k = int(np.argmax(np.abs(way) / half))
+    out = np.array(at, float)
+    out[k] += np.sign(way[k] or 1.0) * (half[k] + 6)
+    return out
+
+
+def high_voltage(car, room, ends, gas, out, lost):
+    """Generators on the turbos' shafts with their inverters, the box where everything at some 650 V meets, its cables, and the loop that cools it all."""
+    e, a = car.electric, car.at
+    thick = lambda watts: float(np.sqrt(2 * electric.cable(watts, 1.0)['mm2'] * 1.9 / np.pi)) + 2.5  # noqa: E731
+
+    def add(name, shape, colour):
+        out.append((name, shape, colour))
+        room.mark(shape)
+    size = np.array([190.0, 150.0, 90.0])
+    hub = room.settle(size, ends['pack'] + (0, 0, 60))
+    if hub is None:
+        lost.append('switch box, high voltage')
+        return
+    add('switch box, high voltage', box(*zip(hub - size / 2, hub + size / 2), 5), 'cable')
+    for key, watts, name in (('front', e['front'], 'front motors'), ('rear', e['rear'], 'motor at the gearbox')):
+        if watts and f'inverter {key}' in ends:
+            at, half = ends[f'inverter {key}'], ends[f'half {key}']
+            _line(room, out, f'high-voltage cable to the inverter of the {name}', _side(hub, size / 2, at), _side(at, half, hub), thick(watts / electric.GOOD), 'cable', lost=lost, open_=110)
+    if e['made']:
+        for side, t in gas.items():
+            name = 'left' if side > 0 else 'right'
+            add(f'generator on the turbo shaft, {name}', rod(t - (29, 0, 0), t + (29, 0, 0), 50, 27.8), 'metal')
+            box_ = np.array([150.0, 110.0, 50.0])
+            at = room.settle(box_, t + (-60, side * 40, 150))
+            if at is None:
+                lost.append(f'inverter of the generator, {name}')
+                continue
+            add(f'inverter of the generator, {name}', box(*zip(at - box_ / 2, at + box_ / 2), 5), 'metal')
+            _line(room, out, f'high-voltage cable from the generator, {name}', _side(at, box_ / 2, hub), _side(hub, size / 2, at), thick(e['made'] / 2), 'cable', lost=lost, open_=110)
+    # the cooling loop: a flat radiator on each side where there is room, and a pump
+    span = ((a['hip'] - 0.10) * MM, a['rear'] * MM - car.tyres[1].outer / 2 * MM - 60)
+    pump = room.settle((100, 80, 80), hub + (0, 160, 0))
+    if pump is not None:
+        add('pump of the electric loop', _drum(pump, np.array([1.0, 0, 0]), 38, 90), 'metal')
+    else:
+        lost.append('pump of the electric loop')
+    for side, name in ((1, 'left'), (-1, 'right')):
+        spot = next((q for q in (pack(room, car.v['chill'] / 2 * part, deep, seed, span, side, tries=tries) for part, deep, seed, tries in ((1.0, 40, 31, 9000), (0.6, 66, 32, 20000), (0.42, 95, 33, 40000))) if q), None)
+        if spot is None:
+            lost.append(f'radiator of the electric loop, {name}')
+            continue
+        add(f'radiator of the electric loop, {name}', cooler(spot), 'fins')
+        if pump is not None:
+            u = np.array([np.cos(np.radians(spot['turn'])), np.sin(np.radians(spot['turn'])), 0]) * (spot['long'] / 2 - 20)
+            _line(room, out, f'water pipe of the electric loop, {name}', np.array(spot['at']) - u, pump + (0, side * 44, 0), 10, 'blue', lost=lost, open_=95)
 
 
 def whole(car, detail: dict, *, say=lambda text: None) -> tuple[list, dict]:

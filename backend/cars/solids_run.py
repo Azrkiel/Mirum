@@ -187,7 +187,7 @@ def running_gear(car, design) -> list:
             a[0] = max(a[0], car.at['front_engine'][1] * MM + 45)
         out.append((f'{end} roll bar', rod((a[0], -a[1], a[2]), a, r), 'metal'))
     # half shafts
-    drive = [('rear', 1)] + ([('front', 0)] if car.plan.drive == 'all' or car.plan.hybrid else [])
+    drive = [('rear', 1)] + ([('front', 0)] if car.plan.drive == 'all' or car.electric.get('front') else [])
     for end, k in drive:
         t = car.tyres[k]
         x, z = car.at[end] * MM, t.outer / 2 * MM
