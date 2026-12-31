@@ -133,7 +133,7 @@ def _simplify(points, faces, target: int):
 
 
 def _solid_mesh(solid, name: str, diagonal: float):
-    from .mesh import triangles
+    from mirum_terminal.mesh import triangles
     points, faces = triangles(solid, max(diagonal / 4000, 0.01), 0.15)
     return name, points.astype('float32'), faces.astype('uint32')
 
