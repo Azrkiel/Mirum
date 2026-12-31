@@ -168,3 +168,9 @@ def test_a_small_search_for_a_hybrid_ends_with_one(monkeypatch):
     monkeypatch.setitem(search.EFFORT, 'tiny', dict(plans=2, rounds=1, children=1, keep=2, first=2, later=2, last=2, many=6, finalists=1))
     found = search.evolve(search.Brief(drive='hybrid'), engines=[engine('w15'), engine('flat-12')], effort='tiny', seed=1, pool=Here)
     assert found['finalists'][0].plan.hybrid
+
+
+def test_crash_tubes_grow_with_what_a_hybrid_carries():
+    plan, mid = replace(with_engine('flat-12'), engine=engine()), decode(np.full(len(NAMES), 0.5))
+    gas, hybrid = Built(plan, mid), Built(replace(plan, hybrid=True, motors='both'), mid)
+    assert hybrid.crash['front_kg'] > gas.crash['front_kg'] * 1.05
