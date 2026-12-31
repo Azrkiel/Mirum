@@ -138,7 +138,7 @@ class Room:
 
     # ------------------------------------------------------------ ways
     def _net(self, start, ends, radius, gap, open_, through=0.0):
-        """The free cubes round a start and its ends as a graph: (free, first cube, numbers, graph). ``through`` is what a cube inside the part at an end costs more."""
+        """The free cubes round a start and its ends as a graph: (free, first cube, cubes too close to a part, cubes, graph, corners). ``through`` is what a cube costs more that is open only because it is near an end: inside a part, or for a pipe wider than 14 mm too close to it."""
         grow = (radius + gap) / self.cell
         taken = self.full | self.soft if radius > 36 else self.full  # nobody cuts a hole for a duct into a wall that carries
         far = ndimage.distance_transform_edt(~taken) if taken.any() else np.full(self.count, 99.0)
@@ -152,7 +152,8 @@ class Room:
         cut = tuple(slice(p, q) for p, q in zip(lo, hi))
         part = free[cut]
         cost = 1.0 + 1.2 / np.maximum(np.minimum(far, skin)[cut] - grow, 0.5) + 2.5 * self.soft[cut]  # rather in the open than along a wall or through it
-        cost = cost * self.dear[cut] + through * taken[cut]
+        tight = far <= grow + 0.45
+        cost = cost * self.dear[cut] + through * (tight if radius > 14 else taken)[cut]
         number = np.full(part.shape, -1)
         n = int(part.sum())
         number[part] = np.arange(n)
@@ -165,18 +166,18 @@ class Room:
             cols.append(number[two][both])
             data.append(np.sqrt(sum(abs(s) for s in step)) * (cost[one][both] + cost[two][both]) / 2)
         graph = csr_matrix((np.concatenate(data), (np.concatenate(rows), np.concatenate(cols))), shape=(n, n))
-        return free, lo, number, np.argwhere(part) + lo, graph, [int(number[tuple(c - lo)]) for c in corners]
+        return free, lo, tight, np.argwhere(part) + lo, graph, [int(number[tuple(c - lo)]) for c in corners]
 
-    def route(self, start, end, radius: float, *, gap=3.0, open_=70.0) -> np.ndarray | None:
+    def route(self, start, end, radius: float, *, gap=3.0, open_=70.0, through=0.0) -> np.ndarray | None:
         """Corners of a way from one point to another for a pipe of this radius. Round its two ends (``open_`` mm) other parts do not count, since that is where it joins them. None: there is no way."""
         start, end = np.asarray(start, float), np.asarray(end, float)
-        free, _, _, cells, graph, (s, e) = self._net(start, [end], radius, gap, open_)
+        free, _, tight, cells, graph, (s, e) = self._net(start, [end], radius, gap, open_, through)
         far, before = dijkstra(graph, directed=False, indices=s, return_predecessors=True)
         if not np.isfinite(far[e]):
             return None
         points = self.low + (cells[_way(before, s, e)] + 0.5) * self.cell
         points[0], points[-1] = start, end
-        return self._straight(points, free) if len(points) > 1 else np.stack([start, end])
+        return self._straight(points, free, tight if through else None) if len(points) > 1 else np.stack([start, end])
 
     def _straight(self, points, free, shut=None):
         """Leaves corners out where a straight line is free. ``shut``: cubes inside parts; no line may pass more of them than the way it replaces."""

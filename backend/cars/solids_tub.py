@@ -142,7 +142,7 @@ def frames(car, room: Room, gear: dict) -> list:
             start = (wall + 14, s * (half - (40 if k == 0 else 8)), z_a)
             past = (a['tank'][1] * MM + 60, start[1], z_a) if car.plan.place != 'rear' else (wall + 40, start[1], z_a)
             ways = []
-            for up in (0, 45, 90, -35) if k else (0,):  # the lower tubes pass over the wishbones or under them, wherever there is most room
+            for up in (0, 45, 90, -35) if k else (0, -15, 15, -30, 30):  # the lower tubes pass over the wishbones or under them, the upper ones past the springs, wherever there is most room
                 mid = (gx[0] - 20 if car.plan.place != 'rear' else gx[0] + 40, s * out_w, (z_a + z_b) / 2 + up)
                 end = (min(a['rear'] * MM - 60, gx[1] - 60), s * (y_box + 22), z_b + up)
                 p = np.concatenate([np.linspace(past, mid, 25), np.linspace(mid, end, 40)[:-12]])
