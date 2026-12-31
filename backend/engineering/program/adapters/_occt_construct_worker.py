@@ -818,8 +818,8 @@ class _Skin:
     """Says on which sides of a point's plane a body lies. A mesh of the body tells what lies near the point and settles the points that are far from every face; where one
     face is near, its exact surface decides, and only where faces meet the kernel is asked, which is slow on free surfaces."""
 
-    MESH = 0.05  # mm that the mesh may stand off the body
-    NEAR = 0.2
+    MESH = 0.02  # mm that the mesh may stand off the body
+    NEAR = 0.06
 
     def __init__(self, body):
         self.body, self.box = body, _box_of(body)
@@ -873,8 +873,8 @@ class _Skin:
         state = self.kernel.State()
         return True if state == TopAbs_IN else None if state == TopAbs_ON else False
 
-    def sides(self, p, n, probe: float) -> tuple:
-        """Whether the points ``probe`` before and behind ``p`` along ``n`` lie inside: True, False, or None on a face."""
+    def sides(self, p, n, probe: float, ask: bool = True) -> tuple:
+        """Whether the points ``probe`` before and behind ``p`` along ``n`` lie inside: True, False, or None on a face; without ``ask`` None also where only the kernel could say."""
         b, far = self.box, 1e-3
         if not (b[0] - far <= p[0] <= b[3] + far and b[1] - far <= p[1] <= b[4] + far and b[2] - far <= p[2] <= b[5] + far):
             return False, False
@@ -892,7 +892,7 @@ class _Skin:
             found = self._beside_face(faces.pop(), p, n, probe)
             if found is not None:
                 return found
-        return self._ask(_beside(p, n, -probe)), self._ask(_beside(p, n, probe))
+        return (self._ask(_beside(p, n, -probe)), self._ask(_beside(p, n, probe))) if ask else (None, None)
 
     def _beside_face(self, k: int, p, n, probe: float) -> tuple | None:
         from OCP.BRepTopAdaptor import BRepTopAdaptor_FClass2d
@@ -923,11 +923,11 @@ class _Skin:
         return one < 0, two < 0
 
 
-def _union(bodies: list, p, n, probe: float) -> list:
+def _union(bodies: list, p, n, probe: float, ask: bool = True) -> list:
     """``_Skin.sides`` of several bodies together."""
     both: list = [False, False]
     for b in bodies:
-        for k, inside in enumerate(b.sides(p, n, probe)):
+        for k, inside in enumerate(b.sides(p, n, probe, ask)):
             if inside or (inside is None and both[k] is False):
                 both[k] = inside
         if both == [True, True]:
@@ -944,8 +944,8 @@ def _wants(kind: str, targets: list, tools: list):
             return None
         return b if kind != 'subtract' else not b
 
-    def want(p, n, probe=PROBE):
-        return tuple(one(a, b) for a, b in zip(_union(targets, p, n, probe), _union(tools, p, n, probe)))
+    def want(p, n, probe=PROBE, ask=True):
+        return tuple(one(a, b) for a, b in zip(_union(targets, p, n, probe, ask), _union(tools, p, n, probe, ask)))
     return want
 
 
@@ -957,15 +957,21 @@ def _wrong_face(kind: str, shape, targets: list, tools: list, skins=None):
     """A point on a face of ``shape`` that does not part inside from outside as the operands say, or None."""
     want = _wants(kind, *(skins or ([_Skin(b) for b in some] for some in (targets, tools))))
     for face in _faces(shape):
-        first = None
+        bad, open_ = [], []
         for p, n in _places_on(face):
-            before, behind = want(p, n)
-            if before is not False and behind is not True:
+            before, behind = want(p, n, PROBE, False)
+            if before and behind is False:
                 break
-            first = first or p
-        else:
-            if first is not None:
-                return first
+            (bad if before is False or behind else open_).append((p, n))
+        else:  # no place says that all is well: the kernel has to settle those that stayed open
+            for p, n in open_:
+                before, behind = want(p, n)
+                if before is not False and behind is not True:
+                    break
+                bad.append((p, n))
+            else:
+                if bad:
+                    return bad[0][0]
     return None
 
 
@@ -975,9 +981,9 @@ def _missed(kind: str, shape, targets: list, tools: list, skins=None):
     want, have = _wants(kind, *(skins or ([_Skin(b) for b in some] for some in (targets, tools)))), [_Skin(b) for b in solids(shape)]
     for body in (*tools, *targets):
         for face in _faces(body):
-            for p, n in _places_on(face, 1):
+            for p, n in _places_on(face, 2):
                 for k in (0, 1):
-                    if all((w := want(p, n, probe)[k]) is not None and _union(have, p, n, probe)[k] is (not w) for probe in (PROBE, PROBE / 2)):
+                    if all((w := want(p, n, probe, False)[k]) is not None and _union(have, p, n, probe, False)[k] is (not w) for probe in (PROBE, PROBE / 2)):
                         return p
     return None
 
