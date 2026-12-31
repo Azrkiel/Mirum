@@ -135,17 +135,21 @@ def body(car) -> list:
             continue
         whole = whole.cut(_gap(tool))
     # ---- openings for air: into the sides behind the doors, in the nose, out behind the front wheels and in the tail
-    tools, holes = openings(car, h)
-    for name, tool in tools:
-        whole = whole.cut(tool)
-    out += [(n, s, 'black') for n, s in holes]
-    # ---- the rest: hood and front fenders, engine cover, floor
-    cut_floor = _floor_tool(car, h)
-    under = whole.intersect(cut_floor)
-    whole = whole.cut(cut_floor)
-    out.append(('floor and diffuser', one(under), 'carbon'))
+    closed, cut_floor = whole, _floor_tool(car, h)
     back = box((d1 + 45, big * 2), (-big, big), (0, big))
     ahead = box((-10, d1 + 45 - SLIT), (-big, big), (0, big))
+    for nudge in range(4):  # now and then a round hole in the curved nose comes out broken; a square one, or a little larger, does not
+        tools, holes = openings(car, h, nudge)
+        whole = closed
+        for _, tool in tools:
+            whole = whole.cut(tool)
+        # the rest: hood and front fenders, engine cover, floor
+        under = whole.intersect(cut_floor)
+        whole = whole.cut(cut_floor)
+        if all(one(q).isValid() for q in (under, whole.intersect(ahead), whole.intersect(back))):
+            break
+    out += [(n, s, 'black') for n, s in holes]
+    out.append(('floor and diffuser', one(under), 'carbon'))
     for k, piece in enumerate(sorted(one(whole.intersect(ahead)).Solids(), key=lambda s: -s.Volume())):  # where doors and glass meet, the roof is a panel of its own
         out.append(('body, front' if k == 0 else 'body, roof' if piece.BoundingBox().zmax > 0.8 * a['top'] * mm else f'body, panel {k}', piece, 'paint'))
     out.append(('body, rear', one(whole.intersect(back)), 'paint'))
@@ -177,20 +181,34 @@ def _floor_tool(car, h):
     return plate([(xs[0], -50), *top, (xs[-1], -50)], 5000, at=-2500)
 
 
+ONE_DUCT = 72.0  # mm: a wider pipe finds no way past half shafts and pushrods, so its air comes through two
+
+
+def brake_pipes(car) -> list:
+    """The ducts to one brake: [(name, mm above the middle, radius)], one pipe or two above each other with the same area."""
+    r = float(np.sqrt(car.v['brake_air'] / 4 / np.pi)) * 1e3
+    if r <= ONE_DUCT:
+        return [('', 0.0, r)]
+    r /= np.sqrt(2)
+    return [(', upper', r + 5, r), (', lower', -r - 5, r)]
+
+
 def brake_inlets(car) -> dict:
     """Where the ducts of the front brakes begin, left and right: (x of the skin there, y, z, radius) in mm."""
     if car.v['brake_air'] < 0.004:
         return {}
-    r = float(np.sqrt(car.v['brake_air'] / 4 / np.pi)) * 1e3
-    shell, t = car.shell(), car.tyres[0]
-    y, z = min((car.tracks[0] - t.width) / 2 - 0.16, 0.62), t.outer / 2 + 0.02
+    shell, t, out = car.shell(), car.tyres[0], {}
+    y, middle = min((car.tracks[0] - t.width) / 2 - 0.16, 0.62), t.outer / 2 + 0.02
     x = np.linspace(0.02, car.at['front'] - t.outer / 2, 120)
-    here = (shell.depth(x, y + r / 1e3, z + r / 1e3) < 0.97) & (shell.depth(x, y + r / 1e3, z - r / 1e3) < 0.97)
-    first = float(x[int(np.argmax(here))] if here.any() else x[-1]) * 1e3
-    return {'left': (first, y * 1e3, z * 1e3, r), 'right': (first, -y * 1e3, z * 1e3, r)}
+    for name, up, r in brake_pipes(car):
+        z = middle + up / 1e3
+        here = (shell.depth(x, y + r / 1e3, z + r / 1e3) < 0.97) & (shell.depth(x, y + r / 1e3, z - r / 1e3) < 0.97)
+        first = float(x[int(np.argmax(here))] if here.any() else x[-1]) * 1e3
+        out.update({f'left{name}': (first, y * 1e3, z * 1e3, r), f'right{name}': (first, -y * 1e3, z * 1e3, r)})
+    return out
 
 
-def openings(car, h):
+def openings(car, h, nudge=0):
     """(tools that cut the shell, bars and frames that stay in the holes)."""
     a, v, mm = car.at, car.v, 1e3
     f, r = car.tyres
@@ -216,7 +234,8 @@ def openings(car, h):
         tools.append((f'nose opening {s}', b))
     # ---- two round holes in the nose for the front brakes
     for side, (x, y, z, r) in brake_inlets(car).items():
-        tools.append((f'brake duct, {side}', rod((-60, y, z), (x + 60, y, z), r)))
+        q = r + 3 * nudge
+        tools.append((f'brake duct, {side}', rod((-60, y, z), (x + 60, y, z), r) if nudge == 0 else box((-60, x + 60), (y - q, y + q), (z - q, z + q))))
     # ---- out: louvres on the fenders behind the front wheels, and the open tail
     x2 = (a['front'] + f.outer / 2 + 0.05) * mm
     y_mid = car.tracks[0] / 2 * mm
