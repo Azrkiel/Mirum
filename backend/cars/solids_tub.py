@@ -100,7 +100,8 @@ def frames(car, room: Room, gear: dict) -> list:
         z = foot + (top - foot) * h
         points.append((x, min(half * w, max(room.wide(x, z) - 22, 120)), z))
     hoop = points + [(p[0], -p[1], p[2]) for p in points[::-1]]
-    out.append(('roll hoop', bent(hoop, 22, 90), 'steel'))
+    of = 'carbon' if car.plan.carbon else 'steel'
+    out.append(('roll hoop', bent(hoop, 22, 90), of))
     canopy = car.shell().canopy
     front = (canopy.start + 0.26 * (canopy.peak - canopy.start)) * MM
     ps = [(x + 4, points[2][1], points[2][2])]
@@ -147,7 +148,7 @@ def frames(car, room: Room, gear: dict) -> list:
                 p = np.concatenate([np.linspace(past, mid, 25), np.linspace(mid, end, 40)[:-12]])
                 ways.append((sum(int((~np.array([room.fits([q + (0, dy, dz)]) for q in p])).sum()) for dy, dz in ((0, 16), (0, -16), (16, 0), (-16, 0))), abs(up), mid, end))
             _, _, mid, end = min(ways)
-            out.append((f'rear frame, {"upper" if k == 0 else "lower"} {name}', bent([start, past, mid, end], 15, 70), 'steel'))
+            out.append((f'rear frame, {"upper" if k == 0 else "lower"} {name}', bent([start, past, mid, end], 20 if car.plan.carbon else 15, 70), of))
     last = max(gx[1], a.get('rear_engine', (0, 0))[1] * MM)
     end = a['end'] * MM - 70
     zb = float(np.clip(zc, (car.floor_at(a['end']) * MM) + 90, 9e9))
