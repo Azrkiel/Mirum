@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from .electric import radius
+
 CARBON, CORE = 1550.0, 60.0  # kg/m3 of laid cloth and of honeycomb with its glue films
 THICK = 0.020  # m of core
 SHEAR = 21e9  # Pa: shear stiffness of a laminate with most plies at 45 degrees
@@ -49,6 +51,8 @@ def crash(car) -> dict:
     front = 0.5 * guess * 15.56**2
     free = a['front_engine'][0] - 0.02 if 'front_engine' in a else a['feet'] - 0.08
     hard = 0.12  # cooler, lamps, what does not fold
+    if car.electric.get('front'):
+        hard += 2 * radius(car.v['motors'])  # nor do motors
     crush = max(free - hard, 0.05) * 0.78
     last = max(a['gearbox'][1], a.get('rear_engine', (0, 0))[1])
     behind = max(a['end'] - last - 0.03, 0.02) * 0.78

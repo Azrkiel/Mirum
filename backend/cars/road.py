@@ -7,6 +7,7 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
+from .electric import GEARS, GOOD, LOSES, WARMS
 from .tyres import G, TRACK, Compound, Tyre, grip, rolling
 
 AIR = 1.20  # kg/m3
@@ -41,13 +42,23 @@ class Runner:
     lag: float = 0.35  # s that turbochargers need to follow
     brake_area: float = 0.0  # m2 of drag area that flaps add when braking
     compound: Compound = TRACK
-    motors: float = 0.0  # W of motors at the front axle
+    motors: float = 0.0  # W of motors at the front axle, at their shafts
     motors_torque: float = 0.0  # Nm at the front wheels
-    battery: float = 0.0  # J for them
+    motors_end: float = float('inf')  # m/s at which they turn as fast as they can; above it a clutch lets them go
+    mate: float = 0.0  # W of a motor on the gearbox's input shaft
+    made: float = 0.0  # W of electricity from the exhaust at full power
+    battery: float = 0.0  # J between full and empty
+    battery_out: float = 0.0  # W that it can give
+    battery_in: float = 0.0  # W that it can take
+    battery_kg: float = 0.0
     launch: float = 0.0  # m before the clock starts; 0.305 in American tests
     held: float = 1.0  # share of the weight on driven wheels that a real clutch and driver bring to the road
     roll_front: float = 0.55  # share of the leaning that the front springs hold
     tuck: float = 1.0  # what the suspension makes of the tyres in a bend: 1 keeps them flat on the road
+
+    @property
+    def hybrid(self) -> bool:
+        return self.motors > 0 or self.mate > 0
 
     @property
     def passes(self) -> float:
@@ -92,24 +103,55 @@ def engine_power(car: Runner, v):
     return np.where(first, slipping, np.maximum(power, 0.0)), np.where(first, 0, best)
 
 
-def pushes(car: Runner, v, fast=False, motors=True):
+def pushes(car: Runner, v, fast=False):
     """N at the road, whatever is less of what the engine gives and the tyres hold; with the shift of weight that the push itself causes."""
     v = np.maximum(np.asarray(v, float), 0.5)
     watts, gear = engine_power(car, v)
     wants = watts * car.passes / v
-    front_motor = np.minimum(car.motors * 0.94 / v, car.motors_torque / car.tyre_front.rolling) if motors and car.motors else np.zeros_like(v)
     ax = np.zeros_like(v)
     for _ in range(12):
         front, rear = holds(car, v, ax, fast)
         front, rear = front * car.held, rear * car.held
-        extra = np.minimum(front_motor, front)
         if car.drive == 'all':
-            got = np.minimum(wants, rear + np.minimum(front - extra, rear * car.split / (1 - car.split)))
+            got = np.minimum(wants, rear + np.minimum(front, rear * car.split / (1 - car.split)))
         else:
-            got = np.minimum(wants, rear if car.drive == 'rear' else front - extra)
-        push = got + extra
+            got = np.minimum(wants, rear if car.drive == 'rear' else front)
+        push = got
         ax = 0.5 * ax + 0.5 * (push - resists(car, v, fast)) / car.mass
     return push, gear
+
+
+def shares(car: Runner, v, fast=False, *, boost=True) -> dict:
+    """What drives a hybrid flat out at speed ``v``: N at the road from each axle, and W out of the battery (less than nothing when it is charged).
+
+    Without ``boost`` the battery stays out of it: the motors only get what the exhaust gives, and what the motor at the gearbox can make of power that the rear tyres could not hold."""
+    v = np.maximum(np.asarray(v, float), 0.5)
+    watts, gear = engine_power(car, v)
+    full = car.power if car.curve is None else float(np.max(car.curve[1]))
+    made = car.made * np.clip(watts / full, 0, 1)  # as much gas as the engine burns
+    able = np.where(v <= car.motors_end, np.minimum(car.motors, car.motors_torque / car.tyre_front.rolling * v / GEARS), 0.0)  # W at the shafts
+    out = car.battery_out if boost else 0.0
+    ax = np.zeros_like(v)
+    for _ in range(14):
+        front, rear = holds(car, v, ax, fast)
+        front, rear = front * car.held, rear * car.held
+        if car.drive == 'all':  # shafts to the front wheels, and then no motors there
+            rear = rear + np.minimum(front, rear * car.split / (1 - car.split))
+        rests = rear * v / car.passes - watts  # W at the gearbox that the rear tyres could still take
+        spare = np.minimum(np.maximum(-rests, 0), car.mate) * GOOD  # electricity from what they can't
+        first = np.minimum(able, front * v / GEARS)
+        mover = np.minimum(first, (out + made + spare) * GOOD)  # the front motors come first: their tyres have grip to give away
+        helps = np.minimum(np.minimum(car.mate, np.maximum(rests, 0)), np.maximum(out + made - mover / GOOD, 0) * GOOD)
+        push_r = np.minimum((watts + helps) * car.passes / v, rear)
+        push_f = mover * GEARS / v
+        ax = 0.5 * ax + 0.5 * (push_r + push_f - resists(car, v, fast)) / car.mass
+    draw = np.maximum(mover / GOOD + helps / GOOD - made - spare, -car.battery_in)
+    return {'rear': push_r, 'front': push_f, 'gear': gear, 'draw': draw, 'motor': mover, 'mate': helps + spare / GOOD, 'made': made, 'engine': np.minimum(watts, rear * v / car.passes + spare / GOOD)}
+
+
+def heats_cells(car: Runner, watts):
+    """W that the cells turn into heat while the battery gives or takes ``watts``."""
+    return LOSES * np.asarray(watts, float) ** 2 / max(car.battery_out, 1.0)
 
 
 def inertia(car: Runner, gear):
@@ -134,7 +176,11 @@ def brakes(car: Runner, v, fast=False):
 def top_speed(car: Runner, fast=True) -> float:
     """m/s where the push that is left is nothing."""
     v = np.linspace(30, 240, 2101)
-    push, _ = pushes(car, v, fast, motors=False)
+    if car.hybrid:  # for good, so with what the exhaust gives and without the battery
+        way = shares(car, v, fast, boost=False)
+        push = way['front'] + way['rear']
+    else:
+        push, _ = pushes(car, v, fast)
     left = push - resists(car, v, fast)
     over = np.nonzero(left < 0)[0]
     if not len(over):
@@ -154,14 +200,21 @@ SPEEDS = (100, 200, 250, 300, 400, 500)
 def sprint(car: Runner, *, to: float = 400.0, fast: bool = False, step: float = 0.004, last: float = 90.0) -> dict:
     """From standing, flat out: s and m to every round speed, and to 402 m. ``to`` in km/h: where it stops."""
     table = np.concatenate([np.linspace(0.5, 40, 80), np.linspace(41, 180, 140)])
-    with_, gear = pushes(car, table, fast)
-    without = pushes(car, table, fast, motors=False)[0] if car.motors else with_
+    draw = between = None
+    if car.hybrid:
+        strong, plain = shares(car, table, fast), shares(car, table, fast, boost=False)
+        gear, with_, without = strong['gear'], strong['front'] + strong['rear'], plain['front'] + plain['rear']
+        draw, between = strong['draw'], strong['front'] / car.mass
+    else:
+        with_, gear = pushes(car, table, fast)
+        without = with_
     back = resists(car, table, fast)
     heavy = car.mass * inertia(car, gear)
     a_with, a_without = ((x - back) / heavy for x in (with_, without))
     held = holds(car, table, 0.0, fast)[1]
     v, x, t, wait, now, full, left = 0.0, -car.launch, 0.0, 0.0, 0, 0.35, car.battery
     out = {'speed': {}, 'far': {}, 'trace': []}
+    warm = 0.0  # J of heat in the cells
     clock = None
     del held
     while t < last and v * 3.6 < to:
@@ -175,9 +228,11 @@ def sprint(car: Runner, *, to: float = 400.0, fast: bool = False, step: float = 
         coasting = wait > 0
         if coasting:
             wait -= step
-            a = -float(np.interp(v, table, back)) / car.mass
-        if left > 0 and car.motors:
-            left -= min(car.motors, 1e9) * step
+            a = -float(np.interp(v, table, back)) / car.mass + (float(np.interp(v, table, between)) if draw is not None and left > 0 else 0.0)  # front motors go on pushing
+        if left > 0 and draw is not None:
+            watts = float(np.interp(v, table, draw))
+            left = min(left - watts * step, car.battery)
+            warm += float(heats_cells(car, watts)) * step
         v2 = max(v + a * step, 0.0)
         x += (v + v2) / 2 * step
         t += step
@@ -194,6 +249,8 @@ def sprint(car: Runner, *, to: float = 400.0, fast: bool = False, step: float = 
         if a < 0.004 and not coasting and v > 20:
             break
     out.update(v=v, x=x, t=t - (clock or 0.0))
+    if car.hybrid:
+        out.update(left=left / max(car.battery, 1.0), used=car.battery - left, warmer=warm / max(car.battery_kg * WARMS, 1.0))
     return out
 
 
@@ -226,18 +283,28 @@ def corners(car: Runner, v, ax=0.0):
 SLIPS = np.radians(4.5)  # angle that the tyres need at their limit: it holds the car back in every bend
 
 
-def lap(car: Runner, s: np.ndarray, bend: np.ndarray, *, detail: bool = False):
-    """Seconds round a closed track: ``s`` (m) along it, ``bend`` (1/m) at each point. As fast as the tyres allow in every bend, braking as late and pushing as early as they allow in between."""
+def _tables(car: Runner):
+    """What a lap asks for again and again, over the speed."""
+    table = np.linspace(1.0, 160.0, 160)
+    side, brake = LAPS * corners(car, table), LAPS * brakes(car, table)
+    back = resists(car, table)
+    need = table**2  # speed at which side(v) = v^2 k
+    return table, side, brake, back, np.minimum.accumulate(side / need)
+
+
+def lap(car: Runner, s: np.ndarray, bend: np.ndarray, *, detail: bool = False, last: bool = False):
+    """Seconds round a closed track: ``s`` (m) along it, ``bend`` (1/m) at each point. As fast as the tyres allow in every bend, braking as late and pushing as early as they allow in between.
+    A hybrid ends the lap with as much in its battery as it began with, so that it can do it again; ``last``: it may empty it instead."""
+    if car.hybrid:
+        out = _hybrid_lap(car, s, bend, last)
+        return out if detail else out['time']
     table = np.linspace(1.0, 160.0, 160)
     side, brake = LAPS * corners(car, table), LAPS * brakes(car, table)
     push, gear = pushes(car, table)
-    without = pushes(car, table, motors=False)[0] if car.motors else push
     back = resists(car, table)
     heavy = car.mass * inertia(car, gear)
     speed_front, speed_rear = holds(car, table)
     able = LAPS * (speed_rear if car.drive == 'rear' else speed_front if car.drive == 'front' else speed_front + speed_rear) / car.mass
-    if car.motors:
-        able = LAPS * (speed_front + speed_rear) / car.mass
     k = np.abs(bend)
     most = table[-1]
     need = table**2  # speed at which side(v) = v^2 k
@@ -250,23 +317,17 @@ def lap(car: Runner, s: np.ndarray, bend: np.ndarray, *, detail: bool = False):
     order = [(start + i) % n for i in range(n + 1)]
     v = limit.copy()
     lim, kk, dd = limit.tolist(), k.tolist(), ds.tolist()
-    gain = 1.0
-    tb = [x.tolist() for x in (side, brake, push / heavy, back / heavy, able, without / heavy)]
+    tb = [x.tolist() for x in (side, brake, push / heavy, back / heavy, able)]
 
     def at(row, x):
         i = min(max(int(x) - 1, 0), 158)
         return row[i] + (row[i + 1] - row[i]) * (x - table[i])
-    del gain
     vs = v.tolist()
-    spent, charged = 0.0, car.battery
     for a, b in zip(order, order[1:]):  # forwards: pushing
         x = vs[a]
         ay, top = x * x * kk[a], at(tb[0], x)
         left = max(1 - (ay / max(top, 1e-6)) ** 2, 0.0) ** 0.5
-        motor = car.motors and charged > 0
-        ahead = min(at(tb[2 if motor or not car.motors else 5], x), at(tb[4], x) * left) - at(tb[3], x) - ay * SLIPS * 0.6
-        if motor and ahead > 0:
-            charged -= car.motors * dd[a] / max(x, 1)
+        ahead = min(at(tb[2], x), at(tb[4], x) * left) - at(tb[3], x) - ay * SLIPS * 0.6
         new = max(x * x + 2 * ahead * dd[a], 1.0) ** 0.5
         vs[b] = min(new, lim[b]) if b != start or a == order[-2] else vs[b]
     vs[start] = lim[start]
@@ -284,8 +345,95 @@ def lap(car: Runner, s: np.ndarray, bend: np.ndarray, *, detail: bool = False):
     ax = (after**2 - v**2) / 2 / ds
     pushing = np.maximum(car.mass * ax + np.interp(v, table, back), 0) * v * (ax > -0.5)
     braking = np.maximum(-car.mass * ax - np.interp(v, table, back), 0) * v
-    del spent
     return {'time': float(t.sum()), 'v': v, 't': t, 'ax': ax, 'ay': v**2 * bend, 'push_j': float((pushing * t).sum()), 'brake_w': braking, 'duty': float((pushing * t).sum() / t.sum() / (car.power * car.passes)), 'fastest': float(v.max()), 'slowest': float(v.min())}
+
+
+def _hybrid_lap(car: Runner, s, bend, last) -> dict:
+    """A lap with motors. The battery helps below a certain speed, where a kilojoule gains the most, and that speed is the highest at which braking, exhaust and spare engine power give back all that was taken."""
+    table, side, brake, back, ratio = _tables(car)
+    strong, plain = shares(car, table), shares(car, table, boost=False)
+    heavy = car.mass * inertia(car, strong['gear'])
+    hold_f, hold_r = holds(car, table)
+    if car.drive == 'all':
+        hold_r = hold_f + hold_r
+    k = np.abs(bend)
+    limit = np.where(k < ratio[-1], table[-1], np.interp(-k, -ratio, table))
+    n, ds = len(s), np.diff(np.append(s, s[-1] + (s[1] - s[0])))
+    start = int(np.argmin(limit))
+    order = [(start + i) % n for i in range(n + 1)]
+    lim, kk, dd = limit.tolist(), k.tolist(), ds.tolist()
+    t_side, t_brake, t_back = (x.tolist() for x in (side, brake, back / heavy))
+    able = [(LAPS * h / car.mass).tolist() for h in (hold_f, hold_r)]
+    ways = [[(w[e] / heavy).tolist() for e in ('front', 'rear')] for w in (plain, strong)]
+
+    def drive(cut: float) -> np.ndarray:
+        vs = list(lim)
+        for a, b in zip(order, order[1:]):  # forwards: pushing
+            x = vs[a]
+            i = min(max(int(x) - 1, 0), 158)
+            w = x - 1 - i
+            ay, top = x * x * kk[a], t_side[i] + (t_side[i + 1] - t_side[i]) * w
+            left = max(1 - (ay / max(top, 1e-6)) ** 2, 0.0) ** 0.5
+            f, r = ways[x < cut]
+            ahead = (min(f[i] + (f[i + 1] - f[i]) * w, (able[0][i] + (able[0][i + 1] - able[0][i]) * w) * left) + min(r[i] + (r[i + 1] - r[i]) * w, (able[1][i] + (able[1][i + 1] - able[1][i]) * w) * left)
+                     - t_back[i] - (t_back[i + 1] - t_back[i]) * w - ay * SLIPS * 0.6)
+            new = max(x * x + 2 * ahead * dd[a], 1.0) ** 0.5
+            vs[b] = min(new, lim[b]) if b != start or a == order[-2] else vs[b]
+        vs[start] = lim[start]
+        for a, b in zip(order[::-1], order[::-1][1:]):  # backwards: braking
+            x = vs[a]
+            i = min(max(int(x) - 1, 0), 158)
+            w = x - 1 - i
+            ay, top = x * x * kk[a], t_side[i] + (t_side[i + 1] - t_side[i]) * w
+            left = max(1 - (ay / max(top, 1e-6)) ** 2, 0.0) ** 0.5
+            slow = (t_brake[i] + (t_brake[i + 1] - t_brake[i]) * w) * left + (t_back[i] + (t_back[i + 1] - t_back[i]) * w) * (1 - left)
+            vs[b] = min(vs[b], (x * x + 2 * slow * dd[b]) ** 0.5)
+        return np.array(vs)
+
+    def account(v, cut) -> dict:
+        after = np.roll(v, -1)
+        t = 2 * ds / (v + after)
+        ax = (after**2 - v**2) / 2 / ds
+        force = np.interp(v, table, heavy) * ax + np.interp(v, table, back)
+        on = force > 0
+        see = lambda key: np.where(v < cut, np.interp(v, table, strong[key]), np.interp(v, table, plain[key]))  # noqa: E731
+        share = np.clip(np.maximum(force, 0) / np.maximum(see('front') + see('rear'), 1.0), 0, 1)
+        draw = see('draw') * share
+        braking = np.maximum(-car.mass * ax - np.interp(v, table, back), 0) * v
+        load_f, load_r = loads(car, v, ax)
+        lean = load_f / np.maximum(load_f + load_r, 1.0)  # what ABS leaves to the front
+        room = car.battery_in / GOOD
+        torque = np.where(v <= car.motors_end, np.minimum(car.motors, car.motors_torque / car.tyre_front.rolling * v), 0.0)
+        got_f = np.minimum(np.minimum(torque, braking * lean * 0.9 * GEARS), room)
+        got_r = np.minimum(np.minimum(car.mate, braking * (1 - lean) * 0.9 * car.passes), np.maximum(room - got_f, 0))
+        flow = np.where(on, draw, -(got_f + got_r) * GOOD)  # W out of the battery
+        return {'t': t, 'ax': ax, 'force': force, 'share': share, 'flow': flow, 'braking': braking, 'got_f': got_f / GEARS, 'got_r': got_r / car.passes, 'motor': np.where(on, see('motor') * share, got_f), 'mate': np.where(on, see('mate') * share, got_r),
+                'engine': np.where(on, see('engine') * share, 0.0), 'made': np.where(on, see('made') * share, 0.0), 'left': float(-(flow * t).sum())}
+
+    cut, low, high = float(table[-1]), 0.0, float(table[-1])
+    v = drive(cut)
+    q = account(v, cut)
+    allowed = -car.battery if last else 0.0
+    for _ in range(3):  # J given back below what was taken: help only up to a lower speed
+        if abs(q['left'] - allowed) < 0.02 * max(car.battery, 1.0) or (q['left'] > allowed and cut >= high):
+            break
+        low, high = (cut, high) if q['left'] > allowed else (low, cut)
+        used = np.maximum(q['flow'] * q['t'], 0) - np.where((q['force'] > 0), np.interp(v, table, plain['draw']) * q['share'] * q['t'], 0)
+        rank = np.argsort(v)
+        total = np.cumsum(np.where(v < cut, np.maximum(used, 0), 0)[rank])
+        want = total[-1] + q['left'] - allowed
+        guess = float(np.interp(want, total, v[rank])) if want < total[-1] else 0.5 * (cut + high)
+        cut = float(np.clip(guess, low + 0.02 * (high - low), high))
+        v = drive(cut)
+        q = account(v, cut)
+    t, whole = q['t'], float(q['t'].sum())
+    held = np.cumsum(-(q['flow'] * t))
+    cells = heats_cells(car, q['flow'])
+    mean = lambda x: float((x * t).sum() / whole)  # noqa: E731
+    return {'time': whole, 'v': v, 't': t, 'ax': q['ax'], 'ay': v**2 * bend, 'push_j': float((q['engine'] * t).sum() * car.passes), 'brake_w': q['braking'], 'regen_front_w': q['got_f'], 'regen_rear_w': q['got_r'],
+            'duty': float((q['engine'] * t).sum() / whole / car.power), 'fastest': float(v.max()), 'slowest': float(v.min()), 'cut': cut, 'left': q['left'], 'swing': float(max(held.max(), 0.0) - min(held.min(), 0.0)), 'flow': q['flow'], 'cells_w': mean(cells),
+            'machines_w': mean((q['motor'] + q['mate']) * (1 / GOOD - 1) + q['made'] * 0.07), 'motor_rms': mean(q['motor'] ** 2) ** 0.5, 'mate_rms': mean(q['mate'] ** 2) ** 0.5, 'made_j': float((q['made'] * t).sum()), 'regen_j': float(((q['got_f'] * GEARS + q['got_r'] * car.passes) * GOOD * t * (q['force'] <= 0)).sum()),
+            'used_j': float((np.maximum(q['flow'], 0) * t).sum())}
 
 
 def track(parts, step: float = 4.0) -> tuple[np.ndarray, np.ndarray]:
