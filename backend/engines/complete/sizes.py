@@ -92,7 +92,7 @@ class Sizes:
         for k in ('in', 'ex'):
             lift = g[f'lift_{k}']
             v[f'pivot_{k}'] = (v['arm'], v['tip_s'] + v['tip_r'] - lift / 2)  # so that the tip swings evenly about the stem's axis
-        v['cam_journal'], v['cam_nose'], v['cam_flange'], v['cam_bolts_r'], v['finger_shaft'] = 12.0, 10.5, 17.0, 12.8, 4.48
+        v['cam_journal'], v['cam_nose'], v['cam_flange'], v['cam_bolts_r'], v['finger_shaft'] = 12.0, 12.0, 17.0, 12.8, 4.48
         v['cam_reach'] = 21.5  # the farthest that a nose may stand from the cam's middle; ``cams.lobe`` says how far it does
         v['cam_s'] = v['tip_s'] + v['tip_r'] + v['pad_top'] + v['cam_base']
 
@@ -101,7 +101,7 @@ class Sizes:
         inner = v['throw_z'][-1] + max(map(abs, v['part'])) + 46.0 + 10.5  # the last stud stands 46 mm from its bore, with metal round it
         v['face'] = round(max(inner, v['main_z'][-1] + g['main_width'] / 2 + 1.5), 1)  # front (-) and rear (+) face of block and heads
         v['stud_end'] = 46.0
-        v['nose_r'], v['nose_long'] = 20.0, 8.0
+        v['nose_r'], v['nose_long'] = 20.0, 6.0
         v['gear_bolts_r'] = 26.5
         v['flange_r'], v['flange_thick'], v['wheel_bolts_r'] = 42.0 * g['main'] / 68.679, 10.0, 29.0 * g['main'] / 68.679
 

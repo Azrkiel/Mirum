@@ -200,9 +200,9 @@ def camshaft(S, H, kind) -> Part:
         m = turn('Z', cam_turned(S, kind, S.fires_at(k, H.m)))
         solids += [p.move(p.extrude(p.outline(outline, 'XY', z + q - w), 2 * w), m) for q in (-S.valve_z, S.valve_z)]
     body = p.join(solids[0], *solids[1:])
-    cuts = [p.cyl(5.5, face + 12.0, H.z[-1] + 25.0), p.cyl(9.02, face - 1, face + 4.0), p.cyl(2.0, face - 1, face + 6.0, turn('Z', 60) @ at(S.cam_bolts_r, 0, 0))]
+    cuts = [p.cyl(5.5, face + 12.0, H.z[-1] + 25.0), p.cyl(9.02, face - 1, face + 4.0)]
     tool, ridge = stock._inner(p, 6, 1.0, face, S.cam_nose - 1.0)
-    cuts.append(p.round(p.move(tool, at(S.cam_bolts_r, 0, 0)), 3))
+    cuts.append(p.round(p.move(tool, at(S.cam_bolts_r, 0, 0)), 6))
     p.cut(body, *cuts)
     p.meta = {'ridge': ridge - face, 'face': face, 'lobe': {k: v for k, v in L.items() if k != 'points'}}
     return p
