@@ -758,7 +758,7 @@ def _sure_boolean(kind: str, targets: list, tools: list, sid: str):
         if made is None:
             continue
         shape = _compound(made) if len(made) != 1 else made[0]
-        at = _wrong_face(kind, shape, targets, tools)
+        at = _wrong_face(kind, shape, targets, tools) or _missed(kind, shape, targets, tools)
         if at is None:
             return shape
         wrong = 'the boolean operation gave a wrong body near ({:.3f}, {:.3f}, {:.3f}) mm'.format(*at)
@@ -828,8 +828,8 @@ class _Inside:
         return None if on else False
 
 
-def _wrong_face(kind: str, shape, targets: list, tools: list):
-    """A point on a face of ``shape`` that does not part inside from outside as the operands say, or None."""
+def _wants(kind: str, targets: list, tools: list):
+    """What the operands say of a point: True inside the result, False outside, None on a face."""
     of_target, of_tool = _Inside(targets), _Inside(tools)
 
     def want(p):
@@ -840,11 +840,20 @@ def _wrong_face(kind: str, shape, targets: list, tools: list):
         if a is None or b is None:
             return None
         return b if kind != 'subtract' else not b
+    return want
+
+
+def _beside(p, n, way: float) -> tuple:
+    return tuple(x + way * w for x, w in zip(p, n))
+
+
+def _wrong_face(kind: str, shape, targets: list, tools: list):
+    """A point on a face of ``shape`` that does not part inside from outside as the operands say, or None."""
+    want = _wants(kind, targets, tools)
     for face in _faces(shape):
         first = None
         for p, n in _places_on(face):
-            inner, outer = (tuple(x + side * PROBE * w for x, w in zip(p, n)) for side in (-1, 1))
-            if want(inner) is not False and want(outer) is not True:
+            if want(_beside(p, n, -PROBE)) is not False and want(_beside(p, n, PROBE)) is not True:
                 break
             first = first or p
         else:
@@ -853,8 +862,21 @@ def _wrong_face(kind: str, shape, targets: list, tools: list):
     return None
 
 
-def _places_on(face):
-    """Up to ``PROBES`` points inside a face with the direction that leads out of its body."""
+def _missed(kind: str, shape, targets: list, tools: list):
+    """A point beside a face of an operand where the result is not what the operands say, or None: this finds a tool that was left out as a
+    whole, whose faces are not in the result."""
+    want, have = _wants(kind, targets, tools), _Inside(solids(shape))
+    for body in (*tools, *targets):
+        for face in _faces(body):
+            for p, n in _places_on(face, 1):
+                for way in (-PROBE, PROBE):
+                    if all((w := want(q)) is not None and have(q) is (not w) for q in (_beside(p, n, way), _beside(p, n, way / 2))):
+                        return p
+    return None
+
+
+def _places_on(face, most: int = PROBES):
+    """Up to ``most`` points inside a face with the direction that leads out of its body."""
     from OCP.BRepTopAdaptor import BRepTopAdaptor_FClass2d
     from OCP.BRepTools import BRepTools
     from OCP.gp import gp_Pnt, gp_Pnt2d, gp_Vec
@@ -876,7 +898,7 @@ def _places_on(face):
         sign = (-1 if face.Orientation() == TopAbs_REVERSED else 1) / long
         yield (p.X(), p.Y(), p.Z()), (n.X() * sign, n.Y() * sign, n.Z() * sign)
         found += 1
-        if found == PROBES:
+        if found == most:
             return
 
 
