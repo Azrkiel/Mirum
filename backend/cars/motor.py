@@ -106,6 +106,7 @@ def _turbined(text: str, back: float | None = None) -> tuple:
     many['given'] = {'harvest': np.array([0.0, *HARVEST]), 'through_turbine': np.array([0.9, *np.ones(n)])}
     if back:
         many['given']['p_back'] = np.array([1.20e5, *np.full(n, back)])
+        many['given']['through_turbine'][1] = 0.9  # without a generator the wastegate has its share, as in the usual engine
     brief = Brief(power=1.0, most=9e9, fuel=data['fuel'], grade=data.get('grade', 'supercar'), engines=1, car=replace(car.Car(), **data.get('car', {})))
     f, _ = prove.strict(many, q, turbo, brief, fuel)
     c, turns = f['cycle'], 60.0 if q.two_stroke else 120.0
