@@ -137,8 +137,8 @@ class Room:
         self.dear[lo[0]:hi[0], lo[1]:hi[1], lo[2]:hi[2]] = times
 
     # ------------------------------------------------------------ ways
-    def _net(self, start, ends, radius, gap, open_):
-        """The free cubes round a start and its ends as a graph: (free, first cube, numbers, graph)."""
+    def _net(self, start, ends, radius, gap, open_, through=0.0):
+        """The free cubes round a start and its ends as a graph: (free, first cube, numbers, graph). ``through`` is what a cube inside the part at an end costs more."""
         grow = (radius + gap) / self.cell
         taken = self.full | self.soft if radius > 36 else self.full  # nobody cuts a hole for a duct into a wall that carries
         far = ndimage.distance_transform_edt(~taken) if taken.any() else np.full(self.count, 99.0)
@@ -152,7 +152,7 @@ class Room:
         cut = tuple(slice(p, q) for p, q in zip(lo, hi))
         part = free[cut]
         cost = 1.0 + 1.2 / np.maximum(np.minimum(far, skin)[cut] - grow, 0.5) + 2.5 * self.soft[cut]  # rather in the open than along a wall or through it
-        cost = cost * self.dear[cut]
+        cost = cost * self.dear[cut] + through * taken[cut]
         number = np.full(part.shape, -1)
         n = int(part.sum())
         number[part] = np.arange(n)
@@ -178,11 +178,13 @@ class Room:
         points[0], points[-1] = start, end
         return self._straight(points, free) if len(points) > 1 else np.stack([start, end])
 
-    def _straight(self, points, free):
+    def _straight(self, points, free, shut=None):
+        """Leaves corners out where a straight line is free. ``shut``: cubes inside parts; no line may pass more of them than the way it replaces."""
+        inside = np.concatenate([[0], np.cumsum([self._count(p, q, shut) for p, q in zip(points, points[1:])])]) if shut is not None else None
         keep, at = [points[0]], 0
         while at < len(points) - 1:
             k = len(points) - 1
-            while k > at + 1 and not self._clear(points[at], points[k], free):
+            while k > at + 1 and not (self._clear(points[at], points[k], free) and (shut is None or self._count(points[at], points[k], shut) <= inside[k] - inside[at] + 1e-6)):
                 k -= 1
             keep.append(points[k])
             at = k
@@ -191,7 +193,7 @@ class Room:
     def tree(self, start, ends, areas, *, gap=2.0, open_=60.0) -> tuple[list, list]:
         """A wiring loom: the shortest ways from one box to many places share their first part. (runs of points with the mm2 in them, the numbers of the ends that no way reaches)."""
         start, ends = np.asarray(start, float), [np.asarray(e, float) for e in ends]
-        free, _, _, cells, graph, (s, *es) = self._net(start, ends, 8.0, gap, open_)
+        free, _, _, cells, graph, (s, *es) = self._net(start, ends, 8.0, gap, open_, 12.0)  # a wire goes into the box where it ends, and round the boxes where others end
         far, before = dijkstra(graph, directed=False, indices=s, return_predecessors=True)
         load, lost = {}, []
         for k, e in enumerate(es):
@@ -220,8 +222,14 @@ class Room:
                 points[0] = start
             if q in goal and q not in children:
                 points[-1] = goal[q]
-            runs.append((self._straight(points, free), area, len(load[run[1]][2])))
+            runs.append((self._straight(points, free, self.full), area, len(load[run[1]][2])))
         return runs, lost
+
+    def _count(self, a, b, shut) -> float:
+        """How many mm of a straight line lie in these cubes."""
+        n = max(int(np.linalg.norm(b - a) / (self.cell * 0.4)), 2)
+        i = np.clip(self.index(a + (b - a) * np.linspace(0, 1, n)[:, None]), 0, self.count - 1)
+        return float(shut[i[:, 0], i[:, 1], i[:, 2]].mean() * np.linalg.norm(b - a))
 
     def _clear(self, a, b, free) -> bool:
         n = max(int(np.linalg.norm(b - a) / (self.cell * 0.4)), 2)
