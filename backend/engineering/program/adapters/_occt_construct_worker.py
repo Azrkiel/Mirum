@@ -746,6 +746,7 @@ def _sure_boolean(kind: str, targets: list, tools: list, sid: str):
             tries.append(rounds)
         tries += [[[t] for t in tools], [[t] for t in reversed(tools)]]
     wrong = 'the boolean operation failed'
+    skins = [_Skin(b) for b in targets], [_Skin(b) for b in tools]
     before = len(_HIST) if _HIST is not None else 0
     for plan in tries:
         if _HIST is not None:
@@ -761,7 +762,7 @@ def _sure_boolean(kind: str, targets: list, tools: list, sid: str):
         if not O['BRepCheck_Analyzer'](shape).IsValid():
             wrong = 'the boolean operation gave a body that is not sound'
             continue
-        at = _wrong_face(kind, shape, targets, tools) or _missed(kind, shape, targets, tools)
+        at = _wrong_face(kind, shape, targets, tools, skins) or _missed(kind, shape, targets, tools, skins)
         if at is None:
             return shape
         wrong = 'the boolean operation gave a wrong body near ({:.3f}, {:.3f}, {:.3f}) mm'.format(*at)
@@ -813,44 +814,138 @@ def _apart(tools: list) -> list:
     return [[t for t, _ in some] for some in rounds]
 
 
-class _Inside:
-    """Says whether points lie inside one of some solids; None where a point lies on a face."""
+class _Skin:
+    """Says on which sides of a point's plane a body lies. A mesh of the body tells what lies near the point and settles the points that are far from every face; where one
+    face is near, its exact surface decides, and only where faces meet the kernel is asked, which is slow on free surfaces."""
 
-    def __init__(self, bodies: list):
-        self.all = [[_box_of(b), b, None] for b in bodies]
+    MESH = 0.05  # mm that the mesh may stand off the body
+    NEAR = 0.2
 
-    def __call__(self, p) -> bool | None:
+    def __init__(self, body):
+        self.body, self.box = body, _box_of(body)
+        self.locator = self.kernel = None
+        self.exact: dict = {}
+
+    def _mesh(self):
+        from OCP.Aspect import Aspect_TOD_ABSOLUTE
+        from OCP.IVtkOCC import IVtkOCC_Shape, IVtkOCC_ShapeMesher
+        from OCP.IVtkVTK import IVtkVTK_ShapeData
+        from vtkmodules.util.numpy_support import vtk_to_numpy
+        from vtkmodules.vtkCommonDataModel import vtkPolyData, vtkStaticCellLocator
+        twin = O['BRepBuilderAPI'].BRepBuilderAPI_Copy(self.body, False, False).Shape()  # the mesh stays with the shape that it was made for
+        shape, data = IVtkOCC_Shape(twin), IVtkVTK_ShapeData()
+        look = shape.Attributes()
+        look.SetTypeOfDeflection(Aspect_TOD_ABSOLUTE)
+        look.SetMaximalChordialDeviation(self.MESH)
+        look.SetDeviationAngle(0.4)
+        IVtkOCC_ShapeMesher().Build(shape, data)
+        made = data.getVtkPolyData()
+        n = made.GetNumberOfPolys()
+        self.of = vtk_to_numpy(made.GetCellData().GetArray('SUBSHAPE_IDS'))[-n:].copy()  # which face a triangle belongs to
+        self.shape = shape
+        self.skin = vtkPolyData()
+        self.skin.SetPoints(made.GetPoints())
+        self.skin.SetPolys(made.GetPolys())
+        self.locator = vtkStaticCellLocator()
+        self.locator.SetDataSet(self.skin)
+        self.locator.BuildLocator()
+        self.long = math.dist(self.box[:3], self.box[3:]) + 10.0
+
+    def _parity(self, p) -> bool:
+        """Inside or outside by the times that a line crosses the skin; two lines of three win."""
+        from vtkmodules.vtkCommonCore import vtkIdList, vtkPoints
+        said = []
+        for way in ((0.5377, 0.4142, 0.7343), (-0.6271, 0.7071, -0.3266), (0.2357, -0.8819, 0.4082)):
+            hits, cells = vtkPoints(), vtkIdList()
+            self.locator.IntersectWithLine(p, tuple(x + self.long * w for x, w in zip(p, way)), 0.0, hits, cells)
+            said.append(cells.GetNumberOfIds() % 2 == 1)
+            if len(said) == 2 and said[0] == said[1]:
+                return said[0]
+        return sum(said) >= 2
+
+    def _ask(self, p) -> bool | None:
         from OCP.BRepClass3d import BRepClass3d_SolidClassifier
         from OCP.gp import gp_Pnt
         from OCP.TopAbs import TopAbs_IN, TopAbs_ON
-        x, y, z = p
-        on = False
-        for row in self.all:
-            b = row[0]
-            if not (b[0] <= x <= b[3] and b[1] <= y <= b[4] and b[2] <= z <= b[5]):
-                continue
-            if row[2] is None:
-                row[2] = BRepClass3d_SolidClassifier(row[1])
-            row[2].Perform(gp_Pnt(x, y, z), 1e-7)
-            state = row[2].State()
-            if state == TopAbs_IN:
-                return True
-            on = on or state == TopAbs_ON
-        return None if on else False
+        if self.kernel is None:
+            self.kernel = BRepClass3d_SolidClassifier(self.body)
+        self.kernel.Perform(gp_Pnt(*p), 1e-7)
+        state = self.kernel.State()
+        return True if state == TopAbs_IN else None if state == TopAbs_ON else False
+
+    def sides(self, p, n, probe: float) -> tuple:
+        """Whether the points ``probe`` before and behind ``p`` along ``n`` lie inside: True, False, or None on a face."""
+        b, far = self.box, 1e-3
+        if not (b[0] - far <= p[0] <= b[3] + far and b[1] - far <= p[1] <= b[4] + far and b[2] - far <= p[2] <= b[5] + far):
+            return False, False
+        if self.locator is None:
+            self._mesh()
+        from vtkmodules.vtkCommonCore import vtkIdList
+        near = vtkIdList()
+        w = self.NEAR
+        self.locator.FindCellsWithinBounds((p[0] - w, p[0] + w, p[1] - w, p[1] + w, p[2] - w, p[2] + w), near)
+        faces = {int(self.of[near.GetId(k)]) for k in range(near.GetNumberOfIds())}
+        if not faces:
+            inside = self._parity(p)
+            return inside, inside
+        if len(faces) == 1:
+            found = self._beside_face(faces.pop(), p, n, probe)
+            if found is not None:
+                return found
+        return self._ask(_beside(p, n, -probe)), self._ask(_beside(p, n, probe))
+
+    def _beside_face(self, k: int, p, n, probe: float) -> tuple | None:
+        from OCP.BRepTopAdaptor import BRepTopAdaptor_FClass2d
+        from OCP.gp import gp_Pnt, gp_Pnt2d, gp_Vec
+        from OCP.ShapeAnalysis import ShapeAnalysis_Surface
+        from OCP.TopAbs import TopAbs_IN, TopAbs_REVERSED
+        if k not in self.exact:
+            face = O['TopoDS'].Face_s(self.shape.GetSubShape(k))
+            surface = O['BRep_Tool'].Surface_s(face)
+            self.exact[k] = surface, ShapeAnalysis_Surface(surface), BRepTopAdaptor_FClass2d(face, 1e-9), -1 if face.Orientation() == TopAbs_REVERSED else 1
+        surface, foot, inside, sign = self.exact[k]
+        uv = foot.ValueOfUV(gp_Pnt(*p), 1e-7)
+        if inside.Perform(gp_Pnt2d(uv.X(), uv.Y())) != TopAbs_IN:
+            return None
+        q, du, dv = gp_Pnt(), gp_Vec(), gp_Vec()
+        surface.D1(uv.X(), uv.Y(), q, du, dv)
+        m = du.Crossed(dv)
+        if m.Magnitude() < 1e-12:
+            return None
+        out = tuple(sign * x / m.Magnitude() for x in (m.X(), m.Y(), m.Z()))
+        off = sum((x - y) * w for x, y, w in zip(p, (q.X(), q.Y(), q.Z()), out))
+        with_it = sum(x * y for x, y in zip(n, out))
+        if math.dist(p, (q.X(), q.Y(), q.Z())) > 2 * self.NEAR:  # the foot of another sheet of the same face
+            return None
+        one, two = off - probe * with_it, off + probe * with_it
+        if min(abs(one), abs(two)) < 0.2 * probe:
+            return None
+        return one < 0, two < 0
+
+
+def _union(bodies: list, p, n, probe: float) -> list:
+    """``_Skin.sides`` of several bodies together."""
+    both: list = [False, False]
+    for b in bodies:
+        for k, inside in enumerate(b.sides(p, n, probe)):
+            if inside or (inside is None and both[k] is False):
+                both[k] = inside
+        if both == [True, True]:
+            break
+    return both
 
 
 def _wants(kind: str, targets: list, tools: list):
-    """What the operands say of a point: True inside the result, False outside, None on a face."""
-    of_target, of_tool = _Inside(targets), _Inside(tools)
-
-    def want(p):
-        a = of_target(p)
+    """What the operands say of the two sides of a point: True inside the result, False outside, None on a face."""
+    def one(a, b):
         if (kind == 'union' and a) or (kind != 'union' and a is False):
             return kind == 'union'
-        b = of_tool(p)
         if a is None or b is None:
             return None
         return b if kind != 'subtract' else not b
+
+    def want(p, n, probe=PROBE):
+        return tuple(one(a, b) for a, b in zip(_union(targets, p, n, probe), _union(tools, p, n, probe)))
     return want
 
 
@@ -858,13 +953,14 @@ def _beside(p, n, way: float) -> tuple:
     return tuple(x + way * w for x, w in zip(p, n))
 
 
-def _wrong_face(kind: str, shape, targets: list, tools: list):
+def _wrong_face(kind: str, shape, targets: list, tools: list, skins=None):
     """A point on a face of ``shape`` that does not part inside from outside as the operands say, or None."""
-    want = _wants(kind, targets, tools)
+    want = _wants(kind, *(skins or ([_Skin(b) for b in some] for some in (targets, tools))))
     for face in _faces(shape):
         first = None
         for p, n in _places_on(face):
-            if want(_beside(p, n, -PROBE)) is not False and want(_beside(p, n, PROBE)) is not True:
+            before, behind = want(p, n)
+            if before is not False and behind is not True:
                 break
             first = first or p
         else:
@@ -873,15 +969,15 @@ def _wrong_face(kind: str, shape, targets: list, tools: list):
     return None
 
 
-def _missed(kind: str, shape, targets: list, tools: list):
+def _missed(kind: str, shape, targets: list, tools: list, skins=None):
     """A point beside a face of an operand where the result is not what the operands say, or None: this finds a tool that was left out as a
     whole, whose faces are not in the result."""
-    want, have = _wants(kind, targets, tools), _Inside(solids(shape))
+    want, have = _wants(kind, *(skins or ([_Skin(b) for b in some] for some in (targets, tools)))), [_Skin(b) for b in solids(shape)]
     for body in (*tools, *targets):
         for face in _faces(body):
             for p, n in _places_on(face, 1):
-                for way in (-PROBE, PROBE):
-                    if all((w := want(q)) is not None and have(q) is (not w) for q in (_beside(p, n, way), _beside(p, n, way / 2))):
+                for k in (0, 1):
+                    if all((w := want(p, n, probe)[k]) is not None and _union(have, p, n, probe)[k] is (not w) for probe in (PROBE, PROBE / 2)):
                         return p
     return None
 
