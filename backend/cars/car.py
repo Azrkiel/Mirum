@@ -9,7 +9,7 @@ from functools import cached_property
 
 import numpy as np
 
-from . import electric, motor
+from . import carbon, electric, motor
 from .shape import Canopy, Fender, Lines, Shell
 from .tyres import G, MAKES, Make, Tyre
 
@@ -30,6 +30,7 @@ class Plan:
     motors: str = 'front'  # of a hybrid: one at each front wheel; one at the gearbox; all three
     pack: str = 'back'  # its battery: between the seats and the tank; or in two halves under the knees
     tyres: str = 'car'  # what it stands on: one of ``tyres.MAKES``
+    carbon: bool = False  # what is still of metal and need not be: ``carbon.swaps``
     straight: bool = False  # open pipes behind the turbochargers: no catalysts, no silencer
 
     @property
@@ -39,7 +40,7 @@ class Plan:
     def words(self) -> str:
         where = {'middle': 'behind the seats', 'front': 'in front of the seats', 'rear': 'behind the rear axle', 'both': 'one at each end', 'pair': 'two side by side behind the seats'}[self.place]
         seats = {'side': 'seats side by side', 'stagger': 'staggered seats', 'line': 'seats in line'}[self.seats]
-        return f'{self.engine.card["name"]} {where}, {seats}, {"all four wheels" if self.drive == "all" else "rear wheels"} driven' + (', fan' if self.fan else '') + (', hybrid with ' + {'front': 'motors at the front wheels', 'gearbox': 'a motor at the gearbox', 'both': 'motors at the front wheels and at the gearbox'}[self.motors] + {'back': ', battery behind the seats', 'knees': ', battery under the knees'}[self.pack] if self.hybrid else '') + (', open exhaust pipes' if self.straight else '') + (f', on {MAKES[self.tyres].words}' if self.tyres != 'car' else '')
+        return f'{self.engine.card["name"]} {where}, {seats}, {"all four wheels" if self.drive == "all" else "rear wheels"} driven' + (', fan' if self.fan else '') + (', hybrid with ' + {'front': 'motors at the front wheels', 'gearbox': 'a motor at the gearbox', 'both': 'motors at the front wheels and at the gearbox'}[self.motors] + {'back': ', battery behind the seats', 'knees': ', battery under the knees'}[self.pack] if self.hybrid else '') + (', open exhaust pipes' if self.straight else '') + (', carbon wherever it holds' if self.carbon else '') + (f', on {MAKES[self.tyres].words}' if self.tyres != 'car' else '')
 
 
 # (name, low, high, in words)
@@ -448,6 +449,10 @@ class Built:
                 wires += electric.cable(e['made'], abs(at_pack - engine_at) + 0.6)['kg']
             add('high-voltage cables, switches and converter', wires, (a['front'] + a['rear']) / 2, z + 0.12, 'hybrid')
             add('radiator, pump and liquid of the electric loop', 19.75 * v['chill'] + 3.0, pod['x'], pod['z'], 'hybrid')
+        if p.carbon:
+            for swap in carbon.swaps(self, out):
+                k = next(k for k, q in enumerate(out) if q.name == swap['part'])
+                out[k] = replace(out[k], kg=out[k].kg - swap['goes'] + swap['comes'])
         own = [q for q in out if q.group not in ('engine', 'load') and q.name not in ('gearbox with clutch and rear differential',) and 'tyres' not in q.name]
         heavy = sum(q.kg for q in own) * FORGOTTEN
         add('what a first design forgets', heavy, sum(q.kg * q.x for q in own) / sum(q.kg for q in own), sum(q.kg * q.z for q in own) / sum(q.kg for q in own), 'reserve')

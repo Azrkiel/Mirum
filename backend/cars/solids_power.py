@@ -395,7 +395,7 @@ def gearbox(car, reductions) -> tuple[list, dict]:
         parts.append(rod(axle + (0, sign * 60, 0), axle + (0, sign * 168, 0), 52))
         holes.append(rod(axle + (0, sign * 50, 0), axle + (0, sign * 169, 0), 40))
     case = fuse(parts).cut(*holes)
-    out.append(('gearbox housing', one(case), 'cast'))
+    out.append(('gearbox housing', one(case), 'carbon' if car.plan.carbon else 'cast'))
     return out, {'final': final, 'pairs': pairs, 'far': x_far, 'low': lo_z, 'high': hi_z, 'side': (y0, y1), 'torque': torque, 'start': begins, 'crank': crank_z, 'teeth': n, 'way': s}
 
 
