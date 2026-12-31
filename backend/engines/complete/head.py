@@ -13,6 +13,7 @@ from .mir import Part, at, frame, hull, rounded, turn
 FLOOR, NUT_Y, TOP = 54.0, 42.0, 78.0  # of the oil tub, under the nuts of the studs, of the wall that carries the cover
 SIDE, WIDE = 56.0, 70.0  # half widths: where the pipes are screwed on, and of the tub
 PORT_IN, PORT_EX = 15.0, 10.0  # degrees of the ports over the deck
+RAIL = 84.0  # from the tip of an injector to the middle of the fuel rail
 INJECT = 20.0  # degrees of the injector over the deck
 AIR_T, AIR_S, AIR_R = -8.5, 42.4, 1.9  # the gallery that brings air to the springs, in the plane of a valve
 SPRING_S = 43.0  # floor of the air spring
@@ -38,8 +39,12 @@ class HeadPlan:
         cover = [outward(np.eye(4), s * WIDE, TOP, z, (0, 1, 0)) for z in zs for s in (-1, 1)] + [outward(np.eye(4), u, TOP, F1 - 7.0, (0, 1, 0)) for u in (-24, 24)]
         self.cover = Joint('cam cover screw', 6, 6.0, cover, lower='cylinder head', upper='cam cover')
         self.caps = Joint('cam cap screw', 6, 16.0, [outward(np.eye(4), s * self.cam_u + q, self.cam_y, z, (0, 1, 0)) for z in self.bearings for s in (-1, 1) for q in (-18, 18)], head='cap', engage=12.0, lower='cylinder head', upper='cam cap')
-        port = self.port_out('in')
-        self.inlet = Joint('inlet flange screw', 6, 7.0, [outward(np.eye(4), inn * SIDE, y, z + q, (inn, 0, 0)) for z in self.z for y, q in ((8.6, -port[1]), (8.6, port[1]), (48.0, 0.0))], engage=9.0, lower='cylinder head', upper='inlet flange')
+        self.inlet = Joint('inlet flange screw', 6, 7.0, [outward(np.eye(4), inn * SIDE, y, z + q, (inn, 0, 0)) for z in self.z for y, q in ((10.5, -40.0), (10.5, 40.0), (48.0, 0.0))], head='cap', engage=8.5, lower='cylinder head', upper='inlet flange')
+        f = injector_place(S, self, 0.0)
+        far = (SIDE - abs(f[0, 3])) / abs(f[0, 2])  # along an injector from its tip to the head's face
+        self.rail_at = far
+        mids = [(a + b) / 2 for a, b in zip(self.z, self.z[1:])] or [self.z[0] - 48.0, self.z[0] + 48.0]
+        self.rail = Joint('fuel rail screw', 6, RAIL - far + 2.5 + 9.0, [injector_place(S, self, z) @ at(0, 0, far - 2.5) for z in mids], head='cap', engage=9.0, lower='cylinder head', upper='fuel rail')
         self.exhaust = Joint('exhaust flange screw', 6, 8.0, [outward(np.eye(4), -inn * SIDE, y, z + q, (-inn, 0, 0)) for z in self.z for y in (12.0, 44.0) for q in (-38, 38)], material='screw A286', engage=9.0, lower='cylinder head', upper='exhaust flange')
         self.outlets = [outward(np.eye(4), -inn * SIDE, OUT_Y, z, (-inn, 0, 0)) for z in zs]  # water leaves between the exhaust ports: these cut the jacket into rooms, one beside every row of studs
         self.finger_plugs = [(s * k['u'], k['y']) for s, k in ((inn, self.pivot('in')), (-inn, self.pivot('ex')))]
@@ -177,7 +182,8 @@ def head(S, H: HeadPlan, joints: list) -> Part:
         cuts.append(row(p.cyl(3.0, g - 1, 13.0, frame((u, 0, z0 + w), (0, 1, 0), (1, 0, 0)))))
     for f in H.outlets:
         cuts += [p.cyl(5.0, -6, 1, f), p.cyl(OUT_R + 0.02, -5.0, 1, f)]
-    for j in (H.cover, H.caps, H.inlet, H.exhaust, *joints):
+    cuts += [p.cyl(6.2, 0, 8.0, f) for f in H.rail.places]
+    for j in (H.cover, H.caps, H.inlet, H.exhaust, H.rail, *joints):
         cuts += j.thread(p)
     p.cut(body, *cuts)
     return p
@@ -198,7 +204,8 @@ def water_room(p, S, H, throat, z, bores, span):
             m = _at(b) @ S.valve(kind, side, near * S.valve_z)
             low, turn_at = m[:3, 3] - 2.0 * m[:3, 2], m[:3, 3] + 17.0 * m[:3, 2]
             to = np.array([side * SIDE, y_out, b + near * spread]) if kind == 'in' else np.array([side * 38.0, y_out - (SIDE - 38.0) * math.tan(math.radians(PORT_EX)), b + near * 15.5])
-            walls += [p.pipe([low, turn_at, to], 20.0, throat[kind] + 3.6), p.cyl(S.v[f'seat_{kind}'] + 3.0, -2.0, 10.0, m)]
+            drill = [p.cyl(2.2, 0, S.pitch / 2, frame((0, 16.5, b), (0, 0, near), (1, 0, 0))) for _ in range(2)]  # between the two ports, to the hot place beside the plug
+            walls += [p.cut(p.pipe([low, turn_at, to], 20.0, throat[kind] + 3.6), drill[0]), p.cut(p.cyl(S.v[f'seat_{kind}'] + 3.0, -2.0, 10.0, m), drill[1])]
             if kind == 'in':
                 way = to - turn_at
                 walls.append(p.cone(throat[kind] + 3.6, r + 3.6, 0, float(np.linalg.norm(way)), frame(turn_at, way, (0, 0, 1))))
