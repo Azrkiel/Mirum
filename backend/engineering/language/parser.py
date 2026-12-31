@@ -201,6 +201,7 @@ def parse_v0_2(source: bytes | str) -> ProgramV2:
 
 class _ParserV2(_Parser):
     VERSION = V0_2
+    MOST = MAX_LIST  # elements of a list
 
     def __init__(self, tokens: list[Token], comments: list[Comment]):
         super().__init__(tokens)
@@ -385,8 +386,8 @@ class _ParserV2(_Parser):
             if self.tok.kind == 'punct' and self.tok.text == ']':
                 close = self._advance()
                 return ListV2(tuple(items), Span(open_.span.start, close.span.end), tuple(notes), lead)
-            if len(items) >= MAX_LIST:
-                raise make('MEL-P010', self.tok.span)
+            if len(items) >= self.MOST:
+                raise make('MEL-P010', self.tok.span, None if self.MOST == MAX_LIST else f'List longer than {self.MOST:,} elements')
             if items:
                 raise self._unexpected("',' or ']'")
             while True:
@@ -400,8 +401,8 @@ class _ParserV2(_Parser):
                     lead = self._leading()
                     if self.tok.kind == 'punct' and self.tok.text == ']':
                         raise self._unexpected('a value after ,')
-                    if len(items) >= MAX_LIST:
-                        raise make('MEL-P010', self.tok.span)
+                    if len(items) >= self.MOST:
+                        raise make('MEL-P010', self.tok.span, None if self.MOST == MAX_LIST else f'List longer than {self.MOST:,} elements')
                     continue
                 trailing = self._take_trailing(last.span.end.line)
                 notes.append(Notes(lead, trailing))
@@ -1079,6 +1080,7 @@ class _ParserV10(_ParserV7):
     are fields of a joint."""
 
     VERSION = V0_10
+    MOST = 2000  # a gear of 60 teeth is an outline of 360 entries
 
     def _block_keyword(self) -> Token:
         if self.tok.kind == 'keyword' and self.tok.text == 'solid':
