@@ -332,3 +332,51 @@ def test_a_list_holds_2000_elements():
         with pytest.raises(ReverieError) as e:
             compile_construction(source_)
         assert e.value.diagnostic.code == 'MEL-P010'
+
+
+WRONG_AT_ONCE = """
+  sketch sk1 { plane = "XY"; offset = -35 mm; profile = [["start", -46 mm, 9 mm], ["line", "u", 0 mm, "v", 14.5 mm], ["line", "u", 46 mm, "v", 9 mm], ["line", "u", 46 mm, "v", 25 mm], ["line", "u", -46 mm, "v", 25 mm], ["close"]]; }
+  extrude slab { profile = sk1; distance = 70.3176012 mm; }
+  sketch sk2 { plane = "XY"; offset = 0.1588005 mm; profile = [["circle", 0 mm, 16.5 mm, 2.2 mm]]; }
+  extrude drill { profile = sk2; distance = 52.1588006 mm; }
+  pipe pi { points = [[-16.276451 mm, 3.0513414 mm, 35.3167256 mm], [-19.4123555 mm, 21.7907679 mm, 35.3167256 mm], [-56 mm, 31.5943976 mm, 28.8176011 mm]]; bend = 20 mm; radius = 17.3501764 mm; hole = 0 mm; }
+  boolean port { operation = "subtract"; target = pi; tool = drill; }
+  sketch sk3 { plane = "XY"; offset = 0.1588005 mm; profile = [["circle", 0 mm, 16.5 mm, 2.2 mm]]; }
+  extrude again { profile = sk3; distance = 52.1588006 mm; }
+  sketch sk4 { plane = "XY"; offset = -2 mm; profile = [["circle", 0 mm, 0 mm, 19.1770301 mm]]; }
+  extrude ring { profile = sk4; distance = 12 mm; }
+  move there { target = ring; turn = [["X", -90 deg], ["Z", -9.5 deg]]; by = [16.6065463 mm, 5.0239126 mm, 35.3167256 mm]; }
+  boolean seat { operation = "subtract"; target = there; tool = again; }
+  group walls { solids = [port, seat]; }
+  boolean room { operation = "subtract"; target = slab; tool = walls; }
+"""
+
+
+def test_a_cut_that_the_kernel_gets_wrong_at_once_is_made_again():
+    """Two tools that run through each other: taken in one go the kernel leaves a crumb of 0.2 mm3 that lies inside a tool, closed and valid."""
+    W, made = built(WRONG_AT_ONCE)
+    assert len(W.solids(made)) == 1
+    assert W._volume(made) == pytest.approx(75052.864, abs=0.01)
+
+
+def test_a_wrong_face_is_found_and_a_body_that_stays_wrong_is_refused(monkeypatch):
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from OCP.gp import gp_Pnt
+
+    from engineering.program.adapters import _occt_construct_worker as worker
+    monkeypatch.setattr(worker, 'O', worker._occ())
+
+    def box(x, y):
+        return BRepPrimAPI_MakeBox(gp_Pnt(*x), gp_Pnt(*y)).Shape()
+    body, tools = box((0, 0, 0), (10, 10, 10)), [box((2, 2, 2), (4, 4, 11)), box((3, 3, 1), (6, 6, 11))]
+    right = worker._boolean_once('subtract', [body], tools)[0]
+    assert worker._wrong_face('subtract', right, [body], tools) is None
+    assert worker._wrong_face('subtract', body, [body], tools) is None  # a tool that is missed as a whole leaves no wrong face ...
+    assert worker._missed('subtract', body, [body], tools) is not None  # ... but its own faces give it away
+    half = worker._boolean_once('subtract', [body], tools[:1])[0]
+    assert worker._missed('subtract', half, [body], tools) is not None
+    assert worker._wrong_face('subtract', half, [body], [box((2, 2, 2), (5, 5, 11))]) is not None
+    monkeypatch.setattr(worker, '_boolean_once', lambda kind, targets, tools_: targets)
+    with pytest.raises(worker.StepFailure) as e:
+        worker._sure_boolean('subtract', [body], tools, 'x')
+    assert e.value.code == 'MEL-X002' and 'wrong body near' in e.value.message
