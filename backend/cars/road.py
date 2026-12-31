@@ -420,8 +420,9 @@ def _hybrid_lap(car: Runner, s, bend, last) -> dict:
     v = drive(cut)
     q = account(v, cut)
     allowed = -car.battery if last else 0.0
-    for _ in range(3):  # J given back below what was taken: help only up to a lower speed
-        if abs(q['left'] - allowed) < 0.02 * max(car.battery, 1.0) or (q['left'] > allowed and cut >= high):
+    for _ in range(5):  # J given back below what was taken: help only up to a lower speed
+        taken = float((np.maximum(q['flow'], 0) * q['t']).sum())
+        if abs(q['left'] - allowed) < 0.01 * max(taken, 1e3) or (q['left'] > allowed and cut >= high):
             break
         low, high = (cut, high) if q['left'] > allowed else (low, cut)
         used = np.maximum(q['flow'] * q['t'], 0) - np.where((q['force'] > 0), np.interp(v, table, plain['draw']) * q['share'] * q['t'], 0)

@@ -64,9 +64,9 @@ OPEN = (
     ('stiff_front', 1.6, 6.5, 'front springs, own frequency in Hz'), ('stiff_rear', 1.6, 6.5, 'rear springs, own frequency in Hz'), ('roll_front', 0.35, 0.72, 'share of the roll stiffness in front'),
     ('sill', 0.20, 0.42, 'height of the sills'), ('sill_wide', 0.09, 0.20, 'width of the sills'), ('ply', 0.8, 3.0, 'mm of carbon on each face of the tub'),
     ('first', 82, 125, 'km/h in first gear'), ('over', 1.00, 1.16, 'top gear, over 530 km/h at the greatest power'), ('split', 0.10, 0.45, 'share of the push that can go to the front'),
-    ('motors', 60, 400, 'kW of motors in front'), ('battery', 0.6, 9.0, 'kWh'),
+    ('motors', 60, 750, 'kW of motors in front'), ('battery', 0.6, 12.0, 'kWh'),
     ('brake_air', 0.0, 0.06, 'm2 of openings that blow air through the four brake discs, shut for top speed'),
-    ('motor_rear', 40, 400, 'kW of the motor at the gearbox'), ('motors_to', 250, 560, 'km/h up to which the front motors turn along'), ('harvest', 0.0, 1.0, 'how much electricity the exhaust makes, of the most that the engine can bear'), ('chill', 0.03, 0.50, 'm2 of radiator for battery, motors and inverters'),
+    ('motor_rear', 40, 600, 'kW of the motor at the gearbox'), ('motors_to', 250, 560, 'km/h up to which the front motors turn along'), ('harvest', 0.0, 1.0, 'how much electricity the exhaust makes, of the most that the engine can bear'), ('chill', 0.03, 0.50, 'm2 of radiator for battery, motors and inverters'),
 )
 NAMES = tuple(r[0] for r in OPEN)
 NEWER = ('motor_rear', 'motors_to', 'harvest', 'chill')  # cars that were saved before there were hybrids of this kind do not have them

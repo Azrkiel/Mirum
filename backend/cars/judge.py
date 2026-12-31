@@ -258,7 +258,7 @@ def judge(car: Built, *, solved: tuple | None = None, detail: bool = False, hast
         miss['motor at the gearbox stays cool'] = lap['mate_rms'] / max(run.mate, 1.0) / electric.STEADY - 1
         miss['cells stay cool in a sprint'] = back['run']['warmer'] / electric.RISES - 1
         miss['battery holds what a lap needs'] = lap['swing'] / max(run.battery, 1.0) - 1
-        miss['every lap can be repeated'] = -lap['left'] / max(run.battery, 1.0) - 0.05
+        miss['every lap can be repeated'] = -lap['left'] / max(lap['used_j'], 1e3) - 0.03
     if p.fan:
         miss['fan'] = car.fan['press'] / 9000 - 1
     bad = sum(min(max(m, 0.0), 3.0) if np.isfinite(m) else 3.0 for m in miss.values())
