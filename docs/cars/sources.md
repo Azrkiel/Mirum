@@ -34,6 +34,23 @@ says that any tyre for road cars was run faster than that.
 
 The lines round real tracks for that comparison came from [TUM's racetrack database](https://github.com/TUMFTM/racetrack-database) (LGPL). They are not part of Mirum; its own test track is drawn in `backend/cars/road.py`.
 
+## Motors, batteries and generators
+
+Read on 30 December 2026. A machine that is sold sets the rule; faster ones from a laboratory or a race team are named beside it and not used.
+
+| What | Rule | Source |
+|---|---|---|
+| Motor | 15.3 kW per kg at its peak, which it holds over a factor of 2 in speed | [Koenigsegg Dark Matter](https://www.koenigsegg.com/dark-matter): 800 hp, 1250 Nm, 39 kg, 8500 rpm. A prototype of [YASA](https://electrek.co/2025/10/22/yasa-record-power-density-axial-flux-motor/) gave 59 kW per kg on a test bench |
+| For good | 55 % of the peak, as the mean of squares | YASA's own estimate for that prototype: 350 to 400 of 750 kW |
+| Inverter | 50 kW per kg | [Koenigsegg David](https://www.koenigsegg.com/inverters): 750 kW, 15 kg, 10 litres |
+| Battery for power | 6.7 kW per kg for ten seconds, 2.7 while charging, 60 Wh per kg, whole and with its liquid | [Koenigsegg's 800 V pack](https://www.koenigsegg.com/800v-battery-pack): 500 kW, 200 kW, 4.5 kWh, 75 kg. The [Formula 1 rules for 2026](https://www.fia.com/sites/default/files/fia_2026_formula_1_technical_regulations_pu_-_issue_6_-_2024-03-29.pdf) allow 35 kg for 350 kW both ways |
+| Battery for energy | 1.5 kW per kg, 152 Wh per kg | [Molicel P50B](https://www.fsaeonline.com/content/Molicel-TDS--INR-21700-P50B-80122.pdf) cells as 60 % of a pack: 18 Wh, 71 g, 60 A, 12.8 mOhm |
+| Heat in the cells | 21 % of the power at its peak, less in proportion below | the same sheet, and the [voltages of Koenigsegg's pack](https://www.batterydesign.net/koenigsegg-regera/); inferred |
+| Generator on the turbocharger | 22 kW per kg, with inverter and housing 12.5 | [Motor Sport](https://www.motorsportmagazine.com/articles/racing-tech/the-best-engine-that-will-ever-exist-ultimate-efficiency-of-f1s-hybrid) on Formula 1: 90 to 100 kW from 4 kg. In the [Mercedes-AMG ONE](https://www.mercedes-amg.com/en/technical-briefing-hybrid-system) it gives over 50 kW |
+| What it costs the engine | the higher pressure before the turbine, in Mirum's own engine simulator. 9 to 11 % of the shaft's power can come back at full load in a [study of turbogenerators](https://saemobilus.sae.org/papers/using-turbogenerators-energy-recovery-turbocharged-hybrid-powertrains-2025-24-0100) | |
+
+Gears and housings of the motors, cables, the mass of the cooling loop and the lag of a turbocharger with a motor (0.12 s instead of 0.35) are estimates.
+
 ## Physics
 
 | What | Source |

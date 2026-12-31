@@ -315,6 +315,12 @@ def gearbox(car, reductions) -> tuple[list, dict]:
     def on(line, x):
         return np.array([x, line[1], line[2]])
     crank = np.array([0.0, 0.0, crank_z])
+    begins = start
+    if car.electric.get('rear'):  # a flat motor round the shaft, between engine and clutch
+        big = float(np.clip(95 + 0.15 * car.v['motor_rear'], 105, 150))
+        out.append(('motor at the gearbox, windings and case', rod(on(crank, start + 6 * s), on(crank, start + 82 * s), big, 62), 'metal'))
+        out.append(('motor at the gearbox, rotor on the shaft', rod(on(crank, start + 1 * s), on(crank, start + 90 * s), 15).fuse(rod(on(crank, start + 12 * s), on(crank, start + 76 * s), 60)).clean(), 'steel'))
+        start += 90 * s
     if car.plan.place == 'pair':  # five gears in a row bring both engines to one shaft
         c = a['engine_wide'] / 4 * MM + 12
         r5, z5 = c / 4, crank_z
@@ -389,7 +395,7 @@ def gearbox(car, reductions) -> tuple[list, dict]:
         holes.append(rod(axle + (0, sign * 50, 0), axle + (0, sign * 169, 0), 40))
     case = fuse(parts).cut(*holes)
     out.append(('gearbox housing', one(case), 'cast'))
-    return out, {'final': final, 'pairs': pairs, 'far': x_far, 'low': lo_z, 'high': hi_z, 'side': (y0, y1), 'torque': torque, 'start': start, 'crank': crank_z, 'teeth': n, 'way': s}
+    return out, {'final': final, 'pairs': pairs, 'far': x_far, 'low': lo_z, 'high': hi_z, 'side': (y0, y1), 'torque': torque, 'start': begins, 'crank': crank_z, 'teeth': n, 'way': s}
 
 
 __all__ = ['banks', 'engine', 'gear', 'gearbox', 'place', 'turbo']
