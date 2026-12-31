@@ -49,6 +49,13 @@ def radius(kw: float) -> float:
     return float(np.clip(70 + 0.16 * kw, 75, 130)) / 1e3
 
 
+def around(kw: float, room: float) -> tuple[float, float]:
+    """(m of radius, m along the shaft) of the motor at the gearbox. Where the shaft lies too near to the road for a disc as wide as it would like to be, it gets discs one behind the other: torque goes with area and length."""
+    wide = float(np.clip(95 + 0.15 * kw, 105, 150)) / 1e3
+    fits = float(np.clip(room, 0.085, wide))
+    return fits, 0.076 * (wide / fits) ** 2
+
+
 def cable(watts: float, long: float) -> dict:
     """There and back at some 650 V: 8 A for every mm2, since the peak lasts seconds."""
     size = max(watts / VOLTS / 8.0, 4.0)
@@ -73,4 +80,4 @@ def warmth(run: dict, car) -> dict:
     return {'cells': run['cells_w'], 'machines': run['machines_w'], 'all': run['cells_w'] + run['machines_w']}
 
 
-__all__ = ['GEARS', 'GOOD', 'MOTORS', 'PACKS', 'STEADY', 'cable', 'equip', 'pack', 'radius', 'warmth']
+__all__ = ['GEARS', 'GOOD', 'MOTORS', 'PACKS', 'STEADY', 'around', 'cable', 'equip', 'pack', 'radius', 'warmth']

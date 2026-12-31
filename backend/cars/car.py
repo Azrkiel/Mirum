@@ -181,11 +181,13 @@ class Built:
         else:
             rear = after + 0.46 + v['slack']
             box = (after, rear + 0.20)
-        if e.get('rear'):  # the motor at the gearbox makes it 90 mm longer
-            rear += 0.09
-            box = (box[0], box[1] + 0.09)
+        if e.get('rear'):  # the motor at the gearbox makes it longer
+            out['mate'] = electric.around(v['motor_rear'], 0.150 if p.place == 'front' else c['below'] + 0.012)
+            more = out['mate'][1] + 0.014
+            rear += more
+            box = (box[0], box[1] + more)
             if p.place == 'rear':
-                out['rear_engine'] = tuple(x + 0.09 for x in out['rear_engine'])
+                out['rear_engine'] = tuple(x + more for x in out['rear_engine'])
         tank_at, wall = (wall + 0.01, wall + 0.01 + tank_long), wall_
         end = rear + v['tail']
         under = lambda x: v['ride'] + v['rake'] * float(np.clip((x - front) / (rear - front), 0, 1))  # noqa: E731
