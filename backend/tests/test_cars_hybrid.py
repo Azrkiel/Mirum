@@ -58,7 +58,7 @@ def test_a_lap_gives_back_what_it_takes_and_help_never_costs_time(front, mate, m
     s, bend = road.ring()
     car = electrified(front, mate, made, kwh)
     lap = road.lap(car, s, bend, detail=True)
-    assert lap['left'] > -0.12 * car.battery  # as full at the end as at the start, but for the last step of the search for the speed
+    assert lap['left'] > -0.06 * max(lap['used_j'], 1e3)  # as full at the end as at the start, but for the last step of the search for the speed
     assert np.all(lap['flow'] <= car.battery_out * 1.001) and np.all(lap['flow'] >= -car.battery_in * 1.001)
     moving = 0.5 * car.mass * (lap['v'].max() ** 2) * len(s)
     assert 0 <= lap['regen_j'] < moving

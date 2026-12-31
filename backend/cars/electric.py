@@ -46,7 +46,7 @@ def pack(kw: float, kwh: float) -> dict:
 
 def radius(kw: float) -> float:
     """m of one of two front motors that give ``kw`` together."""
-    return float(np.clip(70 + 0.16 * kw, 75, 120)) / 1e3
+    return float(np.clip(70 + 0.16 * kw, 75, 130)) / 1e3
 
 
 def cable(watts: float, long: float) -> dict:
