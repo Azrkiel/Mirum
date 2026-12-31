@@ -167,8 +167,9 @@ class Space:
         np = self.np
         if leaf.part not in self.meshes:
             import cadquery as cq
-            points, faces = cq.Shape(self.shapes[leaf.part]).tessellate(self.cell / 5, 0.3)
-            self.meshes[leaf.part] = np.array([p.toTuple() for p in points])[np.array(faces)]
+            from ..mesh import triangles
+            points, faces = triangles(cq.Shape(self.shapes[leaf.part]), self.cell / 5, 0.3)
+            self.meshes[leaf.part] = points[faces]
         place = np.array(leaf.matrix).reshape(3, 4)
         corners = self.meshes[leaf.part] @ place[:, :3].T + place[:, 3]
         a, u, v = corners[:, 0], corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0]
