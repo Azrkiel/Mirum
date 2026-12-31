@@ -563,18 +563,33 @@ def _volume(shape) -> float:
     return volume_properties(shape).Mass()
 
 
+def _usual_volume(shape) -> float:
+    props = O['GProp_GProps']()
+    O['BRepGProp'].VolumeProperties_s(shape, props, VOLUME_EPS, False)
+    return props.Mass()
+
+
 def _slack(*bodies) -> float:
     """How far the volumes of these bodies may be off, as a part of them."""
     return SPAN_SLACK if any(map(_many_spans, bodies)) else 1e-9
 
 
 def _postcheck(op: str, sid: str, a: dict, shapes: dict, volumes: dict, strict: bool = False, sketches: dict | None = None) -> None:
+    """The post-conditions with the kernel's usual volumes, which are quick. What those say is broken counts only if closely measured volumes
+    (``volume_properties``) say so too."""
+    try:
+        _postconditions(op, sid, a, shapes, volumes, _usual_volume, strict, sketches)
+    except StepFailure:
+        _postconditions(op, sid, a, shapes, {}, _volume, strict, sketches)
+
+
+def _postconditions(op: str, sid: str, a: dict, shapes: dict, volumes: dict, measured, strict: bool, sketches: dict | None) -> None:
     """Mathematical post-conditions a kernel result must meet; a result that breaks one is a kernel failure
     (MEL-X002), never accepted. OCCT can return its input unchanged instead of failing (for example a shell
     thicker than the body), so every modifying step must change the volume in the direction it implies."""
     def volume(name: str) -> float:
         if name not in volumes:
-            volumes[name] = _volume(shapes[name])
+            volumes[name] = measured(shapes[name])
         return volumes[name]
     if op in ('coil', 'pipe'):  # Reverie 0.10: against the closed form
         want, slack = _closed_form(op, sid, a, sketches or {})
