@@ -184,6 +184,9 @@ def places(car: Built) -> dict:
         miss['front motors ahead of the feet'] = (a['front'] + electric.radius(v['motors']) + 0.03 - (a['feet'] - 0.07)) / 0.15
     if car.electric and car.plan.pack == 'knees':
         miss['battery under the knees'] = car.pack['litres'] / electric.KNEES - 1
+    x = np.linspace(a['gearbox'][0], a['gearbox'][1], 9)
+    low = (a['shaft'] if car.plan.place != 'front' else car.tyres[1].outer / 2 - 0.02) - max(0.108, a['mate'][0] if 'mate' in a else 0.0)  # clutch bell and motor; behind them the gears hang on the axle
+    miss['gearbox above the diffuser'] = float(np.max(car.floor_at(x) + 0.006 - np.where(x < a['rear'] - 0.10, low, min(car.tyres[1].outer / 2 - 0.045, a['shaft'] if car.plan.place != 'front' else 1.0) - 0.074))) / 0.15
     miss['front crash'] = strength.people(car, car.mass)['front_g'] / LIMITS['crash_g'] - 1
     miss['rear crash'] = 1 - car.crash['behind'] / LIMITS['rear_m']
     miss['stiffness of the tub'] = 1 - car.tub['stiff'] / LIMITS['stiff']

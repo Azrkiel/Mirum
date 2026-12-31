@@ -317,10 +317,11 @@ def gearbox(car, reductions) -> tuple[list, dict]:
     crank = np.array([0.0, 0.0, crank_z])
     begins = start
     if car.electric.get('rear'):  # a flat motor round the shaft, between engine and clutch
-        big = float(np.clip(95 + 0.15 * car.v['motor_rear'], 105, 150))
-        out.append(('motor at the gearbox, windings and case', rod(on(crank, start + 6 * s), on(crank, start + 82 * s), big, 62), 'metal'))
-        out.append(('motor at the gearbox, rotor on the shaft', rod(on(crank, start + 1 * s), on(crank, start + 90 * s), 15).fuse(rod(on(crank, start + 12 * s), on(crank, start + 76 * s), 60)).clean(), 'steel'))
-        start += 90 * s
+        big, long = (q * MM for q in a['mate'])
+        inner = min(62.0, 0.62 * big)
+        out.append(('motor at the gearbox, windings and case', rod(on(crank, start + 6 * s), on(crank, start + (6 + long) * s), big, inner), 'metal'))
+        out.append(('motor at the gearbox, rotor on the shaft', rod(on(crank, start + 1 * s), on(crank, start + (14 + long) * s), 15).fuse(rod(on(crank, start + 12 * s), on(crank, start + long * s), inner - 2)).clean(), 'steel'))
+        start += (14 + long) * s
     if car.plan.place == 'pair':  # five gears in a row bring both engines to one shaft
         c = a['engine_wide'] / 4 * MM + 12
         r5, z5 = c / 4, crank_z

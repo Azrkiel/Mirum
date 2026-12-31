@@ -174,3 +174,11 @@ def test_crash_tubes_grow_with_what_a_hybrid_carries():
     plan, mid = replace(with_engine('flat-12'), engine=engine()), decode(np.full(len(NAMES), 0.5))
     gas, hybrid = Built(plan, mid), Built(replace(plan, hybrid=True, motors='both'), mid)
     assert hybrid.crash['front_kg'] > gas.crash['front_kg'] * 1.05
+
+
+@settings(max_examples=examples(50))
+@given(st.floats(40, 600), st.floats(0.05, 0.2))
+def test_a_motor_with_less_room_gets_longer_not_stronger(kw, room):
+    wide, long = electric.around(kw, room)
+    free, short = electric.around(kw, 1.0)
+    assert wide <= max(room, 0.085) and wide**2 * long == pytest.approx(free**2 * short)
