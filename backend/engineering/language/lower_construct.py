@@ -1165,7 +1165,7 @@ class _Compiler:
             if self.v4:
                 self.expanded.append(item)
             return
-        args, inputs, symbol = getattr(self, f'_step_{item.kind}')(item, fields)
+        args, inputs, symbol = self._handlers()[item.kind](item, fields)
         symbol.step_kind = item.kind
         self._declare(item.name, item.name_span, symbol)
         if self.v4:
@@ -1204,6 +1204,12 @@ class _Compiler:
         if self.v3 and consume:
             self._move(value, span, name)
         return step
+
+    def _handlers(self) -> dict:
+        return {'sketch': self._step_sketch, 'extrude': self._step_extrude, 'revolve': self._step_revolve,
+                'boolean': self._step_boolean, 'fillet': self._step_fillet, 'chamfer': self._step_chamfer,
+                'shell': self._step_shell, 'pattern': self._step_pattern, 'sweep': self._step_sweep,
+                'loft': self._step_loft}
 
     def _step_copy(self, item, fields) -> _Symbol:
         """Reverie 0.3 (R2): ``copy b { source = a; }`` borrows ``a`` and makes a new body ``b`` with the same
