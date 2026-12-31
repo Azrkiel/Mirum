@@ -30,6 +30,7 @@ class Plan:
     motors: str = 'front'  # of a hybrid: one at each front wheel; one at the gearbox; all three
     pack: str = 'back'  # its battery: between the seats and the tank; or in two halves under the knees
     tyres: str = 'car'  # what it stands on: one of ``tyres.MAKES``
+    straight: bool = False  # open pipes behind the turbochargers: no catalysts, no silencer
 
     @property
     def engines(self) -> int:
@@ -38,7 +39,7 @@ class Plan:
     def words(self) -> str:
         where = {'middle': 'behind the seats', 'front': 'in front of the seats', 'rear': 'behind the rear axle', 'both': 'one at each end', 'pair': 'two side by side behind the seats'}[self.place]
         seats = {'side': 'seats side by side', 'stagger': 'staggered seats', 'line': 'seats in line'}[self.seats]
-        return f'{self.engine.card["name"]} {where}, {seats}, {"all four wheels" if self.drive == "all" else "rear wheels"} driven' + (', fan' if self.fan else '') + (', hybrid with ' + {'front': 'motors at the front wheels', 'gearbox': 'a motor at the gearbox', 'both': 'motors at the front wheels and at the gearbox'}[self.motors] + {'back': ', battery behind the seats', 'knees': ', battery under the knees'}[self.pack] if self.hybrid else '') + (f', on {MAKES[self.tyres].words}' if self.tyres != 'car' else '')
+        return f'{self.engine.card["name"]} {where}, {seats}, {"all four wheels" if self.drive == "all" else "rear wheels"} driven' + (', fan' if self.fan else '') + (', hybrid with ' + {'front': 'motors at the front wheels', 'gearbox': 'a motor at the gearbox', 'both': 'motors at the front wheels and at the gearbox'}[self.motors] + {'back': ', battery behind the seats', 'knees': ', battery under the knees'}[self.pack] if self.hybrid else '') + (', open exhaust pipes' if self.straight else '') + (f', on {MAKES[self.tyres].words}' if self.tyres != 'car' else '')
 
 
 # (name, low, high, in words)
@@ -134,7 +135,7 @@ class Built:
     @cached_property
     def card(self) -> dict:
         c = self.plan.engine.card
-        return motor.harvested(c, self.v['harvest']) if self.plan.hybrid else c
+        return motor.harvested(c, self.v['harvest'] if self.plan.hybrid else 0.0, self.plan.straight) if self.plan.hybrid or self.plan.straight else c
 
     @cached_property
     def electric(self) -> dict:
@@ -417,7 +418,10 @@ class Built:
         add('tank, pumps and lines', 6.0 + 0.075 * v['tank'], sum(a['tank']) / 2, z + 0.2, 'fuel')
         add('half a tank of petrol', 0.745 * v['tank'] / 2, sum(a['tank']) / 2, z + 0.12, 'load')
         out_x = (a['end'] + a['rear']) / 2 if p.place != 'front' else a['end'] * 0.6
-        add('exhaust, catalysts and silencers', 7.0 + 0.010 * c['power'] * n / 1e3, out_x, 0.45, 'exhaust')
+        if p.straight:
+            add('open exhaust pipes', 3.0 + 0.003 * c['power'] * n / 1e3, out_x, 0.45, 'exhaust')  # two titanium pipes of 110 mm with 1 mm of wall, their joints and a shield against their heat
+        else:
+            add('exhaust, catalysts and silencers', 7.0 + 0.010 * c['power'] * n / 1e3, out_x, 0.45, 'exhaust')
         # electrics
         w = self.wiring
         add('battery', w['battery_kg'], a['feet'] + 0.75, z + 0.08, 'electrics')
@@ -522,6 +526,8 @@ def read(data: dict) -> Built:
         if plan.get('motors', 'front') != 'gearbox' and (plan.get('drive') == 'all' or plan.get('place') in ('front', 'both')):
             raise ValueError('Motors at the front wheels need the place that an engine or a differential has in this car')
         engine = motor.turbined(engine)
+    if plan.get('straight'):
+        engine = motor.piped(engine)
     return Built(Plan(**{**plan, 'engine': motor.Engine(plan['engine'], engine.card)}), numbers)
 
 

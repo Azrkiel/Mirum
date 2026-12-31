@@ -39,7 +39,7 @@ def group(name: str, colour: str) -> str:
         return 'Suspension and steering'
     if any(k in n for k in ('gear', 'clutch', 'differential', 'half shaft', 'pinion', 'bevel', 'output shaft', 'main shaft', 'input shaft', 'shaft along', 'propeller')):
         return 'Gearbox and drive'
-    if any(k in n for k in ('silencer', 'catalyst', 'tail pipe', 'exhaust manifold', 'turbo to catalyst')):
+    if any(k in n for k in ('silencer', 'catalyst', 'tail pipe', 'open exhaust pipe', 'exhaust manifold', 'turbo to catalyst')):
         return 'Exhaust'
     if any(k in n for k in ('turbo', 'turbine', 'compressor', 'bearing housing', 'charge cooler', 'air filter', 'inlet box')):
         return 'Turbos and charge air'
