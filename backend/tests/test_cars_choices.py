@@ -55,3 +55,15 @@ def test_a_saved_car_keeps_its_choices_and_strange_ones_are_refused():
     assert data['plan']['tyres'] == 'record' and data['plan']['carbon'] is True
     with pytest.raises(ValueError, match='does not know'):
         read({**data, 'plan': {**data['plan'], 'tyres': 'wood'}})
+
+
+def test_a_rocket_pushes_while_its_gas_lasts_and_weighs_after_that():
+    from cars import road
+    car = road.Runner(mass=1300.0, front=0.44, height=0.40, wheelbase=2.7, track=1.65, drag=0.70, down_front=0.4, down_rear=0.6, tyre_front=Built(PLAN, MIDDLE).tyres[0], tyre_rear=Built(PLAN, MIDDLE).tyres[1], power=1200e3)
+    plain = road.there_and_back(car)['up']
+    burns = [road.there_and_back(replace(car, mass=1400.0, jet=5000.0, jet_up=20.0, jet_gas=50.0, jet_for=s))['up'] for s in (1.0, 4.0, 8.0)]
+    dead = road.there_and_back(replace(car, mass=1400.0))['up']
+    assert dead > plain > burns[1] > burns[2] and dead > burns[0]
+    f0, r0 = road.loads(car, 50.0)
+    f1, r1 = road.loads(replace(car, jet=5000.0, jet_up=90.0), 50.0)
+    assert f1 + r1 == pytest.approx(f0 + r0 + 5000.0) and f1 < f0  # behind the rear axle it lifts the nose
