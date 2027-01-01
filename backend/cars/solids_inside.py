@@ -5,7 +5,7 @@ import cadquery as cq
 import numpy as np
 
 from . import electric
-from .forms import ball, bent, box, fuse, loft, one, rod
+from .forms import ball, bent, box, fuse, loft, one, plate, rod
 from .route import MM, Room
 
 FAN_BLADES, VANES, COOLER_BLADES = 11, 5, 7  # on each fan under the tail, behind each of them, and on each fan of a radiator
@@ -461,14 +461,20 @@ def nose_wall(car) -> list:
 
 
 def _knees(car) -> list:
-    """The two halves of a battery that lies under the knees, as boxes in mm."""
-    a, litres = car.at, car.pack['litres']
-    x1, z0 = (a['hip'] - 0.06) * MM, a['floor'] * MM + 14
-    wide, high = 300.0, 92.0
-    long = min(litres / 2 * 1e6 / wide / high, 440.0)
-    if car.plan.narrow:  # one behind the other: both halves side by side under the driver
-        return [((x1 - long, x1), (s * 4, s * (wide * 0.55 + 4)), (z0, z0 + high)) for s in (1, -1)]
-    return [((x1 - long, x1), (s * 92, s * (92 + wide)), (z0, z0 + high)) for s in (1, -1)]
+    """The two halves of a battery that lies under the knees: of each its outline seen from the side, and from where to where it goes across, in mm."""
+    hip, z, litres = car.at['hip'] * MM, car.at['floor'] * MM, car.pack['litres'] * 1e6
+    if not car.plan.narrow:  # a flat box under the knees of each person
+        wide, high = 300.0, 92.0
+        long = min(litres / 2 / wide / high, 440.0)
+        return [([(hip - 60 - long, z + 14), (hip - 60, z + 14), (hip - 60, z + 14 + high), (hip - 60 - long, z + 14 + high)], (s * 92, s * (92 + wide))) for s in (1, -1)]
+    # one person in a narrow tub: both halves side by side, filling what the seat, the thighs and the calves leave over the floor
+    x, top = np.array([-60, -150, -330, -500, -800.0]), np.array([41, 52, 113, 165, 55.0])
+    far = np.linspace(-60, -800, 149)
+    filled = np.concatenate([[0], np.cumsum(-np.diff(far) * ((np.interp(far[1:], x[::-1], top[::-1]) + np.interp(far[:-1], x[::-1], top[::-1])) / 2 - 14))]) * 2 * 192.0
+    end = float(np.interp(litres, filled, far))
+    over = [(q, t) for q, t in zip(x, top) if q > end + 1] + [(end, float(np.interp(end, x[::-1], top[::-1])))]
+    outline = [(hip + end, z + 14), (hip - 60, z + 14)] + [(hip + q, z + t) for q, t in over]
+    return [(outline, (s * 3, s * 195.0)) for s in (1, -1)]
 
 
 def motors(car, room, gear, out, lost) -> dict:
@@ -489,13 +495,15 @@ def motors(car, room, gear, out, lost) -> dict:
         ends['pack'] = np.array([(x0 + x1) / 2, 200.0, floor + high + 6])
         ends['pack side'] = np.array([(x0 + x1) / 2, 504.0, floor + 0.6 * high])
     else:
-        for (x, y, z), name in zip(_knees(car), ('left', 'right')):
-            add(f'traction battery, {name} half', box(x, y, z, 8), 'battery')
-        ends['pack'] = np.array([sum(_knees(car)[0][0]) / 2, 84.0, floor + 60])
+        halves = _knees(car)
+        for (outline, across), name in zip(halves, ('left', 'right')):
+            add(f'traction battery, {name} half', plate(outline, abs(across[1] - across[0]), at=min(across)), 'battery')
+        ahead = min(q for q, _ in halves[0][0])
+        ends['pack'] = np.array([ahead - 6, 0.0, floor + 40]) if p.narrow else np.array([(ahead + a['hip'] * MM - 60) / 2, 84.0, floor + 60])
     if e['front']:
         x, z, r = a['front'] * MM, car.tyres[0].outer / 2 * MM, electric.radius(v['motors']) * MM
         for side, name in ((1, 'left'), (-1, 'right')):
-            add(f'front motor with its gears, {name}', fuse([rod((x, side * 8, z), (x, side * 96, z), r), rod((x, side * 94, z), (x, side * 119, z), 0.62 * r)]), 'metal')
+            add(f'front motor with its gears, {name}', fuse([rod((x, side * 15, z), (x, side * 96, z), r), rod((x, side * 94, z), (x, side * 119, z), 0.62 * r)]), 'metal')
         ends['front'] = np.array([x, 0.0, z])
     for key, kw, near in (('front', e['front'], ends.get('front', np.zeros(3)) + (0, 0, 190)), ('rear', e['rear'], np.array([(a['gearbox'][0] + 0.10) * MM, 0, gear['high'] + 90]))):
         if not kw:

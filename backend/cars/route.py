@@ -160,7 +160,8 @@ class Room:
         part = free[cut]
         cost = 1.0 + 1.2 / np.maximum(np.minimum(far, skin)[cut] - grow, 0.5) + 2.5 * self.soft[cut]  # rather in the open than along a wall or through it
         tight = far <= grow + 0.45
-        cost = cost * self.dear[cut] + through * (tight if radius > 14 else taken)[cut]
+        cost = cost * self.dear[cut] + 12.0 * self.out[cut] + 4.0 * (skin[cut] <= grow)  # a pipe that begins near the skin goes inwards first
+        cost = cost + through * (tight if radius > 14 else taken)[cut]
         number = np.full(part.shape, -1)
         n = int(part.sum())
         number[part] = np.arange(n)
@@ -184,7 +185,7 @@ class Room:
             return None
         points = self.low + (cells[_way(before, s, e)] + 0.5) * self.cell
         points[0], points[-1] = start, end
-        return self._straight(points, free, tight if through else None) if len(points) > 1 else np.stack([start, end])
+        return self._straight(points, free & ~self.out, tight if through else None) if len(points) > 1 else np.stack([start, end])
 
     def _straight(self, points, free, shut=None):
         """Leaves corners out where a straight line is free. ``shut``: cubes inside parts; no line may pass more of them than the way it replaces."""

@@ -28,7 +28,7 @@ WARMS = 0.60 * 1000.0  # J/K for a kilogram of pack: only the cells take part in
 RISES = 30.0  # K that they may warm in one go, from 40 C
 HOT = 60.0  # C of the liquid that cools cells, motors and inverters
 LITRE = 1.9  # kg
-KNEES = 25.0  # litres that fit under the knees of two people
+KNEES = 25.0  # litres that fit under the knees of two people, or under those of one in a narrow tub when the battery takes the shape of what the legs leave
 
 
 def pack(kw: float, kwh: float) -> dict:

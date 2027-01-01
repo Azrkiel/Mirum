@@ -1,6 +1,7 @@
 """A car for the track alone, round an engine that is drawn with every part, held against the quickest real ones."""
 import json
 from dataclasses import replace
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -172,3 +173,21 @@ def test_bad_days_and_rivals_come_with_the_scorecard():
     assert all(any(line.startswith(f'| {day}') for line in harsh.table(list(rows.values()))) for day in rows)
     lines = rivals.table(rivals.against(q['runner'], fast=q['quick'], rated=car.make.rated))
     assert any('Top Fuel' in line for line in lines) and not any('Nordschleife' in line for line in lines)
+
+
+def test_a_battery_under_the_knees_of_one_person_has_its_litres_and_stays_under_the_seat():
+    from cars.electric import KNEES
+    from cars.forms import plate
+    from cars.solids_inside import _knees
+    for litres in (8.0, KNEES):
+        real = Built(replace(PLAN, race=True, seats=ALONE), MIDDLE)
+        car = SimpleNamespace(at=real.at, plan=real.plan, pack={'litres': litres})
+        halves = [(outline, across, plate(outline, abs(across[1] - across[0]), at=min(across))) for outline, across in _knees(car)]
+        assert sum(solid.Volume() for *_, solid in halves) / 1e6 == pytest.approx(litres, rel=0.01)
+        hip, floor = car.at['hip'] * 1e3, car.at['floor'] * 1e3
+        for outline, across, _ in halves:
+            x, z = np.array(outline).T
+            assert x.min() > car.at['feet'] * 1e3 + 75 and z.min() > floor
+            under = np.interp(x[x >= hip - 330], [hip - 330, hip - 150, hip + 40], [floor + 125, floor + 62, floor + 40])
+            assert (z[x >= hip - 330] < under - 5).all()
+        assert halves[0][1][0] > 0 > halves[1][1][0]
