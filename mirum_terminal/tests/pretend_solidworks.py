@@ -1274,7 +1274,11 @@ def _flat(outline):
             c = Curve(side[1:], natural=True) if side[0] == 'curve' else side[1]
             fine = 17 if side[0] == 'curve' else 101
             at = np.concatenate([np.linspace(a, b, fine)[:-1] for a, b in zip(c.t, c.t[1:])])
-            out += list(c.at(at))
+            line = c.at(at)
+            if side[0] == 'mirum' and side[2]:
+                out_ = np.cross(np.gradient(line, axis=0), side[3])
+                line = line + side[2] * out_ / np.linalg.norm(out_, axis=1)[:, None]
+            out += list(line)
             continue
         a, m, b = (np.array(p) for p in side[1:])
         p, q = m - a, b - a
@@ -1510,9 +1514,10 @@ class Samples:
     chamfer = fillet
 
 
-def mimic(ir, *, kernel=None, seed=1, each=300):
+def mimic(ir, *, kernel=None, seed=1, each=300, aside=0.0):
     """(kernel, {step: (volume, centre)}, {step: [shape]}) of a compiled design, made of sample points the way Mirum's own
-    worker makes it of solids. With a ``kernel``, its points are used instead of new ones."""
+    worker makes it of solids. With a ``kernel``, its points are used instead of new ones. Free curves are ``aside`` of
+    where they belong, by so many mm."""
     from engineering.program import construct_geometry as G
     rng = np.random.default_rng(seed)
     sketches, clouds, order = {}, {}, []
@@ -1525,7 +1530,8 @@ def mimic(ir, *, kernel=None, seed=1, each=300):
             if side['kind'] == 'circle':
                 out.append(('circle', G.world(s, side['center']), side['radius']))
             elif 'points' in side:
-                out.append(('mirum', Curve([G.world(s, p) for p in side['points']], side['kind'] == 'loop')))
+                out.append(('mirum', Curve([G.world(s, p) for p in side['points']], side['kind'] == 'loop'), aside,
+                            np.array(G.PLANE_FRAMES[s['plane']][2], float)))
             else:
                 out.append((side['kind'], *(G.world(s, side[k]) for k in ('start', 'via', 'end') if k in side)))
         return out, G.PLANE_FRAMES[s['plane']][2]

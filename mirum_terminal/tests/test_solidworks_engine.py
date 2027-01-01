@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 from basic import Program
 from engines.complete.mir import Group, Part, at, turn
-from hypothesis import given, settings, strategies as st
+from hypothesis import assume, given, settings, strategies as st
 from hypothesis_profiles import examples
 from pretend_solidworks import Samples, SolidWorks, mimic
 from test_solidworks import OTHER_WAYS, RIGHT, Ran
@@ -361,6 +361,12 @@ def test_the_files_are_what_windows_and_basic_expect(tmp_path):
 
 # ------------------------------------------------------------------ any shape
 
+def on_a_curve(ran):
+    """Whether one of the sample points is so near a free curve that it says nothing. SolidWorks and Mirum may differ there by
+    less than a thousandth of a millimetre, and one of 700 points is already more than a volume may be off."""
+    return any(mimic(ran.ir, kernel=ran.kernel, aside=by)[1] != ran.measured for by in (-.003, .003))
+
+
 @settings(max_examples=examples(40))
 @given(st.data())
 def test_any_part_of_moved_bent_and_wound_bodies_comes_back(data):
@@ -392,7 +398,19 @@ def test_any_part_of_moved_bent_and_wound_bodies_comes_back(data):
         (p.join if data.draw(st.booleans()) else p.cut)(base, *made)
     ran = Ran(part('any', draw).text().encode(), contrary=data.draw(st.booleans()), shy=data.draw(st.booleans()),
               refuse=data.draw(st.sampled_from([(), {'CreateFillet'}])))
+    assume(RIGHT in ran.said or not on_a_curve(ran))
     assert RIGHT in ran.said and not ran.script.left_out and len(ran.doc.bodies()) == 1, ran.said
+
+
+def test_a_sample_point_on_a_curve_is_told_from_a_wrong_body():
+    """The case that the property above found on Linux: one point of 707 is within a thousandth of a millimetre of the curve."""
+    def draw(p):
+        curved = p.extrude(p.outline([(0, 0), (20, 0), ('curve', [(23, 8), (13, 14), (0, 10)])]), 4)
+        p.cut(p.cyl(8, -15, 15), p.move(curved, at(0, 0, 0)), p.move(p.box((0, 5), (0, 5), (0, 5)), at(0, 0, 0)))
+    ran = Ran(part('any', draw).text().encode())
+    assert RIGHT not in ran.said and on_a_curve(ran)
+    straight = Ran(part('any', bracket).text().encode(), swollen=1.01)
+    assert RIGHT not in straight.said and not on_a_curve(straight)
 
 
 @settings(max_examples=examples(25))
