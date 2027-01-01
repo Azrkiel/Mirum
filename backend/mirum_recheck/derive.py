@@ -110,6 +110,7 @@ class Entity:
         self.exports = kw.get('exports')  # Reverie 0.4 instance: body name -> expanded name
         self.part = kw.get('part')  # Reverie 0.4 (U2): an imported part's rechecked summary
         self.kinds = kw.get('kinds')  # Reverie 0.5 (R4): selector -> kind, in the interface form
+        self.bodies = kw.get('bodies', 1)  # Reverie 0.10: how many solids it is
 
 
 def selectors(kind: str, sketch: Sketch | None, full_turn: bool = True) -> dict:
@@ -122,7 +123,7 @@ def selectors(kind: str, sketch: Sketch | None, full_turn: bool = True) -> dict:
         for k in range(1, n + 1):
             sel[f'side_{k}'] = 'face'
             sel[f'start_edge_{k}'] = sel[f'end_edge_{k}'] = 'edge'
-        if sketch.form != 'circle':
+        if sketch.form not in ('circle', 'loop'):
             sel['side_edges'] = 'edges'
             for k in range(1, n + 1):
                 sel[f'side_edge_{k}'] = 'edge'
@@ -159,9 +160,10 @@ class Derivation:
         self.reading: set | None = None
         self.obligations: list[dict] = []
         # Reverie 0.3 (LANGUAGE-0.3.md): arithmetic, its operator obligations and each expression's folded literal
-        self.v5 = smap.get('version') in ('0.5', '0.7')
-        self.v4 = smap.get('version') in ('0.4', '0.5', '0.7')
-        self.v3 = smap.get('version') in ('0.3', '0.4', '0.5', '0.7')
+        self.v10 = smap.get('version') == '0.10'
+        self.v5 = smap.get('version') in ('0.5', '0.7') or self.v10
+        self.v4 = smap.get('version') == '0.4' or self.v5
+        self.v3 = smap.get('version') == '0.3' or self.v4
         self.comps: dict = {}
         self.expanded: list[dict] = []
         self.scope, self.visible, self.depth = '', 0, 0
@@ -180,9 +182,15 @@ class Derivation:
             out['source_id'] = self.source_id
         return out
 
+    most_work = MAX_WORK
+
+    @staticmethod
+    def solver_work(rows, n) -> int:
+        return 10 + (2 * n) ** 3
+
     def charge(self, units: int, span: dict) -> None:
         self.work += units
-        if self.work > MAX_WORK:
+        if self.work > self.most_work:
             raise _no('MEL-R005', span, 'work units over the cap')
 
     def oblige(self, oid: str, span: dict, value, unit: str, rule: str, holds: bool = True) -> None:
@@ -387,13 +395,13 @@ class Derivation:
             self.oblige('design.linear.' + item['name'], item['name_span'], by, 'step', 'linear')
         self.oblige('design.steps', sm['block_span'], len(self.steps), 'steps', f'le:{MAX_STEPS}')
         self.oblige('design.pattern_instances', sm['block_span'], self.instances, 'instances',
-                    f'le:{MAX_INSTANCES}')
-        self.oblige('design.work_units', sm['block_span'], self.work, 'units', f'le:{MAX_WORK}')
+                    f'le:{self.most_instances}')
+        self.oblige('design.work_units', sm['block_span'], self.work, 'units', f'le:{self.most_work}')
         reads = [{'name': k, 'value': self.let_reads[k]} for k in sorted(self.let_reads)]
         return {
             'schema_version': 'mirum_program_ir_v0_2', 'language_version': sm['version'],
             'compiler_version': 'mirum_mel_compiler_v' + sm['version'].replace('.', '_'),
-            'registry_version': 'mirum_operation_registry_v0_9' if self.imported else 'mirum_operation_registry_v0_8',
+            'registry_version': self.registry(),
             'design': sm['design'],
             'construction': {'schema_version': 'mirum_construction_graph_v0_2', 'steps': self.steps},
             'names': self.aliases,
@@ -805,9 +813,20 @@ class Derivation:
                              'span': self.span(item['span'])})
 
     # ------------------------------------------------------------ steps
+    # What Reverie 0.10 has otherwise (derive_v0_10.py)
+    step_kinds = STEP_KINDS
+    kind_fields = KIND_FIELDS
+    most_instances = MAX_INSTANCES
+
+    def registry(self) -> str:
+        return 'mirum_operation_registry_v0_9' if self.imported else 'mirum_operation_registry_v0_8'
+
+    def operation_version(self, kind: str) -> str:
+        return '0.2.0'
+
     def step(self, item):
         kind, name = item['kind'], item['name']
-        if kind not in STEP_KINDS and not (self.v3 and kind == 'copy'):
+        if kind not in self.step_kinds and not (self.v3 and kind == 'copy'):
             raise _no('MEL-C002', item['kind_span'], 'unknown step kind')
         if len(self.steps) >= MAX_STEPS:
             raise _no('MEL-R001', item['span'], 'too many steps')
@@ -825,9 +844,9 @@ class Derivation:
                 raise _no('MEL-C005', f['name_span'], 'field set twice')
             fields[f['name']] = f
         for f in item['fields']:
-            if f['name'] not in KIND_FIELDS[key]:
+            if f['name'] not in self.kind_fields[key]:
                 raise _no('MEL-C003', f['name_span'], 'unknown field')
-        for fname in KIND_FIELDS[key]:
+        for fname in self.kind_fields[key]:
             if fname not in fields:
                 raise _no('MEL-C004', item['name_span'], 'missing field')
         self.at = name
@@ -839,7 +858,7 @@ class Derivation:
         args, inputs, ent = getattr(self, 'kind_' + kind)(item, fields)
         ent.kind = kind
         self.declare(name, item['name_span'], ent)
-        self.steps.append({'id': name, 'operation': 'construct.' + kind, 'operation_version': '0.2.0',
+        self.steps.append({'id': name, 'operation': 'construct.' + kind, 'operation_version': self.operation_version(kind),
                            'args': args, 'inputs': list(dict.fromkeys(inputs)), 'produces': ent.makes,
                            'span': self.span(item['span'])})
 
@@ -879,7 +898,7 @@ class Derivation:
         self.charge(100, item['span'])
         src = self.env[step]
         return Entity('step', kind=src.kind, makes=src.makes, sketch=src.sketch, selectors=dict(src.selectors),
-                      copy_of=step, part=src.part)
+                      copy_of=step, part=src.part, bodies=src.bodies)
 
     def linear(self, step_items) -> list:
         found = []
@@ -933,7 +952,9 @@ class Derivation:
         for label in chosen:
             step, sel = label.split('.')
             ent = self.env[step]
-            if ent.selectors[sel] in ('edges', 'faces'):
+            if ent.selectors[sel] in ('edges', 'faces') and ent.sketch is None and ent.part is None:  # a moved import (0.10)
+                total += len(ent.kinds[sel]['members'])
+            elif ent.selectors[sel] in ('edges', 'faces'):
                 total += ent.sketch.count if ent.sketch is not None else \
                     ent.part['exports'][sel]['count'] if ent.part is not None else 1
             else:
@@ -965,6 +986,8 @@ class Derivation:
         first = entries[0]['items'][0]['value']
         if first == 'circle':
             return self.circle(entries, plane, offset, item, fields)
+        if first == 'loop' and self.v10:
+            return self.loop(entries, plane, offset)
         if first != 'start':
             raise _no('MEL-C016', entries[0]['span'], 'path must start with start')
         start = entries[0]
@@ -983,6 +1006,12 @@ class Derivation:
                     raise _no('MEL-C016', e['span'], 'close takes nothing')
                 closed = True
                 continue
+            if tag == 'curve' and self.v10:
+                pts = self.curve_points(e, 2)
+                pnum = len(segs) + 1
+                rows += [({2 * pnum + k: Fraction(1)}, pts[-1][k], idx) for k in (0, 1)]
+                segs.append((tag, idx, pts[:-1]))
+                continue
             if tag not in ('line', 'arc'):
                 raise _no('MEL-C016', e['span'], 'unknown entry')
             rest = e['items'][1:]
@@ -996,7 +1025,7 @@ class Derivation:
             rows.extend(self.point_rows(rest, pnum, idx))
             segs.append((tag, idx, via))
         n = len(segs) + 1
-        self.charge(10 + (2 * n) ** 3, prof['span'])
+        self.charge(self.solver_work(rows, n), prof['span'])
         try:
             sol = solve_system(rows, 2 * n)
         except SystemIssue as issue:
@@ -1009,16 +1038,18 @@ class Derivation:
         pieces = []
         for i, (tag, idx, via) in enumerate(segs):
             a, b = pts[i], pts[i + 1]
-            mid = None if via is None else (a[0] + via[0], a[1] + via[1])
+            mid = via if tag == 'curve' else None if via is None else (a[0] + via[0], a[1] + via[1])
             pieces.append((tag, a, b, mid, idx))
         if closed and pts[-1] != pts[0]:
             pieces.append(('line', pts[-1], pts[0], None, len(entries) - 1))
         if not closed and pts[-1] == pts[0]:
             raise _no('MEL-C016', entries[-1]['span'], 'open path returns to its start')
         self.check_path(pieces, closed, entries)
+        if any(pc[0] == 'curve' for pc in pieces):
+            self.uncrossed(pieces, entries)
         seg_ir = []
         for tag, a, b, mid, _ in pieces:
-            coords = (a, mid, b) if tag == 'arc' else (a, b)
+            coords = (a, mid, b) if tag == 'arc' else (a, *mid, b) if tag == 'curve' else (a, b)
             vals = [text_ir(tag)]
             for p in coords:
                 vals.append(quantity_ir('length', to_float(p[0])))
@@ -1083,7 +1114,7 @@ class Derivation:
             if tag == 'arc' and orient(a, mid, b) == 0:
                 raise refuse(pc, 'collinear arc')
         if closed:
-            need = 2 if any(pc[0] == 'arc' for pc in pieces) else 3
+            need = 2 if any(pc[0] in ('arc', 'curve') for pc in pieces) else 3
             if len(pieces) < need:
                 raise _no('MEL-C016', entries[-1]['span'], 'too few segments')
         n = len(pieces)
@@ -1418,7 +1449,10 @@ def outline_points(sk: Sketch):
     if sk.form == 'circle':
         (cu, cv), r = sk.points[0], sk.radius
         return [(cu - r, cv), (cu + r, cv), (cu, cv - r), (cu, cv + r)]
-    return list(sk.points) + [pc[3] for pc in sk.segments if pc[3] is not None]
+    out = list(sk.points)
+    for tag, _, _, mid, _ in sk.segments:
+        out += mid if tag in ('curve', 'loop') else [mid] if mid is not None else []
+    return out
 
 
 def in_world(sk: Sketch, p):
@@ -1436,7 +1470,11 @@ def derive(smap: dict, imports: dict | None = None) -> tuple[dict, list[dict], i
 def derive_unit(smap: dict, imports: dict | None = None):
     """``derive`` plus the unit (Reverie 0.4, U2): kind, name, interface, its hash, the export map, the imports by
     hash and the height. ``imports``: content hash -> the summary this function gave for that part."""
-    d = Derivation(smap, imports)
+    if smap.get('version') == '0.10':
+        from .derive_v0_10 import DerivationV0_10
+        d = DerivationV0_10(smap, imports)
+    else:
+        d = Derivation(smap, imports)
     ir = d.run()
     unit = {'kind': 'part' if d.is_part else 'design', 'name': smap['design'],
             'interface': d.unit.get('interface'), 'interface_sha256': d.unit.get('interface_sha256'),

@@ -10,7 +10,7 @@ import json
 import math
 
 RULE_TEXT = {'gt0': '> 0', 'in(0,360]': 'in (0, 360]', 'int[2,256]': 'a whole number from 2 to 256',
-             'range': '0 <= low < high',
+             'range': '0 <= low < high', 'int[2,1000]': 'a whole number from 2 to 1000',
              'nonzero': 'not zero', 'nonnegative': 'not negative', 'finite': 'finite in binary64',  # Reverie 0.3
              'linear': 'moved exactly once or the output',
              # Reverie 0.4 (R3): a contract comparison, decided exactly; the value is the sign of right - left
@@ -54,6 +54,8 @@ def expression(ob: dict) -> str:
         text = '<= ' + rule[3:]
     elif rule.startswith('polar:'):
         text = f'> 0 and {rule[6:]} x step <= 360'
+    elif rule.startswith('once:'):  # Reverie 0.10
+        text = f'> 0 and {rule[5:]} x step <= 360, to 1e-9'
     else:
         text = RULE_TEXT[rule]
     return f"{ob['id']} = {ob['value']!r} {ob['unit']}: {text}"

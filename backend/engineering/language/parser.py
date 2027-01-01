@@ -201,6 +201,7 @@ def parse_v0_2(source: bytes | str) -> ProgramV2:
 
 class _ParserV2(_Parser):
     VERSION = V0_2
+    MOST = MAX_LIST  # elements of a list
 
     def __init__(self, tokens: list[Token], comments: list[Comment]):
         super().__init__(tokens)
@@ -385,8 +386,8 @@ class _ParserV2(_Parser):
             if self.tok.kind == 'punct' and self.tok.text == ']':
                 close = self._advance()
                 return ListV2(tuple(items), Span(open_.span.start, close.span.end), tuple(notes), lead)
-            if len(items) >= MAX_LIST:
-                raise make('MEL-P010', self.tok.span)
+            if len(items) >= self.MOST:
+                raise make('MEL-P010', self.tok.span, None if self.MOST == MAX_LIST else f'List longer than {self.MOST:,} elements')
             if items:
                 raise self._unexpected("',' or ']'")
             while True:
@@ -400,8 +401,8 @@ class _ParserV2(_Parser):
                     lead = self._leading()
                     if self.tok.kind == 'punct' and self.tok.text == ']':
                         raise self._unexpected('a value after ,')
-                    if len(items) >= MAX_LIST:
-                        raise make('MEL-P010', self.tok.span)
+                    if len(items) >= self.MOST:
+                        raise make('MEL-P010', self.tok.span, None if self.MOST == MAX_LIST else f'List longer than {self.MOST:,} elements')
                     continue
                 trailing = self._take_trailing(last.span.end.line)
                 notes.append(Notes(lead, trailing))
@@ -509,7 +510,8 @@ V0_5 = '0.5'  # Reverie 0.5 (LANGUAGE-0.5.md): 0.4 plus typed faces and edges (R
 V0_6 = '0.6'  # Reverie 0.6 (LANGUAGE-0.6.md): boards. Not a construction version: a circuit engine makes them
 V0_7 = '0.7'  # Reverie 0.7 (LANGUAGE-0.7.md): assemblies with joints, and solids
 V0_8 = '0.8'  # Reverie 0.8 (LANGUAGE-0.8.md): devices. Not a construction version either: a device wires what an assembly holds
-CONSTRUCTION_VERSIONS = (V0_2, V0_3, V0_4, V0_5, V0_7)
+V0_10 = '0.10'  # Reverie 0.10 (LANGUAGE-0.10.md): designs, parts and assemblies with coils, moves, free curves and joints that follow
+CONSTRUCTION_VERSIONS = (V0_2, V0_3, V0_4, V0_5, V0_7, V0_10)
 
 
 def parse_v0_4(source: bytes | str) -> ProgramV2:
@@ -537,6 +539,11 @@ def parse_v0_7(source: bytes | str) -> ProgramV2:
     return _ParserV7(tokens, comments).program()
 
 
+def parse_v0_10(source: bytes | str) -> ProgramV2:
+    tokens, comments = tokenize_v0_7(source)  # the words of 0.7
+    return _ParserV10(tokens, comments).program()
+
+
 def parse_construction(source: bytes | str) -> ProgramV2:  # noqa: F811 - 0.4 joins the 0.2 and 0.3 frontends
     """Parse a 0.2, 0.3 or 0.4 source with its own frontend (the header picks it)."""
     version = sniff_version(source)
@@ -546,6 +553,8 @@ def parse_construction(source: bytes | str) -> ProgramV2:  # noqa: F811 - 0.4 jo
         return parse_v0_5(source)
     if version == V0_7:
         return parse_v0_7(source)
+    if version == V0_10:
+        return parse_v0_10(source)
     return parse_v0_3(source) if version == V0_3 else parse_v0_2(source)
 
 
@@ -1064,6 +1073,19 @@ class _ParserV7(_ParserV5):
         end = self._punct(';', "';'")
         return CheckDecl('moves', tuple(subjects), None, None, Span(tok.span.start, end.span.end), what.span,
                          Notes(lead, self._take_trailing(end.span.end.line)))
+
+
+class _ParserV10(_ParserV7):
+    """A design, a part or an assembly of LANGUAGE-0.10.md. The grammar is that of 0.7: the new steps are step kinds and the new laws
+    are fields of a joint."""
+
+    VERSION = V0_10
+    MOST = 2000  # a gear of 60 teeth is an outline of 360 entries
+
+    def _block_keyword(self) -> Token:
+        if self.tok.kind == 'keyword' and self.tok.text == 'solid':
+            raise make('MEL-C040', self.tok.span, 'a 0.10 file is a design, a part or an assembly; solids are 0.7')
+        return _ParserV5._block_keyword(self)
 
 
 class _ParserV8(_ParserV6):

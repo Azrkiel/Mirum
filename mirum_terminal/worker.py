@@ -133,9 +133,9 @@ def _simplify(points, faces, target: int):
 
 
 def _solid_mesh(solid, name: str, diagonal: float):
-    import numpy as np
-    points, faces = solid.tessellate(max(diagonal / 4000, 0.01), 0.15)
-    return name, np.array([p.toTuple() for p in points], dtype=np.float32), np.array(faces, dtype=np.uint32)
+    from mirum_terminal.mesh import triangles
+    points, faces = triangles(solid, max(diagonal / 4000, 0.01), 0.15)
+    return name, points.astype('float32'), faces.astype('uint32')
 
 
 def _step_meshes(path: Path, name: str):

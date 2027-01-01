@@ -6,7 +6,8 @@ Selectors are resolved by their defining geometry, never by kernel topology orde
 
 * ``('plane', point, normal)``: a planar face lying in that plane with that outward normal;
 * ``('face_point', point)``: a face containing that point;
-* ``('edge', point, tangent)``: an edge through that point, parallel to that tangent there.
+* ``('edge', point, tangent)``: an edge through that point, parallel to that tangent there. The tangent is None for a free curve
+  (Reverie 0.10), whose given point lies on no other edge.
 """
 from __future__ import annotations
 
@@ -38,6 +39,9 @@ def sketch_from_args(args: dict) -> dict:
             segments.append({'kind': 'circle', 'center': (nums[0], nums[1]), 'radius': nums[2]})
         elif kind == 'line':
             segments.append({'kind': 'line', 'start': (nums[0], nums[1]), 'end': (nums[2], nums[3])})
+        elif kind in ('curve', 'loop'):  # Reverie 0.10
+            points = list(zip(nums[::2], nums[1::2]))
+            segments.append({'kind': kind, 'start': points[0], 'end': points[0] if kind == 'loop' else points[-1], 'points': points})
         else:
             segments.append({'kind': 'arc', 'start': (nums[0], nums[1]), 'via': (nums[2], nums[3]),
                              'end': (nums[4], nums[5])})
@@ -50,7 +54,9 @@ def world(sketch: dict, p) -> tuple[float, float, float]:
     return tuple(o * n[i] + p[0] * u[i] + p[1] * v[i] for i in range(3))
 
 
-def world_dir(sketch: dict, d) -> tuple[float, float, float]:
+def world_dir(sketch: dict, d) -> tuple[float, float, float] | None:
+    if d is None:
+        return None
     u, v, _ = PLANE_FRAMES[sketch['plane']]
     return tuple(d[0] * u[i] + d[1] * v[i] for i in range(3))
 
@@ -78,6 +84,8 @@ def _segment_point_and_tangent(seg) -> tuple[tuple, tuple]:
     if seg['kind'] == 'circle':
         c, r = seg['center'], seg['radius']
         return (c[0] + r, c[1]), (0.0, 1.0)
+    if 'points' in seg:
+        return seg['points'][len(seg['points']) // 2], None
     c = circle_center(seg['start'], seg['via'], seg['end'])
     v = seg['via']
     return v, (-(v[1] - c[1]), v[0] - c[0])
@@ -106,7 +114,7 @@ def extrude_signatures(sketch: dict, distance: float) -> dict[str, list]:
         out[f'end_edge_{k}'] = [('edge', add(p, lift), t)]
         starts.append(out[f'start_edge_{k}'][0])
         ends.append(out[f'end_edge_{k}'][0])
-        if seg['kind'] != 'circle':
+        if seg['kind'] not in ('circle', 'loop'):
             out[f'side_edge_{k}'] = [('edge', add(world(sketch, _segment_start(seg)), mid), n)]
             sides.append(out[f'side_edge_{k}'][0])
     out['start_edges'] = starts
@@ -139,6 +147,63 @@ def revolve_signatures(sketch: dict, axis: str, angle: float) -> dict[str, list]
         out['start_cap'] = [('plane', origin, None, n)]
         out['end_cap'] = [('plane', origin, None, rotate(n, axis, angle))]
     return out
+
+
+def moved(turns: list, by, p, point: bool = True):
+    """A world point (or a direction) after ``turns`` [(axis, degrees)] about the world axes and then ``by`` (Reverie 0.10)."""
+    for axis, angle in turns:
+        p = rotate(p, axis, angle)
+    return add(p, by) if point else p
+
+
+def move_signatures(signatures: dict, turns: list, by) -> dict:
+    def one(s):
+        if s[0] == 'face_point':
+            return ('face_point', moved(turns, by, s[1]))
+        rest = [None if v is None else moved(turns, by, v, False) for v in s[2:]]
+        return (s[0], moved(turns, by, s[1]), *rest)
+    return {name: [one(s) for s in rows] for name, rows in signatures.items()}
+
+
+def coil_signatures(sketch: dict, axis: str, pitch: float, turns: float, hand: str) -> dict:
+    n = PLANE_FRAMES[sketch['plane']][2]
+    angle = 360 * turns * (1 if hand == 'right' else -1)
+    way = scale(AXIS_VECTORS[axis], pitch * turns)
+    return {'start_cap': [('plane', (0.0, 0.0, 0.0), None, n)], 'end_cap': [('plane', way, None, rotate(n, axis, angle))]}
+
+
+def pipe_way(points: list, bend: float) -> tuple[list, float]:
+    """The centre line of a pipe: [('line', a, b) | ('arc', a, middle, b)], and its length."""
+    def unit(a, b):
+        d = math.dist(a, b)
+        return tuple((y - x) / d for x, y in zip(a, b))
+    out, length, here = [], 0.0, points[0]
+    for k in range(1, len(points) - 1):
+        p = points[k]
+        into, away = unit(points[k - 1], p), unit(p, points[k + 1])
+        cross_ = (into[1] * away[2] - into[2] * away[1], into[2] * away[0] - into[0] * away[2], into[0] * away[1] - into[1] * away[0])
+        turn = math.atan2(math.hypot(*cross_), sum(a * b for a, b in zip(into, away)))
+        if turn < math.radians(0.001):  # as the compiler has it: no corner
+            continue
+        back = bend * math.tan(turn / 2)
+        a, b = add(p, scale(into, -back)), add(p, scale(away, back))
+        inward = unit((0.0, 0.0, 0.0), tuple(y - x for x, y in zip(into, away)))
+        middle = add(p, scale(inward, bend / math.cos(turn / 2) - bend))
+        if math.dist(here, a) > 1e-7:
+            out.append(('line', here, a))
+            length += math.dist(here, a)
+        out.append(('arc', a, middle, b))
+        length += bend * turn
+        here = b
+    if math.dist(here, points[-1]) > 1e-7:
+        out.append(('line', here, points[-1]))
+        length += math.dist(here, points[-1])
+    return out, length
+
+
+def pipe_signatures(points: list) -> dict:
+    return {'start_cap': [('plane', points[0], None, tuple(b - a for a, b in zip(points[0], points[1])))],
+            'end_cap': [('plane', points[-1], None, tuple(b - a for a, b in zip(points[-2], points[-1])))]}
 
 
 def sweep_signatures(profile: dict, path: dict) -> dict[str, list]:

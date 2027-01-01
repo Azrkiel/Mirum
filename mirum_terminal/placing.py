@@ -531,7 +531,7 @@ def _new_joint(placing: Placing, edit: dict) -> Change:
     after = max(k for k, i in enumerate(items) if i in placing.placed.values() or i in placing.joints.values()) + 1
     items = [*items[:after], joint, *items[after:]]
     items += _parsed(f'check moves({name});', '0.7')
-    model = placing.model.changed(placing.unit, steps._write(replace(placing.program, version='0.7'), items))
+    model = placing.model.changed(placing.unit, steps._write(replace(placing.program, version='0.10' if placing.program.version == '0.10' else '0.7'), items))
     return Change(model, f'Made {label(item.name)} {"turn" if kind == "hinge" else "slide"}', item.name)
 
 

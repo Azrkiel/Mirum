@@ -90,6 +90,7 @@ class Segment:
     end: Point
     via: Point | None = None
     origin: int = 0
+    through: tuple = ()  # Reverie 0.10: the points of a curve between its ends, or of a loop after its first
 
 
 def cross(o: Point, a: Point, b: Point) -> Fraction:

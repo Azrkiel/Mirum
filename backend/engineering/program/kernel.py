@@ -365,7 +365,7 @@ class ExecutionLockV0_2(IRModel):
     def _consistent(self):
         # R17 beam locks predate integration. Only a v0.1 beam can read that historical
         # identity here. New locks are produced by registry_for_capability, never this alias.
-        from .registry import CONSTRUCT_REGISTRY_VERSION, IMPORT_REGISTRY_VERSION, WIDE_BEAM_REGISTRY_VERSION
+        from .registry import CONSTRUCT_REGISTRY_VERSION, IMPORT_REGISTRY_VERSION, REGISTRY_VERSION_V0_11, WIDE_BEAM_REGISTRY_VERSION
         from .wide_beam_bridge import CAPABILITY_VERSION, PLAN_ADAPTER_VERSION
         if self.capability_id == WIDE_BEAM_ID:
             if (self.registry_version not in (WIDE_BEAM_REGISTRY_VERSION, CONSTRUCT_REGISTRY_VERSION)
@@ -373,7 +373,7 @@ class ExecutionLockV0_2(IRModel):
                     or self.capability_version != CAPABILITY_VERSION
                     or self.backend_lock.adapter_version != PLAN_ADAPTER_VERSION):
                 _bad('inconsistent wide-beam execution lock', 'registry_version')
-        elif self.registry_version in (WIDE_BEAM_REGISTRY_VERSION, CONSTRUCT_REGISTRY_VERSION, IMPORT_REGISTRY_VERSION):
+        elif self.registry_version in (WIDE_BEAM_REGISTRY_VERSION, CONSTRUCT_REGISTRY_VERSION, IMPORT_REGISTRY_VERSION, REGISTRY_VERSION_V0_11):
             _bad('registry does not belong to this capability lock', 'registry_version')
         if self.backend_lock.mode != 'native':
             _bad('a mock backend lock can never be part of an execution lock', 'backend_lock.mode')

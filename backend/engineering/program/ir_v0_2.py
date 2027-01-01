@@ -75,13 +75,14 @@ ListV2.model_rebuild()
 Operation = Literal['construct.sketch', 'construct.extrude', 'construct.revolve', 'construct.boolean',
                     'construct.fillet', 'construct.chamfer', 'construct.shell', 'construct.pattern',
                     'construct.sweep', 'construct.loft',
-                    'part.import']  # Reverie 0.4 (U2): an imported part, registry v0_9 only
+                    'part.import',  # Reverie 0.4 (U2): an imported part, registry v0_9 only
+                    'construct.move', 'construct.coil', 'construct.pipe', 'construct.group']  # Reverie 0.10, registry v0_11
 
 
 class StepV2(IRModel):
     id: StepId
     operation: Operation
-    operation_version: Literal['0.2.0']
+    operation_version: Literal['0.2.0', '0.10.0']  # 0.10.0: Reverie 0.10
     args: dict[Annotated[str, StringConstraints(pattern=r'^[a-z][a-z0-9_]{0,63}$')], ValueV2]
     inputs: tuple[StepId, ...] = ()
     produces: Literal['sketch_closed', 'sketch_open', 'solid', 'solid_set']
@@ -153,12 +154,12 @@ class ProvenanceV2(IRModel):
 
 class ProgramIRV0_2(IRModel):
     schema_version: Literal['mirum_program_ir_v0_2']
-    language_version: Literal['0.2', '0.3', '0.4', '0.5']  # 0.3 (Reverie R1) adds arithmetic, 0.4 (M3) components; the IR
+    language_version: Literal['0.2', '0.3', '0.4', '0.5', '0.10']  # 0.3 (Reverie R1) adds arithmetic, 0.4 (M3) components; the IR
     compiler_version: Literal['mirum_mel_compiler_v0_2', 'mirum_mel_compiler_v0_3',  # records folded, expanded
-                              'mirum_mel_compiler_v0_4', 'mirum_mel_compiler_v0_5']  # values only
+                              'mirum_mel_compiler_v0_4', 'mirum_mel_compiler_v0_5', 'mirum_mel_compiler_v0_10']  # values only
     # Reverie 0.4 (U2): v0_9 is v0_8 plus part.import; a unit uses it only when it imports a part, so every other
     # record (0.2 to 0.4) keeps v0_8 and its bytes
-    registry_version: Literal['mirum_operation_registry_v0_8', 'mirum_operation_registry_v0_9']
+    registry_version: Literal['mirum_operation_registry_v0_8', 'mirum_operation_registry_v0_9', 'mirum_operation_registry_v0_11']
     design: Annotated[str, StringConstraints(pattern=r'^[a-z][a-z0-9_]{0,63}$')]
     construction: ConstructionGraphV0_2
     names: tuple[NameV2, ...] = ()
@@ -173,11 +174,15 @@ class ProgramIRV0_2(IRModel):
         if self.construction.steps[-1].id != self.output or ids[self.output].produces != 'solid':
             raise ProgramError('IR010', 'output must be the last step and produce a solid', 'output')
         imports = [s for s in self.construction.steps if s.operation == 'part.import']
-        if bool(imports) != (self.registry_version == 'mirum_operation_registry_v0_9'):
+        later = self.language_version == '0.10'  # Reverie 0.10 has one registry, with imports and without
+        if (self.registry_version == 'mirum_operation_registry_v0_11') != later or (
+                not later and any(s.operation_version != '0.2.0' for s in self.construction.steps)):
+            raise ProgramError('IR010', 'registry v0_11 and its operations are used exactly by Reverie 0.10', 'registry_version')
+        if not later and bool(imports) != (self.registry_version == 'mirum_operation_registry_v0_9'):
             raise ProgramError('IR010', 'registry v0_9 is used exactly when a unit imports a part',
                                'registry_version')
         for s in imports:
-            if self.language_version not in ('0.4', '0.5') or sorted(s.args) != ['content_sha256', 'interface_sha256', 'part'] \
+            if self.language_version not in ('0.4', '0.5', '0.10') or sorted(s.args) != ['content_sha256', 'interface_sha256', 'part'] \
                     or any(s.args[k].kind != 'text' for k in s.args) or s.inputs or s.produces != 'solid':
                 raise ProgramError('IR010', f'part.import step {s.id!r} is malformed', 'construction')
         return self

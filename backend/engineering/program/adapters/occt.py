@@ -516,7 +516,7 @@ def parse_measure_stdout(stdout: Any, *, want_mesh: bool) -> MeasureOutcome:
 CONSTRUCT_ADAPTER_VERSION = 'occt-construct-0.2.0'
 _CONSTRUCT_WORKER = Path(__file__).with_name('_occt_construct_worker.py')
 _CONSTRUCT_KINDS = ('sketch', 'extrude', 'revolve', 'boolean', 'fillet', 'chamfer', 'shell', 'pattern', 'sweep',
-                    'loft')
+                    'loft', 'move', 'coil', 'pipe', 'group')  # the last four: Reverie 0.10
 # backend -> construction step kinds it can execute. Only OCCT executes construction steps in 0.2.
 CONSTRUCT_BACKENDS: Mapping[str, frozenset] = {
     'occt': frozenset(_CONSTRUCT_KINDS) | {'import'},  # 'import': MEL 0.4 (U2) part.import
@@ -569,9 +569,9 @@ def construct_supports(ir, backend: str) -> ConstructSupport:
     """Pure support check of a ProgramIR v0.2 for ``backend``: every step's operation must be executable in
     registry v0_8 and its kind supported by the backend. The first unsupported step is reported."""
     from ..errors import ProgramError
-    from ..registry import CONSTRUCT_REGISTRY, IMPORT_REGISTRY
+    from ..registry import CONSTRUCT_REGISTRY, IMPORT_REGISTRY, REGISTRY_V0_11
     kinds = CONSTRUCT_BACKENDS.get(backend, frozenset())
-    registry = IMPORT_REGISTRY if ir.registry_version == IMPORT_REGISTRY.version else CONSTRUCT_REGISTRY
+    registry = {r.version: r for r in (IMPORT_REGISTRY, REGISTRY_V0_11)}.get(ir.registry_version, CONSTRUCT_REGISTRY)
     for step in ir.construction.steps:
         kind = step.operation.split('.', 1)[1]
         try:
