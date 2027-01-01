@@ -388,11 +388,11 @@ def _tuned(job):
     return tune(step, rounds=rounds, many=many, seed=seed)
 
 
-def refine(grown: Grown, solver, *, pool, rounds=3, last=60, many=16, copies=3, seed=1, say=lambda text: None) -> dict:
-    """One finalist: solved in 3D, set right under its skin for that air, searched on nearby with the learned air that now knows this solution too, solved again, and so on. ``solver(car, fast)`` gives ``flow.solve``'s answer.
+def refine(grown: Grown, solver, *, pool, rounds=3, last=60, many=16, copies=3, slopes=6, extra=(), seed=1, say=lambda text: None) -> dict:
+    """One finalist: solved in 3D, set right under its skin for that air, searched on nearby with the learned air that now knows this solution too, solved again, and so on. ``solver(car, fast)`` gives ``flow.solve``'s answer. ``extra``: what was solved before of other cars, each as ``lesson`` gives it.
 
     Returns the car with the best value that a 3D solution of that very car stands behind."""
-    done, now, extra = [], grown, ()
+    done, now = [], grown
     for r in range(rounds + 1):
         car = Built(now.plan, decode(now.numbers))
         solved = tuple(solver(car, fast) for fast in (False, True))
@@ -406,7 +406,7 @@ def refine(grown: Grown, solver, *, pool, rounds=3, last=60, many=16, copies=3, 
         fixes = {id(d): tuple({'extra': extra, 'off': _off(d, fast, extra)} for fast in (False, True)) for d in done}
         starts = sorted(done, key=lambda d: d['value'])[:2]  # from the best, and from the one after it
         tasks = [(q['plan'], q['numbers'], 0.05 / (1 + 0.5 * r), last, many, seed * 977 + 31 * r + k, grown.born, fixes[id(q)]) for k in range(copies) for q in (starts[k % len(starts)],)]
-        found = list(pool.map(grow, tasks))
+        found = list(pool.map(slid, [(g.plan, g.numbers, task[-1], slopes, g.born) for g, task in zip(pool.map(grow, tasks), tasks)]))
         now = min(found, key=lambda g: g.value)
     best = stiffened(min(done, key=lambda d: d['value']))
     return {**best, 'steps': done, 'born': grown.born}
