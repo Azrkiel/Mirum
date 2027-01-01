@@ -8,9 +8,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 from basic import Program
-from pretend_solidworks import SolidWorks
+from engines.complete.mir import Group, Part
+from pretend_solidworks import SolidWorks, arc_of
+from test_solidworks_engine import ALL, HERE, Made, machine
 
+from engineering.program.adapters import _occt_construct_worker as occt
 from mirum_terminal import build, reverie, solidworks
+from mirum_terminal.solidworks import curves, engine
 
 cq = pytest.importorskip('cadquery')
 
@@ -23,6 +27,9 @@ RIGHT = 'Every step has the volume and the place that it has in Mirum.'
 class Solids:
     """Bodies as solids of the CAD kernel."""
 
+    def __init__(self):
+        occt._load_occ()
+
     @staticmethod
     def _wire(outline, n):
         edges = []
@@ -30,12 +37,16 @@ class Solids:
             at = [cq.Vector(*p) for p in side[1:] if isinstance(p, tuple)]
             if side[0] == 'circle':
                 edges.append(cq.Edge.makeCircle(side[2], at[0], cq.Vector(*n)))
+            elif side[0] == 'curve':
+                edges.append(cq.Edge.makeSpline(at))
             else:
                 edges.append((cq.Edge.makeLine if side[0] == 'line' else cq.Edge.makeThreePointArc)(*at))
         return cq.Wire.assembleEdges(edges)
 
     def measure(self, s):
-        return s.Volume(), s.Center().toTuple()
+        props = occt.volume_properties(s.wrapped)
+        c = props.CentreOfMass()
+        return props.Mass(), (c.X(), c.Y(), c.Z())
 
     def extrude(self, outline, n, by):
         return cq.Solid.extrudeLinear(self._wire(outline, n), [], cq.Vector(*by))
@@ -51,14 +62,60 @@ class Solids:
         return s.rotate(cq.Vector(0, 0, 0), cq.Vector(*axis), angle)
 
     def combine(self, how, a, rest):
-        made = {'union': a.fuse, 'subtract': a.cut, 'intersect': a.intersect}[how](*rest).clean()
+        # The kernel now and then loses a body in one go. Mirum's own worker sees that and tries again.
+        made = cq.Shape.cast(occt._sure_boolean(how, [s.wrapped for s in a.Solids()], [s.wrapped for r in rest for s in r.Solids()], 'test'))
         return made.Solids()[0] if len(made.Solids()) == 1 else made
 
     def loft(self, outlines):
-        return cq.Solid.makeLoft([self._wire(*o) for o in outlines], len(outlines) == 2)
+        from OCP.BRepOffsetAPI import BRepOffsetAPI_ThruSections
+        maker = BRepOffsetAPI_ThruSections(True, len(outlines) == 2, 1e-6)
+        for outline in outlines:
+            maker.AddWire(self._wire(*outline).wrapped)
+        maker.CheckCompatibility(False)
+        maker.Build()
+        return cq.Shape.cast(maker.Shape()).Solids()[0]
 
     def sweep(self, outline, n, path):
         return cq.Solid.sweep(self._wire(outline, n), [], self._wire(path, n))
+
+    def tube(self, way, radius):
+        from OCP.BRepOffsetAPI import BRepOffsetAPI_MakePipe
+        a, b = (np.array(p) for p in way[0][1:3])
+        first = b - a if way[0][0] == 'line' else arc_of(*way[0][1:])[2]
+        ring = cq.Face.makeFromWires(cq.Wire.assembleEdges([cq.Edge.makeCircle(radius, cq.Vector(*a), cq.Vector(*first))]))
+        return cq.Shape.cast(BRepOffsetAPI_MakePipe(self._wire(way, None).wrapped, ring.wrapped).Shape()).Solids()[0]
+
+    def coil(self, outline, n, helix):
+        """The profile goes round with the axis as its steady direction, from where the sketch is."""
+        from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeWire
+        from OCP.BRepLib import BRepLib
+        from OCP.BRepOffsetAPI import BRepOffsetAPI_MakePipeShell
+        from OCP.Geom import Geom_CylindricalSurface
+        from OCP.Geom2d import Geom2d_Line
+        from OCP.gp import gp_Ax3, gp_Dir, gp_Dir2d, gp_Pnt, gp_Pnt2d
+        from OCP.TopExp import TopExp
+        out, along = helix['start'] - helix['centre'], gp_Dir(*map(float, helix['along']))
+        surface = Geom_CylindricalSurface(gp_Ax3(gp_Pnt(*map(float, helix['centre'])), along, gp_Dir(*map(float, out))), float(np.linalg.norm(out)))
+        line = Geom2d_Line(gp_Pnt2d(0, 0), gp_Dir2d(math.tau if helix['right'] else -math.tau, helix['pitch']))
+        one, maker, first = math.hypot(math.tau, helix['pitch']), BRepBuilderAPI_MakeWire(), None
+        for k in range(math.ceil(helix['turns'])):
+            edge = BRepBuilderAPI_MakeEdge(line, surface, k * one, min(k + 1, helix['turns']) * one).Edge()
+            BRepLib.BuildCurves3d_s(edge)
+            maker.Add(edge)
+            first = first or edge
+        pipe = BRepOffsetAPI_MakePipeShell(maker.Wire())
+        pipe.SetMode(along)
+        pipe.SetTolerance(1e-5, 1e-5, 1e-3)
+        pipe.Add(self._wire(outline, n).wrapped, TopExp.FirstVertex_s(first), False, False)
+        pipe.Build()
+        pipe.MakeSolid()
+        made = cq.Shape.cast(pipe.Shape()).Solids()[0]
+        BRepLib.OrientClosedSolid_s(made.wrapped)
+        return made
+
+    def furthest(self, s, way):
+        points = np.array([v.toTuple() for v in s.tessellate(.01, .05)[0]])
+        return points[np.argmax(points @ np.asarray(way))]
 
     # edges and faces: found again by a point in the middle, because a rebuild makes new ones
 
@@ -239,6 +296,45 @@ design part {
     program = Program(made.text)
     program.run(SolidWorks(lazy))
     assert 'Step "round" does not have the volume' in program.said[0]
+
+
+def test_many_parts_come_back_as_the_same_solids_and_go_together(tmp_path):
+    """Threads, pipes, curves, turns and smooth lofts, measured and made by the CAD kernel, in one macro with its folder."""
+    tree = machine()
+    made = Made(tree, Solids(), engine.measure(tree, workers=2)).at(tmp_path / 'out')
+    assert made.run().startswith(ALL), made.said
+    for name, part in tree.parts().items():
+        ir = reverie.compile_design(part.text().encode()).ir.model_dump(mode='json', exclude_none=True)
+        body, = made.disk[f'{HERE}SolidWorks\\{name}.SLDPRT'].bodies()
+        want = made.measured[name][ir['output']]
+        volume, middle = made.kernel.measure(body.shape)
+        assert volume == pytest.approx(want[0], rel=5e-4) and middle == pytest.approx(want[1], abs=.01)
+
+
+def test_a_part_that_mirum_cannot_build_is_named():
+    top = Group('whole')
+    apart = Part('apart', 'steel', 'loads', 'for a test')
+    apart.join(apart.box((0, 1), (0, 1), (0, 1)), apart.box((5, 6), (0, 1), (0, 1)))
+    top.put(apart)
+    with pytest.raises(ValueError, match='could not build apart: .*2 solids'):
+        engine.measure(top, workers=1)
+
+
+@pytest.mark.parametrize('closed', [True, False])
+def test_the_curve_that_the_macro_draws_is_the_one_that_mirum_builds(closed):
+    from OCP.BRepAdaptor import BRepAdaptor_Curve
+    points = [(10, 0), (7, 8), (0, 9), (-8, 5), (-9, -3), (-2, -8), (6, -6)]
+    sides = [('loop', points)] if closed else [points[0], ('curve', points[1:])]
+    p = Part('a', 'steel', 'loads', 'for a test')
+    p.extrude(p.outline(sides), 5)
+    ir = reverie.compile_design(p.text().encode()).ir.model_dump(mode='json', exclude_none=True)
+    occt._load_occ()
+    solid = cq.Shape.cast(occt.build(ir)[0][ir['output']])
+    edges = [e for e in solid.Edges() if e.geomType() == 'BSPLINE' and abs(e.Center().z) < 1e-6]
+    assert edges
+    drawn = np.array([q for stretch in curves.through(points, closed, None) for q in stretch])
+    for x, y in drawn[:, :2]:
+        assert min(e.distance(cq.Vertex.makeVertex(float(x), float(y), 0)) for e in edges) < 1e-6
 
 
 def test_the_command_writes_the_same_script_as_the_build(tmp_path):

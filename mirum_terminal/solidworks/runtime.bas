@@ -13,7 +13,24 @@ Dim Skipped As Boolean
 Dim Notes As String
 Dim NoteCount As Long
 Dim AskSize As Boolean
+Dim AskDriven As Boolean
 Dim Trace As String
+
+' Carry: a step that fails costs what is made from it and no more. Quick: bodies are known by their names too, so that a
+' part of a thousand steps does not measure every body at every step. The script of an engine turns both on.
+Dim Carry As Boolean
+Dim Quick As Boolean
+Dim Follows As Long
+Dim PlaceRight As Boolean
+Dim FarOff As Double
+Dim WideCount As Long
+Dim WarnCount As Long
+Dim StepLog As String
+Dim Known As Object
+Dim NewOnes() As Object
+Dim NewCount As Long
+Dim BodyTags() As Variant
+Dim Bases(3) As Object
 
 Dim FeatureNames() As String
 Dim Features() As Object
@@ -43,6 +60,20 @@ Dim LinkTexts() As String
 Dim LinkWas() As Double
 Dim LinkCount As Long
 
+Dim TurnWay As Long
+Dim TurnFirst As Long
+Dim CoilWay As Long
+
+Dim WayX() As Double
+Dim WayY() As Double
+Dim WayZ() As Double
+Dim WayCount As Long
+Dim PieceBent() As Boolean
+Dim Pieces() As Variant
+Dim PieceCount As Long
+Dim CurveAt() As Double
+Dim CurveCount As Long
+
 Dim WantKind() As String
 Dim WantX() As Double
 Dim WantY() As Double
@@ -64,10 +95,33 @@ Sub Tell(ByVal text As String)
     Trace = Trace & text & vbCrLf
 End Sub
 
+Sub AddLine(ByVal path As String, ByVal text As String)
+    Open path For Append As #1
+    Print #1, text
+    Close #1
+End Sub
+
 Sub Halt(ByVal text As String)
     If Not Halted Then
         Halted = True
-        Note "Stopped at step """ & StepName & """: " & text
+        If Carry Then
+            Note "Step """ & StepName & """ is missing: " & text
+        Else
+            Note "Stopped at step """ & StepName & """: " & text
+        End If
+    End If
+End Sub
+
+' For a step that cannot be made because something it is made from is missing already.
+Sub Follow(ByVal id As String)
+    If Not Halted Then
+        If Carry Then
+            Halted = True
+            Follows = Follows + 1
+            Tell "step " & StepName & " needs " & id & ", which is missing"
+        Else
+            Halt "the body of step """ & id & """ is not there."
+        End If
     End If
 End Sub
 
@@ -76,14 +130,36 @@ Sub Begin(ByVal id As String)
     Doing = "starting the step"
     Skipped = False
     Tell "step " & id
+    If StepLog <> "" Then
+        AddLine StepLog, "  " & id
+    End If
     Set LastFeature = Newest("")
-    Before = AllKeys(0)
+    If Not Quick Then
+        Before = AllKeys(0)
+    End If
 End Sub
 
 Sub Done(ByVal n As Long)
-    If Not Halted And Not Skipped Then
+    If Halted And Carry Then
+        Recover 0
+    ElseIf Not Halted And Not Skipped Then
         StepsDone = StepsDone + 1
     End If
+End Sub
+
+' Leaves a step that did not work, so that the next one can start.
+Sub Recover(ByVal n As Long)
+    On Error Resume Next
+    Part.SketchManager.AddToDB = False
+    Part.ClearSelection2 True
+    If Not Part.SketchManager.ActiveSketch Is Nothing Then
+        Part.SketchManager.InsertSketch True
+    End If
+    WantCount = 0
+    WayCount = 0
+    PieceCount = 0
+    CurveCount = 0
+    Halted = False
 End Sub
 
 Sub Unsupported(ByVal id As String, ByVal why As String)
@@ -93,22 +169,23 @@ End Sub
 
 ' ---------------------------------------------------------------- the new part
 
-Function PartTemplate(ByVal n As Long) As String
+' Where SolidWorks keeps a default template: 8 for parts (.prtdot) and 9 for assemblies (.asmdot). The loop finds it if a
+' version moved it.
+Function Template(ByVal usual As Long, ByVal ending As String) As String
     Dim k As Long
     Dim path As String
-    PartTemplate = ""
-    ' 8 is where SolidWorks keeps the default part template. The loop finds it if a version moved it.
+    Template = ""
     For k = -1 To 40
         path = ""
         On Error Resume Next
         If k = -1 Then
-            path = App.GetUserPreferenceStringValue(8)
+            path = App.GetUserPreferenceStringValue(usual)
         Else
             path = App.GetUserPreferenceStringValue(k)
         End If
         On Error GoTo 0
-        If LCase(Right(path, 7)) = ".prtdot" Then
-            PartTemplate = path
+        If LCase(Right(path, Len(ending))) = ending Then
+            Template = path
             Exit Function
         End If
     Next k
@@ -120,7 +197,7 @@ Sub Start(ByVal count As Long)
     StepName = "new part"
     Doing = "opening a new part"
     Set App = Application.SldWorks
-    path = PartTemplate(0)
+    path = Template(8, ".prtdot")
     Set Part = Nothing
     On Error Resume Next
     If path <> "" Then
@@ -138,6 +215,40 @@ Sub Start(ByVal count As Long)
     ' Stops the box that asks for a value each time a dimension is added.
     AskSize = App.GetUserPreferenceToggle(10)
     App.SetUserPreferenceToggle 10, False
+    ' And the box that asks what to do with a size too many.
+    AskDriven = App.GetUserPreferenceToggle(100)
+    App.SetUserPreferenceToggle 100, False
+End Sub
+
+' Forgets the part before, for a script that makes several.
+Sub Forget(ByVal n As Long)
+    Dim k As Long
+    Halted = False
+    Skipped = False
+    Notes = ""
+    NoteCount = 0
+    Follows = 0
+    WideCount = 0
+    WarnCount = 0
+    Trace = ""
+    StepsDone = 0
+    FeatureCount = 0
+    BodyCount = 0
+    LinkCount = 0
+    WantCount = 0
+    WayCount = 0
+    PieceCount = 0
+    CurveCount = 0
+    NewCount = 0
+    Set LastFeature = Nothing
+    Set Known = Nothing
+    For k = 1 To 3
+        Set Bases(k) = Nothing
+    Next k
+    Quick = False
+    On Error Resume Next
+    Set Known = CreateObject("Scripting.Dictionary")
+    Quick = Not Known Is Nothing
 End Sub
 
 ' Equations read a plain number in the units of the part, and a new part has the units of its template, such as inches.
@@ -167,6 +278,7 @@ End Sub
 Sub Restore(ByVal n As Long)
     On Error Resume Next
     App.SetUserPreferenceToggle 10, AskSize
+    App.SetUserPreferenceToggle 100, AskDriven
     Part.SketchManager.AddToDB = False
 End Sub
 
@@ -175,6 +287,23 @@ End Sub
 Function Newest(ByVal kind As String) As Object
     Dim f As Object
     Set Newest = Nothing
+    ' What is new comes after what was the last one. A long part would be slow to read from its start each time.
+    If Not LastFeature Is Nothing Then
+        On Error Resume Next
+        Set f = LastFeature.GetNextFeature
+        On Error GoTo 0
+        Do While Not f Is Nothing
+            If kind = "" Then
+                Set Newest = f
+            ElseIf f.GetTypeName2 = kind Then
+                Set Newest = f
+            End If
+            Set f = f.GetNextFeature
+        Loop
+        If Not Newest Is Nothing Then
+            Exit Function
+        End If
+    End If
     Set f = Part.FirstFeature
     Do While Not f Is Nothing
         If kind = "" Then
@@ -213,9 +342,10 @@ End Sub
 Function FeatureIndex(ByVal id As String) As Long
     Dim k As Long
     FeatureIndex = 0
-    For k = 1 To FeatureCount
+    For k = FeatureCount To 1 Step -1
         If FeatureNames(k) = id Then
             FeatureIndex = k
+            Exit For
         End If
     Next k
 End Function
@@ -230,7 +360,18 @@ End Sub
 
 Sub SelectFeature(ByVal id As String, ByVal more As Boolean, ByVal mark As Long)
     Dim ok As Boolean
-    ok = Features(FeatureIndex(id)).Select2(more, mark)
+    Dim k As Long
+    k = FeatureIndex(id)
+    If k > 0 Then
+        If Features(k) Is Nothing Then
+            k = 0
+        End If
+    End If
+    If k = 0 Then
+        Follow id
+        Exit Sub
+    End If
+    ok = Features(k).Select2(more, mark)
     If Not ok Then
         Tell "could not select " & id
     End If
@@ -299,7 +440,10 @@ Function BasePlane(ByVal axis As Long) As Object
     Dim inOrder As Object
     Dim along As Double
     Dim count As Long
-    Set BasePlane = Nothing
+    Set BasePlane = Bases(axis)
+    If Not Bases(axis) Is Nothing Then
+        Exit Function
+    End If
     Set inOrder = Nothing
     count = 0
     Set f = Part.FirstFeature
@@ -312,6 +456,7 @@ Function BasePlane(ByVal axis As Long) As Object
             If PlaneFaces(f, along) = axis Then
                 If Abs(along) < 0.00000001 Then
                     Set BasePlane = f
+                    Set Bases(axis) = f
                     Exit Function
                 End If
             End If
@@ -340,7 +485,7 @@ Function OffsetPlane(ByVal id As String, ByVal axis As Long, ByVal at As Double,
             Set made1 = Part.FeatureManager.InsertRefPlane(8, Abs(at) / 1000, 0, 0, 0, 0)
         End If
         Set f = Newest("RefPlane")
-        If f.Name <> LastFeature.Name Then
+        If f.Name <> LastFeature.Name And FeatureIndex(f.Name) = 0 Then
             If PlaneFaces(f, along) = axis Then
                 If Abs(along - at / 1000) < 0.0000001 Then
                     Keep id, f
@@ -432,6 +577,7 @@ Sub SketchOn(ByVal id As String, ByVal plane As String, ByVal offset As Double, 
         Halt "SolidWorks did not open a sketch."
         Exit Sub
     End If
+    CurveCount = 0
     Set ToSketch = Sketch.ModelToSketchTransform
     a = OnSketch(0, 0)
     b = OnSketch(1000, 0)
@@ -504,6 +650,75 @@ Sub CircleSide(ByVal u As Double, ByVal v As Double, ByVal radius As Double)
     End If
     c = OnSketch(u, v)
     AddSide Part.SketchManager.CreateCircleByRadius(c(0), c(1), 0, radius / 1000)
+End Sub
+
+' The next point of a free curve, between its two corners.
+Sub CurvePoint(ByVal u As Double, ByVal v As Double)
+    Dim p As Variant
+    If Halted Then
+        Exit Sub
+    End If
+    p = OnSketch(u, v)
+    CurveCount = CurveCount + 1
+    ReDim Preserve CurveAt(3 * CurveCount + 2)
+    CurveAt(3 * CurveCount) = p(0)
+    CurveAt(3 * CurveCount + 1) = p(1)
+    CurveAt(3 * CurveCount + 2) = 0
+End Sub
+
+' A free curve from corner to corner through the points that were given.
+Sub CurveSide(ByVal first As Long, ByVal second As Long)
+    Dim p As Variant
+    Dim given As Variant
+    Dim made1 As Object
+    Dim turn As Long
+    Doing = "drawing a curve"
+    If Halted Then
+        Exit Sub
+    End If
+    p = OnSketch(CornerU(first), CornerV(first))
+    CurveAt(0) = p(0)
+    CurveAt(1) = p(1)
+    CurveAt(2) = 0
+    CurvePoint CornerU(second), CornerV(second)
+    given = CurveAt
+    Set made1 = Nothing
+    For turn = 1 To 3
+        If made1 Is Nothing Then
+            On Error Resume Next
+            If turn = 3 Then
+                Set made1 = Part.SketchManager.CreateSpline((given))
+            Else
+                Set made1 = Part.SketchManager.CreateSpline2((given), turn = 1)
+            End If
+            On Error GoTo 0
+        End If
+    Next turn
+    CurveCount = 0
+    AddSide made1
+End Sub
+
+' Holds an outline where it is drawn, when it has too many sides or too free a shape to give each corner its size.
+Sub FixSketch(ByVal n As Long)
+    Dim all As Variant
+    Dim k As Long
+    Dim ok As Boolean
+    Doing = "fixing the sketch"
+    If Halted Then
+        Exit Sub
+    End If
+    Part.ClearSelection2 True
+    For k = 1 To SideCount
+        ok = Sides(k).Select4(True, Nothing)
+    Next k
+    all = Sketch.GetSketchPoints2
+    If IsArray(all) Then
+        For k = LBound(all) To UBound(all)
+            ok = all(k).Select4(True, Nothing)
+        Next k
+    End If
+    Part.SketchAddConstraints "sgFIXED"
+    Part.ClearSelection2 True
 End Sub
 
 ' The points of the open sketch at one place. Gives how many there are.
@@ -740,9 +955,10 @@ End Function
 Function BodyIndex(ByVal id As String) As Long
     Dim k As Long
     BodyIndex = 0
-    For k = 1 To BodyCount
+    For k = BodyCount To 1 Step -1
         If BodyNames(k) = id Then
             BodyIndex = k
+            Exit For
         End If
     Next k
 End Function
@@ -754,10 +970,102 @@ Sub KeepBodies(ByVal id As String, ByVal keys As Variant)
         BodyCount = BodyCount + 1
         ReDim Preserve BodyNames(BodyCount)
         ReDim Preserve BodyKeys(BodyCount)
+        ReDim Preserve BodyTags(BodyCount)
         k = BodyCount
     End If
     BodyNames(k) = id
     BodyKeys(k) = keys
+    BodyTags(k) = NoTags(0)
+End Sub
+
+Function NoTags(ByVal n As Long) As Variant
+    Dim tags() As String
+    ReDim tags(0)
+    NoTags = tags
+End Function
+
+' Whether there are bodies of this step to work with.
+Function Has(ByVal id As String) As Boolean
+    Dim k As Long
+    Has = False
+    k = BodyIndex(id)
+    If k > 0 Then
+        Has = UBound(BodyKeys(k)) > 0
+    End If
+End Function
+
+' The same, for a step that cannot go on without them.
+Function Ready(ByVal id As String) As Boolean
+    Ready = Has(id) And Not Halted
+    If Not Has(id) Then
+        Follow id
+    End If
+End Function
+
+' And for the sketch or the axis of a step.
+Function Drawn(ByVal id As String) As Boolean
+    Dim k As Long
+    Drawn = False
+    k = FeatureIndex(id)
+    If k > 0 Then
+        Drawn = Not Features(k) Is Nothing
+    End If
+    If Not Drawn Then
+        Follow id
+    End If
+End Function
+
+' Gives one step the bodies of another.
+Sub SameBodies(ByVal id As String, ByVal source As String)
+    Dim tags As Variant
+    tags = BodyTags(BodyIndex(source))
+    KeepBodies id, BodyKeys(BodyIndex(source))
+    BodyTags(BodyIndex(id)) = tags
+End Sub
+
+' Writes down what SolidWorks calls the bodies of a step that has just been named.
+Sub TagBodies(ByVal id As String, ByVal a As String, ByVal b As String)
+    Dim tags() As String
+    Dim old As Variant
+    Dim j As Long
+    Dim k As Long
+    Dim turn As Long
+    If Not Quick Then
+        Exit Sub
+    End If
+    For turn = 1 To 2
+        k = 0
+        If turn = 1 And a <> "" Then
+            k = BodyIndex(a)
+        ElseIf turn = 2 And b <> "" Then
+            k = BodyIndex(b)
+        End If
+        If k > 0 Then
+            old = BodyTags(k)
+            For j = 1 To UBound(old)
+                If Known.Exists(old(j)) Then
+                    Known.Remove old(j)
+                End If
+            Next j
+        End If
+    Next turn
+    ReDim tags(NewCount)
+    For k = 1 To NewCount
+        tags(k) = NewOnes(k).Name
+        If Known.Exists(tags(k)) Or tags(k) = "" Then
+            Slow "two bodies are called " & tags(k)
+            Exit Sub
+        End If
+        Known.Add tags(k), BodyKeys(BodyIndex(id))(k)
+    Next k
+    BodyTags(BodyIndex(id)) = tags
+End Sub
+
+' Stops going by names, when they turn out not to tell bodies apart. Measuring every body is slow, but always right.
+Sub Slow(ByVal why As String)
+    Quick = False
+    Before = AllKeys(0)
+    Tell "bodies are measured from here on, because " & why
 End Sub
 
 ' Marks the bodies that have the keys of one step, one body for each key, and gives how many there are.
@@ -793,9 +1101,44 @@ End Function
 Function BodiesOf(ByVal id As String, ByVal other As String, ByRef found() As Object) As Long
     Dim bodies As Variant
     Dim taken() As Boolean
+    Dim tags As Variant
+    Dim keys As Variant
+    Dim key As Variant
+    Dim want1 As Object
+    Dim at As Long
+    Dim k As Long
     Dim n As Long
     BodiesOf = 0
+    at = BodyIndex(id)
+    If at = 0 Then
+        Exit Function
+    End If
     bodies = Part.GetBodies2(0, False)
+    If Quick And IsArray(bodies) Then
+        tags = BodyTags(at)
+        keys = BodyKeys(at)
+        n = 0
+        Set want1 = CreateObject("Scripting.Dictionary")
+        For k = 1 To UBound(tags)
+            want1.Add tags(k), k
+        Next k
+        For k = LBound(bodies) To UBound(bodies)
+            If want1.Exists(bodies(k).Name) Then
+                n = n + 1
+                ReDim Preserve found(n)
+                Set found(n) = bodies(k)
+            End If
+        Next k
+        If n = UBound(keys) And n > 0 Then
+            ' One of them is measured, to see that the names still hold.
+            key = KeyOf(found(1))
+            If SameKey(keys(want1.Item(found(1).Name)), key) Then
+                BodiesOf = n
+                Exit Function
+            End If
+        End If
+        Slow "the bodies of " & id & " are not where their names say"
+    End If
     If IsArray(bodies) Then
         ReDim taken(UBound(bodies))
         If other <> "" Then
@@ -818,6 +1161,10 @@ Function NewKeys(ByVal a As String, ByVal b As String) As Variant
     Dim k As Long
     Dim n As Long
     Doing = "measuring the bodies"
+    If Quick Then
+        NewKeys = NamedKeys(a, b)
+        Exit Function
+    End If
     now1 = AllKeys(0)
     ReDim gone(UBound(Before))
     ReDim fresh(UBound(now1))
@@ -867,7 +1214,93 @@ Function NewKeys(ByVal a As String, ByVal b As String) As Variant
     NewKeys = keys
 End Function
 
-' Whether bodies have the volume (mm3) and the centre (mm) that Mirum measured in its own copy of the part.
+Sub CountUp(ByVal list As Object, ByVal name As String, ByVal more As Long)
+    Dim n As Long
+    n = 0
+    If list.Exists(name) Then
+        n = list.Item(name)
+        list.Remove name
+    End If
+    list.Add name, n + more
+End Sub
+
+Function CountOf(ByVal list As Object, ByVal name As String) As Long
+    CountOf = 0
+    If list.Exists(name) Then
+        CountOf = list.Item(name)
+    End If
+End Function
+
+' The same by name: every body that was not there, and those of the steps that were used up if they are still there.
+Function NamedKeys(ByVal a As String, ByVal b As String) As Variant
+    Dim bodies As Variant
+    Dim keys() As Variant
+    Dim name As String
+    Dim spentA As Object
+    Dim seen As Object
+    Dim key As Variant
+    Dim old As Boolean
+    Dim k As Long
+    NewCount = 0
+    ReDim keys(0)
+    Set spentA = TagsOf(a, b)
+    bodies = Part.GetBodies2(0, False)
+    If IsArray(bodies) Then
+        Set seen = CreateObject("Scripting.Dictionary")
+        For k = LBound(bodies) To UBound(bodies)
+            CountUp seen, bodies(k).Name, 1
+        Next k
+        For k = LBound(bodies) To UBound(bodies)
+            name = bodies(k).Name
+            old = Known.Exists(name) And Not spentA.Exists(name)
+            If Not old Or CountOf(seen, name) > 1 Then
+                key = KeyOf(bodies(k))
+                If old Then
+                    ' Two bodies with one name: the one that was there still measures what it did.
+                    old = SameKey(Known.Item(name), key)
+                End If
+            End If
+            If Not old Then
+                NewCount = NewCount + 1
+                ReDim Preserve keys(NewCount)
+                ReDim Preserve NewOnes(NewCount)
+                keys(NewCount) = key
+                Set NewOnes(NewCount) = bodies(k)
+            End If
+        Next k
+    End If
+    NamedKeys = keys
+End Function
+
+Function TagsOf(ByVal a As String, ByVal b As String) As Object
+    Dim all As Object
+    Dim tags As Variant
+    Dim turn As Long
+    Dim at As Long
+    Dim k As Long
+    Set all = CreateObject("Scripting.Dictionary")
+    For turn = 1 To 2
+        at = 0
+        If turn = 1 And a <> "" Then
+            at = BodyIndex(a)
+        ElseIf turn = 2 And b <> "" Then
+            at = BodyIndex(b)
+        End If
+        If at > 0 Then
+            tags = BodyTags(at)
+            For k = 1 To UBound(tags)
+                If Not all.Exists(tags(k)) Then
+                    all.Add tags(k), k
+                End If
+            Next k
+        End If
+    Next turn
+    Set TagsOf = all
+End Function
+
+' Whether bodies have the volume (mm3) and the centre (mm) that Mirum measured in its own copy of the part. The two are
+' judged apart: PlaceRight says whether the centre is where it should be, and FarOff how far away it is, to tell which way
+' round a step has to go. A volume that is a little off says nothing about that.
 Function Fits(ByVal keys As Variant, ByVal volume As Double, ByVal x As Double, ByVal y As Double, ByVal z As Double, ByVal slack As Double, ByVal reach As Double) As Boolean
     Dim v As Double
     Dim cx As Double
@@ -875,6 +1308,8 @@ Function Fits(ByVal keys As Variant, ByVal volume As Double, ByVal x As Double, 
     Dim cz As Double
     Dim k As Long
     Fits = False
+    PlaceRight = False
+    FarOff = 1000000
     For k = 1 To UBound(keys)
         v = v + keys(k)(0)
         cx = cx + keys(k)(0) * keys(k)(1)
@@ -883,9 +1318,13 @@ Function Fits(ByVal keys As Variant, ByVal volume As Double, ByVal x As Double, 
     Next k
     If v > 0 Then
         Tell "volume " & v * 1000000000# & " (Mirum " & volume & "), centre " & cx / v * 1000 & " " & cy / v * 1000 & " " & cz / v * 1000 & " (Mirum " & x & " " & y & " " & z & ")"
-        If Abs(v * 1000000000# - volume) <= slack Then
-            If Abs(cx / v * 1000 - x) <= reach And Abs(cy / v * 1000 - y) <= reach And Abs(cz / v * 1000 - z) <= reach Then
-                Fits = True
+        FarOff = Abs(cx / v * 1000 - x) + Abs(cy / v * 1000 - y) + Abs(cz / v * 1000 - z)
+        PlaceRight = Abs(cx / v * 1000 - x) <= reach And Abs(cy / v * 1000 - y) <= reach And Abs(cz / v * 1000 - z) <= reach
+        If PlaceRight And Abs(v * 1000000000# - volume) <= slack Then
+            Fits = True
+            If slack > 0.00011 * volume And Abs(v * 1000000000# - volume) > 0.0001 * volume Then
+                WideCount = WideCount + 1
+                Tell "within the wider limit for spirals, curves and smooth lofts"
             End If
         End If
     End If
@@ -898,6 +1337,9 @@ Sub SelectBodies(ByVal id As String, ByVal mark As Long, ByVal other As String)
     Dim k As Long
     Dim n As Long
     Doing = "selecting bodies"
+    If Halted Then
+        Exit Sub
+    End If
     n = BodiesOf(id, other, found)
     For k = 1 To n
         Set data = Part.SelectionManager.CreateSelectData
@@ -905,14 +1347,16 @@ Sub SelectBodies(ByVal id As String, ByVal mark As Long, ByVal other As String)
         ok = found(k).Select2(True, data)
     Next k
     If n = 0 Then
-        Halt "the body of step """ & id & """ is not there."
+        Follow id
     End If
 End Sub
 
-' Ends a step that gives bodies: names it, checks it and says so when it is not what Mirum made.
-Sub Finish(ByVal id As String, ByVal f As Object, ByVal keys As Variant, ByVal good As Boolean)
+' Ends a step that gives bodies: names it, checks it and says so when it is not what Mirum made. "a" and "b" name the steps
+' whose bodies it used up.
+Sub Finish(ByVal id As String, ByVal f As Object, ByVal keys As Variant, ByVal good As Boolean, ByVal a As String, ByVal b As String)
     Keep id, f
     KeepBodies id, keys
+    TagBodies id, a, b
     If Not good Then
         Note "Step """ & id & """ does not have the volume or the place that it has in Mirum. Check it."
     End If
@@ -921,15 +1365,25 @@ End Sub
 
 ' ---------------------------------------------------------------- extrude and revolve
 
+' Whether a step that can go two ways goes the second way in this try. The second try does, and the third takes the better
+' of the two.
+Function Other(ByVal turn As Long, ByVal offOne As Double) As Boolean
+    Other = turn = 2 Or (turn = 3 And FarOff < offOne)
+End Function
+
 Sub Extrude(ByVal id As String, ByVal profile As String, ByVal depth As Double, ByVal expr As String, ByVal volume As Double, ByVal x As Double, ByVal y As Double, ByVal z As Double, ByVal slack As Double, ByVal reach As Double)
     Dim f As Object
     Dim keys As Variant
     Dim turn As Long
     Dim back As Boolean
     Dim good As Boolean
+    Dim offOne As Double
     Begin id
+    If Not Drawn(profile) Then
+        Exit Sub
+    End If
     For turn = 1 To 3
-        back = (SketchUp(FeatureIndex(profile)) = (turn = 2))
+        back = (SketchUp(FeatureIndex(profile)) = Other(turn, offOne))
         Part.ClearSelection2 True
         SelectFeature profile, False, 0
         Doing = "making the extrude"
@@ -941,12 +1395,15 @@ Sub Extrude(ByVal id As String, ByVal profile As String, ByVal depth As Double, 
         End If
         keys = NewKeys("", "")
         good = Fits(keys, volume, x, y, z, slack, reach)
-        If good Or turn = 3 Then
+        If PlaceRight Or turn = 3 Then
             Exit For
+        End If
+        If turn = 1 Then
+            offOne = FarOff
         End If
         Remove f
     Next turn
-    Finish id, f, keys, good
+    Finish id, f, keys, good, "", ""
     Drive f, depth / 1000, expr, False
 End Sub
 
@@ -956,14 +1413,18 @@ Sub Revolve(ByVal id As String, ByVal profile As String, ByVal axis As String, B
     Dim turn As Long
     Dim turned As Double
     Dim good As Boolean
+    Dim offOne As Double
     Begin id
+    If Not Drawn(profile) Then
+        Exit Sub
+    End If
     turned = angle * Atn(1) / 45
     For turn = 1 To 3
         Part.ClearSelection2 True
         SelectFeature profile, False, 0
         SelectFeature axis, True, 16
         Doing = "making the revolve"
-        Set f = Part.FeatureManager.FeatureRevolve2(True, True, False, False, turn = 2, False, 0, 0, turned, 0, False, False, 0, 0, 0, 0, 0, False, True, True)
+        Set f = Part.FeatureManager.FeatureRevolve2(True, True, False, False, Other(turn, offOne), False, 0, 0, turned, 0, False, False, 0, 0, 0, 0, 0, False, True, True)
         Set f = Made(f)
         If f Is Nothing Then
             Halt "SolidWorks did not make the revolve."
@@ -971,12 +1432,15 @@ Sub Revolve(ByVal id As String, ByVal profile As String, ByVal axis As String, B
         End If
         keys = NewKeys("", "")
         good = Fits(keys, volume, x, y, z, slack, reach)
-        If good Or turn = 3 Then
+        If PlaceRight Or turn = 3 Then
             Exit For
+        End If
+        If turn = 1 Then
+            offOne = FarOff
         End If
         Remove f
     Next turn
-    Finish id, f, keys, good
+    Finish id, f, keys, good, "", ""
     Drive f, turned, expr, False
 End Sub
 
@@ -988,14 +1452,18 @@ Sub PatternAround(ByVal id As String, ByVal target As String, ByVal axis As Stri
     Dim turn As Long
     Dim turned As Double
     Dim good As Boolean
+    Dim offOne As Double
     Begin id
+    If Not Ready(target) Then
+        Exit Sub
+    End If
     turned = angle * Atn(1) / 45
     For turn = 1 To 3
         Part.ClearSelection2 True
         SelectFeature axis, False, 1
         SelectBodies target, 256, ""
         Doing = "making the pattern"
-        Set f = Part.FeatureManager.FeatureCircularPattern5(count, turned, turn = 2, "NULL", False, False, False, False, False, False, 1, 0, "NULL", False)
+        Set f = Part.FeatureManager.FeatureCircularPattern5(count, turned, Other(turn, offOne), "NULL", False, False, False, False, False, False, 1, 0, "NULL", False)
         Set f = Made(f)
         If f Is Nothing Then
             Halt "SolidWorks did not make the pattern."
@@ -1003,12 +1471,15 @@ Sub PatternAround(ByVal id As String, ByVal target As String, ByVal axis As Stri
         End If
         keys = NewKeys(target, "")
         good = Fits(keys, volume, x, y, z, slack, reach)
-        If good Or turn = 3 Then
+        If PlaceRight Or turn = 3 Then
             Exit For
+        End If
+        If turn = 1 Then
+            offOne = FarOff
         End If
         Remove f
     Next turn
-    Finish id, f, keys, good
+    Finish id, f, keys, good, target, ""
     Drive f, count, countExpr, False
     Drive f, turned, angleExpr, False
 End Sub
@@ -1018,13 +1489,17 @@ Sub PatternAlong(ByVal id As String, ByVal target As String, ByVal axis As Strin
     Dim keys As Variant
     Dim turn As Long
     Dim good As Boolean
+    Dim offOne As Double
     Begin id
+    If Not Ready(target) Then
+        Exit Sub
+    End If
     For turn = 1 To 3
         Part.ClearSelection2 True
         SelectFeature axis, False, 1
         SelectBodies target, 256, ""
         Doing = "making the pattern"
-        Set f = Part.FeatureManager.FeatureLinearPattern5(count, spacing / 1000, 1, 0, turn = 2, False, "NULL", "NULL", False, False, False, False, False, False, False, False, False, False, 0, 0, False, False)
+        Set f = Part.FeatureManager.FeatureLinearPattern5(count, spacing / 1000, 1, 0, Other(turn, offOne), False, "NULL", "NULL", False, False, False, False, False, False, False, False, False, False, 0, 0, False, False)
         Set f = Made(f)
         If f Is Nothing Then
             Halt "SolidWorks did not make the pattern."
@@ -1032,12 +1507,15 @@ Sub PatternAlong(ByVal id As String, ByVal target As String, ByVal axis As Strin
         End If
         keys = NewKeys(target, "")
         good = Fits(keys, volume, x, y, z, slack, reach)
-        If good Or turn = 3 Then
+        If PlaceRight Or turn = 3 Then
             Exit For
+        End If
+        If turn = 1 Then
+            offOne = FarOff
         End If
         Remove f
     Next turn
-    Finish id, f, keys, good
+    Finish id, f, keys, good, target, ""
     Drive f, count, countExpr, False
     Drive f, spacing / 1000, spacingExpr, False
 End Sub
@@ -1046,8 +1524,128 @@ End Sub
 
 ' "how" is what SolidWorks calls the three kinds of Combine: 15903 adds, 15902 takes away, 15901 keeps what is shared.
 Sub Combine(ByVal id As String, ByVal how As Long, ByVal target As String, ByVal tool As String, ByVal volume As Double, ByVal x As Double, ByVal y As Double, ByVal z As Double, ByVal slack As Double, ByVal reach As Double)
+    Dim good As Boolean
+    Begin id
+    If Carry And Has(target) And how <> 15901 And Not Has(tool) Then
+        ' Nothing to add or to take away, because it is missing already.
+        SameBodies id, target
+        Skipped = True
+        Follows = Follows + 1
+        Exit Sub
+    End If
+    If Not Ready(target) Or Not Ready(tool) Then
+        Exit Sub
+    End If
+    good = CombineAll(id, how, target, tool, 1)
+    If Halted Then
+        Exit Sub
+    End If
+    If good And volume > 0 Then
+        If Not Fits(BodyKeys(BodyIndex(id)), volume, x, y, z, slack, reach) Then
+            Note "Step """ & id & """ does not have the volume or the place that it has in Mirum. Check it."
+        End If
+    End If
+    Part.ClearSelection2 True
+End Sub
+
+' One Combine for all the bodies. If SolidWorks refuses that, half of them and then the other half, down to the one that
+' it cannot do. That one is left out and named. Gives whether all of them went in.
+Function CombineAll(ByVal id As String, ByVal how As Long, ByVal target As String, ByVal tool As String, ByVal depth As Long) As Boolean
     Dim f As Object
     Dim keys As Variant
+    Dim tags As Variant
+    Dim first() As Variant
+    Dim second() As Variant
+    Dim firstTags() As String
+    Dim secondTags() As String
+    Dim k As Long
+    Dim n As Long
+    Dim half As Long
+    Dim good As Boolean
+    CombineAll = False
+    Set f = OneCombine(how, target, tool)
+    If Halted Then
+        Exit Function
+    End If
+    If Not f Is Nothing Then
+        keys = NewKeys(target, tool)
+        Finish id, f, keys, True, target, tool
+        CombineAll = True
+        Exit Function
+    End If
+    keys = BodyKeys(BodyIndex(tool))
+    n = UBound(keys)
+    If how = 15901 Or (n = 1 And Not Carry) Then
+        Halt "SolidWorks did not combine the bodies."
+        Exit Function
+    End If
+    If n = 1 Then
+        Note "Step """ & id & """ is made without one piece, because SolidWorks did not combine it. The piece is at " & Spot(keys(1)) & " (mm)."
+        DropBodies tool
+        SameBodies id, target
+        Exit Function
+    End If
+    tags = BodyTags(BodyIndex(tool))
+    half = Int(n / 2)
+    ReDim first(half)
+    ReDim second(n - half)
+    ReDim firstTags(0)
+    ReDim secondTags(0)
+    If UBound(tags) = n Then
+        ReDim firstTags(half)
+        ReDim secondTags(n - half)
+    End If
+    For k = 1 To n
+        If k <= half Then
+            first(k) = keys(k)
+            If UBound(tags) = n Then
+                firstTags(k) = tags(k)
+            End If
+        Else
+            second(k - half) = keys(k)
+            If UBound(tags) = n Then
+                secondTags(k - half) = tags(k)
+            End If
+        End If
+    Next k
+    KeepBodies id & "_a" & depth, first
+    BodyTags(BodyIndex(id & "_a" & depth)) = firstTags
+    KeepBodies id & "_b" & depth, second
+    BodyTags(BodyIndex(id & "_b" & depth)) = secondTags
+    good = CombineAll(id & "_" & depth, how, target, id & "_a" & depth, depth + 1)
+    If Halted Then
+        Exit Function
+    End If
+    Begin id
+    CombineAll = CombineAll(id, how, id & "_" & depth, id & "_b" & depth, depth + 1) And good
+End Function
+
+Function Spot(ByVal key As Variant) As String
+    Spot = Int(key(1) * 10000 + 0.5) / 10 & ", " & Int(key(2) * 10000 + 0.5) / 10 & ", " & Int(key(3) * 10000 + 0.5) / 10
+End Function
+
+' Takes away bodies that could not be used, so that they do not stay behind in the part.
+Sub DropBodies(ByVal id As String)
+    Dim f As Object
+    Dim tags As Variant
+    Dim k As Long
+    On Error Resume Next
+    Part.ClearSelection2 True
+    SelectBodies id, 0, ""
+    Set f = Part.FeatureManager.InsertDeleteBody2(False)
+    Part.ClearSelection2 True
+    If Quick Then
+        tags = BodyTags(BodyIndex(id))
+        For k = 1 To UBound(tags)
+            Known.Remove tags(k)
+        Next k
+    Else
+        Before = AllKeys(0)
+    End If
+End Sub
+
+Function OneCombine(ByVal how As Long, ByVal target As String, ByVal tool As String) As Object
+    Dim f As Object
     Dim mains() As Object
     Dim others() As Object
     Dim list() As Object
@@ -1055,7 +1653,7 @@ Sub Combine(ByVal id As String, ByVal how As Long, ByVal target As String, ByVal
     Dim n As Long
     Dim m As Long
     Dim k As Long
-    Begin id
+    Set OneCombine = Nothing
     Part.ClearSelection2 True
     If how = 15902 Then
         SelectBodies target, 1, ""
@@ -1064,7 +1662,7 @@ Sub Combine(ByVal id As String, ByVal how As Long, ByVal target As String, ByVal
     End If
     SelectBodies tool, 2, target
     If Halted Then
-        Exit Sub
+        Exit Function
     End If
     Doing = "combining the bodies"
     Set f = Part.FeatureManager.InsertCombineFeature(how, Nothing, Nothing)
@@ -1094,19 +1692,18 @@ Sub Combine(ByVal id As String, ByVal how As Long, ByVal target As String, ByVal
         End If
         Set f = Made(f)
     End If
-    If f Is Nothing Then
-        Halt "SolidWorks did not combine the bodies."
-        Exit Sub
-    End If
-    keys = NewKeys(target, tool)
-    Finish id, f, keys, volume < 0 Or Fits(keys, volume, x, y, z, slack, reach)
-End Sub
+    Part.ClearSelection2 True
+    Set OneCombine = f
+End Function
 
 ' A second body in the same place, for a design that uses one body twice.
 Sub CopyBody(ByVal id As String, ByVal source As String)
     Dim f As Object
     Dim keys As Variant
     Begin id
+    If Not Ready(source) Then
+        Exit Sub
+    End If
     Part.ClearSelection2 True
     SelectBodies source, 1, ""
     Set f = Part.FeatureManager.InsertMoveCopyBody2(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, True, 1)
@@ -1116,7 +1713,588 @@ Sub CopyBody(ByVal id As String, ByVal source As String)
         Halt "SolidWorks did not copy the body of step """ & source & """, which this design uses twice."
         Exit Sub
     End If
-    Finish id, f, keys, True
+    Finish id, f, keys, True, "", ""
+End Sub
+
+' ---------------------------------------------------------------- taking several bodies as one
+
+' "ids" are the steps whose bodies go together, with a bar between them. SolidWorks has no step for this and needs none: the
+' steps that use the group pick all of its bodies.
+Sub GroupBodies(ByVal id As String, ByVal ids As String)
+    Dim names As Variant
+    Dim keys() As Variant
+    Dim tags() As String
+    Dim one As Variant
+    Dim called As Variant
+    Dim at As Long
+    Dim j As Long
+    Dim k As Long
+    Dim n As Long
+    Dim m As Long
+    If StepName <> id Then
+        StepName = id
+        Skipped = False
+    End If
+    names = Split(ids, "|")
+    ReDim keys(0)
+    ReDim tags(0)
+    For j = LBound(names) To UBound(names)
+        If Has(names(j)) Then
+            at = BodyIndex(names(j))
+            one = BodyKeys(at)
+            called = BodyTags(at)
+            For k = 1 To UBound(one)
+                n = n + 1
+                ReDim Preserve keys(n)
+                keys(n) = one(k)
+            Next k
+            For k = 1 To UBound(called)
+                m = m + 1
+                ReDim Preserve tags(m)
+                tags(m) = called(k)
+            Next k
+        ElseIf Not Carry Then
+            Halt "the body of step """ & names(j) & """ is not there."
+            Exit Sub
+        End If
+    Next j
+    If n = 0 Then
+        Follow names(LBound(names))
+        Exit Sub
+    End If
+    KeepBodies id, keys
+    BodyTags(BodyIndex(id)) = tags
+End Sub
+
+' ---------------------------------------------------------------- turning and moving bodies
+
+' Where a point goes when it is turned about the X, Y or Z axis of the part (1, 2 or 3). Radians, the way a right hand
+' curls round the axis.
+Function TurnedPoint(ByVal axis As Long, ByVal by As Double, ByVal x As Double, ByVal y As Double, ByVal z As Double) As Variant
+    Dim p(2) As Double
+    p(0) = x
+    p(1) = y
+    p(2) = z
+    If axis = 1 Then
+        p(1) = y * Cos(by) - z * Sin(by)
+        p(2) = y * Sin(by) + z * Cos(by)
+    ElseIf axis = 2 Then
+        p(0) = x * Cos(by) + z * Sin(by)
+        p(2) = z * Cos(by) - x * Sin(by)
+    Else
+        p(0) = x * Cos(by) - y * Sin(by)
+        p(1) = x * Sin(by) + y * Cos(by)
+    End If
+    TurnedPoint = p
+End Function
+
+Function RawTurn(ByVal slot As Long, ByVal by As Double, ByVal x As Double, ByVal y As Double, ByVal z As Double, ByVal copies As Boolean) As Object
+    Dim a(3) As Double
+    Dim f As Object
+    Dim count As Long
+    a(slot) = by
+    count = 0
+    If copies Then
+        count = 1
+    End If
+    Doing = "turning the body"
+    Set f = Part.FeatureManager.InsertMoveCopyBody2(0, 0, 0, 0, x, y, z, a(1), a(2), a(3), copies, count)
+    Set RawTurn = Made(f)
+End Function
+
+' The help pages do not say which way SolidWorks turns, and they name the three angles in another order than SolidWorks 2027
+' takes them: there the first is about Z and the last about X. Other versions may differ. So
+' the first body that has to turn is turned about a point beside it once, to see where it goes, and that is taken back.
+Sub LearnTurn(ByVal source As String)
+    Dim keys As Variant
+    Dim was As Variant
+    Dim p As Variant
+    Dim f As Object
+    Dim slot As Long
+    Dim way As Long
+    Dim ok As Boolean
+    TurnWay = 1
+    TurnFirst = 1
+    was = BodyKeys(BodyIndex(source))
+    Part.ClearSelection2 True
+    SelectBodies source, 1, ""
+    Set f = RawTurn(1, 0.5, was(1)(1), was(1)(2) + 0.2, was(1)(3) + 0.1, True)
+    If Halted Or f Is Nothing Then
+        Tell "could not try a turn"
+        Exit Sub
+    End If
+    keys = NewKeys("", "")
+    ok = False
+    If UBound(keys) > 0 Then
+        For slot = 1 To 3
+            For way = -1 To 1 Step 2
+                p = TurnedPoint(slot, 0.5 * way, 0, -0.2, -0.1)
+                If Abs(p(0) + was(1)(1) - keys(1)(1)) + Abs(p(1) + 0.2 + was(1)(2) - keys(1)(2)) + Abs(p(2) + 0.1 + was(1)(3) - keys(1)(3)) < 0.0001 Then
+                    TurnWay = way
+                    TurnFirst = slot
+                    ok = True
+                End If
+            Next way
+        Next slot
+    End If
+    Tell "turns go " & TurnWay & ", the first angle is about axis " & TurnFirst & ", sure " & ok
+    Remove f
+End Sub
+
+' Turns bodies about the X, Y or Z axis of the part. With "copies" the ones it started from stay.
+Sub TurnBody(ByVal id As String, ByVal source As String, ByVal copies As Boolean, ByVal axis As Long, ByVal angle As Double, ByVal volume As Double, ByVal x As Double, ByVal y As Double, ByVal z As Double, ByVal slack As Double, ByVal reach As Double)
+    Dim f As Object
+    Dim keys As Variant
+    Dim spent As String
+    Dim slot As Long
+    Dim turn As Long
+    Dim good As Boolean
+    Dim offOne As Double
+    Begin id
+    If Not Ready(source) Then
+        Exit Sub
+    End If
+    If TurnWay = 0 Then
+        LearnTurn source
+        If Halted Then
+            Exit Sub
+        End If
+    End If
+    spent = source
+    If copies Then
+        spent = ""
+    End If
+    slot = axis
+    If TurnFirst = 3 Then
+        slot = 4 - axis
+    End If
+    For turn = 1 To 3
+        Part.ClearSelection2 True
+        SelectBodies source, 1, ""
+        Set f = RawTurn(slot, TurnWay * angle * Atn(1) / 45, 0, 0, 0, copies)
+        If f Is Nothing Then
+            Halt "SolidWorks did not turn the body."
+            Exit Sub
+        End If
+        keys = NewKeys(spent, "")
+        good = Fits(keys, volume, x, y, z, slack, reach)
+        If PlaceRight Or turn = 3 Or (turn = 2 And FarOff <= offOne) Then
+            Exit For
+        End If
+        offOne = FarOff
+        Remove f
+        TurnWay = 0 - TurnWay
+    Next turn
+    Finish id, f, keys, good, spent, ""
+End Sub
+
+' Moves bodies along a straight way.
+Sub ShiftBody(ByVal id As String, ByVal source As String, ByVal copies As Boolean, ByVal dx As Double, ByVal dy As Double, ByVal dz As Double, ByVal volume As Double, ByVal x As Double, ByVal y As Double, ByVal z As Double, ByVal slack As Double, ByVal reach As Double)
+    Dim f As Object
+    Dim keys As Variant
+    Dim spent As String
+    Dim count As Long
+    Begin id
+    If Not Ready(source) Then
+        Exit Sub
+    End If
+    spent = source
+    count = 0
+    If copies Then
+        spent = ""
+        count = 1
+    End If
+    Part.ClearSelection2 True
+    SelectBodies source, 1, ""
+    Doing = "moving the body"
+    Set f = Part.FeatureManager.InsertMoveCopyBody2(dx / 1000, dy / 1000, dz / 1000, 0, 0, 0, 0, 0, 0, 0, copies, count)
+    Set f = Made(f)
+    If f Is Nothing Then
+        Halt "SolidWorks did not move the body."
+        Exit Sub
+    End If
+    keys = NewKeys(spent, "")
+    Finish id, f, keys, Fits(keys, volume, x, y, z, slack, reach), spent, ""
+End Sub
+
+' ---------------------------------------------------------------- threads and springs
+
+' The point of a body that is furthest one way, in metres. False when SolidWorks does not say.
+Function Furthest(ByVal body As Object, ByVal x As Double, ByVal y As Double, ByVal z As Double, ByRef px As Double, ByRef py As Double, ByRef pz As Double) As Boolean
+    Dim ok As Boolean
+    Furthest = False
+    On Error Resume Next
+    ok = body.GetExtremePoint(x, y, z, px, py, pz)
+    Furthest = ok
+End Function
+
+' Sweeps a sketch along a helix. "ring" is the sketch of the circle that the helix stands on; sx, sy, sz is where the helix
+' starts. Seen from there, the coil is furthest out a quarter turn on. "crest" is how far along the axis that is, as the
+' middle of the first and the last time, and "other" is where it would be if the coil went round the other way.
+Sub Coil(ByVal id As String, ByVal profile As String, ByVal ring As String, ByVal helix As String, ByVal axis As Long, ByVal pitch As Double, ByVal turns As Double, ByVal right1 As Boolean, ByVal sx As Double, ByVal sy As Double, ByVal sz As Double, ByVal crest As Double, ByVal other As Double, ByVal volume As Double, ByVal x As Double, ByVal y As Double, ByVal z As Double, ByVal slack As Double, ByVal reach As Double)
+    Dim f As Object
+    Dim h As Object
+    Dim t As Object
+    Dim p As Variant
+    Dim keys As Variant
+    Dim start As Double
+    Dim angle As Double
+    Dim attempt As Long
+    Dim k As Long
+    Dim back As Boolean
+    Dim clock As Boolean
+    Dim best As Long
+    Dim offBest As Double
+    Dim good As Boolean
+    Begin id
+    If Not Drawn(profile) Or Not Drawn(ring) Then
+        Exit Sub
+    End If
+    Set t = Features(FeatureIndex(ring)).GetSpecificFeature2.ModelToSketchTransform
+    p = Moved(t, sx / 1000, sy / 1000, sz / 1000)
+    start = AngleOf(p(0), p(1))
+    offBest = 1000000
+    For attempt = 0 To 8
+        k = (CoilWay + attempt) Mod 8
+        If attempt = 8 Then
+            k = best
+        End If
+        back = (k Mod 2) = 1
+        If Not SketchUp(FeatureIndex(ring)) Then
+            back = Not back
+        End If
+        clock = (Int(k / 2) Mod 2) = 1
+        If Not right1 Then
+            clock = Not clock
+        End If
+        angle = start
+        If k > 3 Then
+            angle = 8 * Atn(1) - start
+        End If
+        Set LastFeature = Nothing
+        Set LastFeature = Newest("")
+        Part.ClearSelection2 True
+        SelectFeature ring, False, 0
+        Doing = "making the helix"
+        Part.InsertHelix back, clock, False, False, 0, 0, pitch / 1000, turns, 0, angle
+        Set h = Made(Nothing)
+        If h Is Nothing Then
+            Halt "SolidWorks did not make the helix."
+            Exit Sub
+        End If
+        On Error Resume Next
+        h.Name = helix
+        On Error GoTo 0
+        Set LastFeature = h
+        Part.ClearSelection2 True
+        SelectFeature profile, False, 1
+        good = h.Select2(True, 4)
+        Doing = "sweeping along the helix"
+        Set f = Part.FeatureManager.InsertProtrusionSwept4(False, False, 0, False, False, 0, 0, False, 0, 0, 0, 0, False, True, True, 0, True, False, 0, 0)
+        Set f = Made(f)
+        good = False
+        If Not f Is Nothing Then
+            keys = NewKeys("", "")
+            good = Fits(keys, volume, x, y, z, slack, reach)
+            If PlaceRight Then
+                If GoesRound(axis, sx, sy, sz, crest, other) Then
+                    CoilWay = k
+                    Exit For
+                End If
+                good = False
+                FarOff = FarOff + 1
+            End If
+            If FarOff < offBest Then
+                offBest = FarOff
+                best = k
+            End If
+        End If
+        If attempt < 8 Then
+            If Not f Is Nothing Then
+                Remove f
+            End If
+            Remove h
+        End If
+    Next attempt
+    If f Is Nothing Then
+        Remove h
+        Halt "SolidWorks did not sweep the sketch along the helix."
+        Exit Sub
+    End If
+    Keep helix, h
+    Finish id, f, keys, good, "", ""
+End Sub
+
+Function AngleOf(ByVal u As Double, ByVal v As Double) As Double
+    If Abs(u) > Abs(v) Then
+        AngleOf = Atn(v / u)
+        If u < 0 Then
+            AngleOf = AngleOf + 4 * Atn(1)
+        End If
+    Else
+        AngleOf = 2 * Atn(1) - Atn(u / v)
+        If v < 0 Then
+            AngleOf = AngleOf + 4 * Atn(1)
+        End If
+    End If
+    If AngleOf < 0 Then
+        AngleOf = AngleOf + 8 * Atn(1)
+    End If
+End Function
+
+' Whether the body that was just made goes round its axis the way it should. A spring has the same volume and nearly the
+' same centre either way.
+Function GoesRound(ByVal axis As Long, ByVal sx As Double, ByVal sy As Double, ByVal sz As Double, ByVal crest As Double, ByVal other As Double) As Boolean
+    Dim body As Object
+    Dim at(3) As Double
+    Dim px As Double
+    Dim py As Double
+    Dim pz As Double
+    Dim n(3) As Double
+    Dim s(3) As Double
+    Dim q(3) As Double
+    Dim size As Double
+    Dim found As Double
+    Dim way As Long
+    Dim k As Long
+    GoesRound = True
+    If crest = other Then
+        Exit Function
+    End If
+    Set body = TheNewBody(0)
+    If body Is Nothing Then
+        Exit Function
+    End If
+    n(axis) = 1
+    s(1) = sx
+    s(2) = sy
+    s(3) = sz
+    s(axis) = 0
+    size = Sqr(s(1) * s(1) + s(2) * s(2) + s(3) * s(3))
+    ' A quarter turn on from where it starts.
+    q(1) = (n(2) * s(3) - n(3) * s(2)) / size
+    q(2) = (n(3) * s(1) - n(1) * s(3)) / size
+    q(3) = (n(1) * s(2) - n(2) * s(1)) / size
+    found = 0
+    For way = -1 To 1 Step 2
+        If Not Furthest(body, q(1) + way * 0.0001 * n(1), q(2) + way * 0.0001 * n(2), q(3) + way * 0.0001 * n(3), px, py, pz) Then
+            Tell "could not see which way the coil goes round"
+            Exit Function
+        End If
+        at(1) = px
+        at(2) = py
+        at(3) = pz
+        found = found + at(axis) * 500
+    Next way
+    GoesRound = Abs(found - crest) < Abs(found - other)
+    Tell "furthest out at " & found & " (Mirum " & crest & ", the other way round " & other & ")"
+End Function
+
+Function TheNewBody(ByVal n As Long) As Object
+    Dim bodies As Variant
+    Dim k As Long
+    Set TheNewBody = Nothing
+    If Quick Then
+        If NewCount = 1 Then
+            Set TheNewBody = NewOnes(1)
+        End If
+        Exit Function
+    End If
+    ' The last body is the one that was made last.
+    bodies = Part.GetBodies2(0, False)
+    If IsArray(bodies) Then
+        Set TheNewBody = bodies(UBound(bodies))
+    End If
+End Function
+
+' ---------------------------------------------------------------- pipes
+
+Sub WayPoint(ByVal x As Double, ByVal y As Double, ByVal z As Double)
+    WayCount = WayCount + 1
+    ReDim Preserve WayX(WayCount)
+    ReDim Preserve WayY(WayCount)
+    ReDim Preserve WayZ(WayCount)
+    WayX(WayCount) = x / 1000
+    WayY(WayCount) = y / 1000
+    WayZ(WayCount) = z / 1000
+End Sub
+
+' One side of the way as it is when its corners are rounded: a straight one from the last point to this one, or with a
+' point in the middle an arc.
+Sub WayPiece(ByVal bent As Boolean, ByVal ax As Double, ByVal ay As Double, ByVal az As Double, ByVal mx As Double, ByVal my As Double, ByVal mz As Double, ByVal bx As Double, ByVal by1 As Double, ByVal bz As Double)
+    PieceCount = PieceCount + 1
+    ReDim Preserve PieceBent(PieceCount)
+    ReDim Preserve Pieces(PieceCount)
+    PieceBent(PieceCount) = bent
+    Pieces(PieceCount) = Nine(ax, ay, az, mx, my, mz, bx, by1, bz)
+End Sub
+
+Function Nine(ByVal a As Double, ByVal b As Double, ByVal c As Double, ByVal d As Double, ByVal e As Double, ByVal f As Double, ByVal g As Double, ByVal h As Double, ByVal i As Double) As Variant
+    Dim p(8) As Double
+    p(0) = a / 1000
+    p(1) = b / 1000
+    p(2) = c / 1000
+    p(3) = d / 1000
+    p(4) = e / 1000
+    p(5) = f / 1000
+    p(6) = g / 1000
+    p(7) = h / 1000
+    p(8) = i / 1000
+    Nine = p
+End Function
+
+' Ties together the ends that are in one place, in a sketch in space.
+Sub JoinEnds(ByVal n As Long)
+    Dim all As Variant
+    Dim j As Long
+    Dim k As Long
+    Dim ok As Boolean
+    Dim again As Boolean
+    Dim attempt As Long
+    For attempt = 1 To 200
+        again = False
+        all = Part.SketchManager.ActiveSketch.GetSketchPoints2
+        For j = LBound(all) To UBound(all)
+            For k = j + 1 To UBound(all)
+                If Not again Then
+                    If Abs(all(j).X - all(k).X) + Abs(all(j).Y - all(k).Y) + Abs(all(j).Z - all(k).Z) < 0.0000002 Then
+                        Part.ClearSelection2 True
+                        ok = all(j).Select4(True, Nothing)
+                        ok = all(k).Select4(True, Nothing)
+                        Part.SketchAddConstraints "sgMERGEPOINTS"
+                        again = True
+                    End If
+                End If
+            Next k
+        Next j
+        If Not again Then
+            Exit For
+        End If
+    Next attempt
+    Part.ClearSelection2 True
+End Sub
+
+' Draws the way of a pipe as a sketch in space: from corner to corner, with each corner rounded. If SolidWorks does not round
+' them, the straight sides and the arcs one by one. "long1" is how long the way is.
+Sub PipeWay(ByVal id As String, ByVal bend As Double, ByVal long1 As Double)
+    Dim sides1() As Object
+    Dim arc As Object
+    Dim f As Object
+    Dim segments As Variant
+    Dim far As Double
+    Dim turn As Long
+    Dim k As Long
+    Dim ok As Boolean
+    Dim good As Boolean
+    Begin id
+    For turn = 1 To 2
+        good = True
+        Doing = "drawing the way of the pipe"
+        Part.ClearSelection2 True
+        Part.SketchManager.Insert3DSketch True
+        If Part.SketchManager.ActiveSketch Is Nothing Then
+            Halt "SolidWorks did not open a sketch in space."
+            Exit Sub
+        End If
+        Part.SketchManager.AddToDB = True
+        If turn = 1 Then
+            ReDim sides1(WayCount)
+            For k = 2 To WayCount
+                Set sides1(k) = Part.SketchManager.CreateLine(WayX(k - 1), WayY(k - 1), WayZ(k - 1), WayX(k), WayY(k), WayZ(k))
+                If sides1(k) Is Nothing Then
+                    good = False
+                End If
+            Next k
+            Part.SketchManager.AddToDB = False
+            If good Then
+                JoinEnds 0
+                For k = 2 To WayCount - 1
+                    Part.ClearSelection2 True
+                    ok = sides1(k).Select4(False, Nothing)
+                    ok = sides1(k + 1).Select4(True, Nothing)
+                    Set arc = Nothing
+                    On Error Resume Next
+                    Set arc = Part.SketchManager.CreateFillet(bend / 1000, 1)
+                    On Error GoTo 0
+                    If arc Is Nothing Then
+                        good = False
+                    End If
+                Next k
+            End If
+        Else
+            For k = 1 To PieceCount
+                If PieceBent(k) Then
+                    Set arc = Part.SketchManager.Create3PointArc(Pieces(k)(0), Pieces(k)(1), Pieces(k)(2), Pieces(k)(6), Pieces(k)(7), Pieces(k)(8), Pieces(k)(3), Pieces(k)(4), Pieces(k)(5))
+                Else
+                    Set arc = Part.SketchManager.CreateLine(Pieces(k)(0), Pieces(k)(1), Pieces(k)(2), Pieces(k)(6), Pieces(k)(7), Pieces(k)(8))
+                End If
+                If arc Is Nothing Then
+                    good = False
+                End If
+            Next k
+            Part.SketchManager.AddToDB = False
+            JoinEnds 0
+        End If
+        far = 0
+        segments = Part.SketchManager.ActiveSketch.GetSketchSegments
+        If IsArray(segments) Then
+            For k = LBound(segments) To UBound(segments)
+                far = far + segments(k).GetLength
+            Next k
+        End If
+        Tell "way " & turn & " is " & far * 1000 & " long (Mirum " & long1 & ")"
+        If Abs(far * 1000 - long1) > 0.0001 * long1 Then
+            good = False
+        End If
+        Part.ClearSelection2 True
+        Part.SketchManager.Insert3DSketch True
+        Set f = Made(Nothing)
+        If good And Not f Is Nothing Then
+            Exit For
+        End If
+        If Not f Is Nothing Then
+            Remove f
+        End If
+    Next turn
+    WayCount = 0
+    PieceCount = 0
+    If Not good Or f Is Nothing Then
+        Halt "SolidWorks did not draw the way of the pipe."
+        Exit Sub
+    End If
+    Keep id, f
+    Part.ClearSelection2 True
+End Sub
+
+' A round bar along that way.
+Sub Tube(ByVal id As String, ByVal way As String, ByVal diameter As Double, ByVal volume As Double, ByVal x As Double, ByVal y As Double, ByVal z As Double, ByVal slack As Double, ByVal reach As Double)
+    Dim f As Object
+    Dim keys As Variant
+    Dim turn As Long
+    Begin id
+    If Not Drawn(way) Then
+        Exit Sub
+    End If
+    For turn = 0 To 1
+        Part.ClearSelection2 True
+        SelectFeature way, False, 4
+        Doing = "making the pipe"
+        Set f = Part.FeatureManager.InsertProtrusionSwept4(False, False, 0, False, False, 0, 0, False, 0, 0, 0, 0, False, True, True, 0, True, True, diameter / 1000, turn)
+        Set f = Made(f)
+        If Not f Is Nothing Then
+            Exit For
+        End If
+    Next turn
+    If f Is Nothing Then
+        Halt "SolidWorks did not make the pipe."
+        Exit Sub
+    End If
+    keys = NewKeys("", "")
+    If volume < 0 Then
+        Finish id, f, keys, True, "", ""
+    Else
+        Finish id, f, keys, Fits(keys, volume, x, y, z, slack, reach), "", ""
+    End If
 End Sub
 
 ' ---------------------------------------------------------------- edges and faces
@@ -1263,7 +2441,7 @@ End Function
 ' A rounding, bevel or shell that did not work leaves a part that is still worth having, so the rest goes on.
 Sub Skip(ByVal id As String, ByVal target As String, ByVal what As String)
     Part.ClearSelection2 True
-    KeepBodies id, BodyKeys(BodyIndex(target))
+    SameBodies id, target
     WantCount = 0
     Skipped = True
     Note "SolidWorks did not make the " & what & " """ & id & """. Add it by hand; the steps after it were made without it."
@@ -1280,6 +2458,10 @@ Sub Dress(ByVal id As String, ByVal what As String, ByVal target As String, ByVa
     Dim d As Double
     Dim good As Boolean
     Begin id
+    If Not Ready(target) Then
+        WantCount = 0
+        Exit Sub
+    End If
     d = size / 1000
     zero = 0
     kind = "EDGE"
@@ -1324,7 +2506,7 @@ Sub Dress(ByVal id As String, ByVal what As String, ByVal target As String, ByVa
         Exit Sub
     End If
     WantCount = 0
-    Finish id, f, keys, good
+    Finish id, f, keys, good, target, ""
     Drive f, d, expr, True
 End Sub
 
@@ -1334,6 +2516,9 @@ Sub Sweep(ByVal id As String, ByVal profile As String, ByVal path As String, ByV
     Dim f As Object
     Dim keys As Variant
     Begin id
+    If Not Drawn(profile) Or Not Drawn(path) Then
+        Exit Sub
+    End If
     Part.ClearSelection2 True
     SelectFeature profile, False, 1
     SelectFeature path, True, 4
@@ -1344,13 +2529,16 @@ Sub Sweep(ByVal id As String, ByVal profile As String, ByVal path As String, ByV
         Exit Sub
     End If
     keys = NewKeys("", "")
-    Finish id, f, keys, Fits(keys, volume, x, y, z, slack, reach)
+    Finish id, f, keys, Fits(keys, volume, x, y, z, slack, reach), "", ""
 End Sub
 
 ' One outline of a loft, picked at its first corner so that the outlines line up. The point is in millimetres.
 Sub Through(ByVal profile As String, ByVal x As Double, ByVal y As Double, ByVal z As Double)
     Dim was As Long
     Dim ok As Boolean
+    If Not Drawn(profile) Then
+        Exit Sub
+    End If
     was = SelectedCount(0)
     ok = Part.Extension.SelectByID2(Features(FeatureIndex(profile)).Name, "SKETCH", x / 1000, y / 1000, z / 1000, True, 1, Nothing, 0)
     If SelectedCount(0) = was Then
@@ -1366,6 +2554,9 @@ End Sub
 Sub Loft(ByVal id As String, ByVal volume As Double, ByVal x As Double, ByVal y As Double, ByVal z As Double, ByVal slack As Double, ByVal reach As Double)
     Dim f As Object
     Dim keys As Variant
+    If Halted Then
+        Exit Sub
+    End If
     Set f = Part.FeatureManager.InsertProtrusionBlend2(False, True, False, 1, 0, 0, 1, 1, True, True, False, 0, 0, 0, False, True, True, 0)
     Set f = Made(f)
     If f Is Nothing Then
@@ -1373,7 +2564,11 @@ Sub Loft(ByVal id As String, ByVal volume As Double, ByVal x As Double, ByVal y 
         Exit Sub
     End If
     keys = NewKeys("", "")
-    Finish id, f, keys, volume < 0 Or Fits(keys, volume, x, y, z, slack, reach)
+    If volume < 0 Then
+        Finish id, f, keys, True, "", ""
+    Else
+        Finish id, f, keys, Fits(keys, volume, x, y, z, slack, reach), "", ""
+    End If
 End Sub
 
 ' ---------------------------------------------------------------- sizes that follow each other
@@ -1505,6 +2700,30 @@ End Sub
 
 ' ---------------------------------------------------------------- the end
 
+' What SolidWorks says is wrong with the steps, for whoever has to find out why one shows a warning.
+Sub ListWarnings(ByVal n As Long)
+    Dim k As Long
+    Dim code As Long
+    Dim warn As Boolean
+    Dim state As Long
+    On Error Resume Next
+    For k = 1 To FeatureCount
+        code = 0
+        code = Features(k).GetErrorCode2(warn)
+        If code <> 0 Then
+            WarnCount = WarnCount + 1
+            Tell "SolidWorks says " & code & " about " & FeatureNames(k) & " (" & Features(k).GetTypeName2 & "), only a warning: " & warn
+        End If
+        If Features(k).GetTypeName2 = "ProfileFeature" Then
+            state = 3
+            state = Features(k).GetSpecificFeature2.GetConstrainedStatus
+            If state > 3 Then
+                Tell "the sketch " & FeatureNames(k) & " has state " & state
+            End If
+        End If
+    Next k
+End Sub
+
 Sub HideHelpers(ByVal n As Long)
     Dim k As Long
     Dim ok As Boolean
@@ -1541,6 +2760,7 @@ Sub Report(ByVal title As String, ByVal final As String)
     Dim n As Long
     Restore 0
     If Not Part Is Nothing Then
+        ListWarnings 0
         HideHelpers 0
     End If
     If Not Halted Then

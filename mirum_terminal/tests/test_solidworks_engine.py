@@ -1,0 +1,360 @@
+"""The shapes of Reverie 0.10 in SolidWorks, and the macro that makes many parts and puts them together.
+
+Everything runs on the stand-in of ``pretend_solidworks.py``, with bodies as sample points: no SolidWorks and no CAD kernel.
+"""
+import math
+
+import numpy as np
+import pytest
+from basic import Program
+from engines.complete.mir import Group, Part, at, turn
+from hypothesis import given, settings, strategies as st
+from hypothesis_profiles import examples
+from pretend_solidworks import Samples, SolidWorks, mimic
+from test_solidworks import OTHER_WAYS, RIGHT, Ran
+
+from mirum_terminal import reverie
+from mirum_terminal.solidworks import curves, engine
+
+HERE = 'C:\\Engine\\'
+SMOOTH = [(10, 0), (7, 8), (0, 9), (-8, 5), (-9, -3), (-2, -8), (6, -6)]
+
+
+def part(name, draw, material='steel'):
+    made = Part(name, material, 'loads', 'for a test')
+    draw(made)
+    return made
+
+
+def bracket(p):
+    """Turned, moved, grouped and repeated bodies."""
+    arm = p.box((0, 30), (0, 10), (-3, 3))
+    pegs = p.round(p.cyl(2, -6, 12, at(20, 15, 0)), 3, 8)
+    tilted = p.move(arm, at(4, 2, 1) @ turn('Z', 30) @ turn('X', 20))
+    row = p.row(p.group(tilted, pegs), 2, 18)
+    p.join(p.cyl(12, -5, 45), row)
+
+
+def screw(p):
+    thread = p.coil([(3.9, -.4), (5, -.1), (5, .1), (3.9, .4)], 1.5, 6)
+    p.join(p.cyl(4, -2, 12), thread)
+
+
+def hose(p):
+    p.pipe([(0, 0, 0), (40, 0, 0), (40, 30, 0), (40, 30, 35)], 8, 4, 2.5)
+
+
+def lobe(p):
+    p.extrude(p.outline([('loop', SMOOTH)]), 12)
+
+
+def machine():
+    a, b, c, d = (part(name, draw) for name, draw in (('bracket', bracket), ('screw', screw), ('hose', hose), ('lobe', lobe)))
+    pair = Group('pair')
+    pair.put(a)
+    pair.put(b, at(50, 0, 0) @ turn('X', 90))
+    pair.put(b, at(0, 50, 7) @ turn('Y', 35))
+    top = Group('whole')
+    top.put(pair)
+    top.put(pair, at(0, 0, 200) @ turn('Z', 120) @ turn('X', 15))
+    top.put(c, at(5, 6, 7))
+    top.put(d, turn('Y', 90))
+    return top
+
+
+class Made:
+    """A folder of steps, and runs of its macro on one disk."""
+
+    def __init__(self, tree, kernel=None, measured=None):
+        self.tree = tree
+        irs = {n: reverie.compile_design(p.text().encode()).ir.model_dump(mode='json', exclude_none=True) for n, p in tree.parts().items()}
+        self.kernel = kernel or Samples(np.concatenate([mimic(ir)[0].points for ir in irs.values()]))
+        self.measured = measured or {n: mimic(ir, kernel=self.kernel)[1] for n, ir in irs.items()}
+        self.files: dict = {}
+        self.disk: dict = {}
+        self.write()
+
+    def write(self):
+        self.folder = engine.whole(self.tree, 'Test', self.measured)
+        return self
+
+    def at(self, path):
+        """The folder on the disk of the pretend computer, as ``write`` leaves it."""
+        macro = self.folder.write(path)
+        self.text = macro.read_text()
+        for f in (path / 'steps').iterdir():
+            self.files[f'{HERE}steps\\{f.name}'] = f.read_text().splitlines()
+        return self
+
+    def run(self, *, macro=HERE + 'Test.swb', chosen='', **pretend):
+        program, self.app = Program(self.text), SolidWorks(self.kernel, **pretend)
+        program.files = self.app.files = self.files
+        self.app.disk, self.app.macro, self.app.chosen = self.disk, macro, chosen
+        was = self.files.get(HERE + 'report.txt', [])
+        many = len(was)
+        program.run(self.app)
+        start, self.said = program.said
+        assert start.startswith('Test starts when you press OK')
+        self.new = self.files.get(HERE + 'report.txt', [])[many:]
+        return self.said
+
+    def built(self):
+        """The parts that this run made, and not the ones that it found done."""
+        return [line.split(' ')[0] for line in self.new if line.endswith(' ...') and line.split(' ')[0] in self.folder.parts]
+
+    def rows(self, text):
+        self.files[HERE + 'progress.txt'] = text
+
+
+@pytest.fixture
+def made(tmp_path):
+    return Made(machine()).at(tmp_path / 'out')
+
+
+ALL = 'Test: 4 of 4 parts came out like in Mirum, and 8 of 8 pieces are in place.'
+
+
+# ------------------------------------------------------------------ the new shapes, in a macro of one part
+
+@pytest.mark.parametrize('draw, kinds', [(bracket, {'MoveCopyBody', 'LPattern', 'CirPattern'}), (screw, {'Helix', 'Sweep'}),
+                                         (hose, {'3DProfileFeature', 'Sweep', 'CombineBodies'}), (lobe, {'Extrusion'})])
+@pytest.mark.parametrize('ways', [{}, OTHER_WAYS, dict(refuse={'CreateFillet', 'CreateSpline2'})])
+def test_each_new_shape_comes_back_whichever_way_solidworks_goes(draw, kinds, ways):
+    ran = Ran(part('shape', draw).text().encode(), **ways)
+    assert RIGHT in ran.said and not ran.script.left_out and ran.script.stops_at is None, ran.said
+    assert kinds <= {f.kind for f in ran.doc.features} and len(ran.doc.bodies()) == 1
+
+
+def test_a_body_that_moves_keeps_the_names_of_its_turns_and_is_not_copied_unless_it_is_used_again():
+    def once(p):
+        p.move(p.box((0, 9), (0, 5), (0, 3)), at(1, 2, 3) @ turn('Z', 30) @ turn('X', 20))
+
+    def twice(p):
+        a = p.box((0, 9), (0, 5), (0, 3))
+        p.join(Part._step(p, 'copy', f'source = {a};'), p.move(a, turn('Z', 20)))
+    ran = Ran(part('a', once).text().encode())
+    assert ran.names('MoveCopyBody') == ['mo1_turn_1', 'mo1_turn_2', 'mo1'] and len(ran.doc.bodies()) == 1
+    ran = Ran(part('a', twice).text().encode())
+    assert ran.names('MoveCopyBody') == ['mo1'] and RIGHT in ran.said and len(ran.doc.bodies()) == 1
+
+
+@pytest.mark.parametrize('hand', ['right', 'left'])
+@pytest.mark.parametrize('rounds', [1, 2.3, 5])
+def test_a_thread_goes_round_the_way_it_should(hand, rounds):
+    """A thread the wrong way round has the same volume, and after whole turns the same centre."""
+    source = part('s', lambda p: p.coil([(4, -.3), (5, 0), (4, .3)], 2, rounds, hand)).text().encode()
+    for ways in ({}, dict(contrary=True)):
+        ran = Ran(source, **ways)
+        helix, = (f.specific() for f in ran.doc.features if f.kind == 'Helix')
+        assert RIGHT in ran.said and helix['right'] is (hand == 'right') and helix['along'][2] == pytest.approx(1)
+
+
+def test_an_outline_of_many_sides_or_with_a_curve_is_fixed_where_it_is():
+    gear = [(r * math.cos(t), r * math.sin(t)) for k in range(40) for r, t in [(20 + k % 2, math.tau * k / 40)]]
+    ran = Ran(part('g', lambda p: p.extrude(p.outline(gear), 5)).text().encode())
+    sketch, = (f.specific for f in ran.doc.features if f.kind == 'ProfileFeature')
+    assert RIGHT in ran.said and all(s.fixed for s in sketch.segments) and not sketch.feature.dimensions
+
+
+def test_a_smooth_loft_and_what_is_made_from_it_may_be_a_little_off():
+    def draw(p):
+        p.join(p.cyl(3, -2, 32), p.loft([(0, [(-9, -9), (9, -9), (9, 9), (-9, 9)]), (15, [(-5, -5), (5, -5), (5, 5), (-5, 5)]),
+                                         (30, [(-9, -9), (9, -9), (9, 9), (-9, 9)])], 'smooth'))
+    source = part('l', draw).text().encode()
+    ir = reverie.compile_design(source).ir.model_dump(mode='json', exclude_none=True)
+    lines = [line.split('\t') for line in engine.steps(ir, source, mimic(ir)[1])[1]]
+    slack = {w[1]: float(w[-2]) / float(w[-6]) for w in lines if w[0] in ('Loft', 'Combine', 'Extrude')}
+    assert slack == {'ex1': pytest.approx(1e-4, rel=.1), 'lo1': pytest.approx(2e-3, rel=.01), 'bo1': pytest.approx(2e-3, rel=.01)}
+
+
+@pytest.mark.parametrize('draw, wide', [(screw, {'Coil': 5e-4, 'Extrude': 1e-4, 'Combine': 5e-4}), (lobe, {'Extrude': 3e-4}), (hose, {'Combine': 1e-4})])
+def test_how_far_off_a_step_may_be_goes_by_its_shape(draw, wide):
+    source = part('l', draw).text().encode()
+    ir = reverie.compile_design(source).ir.model_dump(mode='json', exclude_none=True)
+    lines = [line.split('\t') for line in engine.steps(ir, source, mimic(ir)[1])[1]]
+    assert {w[0]: pytest.approx(float(w[-2]) / float(w[-6]), rel=.01) for w in lines if w[0] in wide} == wide
+
+
+@pytest.mark.parametrize('ways', [{}, dict(contrary=True)])
+def test_a_volume_that_is_off_never_moves_a_body_that_is_where_it_should_be(tmp_path, ways):
+    """In the first real run each volume of a thread was a little over its limit. The macro then tried every step the other
+    way round as well, and kept that: a spring ended a metre away."""
+    made = Made(machine()).at(tmp_path / 'out')
+    made.run(**ways)
+    right = {path: [made.kernel.measure(b.shape) for b in doc.bodies()] for path, doc in made.disk.items() if path.endswith('PRT')}
+    made.disk.clear(), made.files.pop(HERE + 'progress.txt')
+    made.run(swollen=1.02, **ways)
+    assert made.said.startswith('Test: 0 of 4 parts came out like in Mirum, and 8 of 8 pieces are in place. 8 of those pieces are of a part that did not')
+    for path, bodies in right.items():
+        now = [made.kernel.measure(b.shape) for b in made.disk[path].bodies()]
+        assert [v for v, _ in now] == [v for v, _ in bodies] and np.allclose([c for _, c in now], [c for _, c in bodies], atol=1e-6)
+
+
+def test_what_passed_on_the_wider_limit_and_what_solidworks_warns_about_is_in_the_report(made):
+    assert made.run(swollen=1.0002, faults={'co1': (51, True)}).startswith('Test: 1 of 4 parts')
+    assert any(line.endswith('1 within the wider limit, 0 with a warning in SolidWorks') for line in made.new), made.new
+    assert 'SolidWorks says 51 about co1 (Sweep), only a warning: True' in '\n'.join(made.new)
+
+
+# ------------------------------------------------------------------ the whole folder
+
+def test_the_macro_makes_every_part_and_puts_every_piece_in_its_place(made):
+    assert made.run().startswith(ALL) and 'Every step of every part' in made.said
+    assert {p.rsplit('\\', 1)[-1] for p in made.disk} == {'bracket.SLDPRT', 'screw.SLDPRT', 'hose.SLDPRT', 'lobe.SLDPRT',
+                                                         'pair.SLDASM', 'Test.SLDASM'}
+    got = sorted((n[:-7], *np.round([*a.T.ravel(), *m], 5) + 0.0) for n, a, m in made.disk[HERE + 'SolidWorks\\Test.SLDASM'].leaves())
+    want = sorted((p.name, *np.round([*f[:3, :3].ravel(), *f[:3, 3]], 5) + 0.0) for _, p, f in made.tree.leaves())
+    assert [g[0] for g in got] == [w[0] for w in want] and np.allclose([g[1:] for g in got], [w[1:] for w in want], atol=1e-4)
+    for doc in made.disk.values():
+        if hasattr(doc, 'components'):
+            assert doc.fixed == doc.components  # nothing moves by a pull with the mouse
+    # It leaves SolidWorks as it was, with only the whole thing open.
+    assert made.app.opened == {HERE + 'SolidWorks\\Test.SLDASM'} and made.app.toggles == {10: True, 100: True}
+    assert made.app.shown and not made.app.CommandInProgress and len(made.disk[HERE + 'SolidWorks\\hose.SLDPRT'].MaterialPropertyValues) == 9
+
+
+@pytest.mark.parametrize('ways', [OTHER_WAYS, dict(same_names=True), dict(refuse={'AddComponents3'}),
+                                  dict(silent={'Body-Move/Copy', 'Combine', 'Sweep', 'LPattern'})])
+def test_it_gets_there_the_other_ways_too(made, ways):
+    """With bodies that all have one name it has to fall back on measuring them."""
+    assert made.run(**ways).startswith(ALL)
+
+
+def test_a_second_run_makes_nothing_again(made):
+    made.run()
+    assert made.run().startswith(ALL) and made.built() == []
+
+
+def test_a_run_that_was_broken_off_goes_on_where_it_was(made):
+    made.run()
+    del made.disk[HERE + 'SolidWorks\\hose.SLDPRT'], made.files[HERE + 'SolidWorks\\hose.SLDPRT']
+    rows = [r for r in made.files[HERE + 'progress.txt'] if '\those\t' not in r]
+    begun = next(r for r in made.files[HERE + 'progress.txt'] if r.startswith('start\those\t'))
+    made.rows([*rows, begun])
+    assert made.run().startswith(ALL) and made.built() == ['hose']
+    assert '  pi1' in made.new  # SolidWorks stopped in this part, so each of its steps is written down
+    made.rows([*rows, begun, begun])
+    assert 'hose: left out, because SolidWorks stopped twice' in made.run() and made.built() == []
+    assert '3 of 4 parts' in made.said and '7 of 8 pieces' in made.said
+
+
+def test_only_what_changed_is_made_again(made, tmp_path):
+    made.run()
+    made.tree.parts()['lobe'].steps[-1] = made.tree.parts()['lobe'].steps[-1].replace('12 mm', '13 mm')
+    again = Made(made.tree, made.kernel)
+    again.files, again.disk = made.files, made.disk
+    again.at(tmp_path / 'next')
+    assert again.run().startswith(ALL) and again.built() == ['lobe']
+
+
+def test_a_step_that_fails_costs_what_is_made_from_it_and_no_more(made):
+    """The thread does not come, so the screw is made without it, is named, and still goes in."""
+    made.run(refuse={'Sweep'})
+    assert '2 of 4 parts' in made.said and 'screw: 3 of 5 steps were made. Step "co1" is missing' in made.said
+    assert 'hose: none of its steps worked' in made.said and '7 of 8 pieces' in made.said and 'report.txt' in made.said
+    assert len(made.disk[HERE + 'SolidWorks\\screw.SLDPRT'].bodies()) == 1
+    # A new script, and only the two that did not come out are made again.
+    made.files[HERE + 'steps\\parts.txt'][0] = made.files[HERE + 'steps\\parts.txt'][0].replace('engine\t', 'engine\tnew')
+    assert made.run().startswith(ALL) and made.built() == ['screw', 'hose']
+
+
+def test_one_body_that_does_not_combine_is_left_out_and_named(tmp_path):
+    def draw(p):
+        p.cut(p.box((0, 80), (0, 20), (0, 10)), *(p.cyl(2 + k / 4, -1, 11, at(8 + 15 * k, 10, 0)) for k in range(5)))
+    top = Group('whole')
+    top.put(part('plate', draw))
+    made = Made(top).at(tmp_path / 'out')
+    bad = made.measured['plate']['ex4']
+    assert made.run(awkward=bad[0]).startswith('Test: 0 of 1 parts') and 'without one piece' in made.said
+    assert f'{round(bad[1][0], 1):g}, ' in made.said and '1 of 1 pieces' in made.said
+    body, = made.disk[HERE + 'SolidWorks\\plate.SLDPRT'].bodies()
+    assert made.kernel.measure(body.shape)[0] > made.measured['plate']['bo1'][0]
+    made.files.pop(HERE + 'progress.txt')
+    assert made.run(most=2).startswith('Test: 1 of 1 parts')  # too many at a time, but not one too many
+
+
+def test_without_its_folder_it_says_what_to_do(made):
+    assert 'Take everything out of the zip first' in made.run(macro='C:\\Temp\\Test.swb')
+    assert made.run(macro='C:\\Temp\\Test.swb', chosen=HERE + 'steps\\parts.txt').startswith(ALL)
+
+
+def test_it_asks_to_close_what_is_still_open_from_an_earlier_run(made):
+    """SolidWorks cannot save a part under the name of another one that is open, in whatever folder that is."""
+    made.run()
+    before, old = dict(made.disk), made.app
+    made.files.pop(HERE + 'progress.txt')
+    program = Program(made.text)
+    program.files = made.files
+    old.opened = {HERE + 'SolidWorks\\hose.SLDPRT'}
+    program.run(old)
+    assert 'hose.SLDPRT is still open' in program.said[-1] and 'Close All' in program.said[-1] and made.disk == before
+
+
+def test_a_part_that_cannot_be_saved_is_named_and_the_rest_goes_on(made):
+    made.run(refuse={HERE + 'SolidWorks\\screw.SLDPRT'})
+    assert 'screw: SolidWorks did not save this part' in made.said and '3 of 4 parts' in made.said and '4 of 8 pieces' in made.said
+
+
+def test_the_files_are_what_windows_and_basic_expect(tmp_path):
+    made = Made(machine())
+    made.folder.write(tmp_path / 'out')
+    for path in (tmp_path / 'out').rglob('*.*'):
+        data = path.read_bytes()
+        assert data.isascii() and data.count(b'\n') == data.count(b'\r\n')
+    assert made.folder.pieces() == 8 and sorted(p.name for p in (tmp_path / 'out/steps').iterdir()) == [
+        'bracket.txt', 'hose.txt', 'lobe.txt', 'parts.txt', 'screw.txt']
+    with pytest.raises(ValueError):
+        engine._line('Note', 'a\tb')
+    assert engine.colour('gear steel') != engine.colour('viton') and engine.colour('unheard of') == engine.PLAIN
+
+
+# ------------------------------------------------------------------ any shape
+
+@settings(max_examples=examples(40))
+@given(st.data())
+def test_any_part_of_moved_bent_and_wound_bodies_comes_back(data):
+    def num(low, high):
+        return data.draw(st.integers(low, high))
+
+    def place():
+        m = at(num(-30, 30), num(-30, 30), num(-30, 30))
+        for _ in range(num(0, 3)):
+            m = m @ turn(data.draw(st.sampled_from('XYZ')), num(-170, 170))
+        return m
+
+    def draw(p):
+        made = []
+        for _ in range(num(2, 4)):
+            kind = data.draw(st.sampled_from(['box', 'coil', 'pipe', 'curve', 'ring']))
+            if kind == 'box':
+                s = p.box((0, num(5, 20)), (0, num(5, 20)), (0, num(5, 20)))
+            elif kind == 'coil':
+                s = p.coil([(6, -1), (9, 0), (6, 1)], num(3, 6), num(1, 9) / 2, data.draw(st.sampled_from(['left', 'right'])))
+            elif kind == 'pipe':
+                s = p.pipe([(0, 0, 0), (num(20, 40), 0, 0), (num(20, 40), num(20, 40), num(-20, 20))], 6, 4, num(0, 1) * 2)
+            elif kind == 'curve':
+                s = p.extrude(p.outline([(0, 0), (20, 0), ('curve', [(num(15, 25), 8), (num(5, 15), 14), (0, 10)])]), num(4, 15))
+            else:
+                s = p.round(p.cyl(3, 0, 10, at(12, 0, 0)), num(2, 5))
+            made.append(p.move(s, place()))
+        base = p.cyl(num(8, 20), -15, 15)
+        (p.join if data.draw(st.booleans()) else p.cut)(base, *made)
+    ran = Ran(part('any', draw).text().encode(), contrary=data.draw(st.booleans()), shy=data.draw(st.booleans()),
+              refuse=data.draw(st.sampled_from([(), {'CreateFillet'}])))
+    assert RIGHT in ran.said and not ran.script.left_out and len(ran.doc.bodies()) == 1, ran.said
+
+
+@settings(max_examples=examples(25))
+@given(st.lists(st.integers(20, 40), min_size=3, max_size=9), st.booleans())
+def test_a_curve_gets_enough_points_that_any_spline_through_them_is_the_same(far, closed):
+    points = [(r * math.cos(math.tau * k / len(far)), r * math.sin(math.tau * k / len(far))) for k, r in enumerate(far)]
+    curve, stretches = curves.Curve(points, closed), curves.through(points, closed)
+    assert len(stretches) == (2 if closed else 1) and stretches[0][0] == pytest.approx(points[0])
+    assert stretches[-1][-1] == pytest.approx(points[0] if closed else points[-1])
+    close = curves.CLOSE + curves.WIDE * 80
+    mine = curve.at(np.linspace(0, curve.t[-1], 2001))
+    for row in stretches:
+        for other in (curves.Curve(row, natural=True), curves.Curve(row)):
+            spots = other.at(np.linspace(0, other.t[-1], 200))
+            off = np.sqrt(((spots[:, None] - mine[None]) ** 2).sum(-1)).min(1)
+            assert off.max() < 2 * close + curve.t[-1] / 2000
