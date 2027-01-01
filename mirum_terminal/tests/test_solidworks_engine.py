@@ -105,6 +105,13 @@ class Made:
         """The parts that this run made, and not the ones that it found done."""
         return [line.split(' ')[0] for line in self.new if line.endswith(' ...') and line.split(' ')[0] in self.folder.parts]
 
+    def where(self):
+        """Where each piece of the last assembly is, and where the tree has it."""
+        return sorted((n[:-7], *(np.round([*a.T.ravel(), *m], 4) + 0.0).tolist()) for n, a, m in self.disk[HERE + 'SolidWorks\\Test.SLDASM'].leaves())
+
+    def belongs(self):
+        return sorted((p.name, *(np.round([*f[:3, :3].ravel(), *f[:3, 3]], 4) + 0.0).tolist()) for _, p, f in self.tree.leaves())
+
     def rows(self, text):
         self.files[HERE + 'progress.txt'] = text
 
@@ -244,11 +251,54 @@ def test_the_macro_makes_every_part_and_puts_every_piece_in_its_place(made):
     assert made.app.shown and not made.app.CommandInProgress and len(made.disk[HERE + 'SolidWorks\\hose.SLDPRT'].MaterialPropertyValues) == 9
 
 
-@pytest.mark.parametrize('ways', [OTHER_WAYS, dict(same_names=True), dict(refuse={'AddComponents3'}),
+@pytest.mark.parametrize('ways', [OTHER_WAYS, dict(same_names=True), dict(refuse={'AddComponents3'}), dict(refuse={'AddComponents3'}, contrary=True),
                                   dict(silent={'Body-Move/Copy', 'Combine', 'Sweep', 'LPattern'})])
 def test_it_gets_there_the_other_ways_too(made, ways):
     """With bodies that all have one name it has to fall back on measuring them."""
-    assert made.run(**ways).startswith(ALL)
+    assert made.run(**ways).startswith(ALL + '\r\n\r\nEvery step')
+    assert made.where() == made.belongs()
+
+
+def test_a_piece_that_stays_in_the_wrong_place_is_not_counted(made):
+    """It used to say that all were in place, and only further down that some were not."""
+    made.run(refuse={'AddComponents3', 'MathUtility'})
+    assert made.where() != made.belongs()
+    assert '1 of 8 pieces are in place' in made.said and 'pair: 2 of 3 pieces are not where they belong' in made.said
+
+
+def test_a_rough_measurement_is_made_again_finely(made):
+    """SolidWorks said 0.03 % too much of a turned curve, and put its centre off its own axis. The shape was right."""
+    assert made.run(rough=lambda *_: (4e-4, (.004, 0, 0))).startswith(ALL + '\r\n\r\nEvery step')
+    assert 'measured finely: volume' in '\n'.join(made.new)
+    made.disk.clear(), made.rows([])
+    made.run(rough=lambda *_: (4e-4, (1e-4, 0, 0)), refuse={'GetMassProperties2'})
+    assert 'bracket: 11 of 11' in made.said and 'lobe:' not in made.said and made.where() == made.belongs()  # a curve has room for that
+
+
+def test_a_stop_between_the_assemblies_leaves_no_old_count(made):
+    made.run(refuse={'Sweep'})
+    assert '7 of 8 pieces' in made.said
+    old = [r for r in made.files[HERE + 'progress.txt'] if r.split('\t')[1] == 'Test']
+    made.files[HERE + 'steps\\parts.txt'][0] = made.files[HERE + 'steps\\parts.txt'][0].replace('engine\t', 'engine\tnew')
+    assert made.run().startswith(ALL)
+    # As if it had stopped after the last part and before the last assembly.
+    made.rows([r for r in made.files[HERE + 'progress.txt'] if r.split('\t')[1] != 'Test'] + old)
+    assert made.run().startswith(ALL) and made.built() == [] and 'Test ...' in made.new and 'pair ...' not in made.new
+
+
+def test_a_new_macro_in_the_same_folder_keeps_what_is_good(made, tmp_path):
+    """Its zip is taken out over the old folder. What matched stays, what did not is made again, and so are the assemblies."""
+    made.run(refuse={'Sweep'})
+    good = {n for n in ('bracket', 'lobe') if f'{n}:' not in made.said}
+    again = Made(made.tree, made.kernel)
+    again.files, again.disk = made.files, made.disk
+    was = dict(made.disk)
+    again.at(tmp_path / 'next')
+    again.files[HERE + 'steps\\parts.txt'][0] = again.files[HERE + 'steps\\parts.txt'][0].replace('engine\t', 'engine\tnew')
+    assert again.run().startswith(ALL) and set(again.built()) == {'screw', 'hose'} and len(good) == 2
+    assert all(again.disk[f'{HERE}SolidWorks\\{n}.SLDPRT'] is was[f'{HERE}SolidWorks\\{n}.SLDPRT'] for n in good)
+    assert all(again.disk[f'{HERE}SolidWorks\\{n}.SLDASM'] is not was.get(f'{HERE}SolidWorks\\{n}.SLDASM') for n in ('pair', 'Test'))
+    assert again.where() == again.belongs()
 
 
 def test_a_few_parts_with_every_kind_of_step_come_first_and_it_asks_when_they_are_wrong(tmp_path):

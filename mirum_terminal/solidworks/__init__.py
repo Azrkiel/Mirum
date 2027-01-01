@@ -26,9 +26,9 @@ AXES = {'X': (3, 2), 'Y': (3, 1), 'Z': (1, 2)}  # the two base planes that meet 
 COMBINE = {'union': 15903, 'subtract': 15902, 'intersect': 15901}
 NUMBERS = {'X': 1, 'Y': 2, 'Z': 3}
 ACROSS = {'X': ('YZ', 1, (1, 2)), 'Y': ('XZ', -1, (0, 2)), 'Z': ('XY', 1, (0, 1))}  # the plane across an axis, and its u and v
-# How far off a volume may be, as a share of it. Flat and round shapes came out of SolidWorks 2027 within a millionth. The
-# others did not, because it and Mirum each work out a curve, a thread or a smooth loft in their own way. These are about
-# twice the most that the first parts of an engine were off there: 0.013 %, 0.024 % and 0.059 %.
+# How far off a volume may be, as a share of it. Flat and round shapes came out of SolidWorks 2027 within a millionth. Of
+# curves, threads and smooth lofts its quick measurement was up to 0.030 %, 0.024 % and 0.059 % off, and the macro measures
+# once more, finely, before it says that one is wrong.
 EXACT, CURVED, COILED, SMOOTH = 1e-4, 3e-4, 5e-4, 2e-3
 UNKNOWN = (-1, 0, 0, 0, 0, 0)  # for what Mirum did not measure
 MANY = 30  # sides of an outline that is held where it is instead of sized corner by corner

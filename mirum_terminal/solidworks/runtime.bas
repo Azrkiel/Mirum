@@ -1327,6 +1327,9 @@ Function Fits(ByVal keys As Variant, ByVal volume As Double, ByVal x As Double, 
     Dim cy As Double
     Dim cz As Double
     Dim k As Long
+    Dim fine As Variant
+    Dim off As Double
+    Dim wide As Boolean
     Fits = False
     PlaceRight = False
     FarOff = 1000000
@@ -1338,14 +1341,93 @@ Function Fits(ByVal keys As Variant, ByVal volume As Double, ByVal x As Double, 
     Next k
     If v > 0 Then
         Tell "volume " & v * 1000000000# & " (Mirum " & volume & "), centre " & cx / v * 1000 & " " & cy / v * 1000 & " " & cz / v * 1000 & " (Mirum " & x & " " & y & " " & z & ")"
-        FarOff = Abs(cx / v * 1000 - x) + Abs(cy / v * 1000 - y) + Abs(cz / v * 1000 - z)
-        PlaceRight = Abs(cx / v * 1000 - x) <= reach + Longer(1) And Abs(cy / v * 1000 - y) <= reach + Longer(2) And Abs(cz / v * 1000 - z) <= reach + Longer(3)
-        If PlaceRight And Abs(v * 1000000000# - volume) <= slack Then
+        wide = slack > 0.00011 * volume
+        PlaceRight = InPlace(cx / v, cy / v, cz / v, x, y, z, reach)
+        off = Abs(v * 1000000000# - volume)
+        ' A centre that is nearly there is measured again too. One that is far off went the other way round.
+        If (PlaceRight And (off > slack Or off > 0.0001 * volume)) Or (Not PlaceRight And FarOff < 30 * reach) Then
+            fine = Finely(keys, v)
+            If fine(0) > 0 Then
+                Tell "measured finely: volume " & fine(0) * 1000000000# & ", centre " & fine(1) * 1000 & " " & fine(2) * 1000 & " " & fine(3) * 1000
+                PlaceRight = InPlace(fine(1), fine(2), fine(3), x, y, z, reach)
+                off = Abs(fine(0) * 1000000000# - volume)
+            ElseIf wide Then
+                ' The quick measurement alone was up to 0.03 % out where the shape itself could not be 0.0003 % out.
+                off = off / 2
+            End If
+        End If
+        If PlaceRight And off <= slack Then
             Fits = True
-            If slack > 0.00011 * volume And Abs(v * 1000000000# - volume) > 0.0001 * volume Then
+            If wide And off > 0.0001 * volume Then
                 WideCount = WideCount + 1
                 Tell "within the wider limit for spirals, curves and smooth lofts"
             End If
+        End If
+    End If
+End Function
+
+' Whether a centre (m) is where Mirum has it (mm), and how far off it is.
+Function InPlace(ByVal cx As Double, ByVal cy As Double, ByVal cz As Double, ByVal x As Double, ByVal y As Double, ByVal z As Double, ByVal reach As Double) As Boolean
+    Dim a As Double
+    Dim b As Double
+    Dim c As Double
+    a = Abs(cx * 1000 - x)
+    b = Abs(cy * 1000 - y)
+    c = Abs(cz * 1000 - z)
+    FarOff = a + b + c
+    InPlace = a <= reach + Longer(1) And b <= reach + Longer(2) And c <= reach + Longer(3)
+End Function
+
+' The volume and the centre of the bodies with these keys, as finely as SolidWorks can measure, or a volume of 0 when it
+' does not. What a body says of itself is quick but rough on curved faces: it put the centre of a turned one 0.001 mm off
+' its own axis.
+Function Finely(ByVal keys As Variant, ByVal rough As Double) As Variant
+    Dim bodies As Variant
+    Dim m As Variant
+    Dim got As Variant
+    Dim key(3) As Double
+    Dim status As Long
+    Dim j As Long
+    Dim k As Long
+    Dim n As Long
+    Dim ok As Boolean
+    Dim used() As Boolean
+    key(0) = 0
+    Finely = key
+    bodies = Part.GetBodies2(0, False)
+    If Not IsArray(bodies) Then
+        Exit Function
+    End If
+    ReDim used(UBound(keys))
+    On Error Resume Next
+    Part.ClearSelection2 True
+    n = 0
+    For j = LBound(bodies) To UBound(bodies)
+        m = KeyOf(bodies(j))
+        For k = 1 To UBound(keys)
+            If Not used(k) Then
+                If SameKey(keys(k), m) Then
+                    used(k) = True
+                    n = n + 1
+                    ok = bodies(j).Select2(True, Nothing)
+                    Exit For
+                End If
+            End If
+        Next k
+    Next j
+    If n = UBound(keys) Then
+        got = Part.Extension.GetMassProperties2(2, status, True)
+    End If
+    On Error GoTo 0
+    Part.ClearSelection2 True
+    If IsArray(got) Then
+        ' It has to be about the same bodies.
+        If Abs(got(3) - rough) < 0.01 * rough Then
+            key(0) = got(3)
+            key(1) = got(0)
+            key(2) = got(1)
+            key(3) = got(2)
+            Finely = key
         End If
     End If
 End Function

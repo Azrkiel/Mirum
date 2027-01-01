@@ -414,8 +414,7 @@ class Body(Thing):
         held = self.doc.sizes.get(self.key)
         if held is None or held[0] is not self.shape:
             held = self.doc.sizes[self.key] = self.shape, self.doc.kernel.measure(self.shape)
-        volume, (x, y, z) = held[1]
-        volume *= self.doc.app.swollen
+        volume, (x, y, z) = self.doc.app.roughly(self.doc.kernel, self.shape, *held[1])
         return [x / MM, y / MM, z / MM, volume / MM**3, 0.0, volume / MM**3 * density, 0, 0, 0, 0, 0, 0]
 
     def Select2(self, append, data):
@@ -607,6 +606,21 @@ class Extension(Thing):
         for k, thing in enumerate(things):
             self.doc.select(thing, append or k > 0, data.Mark)
         return len(things)
+
+    def GetMassProperties2(self, Accuracy, Status, UseSelected):
+        """Of the bodies that are selected, as finely as it goes."""
+        assert Accuracy == 2 and UseSelected
+        if self.doc.app.stumbles('GetMassProperties2'):
+            return None, (1,)
+        bodies = [thing for thing, _, _ in self.doc.selection]
+        assert bodies and all(isinstance(b, Body) for b in bodies)
+        all_ = [self.doc.kernel.measure(b.shape) for b in bodies]
+        volume = sum(v for v, _ in all_)
+        x, y, z = (sum(v * c[k] for v, c in all_) / volume for k in range(3))
+        volume *= self.doc.app.swollen
+        return [x / MM, y / MM, z / MM, volume / MM**3, 0.0, volume / MM**3, 0, 0, 0, 0, 0, 0], (0,)
+
+    GetMassProperties2.outs = (1,)
 
     def SaveAs(self, path, version, options, data, errors, warnings):
         assert version == 0 and options == 1 and data is None
@@ -1068,7 +1082,20 @@ class Component(Thing):
     writable = ('Transform2',)
 
     def __init__(self, doc, path, transform):
-        self.doc, self.path, self.Transform2 = doc, path, transform
+        self.doc, self.path, self.at = doc, path, transform
+
+    @property
+    def Transform2(self):
+        return self.at
+
+    @Transform2.setter
+    def Transform2(self, transform):
+        if not self.doc.app.contrary:
+            self.at = transform
+
+    def SetTransformAndSolve2(self, transform):
+        self.at = transform
+        return True
 
     def Select4(self, append, data, popup):
         assert not popup
@@ -1160,14 +1187,15 @@ class SolidWorks(Thing):
     """``kernel`` makes the bodies. ``contrary`` turns every direction the help pages leave open the other way, ``shy``
     refuses the easy ways to select things, ``silent`` names features that are made without being given back, and
     ``refuse`` calls that never work. Every volume is ``swollen`` by that factor, and ``faults`` are the features that show
-    a warning or an error: {name: (number, only a warning)}."""
+    a warning or an error: {name: (number, only a warning)}. ``rough`` says how far off the quick measurement of a shape is:
+    a share of its volume, and a way in mm."""
 
     def __init__(self, kernel, *, contrary=False, shy=False, casts=True, silent=(), refuse=(), language='en', template=8, unit=3,
-                 same_names=False, most=10**6, awkward=None, swollen=1.0, faults=None):
+                 same_names=False, most=10**6, awkward=None, swollen=1.0, faults=None, rough=None):
         self.kernel, self.contrary, self.shy, self.casts = kernel, contrary, shy, casts
         self.silent, self.refuse, self.template = set(silent), set(refuse), template
         self.same_names, self.most, self.awkward = same_names, most, awkward
-        self.swollen, self.faults = swollen, faults or {}
+        self.swollen, self.faults, self.rough = swollen, faults or {}, rough
         self.toggles, self.unit = {10: True, 100: True}, unit
         self.names = {k: v for k, v in zip(('Front', 'Top', 'Right'), {
             'en': ('Front Plane', 'Top Plane', 'Right Plane'), 'de': ('Ebene vorne', 'Ebene oben', 'Ebene rechts')}[language])}
@@ -1179,6 +1207,11 @@ class SolidWorks(Thing):
 
     writable = ('CommandInProgress',)
     CommandInProgress = False
+
+    def roughly(self, kernel, shape, volume, middle):
+        """What a body says of itself. SolidWorks 2027 was up to 0.06 % out on curved faces, and the same each time."""
+        share, way = self.rough(kernel, shape, volume, middle) if self.rough else (0.0, (0.0, 0.0, 0.0))
+        return volume * self.swollen * (1 + share), tuple(c + w for c, w in zip(middle, way))
 
     def keep(self, doc, path):
         if 'save' in self.refuse or path in self.refuse:
@@ -1226,7 +1259,7 @@ class SolidWorks(Thing):
     GetUserProgressBar.outs = (0,)
 
     def GetMathUtility(self):
-        return MathUtility()
+        return None if 'MathUtility' in self.refuse else MathUtility()
 
     def edge(self, body, own, face=False):
         kinds = (SelectableFace, Face) if face else (SelectableEdge, Edge)

@@ -11,6 +11,7 @@ Dim Started As Object
 Dim Leaves As Object
 Dim RightOnes As Object
 Dim RightPlaced As Long
+Dim InRight As Long
 Dim Lost As Object
 Dim PartTotal As Long
 Dim PartCount As Long
@@ -479,12 +480,19 @@ Sub BuildAssembly(ByVal n As Long)
     file = AsmName & ".SLDASM"
     path = Folder & "SolidWorks\" & file
     RightPlaced = 0
+    here = 0
     For k = 1 To PutCount
         RightPlaced = RightPlaced + CountOf(RightOnes, PutFile(k))
+        here = here + CountOf(Leaves, PutFile(k))
     Next k
     CountUp RightOnes, file, RightPlaced
-    If DoneBefore(AsmName, AsmTag, file) And PartsNew = 0 Then
+    good = DoneBefore(AsmName, AsmTag, file) And PartsNew = 0
+    If good Then
+        ' When a run stopped between the assemblies, one in this one may have got more pieces since.
         w = Split(Progress.Item(AsmName), vbTab)
+        good = CLng(w(4)) = here
+    End If
+    If good Then
         CountUp Leaves, file, CLng(w(4))
         Placed = CLng(w(4))
         If w(0) <> "good" Then
@@ -504,7 +512,6 @@ Sub BuildAssembly(ByVal n As Long)
         If CountOf(Leaves, PutFile(k)) > 0 Then
             count = count + 1
             use1(count) = k
-            here = here + CountOf(Leaves, PutFile(k))
         Else
             CountUp Lost, PutFile(k), 1
             good = False
@@ -546,15 +553,14 @@ Sub BuildAssembly(ByVal n As Long)
         StopAll = True
         Exit Sub
     End If
+    InRight = 0
     right1 = PutAll(use1, count)
+    here = InRight
     Doing = "saving the assembly"
     If right1 < count Then
         good = False
         says = AsmName & ": " & (count - right1) & " of " & count & " pieces are not where they belong."
         Problem says
-        If right1 = 0 Then
-            here = 0
-        End If
     End If
     On Error Resume Next
     Asm.ShowNamedView2 "", 7
@@ -644,6 +650,7 @@ Function PutAll(ByRef use1() As Long, ByVal count As Long) As Long
             End If
             If ok Then
                 n = n + 1
+                InRight = InRight + CountOf(Leaves, PutFile(use1(k)))
             Else
                 Tell PutFile(use1(k)) & " is not where it belongs"
             End If
@@ -682,6 +689,7 @@ Sub PutRight(ByVal one As Object, ByVal at As Variant)
     Dim a(15) As Double
     Dim given As Variant
     Dim t As Object
+    Dim ok As Boolean
     Dim k As Long
     On Error Resume Next
     For k = 0 To 11
@@ -691,7 +699,10 @@ Sub PutRight(ByVal one As Object, ByVal at As Variant)
     given = a
     Set t = App.GetMathUtility.CreateTransform((given))
     If Not t Is Nothing Then
-        one.Transform2 = t
+        Set one.Transform2 = t
+        If Not IsAt(one, at) Then
+            ok = one.SetTransformAndSolve2(t)
+        End If
     End If
 End Sub
 

@@ -5,7 +5,8 @@ A STEP file opens in SolidWorks as one finished lump. A part that Mirum made fro
 again step by step. The steps in the SolidWorks tree have the names and the order they have in Reverie.
 
 **It works in real SolidWorks for the motor housing:** all 19 steps came out with the volume and the place they have in
-Mirum. So did 15 of 16 parts of an engine, and the cause for the other one, a thread 0.006 mm off, is found.
+Mirum. So did 15 of 16 parts of an engine, and 6 of the first 7 of the whole one. The other two were right as well: one
+limit was too tight, and one measurement of SolidWorks too rough.
 [What is still open](#what-is-still-open) lists what no one has seen there yet.
 
 - To use a script: [run it](#run-it), [many parts at once](#many-parts-at-once-and-how-they-go-together),
@@ -237,11 +238,12 @@ each size of a feature is tied to its formula:
 - **Roundings, bevels and shells** may hardly show in the volume of a big part. So they also have to be within 5 % of
   what the step itself took away or added, or within 0.0002 % of the part when that is more. A rounding that did
   nothing is found that way.
-- **Curves, threads and smooth lofts**, and what is made from them, get more room: 0.03 %, 0.05 % and 0.2 % of the
-  volume, and as much of the size for the centre. SolidWorks and Mirum each work these out in their own way. The
-  limits are two to three times the most that was measured in SolidWorks (0.013 %, 0.024 % and 0.059 %), and the
-  record says when a step passed only because of them. A thread is long for its volume, so for its centre that share
-  is of its length.
+- **Curves, threads and smooth lofts**, and what is made from them, get more room: 0.03 %, 0.05 % and 0.2 % of the volume,
+  and as much of the size for the centre. A thread is long for its volume, so for its centre that share is of its length.
+  The record says when a step passed only because of this.
+- **A volume that is off is measured again.** What a body says of itself (`GetMassProperties`) is quick, but rough on curved
+  faces. So the macro then asks for the finest measurement (`GetMassProperties2`), which takes longer, and goes by that.
+  The record has both.
 - **Not checked on their own:** a copied body, and the stretches of a `ruled` loft before they are joined. The steps
   after them are checked.
 
@@ -280,17 +282,19 @@ cap and screws, a valve, a spring, a compressor wheel and a bent pipe. 16 parts 
 | 2 | 12 of 16 parts matched, all 19 pieces were put in. Most took 2 to 6 seconds, and the piston with 82 steps 16 | The volumes of curves and threads were 0.010 to 0.024 % off, with a limit of 0.01 %. Each time the macro then tried the step the other way round as well, and kept that, so two bodies ended far from their place. Place and volume are now judged apart, and the limits go by the shape |
 
 | 3 | 15 of 16 parts matched, all 19 pieces were put in, in about a minute and a half | The centre of a thread of 26 turns was 0.006 mm off along its axis, with 0.014 % more volume, so it gets room by its length. Two sketches showed a warning: one with two arcs round one place was set twice, and one had points 0.0016 mm apart, which now stay 0.02 mm apart. That these were the causes has not been seen in SolidWorks yet |
+| 4, the whole engine | 6 of the first 7 parts matched, with a linear pattern among them, and the half shell of a rod had no warning any more. The turned curve of a turbine shaft had 0.030 % too much volume, 26.5 mm3 | The exact volume, worked out from the curve without any CAD, is Mirum's. However a spline runs through the points, it changes by no more than 0.23 mm3, and SolidWorks also put the centre of this turned body 0.001 mm off its own axis. So its quick measurement is rough, and the macro now takes the fine one when a volume is off. That the fine one is closer has not been seen in SolidWorks yet |
 
 Run 2 also settled what the help pages leave open: the three angles of Move/Copy Body are about Z, Y and X in that
 order, and a distance of 1 in that call moves the body a metre, whatever the way is.
 
-Five rules for the routines came out of this:
+Six rules for the routines came out of this:
 
 - **Do the sums in the script.** Ask SolidWorks only for what it alone knows.
 - **Set what you rely on and read it back.** A setting that is not taken gives no error.
 - **Say what you were doing.** Run 1 gave only the words of Basic. A stop now also says what the macro was busy with,
   and a failed equation names the size that moved.
 - **Keep the best try, not the last one**, and let only the place decide which way round a step goes.
+- **Doubt the measurement before the shape.** Work out a plain case by hand to see which of the two is off.
 - **Declare everything before the first `Sub`.** One fault anywhere stops the whole macro without a word.
 
 ### On the computers that test Mirum
@@ -310,7 +314,8 @@ Only SolidWorks can show these:
 
 - that the part follows when a size is changed in **Tools > Equations**. In run 3 the equations were taken and left
   the part as it was, but no one has reported changing one;
-- that the two sketches with a warning are without one now;
+- that the finest measurement of SolidWorks agrees with Mirum on curved bodies, and that the compressor wheel is without
+  its warning;
 - a whole engine, and how long its largest parts and its assemblies take. By the times of run 3, the 9,739 steps of a W18
   take about an hour, if a step takes no longer in a large part;
 - `fillet`, `chamfer`, `shell`, `sweep`, `intersect`, `copy` and a linear `pattern`, which neither run had;
