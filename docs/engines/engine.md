@@ -36,20 +36,20 @@ stands there counts. The aim is the most power for the engine's weight.
 
 ## What is checked
 
-The chamber (knock, whether the flame reaches the mixture in time, also with less turbulence), how hot pistons and head get ([heat.md](heat.md)), the crankshaft's own twisting at every speed, with a damper where it needs one ([vibration.md](vibration.md)), the parts (crankshaft, springs, and on the solids whether pistons, rods, shaft and bores pass each
+The chamber (knock, whether the flame reaches the mixture in time, also with less turbulence), how hot pistons and head get ([heat.md](heat.md)), the crankshaft's own twisting at every speed, with a damper where it needs one, whether valve springs, rods and pistons ring ([vibration.md](vibration.md)), the parts (crankshaft, springs, and on the solids whether pistons, rods, shaft and bores pass each
 other all round a turn), the fuel line from the tank to each injector, the time of
 every spark from idle to the highest speed, the ignition coil in Mirum's circuit engine, and the car: room, gearbox, mounts, cooling, air, exhaust, fuel, electrics, balance and crash space.
 
 ## An engine it grew
 
 `examples/engines/evolved` came out of `mirum engine --seed 1`, on petrol: a star of 12 cylinders in 3 rows, four round each crank pin, with a master rod. 2.5 litres, 219 kg, likely 1,136 kW (1,026 to 1,441), so likely 5.2 kW
-for every kilogram. It passes all 57 checks, with a damper of 0.2 kg on its crankshaft. A flat 12 (5.86 predicted against its 6.04) and a W15 (5.76) came next. For comparison, published figures: Koenigsegg's Jesko gives 5.1 kW/kg on petrol and 6.2 on E85, a Formula 1 V8 of
+for every kilogram. It passes all 58 checks, with a damper of 0.2 kg on its crankshaft. A flat 12 (5.86 predicted against its 6.04) and a W15 (5.76) came next. For comparison, published figures: Koenigsegg's Jesko gives 5.1 kW/kg on petrol and 6.2 on E85, a Formula 1 V8 of
 2006 gave 5.9, and Cosworth's V12 for GMA gives 2.7.
 
 ## How sure it is
 
 Not very, and it says how much. Real engines gave 0.78 to 1.09 times the power that this model predicts, and `checked.md` lists them. The likely number comes first everywhere, the prediction after it.
 
-Not simulated: the flow inside the cylinder, how other parts than the crankshaft shake, how the heat bends the parts, oil films and wear, sealing, hot spots in the cooling jacket, exhaust clean-up, noise, casting and cost. No engine from here is ready to build.
+Not simulated: the flow inside the cylinder, how block, heads and valve gear shake, how the heat bends the parts, oil films and wear, sealing, hot spots in the cooling jacket, exhaust clean-up, noise, casting and cost. No engine from here is ready to build.
 
 Sources: [sources.md](sources.md). Design: [the plan](../plans/2026-12-29-engines.md).

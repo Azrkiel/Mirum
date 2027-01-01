@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import car, control, dyno, engine, flame, fuel, heat, parts, twist
+from . import car, control, dyno, engine, flame, fuel, heat, parts, shake, twist
 from .gas import FUELS, fuel_share
 from .layout import Layout
 
@@ -116,6 +116,14 @@ def prove(v: dict, q: Layout, turbo: bool, brief, fuel_kind: int = 0, *, tune: c
         rings['dead'] = dead = twist.dead_cylinder(rings)
         next(c for c in checks if c['name'] == _WORDS['shaft rings'])['says'] = f'rings at {rings["hz"][0]:.0f} Hz, the worst speed is {rings["fitted"]["worst"]["rpm"]:,.0f} rpm, reserve {rings["fitted"]["worst"]["reserve"]:.2f}' + (f' with a damper of {rings["damper"]["kg"]:.2f} kg' if rings['damper'] else ', no damper needed')
         checks.append({'name': 'The crankshaft stands its twisting with a cylinder that does not fire', 'passed': dead['reserve'] >= 1, 'says': f'reserve {dead["reserve"]:.2f} at {dead["rpm"]:,.0f} rpm'})
+    say('Looking for parts that ring')
+    found['shake'] = ringing = shake.study(q, found, 0, parts.GRADES[brief.grade])
+    springs, others = ([r for r in ringing if r['holds'] is not None and ('spring' in r['part']) == kind] for kind in (True, False))
+    if springs:
+        low = min(springs, key=lambda r: r['hz'])
+        checks.append({'name': 'Steel valve springs ring higher than their cams can drive them', 'passed': all(r['holds'] for r in springs), 'says': f'{low["hz"]:.0f} Hz, {low["how"]}'})
+    worst = max(others, key=lambda r: r['rise'])
+    checks.append({'name': 'Rods and pistons do not ring with their load', 'passed': all(r['holds'] for r in others), 'says': f'at most {worst["rise"] - 1:.1%} more load, {worst["part"]}'})
     limit = brief.limit('piston_T')
     checks.append({'name': "The piston's whole section stays cool enough, by finite volumes", 'passed': section['hottest'] <= limit + 2, 'says': f'{section["hottest"] - 273:.0f} C at the crown, {section["groove"] - 273:.0f} C at the first ring, limit {limit - 273:.0f}'})
     checks += line['checks']

@@ -13,7 +13,7 @@ from .layout import Layout, name
 SPARKS = (-12, -8, -4, 0, 4, 8, 12)  # degrees earlier than the first map
 MIXTURES = (-20, -10, 0, 10, 20)  # % more fuel
 NOTE = ('A prediction, not a measurement. The parts are drawn from the sizes that the loads ask for: heads, cams, covers, cooling channels and turbochargers are weighed but not drawn. Not simulated: the flow inside '
-        'the cylinder, how other parts than the crankshaft shake, how the heat bends the parts, oil films and wear, sealing, exhaust clean-up and noise. This engine is not ready to build.')
+        'the cylinder, how block, heads and valve gear shake, how the heat bends the parts, oil films and wear, sealing, exhaust clean-up and noise. This engine is not ready to build.')
 
 
 def _one(x) -> float:
@@ -110,13 +110,19 @@ def twisting(r: dict | None) -> list[str]:
     return lines
 
 
+def ringing(rows: list[dict]) -> list[str]:
+    """The parts that ring, for the scorecard."""
+    return ['## How other parts ring', '', '| Part | Its own frequency, Hz | Times the turns at the highest speed | Load or force with ringing over that without, at the worst speed | |', '|---|---|---|---|---|',
+            *(f'| {r["part"]} | {r["hz"]:,.0f} | {r["turns"]:.1f} | {r["rise"]:.2f} at {r["rpm"]:,.0f} rpm | {r["how"]} |' for r in rows), '']
+
+
 def scorecard(proof: dict, v: dict, q: Layout, turbo: bool, brief) -> str:
     good = sum(c['passed'] for c in proof['checks'])
     lines = [f'# {words(q, turbo, brief.engines)}', '', NOTE, '', '| | |', '|---|---|', *(f'| {a} | {b} |' for a, b in facts(proof, v, q, brief)), '', f'## Checks: {good} of {len(proof["checks"])} passed', '', '| Check | | |', '|---|---|---|',
              *(f'| {c["name"]} | {"ok" if c["passed"] else "**no**"} | {c["says"]} |' for c in proof['checks']), '', '## In the car', '']
     for what, rows in proof['car']['links'].items():
         lines += [f'### {what[0].upper() + what[1:]}', '', '| | | Limit | |', '|---|---|---|---|', *(f'| {r["what"]} | {r["value"]:.4g} {r["unit"]} | {"" if r["limit"] is None else r["limit"]} | {r["how"]} |' for r in rows), '']
-    lines += twisting(proof['found']['twist'][0])
+    lines += twisting(proof['found']['twist'][0]) + ringing(proof['found']['shake'])
     lines += ['## Weight', '', '| Part | kg |', '|---|---|', *(f'| {k} | {_one(x):.1f} |' for k, x in proof['found']['weight'].items()), '']
     return '\n'.join(lines)
 

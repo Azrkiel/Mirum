@@ -79,7 +79,7 @@ def test_an_engine_is_judged_saved_and_tuned(file, tmp_path, capsys):
     assert len(data['scene']['cylinders']) == 2 and len(data['tune']['power']) == len(data['tune']['spark']) and page.count('://') == 1  # the name of SVG, and no address
     twist = np.genfromtxt(folder / 'twist.csv', delimiter=',', names=True)
     assert twist['reserve_as_it_is'].min() == pytest.approx(100 / max(data['twist']['bare']), rel=0.05) and data['twist']['rpm'][-1] == pytest.approx(twist['rpm'][-1], abs=1)
-    assert 'The crankshaft stands its own twisting at every speed' in {c['name'] for c in data['checks']} and '## How the crankshaft twists' in (folder / 'scorecard.md').read_text(encoding='utf-8')
+    assert 'The crankshaft stands its own twisting at every speed' in {c['name'] for c in data['checks']} and all(f'## How {what}' in (folder / 'scorecard.md').read_text(encoding='utf-8') for what in ('the crankshaft twists', 'other parts ring'))
     assert engines.read(folder)['numbers'] == pytest.approx(NUMBERS)
     coil = [c for c in data['checks'] if 'coil jumps' in c['name']]
     assert coil and coil[0]['passed'], coil  # by Mirum's circuit engine
