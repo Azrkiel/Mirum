@@ -1,0 +1,27 @@
+{
+  "density_kg_m3": 7850.0,
+  "dimensions": [
+    {
+      "kind": "height",
+      "name": "height_mm",
+      "value_mm": 67.8
+    },
+    {
+      "kind": "length",
+      "name": "length_mm",
+      "value_mm": 63.6
+    },
+    {
+      "kind": "width",
+      "name": "width_mm",
+      "value_mm": 47.4
+    }
+  ],
+  "holes": [],
+  "mass_limit_kg": 1.6847,
+  "material_class": "steel",
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "566d1a9fdd764b4390fefc068db36116e0d7d466ca75d47cb61fb0e5bed4247e",
+  "unmeasurable": []
+}

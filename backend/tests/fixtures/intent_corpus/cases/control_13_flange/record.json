@@ -1,0 +1,29 @@
+{
+  "density_kg_m3": 2700.0,
+  "dimensions": [
+    {
+      "kind": "diameter",
+      "name": "outer_diameter_mm",
+      "value_mm": 165.9
+    },
+    {
+      "kind": "thickness",
+      "name": "thickness_mm",
+      "value_mm": 8.9
+    }
+  ],
+  "holes": [
+    {
+      "count": 6,
+      "diameter_mm": 6.0,
+      "origin": "prompt",
+      "text": "six 6 mm bolt holes"
+    }
+  ],
+  "mass_limit_kg": 0.6944,
+  "material_class": "aluminum",
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "735491a1a07849aad4f4746a40b3fb2acbf86c1f2230f54fa68bb30b609ea96b",
+  "unmeasurable": []
+}

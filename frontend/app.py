@@ -111,6 +111,7 @@ for key, default in [
     ("assurance", None),       # U7b: checked_design | unverified_geometry
     ("assurance_level", None),   # J0: none | L0..L4, earned from the event's own checks
     ("assurance_detail", None),  # J0: ladder detail (ceiling, every check with rung and state)
+    ("intent_check", None),      # J1: measurement of the delivered solid against the reviewed record
     ("struct_report", None),         # Phase 6: StructuralReport dict from /generate complete event
 ]:
     if key not in st.session_state:
@@ -337,7 +338,8 @@ def fetch_route(prompt: str) -> dict | str | None:
         return "unavailable"
 
 
-def stream_pipeline(prompt: str, progress_ph, selection: GenerationSelection, plan_id: str) -> None:
+def stream_pipeline(prompt: str, progress_ph, selection: GenerationSelection, plan_id: str,
+                    record_reviewed: bool = False) -> None:
     """Stream SSE events from /generate, updating session state."""
     steps, idx = [], {}
     script_code, glb_bytes = "", None
@@ -349,7 +351,7 @@ def stream_pipeline(prompt: str, progress_ph, selection: GenerationSelection, pl
     bom = None
     terminal_done = False
     assurance = None
-    assurance_level = assurance_detail = None
+    assurance_level = assurance_detail = intent_check = None
     staged_manifest = staged_scripts = None
     params = {}
     aero_report = None
@@ -363,7 +365,7 @@ def stream_pipeline(prompt: str, progress_ph, selection: GenerationSelection, pl
         with _generation_client() as client, client.post(
             f"{BACKEND_URL}/generate",
             headers=selection.headers(),
-            json={**selection.payload(prompt), "plan_id": plan_id,
+            json={**selection.payload(prompt), "plan_id": plan_id, "record_reviewed": record_reviewed is True,
                   "run_aero": run_aero, "run_struct": run_struct},
             allow_redirects=False,
             stream=True,
@@ -415,6 +417,7 @@ def stream_pipeline(prompt: str, progress_ph, selection: GenerationSelection, pl
                         assurance = ev.get("assurance")
                         assurance_level = ev.get("assurance_level")
                         assurance_detail = ev.get("assurance_detail")
+                        intent_check = ev.get("intent_check")
                         if isinstance(geometry_cert, dict) and geometry_cert.get("scope") == "structural_solid_set_v1":
                             import hashlib
                             if (geometry_cert.get("passed") is not True
@@ -490,6 +493,7 @@ def stream_pipeline(prompt: str, progress_ph, selection: GenerationSelection, pl
     st.session_state.assurance = assurance
     st.session_state.assurance_level = assurance_level
     st.session_state.assurance_detail = assurance_detail
+    st.session_state.intent_check = intent_check
     if script_code:
         st.session_state.script_version += 1
 
@@ -647,7 +651,8 @@ def _preview_generation(prompt: str, selection: GenerationSelection, progress_ph
     plan = fetch_plan(prompt, selection)
     if plan is None:
         return
-    if plan["is_single_part"]:
+    from requirements_review import needs_review
+    if plan["is_single_part"] and not needs_review(plan):
         stream_pipeline(prompt, progress_ph, selection, plan["plan_id"])
     else:
         st.session_state.pending_selection = selection
@@ -659,7 +664,7 @@ def _preview_generation(prompt: str, selection: GenerationSelection, progress_ph
 
 def render_plan_review(plan: dict) -> bool:
     """Show the assembly plan for user review. Returns True if user approves."""
-    st.subheader(f"Assembly plan — {plan['assembly_name']}")
+    st.subheader(f"{'Part' if plan['is_single_part'] else 'Assembly'} plan — {plan['assembly_name']}")
     st.caption(f"{plan['part_count']} part(s) · {'Single part' if plan['is_single_part'] else 'Assembly'}")
 
     if not plan["is_single_part"]:
@@ -676,9 +681,22 @@ def render_plan_review(plan: dict) -> bool:
             tgt = f"{r['target_part_id']}@{r['target_anchor']}"
             st.markdown(f"- `{src}` ↔ `{tgt}` · **{mate}**")
 
+    from requirements_review import record_lines, unmeasurable_lines
+    _record = plan.get("requirements_record")
+    _stated, _unmeasured = record_lines(_record), unmeasurable_lines(_record)
+    if _stated or _unmeasured:
+        st.markdown("**Requirements the result is measured against:**")
+        for line in _stated:
+            st.markdown(f"- {line}")
+        for line in _unmeasured:
+            st.caption(f"Not measured: {line}. The result cannot reach assurance L1 while this stays.")
+        st.caption("Generating approves this list. The delivered model is re-read by two independent "
+                   "STEP readers and measured against it.")
+
     col_ok, col_cancel = st.columns([1, 1])
     with col_ok:
-        if st.button("Generate assembly", type="primary", use_container_width=True, key="plan_approve"):
+        _approve = "Generate part" if plan["is_single_part"] else "Generate assembly"
+        if st.button(_approve, type="primary", use_container_width=True, key="plan_approve"):
             return True
     with col_cancel:
         if st.button("Cancel", use_container_width=True, key="plan_cancel"):
@@ -1264,7 +1282,7 @@ with inputs_col:
             if render_plan_review(plan):
                 p = st.session_state.pending_prompt
                 _clear_generation_preview()
-                stream_pipeline(p, progress_ph, pending, plan["plan_id"])
+                stream_pipeline(p, progress_ph, pending, plan["plan_id"], record_reviewed=True)
 
     if st.session_state.parameters or (st.session_state.glb_bytes and st.session_state.get("last_manifest")):
         with st.container(border=True):
@@ -1385,6 +1403,9 @@ with result_col:
                     _blocked = blocked_text(_detail)
                     if _blocked:
                         st.caption(_blocked)
+                    from requirements_review import intent_lines
+                    for _line in intent_lines(st.session_state.get("intent_check")):
+                        st.caption(_line)
                     _rows = level_rows(_detail)
                     if _rows:
                         with st.expander("Assurance checks"):

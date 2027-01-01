@@ -1,0 +1,34 @@
+{
+  "density_kg_m3": 2700.0,
+  "dimensions": [
+    {
+      "kind": "length",
+      "name": "length_mm",
+      "value_mm": 71.4
+    },
+    {
+      "kind": "thickness",
+      "name": "thickness_mm",
+      "value_mm": 5.8
+    },
+    {
+      "kind": "width",
+      "name": "width_mm",
+      "value_mm": 101.0
+    }
+  ],
+  "holes": [
+    {
+      "count": 6,
+      "diameter_mm": 6.5,
+      "origin": "prompt",
+      "text": "six 6.5 mm through holes"
+    }
+  ],
+  "mass_limit_kg": 0.1186,
+  "material_class": "aluminum",
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "bf77f3855ab52456fef678410d41d0efc0dc11a9eda2fa6c801978c32f13dc73",
+  "unmeasurable": []
+}

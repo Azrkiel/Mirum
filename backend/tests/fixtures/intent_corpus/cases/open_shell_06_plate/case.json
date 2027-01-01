@@ -1,0 +1,6 @@
+{
+  "cls": "open_shell",
+  "error": "one face removed: the model is an open shell, not a solid",
+  "id": "open_shell_06_plate",
+  "part": "plate"
+}

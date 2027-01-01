@@ -317,6 +317,8 @@ class FreeformRequest(GenerateRequest):
 
 class BuildRequest(FreeformRequest):
     plan_id: str | None = Field(default=None, max_length=128)
+    # J1: true only when the client showed the plan's requirements record and the user approved it.
+    record_reviewed: bool = False
 
 
 PLAN_TTL_SECONDS = 10 * 60
@@ -865,6 +867,20 @@ def _route_event(prompt: str) -> dict | None:
     return event
 
 
+async def _intent_check(record, step_bytes: bytes | None) -> dict:
+    """J1 intent check of a delivered single solid; never raises (an error is ``unavailable``)."""
+    from verification.intent_check import check_intent, not_evaluated
+    if step_bytes is None:
+        return not_evaluated("multi_part_assembly")
+    try:
+        from verification.step_readers import read_both
+        occt, freecad = await read_both(step_bytes)
+        return check_intent(record, occt, freecad)
+    except Exception as exc:  # the readers are evidence, not a reason to lose the model
+        logger.warning("intent check unavailable: %s", type(exc).__name__)
+        return dict(state="unavailable", checks={}, failures=[], hints=[], reason="intent_check_error")
+
+
 def _provider_failure(exc: ChatGPTGenerationError) -> str:
     payload = {
         "step": "complete",
@@ -879,7 +895,7 @@ def _provider_failure(exc: ChatGPTGenerationError) -> str:
 async def _pipeline(
     prompt: str, run_aero: bool = False, run_struct: bool = False,
     *, selection: GenerationSelection | None = None, plan: GenerationPlan | None = None,
-    check_route: bool = True,
+    check_route: bool = True, record_reviewed: bool = False,
 ) -> AsyncGenerator[str, None]:
     """Run the full pipeline, yielding SSE progress events."""
     if check_route and (event := _route_event(prompt)) is not None:
@@ -896,6 +912,12 @@ async def _pipeline(
             manifest = await run_planner(prompt, requirements=requirements, **selection_kwargs)
         else:
             requirements, manifest = plan.requirements, plan.manifest
+        from verification.requirements_record import build_record
+        # J1 (plan D9): only the record shown in the plan preview counts as reviewed.
+        if plan is not None and plan.record is not None:
+            record = plan.record.as_reviewed() if record_reviewed is True else plan.record
+        else:
+            record = build_record(requirements, prompt, reviewed=False)
     except ChatGPTGenerationError as exc:
         yield _event("planner", "error", _safe_error(exc))
         yield _provider_failure(exc)
@@ -1618,6 +1640,10 @@ async def _pipeline(
     # server-owned transient GLB pathname used during capture.
     final_script = final_script.replace(output_filename, "output.glb")
 
+    # J1: re-read the accepted STEP bytes with OCCT XDE and FreeCAD 1.0 and measure them against
+    # the record. Advisory for delivery (plan D11), decisive for the level: only "passed" earns L1.
+    intent = await _intent_check(record, result["acceptance"]["step"] if single else None)
+
     # CAD-file delivery: persist the exact bytes the acceptance gate validated
     # (the same revision the viewer shows) - never a re-execution of the script.
     try:
@@ -1643,6 +1669,8 @@ async def _pipeline(
         "struct_report": struct_report, # Phase 4: StructuralReport dict or None
         "design_verdict": design_verdict,  # Phase 5: DesignVerdict dict or None
         "geometry_certificate": geometry_certificate,  # G-05: post-compile cert
+        "requirements_record": record.model_dump(mode="json"),
+        "intent_check": intent,
         # Parts that compiled but failed a verification check (e.g. bbox vs the
         # requested key_dimensions); empty when every check passed.
         "verification": {
@@ -1650,7 +1678,8 @@ async def _pipeline(
             "parts": _part_verification,
         },
     }
-    yield _complete_event(complete_payload, sandbox_execution="passed", geometry_certificate="passed")
+    yield _complete_event(complete_payload, sandbox_execution="passed", geometry_certificate="passed",
+                          intent_check=intent["state"])
 
 
 @app.post("/route")
@@ -1766,7 +1795,9 @@ async def plan_assembly(body: FreeformRequest, request: Request, response: Respo
 
     dof_violations = validate_dof_ranges(manifest)
     kinematic_meta = extract_kinematic_metadata(manifest)
-    plan_id = _generation_plans.store(binding, GenerationPlan(requirements, manifest), ttl=PLAN_TTL_SECONDS)
+    from verification.requirements_record import build_record
+    record = build_record(requirements, body.prompt, reviewed=False)
+    plan_id = _generation_plans.store(binding, GenerationPlan(requirements, manifest, record), ttl=PLAN_TTL_SECONDS)
 
     return {
         "status": "ok",
@@ -1799,6 +1830,8 @@ async def plan_assembly(body: FreeformRequest, request: Request, response: Respo
         "is_single_part": len(manifest.parts) == 1,
         "dof_violations": dof_violations,   # T2-02
         "kinematic": kinematic_meta,        # T2-03
+        # J1: what the result is measured against; generating from this plan reviews it.
+        "requirements_record": record.model_dump(mode="json"),
     }
 
 
@@ -1889,7 +1922,8 @@ async def generate(body: BuildRequest, request: Request):
     selection = _generation_selection(body, request)
     return StreamingResponse(
         _pipeline(body.prompt, run_aero=body.run_aero, run_struct=body.run_struct,
-                  selection=selection, plan=plan, check_route=False),
+                  selection=selection, plan=plan, check_route=False,
+                  record_reviewed=body.record_reviewed is True and plan is not None),
         media_type="text/event-stream",
         headers=stream_headers,
     )

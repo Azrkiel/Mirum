@@ -1,0 +1,34 @@
+{
+  "density_kg_m3": 7850.0,
+  "dimensions": [
+    {
+      "kind": "length",
+      "name": "length_mm",
+      "value_mm": 197.5
+    },
+    {
+      "kind": "thickness",
+      "name": "thickness_mm",
+      "value_mm": 8.9
+    },
+    {
+      "kind": "width",
+      "name": "width_mm",
+      "value_mm": 94.1
+    }
+  ],
+  "holes": [
+    {
+      "count": 4,
+      "diameter_mm": 4.0,
+      "origin": "prompt",
+      "text": "four 4 mm through holes"
+    }
+  ],
+  "mass_limit_kg": null,
+  "material_class": "steel",
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "b290051db129212bdad80eea55f7fd96ff57f0ccd4b4338ea6282b75f84d5829",
+  "unmeasurable": []
+}
