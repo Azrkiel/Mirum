@@ -245,8 +245,8 @@ class Ladder:
             if done >= told + 0.1:
                 told = done
                 self._note('ladder')
-                lead = self.history[-1]['herd'][0]
-                say(f'{self.log.count:,} designs of {len(self.bag)} kinds; best: {lead["plan"]}, {self.problem.tell(lead["value"])}')
+                if lead := self.history[-1]['herd']:
+                    say(f'{self.log.count:,} designs of {len(self.bag)} kinds; best: {lead[0]["plan"]}, {self.problem.tell(lead[0]["value"])}')
             if time.time() - last > every:
                 last = time.time()
                 saved(self)
@@ -255,6 +255,8 @@ class Ladder:
         for count, share in rules.heats:
             last_heat = share == rules.heats[-1][1] and count == rules.heats[-1][0]
             few = leading(self.problem, few, count) if rules.mixed or not last_heat else sorted((q for q in few if np.isfinite(q.value)), key=lambda q: q.value)[:count]
+            if not few:
+                break
             lead = list(few)
             while self.seconds and lead and len(few) < getattr(pool, '_max_workers', 1):  # by the clock no core may stand idle: the best go on twice, each time with other random numbers
                 q = lead[len(few) % len(lead)]

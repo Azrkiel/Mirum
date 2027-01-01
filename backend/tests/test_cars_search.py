@@ -198,6 +198,7 @@ def test_the_proof_and_what_is_saved_of_it(saved, tmp_path):
     assert read(json.loads((tmp_path / 'car.json').read_text(encoding='utf-8'))).plan == proof['car'].plan  # the file alone is enough: its engine is in it
     card = deliver.scorecard(proof)
     assert 'A prediction, not a measurement' in card and all(q.name in card for q in proof['car'].parts)
+    assert '## Crash' in card and len((tmp_path / 'crash.csv').read_text(encoding='utf-8').splitlines()) > 30
 
 
 def test_more_doubt_about_power_makes_a_wider_range(saved):
