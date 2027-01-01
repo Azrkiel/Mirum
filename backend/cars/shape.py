@@ -102,6 +102,7 @@ class Shell:
         s = self.s_of(np.asarray(x, float) * 1e3)
         found = {k: c(s) for k, c in self.curves.items()}
         found['half'] = np.maximum(found['half'], 0.0)
+        found['bottom'] = np.minimum(found['bottom'], found['top'] - 0.04 * np.clip(np.asarray(x, float) / 0.05, 0, 1))  # a floor raised at a low nose doesn't come out of its top
         high = found['top'] - found['bottom']
         found['wide'] = np.clip(found['wide'], found['bottom'] + 0.08 * high, found['top'] - 0.08 * high)
         return found

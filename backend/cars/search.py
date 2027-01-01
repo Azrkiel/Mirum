@@ -231,6 +231,9 @@ def evolve(brief: Brief = Brief(), *, engines: list | None = None, effort: str =
         problem, log = Cars(brief, engines, solved=solved), Log(keep)
         designs = designs or how['designs']
         if go_on:
+            kept = Path(keep) / 'ranges.json'
+            if not kept.is_file() or {n: tuple(r) for n, r in json.loads(kept.read_text(encoding='utf-8')).items()} != {r[0]: r[1:3] for r in OPEN}:
+                raise ValueError('That search was made when the numbers of a car had other ranges. Begin a new one near its cars instead (--near)')
             ladder = Ladder.read(keep, problem, budget=designs, log=log, library=library)
         else:
             ladder = Ladder(problem, budget=designs, seed=seed, rules=rules or replace(Cars.rules, first=how['first'], heats=how['heats']), log=log, library=library, kinds=plans, begins=begins)
