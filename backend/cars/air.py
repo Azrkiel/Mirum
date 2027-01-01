@@ -119,7 +119,7 @@ def whole(car, fast=False, solved: dict | None = None) -> dict:
         base = body(car, fast, extra=solved['extra'] if solved else ())
         if solved:
             base = {**base, **{k: base[k] + solved['off'][k] for k in ('drag', 'front', 'rear')}}
-            base['down'] = base['front'] + base['rear']
+            base.update(down=base['front'] + base['rear'], skirts=solved.get('skirts', False))
     w = wing(car, fast)
     flap = v['flap_fast'] if fast else v['flap']
     height = shell.hull(a['end'])['top'] + v['above']

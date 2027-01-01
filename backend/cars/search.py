@@ -68,6 +68,8 @@ def allowed(plan: Plan, brief: Brief) -> bool:
         return False
     if not plan.hybrid and (plan.motors, plan.pack) != ('front', 'back'):  # one petrol car, one plan
         return False
+    if plan.dam != (plan.fan and plan.race):  # without the wall the wind lifts the nose by more than the wall weighs
+        return False
     if plan.place == 'both' and plan.drive != 'all':
         return False
     return brief.fan == 'any' or plan.fan == (brief.fan == 'yes')
@@ -86,6 +88,8 @@ def random_plan(rng, brief: Brief, engines: list) -> Plan:
         plan = replace(plan, hybrid=False) if brief.drive == 'petrol' else replace(plan, hybrid=True) if brief.drive == 'hybrid' else plan
         if plan.hybrid:
             plan = replace(plan, motors=str(rng.choice(MOTORS)), pack=str(rng.choice(PACKS)))
+        if brief.race and plan.fan:
+            plan = replace(plan, dam=True)
         if allowed(plan, brief):
             return plan
 
@@ -116,7 +120,7 @@ def child(rng, plan: Plan, brief: Brief, engines: list) -> Plan:
         elif what == 'drive':
             new = replace(plan, drive='rear' if plan.drive == 'all' else 'all')
         elif what == 'fan':
-            new = replace(plan, fan=not plan.fan)
+            new = replace(plan, fan=not plan.fan, dam=brief.race and not plan.fan)
         elif brief.drive == 'any':
             new = replace(plan, hybrid=not plan.hybrid, motors='gearbox' if not plan.hybrid and (plan.drive == 'all' or plan.place in ('front', 'both')) else 'front', pack='back')
         if new != plan and allowed(new, brief):
@@ -164,11 +168,11 @@ class Cars:
         return plan.words()
 
     def family(self, plan: Plan) -> tuple:
-        return plan.place, plan.fan, plan.motors if plan.hybrid else ''
+        return plan.place, plan.fan, plan.dam, plan.motors if plan.hybrid else ''
 
     def traits(self, plan: Plan) -> dict:
         """What a plan is made of, so that two can be held against each other."""
-        return {'engine': plan.engine.key, 'cylinders': plan.engine.card['cylinders'] // 4, 'place': plan.place, 'seats': plan.seats, 'drive': plan.drive, 'fan': plan.fan, 'motors': plan.motors if plan.hybrid else '-', 'pack': plan.pack if plan.hybrid else '-'}
+        return {'engine': plan.engine.key, 'cylinders': plan.engine.card['cylinders'] // 4, 'place': plan.place, 'seats': plan.seats, 'drive': plan.drive, 'fan': plan.fan, 'dam': plan.dam, 'motors': plan.motors if plan.hybrid else '-', 'pack': plan.pack if plan.hybrid else '-'}
 
     def carry(self, parent: Plan, numbers, plan: Plan):
         """A child starts from its parent's numbers."""
@@ -209,11 +213,11 @@ class Cars:
 EFFORT = {'quick': dict(designs=15_000, first=10, heats=((5, 0.5), (2, 0.5)), finalists=2), 'normal': dict(designs=80_000, first=14, heats=((10, 0.4), (5, 0.3), (4, 0.3)), finalists=4), 'deep': dict(designs=400_000, first=28, heats=((16, 0.4), (10, 0.3), (6, 0.3)), finalists=6)}
 
 
-def evolve(brief: Brief = Brief(), *, engines: list | None = None, effort: str = 'normal', seed: int = 0, workers: int | None = None, pool=None, say=lambda text: None, saved=lambda ladder: None, designs: int | None = None, keep: Path | None = None, library=None, plans=(), rules: Rules | None = None, go_on: bool = False) -> dict:
+def evolve(brief: Brief = Brief(), *, engines: list | None = None, effort: str = 'normal', seed: int = 0, workers: int | None = None, pool=None, say=lambda text: None, saved=lambda ladder: None, designs: int | None = None, keep: Path | None = None, library=None, plans=(), rules: Rules | None = None, go_on: bool = False, solved=None) -> dict:
     """The search for the best cars on the quick score. Same brief, engines, effort and seed give the same cars on every computer.
 
     ``designs``: how many to score, in place of what ``effort`` says. ``keep``: a folder for every design and for the search itself; with ``go_on`` the search in that folder is taken up again for so many designs more.
-    ``library``: numbers of cars from earlier searches to begin near, ``plans``: some to put among the random ones."""
+    ``library``: numbers of cars from earlier searches to begin near, ``plans``: some to put among the random ones. ``solved``: as ``judge`` takes it, for every car: what the learned air is off by."""
     how = EFFORT[effort]
     workers = workers or max(1, os.cpu_count() or 2)
     with ProcessPoolExecutor(workers) if pool is None else nullcontext(pool) as pool:
@@ -223,7 +227,7 @@ def evolve(brief: Brief = Brief(), *, engines: list | None = None, effort: str =
             engines = list(pool.map(motor.turbined, engines))
         if brief.straight:
             engines = list(pool.map(motor.piped, engines))
-        problem, log = Cars(brief, engines), Log(keep)
+        problem, log = Cars(brief, engines, solved=solved), Log(keep)
         designs = designs or how['designs']
         if go_on:
             ladder = Ladder.read(keep, problem, budget=designs, log=log, library=library)
