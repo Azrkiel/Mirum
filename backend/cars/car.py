@@ -33,6 +33,7 @@ class Plan:
     tyres: str = 'car'  # what it stands on: one of ``tyres.MAKES``
     carbon: bool = False  # what is still of metal and need not be: ``carbon.swaps``
     straight: bool = False  # open pipes behind the turbochargers: no catalysts, no silencer
+    dam: bool = False  # of a car with a fan: a wall under the nose that slides on the road as the skirts do, so that the wind cannot push the nose up
     race: bool = False  # for closed tracks and records alone: nothing for comfort, light or rain, plastic for glass, a lid for doors, and fuel for a run in place of a journey
 
     @property
@@ -47,7 +48,7 @@ class Plan:
     def words(self) -> str:
         where = {'middle': 'behind the seats', 'front': 'in front of the seats', 'rear': 'behind the rear axle', 'both': 'one at each end', 'pair': 'two side by side behind the seats'}[self.place]
         seats = {'side': 'seats side by side', 'stagger': 'staggered seats', 'line': 'seats in line', ALONE: 'one seat'}[self.seats]
-        return f'{self.engine.card["name"]} {where}, {seats}, {"all four wheels" if self.drive == "all" else "rear wheels"} driven' + (', fan' if self.fan else '') + (', hybrid with ' + {'front': 'motors at the front wheels', 'gearbox': 'a motor at the gearbox', 'both': 'motors at the front wheels and at the gearbox'}[self.motors] + {'back': ', battery behind the seats', 'knees': ', battery under the knees'}[self.pack] if self.hybrid else '') + (', open exhaust pipes' if self.straight else '') + (', carbon wherever it holds' if self.carbon else '') + (', for the track alone' if self.race else '') + (f', on {MAKES[self.tyres].words}' if self.tyres != 'car' else '')
+        return f'{self.engine.card["name"]} {where}, {seats}, {"all four wheels" if self.drive == "all" else "rear wheels"} driven' + (', fan' + (' and a wall under the nose' if self.dam else '') if self.fan else '') + (', hybrid with ' + {'front': 'motors at the front wheels', 'gearbox': 'a motor at the gearbox', 'both': 'motors at the front wheels and at the gearbox'}[self.motors] + {'back': ', battery behind the seats', 'knees': ', battery under the knees'}[self.pack] if self.hybrid else '') + (', open exhaust pipes' if self.straight else '') + (', carbon wherever it holds' if self.carbon else '') + (', for the track alone' if self.race else '') + (f', on {MAKES[self.tyres].words}' if self.tyres != 'car' else '')
 
 
 # (name, low, high, in words)
@@ -456,6 +457,8 @@ class Built:
         if p.fan:
             q = self.fan
             add('fans with motors', q['kg'], a['rear'] + 0.35, 0.35, 'fan')
+            if p.dam:
+                add('wall under the nose with its drive', 1.5 + 2.2 * (2 * a['front'] + v['wide'] * 0.5), a['front'] * 0.45, v['ride'] / 2 + 0.02, 'fan')
             add('skirts with their drive', q['skirt_kg'], (a['front'] + a['rear']) / 2, v['ride'] / 2 + 0.02, 'fan')
             add('floor that the fan pulls at, and its hangers', q['floor_kg'], a['rear'] - 0.6, v['ride'] + 0.02, 'fan')
         e = self.electric

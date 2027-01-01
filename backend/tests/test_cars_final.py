@@ -96,3 +96,25 @@ def test_marks_are_met_on_their_own_test_and_a_win_has_to_outlast_the_simulators
             assert (row['wins'] == 'yes') == better(row['worst'], row['theirs']) and (row['wins'] != 'no') == better(row['ours'], row['theirs'])
     f1 = rivals.found(rivals.RACERS['Formula 1'], rivals.Mark('Spa', '', '', 0, 's'), tracks={'Spa': (s, bend)})
     assert f1 < q['lap']  # a race car is quicker round a track than a petrol car of random numbers
+
+
+def test_the_load_at_top_speed_is_that_of_the_air_at_top_speed():
+    fan = Built(replace(PLAN, fan=True, dam=True), MIDDLE)
+    says = ({'drag': 0.5, 'front': -0.2, 'rear': 0.1, 'skirts': True}, {'drag': 0.4, 'front': 0.1, 'rear': 0.3})
+    q = judge(fan, solved=says, detail=True)
+    for v in (60.0, 140.0):
+        front, rear = road.loads(q['quick'], v, 0.0, True)
+        still = fan.mass * 9.81
+        assert front == pytest.approx(still * fan.on_front + 0.6 * v**2 * q['fast']['front'], rel=1e-3) and rear == pytest.approx(still * (1 - fan.on_front) + 0.6 * v**2 * q['fast']['rear'], rel=1e-3)
+
+
+def test_a_wall_under_the_nose_weighs_something_and_keeps_the_wind_out():
+    import trimesh
+    plain, walled = (Built(replace(PLAN, fan=True, dam=k), MIDDLE) for k in (False, True))
+    assert walled.mass > plain.mass + 3 and 'wall under the nose' in walled.plan.words()
+    a, b = (trimesh.Trimesh(*flow.skirts(c)) for c in (plain, walled))
+    assert b.is_watertight and b.bounds[0][0] < 100 < a.bounds[0][0] and b.bounds[1][0] == pytest.approx(a.bounds[1][0], rel=0.02)
+    x = np.linspace(0.06, walled.at['front'] + 0.5, 60)
+    y, t = flow.dam(walled, x), walled.tyres[0]
+    beside = np.abs(x - walled.at['front']) < t.outer / 2
+    assert (y[beside] < walled.tracks[0] / 2 - t.width / 2).all() and (y <= walled.shell().hull(x)['half']).all()

@@ -56,12 +56,25 @@ def wheel(x, y, tyre, count=120, bevel=0.018):
     return points, np.concatenate(faces)
 
 
+def dam(car, x) -> np.ndarray:
+    """m from the middle to the wall under the nose: just inside of the skin, and inside of the front wheels where they are."""
+    t = car.tyres[0]
+    wheel = np.abs(np.asarray(x) - car.at['front']) < t.outer / 2 + 0.06
+    return np.maximum(np.minimum(car.shell().hull(x)['half'] * 0.95 - 0.02, np.where(wheel, car.tracks[0] / 2 - t.width / 2 - 0.10, 9.0)), 0.05)
+
+
 def skirts(car):
     """The chamber that a fan empties, as a closed block from under the road into the car's belly, mm: the air of the track goes round it. What the chamber's own pressure does to the car is the fan's force, which ``air.fan`` counts."""
     q, n = car.fan, 24
     x = np.linspace(q['middle'] - q['long'] / 2, q['middle'] + q['long'] / 2, n)
-    half, low, high = q['wide'] / 2, np.full(n, -0.08), car.floor_at(x) + 0.03
-    ring = np.stack([np.stack([x, np.full(n, y), z], -1) for y, z in ((-half, low), (half, low), (half, high), (-half, high))], 1)  # (n, 4, 3)
+    half = np.full(n, q['wide'] / 2)
+    if car.plan.dam:  # and the room under the nose, which its own wall keeps the wind out of; the air in there is still, so it neither lifts nor pulls
+        ahead = np.linspace(0.05, x[0] - 0.02, 30)
+        half = np.concatenate([dam(car, ahead), half])
+        x = np.concatenate([ahead, x])
+        n = len(x)
+    low, high = np.full(n, -0.08), car.floor_at(x) + 0.03
+    ring = np.stack([np.stack([x, y * half, z], -1) for y, z in ((-1, low), (1, low), (1, high), (-1, high))], 1)  # (n, 4, 3)
     points = ring.reshape(-1, 3) * 1e3
     i = np.arange(n - 1)[:, None] * 4
     k = np.arange(4)[None]

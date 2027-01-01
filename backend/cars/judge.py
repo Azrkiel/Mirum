@@ -55,7 +55,6 @@ def runner(car: Built, slow: dict, fast: dict) -> road.Runner:
         lost = car.fan['watts'] / 0.85
         fan = {'fan': car.fan['force'], 'fan_front': v['suck_front']}
     curve = (tuple(curve[:, 0]), tuple(np.maximum(curve[:, 1] * n - lost, 1e3)))
-    down, quick = slow['front'] + slow['rear'], fast['front'] + fast['rear']
     more = {}
     if p.hybrid:
         e = car.electric
@@ -63,7 +62,7 @@ def runner(car: Built, slow: dict, fast: dict) -> road.Runner:
         more = {'motors': e['front'], 'motors_torque': e['front'] / (ends / electric.WIDE / car.tyres[0].rolling), 'motors_end': ends, 'mate': e['rear'], 'made': e['made'], 'battery': e['pack']['joules'], 'battery_out': e['pack']['out'], 'battery_in': e['pack']['in'], 'battery_kg': e['pack']['kg']}
     stiff = 0.5 * (v['stiff_front'] + v['stiff_rear'])
     return road.Runner(mass=car.mass, front=car.on_front, height=car.centre[1], wheelbase=a['wheelbase'], track=float(np.mean(car.tracks)), drag=slow['drag'], down_front=slow['front'], down_rear=slow['rear'], tyre_front=car.tyres[0],
-                       tyre_rear=car.tyres[1], power=c['power'] * n, drive=p.drive, split=v['split'], slip=slow['drag'] - fast['drag'], keeps=max(quick, 0.0) / down if down > 0.05 else 0.0, curve=curve, gears=gears(car), spin=c['spin'] * n + 0.03,
+                       tyre_rear=car.tyres[1], power=c['power'] * n, drive=p.drive, split=v['split'], slip=slow['drag'] - fast['drag'], down_fast=(fast['front'], fast['rear']), curve=curve, gears=gears(car), spin=c['spin'] * n + 0.03,
                        shift=0.03, lag=(0.12 if car.electric.get('made') else 0.35) if c['turbo'] else 0.0, compound=car.make.compound, held=0.94, roll_front=v['roll_front'], tuck=1 - 0.010 * max(stiff - 2.2, 0), brake_area=0.9 * slow['wing']['area'], **fan, **more)
 
 
