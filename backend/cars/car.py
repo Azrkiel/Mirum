@@ -534,7 +534,7 @@ class Built:
 
     def record(self) -> dict:
         plan = {f.name: getattr(self.plan, f.name) for f in fields(self.plan)}
-        return {'plan': {**plan, 'engine': self.plan.engine.key}, 'engine': self.card['engine'], 'numbers': {k: round(x, 5) for k, x in self.v.items()}}
+        return {'plan': {**plan, 'engine': self.plan.engine.key}, 'engine': {**self.card['engine'], **({'drawn': self.card['drawn']} if self.card.get('drawn') else {})}, 'numbers': {k: round(x, 5) for k, x in self.v.items()}}
 
 
 def disc_kg(across, thick) -> float:

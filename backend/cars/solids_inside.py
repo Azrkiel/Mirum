@@ -601,11 +601,15 @@ def whole(car, detail: dict, *, say=lambda text: None) -> tuple[list, dict]:
     arms, cross = [s for n, s, _ in run if 'rear' in n and 'wishbone' in n], [s for n, s, _ in run if n == 'steering rack' or n.startswith('front') and n.endswith('half shaft')]
     outside = [(n, one(_through(s, arms)) if 'strake' in n or n == 'floor and diffuser' else s, c) for n, s, c in outside]  # the wishbones pass through strakes and floor, the rack and the front half shafts through the crash tubes
     carry = [(n, one(_through(s, cross, 14.0)) if n.startswith('front crash tube') else s, c) for n, s, c in carry]
+    motors_ = [s for n, s, _ in more if n.startswith('front motor with its gears')]  # they stand behind what folds, and the tubes go round them
+    carry = [(n, one(_through(s, motors_)) if n.startswith('front crash tube') else s, c) for n, s, c in carry]
     holes = [s for n, s, _ in more if n.startswith(('wiring', 'high-voltage cable', 'brake line', 'water pipe', 'oil pipe', 'pipe', 'fuel line', 'filler', 'knot'))] + [s for n, s, _ in seats if 'column' in n] + [s for n, s, _ in power if n.startswith('tube of')]
     wall = shell[0][1]
     for s in holes:
         if _touch(wall, s):
             wall = wall.cut(s)
+    tubes = [q for n, q, _ in carry if n.startswith(('rear frame', 'roll hoop'))]
+    more = [(n, one(_through(q, tubes)) if n in ('fuel tank', 'traction battery') else q, c) for n, q, c in more]  # behind a narrow tub the frame and the foot of the hoop pass through the corners of both
     parts = [('carbon tub', one(wall), 'tub')] + carry + power + run + seats + more + outside
     return parts, {'lost': lost, 'gear': gear, 'design': design, 'ends': room.ends}
 

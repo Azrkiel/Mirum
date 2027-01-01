@@ -156,7 +156,12 @@ def frames(car, room: Room, gear: dict) -> list:
             out.append((f'rear frame, {"upper" if k == 0 else "lower"} {name}', bent([start, past, mid, end], 20 if car.plan.carbon else 15, 70), of))
     last = max(gx[1], a.get('rear_engine', (0, 0))[1] * MM)
     end = a['end'] * MM - 70
-    zb = float(np.clip(zc, (car.floor_at(a['end']) * MM) + 90, 9e9))
+    low = car.floor_at(a['end']) * MM
+    zb = float(max(zc, low + 90))
+    places = np.arange(low + 60, zb + 200, 5.0)  # a flat tail has room for the tubes only lower down, or higher up
+    around = np.array([(x, y, z) for x in np.linspace(max(last + 20, end - 160), end, 3) for y in (0, 142) for z in (-54, 54)])
+    fits = [z for z in places if room.deep(around + (0, 0, z)).max() < 0.985]
+    zb = float(min(fits, key=lambda z: abs(z - zb), default=zb))
     if end - last > 60:
         for s, name in ((1, 'left'), (-1, 'right')):
             out.append((f'rear crash tube, {name}', box((last + 2, end - 14), (s * 95 - 42, s * 95 + 42), (zb - 48, zb + 48)).cut(box((last - 9, end), (s * 95 - 39, s * 95 + 39), (zb - 45, zb + 45))), 'carbon'))

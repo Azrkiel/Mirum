@@ -1,4 +1,5 @@
 """A car for the track alone, round an engine that is drawn with every part, held against the quickest real ones."""
+import json
 from dataclasses import replace
 
 import numpy as np
@@ -147,3 +148,9 @@ def test_air_that_runs_away_is_solved_once_more_on_other_cells(monkeypatch, tmp_
     runs = 9
     with pytest.raises(RuntimeError):
         flow.solve(car, tmp_path / 'b', cell=28.0, steps=10)
+
+
+def test_a_saved_car_keeps_the_room_of_its_drawn_engine():
+    car = Built(DRAWN, MIDDLE)
+    again = read(json.loads(json.dumps(car.record())))
+    assert again.at['rear'] == pytest.approx(car.at['rear'], abs=0.01) and [b.name for b in again.room] == [b.name for b in car.room]
