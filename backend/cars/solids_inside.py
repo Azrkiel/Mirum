@@ -5,7 +5,7 @@ import cadquery as cq
 import numpy as np
 
 from . import electric
-from .forms import ball, bent, box, fuse, one, rod
+from .forms import ball, bent, box, fuse, loft, one, rod
 from .route import MM, Room
 
 FAN_BLADES, VANES, COOLER_BLADES = 11, 5, 7  # on each fan under the tail, behind each of them, and on each fan of a radiator
@@ -435,6 +435,29 @@ def fans(car, room, gear, out, lost):
         out.append((f'skirt, {name}', plate([(x0, 3.5), (x1, 3.5), *[(x, z(x)) for x in np.linspace(x1, x0, 7)]], 7, at=side * y - 3.5), 'black'))
     for x, name in ((x0, 'front'), (x1, 'rear')):
         out.append((f'skirt, {name}', box((x - 3.5, x + 3.5), (-y + 5, y - 5), (3.5, z(x))), 'black'))
+    if car.plan.dam:
+        out.extend(nose_wall(car))
+
+
+def nose_wall(car) -> list:
+    """The wall under the nose: across in front, back along both sides, and inside of the wheels; it slides on the road as the skirts do."""
+    from .flow import dam
+    q, t, a = car.fan, car.tyres[0], car.at
+    x0, x1 = 0.05, q['middle'] - q['long'] / 2 - 0.02
+    wheel = [x for x in (a['front'] - t.outer / 2 - 0.06, a['front'] + t.outer / 2 + 0.06) if x0 + 0.02 < x < x1 - 0.02]
+    x = np.array(sorted([*np.linspace(x0, x1, 9), *[w + d for w in wheel for d in (-0.002, 0.002)]]))
+    y = dam(car, x)
+    out = [('wall under the nose, front', box((x0 * MM - 3.5, x0 * MM + 3.5), (-y[0] * MM, y[0] * MM), (3.5, float(car.floor_at(x0)) * MM - 2)), 'black')]
+    for side, name in ((1, 'left'), (-1, 'right')):
+        bits = []
+        for k in range(len(x) - 1):
+            p, r = np.array([x[k], side * y[k]]) * MM, np.array([x[k + 1], side * y[k + 1]]) * MM
+            way = (r - p) / np.linalg.norm(r - p)
+            aside = np.array([-way[1], way[0]]) * 3.5
+            p, r = p - way * 3.4, r + way * 3.4  # so that two pieces meet at their corner
+            bits.append(loft([[(*(c + aside), 3.5), (*(c - aside), 3.5), (*(c - aside), h), (*(c + aside), h)] for c, h in ((p, float(car.floor_at(x[k])) * MM - 2), (r, float(car.floor_at(x[k + 1])) * MM - 2))]))
+        out.append((f'wall under the nose, {name}', one(fuse(bits)), 'black'))
+    return out
 
 
 def _knees(car) -> list:

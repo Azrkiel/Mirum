@@ -117,6 +117,10 @@ def test_a_wall_under_the_nose_weighs_something_and_keeps_the_wind_out():
     x = np.linspace(0.06, walled.at['front'] + 0.5, 60)
     y, t = flow.dam(walled, x), walled.tyres[0]
     beside = np.abs(x - walled.at['front']) < t.outer / 2
+    from cars.solids_inside import nose_wall
+    drawn_ = {n: s for n, s, _ in nose_wall(walled)}
+    assert len(drawn_) == 3 and all(q.isValid() and len(q.Solids()) == 1 for q in drawn_.values())
+    assert all(q.BoundingBox().zmin > 3 and q.BoundingBox().zmax < 1e3 * walled.floor_at(x).max() for q in drawn_.values())
     assert (y[beside] < walled.tracks[0] / 2 - t.width / 2).all() and (y <= walled.shell().hull(x)['half']).all()
 
 
