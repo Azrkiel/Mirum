@@ -13,6 +13,8 @@ import numpy as np
 
 from smooth.law import _curve
 
+from . import fast
+
 MELT = 9.0  # how sharply two forms meet: the higher, the tighter the hollow between them
 RAYS = 121
 INNER = 1.9  # a fender falls to the hood in a wide curve, not like a wall
@@ -91,7 +93,8 @@ class Shell:
                 s, v = np.append(0.0, s), np.append(v[0], v)
             if s[-1] < 1 - 1e-9:
                 s, v = np.append(s, 1.0), np.append(v, v[-1])
-            out[name] = _curve(s, v, (1, 0.0) if 'power' in name else (2, 0.0), (1, 0.0) if 'power' in name else (2, 0.0))
+            end = (1, 0.0) if 'power' in name else (2, 0.0)
+            out[name] = fast.curve(s, v, end, end) or _curve(s, v, end, end)
         return out
 
     def hull(self, x):
@@ -146,7 +149,12 @@ class Shell:
 
         Every form has its widest line at the same height, and gets no deeper away from it. So above that line the skin is a height over y, and below it a depth, each found in one go; nothing can hide behind a fender."""
         x = np.atleast_1d(np.asarray(x, float))
-        rows = [[np.asarray(v)[:, None] for v in r] for r in self._forms(x)]
+        rows, n = self._forms(x), count // 2 + 1
+        found = fast.outline(rows, self.canopy.top, n)
+        if found is not None:
+            y, (below, above) = found[0], found[1].transpose(1, 0, 2)
+            return np.concatenate([y, y[:, -2::-1]], axis=1), np.concatenate([below, above[:, -2::-1]], axis=1)
+        rows = [[np.asarray(v)[:, None] for v in r] for r in rows]
         low = rows[0][2]
         a, b = rows[0][1] * 0.9, rows[0][1] * 1.35 + 1e-6
         for _ in range(22):
@@ -154,7 +162,6 @@ class Shell:
             deep = self._gauge(rows, m, low) < 1
             a, b = np.where(deep, m, a), np.where(deep, b, m)
         half = a
-        n = count // 2 + 1
         y = half * (1 - (1 - np.linspace(0, 1, n)[None]) ** 2.6)  # columns crowd where the side stands upright
         found = []
         for sign, far in ((-1, 1.4 * np.max(rows[0][4]) + 0.05), (1, 1.4 * max(float(np.max(rows[0][3])), self.canopy.top, 0.3))):
@@ -177,9 +184,11 @@ class Shell:
         along = np.concatenate([np.zeros((len(s), 1)), np.cumsum(steps, axis=1)], axis=1)
         total = along[:, -1:]
         want = np.linspace(0, 1, count)
-        out = np.empty((2, len(s), count))
-        for k in range(len(s)):
-            if x[k] < 1e-9 or total[k] < 1e-6:
+        found = fast.spaced(y, z, count)
+        out = np.empty((2, len(s), count)) if found is None else np.array(found)
+        none = (x < 1e-9) | (total[:, 0] < 1e-6)
+        for k in np.flatnonzero(none) if found is not None else range(len(s)):
+            if none[k]:
                 out[0, k], out[1, k] = 0.0, self.hull(np.array([0.0]))['wide'][0]
             else:
                 out[0, k], out[1, k] = np.interp(want, along[k] / total[k], y[k]), np.interp(want, along[k] / total[k], z[k])

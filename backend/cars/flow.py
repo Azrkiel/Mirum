@@ -13,6 +13,7 @@ import numpy as np
 SCALE = 16.0
 SPEED = 70.0  # m/s at full size
 ROUGH = {'cell': 28.0, 'layers': 4, 'steps': 150}  # what the learned air learns from: a minute or two
+SORTING = {'cell': 28.0, 'layers': 4, 'steps': 150}  # what sorts the leaders of a search: a third of the time, and within 2 to 6 % in drag of the long one
 SETTLED = {'cell': 28.0, 'layers': 4, 'steps': 600}  # what decides between finalists: the mean of many steps, within 3 % in drag of a grid with nearly three times the cells
 
 

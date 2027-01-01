@@ -95,3 +95,26 @@ def test_3d_air_is_asked_for_only_where_there_is_a_solver(monkeypatch, file):
     monkeypatch.setattr(cars.shutil, 'which', lambda name: None)
     assert cars.solver(2, print) is None
     assert cli.main(['car', str(file), '--air', '--no-solid', '--no-view']) != cli.EXIT_OK
+
+
+def test_a_search_keeps_its_cars_and_what_became_of_the_others(tmp_path, monkeypatch):
+    use_backend()
+    from cars import search
+    from evolution.ladder import Rules
+    monkeypatch.setitem(search.EFFORT, 'quick', dict(designs=150, first=2, heats=((2, 1.0),), finalists=1))
+    monkeypatch.setattr(search.Cars, 'rules', Rules(rung=2, most=1, window=2))
+    monkeypatch.setattr(cars, '_many', lambda cores: contextlib.nullcontext(type('Here', (), {'map': staticmethod(map)})))
+    engine, log = cars.Path(tmp_path / 'engine.json'), tmp_path / 'log'
+    engine.write_text(json.dumps(plain()['engine']), encoding='utf-8')
+    engines, lines = [cars.engine(engine)], []
+    with pytest.raises(SizeError, match='more effort'):  # so few cars, and none that keeps its limits: that is said, and all of them are kept
+        cars.search(search.Brief(), engines=engines, effort='quick', seed=1, cores=1, air=False, say=lines.append, log=log)
+    assert {'ladder.json', 'ladder.npz', 'limits.json', 'designs-0001.npz'} <= {p.name for p in log.iterdir()}
+    assert len(cars.near([log])) >= 2 and len(cars.near([log])[0]) == len(search.NAMES)
+    told = json.loads((log / 'ladder.json').read_text(encoding='utf-8'))
+    assert told['designs']['scored'] == sum(told['designs'][k] for k in ('to the end', 'impossible', 'left early')) >= 100
+
+
+def test_going_on_needs_a_search_that_was_kept(tmp_path):
+    assert cli.main(['car', '--go-on', '--log', str(tmp_path)]) != cli.EXIT_OK
+    assert cli.main(['car', '--go-on']) != cli.EXIT_OK

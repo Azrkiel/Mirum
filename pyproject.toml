@@ -101,6 +101,7 @@ packages = ["mirum_terminal"]
 "backend/dragsters" = "mirum_terminal/_backend/dragsters"
 "backend/engines" = "mirum_terminal/_backend/engines"
 "backend/engineering" = "mirum_terminal/_backend/engineering"
+"backend/evolution" = "mirum_terminal/_backend/evolution"
 "backend/gliders" = "mirum_terminal/_backend/gliders"
 "backend/reference_inputs" = "mirum_terminal/_backend/reference_inputs"
 "backend/slicing" = "mirum_terminal/_backend/slicing"

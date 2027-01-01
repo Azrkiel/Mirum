@@ -7,6 +7,7 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
+from . import fast as compiled
 from .electric import GEARS, GOOD, LOSES, WARMS
 from .tyres import G, TRACK, Compound, Tyre, grip, rolling
 
@@ -117,6 +118,9 @@ def pushes(car: Runner, v, fast=False):
     """N at the road, whatever is less of what the engine gives and the tyres hold; with the shift of weight that the push itself causes."""
     v = np.maximum(np.asarray(v, float), 0.5)
     watts, gear = engine_power(car, v)
+    push = compiled.pushes(car, v, fast, watts)
+    if push is not None:
+        return push, gear
     wants = watts * car.passes / v
     ax = np.zeros_like(v)
     for _ in range(12):
@@ -141,6 +145,9 @@ def shares(car: Runner, v, fast=False, *, boost=True) -> dict:
     made = car.made * np.clip(watts / full, 0, 1)  # as much gas as the engine burns
     able = np.where(v <= car.motors_end, np.minimum(car.motors, car.motors_torque / car.tyre_front.rolling * v / GEARS), 0.0)  # W at the shafts
     out = car.battery_out if boost else 0.0
+    found = compiled.shares(car, v, fast, watts, made, out, GOOD, GEARS)
+    if found is not None:
+        return {**dict(zip(('rear', 'front', 'draw', 'motor', 'mate', 'engine'), found)), 'gear': gear, 'made': made}
     ax = np.zeros_like(v)
     for _ in range(14):
         front, rear = holds(car, v, ax, fast)
@@ -175,6 +182,9 @@ def inertia(car: Runner, gear):
 def brakes(car: Runner, v, fast=False):
     """m/s2 of the hardest braking: ABS keeps all four tyres near their best."""
     v = np.asarray(v, float)
+    found = None if fast else compiled.limits(car, v, bends=False)
+    if found is not None:
+        return found
     ax = np.full(v.shape, -10.0)
     air = 0.5 * AIR * v**2 * (car.drag + car.brake_area)
     for _ in range(12):
@@ -207,6 +217,9 @@ def geared(car: Runner) -> float:
 SPEEDS = (100, 200, 250, 300, 400, 500)
 
 
+TABLE = np.concatenate([np.linspace(0.5, 40, 80), np.linspace(41, 180, 140)])  # m/s at which a sprint asks what the car can do
+
+
 def _ahead(car: Runner, table, fast) -> dict:
     """m/s2 and W at every speed of ``table``, as lists."""
     draw = between = None
@@ -225,7 +238,7 @@ def _ahead(car: Runner, table, fast) -> dict:
 
 def sprint(car: Runner, *, to: float = 400.0, fast: bool = False, step: float = 0.004, last: float = 90.0) -> dict:
     """From standing, flat out: s and m to every round speed, and to 402 m. ``to`` in km/h: where it stops. A rocket burns from the start until its gas is gone."""
-    table = np.concatenate([np.linspace(0.5, 40, 80), np.linspace(41, 180, 140)])
+    table = TABLE
     cold = _ahead(replace(car, jet=0.0) if car.jet else car, table, fast)
     lit = _ahead(car, table, fast) if car.jet else cold
     speeds, warms = table.tolist(), LOSES / max(car.battery_out, 1.0)
@@ -291,6 +304,9 @@ def stop(car: Runner, start: float) -> tuple[float, float]:
 def corners(car: Runner, v, ax=0.0):
     """m/s2 sideways that the car holds at speed ``v``: each axle for itself, the outer wheel with more load than the inner; the weaker axle decides."""
     v = np.asarray(v, float)
+    found = None if np.any(ax) else compiled.limits(car, v, bends=True)
+    if found is not None:
+        return found
     front, rear = loads(car, v, ax)
     ay = np.full(v.shape, 12.0)
     share_f, share_r = car.front, 1 - car.front
@@ -340,29 +356,32 @@ def lap(car: Runner, s: np.ndarray, bend: np.ndarray, *, detail: bool = False, l
     n, ds = len(s), np.diff(np.append(s, s[-1] + (s[1] - s[0])))
     start = int(np.argmin(limit))
     order = [(start + i) % n for i in range(n + 1)]
-    v = limit.copy()
-    lim, kk, dd = limit.tolist(), k.tolist(), ds.tolist()
-    tb = [x.tolist() for x in (side, brake, push / heavy, back / heavy, able)]
+    none = np.zeros_like(table)
+    drive = compiled.drive(limit, k, ds, SLIPS, (side, brake, back / heavy, none, able, none, push / heavy, none, push / heavy))
+    def plain() -> np.ndarray:
+        lim, kk, dd = limit.tolist(), k.tolist(), ds.tolist()
+        tb = [x.tolist() for x in (side, brake, push / heavy, back / heavy, able)]
 
-    def at(row, x):
-        i = min(max(int(x) - 1, 0), 158)
-        return row[i] + (row[i + 1] - row[i]) * (x - table[i])
-    vs = v.tolist()
-    for a, b in zip(order, order[1:]):  # forwards: pushing
-        x = vs[a]
-        ay, top = x * x * kk[a], at(tb[0], x)
-        left = max(1 - (ay / max(top, 1e-6)) ** 2, 0.0) ** 0.5
-        ahead = min(at(tb[2], x), at(tb[4], x) * left) - at(tb[3], x) - ay * SLIPS * 0.6
-        new = max(x * x + 2 * ahead * dd[a], 1.0) ** 0.5
-        vs[b] = min(new, lim[b]) if b != start or a == order[-2] else vs[b]
-    vs[start] = lim[start]
-    for a, b in zip(order[::-1], order[::-1][1:]):  # backwards: braking
-        x = vs[a]
-        ay, top = x * x * kk[a], at(tb[0], x)
-        left = max(1 - (ay / max(top, 1e-6)) ** 2, 0.0) ** 0.5
-        slow = at(tb[1], x) * left + at(tb[3], x) * (1 - left)
-        vs[b] = min(vs[b], (x * x + 2 * slow * dd[b]) ** 0.5)
-    v = np.array(vs)
+        def at(row, x):
+            i = min(max(int(x) - 1, 0), 158)
+            return row[i] + (row[i + 1] - row[i]) * (x - table[i])
+        vs = limit.tolist()
+        for a, b in zip(order, order[1:]):  # forwards: pushing
+            x = vs[a]
+            ay, top = x * x * kk[a], at(tb[0], x)
+            left = max(1 - (ay / max(top, 1e-6)) ** 2, 0.0) ** 0.5
+            ahead = min(at(tb[2], x), at(tb[4], x) * left) - at(tb[3], x) - ay * SLIPS * 0.6
+            new = max(x * x + 2 * ahead * dd[a], 1.0) ** 0.5
+            vs[b] = min(new, lim[b]) if b != start or a == order[-2] else vs[b]
+        vs[start] = lim[start]
+        for a, b in zip(order[::-1], order[::-1][1:]):  # backwards: braking
+            x = vs[a]
+            ay, top = x * x * kk[a], at(tb[0], x)
+            left = max(1 - (ay / max(top, 1e-6)) ** 2, 0.0) ** 0.5
+            slow = at(tb[1], x) * left + at(tb[3], x) * (1 - left)
+            vs[b] = min(vs[b], (x * x + 2 * slow * dd[b]) ** 0.5)
+        return np.array(vs)
+    v = drive(table[-1]) if drive else plain()
     after = np.roll(v, -1)
     t = 2 * ds / (v + after)
     if not detail:
@@ -414,6 +433,8 @@ def _hybrid_lap(car: Runner, s, bend, last) -> dict:
             slow = (t_brake[i] + (t_brake[i + 1] - t_brake[i]) * w) * left + (t_back[i] + (t_back[i + 1] - t_back[i]) * w) * (1 - left)
             vs[b] = min(vs[b], (x * x + 2 * slow * dd[b]) ** 0.5)
         return np.array(vs)
+
+    drive = compiled.drive(limit, k, ds, SLIPS, (side, brake, back / heavy, *(LAPS * h / car.mass for h in (hold_f, hold_r)), *(w[e] / heavy for w in (plain, strong) for e in ('front', 'rear')))) or drive
 
     def account(v, cut) -> dict:
         after = np.roll(v, -1)
@@ -487,8 +508,15 @@ def ring() -> tuple[np.ndarray, np.ndarray]:
     return track(RING)
 
 
-def there_and_back(car: Runner) -> dict:
-    """0 to 400 km/h and back to standing; when a car never gets there, the seconds grow smoothly with what is missing."""
+def there_and_back(car: Runner, *, record: bool = True) -> dict:
+    """0 to 400 km/h and back to standing; when a car never gets there, the seconds grow smoothly with what is missing. A search needs no ``record`` of the speeds on the way."""
+    rows = None if record or car.jet else _ahead(car, TABLE, False)
+    quick = rows and compiled.sprint(car, TABLE, [rows.get(key, np.zeros(len(TABLE))) for key in ('with', 'without', 'gear', 'back', 'draw', 'between')], LOSES)
+    if quick is not None:
+        up, v, left, warm = (float(q) for q in quick)
+        run = {'v': v, 'speed': {400: up} if up > 0 else {}, 'left': left / max(car.battery, 1.0), 'warmer': warm / max(car.battery_kg * WARMS, 1.0)}
+        t = stop(car, 400 / 3.6)[0]
+        return {'time': up + t if up > 0 else 60.0 + (400 - v * 3.6) * 0.5, 'up': up if up > 0 else np.inf, 'down': t if up > 0 else np.inf, 'run': run}
     run = sprint(replace(car, launch=0.0), to=400.001, fast=False)
     if 400 in run['speed']:
         t, x = stop(car, 400 / 3.6)

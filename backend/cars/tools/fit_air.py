@@ -21,7 +21,7 @@ def fits_together(seed: int, engines: list):
     from engines.evolve import Evolution
 
     from ..car import NAMES, Built, decode
-    from ..judge import places
+    from ..judge import places, weighs
     from ..search import Brief, random_plan
     rng = np.random.default_rng(1000 + seed)
     np.seterr(all='ignore')
@@ -29,7 +29,8 @@ def fits_together(seed: int, engines: list):
 
     def bad(u):
         try:
-            return sum(min(max(m, 0), 3) for m in places(Built(plan, decode(u))).values())
+            car = Built(plan, decode(u))
+            return sum(min(max(m, 0), 3) for m in {**places(car), **weighs(car)}.values())
         except (ValueError, FloatingPointError, np.linalg.LinAlgError):
             return 99.0
     first = rng.random((16, len(NAMES)))
