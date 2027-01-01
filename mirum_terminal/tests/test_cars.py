@@ -50,7 +50,7 @@ def test_a_car_is_judged_from_its_file(file, tmp_path):
     assert code == cli.EXIT_FAILED and 'checks passed' in text, text  # the plain car breaks limits, and that is told
     folder = next(out.iterdir())
     card = (folder / 'scorecard.md').read_text(encoding='utf-8')
-    for name in ('car.json', 'weights.csv', 'wiring.csv', 'wiring.cir', 'lap.csv', 'suspension.csv', 'crash.csv'):
+    for name in ('car.json', 'weights.csv', 'wiring.csv', 'wiring.cir', 'lap.csv', 'suspension.csv', 'crash.csv', 'panels.csv'):
         assert (folder / name).stat().st_size > 100
     assert '| **no** |' in card and 'A prediction, not a measurement' in card
     use_backend()

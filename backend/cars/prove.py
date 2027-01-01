@@ -5,7 +5,7 @@ from dataclasses import replace
 
 import numpy as np
 
-from . import crash, road, shells, wires
+from . import crash, flex, road, shells, wires
 from .car import Built, read
 from .judge import LIMITS, judge
 from .suspension import design
@@ -62,10 +62,13 @@ def prove(record: dict, *, solver=None, circuit=None, say=lambda text: None) -> 
     say('Crashing it, step by step')
     hit = crash.crash(car)
     checks += crash.checks(hit)
+    say('Bending the body in the wind')
+    wind = flex.bent(car, detail)
+    checks += flex.checks(wind)
     say('Wishbones, springs and dampers')
     made = design(car, detail)
     checks.append({'name': 'The wheels keep their direction over 60 mm of travel', 'passed': max(abs(made[e]['bump_steer']) for e in ('front', 'rear')) < 0.002, 'says': ', '.join(f'{e} {made[e]["bump_steer"] * 60:+.3f} degrees' for e in ('front', 'rear'))})
-    out = {'car': car, 'detail': detail, 'solved': solved, 'twist': twist, 'crash': hit, 'design': made, 'limits': limits(car, detail), 'spread': spread(car, detail)}
+    out = {'car': car, 'detail': detail, 'solved': solved, 'twist': twist, 'crash': hit, 'bent': wind, 'design': made, 'limits': limits(car, detail), 'spread': spread(car, detail)}
     if circuit:
         say('Running every wire and relay in the circuit engine')
         more, out['wires'] = wires.check(car, circuit)

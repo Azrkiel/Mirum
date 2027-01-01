@@ -110,6 +110,7 @@ def test_the_proof_and_what_is_saved_of_it(saved, tmp_path):
     assert read(json.loads((tmp_path / 'car.json').read_text(encoding='utf-8'))).plan == proof['car'].plan  # the file alone is enough: its engine is in it
     card = deliver.scorecard(proof)
     assert 'A prediction, not a measurement' in card and all(q.name in card for q in proof['car'].parts)
+    assert '## The body in the wind' in card and len((tmp_path / 'panels.csv').read_text(encoding='utf-8').splitlines()) == len(proof['bent']['rows']) + 1
     assert '## Crash' in card and len((tmp_path / 'crash.csv').read_text(encoding='utf-8').splitlines()) > 30
 
 
