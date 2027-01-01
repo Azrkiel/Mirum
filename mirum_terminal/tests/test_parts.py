@@ -86,20 +86,22 @@ def test_a_tray_with_a_question_named_lines_and_two_kinds_of_hole_is_what_its_nu
     for wall in (3, 4):
         tray = reverie.shape(source, id='tray', title='Tray')
         folders[wall], result = make(tray, tmp_path, {'wall': float(wall)})
-        assert all(c['passed'] for c in result['checks']) and ['Petg, density', '1270 kg/m3'] in result['facts']
+        assert [c['name'] for c in result['checks'] if not c['passed']] == ([] if wall == 3 else ['Mass limit'])  # 33 g and 43 g, and 40 g are allowed
+        assert ['Petg, density', '1270 kg/m3'] in result['facts']
         w = wall
         hollow = 80 * 50 * 30 - (80 - 2 * w) * (50 - w) * (30 - w)
         holes = math.pi * (2.5**2 * w + 2 * (2**2 * w + (4**2 - 2**2) * w / 2))
         assert solid(folders[wall]).Volume() == pytest.approx(hollow - holes, rel=1e-6)
         weighed = json.loads((folders[wall] / 'run.json').read_text())['results']['requirements']['require.mass_max']
-        assert weighed['value'] == pytest.approx((hollow - holes) * 1.27e-6, rel=1e-6) and weighed['state'] == 'passed'
+        assert weighed['value'] == pytest.approx((hollow - holes) * 1.27e-6, rel=1e-6) and weighed['state'] == ('passed' if wall == 3 else 'failed')
         # open at the top and at the back, closed at the front
         inside = solid(folders[wall])
         assert not inside.isInside(cq.Vector(40, 49.9, 20)) and inside.isInside(cq.Vector(40, 0.1, 20)) and not inside.isInside(cq.Vector(40, 25, 29.9))
     capsys.readouterr()
     assert cli.main(['compare', str(folders[3]), str(folders[3])]) == 0
     assert cli.main(['compare', str(folders[3]), str(folders[4])]) == 1
-    assert 'size wall: 3 mm -> 4' in capsys.readouterr().out
+    said = capsys.readouterr().out
+    assert 'size wall: 3 mm -> 4' in said and 'require.mass_max: passed -> failed' in said
 
 
 def test_the_housing_has_the_symmetry_and_size_its_numbers_say(tmp_path):
