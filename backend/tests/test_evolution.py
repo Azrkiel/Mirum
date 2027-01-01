@@ -224,3 +224,14 @@ def test_a_search_by_the_clock_ends_on_time_and_gives_its_last_part_to_the_leade
     ladder.climb(Here)
     assert 1.9 < time.monotonic() - began < 4
     assert ladder.log.count > 500 and min(q.value for q in ladder.bag) < 1.01  # 1 is the least there is
+
+
+def test_no_core_stands_idle_while_the_leaders_go_on():
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(5) as threads:
+        pool = Copies(threads)
+        pool._max_workers = 5
+        ladder = Ladder(Bowls(6), budget=1, seconds=1.5, seed=3, rules=Rules(first=4, rung=4, most=2, heats=((2, 1.0),), mixed=False))
+        few = ladder.climb(pool)
+    assert len(ladder.history[-2]['herd']) >= 1 and sum(q.sigma == ladder.rules.sigma[2] for q in ladder.bag) == 3  # the two best and three twins of theirs
+    assert len({q.kind for q in few}) <= 2 and min(q.value for q in few) == min(q.value for q in ladder.bag)

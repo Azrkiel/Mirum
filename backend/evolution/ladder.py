@@ -33,6 +33,7 @@ class Rules:
     second: float = 0.15  # share for a second look at parked kinds
     final: float = 0.30  # share for the leaders at the end
     heats: tuple = ((10, 0.4), (5, 0.3), (3, 0.3))  # leaders, and their share of that
+    mixed: bool = True  # the last of those heats too goes to different families first, and not simply to the best
     leaders: int = 6  # parents come from so many
     sigma: tuple = (0.25, 0.16, 0.09, 0.06)  # first steps of a new kind, of a child, of a strategy that starts again, and the least of those
     restart: bool = True  # a strategy starts again with smaller steps on every rung, and not only when it has arrived
@@ -72,7 +73,7 @@ class Ladder:
         self.log, self.library, self.ask = log or Log(), library, list(kinds)  # ``kinds``: some to try among the random ones, for a test or because somebody believes in them
         self.log.checks = problem.checks
         self.rng, self.bag, self.front, self.history = np.random.default_rng(seed), [], Front(), []
-        self.given = self.on_new = self.on_second = self.seeds = 0  # designs handed out, and to whom
+        self.given = self.on_new = self.on_second = self.settled = self.seeds = 0  # designs handed out, and to whom; ``settled``: the time it took to set new kinds right, in designs
         self.going, self.until, self.took = {}, None, 0.0
 
     # ---- who is next
@@ -117,7 +118,9 @@ class Ladder:
         return q
 
     def _new(self, kind=None) -> tuple:
-        known = [q.kind for q in self.bag]
+        known, extra = [q.kind for q in self.bag], getattr(self.problem, 'settling', 0)
+        self.settled += extra
+        self.on_new += extra
         return self._island(kind or strange(self.problem, self.rng, known), 'new', self.rules.sigma[0]), self.rules.rung
 
     def _child(self) -> tuple:
@@ -143,10 +146,16 @@ class Ladder:
         q.renew(self.problem, self._seed(), min(s[2], max(q.walk.sigma, s[3])) if q.rounds > 1 else q.walk.sigma)
         return q
 
+    def _twin(self, q: Island) -> Island:
+        twin = self._island(q.kind, self.problem.key(q.kind), self.rules.sigma[2], q.best.copy(), q.value)
+        twin.begin(self.problem)
+        twin.story, twin.rounds = list(q.story), q.rounds
+        return twin
+
     def _next(self) -> tuple:
         """(an island, its generations)."""
         rules, many = self.rules, self.problem.many
-        if self.on_new < rules.novel * self.given:
+        if self.on_new < rules.novel * (self.given + self.settled):
             q, n = self._new()
             self.on_new += n * many
             return q, n
@@ -244,7 +253,12 @@ class Ladder:
         self._all_in()
         few, final = self.bag, began + self.seconds - time.time() if self.seconds else 0.0
         for count, share in rules.heats:
-            few = leading(self.problem, few, max(count, getattr(pool, '_max_workers', 1)) if self.seconds else count)  # by the clock no core may stand idle
+            last_heat = share == rules.heats[-1][1] and count == rules.heats[-1][0]
+            few = leading(self.problem, few, count) if rules.mixed or not last_heat else sorted((q for q in few if np.isfinite(q.value)), key=lambda q: q.value)[:count]
+            lead = list(few)
+            while self.seconds and lead and len(few) < getattr(pool, '_max_workers', 1):  # by the clock no core may stand idle: the best go on twice, each time with other random numbers
+                q = lead[len(few) % len(lead)]
+                few.append(self._twin(q))
             n = max(int(share * (self.budget - open_) / max(len(few), 1) / self.problem.many), 1)
             if self.seconds:
                 n, self.until = 10**6, time.time() + share * final
@@ -275,7 +289,7 @@ class Ladder:
             words, more = q.state()
             rows.append({**words, 'kind': self.problem.record(q.kind), 'name': self.problem.key(q.kind), 'family': [str(f) for f in np.atleast_1d(np.array(self.problem.family(q.kind), dtype=object))]})
             arrays |= {f'{q.number}:{k}': a for k, a in more.items()}
-        data = {'problem': self.problem.name, 'seed': self.seed, 'budget': self.budget, 'rules': asdict(self.rules), 'given': self.given, 'on_new': self.on_new, 'on_second': self.on_second, 'seeds': self.seeds, 'rng': self.rng.bit_generator.state, 'seconds': round(self.took, 1),
+        data = {'problem': self.problem.name, 'seed': self.seed, 'budget': self.budget, 'rules': asdict(self.rules), 'given': self.given, 'on_new': self.on_new, 'on_second': self.on_second, 'settled': self.settled, 'seeds': self.seeds, 'rng': self.rng.bit_generator.state, 'seconds': round(self.took, 1),
                 'designs': {'scored': self.log.count, 'to the end': self.log.full, 'impossible': self.log.impossible, 'left early': self.log.left}, 'history': self.history, 'islands': rows,
                 'front': [{'kind': key, 'family': [str(f) for f in np.atleast_1d(np.array(family, dtype=object))], 'goals': g.tolist(), 'numbers': u.tolist()} for key, family, g, u in self.front.rows()]}
         for name, write in (('ladder.json', lambda p: p.write_text(json.dumps(data, indent=1), encoding='utf-8')), ('ladder.npz', lambda p: np.savez_compressed(p, **arrays))):
@@ -291,6 +305,7 @@ class Ladder:
             raise ValueError(f'{folder} holds a search for {data["problem"]}s, not for {problem.name}s')
         rules = Rules(**{**data['rules'], 'heats': tuple(map(tuple, data['rules']['heats'])), 'sigma': tuple(data['rules']['sigma'])})
         out = cls(problem, budget=data['given'] + budget, seed=data['seed'], rules=rules, log=log, library=library)
+        out.settled = data.get('settled', 0)
         out.given, out.on_new, out.on_second, out.seeds, out.took, out.history = data['given'], data['on_new'], data['on_second'], data['seeds'], data['seconds'], data['history']
         out.rng.bit_generator.state = data['rng']
         out.log.count, out.log.full, out.log.impossible, out.log.left = (data['designs'][k] for k in ('scored', 'to the end', 'impossible', 'left early'))
