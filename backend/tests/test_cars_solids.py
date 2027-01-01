@@ -68,6 +68,23 @@ def test_a_loom_carries_every_wire_from_the_box_to_its_end():
         assert any(np.allclose(points[-1], e) for points, _, _ in runs)
 
 
+@settings(max_examples=examples(8))
+@given(st.integers(0, 10**6))
+def test_a_loom_goes_round_a_box_where_only_some_of_its_wires_end(seed):
+    rng = np.random.default_rng(seed)
+    room = route.Room(MIDDLE)
+    x, z = MIDDLE.at['hip'] * 1e3, MIDDLE.at['floor'] * 1e3 + 130
+    half = rng.uniform(35, 55, 3)
+    box = forms.box(*zip(np.array([x, 0, z]) - half, np.array([x, 0, z]) + half))
+    room.mark(box)
+    runs, lost = room.tree((x - 300, 0, z), [(x, 0, z), (x + 300, rng.uniform(-20, 20), z)], [5.0, 7.0])
+    assert not lost
+    for points, _, count in runs:
+        way = np.concatenate([np.linspace(p, q, 200) for p, q in zip(points, points[1:])])
+        inside = (np.abs(way - (x, 0, z)) < half - 20).all(axis=1)  # deeper than one cube
+        assert not inside.any() or np.allclose(points[-1], (x, 0, z))
+
+
 @settings(max_examples=examples(200))
 @given(POINT, POINT, st.floats(1, 8))
 def test_a_wire_ends_at_the_wall_of_its_box_and_never_runs_through_it(start, plug, radius):

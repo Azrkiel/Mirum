@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from .electric import HOT
+
 RHO = 1.20
 G = 9.81
 DOUBT = 0.8  # spreads of not knowing that count against a car
@@ -52,12 +54,12 @@ def takes(face: float, through, hot: float, outside: float = 35.0):
     return (1 - np.exp(-units)) * 1.15 * face * through * 1007 * (hot - outside)
 
 
-def cooling(car, speed, share_of_power, *, fast=False) -> dict:
-    """Water, oil and charge air at a speed and a share of full power: heat to take, heat that the radiators can take, and the drag of doing it."""
+def cooling(car, speed, share_of_power, *, fast=False, electric: float = 0.0) -> dict:
+    """Water, oil and charge air at a speed and a share of full power, and the ``electric`` loop of a hybrid with so many W: heat to take, heat that the radiators can take, and the drag of doing it."""
     v, c, n = car.v, car.card, car.plan.engines
     rows, drag = {}, 0.0
     water, oil, charge = (c[k] * n * share_of_power for k in ('water', 'oil', 'charge'))
-    for name, heat, face, hot in (('water', water, v['radiator'] * 0.76, 105.0), ('oil', oil, v['radiator'] * 0.24, 125.0), ('charge air', charge, v['cooler'] if c['turbo'] else 0.0, 0.5 * (c['charge_before'] - 273) + 0.5 * 60)):
+    for name, heat, face, hot in (('water', water, v['radiator'] * 0.76, 105.0), ('oil', oil, v['radiator'] * 0.24, 125.0), ('charge air', charge, v['cooler'] if c['turbo'] else 0.0, 0.5 * (c['charge_before'] - 273) + 0.5 * 60), ('battery and motors', max(electric, 1.0) if car.plan.hybrid else 0.0, v['chill'], HOT)):
         if heat <= 0:
             continue
         open_ = 1.0
@@ -76,7 +78,19 @@ def cooling(car, speed, share_of_power, *, fast=False) -> dict:
 
 
 SKIRT = 0.0035  # m that a sliding skirt stands above the road on the mean
-FANS = 0.58  # of the electric power that arrives in the air
+FANS = 0.36  # of the electric power that arrives in the air: McMurtry's two are said to take 50 to 60 kW for some 1.5 m3/s at 13 kPa
+BUILT = 13.1e3  # Pa under the floor: 2,000 kg on about 1.5 m2 at a standstill, the most that a car has shown (McMurtry Speirling)
+THICK, STANDS, LEVEL = 0.020, 250e6, 200.0  # the panel that the air pulls down: m of honeycomb, Pa in its carbon, and the share of its span that it may give way
+
+
+def panel(press: float, span: float) -> float:
+    """kg/m2 of a floor that is held at both edges and along its middle, and that ``press`` Pa pull down: carbon on both faces of a honeycomb, as thick as strength and stiffness ask."""
+    free = span / 2
+    strong = press * free**2 / 8 / THICK / STANDS
+    stiff = 5 * press * free**3 * LEVEL / (384 * 55e9) * 2 / THICK**2
+    return 2 * max(strong, stiff, 0.35e-3) * 1550.0 + THICK * 60.0 + 0.55
+
+
 
 
 def fan(car) -> dict:
@@ -90,7 +104,9 @@ def fan(car) -> dict:
     press = force / area
     leak = 0.62 * SKIRT * 2 * (long + wide) * np.sqrt(2 * press / RHO)
     watts = leak * press / FANS
-    return {'force': force, 'press': press, 'flow': leak, 'watts': watts, 'area': area, 'long': long, 'wide': wide, 'kg': 5.0 + 0.55 * watts / 1e3 + 0.35 * watts / 1e3, 'skirt_kg': 3.0 + 2.2 * (long + wide), 'middle': a['front'] + f.outer / 2 + 0.05 + long / 2}
+    tub = float(np.clip(a['wall'] - max(car.tub['wide_from'], a['front'] + f.outer / 2 + 0.05), 0, long))  # there the tub is the floor
+    held = max(panel(press, wide) - 2.35, 0.0) * wide * (long - tub) + 1.0 + 0.15 * force / 1e3  # more than the shell's floor weighs anyway, and what it hangs on
+    return {'force': force, 'press': press, 'flow': leak, 'watts': watts, 'area': area, 'long': long, 'wide': wide, 'kg': 5.0 + 0.55 * watts / 1e3 + 0.35 * watts / 1e3, 'skirt_kg': 3.0 + 2.2 * (long + wide), 'floor_kg': held, 'middle': a['front'] + f.outer / 2 + 0.05 + long / 2}
 
 
 def whole(car, fast=False, solved: dict | None = None) -> dict:
@@ -111,7 +127,7 @@ def whole(car, fast=False, solved: dict | None = None) -> dict:
     if car.plan.fan and not fast:  # the skirts keep the air that the floor's own shape would use
         front, rear = (0.4 * q if q > 0 else q for q in (front, rear))
     parts = {'body and wheels': base['drag'], 'wing': w['drag'], 'flaps': flap / 7.0, 'fin': 0.011 * v['fin'], 'mirrors, gaps, lamps': 0.012}
-    heat = cooling(car, 147.2 if fast else 55.0, 1.0 if fast else 0.45, fast=fast)
+    heat = cooling(car, 147.2 if fast else 55.0, 1.0 if fast else 0.45, fast=fast, electric=0.13 * car.electric.get('made', 0.0) if fast else 0.0)  # at top speed what the exhaust gives goes straight to the motors
     parts['cooling'] = heat['drag']
     parts['brake ducts'] = 0.0 if fast else 1.2 * v['brake_air']  # the air that they take stops in them, but for what leaves through the wheels
     drag = sum(parts.values())
