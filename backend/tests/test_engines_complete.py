@@ -59,12 +59,12 @@ def test_other_layouts_are_refused_in_words():
 
 
 def test_every_text_is_good_reverie():
-    from mirum_terminal.assembly import _compile_part
+    from engineering.language.semantic import compile_construction
     G = standing('w6')
     texts = {n: p.text() for n, p in G.parts().items()}
     assert len(texts) > 270
     for name in sorted(texts):
-        out = _compile_part(texts[name].encode())
+        out = compile_construction(texts[name].encode())
         assert out.ir.construction.steps, name
 
 
@@ -171,14 +171,14 @@ def test_three_turns_make_any_frame(way, side):
 
 def test_parts_that_the_kernel_builds():
     pytest.importorskip('OCP')
-    from mirum_terminal.assembly import _compile_part
+    from engineering.language.semantic import compile_construction
     from engineering.program.adapters import _occt_construct_worker as worker
     from engineering.program.ir_v0_2 import canonical_ir_bytes
     import json
     S = drawn('w6').S
     screw = stock.cap_screw(6, 16)
     for part, least, most in ((screw, 500, 900), (crank.wrist_pin(S), 5e3, 4e4), (cams.valve(S, 'in'), 1.5e3, 9e3), (cams.finger_part(S, 'ex'), 1e3, 5e3), (crank.rod_cap(S), 3e3, 4e4)):
-        ir = json.loads(canonical_ir_bytes(_compile_part(part.text().encode()).ir))
+        ir = json.loads(canonical_ir_bytes(compile_construction(part.text().encode()).ir))
         shapes, _ = worker.build(ir)
         found = worker.measure(shapes[ir['output']])
         assert found['solids'] == 1 and least < worker._volume(shapes[ir['output']]) < most, part.name
