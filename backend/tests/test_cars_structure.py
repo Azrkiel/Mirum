@@ -63,7 +63,7 @@ def test_a_wheel_on_its_wishbones(end):
         q = suspension.solve(p, travel)
         for a, b in suspension.RODS:  # rods keep their length
             assert np.linalg.norm(q[a] - q[b]) == pytest.approx(np.linalg.norm(p[a] - p[b]), abs=1e-6)
-        assert abs(q['toe']) < 0.05
+        assert abs(q['toe']) < 0.1  # degrees; the middle of the ranges has wider tyres now, so shorter wishbones
     held = suspension.forces(p, (0, 0, 5000.0))
     assert held['pushrod'] < 0  # the car stands on it
 
