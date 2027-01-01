@@ -37,7 +37,7 @@ class Rules:
     leaders: int = 6  # parents come from so many
     sigma: tuple = (0.25, 0.16, 0.09, 0.06)  # first steps of a new kind, of a child, of a strategy that starts again, and the least of those
     restart: bool = True  # a strategy starts again with smaller steps on every rung, and not only when it has arrived
-    window: int = 16  # jobs on their way at a time; what comes next waits for the one before these
+    window: int = 16  # jobs on their way at a time, or more where there are more cores; what comes next waits for the one before these
     pack: int = 1  # islands in a job
 
 
@@ -239,7 +239,7 @@ class Ladder:
             if beginning and not waiting:  # there is nothing to choose from before the first rung is done
                 beginning = False
                 self._all_in()
-            while len(self.queue) >= rules.window:
+            while len(self.queue) >= max(rules.window, getattr(pool, '_max_workers', 1) + 1):  # the same designs on every computer, as long as it has fewer cores than the window has jobs
                 self._take_in()
             done = (time.time() - began) / self.seconds if self.seconds else self.log.count / self.budget
             if done >= told + 0.1:
@@ -264,8 +264,9 @@ class Ladder:
                 n, self.until = 10**6, time.time() + share * final
             self._note('leaders', few)
             say(f'{self.log.count:,} designs; {len(few)} leaders go on. Best: {self.problem.key(few[0].kind)}, {self.problem.tell(few[0].value)}')
-            for k in range(0, len(few), rules.pack):
-                self._hand_out(pool, [(self._again(q), n, rules.sigma[2]) for q in few[k:k + rules.pack]])
+            size = min(rules.pack, -(-len(few) // 4))  # in four jobs or more, or most cores would watch one that has all the leaders
+            for k in range(0, len(few), size):
+                self._hand_out(pool, [(self._again(q), n, rules.sigma[2]) for q in few[k:k + size]])
             self._all_in()
             few = [self.bag[q.number] for q in few]
             saved(self)

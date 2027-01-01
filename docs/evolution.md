@@ -57,4 +57,4 @@ designs = read('runs/first')
 designs['value'][unfinished(designs, checks=5, below=400)]  # cars that were left early though they can exist, the most promising first
 ```
 
-The same brief, engines, effort and seed give the same designs, on one core or on forty. `mirum race` searches for a time instead of a number of designs, so there the seed gives the same start but not the same end.
+The same brief, engines, effort and seed give the same designs on every computer with up to 15 cores (engines: 4). With more cores more designs are on their way at a time, so that none stands idle, and the search takes another turn; `--cores` brings it back. `mirum race` searches for a time instead of a number of designs, so there the seed gives the same start but not the same end.
