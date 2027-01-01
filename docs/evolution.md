@@ -24,7 +24,7 @@ A **kind** is what cannot be changed a little: a car's plan, an engine's layout,
 
 ## What makes it quicker
 
-- **The cheapest checks first** (`early.py`). A strategy needs exact values only for the better half of a generation. Every check puts a floor under a car's score, and a car is left as soon as its floor lies above that whole better half. The search goes exactly the way it would have gone otherwise, and the log keeps the car with the floor and the check at which it stopped.
+- **The cheapest checks first** (`early.py`). A strategy needs exact values only for the better half of a generation. Every check puts a floor under a car's score, and a car is left as soon as its floor lies above the whole better half of the cars that are scored with it. So it cannot have been one of the best of them, and the log keeps the car with the floor and the check at which it stopped.
 - **A guess before the score** (`guess.py`), for cars and dragsters: a small model of this kind's own past says which half of a generation is likely the better one. That half is scored, and the rest takes the rank that the model gives it, so the strategy gets two generations for the designs of one.
 - **Compiled loops** (`backend/smooth/loops`): one small WebAssembly file for every computer, run by `wasmtime`, which Mirum has anyway for circuits. The Python loops stay and take over where it is missing (`MIRUM_LOOPS=off` turns it off). `tests/test_loops.py` holds the two against each other.
 - **Engines of all layouts in one run** (`cycle.Table`).

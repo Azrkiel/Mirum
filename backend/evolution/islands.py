@@ -132,7 +132,7 @@ def work(job: tuple) -> tuple:
         while todo := [q for q in here if left[q.number] > 0]:
             points = [q.walk.ask() for q in todo]
             takes = [half(q.walk, q.seen, u) if problem.guess else np.arange(len(u)) for q, u in zip(todo, points)]
-            for q, u, take, values in zip(todo, points, takes, scored([(q.kind, u[take], problem.many // 2) for q, u, take in zip(todo, points, takes)], todo)):
+            for q, u, take, values in zip(todo, points, takes, scored([(q.kind, u[take], len(take) // 2) for q, u, take in zip(todo, points, takes)], todo)):
                 q.tell(u, take, values, problem.guess)
                 left[q.number] -= len(take)
         for q in here:

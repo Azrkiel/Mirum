@@ -1,7 +1,7 @@
 """Working out a generation with as little as its strategy needs.
 
 An evolution strategy only asks which designs are the better half and how they rank. So every design goes through its checks the cheapest first, and is left as soon as the floor under its score lies above the whole better half: it is surely not in it, whatever the rest would say.
-The search goes exactly the way that it would have gone otherwise. A design that is left keeps its floor as its value and can be finished at any time."""
+Without a guess the search goes exactly the way that it would have gone otherwise; with one (``guess``) the better half of the scored ones is exact, and the rest counts as worse than those. A design that is left keeps its floor as its value and can be finished at any time."""
 from __future__ import annotations
 
 import numpy as np
