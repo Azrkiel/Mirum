@@ -97,6 +97,7 @@ packages = ["mirum_terminal"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "backend/cem" = "mirum_terminal/_backend/cem"
+"backend/cars" = "mirum_terminal/_backend/cars"
 "backend/dragsters" = "mirum_terminal/_backend/dragsters"
 "backend/engines" = "mirum_terminal/_backend/engines"
 "backend/engineering" = "mirum_terminal/_backend/engineering"
@@ -105,5 +106,7 @@ packages = ["mirum_terminal"]
 "backend/slicing" = "mirum_terminal/_backend/slicing"
 "backend/smooth" = "mirum_terminal/_backend/smooth"
 "backend/vendor" = "mirum_terminal/_backend/vendor"
+"backend/verification/__init__.py" = "mirum_terminal/_backend/verification/__init__.py"
+"backend/verification/material.py" = "mirum_terminal/_backend/verification/material.py"
 "chatgpt_connection/__init__.py" = "mirum_terminal/_backend/chatgpt_connection/__init__.py"
 "chatgpt_connection/provider.py" = "mirum_terminal/_backend/chatgpt_connection/provider.py"

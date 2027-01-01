@@ -12,11 +12,11 @@ from __future__ import annotations
 import hashlib
 
 from engineering.language.diagnostics import Span
-from engineering.language.parser import (CONSTRUCTION_VERSIONS, V0_3, V0_4, V0_5, V0_7, parse_v0_2, parse_v0_3, parse_v0_4,
-                                         parse_v0_5, parse_v0_7, sniff_version)
+from engineering.language.parser import (CONSTRUCTION_VERSIONS, V0_3, V0_4, V0_5, V0_7, V0_10, V0_11, parse_v0_2, parse_v0_3,
+                                         parse_v0_4, parse_v0_5, parse_v0_7, parse_v0_10, parse_v0_11, sniff_version)
 from engineering.language.syntax import (BinOp, ContentHash, Field, LetDecl, ListV2, NameDecl, Neg, Paren, ProgramV2,
                                          Quantity, Ref, RequireDecl, Sqrt, StepDecl, String, UseDecl)
-from engineering.language.syntax import CheckDecl, ExportDecl, ImportDecl, JointDecl, PlaceDecl
+from engineering.language.syntax import AskDecl, CheckDecl, ExportDecl, ImportDecl, JointDecl, PlaceDecl
 
 __all__ = ['SOURCE_MAP_VERSION', 'source_map', 'program_source_map']
 
@@ -34,7 +34,10 @@ def _value(value) -> dict:
     if isinstance(value, String):
         return {'kind': 'string', 'value': value.value, 'span': _span(value.span)}
     if isinstance(value, ListV2):
-        return {'kind': 'list', 'items': [_value(v) for v in value.items], 'span': _span(value.span)}
+        out = {'kind': 'list', 'items': [_value(v) for v in value.items], 'span': _span(value.span)}
+        if value.label is not None:  # Reverie 0.11
+            out.update(label=value.label, label_span=_span(value.label_span))
+        return out
     if isinstance(value, ContentHash):  # Reverie 0.7
         return {'kind': 'hash', 'value': value.text, 'span': _span(value.span)}
     if isinstance(value, Ref):
@@ -60,6 +63,9 @@ def _item(item) -> dict:
     if isinstance(item, LetDecl):
         return {'item': 'let', 'name': item.name, 'value': _value(item.value), 'span': _span(item.span),
                 'name_span': _span(item.name_span)}
+    if isinstance(item, AskDecl):  # Reverie 0.11
+        return {'item': 'ask', 'name': item.name, 'type': item.type, 'value': _value(item.value), 'span': _span(item.span),
+                'name_span': _span(item.name_span), 'type_span': _span(item.type_span)}
     if isinstance(item, NameDecl):
         return {'item': 'name', 'name': item.name, 'target': _value(item.target), 'span': _span(item.span),
                 'name_span': _span(item.name_span)}
@@ -128,7 +134,7 @@ def _component(c) -> dict:
     return out
 
 
-def program_source_map(program: ProgramV2, source: bytes, *, source_id: str | None = None) -> dict:
+def program_source_map(program: ProgramV2, source: bytes, *, source_id: str | None = None, answers=None) -> dict:
     out = {'schema_version': SOURCE_MAP_VERSION, 'version': program.version, 'design': program.design,
            'source_sha256': hashlib.sha256(source).hexdigest(), 'items': [_item(i) for i in program.items],
            'design_span': _span(program.design_span), 'block_span': _span(program.block_span)}
@@ -143,16 +149,18 @@ def program_source_map(program: ProgramV2, source: bytes, *, source_id: str | No
                           'name_span': _span(h.name_span)} for h in program.header]
     if source_id is not None:
         out['source_id'] = source_id
+    if answers is not None and any(isinstance(i, AskDecl) for i in program.items):  # Reverie 0.11: they went in like the source
+        out['answers'] = answers.record()
     return out
 
 
-def source_map(source: bytes | str, *, source_id: str | None = None) -> dict:
+def source_map(source: bytes | str, *, source_id: str | None = None, answers=None) -> dict:
     """Parse a Reverie 0.2 source and return its source map. Lexical and syntax errors raise ``ReverieError`` exactly as
     the compiler reports them (same lexer and parser); a 0.1 source is not a construction design and raises
-    ``ValueError``."""
+    ``ValueError``. ``answers`` (Reverie 0.11): the table that the design was compiled with."""
     data = source.encode('utf-8') if isinstance(source, str) else bytes(source)
     version = sniff_version(data)
     if version not in CONSTRUCTION_VERSIONS:
         raise ValueError('not a Reverie 0.2, 0.3 or 0.4 source')
-    program = {V0_3: parse_v0_3, V0_4: parse_v0_4, V0_5: parse_v0_5, V0_7: parse_v0_7}.get(version, parse_v0_2)(data)
-    return program_source_map(program, data, source_id=source_id)
+    program = {V0_3: parse_v0_3, V0_4: parse_v0_4, V0_5: parse_v0_5, V0_7: parse_v0_7, V0_10: parse_v0_10, V0_11: parse_v0_11}.get(version, parse_v0_2)(data)
+    return program_source_map(program, data, source_id=source_id, answers=answers)

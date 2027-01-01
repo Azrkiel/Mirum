@@ -8,6 +8,7 @@ at the smallest position, and a NUL/bidi error wins a tie with the scanner's err
 from __future__ import annotations
 
 import math
+import re
 from bisect import bisect_right
 from dataclasses import dataclass
 
@@ -15,6 +16,9 @@ from .diagnostics import ReverieError, Position, Span, make, snippet
 
 MAX_SOURCE_BYTES = 64 * 1024
 MAX_TOKENS = 10_000
+MAX_SOURCE_BYTES_V0_10 = 1024 * 1024  # LANGUAGE-0.10.md section 9: a casting with all its holes is long
+MAX_TOKENS_V0_10 = 200_000
+_LARGE = re.compile(rb'(?:[ \t\r\n]|//[^\n]*\n)*language[ \t]+mirum[ \t]+"0\.1[01]"')
 MAX_IDENTIFIER = 64
 MAX_NUMBER = 32
 MAX_STRING = 4096
@@ -68,6 +72,11 @@ class _Source:
         return Span(self.position(start), self.position(max(start, end)))
 
 
+def most_bytes(data: bytes) -> int:
+    """How long a source may be, from its first line."""
+    return MAX_SOURCE_BYTES_V0_10 if _LARGE.match(data[:4096]) else MAX_SOURCE_BYTES
+
+
 def _byte_position(data: bytes, offset: int) -> Position:
     """Position of a byte offset inside data whose prefix data[:offset] is valid UTF-8."""
     prefix = data[:offset].decode('utf-8', errors='replace')
@@ -84,7 +93,7 @@ def _byte_error(code: str, data: bytes, offset: int, message: str | None = None)
 def decode(source: bytes | str) -> str:
     """Whole-input checks and strict UTF-8 decoding."""
     if isinstance(source, str):
-        if len(source) > MAX_SOURCE_BYTES:
+        if len(source) > most_bytes(source[:4096].encode('utf-8', 'replace')):
             # Every character is at least one byte; avoid encoding an oversized string.
             pos = Position(0, 1, 1)
             raise make('MEL-L022', Span(pos, pos))
@@ -98,7 +107,7 @@ def decode(source: bytes | str) -> str:
         data = bytes(source)
     else:
         raise TypeError('Reverie source must be bytes or str')
-    if len(data) > MAX_SOURCE_BYTES:
+    if len(data) > most_bytes(data):
         pos = Position(0, 1, 1)
         raise make('MEL-L022', Span(pos, pos))
     if data.startswith(b'\xef\xbb\xbf'):
@@ -178,11 +187,14 @@ class _Scanner:
         self.text = src.text
         self.n = len(self.text)
         self.tokens: list[Token] = []
+        self.most = MAX_TOKENS
 
     def _add(self, kind: str, value: str, start: int, end: int) -> None:
-        if kind != 'eof' and len(self.tokens) >= MAX_TOKENS:
+        if kind != 'eof' and len(self.tokens) >= self.most:
             raise _ScanError('MEL-L023', start, end)
         self.tokens.append(Token(kind, value, self.src.span(start, end)))
+        if len(self.tokens) == 3 and [t.text for t in self.tokens[:2]] == ['language', 'mirum'] and value in ('0.10', '0.11'):
+            self.most = MAX_TOKENS_V0_10
 
     def run(self) -> list[Token]:
         text, n, i = self.text, self.n, 0
@@ -592,6 +604,28 @@ def tokenize_v0_7(source: bytes | str) -> tuple[list[Token], list[Comment]]:
 
 class _ScannerV0_7(_ScannerV0_5):
     WORDS = KEYWORDS_V0_7
+
+
+# ---------------------------------------------------------------- Reverie 0.11 (LANGUAGE-0.11.md)
+
+KEYWORDS_V0_11 = KEYWORDS_V0_7 | {'ask'}
+
+
+def tokenize_v0_11(source: bytes | str) -> tuple[list[Token], list[Comment]]:
+    """Reverie 0.11 tokens: those of 0.10, which are those of 0.7, plus the keyword ask."""
+    holder: list = []
+
+    def factory(src):
+        scanner = _ScannerV0_11(src)
+        holder.append(scanner)
+        return scanner
+
+    tokens = _tokenize(source, factory)
+    return tokens, holder[0].comments
+
+
+class _ScannerV0_11(_ScannerV0_7):
+    WORDS = KEYWORDS_V0_11
 
 
 # ---------------------------------------------------------------- Reverie 0.8 (LANGUAGE-0.8.md)

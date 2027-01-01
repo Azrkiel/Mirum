@@ -16,6 +16,7 @@ on:
       - "docs/components.md"
       - "docs/chips.md"
       - "docs/devices.md"
+      - "docs/cars/**"
       - "docs/engines/**"
       - "examples/assemblies/**"
       - "examples/boards/**"
@@ -25,6 +26,7 @@ on:
       - "examples/engines/**"
       - "examples/shapes/**"
       - "chatgpt_connection/provider.py"
+      - "backend/cars/**"
       - "backend/cem/**"
       - "backend/dragsters/**"
       - "backend/engines/**"
@@ -34,7 +36,10 @@ on:
       - "backend/slicing/**"
       - "backend/smooth/**"
       - "backend/tests/reference_files.py"
+      - "backend/tests/fixtures/reverie_corpus.json"
+      - "backend/tests/test_reverie_corpus.py"
       - "backend/vendor/**"
+      - "backend/verification/material.py"
       - ".github/workflows/terminal.yml"
   pull_request:
     paths: *paths
@@ -210,13 +215,15 @@ jobs:
           uv pip install -e . pytest==8.3.3 hypothesis==6.168.5
       - name: Fetch the pinned circuit engine, so that the tests with the real one run too
         run: uv run --no-sync python -c "from mirum_terminal.circuits import engine; open('engine.wasm', 'wb').write(engine.find(print))"
+      # The designs outside backend/ are not in the gate's image, so the comparison of every design runs here too.
+      - run: uv run --no-sync python -m pytest backend/tests/test_reverie_corpus.py -q --tb=short -p no:cacheprovider
       - run: MIRUM_CIRCUIT_ENGINE="$PWD/engine.wasm" uv run --no-sync python -m pytest $(ls mirum_terminal/tests/test_*.py | awk -v part="${PART:-0}" 'part == 0 || NR % 3 == part - 1') -v --tb=short --durations=12 -o faulthandler_timeout=240 -p no:cacheprovider
 
   view:
     name: 3D view in a browser
     needs: install
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -279,6 +286,11 @@ jobs:
         run: |
           "$(uv tool dir --bin)/mirum" engine examples/engines/evolved --no-view --out engines
           "$RUNNER_TEMP/browser/bin/python" mirum_terminal/tests/engine_in_browser.py shots/engine engines/*/engine.html
+      - name: Build a car whose numbers all lie in the middle and turn it in Chrome
+        run: |
+          "$(uv tool dir)/mirum/bin/python" mirum_terminal/tests/plain_car.py car.json
+          "$(uv tool dir --bin)/mirum" car car.json --no-view --out cars || test $? -eq 1  # nobody designed it, so it breaks limits
+          "$RUNNER_TEMP/browser/bin/python" mirum_terminal/tests/car_in_browser.py shots/car cars/*/view.html
       - name: Make a board, open its KiCad files again and use both pages in Chrome
         run: |
           mirum="$(uv tool dir --bin)/mirum"

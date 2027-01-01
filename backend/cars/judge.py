@@ -1,0 +1,280 @@
+"""One car, driven and held against everything that it has to stand.
+
+``judge`` gives seconds, speeds and ``misses``: how far each limit is overstepped, as a share of the limit, 0 when it is kept. The value that the search makes small is the time for a lap of
+the test track plus the time from standing to 400 km/h and back, for cars that have the power for the highest speed that a tyre is rated for."""
+from __future__ import annotations
+
+from dataclasses import replace
+from functools import lru_cache
+
+import numpy as np
+
+from . import air, electric, road, strength
+from .car import CLEAR, SIDE, TRAVEL, Built, disc_kg
+from .tyres import G, SURE, stretch
+
+LIMITS = {
+    'crash_g': 22.0,  # mean pull on people head on at 56 km/h; belts and bags of road cars work with 20 to 25
+    'rear_m': 0.24,  # m that folds behind everything hard, for the 50 km/h crash from behind of UN R153
+    'stiff': 30e3,  # Nm per degree; sports cars with a carbon tub have 25,000 to 65,000
+    'tyre_fast': 0.66,  # of its load index that a tyre carries at top speed: what the record runs of the U9 Xtreme and the Chiron asked for
+    'tyre_track': 1.60,  # of it for the seconds of a bend
+    'front': (0.36, 0.58), 'length': 5.0, 'height': 1.25,
+    'disc': 1050.0,  # C: carbon with silicon carbide loses its bite and its skin above
+    'minutes': 8.0,  # at top speed on a tank
+    'generator': 4500.0,  # W at 12 V
+    'droop': 0.050,  # m that a wheel hangs out on its wishbones: so far the car may rise when the fan stops
+    'gust': 0.30,  # of the front tyres' grip that may be needed to hold the car against a side wind of 6 m/s at top speed; records are driven in calmer air
+}
+
+
+@lru_cache(maxsize=1)
+def _ring():
+    return road.ring()
+
+
+def gears(car: Built) -> tuple:
+    """Whole reductions, evenly spaced in ratio, no step wider than 0.76."""
+    v, c = car.v, car.card
+    wheel = car.tyres[1].rolling
+    first = c['top_rpm'] * np.pi / 30 * wheel / (v['first'] / 3.6)
+    last = c['rpm'] * np.pi / 30 * wheel / (car.make.rated * v['over'])
+    n = int(np.clip(np.ceil(np.log(first / last) / np.log(1 / 0.76)) + 1, 5, 9))
+    return tuple(float(x) for x in np.geomspace(first, last, n))
+
+
+def runner(car: Built, slow: dict, fast: dict) -> road.Runner:
+    """The car as the road feels it. ``slow`` and ``fast``: ``air.whole`` for the track and for top speed."""
+    v, a, c, p = car.v, car.at, car.card, car.plan
+    n = p.engines
+    curve = np.array(c['curve'], float)
+    lost = 0.0
+    fan = {}
+    if p.fan:
+        lost = car.fan['watts'] / 0.85
+        fan = {'fan': car.fan['force'], 'fan_front': v['suck_front']}
+    curve = (tuple(curve[:, 0]), tuple(np.maximum(curve[:, 1] * n - lost, 1e3)))
+    down, quick = slow['front'] + slow['rear'], fast['front'] + fast['rear']
+    more = {}
+    if p.hybrid:
+        e = car.electric
+        ends = v['motors_to'] / 3.6
+        more = {'motors': e['front'], 'motors_torque': e['front'] / (ends / electric.WIDE / car.tyres[0].rolling), 'motors_end': ends, 'mate': e['rear'], 'made': e['made'], 'battery': e['pack']['joules'], 'battery_out': e['pack']['out'], 'battery_in': e['pack']['in'], 'battery_kg': e['pack']['kg']}
+    stiff = 0.5 * (v['stiff_front'] + v['stiff_rear'])
+    return road.Runner(mass=car.mass, front=car.on_front, height=car.centre[1], wheelbase=a['wheelbase'], track=float(np.mean(car.tracks)), drag=slow['drag'], down_front=slow['front'], down_rear=slow['rear'], tyre_front=car.tyres[0],
+                       tyre_rear=car.tyres[1], power=c['power'] * n, drive=p.drive, split=v['split'], slip=slow['drag'] - fast['drag'], keeps=max(quick, 0.0) / down if down > 0.05 else 0.0, curve=curve, gears=gears(car), spin=c['spin'] * n + 0.03,
+                       shift=0.03, lag=(0.12 if car.electric.get('made') else 0.35) if c['turbo'] else 0.0, compound=car.make.compound, held=0.94, roll_front=v['roll_front'], tuck=1 - 0.010 * max(stiff - 2.2, 0), brake_area=0.9 * slow['wing']['area'], **fan, **more)
+
+
+def _inside(car: Built) -> dict:
+    """How far (m, about) every part sticks out of the skin."""
+    shell, out = car.shell(), {}
+    groups = {}
+    for b in car.room:
+        q = b.corners()
+        middle = q.mean(axis=0)
+        if 'head' in b.name or 'engine' in b.name or 'gearbox' in b.name or 'legs' in b.name:  # these are round: their boxes' corners are empty
+            d = (q - middle) / np.maximum((q.max(axis=0) - middle), 1e-6)
+            flat = np.linalg.norm(d if 'head' in b.name else d[:, 1:], axis=1)
+            q = middle + (q - middle) * (np.minimum(1, (1.0 if 'head' in b.name else 1.18) / np.maximum(flat, 1e-6)))[:, None]
+        q = q + (q - middle) / np.maximum(np.linalg.norm(q - middle, axis=1), 1e-9)[:, None] * CLEAR * (1.3 if 'head' in b.name else 0.8)
+        q[:, 2] = np.maximum(q[:, 2], car.floor_at(q[:, 0]) + 0.004)
+        groups.setdefault(b.name.split(',')[0] if ',' in b.name else b.name, []).append(q)
+    for x, t, wide, name in ((car.at['front'], car.tyres[0], car.tracks[0], 'front tyres'), (car.at['rear'], car.tyres[1], car.tracks[1], 'rear tyres')):
+        angle = np.radians(np.linspace(35, 145, 9))
+        r = t.outer / 2 + 0.012
+        q = [np.stack([x + r * np.cos(angle), np.full(9, wide / 2 + s * t.width * 0.44), t.outer / 2 + r * np.sin(angle) + 0.6 * TRAVEL], -1) for s in (-1, 1)]
+        groups[name] = q
+    every = [(name, np.concatenate(q)) for name, q in groups.items()]
+    points = np.concatenate([q for _, q in every])
+    beyond = np.where((points[:, 0] < 0) | (points[:, 0] > shell.long), 1.5, 0.0)
+    deep = np.maximum(shell.depth(np.clip(points[:, 0], 1e-3, shell.long), points[:, 1], points[:, 2]), beyond)
+    k = 0
+    for name, q in every:
+        out[name] = float(deep[k:k + len(q)].max() - 1)
+        k += len(q)
+    return out
+
+
+def _apart(car: Built) -> dict:
+    """How far (m) parts are short of room beside each other."""
+    a, v, (f, r) = car.at, car.v, car.tyres
+    turn = np.radians(28)
+    inner = car.tracks[0] / 2 - f.width / 2 * np.cos(turn) - f.outer / 2 * np.sin(turn) - 0.02
+    out = {}
+    if a['feet'] < a['front'] + f.outer / 2 * 0.9 and a['hip'] > a['front'] - f.outer / 2:
+        out['legs beside the front wheels'] = SIDE[car.plan.seats] + 0.17 + 0.02 - inner
+    if 'front_engine' in a and a['front_engine'][0] < a['front'] + f.outer / 2 and a['front_engine'][1] > a['front'] - f.outer / 2:
+        out['engine beside the front wheels'] = a['engine_wide'] / 2 + 0.02 - inner
+    if a['hip'] - 0.05 < a['front'] + f.outer / 2 + 0.10:
+        out['seats behind the front wheels'] = a['front'] + f.outer / 2 + 0.15 - a['hip']
+    back = car.tracks[1] / 2 - r.width / 2 - 0.09
+    if 'rear_engine' in a and a['rear_engine'][1] > a['rear'] - r.outer / 2 and a['rear_engine'][0] < a['rear'] + r.outer / 2:
+        out['engine beside the rear wheels'] = a['engine_wide'] / 2 - back
+    if a['wall'] > a['rear'] - r.outer / 2 - 0.05:
+        out['people ahead of the rear wheels'] = a['wall'] - (a['rear'] - r.outer / 2 - 0.05)
+    if 'front_engine' in a:
+        out['front wheels under the nose'] = f.outer / 2 + 0.10 - a['front']
+    else:
+        out['front wheels under the nose'] = f.outer / 2 + 0.12 - a['front']
+    out['room for the steering rack'] = a['rack_short']
+    for end, t in (('front', f), ('rear', r)):
+        out[f'{end} brake inside its wheel'] = v[f'{end}_disc'] / 2 + 0.036 - t.rim / 2
+    out['tail behind the rear wheels'] = r.outer / 2 + 0.08 - v['tail']
+    return out
+
+
+def steady(car: Built, fast: dict, speed: float) -> dict:
+    """Does it run straight at ``speed``? The two-wheel model with the air's own moments: a body wants to turn across the wind, tyres and fin hold it."""
+    a, x = car.at, car.centre[0]
+    q = 0.6 * speed**2
+    load = car.mass * G
+    front, rear = load * car.on_front + q * fast['front'], load * (1 - car.on_front) + q * fast['rear']
+    cf, cr = 17.0 * max(front, 1), 17.0 * max(rear, 1) * 1.06  # N per radian; wide rear tyres are a little stiffer
+    la, lb = x - a['front'], a['rear'] - x
+    size = fast['size']
+    turning = 2 * 0.42 * size['volume'] * q  # Nm per radian: slender bodies turn with 2 V q, and wind tunnels find some 0.4 of that for cars, whose air lets go at the back
+    side = 1.05 * size['length'] * size['height'] * 0.62 * q  # N per radian on the body, taken at the middle of the car
+    fin = 2.4 * car.v['fin'] * q
+    arm = a['end'] - 0.40 - x
+    ahead = x - 0.50 * size['length']
+    y_b = -(cf + cr + side + fin)
+    n_b = -(la * cf - lb * cr) - turning - side * ahead + fin * arm  # so that a positive number turns the nose into the slip
+    inertia = car.mass * (0.27 * size['length']) ** 2
+    m = car.mass
+    matrix = np.array([[y_b / m / speed, -1 - (la * cf - lb * cr) / m / speed**2], [n_b / inertia, -(la**2 * cf + lb**2 * cr + fin * arm**2) / inertia / speed]])
+    roots = np.linalg.eigvals(matrix)
+    slip = 6.0 / speed  # rad that a side wind of 6 m/s makes
+    push = abs(turning * slip + side * ahead * slip - fin * arm * slip) / a['wheelbase'] + (side + fin) * slip * lb / a['wheelbase']
+    return {'slowest': float(roots.real.max()), 'aero': (-turning - side * ahead + fin * arm) / q, 'gust': float(push / max(front, 1) / 1.1)}
+
+
+def brakes_heat(car: Built, run: road.Runner, lap: dict | None) -> dict:
+    """C of the front and rear discs: after one stop from 400 km/h with discs at 300 C, and going round the track for good."""
+    v, out = car.v, {}
+    front_part = 0.60
+    blown = 62 * (1 + v['brake_air'] / 0.03) ** 0.6  # W/m2K: what a disc fans through its own vanes, and more from ducts
+    energy = 0.5 * car.mass * (400 / 3.6) ** 2 * 0.72  # the rest goes into the air and the tyres
+    for end, disc, thick, part in (('front', v['front_disc'], v['front_thick'], front_part), ('rear', v['rear_disc'], v['rear_thick'], 1 - front_part)):
+        kg = disc_kg(disc, thick) - 1.4
+        once = 300 + energy * part / 2 / kg / 1150
+        round_ = 0.0
+        if lap:
+            taken = float((lap[f'regen_{end}_w'] * lap['t']).sum()) if f'regen_{end}_w' in lap else 0.0  # J that motors took and the discs did not
+            stopped = max(float((lap['brake_w'] * lap['t']).sum()) * part - taken, 0.0)
+            watts = stopped / lap['time'] * 0.94 / 2
+            area = np.pi / 4 * disc**2 * 2 * 2.6  # both faces and the vanes inside
+            t = 600.0
+            for _ in range(40):
+                t = 0.7 * t + 0.3 * (40 + watts / (area * (blown + 5.67e-8 * 0.8 * 0.30 * (t + 313 + 273) * ((t + 273) ** 2 + 313**2))))
+            dip = stopped / 2 / kg / 1150 * 0.30  # the hardest stop of a lap has a third of its heat
+            round_ = t + dip / 2
+        out[end] = {'stop': once, 'track': round_, 'kg': kg}
+    del run
+    return out
+
+
+def places(car: Built) -> dict:
+    """The misses that need no air: does everything have its room, its weight in the right place, and its strength?"""
+    v, a, c = car.v, car.at, car.card
+    miss = {}
+    for name, m in _inside(car).items():
+        miss[f'{name} inside the skin'] = m * 3
+    for name, m in _apart(car).items():
+        miss[name] = float(m / 0.15)
+    if car.electric.get('front'):
+        miss['front motors ahead of the feet'] = (a['front'] + electric.radius(v['motors']) + 0.03 - (a['feet'] - 0.07)) / 0.15
+    if car.electric and car.plan.pack == 'knees':
+        miss['battery under the knees'] = car.pack['litres'] / electric.KNEES - 1
+    x = np.linspace(a['gearbox'][0], a['gearbox'][1], 9)
+    low = (a['shaft'] if car.plan.place != 'front' else car.tyres[1].outer / 2 - 0.02) - max(0.108, a['mate'][0] if 'mate' in a else 0.0)  # clutch bell and motor; behind them the gears hang on the axle
+    miss['gearbox above the diffuser'] = float(np.max(car.floor_at(x) + 0.006 - np.where(x < a['rear'] - 0.10, low, min(car.tyres[1].outer / 2 - 0.045, a['shaft'] if car.plan.place != 'front' else 1.0) - 0.074))) / 0.15
+    miss['front crash'] = strength.people(car, car.mass)['front_g'] / LIMITS['crash_g'] - 1
+    miss['rear crash'] = 1 - car.crash['behind'] / LIMITS['rear_m']
+    miss['stiffness of the tub'] = 1 - car.tub['stiff'] / LIMITS['stiff']
+    miss['weight on the front wheels'] = max(LIMITS['front'][0] - car.on_front, car.on_front - LIMITS['front'][1]) * 8
+    miss['length'] = a['end'] / LIMITS['length'] - 1
+    # a driver sees the road from 12 m ahead of the eyes
+    eye = (a['head'] - 0.08, a['eyes'] + 0.02)
+    ahead = np.linspace(0.1, eye[0] - 0.35, 15)
+    hood = car.shell().hull(ahead)['top']
+    miss['sight over the hood'] = float(np.max(hood - (eye[1] - (eye[0] - ahead) * eye[1] / 12.0))) / 0.15
+    need = v['radiator'] * 0.27 + (v['cooler'] * 0.27 if c['turbo'] else 0.0) + (v['chill'] * 0.27 if car.plan.hybrid else 0.0)
+    miss['room for the radiators'] = need / max(car.pods['volume'], 0.02) - 1
+    return miss
+
+
+def judge(car: Built, *, solved: tuple | None = None, detail: bool = False, hasty: bool = False) -> dict:
+    """``solved``: what ``flow.solve`` found for the track and for top speed, each with drag, down and at."""
+    v, c, p, (f, r) = car.v, car.card, car.plan, car.tyres
+    mass, n = car.mass, p.engines
+    miss = places(car)
+    crowded = sum(max(m, 0.0) for m in miss.values())
+    if hasty and crowded > 0.6:  # parts that stick out make a car whose air and laps mean nothing: a search first puts everything in its place, and any car in which all has room is better than any in which it has not
+        return {'value': 1e5 * (1 + crowded), 'bad': crowded, 'misses': miss, 'time': np.inf}
+    slow, fast = air.whole(car, False, solved and solved[0]), air.whole(car, True, solved and solved[1])
+    run = runner(car, slow, fast)
+    miss['height'] = slow['size']['height'] / LIMITS['height'] - 1
+    # top speed
+    rated = car.make.rated
+    reach = road.top_speed(run)
+    miss['power for the top speed'] = 1 - reach / max(rated, min(SURE, rated / 0.94))
+    q = 0.6 * rated**2
+    on = np.array([(mass * G * car.on_front + q * fast['front']) / 2 / f.carries / car.make.holds, (mass * G * (1 - car.on_front) + q * fast['rear']) / 2 / r.carries / car.make.holds])
+    miss['tyre load at top speed'] = float(on.max()) / LIMITS['tyre_fast'] - 1
+    miss['front stays down at top speed'] = (0.02 - fast['front']) * 5
+    miss['rear stays down at top speed'] = (0.03 - fast['rear']) * 5
+    straight = steady(car, fast, rated)
+    miss['runs straight at top speed'] = (straight['slowest'] + 1.0) / 4
+    miss['side wind at top speed'] = straight['gust'] / LIMITS['gust'] - 1
+    helped = 0.0
+    if p.hybrid:  # what the motors take off the engine for good
+        way = road.shares(run, np.array([rated]), True, boost=False)
+        helped = float(way['front'][0] + run.passes * max(way['mate'][0] if way['draw'][0] >= -1.0 else 0.0, 0.0) / rated)
+        miss['motors at top speed'] = max(float(way['motor'][0]) / max(run.motors, 1.0), float(way['mate'][0]) / max(run.mate, 1.0)) / electric.STEADY - 1
+    share = min((road.resists(run, rated, True) - helped) * rated / run.passes / run.power, 1.0)
+    miss['cooling at top speed'] = air.cooling(car, rated, float(share), fast=True, electric=0.13 * car.electric.get('made', 0.0))['short']
+    # track
+    s, bend = _ring()
+    quick = run
+    if car.make.laps_to < np.inf:  # racing tyres, perhaps on another set of wheels
+        run = replace(run, compound=car.make.laps or car.make.compound, lap_top=car.make.laps_to)
+    lap = road.lap(run, s, bend, detail=True)
+    back = road.there_and_back(run)
+    duty = min(max(lap['duty'], 0.2), 1.0)
+    miss['cooling on the track'] = air.cooling(car, 0.80 * float((lap['v'] * lap['t']).sum() / lap['time']), duty, electric=lap['cells_w'] + lap['machines_w'] if p.hybrid else 0.0)['short']
+    speed = np.linspace(20, lap['fastest'], 12)
+    front, rear = road.loads(run, speed)
+    side = road.LAPS * road.corners(run, speed)
+    lean = mass * side * run.height / run.track
+    held = max(float(((front / 2 + np.minimum(lean * run.roll_front, front / 2)) / f.carries).max()), float(((rear / 2 + np.minimum(lean * (1 - run.roll_front), rear / 2)) / r.carries).max()))
+    miss['tyre load in a bend'] = held / car.make.holds / LIMITS['tyre_track'] - 1
+    heat = brakes_heat(car, run, lap)
+    miss['front brakes'] = (max(heat['front']['stop'], heat['front']['track']) - LIMITS['disc']) / 400
+    miss['rear brakes'] = (max(heat['rear']['stop'], heat['rear']['track']) - LIMITS['disc']) / 400
+    # springs: what the air presses down must not put the floor on the road
+    fastest = 0.6 * lap['fastest'] ** 2
+    sink = []
+    for down, load, hz in ((slow['front'], mass * car.on_front, v['stiff_front']), (slow['rear'], mass * (1 - car.on_front), v['stiff_rear'])):
+        stiff = (2 * np.pi * hz) ** 2 * load
+        sink.append(max(down, 0) * fastest * 0.75 / stiff)  # the dampers' platform takes up a quarter
+    miss['floor above the road, front'] = (sink[0] + 0.022 - v['ride']) / 0.03
+    miss['floor above the road, rear'] = (sink[1] + 0.022 - v['ride'] - v['rake']) / 0.03
+    miss['tank'] = 1 - v['tank'] * 0.745 / (c['fuel'] * n * share) / 60 / LIMITS['minutes']
+    miss['generator'] = car.wiring['steady'] / LIMITS['generator'] - 1
+    if p.hybrid:
+        miss['front motors stay cool'] = lap['motor_rms'] / max(run.motors, 1.0) / electric.STEADY - 1
+        miss['motor at the gearbox stays cool'] = lap['mate_rms'] / max(run.mate, 1.0) / electric.STEADY - 1
+        miss['cells stay cool in a sprint'] = back['run']['warmer'] / electric.RISES - 1
+        miss['battery holds what a lap needs'] = lap['swing'] / max(run.battery, 1.0) - 1
+        miss['every lap can be repeated'] = -lap['left'] / max(lap['used_j'], 1e3) - 0.03
+    if p.fan:
+        miss['fan'] = car.fan['press'] / air.BUILT - 1
+        for end, share, on_axle, hz in (('front', v['suck_front'], car.on_front, v['stiff_front']), ('rear', 1 - v['suck_front'], 1 - car.on_front, v['stiff_rear'])):
+            miss[f'springs hold the fan, {end}'] = car.fan['force'] * share / ((2 * np.pi * hz) ** 2 * mass * on_axle) / LIMITS['droop'] - 1
+    bad = sum(min(max(m, 0.0), 3.0) if np.isfinite(m) else 3.0 for m in miss.values())
+    total = lap['time'] + back['time']
+    out = {'time': total, 'lap': lap['time'], 'back': back['time'], 'top': reach, 'mass': mass, 'kerb': car.kerb, 'bad': float(bad), 'misses': {k: float(m) for k, m in miss.items()}, 'value': float(min(total, 400.0) + 1000 * bad + min(bad, 0.02) * 50)}
+    if detail:
+        out.update(runner=run, quick=quick, slow=slow, fast=fast, lap_run=lap, back_run=back, straight=straight, brakes=heat, tyres_on=on, tyre_bend=held, sink=sink, stretch=[float(stretch(t, rated, car.make.tread, car.make.belts)) for t in (f, r)], share=float(share), duty=duty)
+    return out

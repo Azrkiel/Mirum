@@ -25,8 +25,10 @@ CERTIFICATE_VERSION = 'mirum_design_certificate_v0_2'  # v0_2 (Reverie speed S3)
 MAX_STEPS = 2000
 MAX_INSTANCES = 256
 MAX_WORK = 1_000_000
+MAX_INSTANCES_V0_10 = 1000
+MAX_WORK_V0_10 = 10_000_000
 RULE_TEXT = {'gt0': '> 0', 'in(0,360]': 'in (0, 360]', 'int[2,256]': 'a whole number from 2 to 256',
-             'range': '0 <= low < high',
+             'range': '0 <= low < high', 'int[2,1000]': 'a whole number from 2 to 1000',
              # Reverie 0.3 (R1) operator obligations, decided exactly at compile time
              'nonzero': 'not zero', 'nonnegative': 'not negative', 'finite': 'finite in binary64',
              # Reverie 0.3 (R2): the value is the step that moved the solid, or 'output'
@@ -38,7 +40,7 @@ RULE_TEXT = {'gt0': '> 0', 'in(0,360]': 'in (0, 360]', 'int[2,256]': 'a whole nu
              'kind:planar': 'a planar face', 'kind:corner': 'an edge between faces that meet at a corner'}
 _CMP_HOLDS = {'<': (1,), '<=': (0, 1), '>': (-1,), '>=': (-1, 0), '==': (0,), '!=': (-1, 1)}
 POSITIVE_FIELDS = {'extrude': ('distance',), 'fillet': ('radius',), 'chamfer': ('distance',),
-                   'shell': ('thickness',)}
+                   'shell': ('thickness',), 'pipe': ('bend', 'radius')}
 _ROOT = Path(__file__).resolve().parents[2]
 TRUSTED_FILES = ('engineering/language/lexer.py', 'engineering/language/parser.py',
                  'engineering/language/syntax.py', 'engineering/language/diagnostics.py',
@@ -51,6 +53,8 @@ def _expression(ob: dict) -> str:
         text = '<= ' + rule[3:]
     elif rule.startswith('polar:'):
         text = f'> 0 and {rule[6:]} x step <= 360'
+    elif rule.startswith('once:'):  # Reverie 0.10
+        text = f'> 0 and {rule[5:]} x step <= 360, to 1e-9'
     else:
         text = RULE_TEXT[rule]
     return f"{ob['id']} = {ob['value']!r} {ob['unit']}: {text}"
@@ -83,6 +87,11 @@ def _holds(value, rule: str) -> bool:
         return 0 < value <= 360
     if rule == 'int[2,256]':
         return float(value).is_integer() and 2 <= value <= MAX_INSTANCES
+    if rule == 'int[2,1000]':
+        return float(value).is_integer() and 2 <= value <= MAX_INSTANCES_V0_10
+    if rule.startswith('once:'):
+        from fractions import Fraction
+        return value > 0 and Fraction(value) * int(rule[5:]) <= 360 + Fraction(1, 10 ** 9)
     if rule == 'range':
         return 0 <= value[0] < value[1]
     if rule.startswith('polar:'):
@@ -143,6 +152,8 @@ def obligations_of(ir, source_map: dict, work_units: int, operator_obligations=(
         ob['expression'] = _expression(ob)
         out.append(ob)
 
+    later = ir.language_version in ('0.10', '0.11')
+    solids: dict = {}  # Reverie 0.10: how many solids a step makes
     instances = 0
     for item in expanded_items or source_map['items']:  # Reverie 0.4: the expanded design, in expansion order
         if item['item'] == 'step':
@@ -161,12 +172,22 @@ def obligations_of(ir, source_map: dict, work_units: int, operator_obligations=(
                 add(f'{step.id}.angle', fspan['angle'], args['angle'].value, 'deg', 'in(0,360]')
             if kind == 'pattern':
                 n = args['count'].value
-                add(f'{step.id}.count', fspan['count'], n, '1', 'int[2,256]')
-                instances += int(n)
+                add(f'{step.id}.count', fspan['count'], n, '1', 'int[2,1000]' if later else 'int[2,256]')
+                solids[step.id] = int(n) * solids.get(args['target'].target, 1)
+                instances += solids[step.id] if later else int(n)
                 if args['arrangement'].text == 'linear':
                     add(f'{step.id}.spacing', fspan['spacing'], args['spacing'].value, 'mm', 'gt0')
                 else:
-                    add(f'{step.id}.step', fspan['step'], args['step'].value, 'deg', f'polar:{int(n)}')
+                    add(f'{step.id}.step', fspan['step'], args['step'].value, 'deg', f"{'once' if later else 'polar'}:{int(n)}")
+            if kind == 'group':
+                solids[step.id] = sum(solids.get(r.target, 1) for r in args['solids'].items)
+            if kind == 'move':
+                solids[step.id] = solids.get(args['target'].target, 1)
+            if kind == 'coil':
+                add(f'{step.id}.pitch', fspan['pitch'], args['pitch'].value, 'mm', 'gt0')
+                add(f'{step.id}.turns', fspan['turns'], args['turns'].value, '1', 'gt0')
+            if kind == 'pipe':
+                add(f'{step.id}.hole', fspan['hole'], args['hole'].value, 'mm', 'nonnegative')
         elif item['item'] == 'require':
             preds = {p.id: p for p in ir.check_plan.predicates}
             for f in item['fields']:
@@ -202,8 +223,8 @@ def obligations_of(ir, source_map: dict, work_units: int, operator_obligations=(
                        'end_column': sp.end.column}, ob['value'], ob['unit'], ob['rule'])
     block = source_map['block_span']
     add('design.steps', block, len(steps), 'steps', f'le:{MAX_STEPS}')
-    add('design.pattern_instances', block, instances, 'instances', f'le:{MAX_INSTANCES}')
-    add('design.work_units', block, work_units, 'units', f'le:{MAX_WORK}')
+    add('design.pattern_instances', block, instances, 'instances', f'le:{MAX_INSTANCES_V0_10 if later else MAX_INSTANCES}')
+    add('design.work_units', block, work_units, 'units', f'le:{MAX_WORK_V0_10 if later else MAX_WORK}')
     return out
 
 
@@ -301,7 +322,10 @@ def certificate(compiled, source_map: dict, *, measurement: dict | None = None,
         'obligations': obligations,
         'predicates': predicates,
         'assumptions': {'environment': environment, 'materials': materials,
-                        'not_evaluated': sorted(p['id'] for p in predicates if p['state'] == 'not_evaluated')},
+                        'not_evaluated': sorted(p['id'] for p in predicates if p['state'] == 'not_evaluated'),
+                        # Reverie 0.11: what the design asked for, what it was told, and by which table
+                        **({'answers': {'table': compiled.answers, 'asked': list(compiled.asked)}}
+                           if getattr(compiled, 'asked', ()) else {})},
         'trusted_base': trusted_base(),
         'measurement': ({'sha256': _sha(canonical_json_v2(record).encode('ascii')), 'ok': record.get('ok')}
                         if record is not None else None),

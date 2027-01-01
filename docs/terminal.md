@@ -97,8 +97,39 @@ Every STEP part comes with a 2D drawing to machine it from, as PDF and DXF. See 
 A part made from a Reverie design also comes with a script that rebuilds it in SolidWorks, with the same steps to edit
 there. `mirum solidworks FOLDER` writes one for a part you made before. See [SolidWorks](solidworks.md).
 
+### What a design asks for
+
+A design in Reverie 0.11 can ask for a number instead of holding it: `ask plastic: density = "petg";`. Mirum has the typical densities of 20
+materials, and says so when it does not know one. With `--answers` it takes them from a file of yours:
+
+```bash
+mirum build examples/shapes/cable-tray.mir
+mirum build examples/shapes/cable-tray.mir --answers workshop.json
+```
+
+```json
+{"schema": "mirum_answers_v0_1", "name": "Workshop, January",
+ "answers": {"density": {"petg": "1.25 g_per_cm3"}, "length": {"clearance for M6": "6.6 mm"}}}
+```
+
+The table is kept beside the part as `answers.json`. When you build or edit the design in that folder again, the same table answers.
+
+### Compare two parts
+
+```bash
+mirum compare ~/Mirum/cable-tray-20270101-101500 ~/Mirum/cable-tray-20270101-103000
+```
+
+says which results moved and what differs in what went in, such as `size wall: 3 mm -> 4 mm`. Every part from one Reverie design has a
+`run.json` with its sizes, steps, limits, results and the versions of Mirum and the CAD kernel, and that is what is compared. Results may
+move by 0.0001 % without being named; `--accept 0.1%` allows more. The command reports failure when a result moved further or a requirement
+changed from passed to failed or back. Assemblies have no such record yet.
+
 `mirum engine` grows a car engine from random ones, in any layout, simulates it down to the flame, the fuel line and the
-sparks, and shows it running on a page where you can tune it. See [Grow a car engine](engines/engine.md).
+sparks, and shows it running on a page where you can tune it. See [Grow a car engine](engines/engine.md), and [an engine drawn with every part](engines/complete.md).
+
+`mirum car` grows a whole car from random ones: engine and where it sits, seats, body, wheels, brakes, cooling and wiring together. It
+judges and builds it part by part as solids. See [Grow a whole car](cars/car.md).
 
 `mirum race` goes further: it searches for a new car from random shapes, under the rules of the season you name, and builds the
 best one. `mirum race my-car.json` measures and builds a car you changed. See [the race car](dragsters/race.md).
@@ -125,7 +156,8 @@ Reverie design. Everything you describe to ChatGPT has them, and so do `motor-ho
 - **Change a step:** click it, or click a face of the part to open the step that made it. Type a number, a unit such as
   `0.5 in`, or a formula such as `width / 2`. The part is built again from that step on.
 - **Sizes** are shared by the steps that use them. A step's panel says so, and can use its own value instead.
-- **Sketches:** change every point, line, arc and circle by its numbers, split a line, or change the plane.
+- **Sketches:** change every point, line, arc and circle by its numbers, split a line, or change the plane. Openings and rounded edges stay
+  on the line they were on when you split another one or take it away.
 - **Add** a boss, cut, hole, fillet, chamfer, shell, pattern, or under **More** a taper, tube or turned shape. It starts at
   a size that fits, and you change it from there.
 - **Order:** drag a step up or down, or use Earlier and Later. The arrow beside a step shows the part as it was after it,
@@ -143,6 +175,7 @@ What it cannot do yet:
 - New features go on flat faces that look straight along X, Y or Z.
 - Edges can be picked where an extrude made them, and faces also on turned, swept and lofted steps. In a pattern only the first copy has them.
 - A step cannot be switched off for a while. Delete it and undo.
+- A design that uses components can be built, but not opened here. Change its `.mir` file instead.
 
 The page is served by the `mirum` you started, to your own computer only, under a new secret address each time, and goes away
 when you press Enter there. Nothing is sent anywhere.
@@ -298,7 +331,7 @@ What it cannot do yet:
 - The heat of a board does not reach the parts around it.
 - A bought part is its shape, its points and what you write about it. Mirum does not find, price or order parts, and does not know what
   they weigh or can hold. Meshes (STL, OBJ, 3MF) cannot be placed.
-- An assembly takes up to 100 different parts and 2,000 placed ones. A circuit board counts as one of each.
+- An assembly takes up to 400 different parts and 6,000 placed ones. A circuit board counts as one of each.
 
 ## Describe a part, with your ChatGPT plan
 

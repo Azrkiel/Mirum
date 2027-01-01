@@ -17,13 +17,13 @@ from pathlib import Path
 from . import reverie, solids, use_backend
 from .shapes import Shape, Size, SizeError, plain, slug, words
 
-MAX_DESIGNS = 100  # different parts and assemblies in one model
-MAX_PLACED = 2000  # parts it places, every copy counted: more than a browser page and a parts list are good for
+MAX_DESIGNS = 400  # different parts and assemblies in one model: a complete racing engine has about 300
+MAX_PLACED = 6000  # parts it places, every copy counted; the same engine has 3,400
 MAX_FILE = 4 * 1024 * 1024  # of a file with several designs in it
 PARTS = 'parts'  # the folder beside an assembly with the designs it places
 OVERLAP = 'Parts take up the same space'  # how a refusal for that starts
 MISFIT = 'A circuit board does not fit in its housing'  # the same for that
-MAX_BUILT = 400, 6000  # the same two limits with everything on the circuit boards counted too
+MAX_BUILT = 800, 12000  # the same two limits with everything on the circuit boards counted too
 BOARDS = 'boards'  # the folder beside an assembly with its circuit boards: their solids, and what is known about them
 KEPT = '// mirum board '  # how a line of a file with several designs starts that says what is known about a board
 LOCK = 'mirum.lock'  # which hash is which design (the language's own lock file)
@@ -51,9 +51,10 @@ def is_assembly(source: bytes) -> bool:
 
 @lru_cache(512)
 def _parse(source: bytes):
+    from engineering.language.lexer import most_bytes
     from engineering.language.parser import CONSTRUCTION_VERSIONS, parse_construction, sniff_version
-    if len(source) > reverie.MAX_SOURCE:
-        raise SizeError('A design file is larger than 64 KB')
+    if len(source) > most_bytes(source):
+        raise SizeError('A design file is larger than 64 KB, or than 1 MB for Reverie 0.10')
     if sniff_version(source) not in CONSTRUCTION_VERSIONS:
         raise SizeError('It is not a Reverie design that Mirum in the terminal builds')
     return parse_construction(source)
@@ -324,7 +325,7 @@ def compile_model(model: Model) -> Compiled:
             program = _parse(model.sources[name])
         except ReverieError as exc:
             raise _refused(exc.diagnostic, name) from None
-        if program.version not in ('0.5', '0.7') or program.unit_kind == 'design':
+        if program.version not in ('0.5', '0.7', '0.10', '0.11') or program.unit_kind == 'design':
             raise SizeError(f'{label(name)}: write it as language mirum "0.5"; with part {name} or assembly {name}')
         if program.design != name:
             raise SizeError(f'{label(name)}: the name of a design cannot change here')
@@ -371,7 +372,11 @@ def _unsupported(diagnostic, unit: str):
 def _one_part(program, name: str) -> None:
     from engineering.language.syntax import UseDecl
     if program.components or any(isinstance(i, UseDecl) for i in program.items):
-        raise SizeError(f'{label(name)}: Mirum in the terminal does not build components yet. Write the steps out')
+        raise SizeError(f'{label(name)}: Mirum in the terminal does not build components in an assembly yet. Write the steps out')
+    _alone(program, name)
+
+
+def _alone(program, name: str) -> None:
     if _imports(program):
         raise SizeError(f'{label(name)}: a part is built from its own steps here. Place both parts in the assembly instead')
 

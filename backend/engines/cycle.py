@@ -18,10 +18,11 @@ BEST_CA50, LAST_CA50 = 8.0, 45.0  # degrees after top dead centre with half burn
 WASTE = 0.97  # of the fuel that finds air burns; the rest hides in crevices
 KNOCK, HEAT, BURN = 1.0, 1.0, 1.0  # scales of the time to knock, the heat to the walls and the length of the burn; ``published.py`` says what sets them
 TURBO = 0.75 * 0.72 * 0.97  # compressor, turbine and bearings of a good car turbocharger near its best point
+MADE = 0.72 * 0.97 * 0.93  # of what the gas gives, as electricity: the same turbine and bearings, and a fast generator on the turbocharger's shaft with its inverter
 CP_AIR, CP_SPENT = 1005.0, 1180.0
 
 DEFAULTS = dict(phi=1.0, fuel=0, p_plenum=0.98 * AMBIENT_P, T_plenum=305.0, p_back=1.05 * AMBIENT_P, direct=1.0, burn=1.0, knock=1.0, stratify=1.0,
-                head_area=1.15, crown_area=1.05, T_head=460.0, T_crown=520.0, T_liner=400.0, walls=1.0, jets=2.0, boost=0.0, through_turbine=1.0, spark=np.nan, knock_step=1.5)
+                head_area=1.15, crown_area=1.05, T_head=460.0, T_crown=520.0, T_liner=400.0, walls=1.0, jets=2.0, boost=0.0, through_turbine=1.0, harvest=0.0, spark=np.nan, knock_step=1.5)
 
 
 def nozzle(up, down, T, R, area, exhaust=False):
@@ -47,9 +48,9 @@ def compressed(p):
 
 
 def _turbine(e, p_ex, T_out):
-    """Pressure before the turbine that just drives the compressor, with ``through_turbine`` of the gas through it (the rest goes round by the wastegate)."""
+    """Pressure before the turbine that just drives the compressor, with ``through_turbine`` of the gas through it (the rest goes round by the wastegate), and that gives ``harvest`` J of electricity for every kg of gas."""
     lift = np.maximum(e['p_plenum'] * 1.04 / (AMBIENT_P * 0.98), 1.0)  # filter before and cooler after the compressor
-    need = CP_AIR * AMBIENT_T * (lift**0.2857 - 1) / TURBO
+    need = CP_AIR * AMBIENT_T * (lift**0.2857 - 1) / TURBO + e['harvest'] / MADE
     room = np.clip(1 - need / (CP_SPENT * np.clip(T_out, 700, 1350) * e['through_turbine']), 0.2, 1)
     return np.where(e['boost'] > 0, 0.4 * p_ex + 0.6 * e['p_back'] * room ** (-1.32 / 0.32), e['p_back'])
 

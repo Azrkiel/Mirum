@@ -138,6 +138,20 @@ def test_no_body_gets_a_push_from_the_air(data):
     assert found.drag_area == pytest.approx(found.friction + found.form + found.base + found.vortex)
 
 
+@pytest.mark.parametrize('along', [28, 32, 36, 56])
+def test_a_stub_with_a_folded_nose_costs_much_and_pushes_nobody(along):
+    """The law folds the nose of this stub into slivers 0.04 mm long. The air there once came out at 500 times the free speed, and rubbed the wrong way."""
+    from smooth.panels import FASTEST, air
+    found = air(Body([Station(0, 0, 20, 20, 20), Station(15, 21, 16.25, 5.25, 10.75), Station(30, 8, 15, 2, 8.5)]), along=along, around=9)
+    assert 0.003 * found.wetted < found.friction < 0.02 * found.wetted
+    assert found.pressure.min() >= 1 - FASTEST**2 - 1e-9 and found.drag_area > ellipsoid_drag()
+
+
+def ellipsoid_drag():
+    from smooth.panels import air
+    return air(ellipsoid(300, 50)).drag_area
+
+
 def test_a_body_near_the_track_is_pulled_down_and_one_far_from_it_is_not():
     from smooth.panels import air
     far, near = air(ellipsoid(300, 50, 5000)), air(ellipsoid(300, 50, 28))

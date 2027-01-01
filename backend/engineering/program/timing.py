@@ -71,17 +71,17 @@ def frontend_timing(source: bytes, *, name: str = 'frontend'):
     its own lexing, so lex + parse is one parse), ``lower`` (names, units, caps, sketches, selectors, require,
     IR). The compiled result is the same object ``compile_construction`` returns; timing never changes it.
     Raises ReverieError exactly as the compiler does."""
-    from engineering.language.lexer import decode, tokenize_v0_2, tokenize_v0_3, tokenize_v0_4, tokenize_v0_5
+    from engineering.language.lexer import decode, tokenize_v0_2, tokenize_v0_3, tokenize_v0_4, tokenize_v0_5, tokenize_v0_7, tokenize_v0_11
     from engineering.language.lower_construct import compile_construction_program
-    from engineering.language.parser import V0_3, V0_4, V0_5, parse_v0_2, parse_v0_3, parse_v0_4, parse_v0_5, sniff_version
+    from engineering.language.parser import V0_3, V0_4, V0_5, V0_10, V0_11, parse_v0_2, parse_v0_3, parse_v0_4, parse_v0_5, parse_v0_10, parse_v0_11, sniff_version
     timer = StageTimer(name)
     data = bytes(source)
     version = sniff_version(data)  # Reverie 0.3 (R1) and 0.4 (M3) take their own lexers and parsers
     with timer.stage('lex'):
         decode(data)
-        {V0_3: tokenize_v0_3, V0_4: tokenize_v0_4, V0_5: tokenize_v0_5}.get(version, tokenize_v0_2)(data)
+        {V0_3: tokenize_v0_3, V0_4: tokenize_v0_4, V0_5: tokenize_v0_5, V0_10: tokenize_v0_7, V0_11: tokenize_v0_11}.get(version, tokenize_v0_2)(data)
     t0 = time.perf_counter_ns()
-    program = {V0_3: parse_v0_3, V0_4: parse_v0_4, V0_5: parse_v0_5}.get(version, parse_v0_2)(data)
+    program = {V0_3: parse_v0_3, V0_4: parse_v0_4, V0_5: parse_v0_5, V0_10: parse_v0_10, V0_11: parse_v0_11}.get(version, parse_v0_2)(data)
     lex_ns = timer._stages[-1][1]
     timer.add('parse', max(0, time.perf_counter_ns() - t0 - lex_ns))
     with timer.stage('lower'):

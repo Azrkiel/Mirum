@@ -133,9 +133,9 @@ def _simplify(points, faces, target: int):
 
 
 def _solid_mesh(solid, name: str, diagonal: float):
-    import numpy as np
-    points, faces = solid.tessellate(max(diagonal / 4000, 0.01), 0.15)
-    return name, np.array([p.toTuple() for p in points], dtype=np.float32), np.array(faces, dtype=np.uint32)
+    from mirum_terminal.mesh import triangles
+    points, faces = triangles(solid, max(diagonal / 4000, 0.01), 0.15)
+    return name, points.astype('float32'), faces.astype('uint32')
 
 
 def _step_meshes(path: Path, name: str):
@@ -328,6 +328,24 @@ def _known(design, result: dict, out: Path) -> dict:
     return result
 
 
+def _environment() -> dict:
+    """What made a part, for the record of its run."""
+    import platform
+    from importlib import metadata
+    from engineering.program.adapters._occt_construct_worker import environment
+    from engineering.program.adapters.occt import CONSTRUCT_ADAPTER_VERSION
+    from mirum_terminal import __version__, update
+    kernel = next((f'{n} {v}' for n in ('cadquery-ocp', 'cadquery-ocp-novtk') if (v := _version(metadata, n))), 'unknown')
+    return {**environment(), 'kernel': kernel, 'adapter': CONSTRUCT_ADAPTER_VERSION, 'python': platform.python_version(),
+            'platform': f'{platform.system()} {platform.machine()}', 'mirum': update.version_text(__version__)}
+
+
+def _version(metadata, name: str) -> str | None:
+    with contextlib.suppress(metadata.PackageNotFoundError):
+        return metadata.version(name)
+    return None
+
+
 def _reverie(source: bytes, name: str, out: Path, say):
     from mirum_terminal import reverie, steps
     from mirum_terminal.electrical import component
@@ -342,6 +360,12 @@ def _reverie(source: bytes, name: str, out: Path, say):
     _write_json(out / 'report.json', {'measured': dict(built.measured), 'reread': dict(built.reread),
                                       'requirements': list(built.predicates), 'step_sha256': built.step_sha256})
     a, b = built.measured['volume'], built.reread['volume']
+    from engineering.program.run_record import run_record
+    _write_json(out / 'run.json', run_record(compiled, source, measured=built.measured, predicates=built.predicates, step_sha256=built.step_sha256,
+                                             environment=_environment()))
+    asked = [[f'{a["what"][:1].upper()}{a["what"][1:]}, {a["type"]}', a['answer'].replace('_per_', '/')] for a in compiled.asked]
+    if asked:
+        _write_json(out / reverie.ANSWERS, reverie.answers().record())
     checks = [{'name': 'One closed, valid solid', 'passed': True},
               {'name': 'File reads back with the same volume', 'passed': abs(a - b) <= 1e-6 * abs(a)}]
     labels = {'mass_le': 'Mass limit', 'envelope_le': 'Overall size limit', 'clearance_ge': 'Clearance'}
@@ -354,8 +378,9 @@ def _reverie(source: bytes, name: str, out: Path, say):
         else:
             checks.append({'name': label, 'passed': p['state'] == 'passed'})
     return {'draw': f'{name}.step', 'files': [[f'{name}.step', 'the part'], [f'{name}.mir', 'the design, which you can edit and build again'],
-                      ['report.json', 'every measurement and check']],
-            'checks': checks, 'facts': _solid_facts(out / f'{name}.step'), 'notes': notes, 'steps': steps.listed(source),
+                      ['report.json', 'every measurement and check'], ['run.json', 'what went in and what came out, for "mirum compare"'],
+                      *([[reverie.ANSWERS, 'the table that answered what the design asks']] if asked else [])],
+            'checks': checks, 'facts': [*_solid_facts(out / f'{name}.step'), *asked], 'notes': notes, 'steps': steps.listed(source),
             'meshes': _step_meshes(out / f'{name}.step', name.replace('-', ' ').capitalize()), 'colors': [component.color_of(source)]}
 
 
@@ -822,6 +847,9 @@ def _with_solidworks(result: dict, source: bytes, name: str, out: Path, say, *, 
         result['notes'].append('There is no SolidWorks script, because this part takes long to build. '
                                f'"mirum solidworks" on {name}.mir makes it.')
         return result
+    if reverie.has_components(source):
+        result['notes'].append('There is no SolidWorks script, because the design uses components.')
+        return result
     say('Writing the steps for SolidWorks')
     try:
         made = solidworks.make(reverie.compile_design(source), source, name, out)
@@ -843,6 +871,8 @@ def _script(job: dict, say) -> dict:
     source = job['script'].encode()
     try:
         compiled = reverie.compile_design(source)
+        if reverie.has_components(source):
+            raise BuildFailed('A design that uses components has no SolidWorks script yet. Write their steps out')
         say(f'Building {len(compiled.ir.construction.steps)} steps, to measure each of them')
         made = solidworks.make(compiled, source, job['name'], Path(job['out']))
     except (SizeError, StepFailure) as exc:
@@ -989,6 +1019,9 @@ def _compare(wanted: dict, result: dict, out: Path) -> None:
 
 def run(job: dict, say) -> dict:
     use_backend()
+    if 'answers' in job:
+        from mirum_terminal import reverie
+        reverie.use_answers(job['answers'])
     if 'draw' in job:
         return _draw(job, say)
     if 'script' in job:

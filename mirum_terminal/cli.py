@@ -131,7 +131,7 @@ def make(screen: Screen, shape: Shape, values: dict, *, root: Path | None, view:
         open_view(screen, folder)
     if result.get('draw'):
         finish_drawing(screen, folder, folder / result['draw'], result['draw_title'], given or {}, asks, result.get('sizes', ()), result.get('parts'))
-    if isinstance(spec, (bytes, assembly.Model)):
+    if isinstance(spec, assembly.Model) or isinstance(spec, bytes) and not reverie.has_components(spec):
         screen.line(screen.dim(f'  mirum edit "{folder}"  to change its {"parts" if isinstance(spec, assembly.Model) else "steps"}{", or e in the menu" if asks else ""}'))
     return not failed
 
@@ -1048,6 +1048,11 @@ def parser() -> argparse.ArgumentParser:
     file = sub.add_parser('build', parents=[building, sized], help='build a Reverie design file (.mir)')
     file.add_argument('file', type=Path)
     file.add_argument('--at', action='append', default=[], metavar='JOINT=WHERE', help='build an assembly with a hinge or slide at another place, like lid_hinge=45; repeat for more')
+    file.add_argument('--answers', type=Path, metavar='FILE', help='a table (.json) that answers what the design asks for; without it, Mirum has the densities of common materials')
+    weighed = sub.add_parser('compare', help='what differs between two parts that Mirum made from Reverie designs, and what could have done it')
+    weighed.add_argument('first', type=Path, help='the folder of a part, or its run.json')
+    weighed.add_argument('second', type=Path, help='the folder of the other one')
+    weighed.add_argument('--accept', default='0.0001%', metavar='PERCENT', help='how far a result may move, like 0.1%% (0.0001%%)')
     steps = sub.add_parser('edit', parents=[building], help='change the steps of a part in your browser: sketches, extrudes, holes, fillets')
     steps.add_argument('part', nargs='?', help='the folder of a part that Mirum made, a .mir file, or a ready-made shape; leave it out to pick one')
     paper = sub.add_parser('drawing', help='a 2D drawing to machine from, of a finished part or a STEP file')
@@ -1103,6 +1108,19 @@ def parser() -> argparse.ArgumentParser:
     grown.add_argument('--no-solid', action='store_true', help='leave out the moving parts as solids (STEP)')
     grown.add_argument('--out', type=Path, metavar='FOLDER', help='where to save (a new folder is made inside it)')
     grown.add_argument('--no-view', action='store_true', help='do not open the page on which it runs')
+    whole = sub.add_parser('car', help='grow a whole petrol or hybrid car from random ones, or judge and build one that Mirum saved')
+    whole.add_argument('car', nargs='?', type=Path, help='a car.json that Mirum saved and you changed, or its folder, to judge and build instead of searching')
+    whole.add_argument('--engine', type=Path, nargs='+', metavar='FILE', help='an engine.json that mirum engine saved, or several to pick from, instead of growing engines first; with a given car: put this engine in it')
+    whole.add_argument('--drive', choices=['petrol', 'hybrid', 'any'], default='petrol', help='petrol only, with electric motors on the front wheels, or whatever turns out best')
+    whole.add_argument('--fan', choices=['yes', 'no', 'any'], default='any', help='with fans that press the car down, without, or whatever turns out best')
+    whole.add_argument('--effort', choices=['quick', 'normal', 'deep'], default='normal', help='how long to search: some twenty minutes, an hour or two, or a night')
+    whole.add_argument('--air', action='store_true', help='solve the air of the given car again in 3D (needs OpenFOAM)')
+    whole.add_argument('--no-air', action='store_true', help='leave out the 3D air that corrects the finalists of a search (it runs where OpenFOAM is installed)')
+    whole.add_argument('--cores', type=int, help='how many cores to use')
+    whole.add_argument('--seed', type=int, default=1, help='another number starts from other random cars')
+    whole.add_argument('--no-solid', action='store_true', help='only the numbers: leave out the parts as solids and the 3D view')
+    whole.add_argument('--out', type=Path, metavar='FOLDER', help='where to save (a new folder is made inside it)')
+    whole.add_argument('--no-view', action='store_true', help='do not open the 3D view')
     seen = sub.add_parser('view', help='open the 3D view of a finished part, or the page of a circuit')
     seen.add_argument('folder', type=Path)
     signed = sub.add_parser('login', help='sign in with ChatGPT')
@@ -1122,6 +1140,8 @@ def parser() -> argparse.ArgumentParser:
 def run(args, screen: Screen, store: Store) -> int:
     command = args.command
     given = given_checked({key: getattr(args, key) for key in build.GIVEN}) if hasattr(args, 'material') else None
+    if getattr(args, 'answers', None):
+        reverie.read_answers(args.answers)
     if command is None:
         if not sys.stdin.isatty():
             parser().print_help(screen.out)
@@ -1157,6 +1177,9 @@ def run(args, screen: Screen, store: Store) -> int:
         if not args.no_view:
             open_view(screen, folder)
         return EXIT_FAILED if failed else EXIT_OK
+    elif command == 'compare':
+        from .comparing import compare
+        return EXIT_OK if compare(screen, args.first, args.second, args.accept) else EXIT_FAILED
     elif command == 'build':
         shape = _standing(reverie.from_file(args.file, screen.progress), args.at)
         good = make(screen, shape, _pairs(shape, args.set), root=args.out, view=not args.no_view, given=given)
@@ -1189,6 +1212,12 @@ def run(args, screen: Screen, store: Store) -> int:
         from .engines import engine
         folder, good = engine(screen, args)
         if not args.no_view:
+            open_view(screen, folder)
+        return EXIT_OK if good else EXIT_FAILED
+    elif command == 'car':
+        from .cars import car
+        folder, good = car(screen, args)
+        if not args.no_view and not args.no_solid:
             open_view(screen, folder)
         return EXIT_OK if good else EXIT_FAILED
     elif command == 'race':

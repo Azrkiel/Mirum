@@ -21,9 +21,10 @@ from .diagnostics import CONSTRUCTION, EXECUTION, LEXICAL, RESOURCE, SEMANTIC, S
 __all__ = ['repair', 'STEP_KINDS']
 
 STEP_KINDS = ('sketch', 'extrude', 'revolve', 'boolean', 'fillet', 'chamfer', 'shell', 'pattern', 'sweep', 'loft')
+LATER_KINDS = {'0.10': ('move', 'coil', 'pipe', 'group'), '0.11': ('move', 'coil', 'pipe', 'group')}  # what a version has besides
 _NO_FIX = frozenset({'MEL-C018', 'MEL-C019', 'MEL-C025', 'MEL-C028', 'MEL-C029', 'MEL-C030', 'MEL-C031',
                      'MEL-C032', 'MEL-C035', 'MEL-R009', 'MEL-R010', 'MEL-R011', 'MEL-R012', 'MEL-P002',
-                     'MEL-P003'})
+                     'MEL-P003', 'MEL-C046', 'MEL-C047', 'MEL-C048', 'MEL-C049'})
 _SET_FIX = frozenset({'MEL-C009', 'MEL-C010', 'MEL-C011', 'MEL-C012', 'MEL-C013', 'MEL-C024', 'MEL-C026',
                       'MEL-S004', 'MEL-S005', 'MEL-S006', 'MEL-S007', 'MEL-S008'})
 
@@ -35,7 +36,7 @@ def _rule(code: str) -> str | None:
     return None
 
 
-def _allowed(d: Diagnostic):
+def _allowed(d: Diagnostic, version: str | None = None):
     msg = d.message
     if d.code == 'MEL-C013':
         m = re.search(r'must be one of (\[.*\])', msg)
@@ -58,7 +59,7 @@ def _allowed(d: Diagnostic):
             return {'at_least': m.group(1) + (' ' + m.group(2) if m.group(2) else '')}
         return {'text': msg}
     if d.code == 'MEL-C002':
-        return {'choices': list(STEP_KINDS)}
+        return {'choices': [*STEP_KINDS, *LATER_KINDS.get(version, ())]}
     return None
 
 
@@ -80,6 +81,11 @@ def _locate(source: bytes, offset: int):
     return None, None
 
 
+def _version(raw: bytes) -> str | None:
+    from .parser import sniff_version
+    return sniff_version(raw)
+
+
 def repair(source: bytes | str, d: Diagnostic) -> dict:
     raw = source.encode('utf-8') if isinstance(source, str) else bytes(source)
     item, field = _locate(raw, d.span.start.offset)
@@ -92,4 +98,4 @@ def repair(source: bytes | str, d: Diagnostic) -> dict:
             fix = {'op': 'set', 'path': path, 'value': None}  # a template: the value is the caller's
         elif d.code == 'MEL-C022':
             fix = {'op': 'insert', 'after': None, 'text': None, 'note': 'add a copy step before the second use'}
-    return {'path': path, 'rule': _rule(d.code), 'allowed': _allowed(d), 'fix': fix}
+    return {'path': path, 'rule': _rule(d.code), 'allowed': _allowed(d, _version(raw)), 'fix': fix}

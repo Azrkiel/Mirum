@@ -87,6 +87,8 @@ class ListV2:
     span: Span = field(compare=False, repr=False)
     item_notes: tuple[Notes, ...] = field(default=(), compare=False, repr=False)
     closing: tuple[str, ...] = field(default=(), compare=False, repr=False)  # own-line comments before ]
+    label: str | None = None  # Reverie 0.11: ``back: ["line", ...]``, the name of a line of a sketch
+    label_span: Span | None = field(default=None, compare=False, repr=False)
 
 
 @dataclass(frozen=True)
@@ -140,6 +142,18 @@ class LetDecl:
     value: ValueV2
     span: Span = field(compare=False, repr=False)
     name_span: Span = field(compare=False, repr=False)
+    notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
+
+
+@dataclass(frozen=True)
+class AskDecl:
+    """Reverie 0.11: ``ask name: type = "what";``, a value that the design needs from outside (LANGUAGE-0.11.md section 3)."""
+    name: str
+    type: str
+    value: String  # what is asked for
+    span: Span = field(compare=False, repr=False)  # 'ask' through ';'
+    name_span: Span = field(compare=False, repr=False)
+    type_span: Span = field(compare=False, repr=False)
     notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
 
 
@@ -270,7 +284,7 @@ class BoardDecl:
     close_notes: Notes = field(default=_NO_NOTES, compare=False, repr=False)
 
 
-ItemV2 = Union[Field, LetDecl, NameDecl, StepDecl, RequireDecl, UseDecl, ImportDecl, PlaceDecl, CheckDecl, JointDecl, BoardDecl]
+ItemV2 = Union[Field, LetDecl, AskDecl, NameDecl, StepDecl, RequireDecl, UseDecl, ImportDecl, PlaceDecl, CheckDecl, JointDecl, BoardDecl]
 
 
 @dataclass(frozen=True)

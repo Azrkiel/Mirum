@@ -12,14 +12,14 @@ import hashlib
 import math
 import time
 import unicodedata
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal, localcontext
 from fractions import Fraction
 
 from .diagnostics import ReverieError, Position, Span, make, snippet
 from .kinds import describe, kind_json, kinds_from_json, selector_kinds
 from .sketch_solver import Equation, Segment, arc_center, cross, segments_intersect, solve
-from .syntax import (Field, ImportDecl, LetDecl, ListV2, NameDecl, ProgramV2, Quantity, Ref, RequireDecl,
+from .syntax import (AskDecl, Field, ImportDecl, LetDecl, ListV2, NameDecl, ProgramV2, Quantity, Ref, RequireDecl,
                      StepDecl, String, UseDecl)
 
 __all__ = ['CompiledConstruction', 'compile_construction_program', 'UNITS_V0_2', 'convert_quantity',
@@ -36,6 +36,10 @@ LANGUAGE_VERSION_V0_5 = '0.5'  # Reverie R4: 0.4 plus typed faces and edges (LAN
 COMPILER_VERSION_V0_5 = 'mirum_mel_compiler_v0_5'
 LANGUAGE_VERSION_V0_7 = '0.7'  # joints and solids (LANGUAGE-0.7.md); only assemblies get here
 COMPILER_VERSION_V0_7 = 'mirum_mel_compiler_v0_7'
+LANGUAGE_VERSION_V0_10 = '0.10'  # LANGUAGE-0.10.md: its new steps are lowered in lower_v0_10
+COMPILER_VERSION_V0_10 = 'mirum_mel_compiler_v0_10'
+LANGUAGE_VERSION_V0_11 = '0.11'  # LANGUAGE-0.11.md: names for lines, questions and shared names are lowered in lower_v0_11
+COMPILER_VERSION_V0_11 = 'mirum_mel_compiler_v0_11'
 MAX_CALL_DEPTH = 8  # Reverie 0.4: nested component calls (MEL-R007)
 PARAM_TYPES = {'length': (1, 0, 0, 0, 0), 'angle': (0, 0, 0, 0, 1), 'mass': (0, 1, 0, 0, 0),
                'density': (-3, 1, 0, 0, 0), 'temperature': (0, 0, 0, 1, 0), 'number': (0, 0, 0, 0, 0),
@@ -131,6 +135,9 @@ class CompiledConstruction:
     interface_sha256: str | None = None
     exports: tuple = ()
     imports: tuple = ()
+    # Reverie 0.11: every question of the design with its answer, in source order, and the table that gave them
+    asked: tuple = ()
+    answers: dict | None = None
 
 
 @dataclass(frozen=True)
@@ -154,10 +161,11 @@ def _err(code: str, span: Span, message: str, field_name: str | None = None) -> 
 class _Sketch:
     plane: str
     offset: Fraction
-    form: str  # 'closed' | 'open' | 'circle'
+    form: str  # 'closed' | 'open' | 'circle' | 'loop' (0.10)
     points: list  # exact (u, v) Fractions of the path points, or [centre] for a circle
     segments: list  # Segment records (closed paths include the closing line)
     radius: Fraction | None = None
+    lines: dict = field(default_factory=dict)  # Reverie 0.11: the name of a line -> its number, from 1
 
     @property
     def segment_count(self) -> int:
@@ -187,6 +195,8 @@ class _Symbol:
     part: ImportedPart | None = None  # Reverie 0.4 (U2): the imported part a part.import step stands for
     body: str | None = None  # Reverie 0.3 name of a whole solid: the body it names, for linearity
     kinds: dict | None = None  # Reverie 0.5 (R4): selector -> kind record (kinds.selector_kinds)
+    members: bool = False  # Reverie 0.10: a set of edges or faces is as large as its kind record says (a moved import)
+    solids: int = 1  # Reverie 0.10: how many solids a step makes
 
 
 def selectors_for(step_kind: str, sketch: _Sketch | None, angle_full: bool = True) -> dict[str, str]:
@@ -199,6 +209,8 @@ def selectors_for(step_kind: str, sketch: _Sketch | None, angle_full: bool = Tru
             out[f'side_{k}'] = 'face'
             out[f'start_edge_{k}'] = 'edge'
             out[f'end_edge_{k}'] = 'edge'
+        if sketch.form == 'loop':  # Reverie 0.10: one side all round, so no edge between two sides
+            return out
         if sketch.form != 'circle':
             out['side_edges'] = 'edges'
             for k in range(1, n + 1):
@@ -236,6 +248,8 @@ def convert_quantity(number_text: str, unit: str | None) -> tuple[str, float]:
 
 
 class _Compiler:
+    most_work = MAX_WORK_UNITS
+
     def __init__(self, program: ProgramV2, source: bytes, source_id: str | None, deadline):
         self.program = program
         self.source = source
@@ -251,7 +265,8 @@ class _Compiler:
         self.predicates: list[dict] = []
         self.let_reads: dict[str, dict] = {}
         self._reads: set[str] | None = None  # let names read while lowering a require field
-        self.v5 = program.version in (LANGUAGE_VERSION_V0_5, LANGUAGE_VERSION_V0_7)  # Reverie 0.5 (R4): selector kinds are checked
+        self.v10 = program.version in (LANGUAGE_VERSION_V0_10, LANGUAGE_VERSION_V0_11)  # 0.11 keeps 0.10's rules
+        self.v5 = program.version in (LANGUAGE_VERSION_V0_5, LANGUAGE_VERSION_V0_7) or self.v10  # Reverie 0.5 (R4): selector kinds are checked
         self.v4 = program.version == LANGUAGE_VERSION_V0_4 or self.v5  # 0.5 keeps 0.4's rules
         self.v3 = program.version == LANGUAGE_VERSION_V0_3 or self.v4  # 0.4 keeps 0.3's rules
         self.components: dict = {}  # Reverie 0.4: name -> (index, ComponentDecl)
@@ -268,14 +283,15 @@ class _Compiler:
         self.moved: dict[str, str] = {}  # Reverie 0.3 (R2): body -> the step that moved it
         self.linear_faults: list | None = None  # migration only: collect every C022/C023 instead of stopping
         self._current: str | None = None  # the step being lowered
+        self.answers = None  # Reverie 0.11: the table that questions are answered from (answers.Answers)
         self.import_fn = None  # Reverie 0.4 (U2): ImportDecl -> ImportedPart, or raises the import's diagnostic
         self.imported: list = []  # Reverie 0.4 (U2): (ImportDecl, ImportedPart) in source order
 
     # ------------------------------------------------------------ resources
     def _cost(self, units: int, span: Span) -> None:
         self.work += units
-        if self.work > MAX_WORK_UNITS:
-            raise _err('MEL-R005', span, f'the design needs more than {MAX_WORK_UNITS:,} work units')
+        if self.work > self.most_work:
+            raise _err('MEL-R005', span, f'the design needs more than {self.most_work:,} work units')
 
     def _check(self, span: Span) -> None:
         self.deadline(span)
@@ -434,7 +450,8 @@ class _Compiler:
                 return sym.value
             return value
         if isinstance(value, ListV2):
-            return ListV2(tuple(self._deref(item, span_field) for item in value.items), value.span)
+            return ListV2(tuple(self._deref(item, span_field) for item in value.items), value.span,
+                          label=value.label, label_span=value.label_span)
         return value
 
     # ------------------------------------------------------------ value kinds
@@ -535,8 +552,10 @@ class _Compiler:
             'language_version': program.version,
             'compiler_version': {LANGUAGE_VERSION: COMPILER_VERSION, LANGUAGE_VERSION_V0_3: COMPILER_VERSION_V0_3,
                                  LANGUAGE_VERSION_V0_4: COMPILER_VERSION_V0_4,
-                                 LANGUAGE_VERSION_V0_5: COMPILER_VERSION_V0_5}[program.version],
-            'registry_version': IMPORT_REGISTRY_VERSION if self.imported else REGISTRY_VERSION,
+                                 LANGUAGE_VERSION_V0_5: COMPILER_VERSION_V0_5,
+                                 LANGUAGE_VERSION_V0_10: COMPILER_VERSION_V0_10,
+                                 LANGUAGE_VERSION_V0_11: COMPILER_VERSION_V0_11}[program.version],
+            'registry_version': self._registry_version(),
             'design': program.design,
             'construction': {'schema_version': 'mirum_construction_graph_v0_2', 'steps': self.steps},
             'names': self.names, 'output': output,
@@ -565,9 +584,13 @@ class _Compiler:
                          exports=tuple(exports or ()),
                          imports=tuple({'name': d.name, 'content_sha256': p.content_sha256,
                                         'interface_sha256': p.interface_sha256} for d, p in self.imported))
+        extra.update(self._more())
         return CompiledConstruction(ir=ir, ir_bytes=data, ir_sha256=hashlib.sha256(data).hexdigest(),
                                     source_sha256=record['provenance']['source_sha256'],
                                     fixed_requirements_sha256=fixed, work_units=self.work, **extra)
+
+    def _more(self) -> dict:
+        return {}  # what a later version adds to the compiled design
 
     # ------------------------------------------------------------ items
     def _let(self, item: LetDecl) -> None:
@@ -606,7 +629,7 @@ class _Compiler:
             else:
                 self._literal_check(item)
                 items.append(item)
-        return ListV2(tuple(items), value.span, value.item_notes, value.closing)
+        return replace(value, items=tuple(items))
 
     def _fold_ref(self, ref: Ref):
         """A let that names another let: that let's value (a literal, or the folded value of an expression)."""
@@ -645,8 +668,7 @@ class _Compiler:
         no '__' in a name (expanded names use it)."""
         for idx, comp in enumerate(self.program.components):
             self._plain_name(comp.name, comp.name_span)
-            if comp.name in self.components:
-                raise _err('MEL-C005', comp.name_span, f'component {comp.name!r} is already defined')
+            self._once(comp, idx)
             seen = set()
             for prm in comp.params:
                 self._plain_name(prm.name, prm.name_span)
@@ -657,6 +679,8 @@ class _Compiler:
                     raise _err('MEL-C027', prm.type_span, f'unknown parameter type {snippet(prm.type)!r}; use '
                                + ', '.join(PARAM_TYPES))
             for it in comp.items:
+                if isinstance(it, AskDecl):  # Reverie 0.11
+                    raise _err('MEL-C048', it.span, 'a component asks for nothing: give it a parameter, and let the design ask')
                 if isinstance(it, (RequireDecl, Field)):
                     raise _err('MEL-C027', it.span, 'a component body holds let, name, steps and use only; '
                                'requirements belong to the design')
@@ -665,8 +689,23 @@ class _Compiler:
             self._check_contract(comp)
             self.components[comp.name] = (idx, comp)
         for it in self.program.items:
-            if isinstance(it, (LetDecl, NameDecl, StepDecl, UseDecl)):
+            if isinstance(it, (LetDecl, AskDecl, NameDecl, StepDecl, UseDecl)):
                 self._plain_name(it.name, it.name_span)
+
+    def _once(self, comp, idx: int) -> None:
+        if comp.name in self.components:
+            raise _err('MEL-C005', comp.name_span, f'component {comp.name!r} is already defined')
+
+    def _interface_name(self, comp) -> str:
+        return comp.name
+
+    def _component(self, item: UseDecl) -> tuple:
+        """(index, declaration) of the component that a call takes."""
+        found = self.components.get(item.component)
+        if found is None or found[0] >= self._visible:
+            raise _err('MEL-C006', item.component_span, f'component {snippet(item.component)!r} is not declared '
+                       'above this use')
+        return found
 
     def _plain_name(self, name: str, span: Span) -> None:
         if '__' in name:
@@ -701,11 +740,7 @@ class _Compiler:
         self._cost(WORK_UNITS['use'], item.span)
         if self._depth + 1 > MAX_CALL_DEPTH:
             raise _err('MEL-R007', item.span, f'component calls nested more than {MAX_CALL_DEPTH} deep')
-        found = self.components.get(item.component)
-        if found is None or found[0] >= self._visible:
-            raise _err('MEL-C006', item.component_span, f'component {snippet(item.component)!r} is not declared '
-                       'above this use')
-        idx, comp = found
+        idx, comp = self._component(item)
         inst = f'{self._scope}__{item.name}' if self._scope else item.name
         if inst in self.symbols or inst in ('require', 'design'):
             raise _err('MEL-C005', item.name_span, f'{snippet(item.name)!r} is already defined')
@@ -907,7 +942,7 @@ class _Compiler:
                 for c in clause.parts:
                     _clause_reads(c.left, allowed)
                     _clause_reads(c.right, allowed)
-        self.interfaces[comp.name] = interface_sha256(comp)
+        self.interfaces[self._interface_name(comp)] = interface_sha256(comp)
 
     def _decide(self, comp, inst: str, parts, env: dict, label: str, at: Span, text: str) -> None:
         """Decide each comparison exactly (the sign of right - left); a false one is MEL-C025 at ``at``."""
@@ -1127,8 +1162,18 @@ class _Compiler:
                            '(no defaults)', name)
         return out
 
+    # What a later version may change (LANGUAGE-0.10.md): the steps there are, their fields and their operation versions
+    step_fields = STEP_FIELDS
+    produces = PRODUCES
+
+    def _operation_version(self, kind: str) -> str:
+        return OPERATION_VERSION
+
+    def _registry_version(self) -> str:
+        return IMPORT_REGISTRY_VERSION if self.imported else REGISTRY_VERSION
+
     def _step(self, item: StepDecl) -> None:
-        if item.kind not in PRODUCES and not (self.v3 and item.kind == 'copy'):
+        if item.kind not in self.produces and not (self.v3 and item.kind == 'copy'):
             raise _err('MEL-C002', item.kind_span, f'unknown step kind {snippet(item.kind)!r}')
         if len(self.steps) >= MAX_STEPS:
             raise _err('MEL-R001', item.span, f'more than {MAX_STEPS} steps')
@@ -1142,24 +1187,20 @@ class _Compiler:
                            'arrangement')
             spec_key = 'pattern_' + self._choice(self._deref(arrangement.value, 'arrangement'), 'arrangement',
                                                  'arrangement')
-        fields = self._fields(item, STEP_FIELDS[spec_key])
+        fields = self._fields(item, self.step_fields[spec_key])
         self._current = item.name
         if item.kind == 'copy':
             self._declare(item.name, item.name_span, self._step_copy(item, fields))
             if self.v4:
                 self.expanded.append(item)
             return
-        handlers = {'sketch': self._step_sketch, 'extrude': self._step_extrude, 'revolve': self._step_revolve,
-                    'boolean': self._step_boolean, 'fillet': self._step_fillet, 'chamfer': self._step_chamfer,
-                    'shell': self._step_shell, 'pattern': self._step_pattern, 'sweep': self._step_sweep,
-                    'loft': self._step_loft}
-        args, inputs, symbol = handlers[item.kind](item, fields)
+        args, inputs, symbol = self._handlers()[item.kind](item, fields)
         symbol.step_kind = item.kind
         self._declare(item.name, item.name_span, symbol)
         if self.v4:
             self.expanded.append(item)
         self.steps.append({'id': item.name, 'operation': f'construct.{item.kind}',
-                           'operation_version': OPERATION_VERSION, 'args': args,
+                           'operation_version': self._operation_version(item.kind), 'args': args,
                            'inputs': list(dict.fromkeys(inputs)), 'produces': symbol.produces,
                            'span': self._span_dict(item.span)})
 
@@ -1193,6 +1234,15 @@ class _Compiler:
             self._move(value, span, name)
         return step
 
+    def _charge_solver(self, equations, n_points: int, profile) -> None:
+        self._cost(10 + (2 * n_points) ** 3, profile.span)
+
+    def _handlers(self) -> dict:
+        return {'sketch': self._step_sketch, 'extrude': self._step_extrude, 'revolve': self._step_revolve,
+                'boolean': self._step_boolean, 'fillet': self._step_fillet, 'chamfer': self._step_chamfer,
+                'shell': self._step_shell, 'pattern': self._step_pattern, 'sweep': self._step_sweep,
+                'loft': self._step_loft}
+
     def _step_copy(self, item, fields) -> _Symbol:
         """Reverie 0.3 (R2): ``copy b { source = a; }`` borrows ``a`` and makes a new body ``b`` with the same
         geometry and selectors. It is not an IR step: references to ``b`` lower to ``a``'s step, so the IR and
@@ -1206,7 +1256,7 @@ class _Compiler:
         self._cost(WORK_UNITS['copy'], item.span)
         src = self.symbols[step]
         return _Symbol('step', item.name_span, step_kind=src.step_kind, produces=src.produces, sketch=src.sketch,
-                       selectors=dict(src.selectors), alias_of=step, part=src.part)
+                       selectors=dict(src.selectors), alias_of=step, part=src.part, members=src.members, solids=src.solids)
 
     def _selector_list(self, fields, name: str, want: tuple[str, ...], target: str) -> tuple[list, list]:
         value = self._value(fields, name)
@@ -1271,6 +1321,7 @@ class _Compiler:
             sym = self.symbols[step]
             if sym.selectors[selector] in ('edges', 'faces'):
                 n = sym.sketch.segment_count if sym.sketch is not None else \
+                    len(sym.kinds[selector]['members']) if sym.members else \
                     sym.part.exports[selector]['count'] if sym.part is not None else 1
                 count += n
             else:
@@ -1311,6 +1362,8 @@ class _Compiler:
         tag0 = entries[0].items[0].value
         if tag0 == 'circle':
             return self._circle(entries, plane, offset)
+        if tag0 == 'loop' and self.v10:
+            return self._loop(entries, plane, offset)
         if tag0 != 'start':
             raise _err('MEL-C016', entries[0].span, 'a path profile starts with ["start", u, v]', 'profile')
         start = entries[0]
@@ -1329,9 +1382,15 @@ class _Compiler:
                     raise _err('MEL-C016', entry.span, '"close" takes no values', 'profile')
                 closed = True
                 continue
+            if tag == 'curve' and self.v10:
+                through = self._curve_points(entry, 2)
+                p = len(segs) + 1
+                equations += [Equation(((2 * p + k, Fraction(1)),), through[-1][k], idx) for k in (0, 1)]
+                segs.append(('curve', idx, through[:-1]))
+                continue
             if tag not in ('line', 'arc'):
                 raise _err('MEL-C016', entry.span, f'unknown profile entry {snippet(tag)!r}; use start, line, arc, '
-                           'close or circle', 'profile')
+                           + ('curve, close, circle or loop' if self.v10 else 'close or circle'), 'profile')
             rest = list(entry.items[1:])
             via = None
             if tag == 'arc':
@@ -1345,7 +1404,7 @@ class _Compiler:
             segs.append((tag, idx, via))
         n_points = len(segs) + 1
         # Charge the solver's work before running it, so an over-cap sketch never starts solving.
-        self._cost(10 + (2 * n_points) ** 3, profile.span)
+        self._charge_solver(equations, n_points, profile)
         result, issue = solve(equations, 2 * n_points, check=lambda: self._check(profile.span))
         if issue is not None:
             if issue.kind == 'free':
@@ -1360,6 +1419,9 @@ class _Compiler:
         segments = []
         for i, (tag, idx, via) in enumerate(segs):
             a, b = pts[i], pts[i + 1]
+            if tag == 'curve':
+                segments.append(Segment(tag, a, b, None, idx, tuple(via)))
+                continue
             v = None if via is None else (a[0] + via[0], a[1] + via[1])
             segments.append(Segment(tag, a, b, v, idx))
         if closed and pts[-1] != pts[0]:
@@ -1369,9 +1431,12 @@ class _Compiler:
             raise _err('MEL-C016', entries[-1].span, 'the path returns to its start; end it with ["close"]',
                        'profile')
         self._validate_path(segments, closed, entries)
+        if any(s.through for s in segments):
+            self._uncrossed(segments, closed, entries)
         segments_ir = []
         for s in segments:
             coords = [s.start, s.via, s.end] if s.kind == 'arc' else [s.start, s.end]
+            coords[1:1] = s.through
             items = [{'kind': 'text', 'text': s.kind}]
             for p in coords:
                 items += [self._q('length', _f(p[0])), self._q('length', _f(p[1]))]
@@ -1442,7 +1507,7 @@ class _Compiler:
             if s.kind == 'arc' and (cross(s.start, s.via, s.end) == 0):
                 raise bad(s, 'arc points are collinear')
         if closed:
-            has_arc = any(s.kind == 'arc' for s in segments)
+            has_arc = any(s.kind == 'arc' or s.through for s in segments)  # a free curve bends as an arc does
             if len(segments) < (2 if has_arc else 3):
                 raise _err('MEL-C016', entries[-1].span, 'a closed path needs at least three segments '
                            '(two if one is an arc)', 'profile')
@@ -1815,7 +1880,7 @@ def _map_refs(v, fn, rebuild: bool):
         items = tuple(_map_refs(x, fn, rebuild) for x in v.items)
         if not rebuild and all(a is b for a, b in zip(items, v.items)):
             return v
-        return ListV2(items, v.span, v.item_notes, v.closing)
+        return replace(v, items=items)
     if isinstance(v, BinOp):
         return BinOp(v.op, _map_refs(v.left, fn, rebuild), _map_refs(v.right, fn, rebuild), v.span, v.op_span)
     if isinstance(v, Neg):
@@ -1953,6 +2018,7 @@ def _profile_points(sketch: _Sketch):
         return [(cu - r, cv), (cu + r, cv), (cu, cv - r), (cu, cv + r)]
     pts = list(sketch.points)
     pts += [s.via for s in sketch.segments if s.via is not None]
+    pts += [p for s in sketch.segments for p in s.through]
     return pts
 
 
@@ -1974,11 +2040,23 @@ def _dot3(a, b):
     return sum(x * y for x, y in zip(a, b))
 
 
+def compiler_for(program: ProgramV2, source: bytes, source_id: str | None, deadline) -> _Compiler:
+    """The compiler of a program's own version."""
+    if program.version == LANGUAGE_VERSION_V0_11:
+        from .lower_v0_11 import CompilerV0_11
+        return CompilerV0_11(program, source, source_id, deadline)
+    if program.version == LANGUAGE_VERSION_V0_10:
+        from .lower_v0_10 import CompilerV0_10
+        return CompilerV0_10(program, source, source_id, deadline)
+    return _Compiler(program, source, source_id, deadline)
+
+
 def compile_construction_program(program: ProgramV2, source: bytes, *, source_id: str | None = None,
                                  deadline_s: float = 2.0, clock=time.monotonic,
-                                 linear_faults: list | None = None, imports=None) -> CompiledConstruction:
+                                 linear_faults: list | None = None, imports=None, answers=None) -> CompiledConstruction:
     """``linear_faults`` (Reverie 0.3 migration only): a list that collects every double use and dead body
-    (MEL-C022, C023) instead of stopping at the first; the caller must refuse the program when it is not empty."""
+    (MEL-C022, C023) instead of stopping at the first; the caller must refuse the program when it is not empty.
+    ``answers`` (Reverie 0.11): the table (``answers.Answers``) that the design's questions are looked up in."""
     start = clock()
 
     def deadline(span: Span) -> None:
@@ -1994,9 +2072,10 @@ def compile_construction_program(program: ProgramV2, source: bytes, *, source_id
     if program.unit_kind == 'solid':  # Reverie 0.7: LANGUAGE-0.7.md section 6
         from .solid import compile_solid
         return compile_solid(program, source, source_id=source_id, deadline=deadline)
-    compiler = _Compiler(program, source, source_id, deadline)
+    compiler = compiler_for(program, source, source_id, deadline)
     compiler.linear_faults = linear_faults
     compiler.import_fn = imports
+    compiler.answers = answers
     return compiler.run()
 
 

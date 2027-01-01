@@ -865,6 +865,9 @@ ERROR_TABLE: dict[str, ErrorEntry] = {
     'MEL-E005': _e('integrity', 'service', 'The patched source does not format to itself',
                    'Report this defect; the patch layer produced a source that does not format to itself.',
                    action='contact_operator'),
+    'MEL-E008': _e('invalid_request', 'request', 'A numbered face or edge would be another one',
+                   'Set that field in the same patch: the new number keeps the line, the same number takes the line that has it now. Take a name '
+                   'out and put it in again. In Reverie 0.11 a line with a name keeps it: plate.side.back.', action='fix_request'),
 }
 _GENERIC_REVERIE = _e('invalid_source', 'semantic', 'Invalid program.', 'Fix the source.', action='fix_source')
 _PLAN_UNAVAILABLE = frozenset({'mock_backend', 'lock_mismatch', 'lock_version_unsupported'})
