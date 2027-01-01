@@ -134,10 +134,34 @@ Sub Start(ByVal count As Long)
         Halt "SolidWorks did not open a new part. Choose a default part template in Tools > Options > Default Templates, then run this again."
         Exit Sub
     End If
-    Part.LengthUnit = 0
+    Millimetres 0
     ' Stops the box that asks for a value each time a dimension is added.
     AskSize = App.GetUserPreferenceToggle(10)
     App.SetUserPreferenceToggle 10, False
+End Sub
+
+' Equations read a plain number in the units of the part, and a new part has the units of its template, such as inches.
+' 263 is the unit system of a part and 5 millimetres, grams, seconds. 47 is the unit of length alone, and 0 millimetres.
+Sub Millimetres(ByVal n As Long)
+    Dim ok As Boolean
+    Doing = "setting the units"
+    Tell "length unit " & Part.LengthUnit
+    On Error Resume Next
+    ok = Part.Extension.SetUserPreferenceInteger(263, 0, 5)
+    If Part.LengthUnit <> 0 Then
+        ok = Part.Extension.SetUserPreferenceInteger(47, 0, 0)
+    End If
+    If Part.LengthUnit <> 0 Then
+        Part.SetUnits 0, 1, 0, 2, False
+    End If
+    If Part.LengthUnit <> 0 Then
+        Part.LengthUnit = 0
+    End If
+    On Error GoTo 0
+    Tell "length unit now " & Part.LengthUnit
+    If Part.LengthUnit <> 0 Then
+        Note "The part is not in millimetres, so its equations may not work. Choose a millimetre part template in Tools > Options > Default Templates, then run this again."
+    End If
 End Sub
 
 Sub Restore(ByVal n As Long)
@@ -1439,6 +1463,8 @@ Sub LinkSizes(ByVal final As String, ByVal named As Long)
     Dim n As Long
     Dim refused As Long
     Dim ok As Boolean
+    Dim now1 As Double
+    Dim culprit As String
     Doing = "linking the sizes"
     If Halted Or named = 0 Then
         Exit Sub
@@ -1453,6 +1479,16 @@ Sub LinkSizes(ByVal final As String, ByVal named As Long)
     Set list = Part.GetEquationMgr
     n = list.EvaluateAll
     ok = Part.ForceRebuild3(False)
+    culprit = ""
+    For k = 1 To LinkCount
+        now1 = Part.Parameter(LinkNames(k)).SystemValue
+        If Abs(now1 - LinkWas(k)) > 0.00000001 + 0.00000001 * Abs(LinkWas(k)) Then
+            Tell "equation moved " & LinkNames(k) & " = " & LinkTexts(k) & " from " & LinkWas(k) & " to " & now1
+            If culprit = "" Then
+                culprit = " The first size that moved is " & LinkNames(k) & "."
+            End If
+        End If
+    Next k
     If BodiesOf(final, "", found) = 0 Then
         For k = list.GetCount - 1 To 0 Step -1
             n = list.Delete(k)
@@ -1461,7 +1497,7 @@ Sub LinkSizes(ByVal final As String, ByVal named As Long)
             Part.Parameter(LinkNames(k)).SystemValue = LinkWas(k)
         Next k
         ok = Part.ForceRebuild3(False)
-        Note "The equations changed the part, so they were taken out. The steps are right, but their sizes do not follow each other."
+        Note "The equations changed the part, so they were taken out. The steps are right, but their sizes do not follow each other." & culprit
     ElseIf refused > 0 Then
         Note refused & " sizes do not follow the named sizes, because SolidWorks refused their equations."
     End If

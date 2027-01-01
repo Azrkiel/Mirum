@@ -381,3 +381,9 @@ def test_base_planes_are_known_by_their_order_when_solidworks_gives_no_place(mon
     monkeypatch.setattr(RefPlane, 'Transform', None)
     ran = Ran(DESIGNS['motor-housing'].read_bytes())
     assert 'axis_z' not in ran.said and 'body_outline' in ran.said  # past the axis, to the sketch, which needs a place
+
+
+def test_a_part_that_stays_in_inches_says_so_and_loses_only_its_equations():
+    ran = Ran(DESIGNS['motor-housing'].read_bytes(), refuse=['units'])
+    assert '19 of 19 steps' in ran.said and 'The part is not in millimetres' in ran.said
+    assert 'The equations changed the part' in ran.said and 'The first size that moved is ' in ran.said
