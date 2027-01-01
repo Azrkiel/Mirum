@@ -100,7 +100,8 @@ def frames(car, room: Room, gear: dict) -> list:
         z = foot + (top - foot) * h
         points.append((x, min(half * w, max(room.wide(x, z) - 22, 120)), z))
     hoop = points + [(p[0], -p[1], p[2]) for p in points[::-1]]
-    out.append(('roll hoop', bent(hoop, 22, 90), 'steel'))
+    of = 'carbon' if car.plan.carbon else 'steel'
+    out.append(('roll hoop', bent(hoop, 22, 90), of))
     canopy = car.shell().canopy
     front = (canopy.start + 0.26 * (canopy.peak - canopy.start)) * MM
     ps = [(x + 4, points[2][1], points[2][2])]
@@ -140,9 +141,14 @@ def frames(car, room: Room, gear: dict) -> list:
         for k, (z_a, z_b) in enumerate(((z0 + 0.66 * 740, gear['high'] - 20), (z0 + 40, gear['low'] + 24))):
             start = (wall + 14, s * (half - (40 if k == 0 else 8)), z_a)
             past = (a['tank'][1] * MM + 60, start[1], z_a) if car.plan.place != 'rear' else (wall + 40, start[1], z_a)
-            mid = (gx[0] - 20 if car.plan.place != 'rear' else gx[0] + 40, s * out_w, (z_a + z_b) / 2)
-            end = (min(a['rear'] * MM - 60, gx[1] - 60), s * (y_box + 22), z_b)
-            out.append((f'rear frame, {"upper" if k == 0 else "lower"} {name}', bent([start, past, mid, end], 15, 70), 'steel'))
+            ways = []
+            for up in (0, 45, 90, -35) if k else (0, -15, 15, -30, 30):  # the lower tubes pass over the wishbones or under them, the upper ones past the springs, wherever there is most room
+                mid = (gx[0] - 20 if car.plan.place != 'rear' else gx[0] + 40, s * out_w, (z_a + z_b) / 2 + up)
+                end = (min(a['rear'] * MM - 60, gx[1] - 60), s * (y_box + 22), z_b + up)
+                p = np.concatenate([np.linspace(past, mid, 25), np.linspace(mid, end, 40)[:-12]])
+                ways.append((sum(int((~np.array([room.fits([q + (0, dy, dz)]) for q in p])).sum()) for dy, dz in ((0, 16), (0, -16), (16, 0), (-16, 0))), abs(up), mid, end))
+            _, _, mid, end = min(ways)
+            out.append((f'rear frame, {"upper" if k == 0 else "lower"} {name}', bent([start, past, mid, end], 20 if car.plan.carbon else 15, 70), of))
     last = max(gx[1], a.get('rear_engine', (0, 0))[1] * MM)
     end = a['end'] * MM - 70
     zb = float(np.clip(zc, (car.floor_at(a['end']) * MM) + 90, 9e9))
@@ -227,7 +233,7 @@ def heart(car, room: Room, reductions) -> tuple[list, dict]:
         for y in sides:
             where = place(car, key, y)
             tag = '' if car.plan.engines == 1 else f'{"left " if y > 0 else "right " if y < 0 else key.split("_")[0] + " "}'
-            out += [(f'{tag}engine, {n}', s.moved(where), c) for n, s, c in drawn]
+            out += [(f'{tag}engine, {n}', s.moved(where), 'carbon' if car.plan.carbon and n.startswith('cam cover') else c) for n, s, c in drawn]
             m = np.array(where.toTuple()[0]), 1 if (a['gearbox'][0] + a['gearbox'][1]) / 2 > sum(a[key]) / 2 or key == 'front_engine' else -1
             turn = np.array([[0, 0, m[1]], [m[1], 0, 0], [0, 1, 0]], float)
             ports += [(tag, kind, turn @ p + m[0], turn @ w) for kind, p, w in ends]

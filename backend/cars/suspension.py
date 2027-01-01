@@ -7,10 +7,18 @@ from __future__ import annotations
 import numpy as np
 from scipy.optimize import fsolve
 
-from .tyres import G
+from .tyres import TRACK, G
 
 STEEL, STANDS, YOUNG = 7850.0, 900e6, 205e9  # tubes of 25CrMo4, heat treated
 SAFE = 1.6
+
+
+def disc_middle(car, end: str) -> float:
+    """m from the wheel's middle outwards to the brake disc's: as far out as the spokes and the hub let it."""
+    t = car.tyres[0 if end == 'front' else 1]
+    disc, thick, w, r = car.v[f'{end}_disc'], car.v[f'{end}_thick'], t.width / 2 * 0.90, t.rim / 2
+    behind = float(np.interp(disc * 0.29, [0.074, 0.62 * r, r - 0.008], [w * 0.48 - 0.044, w * 0.656 - 0.032, w - 0.044]))  # the back of the spokes there
+    return min(w * 0.44 - 0.052 - thick / 2, w * 0.35, behind - thick / 2 - 0.004)
 
 
 def points(car, end: str) -> dict:
@@ -26,7 +34,7 @@ def points(car, end: str) -> dict:
         inner = 0.235  # beside the gearbox
         if 'rear_engine' in car.at and car.at['rear_engine'][1] > car.at['rear'] - 0.30 and car.plan.place != 'rear':
             inner = max(inner, min(car.at['engine_wide'] / 2 * 0.6, 0.34))
-    hub = y - 0.055  # the balls sit inside the rim, near the wheel's middle
+    hub = y - max(0.055, car.v[f'{end}_thick'] / 2 - disc_middle(car, end) + 0.014)  # the balls sit inside the rim, near the wheel's middle; in a narrow wheel the brake disc keeps them further in
     trail = 0.020 if front else 0.0
     back = 0.17 if front else 0.20
     rack = car.at['rack'] if front else 0.125
@@ -36,7 +44,7 @@ def points(car, end: str) -> dict:
         'lower front': (x - back, inner, low + 0.012), 'lower rear': (x + back, inner, low + 0.004),
         'upper front': (x - back * 0.8, inner + 0.05, high - 0.045), 'upper rear': (x + back * 0.8, inner + 0.05, high - 0.055),
         'rod ball': (x + rack, hub - 0.012, low + 0.055 + car.at['rack_up'] if front else low + 0.03), 'rod inner': (x + rack, inner + 0.012 if front else inner, low + 0.062 + car.at['rack_up'] if front else low + 0.034),
-        'push low': (x + aside, hub - 0.055, low + 0.030), 'push high': (x + aside + (0.03 if front else -0.03), inner + 0.045, high + 0.075), 'wheel': (x, y, R), 'patch': (x, y, 0.0)}
+        'push low': (x + aside, y - 0.110, low + 0.030), 'push high': (x + aside + (0.03 if front else -0.03), inner + 0.045, high + 0.075), 'wheel': (x, y, R), 'patch': (x, y, 0.0)}
     p = {k: np.array(v, float) for k, v in p.items()}
     if not front:
         for k in ('lower front', 'lower rear', 'rod inner'):  # above the floor, that rises behind the wheels
@@ -161,7 +169,7 @@ def design(car, found: dict) -> dict:
         still = mass * G * share / 2 + run.fan * (run.fan_front if end == 'front' else 1 - run.fan_front) / 2
         heavy = still + max(down, 0) * fast / 2
         most = found['tyre_bend'] * tyre.carries * 0.95
-        grips = 1.45
+        grips = 1.45 * max(run.compound.grip / TRACK.grip, 1.0)
         cases = {'pothole at 3 g': ((mass * G * share / 2 * 1.0, 0, 3 * mass * G * share / 2 + run.fan / 4), (0, 0, 0)), 'hardest bend': ((0, -grips * most * 0.92, most), (0, 0, 0)), 'kerb in a bend': ((0.25 * most, -grips * heavy, 1.35 * most), (0, 0, 0)),
                  'hardest braking': ((grips * min(heavy * (1.35 if end == 'front' else 0.8), most), 0, min(heavy * (1.35 if end == 'front' else 0.8), most)), (0, 0, 0)), 'hardest push': ((0, 0, heavy), (-grips * heavy, 0, 0)), 'droop': ((0, 0, -400.0), (0, 0, 0))}
         worst = {}

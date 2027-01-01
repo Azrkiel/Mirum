@@ -44,6 +44,8 @@ def loads(car) -> list[Load]:
            Load('flaps and diffuser drives', 240, a['rear'], 'aero relay', 0.3), Load('nose lift', 300, a['front'], 'aero relay', 0.0, True)]
     if car.wing:
         out.append(Load('wing drive', 280, a['end'] - 0.2, 'aero relay', 0.2))
+    if p.hybrid:
+        out.append(Load('pump of the electric loop', 250, side, 'water pump relay', 0.8))
     if p.fan:
         out.append(Load('fan control', 40, a['rear'], 'main relay'))
     return out

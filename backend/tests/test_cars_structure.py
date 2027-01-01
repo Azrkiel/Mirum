@@ -1,6 +1,7 @@
 """What holds a car together: finite elements against sums on paper, wishbones, tubes, wires and the learned air."""
 import json
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -130,6 +131,16 @@ def test_the_weights_add_up_and_the_middle_of_them_lies_in_the_car(u, engine, se
     assert car.mass == pytest.approx(sum(q.kg for q in car.parts))
     assert 0 < car.centre[0] < car.at['end'] and 0.05 < car.centre[1] < 0.9
     assert 500 < car.kerb < 3500
+
+
+@pytest.mark.parametrize('end', ['front', 'rear'])
+@pytest.mark.parametrize('tyres', ['car', 'record'])
+def test_brake_disc_and_upright_share_even_a_narrow_wheel(tyres, end):
+    from cars.solids_run import corner
+    car = Built(replace(MIDDLE.plan, tyres=tyres), decode(np.full(len(NAMES), 0.5)))
+    parts = {n: s for n, s, _ in corner(car, end, suspension.design(car, judge(car, detail=True))[end])}
+    shared = parts['upright'].intersect(parts['brake disc'])
+    assert (shared.Volume() if shared.Solids() else 0) < 2000  # mm3
 
 
 @settings(max_examples=examples(40))
