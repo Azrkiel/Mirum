@@ -11,7 +11,8 @@ A patch never changes protected text: the language header, the ``require`` block
 and import lines (content hashes change only through the content store).
 
 Edit codes (MEL-E): E001 malformed patch, E002 base source hash is not the head's, E003 target not found, E004
-protected text, E005 the patched source does not format to itself.
+protected text, E005 the patched source does not format to itself, E008 a numbered face or edge that the patch makes another one
+(LANGUAGE-0.11.md section 6; E006 and E007 are those of view edits).
 """
 from __future__ import annotations
 
@@ -21,6 +22,7 @@ import json
 import re
 
 from .diagnostics import Diagnostic, ReverieError, Span
+from .references import follow, stale_references
 
 __all__ = ['PATCH_VERSION', 'EDIT_CODES', 'PatchError', 'parse_patch', 'apply_patch', 'apply_patch_strict', 'derive_patch', 'reach']
 
@@ -31,6 +33,7 @@ EDIT_CODES = {
     'MEL-E003': 'Patch target not found',
     'MEL-E004': 'The patch changes protected text',
     'MEL-E005': 'The patched source does not format to itself',
+    'MEL-E008': 'A numbered face or edge would be another one',
 }
 EDIT_HINTS = {
     'MEL-E001': 'Send {"schema": "mel_patch_v0_1", "base_source_sha256": ..., "ops": [...]} with set, insert, remove '
@@ -39,6 +42,8 @@ EDIT_HINTS = {
     'MEL-E003': 'Name an existing step, let, name or instance, and a field it has.',
     'MEL-E004': 'Requirements, the header, backend, exports, lock fields and import lines are not edited by patches.',
     'MEL-E005': 'Report this defect; the patch layer produced a source that does not format to itself.',
+    'MEL-E008': 'Set that field in the same patch: the new number keeps the line, the same number takes the line that has it now. Take a name '
+                'out and put it in again. In Reverie 0.11 a line with a name keeps it: plate.side.back.',
 }
 _NAME = re.compile(r'^[a-z][a-z0-9_]{0,63}$')
 _PATH = re.compile(r'^([a-z][a-z0-9_]{0,63})(?:\.([a-z][a-z0-9_]{0,63}))?(?:\[(\d{1,3})\])?$')
@@ -50,9 +55,11 @@ class PatchError(ValueError):
     def __init__(self, code: str, message: str, op: int | None = None):
         super().__init__(f'{code}: {message}')
         self.code, self.message, self.op = code, message, op
+        self.stale: list = []  # of MEL-E008: references.Stale
 
     def as_dict(self) -> dict:
-        return {'code': self.code, 'message': self.message, 'hint': EDIT_HINTS[self.code], 'op': self.op}
+        return {'code': self.code, 'message': self.message, 'hint': EDIT_HINTS[self.code], 'op': self.op,
+                **({'stale': [s.as_dict() for s in self.stale]} if self.stale else {})}
 
 
 def _attr(node, name: str, default=None):
@@ -123,7 +130,7 @@ def _refs(node, out: list) -> list:
     elif dataclasses.is_dataclass(node) and not isinstance(node, Span):
         for f in dataclasses.fields(node):
             if f.name in ('span', 'notes', 'close_notes', 'name_span', 'kind_span', 'op_span', 'target_span',
-                          'child_span', 'check_span', 'component_span', 'item_notes', 'closing'):
+                          'child_span', 'check_span', 'component_span', 'item_notes', 'closing', 'type_span', 'label_span'):
                 continue
             _refs(node.__dict__[f.name], out)
     return out
@@ -133,7 +140,7 @@ class _Source:
     """A parsed source with the facts a patch needs: its items by name and its protected spans."""
 
     def __init__(self, source: bytes):
-        from .syntax import (Field, ImportDecl, JointDecl, LetDecl, NameDecl, PlaceDecl, Program, RequireDecl,
+        from .syntax import (AskDecl, Field, ImportDecl, JointDecl, LetDecl, NameDecl, PlaceDecl, Program, RequireDecl,
                              StepDecl, UseDecl)
         self.source = source
         self.version, self.tree = _parse(source)
@@ -141,7 +148,7 @@ class _Source:
         self.items = list(self.tree.assignments if self.v01 else self.tree.items)
         self.named = {}
         for it in self.items:
-            if isinstance(it, (StepDecl, LetDecl, NameDecl, UseDecl, PlaceDecl, JointDecl)):
+            if isinstance(it, (StepDecl, LetDecl, AskDecl, NameDecl, UseDecl, PlaceDecl, JointDecl)):
                 self.named[it.name] = it
             elif isinstance(it, Field) or (self.v01 and hasattr(it, 'name')):
                 self.named.setdefault(it.name, it)
@@ -153,7 +160,7 @@ class _Source:
                     self.protected_items.append(it)
                     self.protected.add(it.name)
             return
-        lets = {it.name: it for it in self.items if isinstance(it, LetDecl)}
+        lets = {it.name: it for it in self.items if isinstance(it, (LetDecl, AskDecl))}  # a question (0.11) is read like a let
         frontier = []
         for it in self.items:
             if isinstance(it, RequireDecl):
@@ -195,7 +202,7 @@ def _check_protected(src: _Source, name: str, i: int) -> None:
 
 
 def _target_span(src: _Source, path: str, i: int) -> Span:
-    from .syntax import Field, LetDecl, ListV2, ListValue
+    from .syntax import AskDecl, Field, LetDecl, ListV2, ListValue
     m = _PATH.match(path)
     head, field, index = m.group(1), m.group(2), m.group(3)
     _check_protected(src, head, i)
@@ -203,7 +210,7 @@ def _target_span(src: _Source, path: str, i: int) -> Span:
     if item is None:
         raise PatchError('MEL-E003', f'no item named {head!r}', i)
     if field is None:
-        if isinstance(item, (LetDecl, Field)) or (src.v01 and hasattr(item, 'value')):  # 0.1: an Assignment
+        if isinstance(item, (LetDecl, AskDecl, Field)) or (src.v01 and hasattr(item, 'value')):  # 0.1: an Assignment
             node = item.value
         else:
             raise PatchError('MEL-E003', f'{head!r} has fields; name one ({head}.<field>)', i)
@@ -308,16 +315,17 @@ def _refuse_new_protected(before: _Source, after: _Source, i: int) -> None:
         raise PatchError('MEL-E004', 'an insert may not add a let that a requirement reads', i)
 
 
-def apply_patch_strict(source: bytes | str, record) -> tuple[bytes, list]:
+def apply_patch_strict(source: bytes | str, record, *, lines: dict | None = None) -> tuple[bytes, list]:
     """(formatted patched bytes, [reach per op]); raises PatchError, or ReverieError with ``patch_op`` set to the
-    index of the op that introduced the failure."""
+    index of the op that introduced the failure. ``lines``: {sketch: {old number: new number or None}} from a caller that knows which
+    line is which, such as an editor. The numbers that name these lines then move along."""
     from .formatter import format_source
     raw = source.encode('utf-8') if isinstance(source, str) else bytes(source)
     patch = parse_patch(record)
     if patch['base_source_sha256'] != sha256(raw):
         raise PatchError('MEL-E002', 'base_source_sha256 is not the hash of this source')
     current = raw
-    reaches = []
+    reaches, versions = [], []
     for i, op in enumerate(patch['ops']):
         reaches.append(reach(current, op))
         try:
@@ -326,6 +334,11 @@ def apply_patch_strict(source: bytes | str, record) -> tuple[bytes, list]:
         except ReverieError as exc:
             exc.patch_op = i
             raise
+        versions.append(current)
+    for sketch, numbers in (lines or {}).items():
+        current, lost = follow(raw, current, sketch, numbers)
+        if lost:
+            raise _stale(lost, None)
     try:
         out = format_source(current).encode('utf-8')
         if format_source(out).encode('utf-8') != out:
@@ -337,7 +350,42 @@ def apply_patch_strict(source: bytes | str, record) -> tuple[bytes, list]:
         before = _fixed_requirements(raw)
         if before is not None and _fixed_requirements(out) not in (None, before):
             raise PatchError('MEL-E004', 'the patch changes the fixed requirements of this capability design')
+    if not lines:
+        _refuse_stale(raw, out, patch['ops'], versions)
     return out, reaches
+
+
+def _refuse_stale(raw: bytes, out: bytes, ops: list, versions: list) -> None:
+    """MEL-E008 when the patch leaves a number as written that names another line now. What it sets or inserts itself is meant."""
+    restated, renames = set(), {}
+    for op in ops:
+        if op['op'] == 'set':
+            restated.add(op['path'].partition('[')[0])
+        elif op['op'] == 'insert':
+            restated |= set(_inserted_names(op['text']))
+        elif op['op'] == 'rename':
+            for old, new in renames.items():
+                if new == op['from']:
+                    renames[old] = op['to']
+                    break
+            else:
+                renames[op['from']] = op['to']
+            restated = {op['to'] + r[len(op['from']):] if r.partition('.')[0] == op['from'] else r for r in restated}
+    found = stale_references(raw, out, restated=restated, renames=renames)
+    if found:
+        paths = {s.path for s in found}
+        at = next((i for i, v in enumerate(versions) if len(ops) == 1 or paths & {s.path for s in stale_references(raw, v)}), None)
+        raise _stale(found, at)
+
+
+def _inserted_names(text: str) -> list:
+    return re.findall(r'^\s*[a-z_]+\s+([a-z][a-z0-9_]{0,63})\s*[{=:]', text)
+
+
+def _stale(found: list, op: int | None) -> PatchError:
+    error = PatchError('MEL-E008', '; '.join(s.message() for s in found[:3]) + (f'; and {len(found) - 3} more' if len(found) > 3 else ''), op)
+    error.stale = found
+    return error
 
 
 def _fixed_requirements(source: bytes) -> str | None:
@@ -348,11 +396,11 @@ def _fixed_requirements(source: bytes) -> str | None:
         return None
 
 
-def apply_patch(source: bytes | str, record) -> dict:
+def apply_patch(source: bytes | str, record, *, lines: dict | None = None) -> dict:
     """{'ok': True, 'source': formatted bytes, 'source_sha256', 'ops': [reach per op]} or
-    {'ok': False, 'error': PatchError.as_dict() | {'code', 'message', 'hint', 'op', 'span'} for a Reverie error}."""
+    {'ok': False, 'error': PatchError.as_dict() | {'code', 'message', 'hint', 'op', 'span'} for a Reverie error}. ``lines``: see apply_patch_strict."""
     try:
-        out, reaches = apply_patch_strict(source, record)
+        out, reaches = apply_patch_strict(source, record, lines=lines)
     except PatchError as exc:
         return {'ok': False, 'error': exc.as_dict()}
     except ReverieError as exc:
@@ -503,10 +551,20 @@ def _derive(h: bytes, n: bytes) -> dict | None:
     if not ops:
         return None
     patch = {'schema': PATCH_VERSION, 'base_source_sha256': sha256(h), 'ops': ops}
-    got = apply_patch(h, patch)
-    if not got['ok'] or got['source'] != nf:
+    try:
+        got, _ = apply_patch_strict(h, patch)
+    except PatchError as exc:
+        if exc.code != 'MEL-E008' or any(s.where != 'field' for s in exc.stale):
+            return None
+        for path in dict.fromkeys(s.path for s in exc.stale):  # said again, so that whoever reviews the patch sees it
+            step, _, name = path.partition('.')
+            held = next(f for f in _attr(b.named[step], 'fields', None) or _attr(b.named[step], 'args', None) if f.name == name)
+            ops.append({'op': 'set', 'path': path, 'value': b.text(held.value.span)})
+        done = apply_patch(h, patch)
+        return patch if done['ok'] and done['source'] == nf else None
+    except ReverieError:
         return None
-    return patch
+    return patch if got == nf else None
 
 
 def _item_ops(a: _Source, b: _Source, name: str) -> list:

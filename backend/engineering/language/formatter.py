@@ -9,6 +9,7 @@ formatted text is a new source with its own source hash; its syntax tree equals 
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 
 from .parser import parse
 from .syntax import ListValue, Program, Quantity, String, Value
@@ -35,7 +36,7 @@ def format_program(program: Program) -> str:
 def format_source(source: bytes | str) -> str:
     """Parse then format (raises the first ReverieError of the source). "0.2" sources use the 0.2
     formatter, which keeps comments; every other source takes the frozen v0.1 path above."""
-    from .parser import V0_2, V0_3, V0_4, V0_5, V0_6, V0_7, V0_8, V0_10, parse_v0_2, parse_v0_3, parse_v0_4, parse_v0_5, parse_v0_6, parse_v0_7, parse_v0_8, parse_v0_10, sniff_version
+    from .parser import V0_2, V0_3, V0_4, V0_5, V0_6, V0_7, V0_8, V0_10, V0_11, parse_v0_2, parse_v0_3, parse_v0_4, parse_v0_5, parse_v0_6, parse_v0_7, parse_v0_8, parse_v0_10, parse_v0_11, sniff_version
     version = sniff_version(source)
     if version == V0_2:
         return format_program_v0_2(parse_v0_2(source))
@@ -53,6 +54,8 @@ def format_source(source: bytes | str) -> str:
         return format_program_v0_2(parse_v0_8(source))
     if version == V0_10:  # Reverie 0.10: the 0.5 layout again
         return format_program_v0_2(parse_v0_10(source))
+    if version == V0_11:  # Reverie 0.11: the same, with names before lines and questions on a line of their own
+        return format_program_v0_2(parse_v0_11(source))
     if version == '0.9':  # Reverie 0.9: chips, whose formulas are their own
         from .chip import format_chip
         return format_chip(source)
@@ -89,6 +92,8 @@ def _value_v2(value, indent: str) -> str:
         return expression_text(value)
     if not isinstance(value, ListV2):
         return _value(value)
+    if value.label is not None:  # Reverie 0.11
+        return f'{value.label}: {_value_v2(replace(value, label=None), indent)}'
     if not _multiline(value):
         return '[' + ', '.join(_value_v2(item, indent) for item in value.items) + ']'
     inner = indent + '  '
@@ -120,7 +125,7 @@ def _block_v2(lines: list, head: str, notes, fields, close_notes, indent: str) -
 
 
 def _items_v2(lines: list[str], items, ind: str) -> None:
-    from .syntax import (BoardDecl, CheckDecl, ExportDecl, Field, ImportDecl, JointDecl, LetDecl, NameDecl, PlaceDecl,
+    from .syntax import (AskDecl, BoardDecl, CheckDecl, ExportDecl, Field, ImportDecl, JointDecl, LetDecl, NameDecl, PlaceDecl,
                          RequireDecl, StepDecl, UseDecl)
     for item in items:
         if isinstance(item, StepDecl):
@@ -154,6 +159,8 @@ def _items_v2(lines: list[str], items, ind: str) -> None:
             _block_v2(lines, f'{ind}require', item.notes, item.fields, item.close_notes, ind)
         elif isinstance(item, LetDecl):
             _statement(lines, item.notes, ind, f'{ind}let {item.name} = {_value_v2(item.value, ind)};')
+        elif isinstance(item, AskDecl):  # Reverie 0.11
+            _statement(lines, item.notes, ind, f'{ind}ask {item.name}: {item.type} = {_value(item.value)};')
         elif isinstance(item, NameDecl):
             _statement(lines, item.notes, ind, f'{ind}name {item.name} = {item.target.text};')
         elif isinstance(item, Field):

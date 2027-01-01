@@ -195,6 +195,10 @@ CONSTRUCTION = {
     'MEL-C043': 'Not a device, or not allowed there in a device',  # Reverie 0.8
     'MEL-C044': 'A chip that cannot be',  # Reverie 0.9
     'MEL-C045': 'Not how a chip is written',  # Reverie 0.9
+    'MEL-C046': 'A name where no line is drawn',  # Reverie 0.11
+    'MEL-C047': 'A question without an answer that fits',  # Reverie 0.11
+    'MEL-C048': 'A question where none may stand',  # Reverie 0.11
+    'MEL-C049': 'No component of that name takes these arguments',  # Reverie 0.11
 }
 RESOURCE = {
     'MEL-R001': 'More than 2,000 steps',
@@ -273,6 +277,10 @@ HINTS.update({
     'MEL-C042': 'A solid holds file = sha256:<64 hex digits>, maker and number if they are known, lets, and points as exports.',
     'MEL-C043': 'A 0.8 file holds one device: use one assembly first, then part, net, wire, simulate, check.',
     'MEL-C044': 'Registers change with name <- value; on the clock, outputs are said with name = value;, and no formula needs itself.',
+    'MEL-C046': 'Name a line, an arc, a curve, a circle, a loop or a closing line of a sketch: back: ["line", ...].',
+    'MEL-C047': 'Add the answer to the table, or write the value into the design.',
+    'MEL-C048': 'Ask in the design, and hand the value to components as an argument.',
+    'MEL-C049': 'Use the names and the types of one of those that the message lists.',
     'MEL-C045': 'A chip is process, clock, input, output, register, signal, let, when, test and check, each ending with ; or a block.',
     'MEL-R001': 'Use at most 2,000 steps.',
     'MEL-R002': 'Use at most 256 pattern instances in total.',

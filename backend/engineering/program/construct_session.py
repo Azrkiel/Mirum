@@ -10,7 +10,7 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-__all__ = ['ConstructRevision', 'Proposal', 'ConstructSession']
+__all__ = ['ConstructRevision', 'Proposal', 'ConstructSession', 'Edit', 'EditClosed', 'EditForgotten']
 
 
 @dataclass(frozen=True)
@@ -34,6 +34,64 @@ class Proposal:
     # Reverie 0.4 (R3): components whose interface hash is new, changed or gone against the accepted revision. A
     # change to a contract goes to review like a requirement change; with ``fixed_contracts`` it is refused.
     contract_changes: tuple = ()
+    # Reverie 0.11, section 6: numbered faces and edges that name another line than in the accepted revision (references.Stale)
+    stale_references: tuple = ()
+
+
+class EditClosed(RuntimeError):
+    """The edit ended already, and an edit ends once."""
+
+
+class EditForgotten(RuntimeError):
+    """Neither ``commit()`` nor ``rollback()`` was called. The edit was rolled back."""
+
+
+class Edit:
+    """One change to the accepted revision that ends exactly once (LANGUAGE-0.11.md section 7), from ``ConstructSession.edit()``."""
+
+    def __init__(self, session: 'ConstructSession'):
+        if session.current is None:
+            raise ValueError('there is no accepted revision to edit; propose a whole design first')
+        self._session, self.base = session, session.current
+        self.source: bytes = session.current.source  # with everything that was applied; stays readable
+        self.ended: str | None = None  # 'committed' | 'rolled back'
+
+    def _open(self) -> None:
+        if self.ended is not None:
+            raise EditClosed(f'this edit was {self.ended} already; open another one')
+
+    def apply(self, patch: dict) -> list:
+        """Applies a ``mel_patch_v0_1`` made for ``source`` as it is now, and returns what each operation reaches. A patch that is refused
+        raises (PatchError or ReverieError), and the edit stays as it was."""
+        from engineering.language.patch import apply_patch_strict
+        self._open()
+        self.source, reaches = apply_patch_strict(self.source, patch)
+        return reaches
+
+    def commit(self) -> Proposal:
+        """Proposes what was written. The edit is over either way, also when the proposal is refused."""
+        self._open()
+        self.ended = 'committed'
+        if self._session.current is not self.base:
+            return self._session._refuse({
+                'code': 'stale_edit', 'category': 'review', 'field': None, 'span': None,
+                'message': f'this edit was opened on revision {self.base.number}, and revision {self._session.current.number} is the accepted one now',
+                'hint': 'Open another edit and apply the change to the new revision.'})
+        return self._session.propose(self.source)
+
+    def rollback(self) -> None:
+        self._open()
+        self.ended = 'rolled back'
+
+    def __enter__(self) -> 'Edit':
+        self._open()
+        return self
+
+    def __exit__(self, kind, exc, trace) -> None:
+        if self.ended is None:
+            self.rollback()
+            if kind is None:
+                raise EditForgotten('the edit was neither committed nor rolled back; nothing was changed')
 
 
 def _warm_default() -> bool:
@@ -75,6 +133,7 @@ class ConstructSession:
     # Reverie speed S3: carry clearance verdicts from the same worker. On by default on POSIX (follows
     # MIRUM_OCCT_VERDICT_CACHE); it has an effect only with the warm worker on.
     verdict_cache: bool = field(default_factory=_verdict_default)
+    answers: object = None  # Reverie 0.11: the table (language.answers.Answers) for the questions of a design
     _worker: object = field(default=None, repr=False)
     last_timing: tuple = field(default=(), repr=False)  # the last build's timing record, never compared
     last_cache: dict | None = field(default=None, repr=False)  # the last build's reused and rebuilt steps
@@ -103,22 +162,28 @@ class ConstructSession:
     def _refuse(self, diagnostic: dict) -> Proposal:
         return Proposal(False, self.current, diagnostic)
 
+    def edit(self) -> Edit:
+        """A change to the accepted revision, for a ``with`` block."""
+        return Edit(self)
+
     def propose(self, source: bytes | str) -> Proposal:
         from engineering.language.diagnostics import ReverieError
         from engineering.language.semantic import compile_construction
         from .adapters.occt import construct_supports
         data = source.encode('utf-8') if isinstance(source, str) else bytes(source)
         try:
-            compiled = compile_construction(data)
+            compiled = compile_construction(data, answers=self.answers)
         except ReverieError as exc:
             d = exc.diagnostic
             return self._refuse({'code': d.code, 'category': d.category, 'message': d.message, 'hint': d.hint,
                                  'field': d.field, 'span': {'line': d.span.start.line, 'column': d.span.start.column,
                                                             'end_line': d.span.end.line,
                                                             'end_column': d.span.end.column}})
-        changes = ()
+        changes, stale = (), ()
         current = self.current
         if current is not None:
+            from engineering.language.references import stale_references
+            stale = tuple(stale_references(current.source, data))
             changes = contract_changes(dict(current.interfaces), dict(compiled.interfaces))
         if changes and self.fixed_contracts:
             names = ', '.join(f'{name} ({what})' for name, what in changes)
@@ -126,7 +191,7 @@ class ConstructSession:
                 'code': 'contract_changed', 'category': 'review', 'field': None, 'span': None,
                 'message': f'this proposal changes component contracts: {names}',
                 'hint': 'A contract change goes to review; change the component bodies only, or ask for review.'},
-                changes)
+                changes, stale)
         support = construct_supports(compiled.ir, self.backend)
         if not support.supported:
             return self._refuse(_from_construct(support.diagnostics[0]))
@@ -149,7 +214,7 @@ class ConstructSession:
                                      compiled.fixed_requirements_sha256, step_sha, measured,
                                      tuple(getattr(compiled, 'interfaces', ())), verdicts)
         self.revisions.append(revision)
-        return Proposal(True, revision, None, changes)
+        return Proposal(True, revision, None, changes, stale)
 
 
 def contract_changes(before: dict, after: dict) -> tuple:
