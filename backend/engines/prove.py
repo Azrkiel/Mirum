@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import car, control, dyno, engine, flame, fuel, heat, parts, shake, stir, twist, warp
+from . import car, control, dyno, engine, flame, fuel, heat, oil, parts, shake, stir, twist, warp
 from .gas import FUELS, fuel_share
 from .layout import Layout
 
@@ -142,6 +142,10 @@ def prove(v: dict, q: Layout, turbo: bool, brief, fuel_kind: int = 0, *, tune: c
     if 'oil film' not in misses:
         thin = float(found['use']['film'][0])
         checks.append({'name': _WORDS['oil film'], 'passed': thin >= brief.limit('film') * 0.98, 'says': f'{thin * 1e6:.1f} thousandths of a mm at the thinnest, limit {brief.limit("film") * 1e6:.1f}'})
+    say('Following the oil film from idling to the highest speed')
+    found['oil'] = oiled = oil.study(first, given, 0, q, turbo, fuel_kind, brief, found['sized'], rpm)
+    if oiled:
+        checks.append(oil.check(oiled))
     checks += line['checks']
     for label, r in zip(('idling', 'at a third of full speed', 'at full power', 'speeding up fast', 'at the highest speed'), timing):
         bad = [c for c in r['checks'] if not c['passed']]

@@ -57,6 +57,7 @@ The Jesko's crankshaft and pistons are lighter than the model dares: its maker k
 - The balance of layouts agrees with the textbooks: a straight four shakes twice a turn, a straight six, a V8 with crossed throws and a V12 do not.
 - The crankshaft's twisting repeats all eight frequencies of a published six-cylinder shaft, and its stiffness lies within 4 % of finite elements. Valve springs ring within 12 % of ten measured ones. [vibration.md](vibration.md) has the rest.
 - The heat's bending follows closed forms for discs, rings and plates within 3 %, and a forged piston's growth in an oven within 0.01 mm. [bending.md](bending.md) has the rest, and where it asks for too much.
+- The oil film of a bearing of any width repeats Raimondi and Boyd's table within 1 % of the clearance. [oil.md](oil.md) has the rest.
 - The turbulence in the cylinder comes within 20 % of two ports that Honda measured at 2,000 rpm. [airflow.md](airflow.md) has the rest.
 - The quick burning curve repeats 107 flames in random engines within 9 % (rms).
 

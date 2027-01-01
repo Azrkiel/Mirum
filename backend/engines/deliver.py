@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import control, dyno, engine, fuel, life, motion, scene
+from . import control, dyno, engine, fuel, life, motion, oil, scene
 from .gas import LHV
 from .layout import Layout, name
 
@@ -178,13 +178,24 @@ def bending(r: dict) -> list[str]:
     return [*lines, '']
 
 
+def oiling(found: dict | None) -> list[str]:
+    """The oil film at every speed, as a part of the scorecard."""
+    if not found:
+        return []
+    rows = oil.table(found)
+    return ['## The oil film at every speed', '', 'Thinnest film over a turn, in thousandths of a mm: at full load, rolling along with hardly any, and at full load in a long corner with little of the oil pump\'s pressure left.', '',
+            '| rpm | Big end: full, rolling, corner | Main bearing: full, rolling, corner | Oil, C |', '|---|---|---|---|',
+            *(f'| {r["rpm"]:,} | {r["big_end_pulling_um"]:.2f}, {r["big_end_rolling_um"]:.2f}, {r["big_end_corner_um"]:.2f} | {r["main_pulling_um"]:.2f}, {r["main_rolling_um"]:.2f}, {r["main_corner_um"]:.2f} | {r["oil_c"]} |' for r in rows), '',
+            'In bearings that do not give way under the load. Compare these numbers with those of other engines by this same sum (docs/engines/oil.md), not with a measured film.', '']
+
+
 def scorecard(proof: dict, v: dict, q: Layout, turbo: bool, brief) -> str:
     good = sum(c['passed'] for c in proof['checks'])
     lines = [f'# {words(q, turbo, brief.engines)}', '', NOTE, '', '| | |', '|---|---|', *(f'| {a} | {b} |' for a, b in facts(proof, v, q, brief)), '', f'## Checks: {good} of {len(proof["checks"])} passed', '', '| Check | | |', '|---|---|---|',
              *(f'| {c["name"]} | {"ok" if c["passed"] else "**no**"} | {c["says"]} |' for c in proof['checks']), '', '## In the car', '']
     for what, rows in proof['car']['links'].items():
         lines += [f'### {what[0].upper() + what[1:]}', '', '| | | Limit | |', '|---|---|---|---|', *(f'| {r["what"]} | {r["value"]:.4g} {r["unit"]} | {"" if r["limit"] is None else r["limit"]} | {r["how"]} |' for r in rows), '']
-    lines += twisting(proof['found']['twist'][0]) + ringing(proof['found']['shake']) + bending(proof['found']['warp'])
+    lines += oiling(proof['found'].get('oil')) + twisting(proof['found']['twist'][0]) + ringing(proof['found']['shake']) + bending(proof['found']['warp'])
     lines += [day(proof, brief), '## Weight', '', '| Part | kg |', '|---|---|', *(f'| {k} | {_one(x):.1f} |' for k, x in proof['found']['weight'].items()), '']
     return '\n'.join(lines)
 
@@ -215,6 +226,9 @@ def write(proof: dict, v: dict, q: Layout, turbo: bool, brief, fuel_kind: int, o
         kinds = [('as_it_is', r['bare'])] + ([('with_damper', r['fitted'])] if r['damper'] else [])
         _table(out / 'twist.csv', [{'rpm': round(float(rpm)), **{f'{what}_{name}': round(float(x[what][n]), digits) for name, x in kinds for what, digits in (('degrees', 4), ('torque', 1), ('reserve', 3))}} for n, rpm in enumerate(r['bare']['rpm'])])
         more = [('twist.csv', 'how far the crankshaft twists at every speed, and what it has in reserve')]
+    if proof['found'].get('oil'):
+        _table(out / 'oil.csv', oil.table(proof['found']['oil']))
+        more.append(('oil.csv', 'the oil film in the bearings at every speed'))
     bent = proof['found']['warp']
     _table(out / 'piston-shape.csv', [{'mm_from_crown': round(z * 1e3, 1), 'grows_outwards_mm': round(float(o) * 1e3, 4), **{f'smaller_than_{name}_bore_mm': round(float(x['all'][n]) * 1e3, 4) for name, x in bent['plays'].items()}} for n, (z, o) in enumerate(zip(bent['shape']['depth'], bent['shape']['out'])) if n % 2 == 0])
     more.append(('piston-shape.csv', "the hot piston's shape, and how much smaller than its bore to make it, at every height"))
