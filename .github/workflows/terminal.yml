@@ -36,7 +36,10 @@ on:
       - "backend/slicing/**"
       - "backend/smooth/**"
       - "backend/tests/reference_files.py"
+      - "backend/tests/fixtures/reverie_corpus.json"
+      - "backend/tests/test_reverie_corpus.py"
       - "backend/vendor/**"
+      - "backend/verification/material.py"
       - ".github/workflows/terminal.yml"
   pull_request:
     paths: *paths
@@ -212,6 +215,8 @@ jobs:
           uv pip install -e . pytest==8.3.3 hypothesis==6.168.5
       - name: Fetch the pinned circuit engine, so that the tests with the real one run too
         run: uv run --no-sync python -c "from mirum_terminal.circuits import engine; open('engine.wasm', 'wb').write(engine.find(print))"
+      # The designs outside backend/ are not in the gate's image, so the comparison of every design runs here too.
+      - run: uv run --no-sync python -m pytest backend/tests/test_reverie_corpus.py -q --tb=short -p no:cacheprovider
       - run: MIRUM_CIRCUIT_ENGINE="$PWD/engine.wasm" uv run --no-sync python -m pytest $(ls mirum_terminal/tests/test_*.py | awk -v part="${PART:-0}" 'part == 0 || NR % 3 == part - 1') -v --tb=short --durations=12 -o faulthandler_timeout=240 -p no:cacheprovider
 
   view:

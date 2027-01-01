@@ -1,0 +1,43 @@
+language mirum "0.11";
+
+// Two components with one name. Which one a "use" means is clear from what it is given.
+component hole(base: solid, x: length, y: length, across: length, deep: length) {
+  sketch round { plane = "XY"; offset = 0 mm; profile = [["circle", x, y, across / 2]]; }
+  extrude tool { profile = round; distance = deep; }
+  boolean body { operation = "subtract"; target = base; tool = tool; }
+}
+
+// The same with room for the head of a screw, which goes in from above.
+component hole(base: solid, x: length, y: length, across: length, deep: length, head: length) {
+  use hole through { base = base; x = x; y = y; across = across; deep = deep; }
+  sketch round { plane = "XY"; offset = deep / 2; profile = [["circle", x, y, head / 2]]; }
+  extrude room { profile = round; distance = deep / 2; }
+  boolean body { operation = "subtract"; target = through.body; tool = room; }
+}
+
+// A tray for cables, open at the top and at the back.
+design cable_tray {
+  let length = 80 mm;
+  let depth = 50 mm;
+  let height = 30 mm;
+  let wall = 3 mm;
+  ask plastic: density = "petg"; // Mirum looks it up, or --answers does
+  require { mass_max = 40 g; density = plastic; }
+  sketch outline {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [
+      ["start", 0 mm, 0 mm],
+      front: ["line", "u", length, "horizontal"],
+      right: ["line", "vertical", "v", depth],
+      back: ["line", "u", 0 mm, "horizontal"],
+      left: ["close"]
+    ];
+  }
+  extrude block { profile = outline; distance = height; }
+  // By its name, the back stays the back when the outline gets more lines.
+  shell tray { target = block; remove = [block.end_cap, block.side.back]; thickness = wall; }
+  use hole drain { base = tray; x = length / 2; y = depth / 2; across = 5 mm; deep = wall; }
+  use hole left_screw { base = drain.body; x = 12 mm; y = depth / 2; across = 4 mm; deep = wall; head = 8 mm; }
+  use hole right_screw { base = left_screw.body; x = length - 12 mm; y = depth / 2; across = 4 mm; deep = wall; head = 8 mm; }
+}

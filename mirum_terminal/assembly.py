@@ -325,7 +325,7 @@ def compile_model(model: Model) -> Compiled:
             program = _parse(model.sources[name])
         except ReverieError as exc:
             raise _refused(exc.diagnostic, name) from None
-        if program.version not in ('0.5', '0.7', '0.10') or program.unit_kind == 'design':
+        if program.version not in ('0.5', '0.7', '0.10', '0.11') or program.unit_kind == 'design':
             raise SizeError(f'{label(name)}: write it as language mirum "0.5"; with part {name} or assembly {name}')
         if program.design != name:
             raise SizeError(f'{label(name)}: the name of a design cannot change here')
@@ -372,7 +372,11 @@ def _unsupported(diagnostic, unit: str):
 def _one_part(program, name: str) -> None:
     from engineering.language.syntax import UseDecl
     if program.components or any(isinstance(i, UseDecl) for i in program.items):
-        raise SizeError(f'{label(name)}: Mirum in the terminal does not build components yet. Write the steps out')
+        raise SizeError(f'{label(name)}: Mirum in the terminal does not build components in an assembly yet. Write the steps out')
+    _alone(program, name)
+
+
+def _alone(program, name: str) -> None:
     if _imports(program):
         raise SizeError(f'{label(name)}: a part is built from its own steps here. Place both parts in the assembly instead')
 

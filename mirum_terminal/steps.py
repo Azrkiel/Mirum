@@ -167,7 +167,7 @@ class Solid(Values):
         from engineering.language.syntax import LetDecl
         self.source, self.program = source, parse_construction(source)
         self.lets = {i.name: i for i in self.program.items if isinstance(i, LetDecl)}
-        self.names, self.steps = set(self.lets), {}
+        self.names, self.steps, self.asks = set(self.lets), {}, set()
         self._values = _Compiler(self.program, source, None, lambda span: None)
         for let in self.lets.values():
             self._values._let(let)
@@ -187,9 +187,11 @@ class Design(Values):
     def __init__(self, source: bytes):
         use_backend()
         compiled = reverie.compile_design(source)
+        if reverie.has_components(source):
+            raise EditError('This design uses components, and the editor does not show those yet. Change the .mir file itself, then run "mirum build" with it')
         from engineering.language.lower_construct import compiler_for
         from engineering.language.parser import parse_construction
-        from engineering.language.syntax import LetDecl, NameDecl, StepDecl
+        from engineering.language.syntax import AskDecl, LetDecl, NameDecl, StepDecl
         self.source, self.ir = source, compiled.ir
         self.program = parse_construction(source)
         items = self.program.items
@@ -197,8 +199,10 @@ class Design(Values):
         self.lets = {i.name: i for i in items if isinstance(i, LetDecl)}
         self.aliases = {i.name: i.target for i in items if isinstance(i, NameDecl)}
         self.names = {i.name for i in items if hasattr(i, 'name')}
+        self.asks = {i.name for i in items if isinstance(i, AskDecl)}
         self.last = list(self.steps)[-1]
         self._values = compiler_for(self.program, source, None, lambda span: None)
+        self._values.answers = reverie.answers()
         self._values.run()  # the same compiler again, kept for what each name is worth
 
     # -------------------------------------------------------------- how the steps hang together
@@ -209,6 +213,25 @@ class Design(Values):
             target = self.aliases[name]
             name, selector = target.parts[0], '.'.join(target.parts[1:]) or selector
         return name, selector
+
+    def _lines_of(self, name: str) -> dict:
+        """{name: number} of the lines that were given a name in the sketch behind step ``name`` (Reverie 0.11)."""
+        sketch = self._values.symbols[name].sketch if name in self.steps else None
+        return {} if sketch is None else sketch.lines
+
+    def picked(self, ref) -> str:
+        """A reference as the page and the CAD kernel know it: a face or edge by the number of its line."""
+        name, selector = self.resolve(ref)
+        group, dot, line = (selector or '').partition('.')
+        number = self._lines_of(name).get(line) if dot else None
+        return '.'.join(p for p in (name, selector if number is None else f'{group}_{number}') if p)
+
+    def written(self, picked: str) -> str:
+        """The other way around: by the name of its line, where that has one."""
+        name, _, selector = picked.partition('.')
+        found = re.fullmatch(r'(side|start_edge|end_edge|side_edge)_([1-9][0-9]*)', selector)
+        line = next((n for n, k in self._lines_of(name).items() if k == int(found[2])), None) if found else None
+        return picked if line is None else f'{name}.{found[1]}.{line}'
 
     def takes(self, name: str, field: str) -> list[str]:
         """The steps that ``field`` of ``name`` takes whole."""
@@ -307,8 +330,7 @@ class Design(Values):
             elif kind == 'outline':
                 entry.update(type='outline', **self._outline(step))
             else:
-                refs = [self.resolve(r) for r in _refs(value)]
-                entry.update(type=kind, refs=['.'.join(p for p in r if p) for r in refs])
+                entry.update(type=kind, refs=[self.picked(r) for r in _refs(value)])
             fields.append(entry)
         kind = KINDS.get(step.kind) or OPERATIONS[self._string(chosen['operation'])]
         note = ' '.join(t.strip() for t in step.notes.leading)
@@ -371,6 +393,8 @@ class Design(Values):
             else:
                 rows = []  # written another way, such as a size that is a whole outline: the code still edits it
                 break
+        for k, row in enumerate(rows):  # which line this is, whatever is put in before it
+            row.update(was=k, name=profile.items[k].label)
         record = next(s for s in self.ir.construction.steps if s.id == step.name).model_dump()
         lines = []
         for segment in record['args']['segments']['items']:
@@ -403,6 +427,8 @@ def _points(program) -> list:
 
 def listed(source: bytes) -> list:
     """The steps as lines for the saved 3D view: [how deep, name, what it is, its number]."""
+    if reverie.has_components(source):
+        return _listed_with_components(source)
     design, out = Design(source), []
 
     def add(nodes, depth):
@@ -412,6 +438,14 @@ def listed(source: bytes) -> list:
             add(inside, depth + 1)
     add(design.tree()[0], 0)
     return out
+
+
+def _listed_with_components(source: bytes) -> list:
+    """In the order they are written, a component as one line."""
+    from engineering.language.parser import parse_construction
+    from engineering.language.syntax import StepDecl, UseDecl
+    return [[0, label(i.name), label(i.component), ''] if isinstance(i, UseDecl) else [0, label(i.name), KINDS.get(i.kind, 'Body'), '']
+            for i in parse_construction(source).items if isinstance(i, (StepDecl, UseDecl))]
 
 
 def _choice(field: str, value: str) -> str:
@@ -468,7 +502,7 @@ def _amount_text(design: Design, text, unit: str) -> str:
     if re.search(r'[;{}\[\]"]|//|/\*', text):
         raise EditError('Type a number or a formula, such as 12 mm or wall * 2')
     for name in re.findall(r'[A-Za-z_]\w*', re.sub(r'\d\s*[A-Za-z]\w*|require\s*\.\s*\w+|\bsqrt\s*\(', ' ', text)):
-        if name not in design.lets:
+        if name not in design.lets and name not in design.asks:
             raise EditError(f'There is no size called {name}. Type a number or a formula, such as 12 mm or wall * 2')
     return text
 
@@ -480,17 +514,18 @@ def _name_text(text, taken) -> str:
     if not re.match(r'[a-z]', name):
         raise EditError('Start the name with a letter')
     if name in ('language', 'mirum', 'design', 'let', 'name', 'require', 'true', 'false', 'null', 'sqrt', 'use', 'part', 'component', 'where', 'requires',
-                'ensures', 'and', 'export', 'assembly', 'place', 'array', 'check', 'joint', 'solid'):
+                'ensures', 'and', 'export', 'assembly', 'place', 'array', 'check', 'joint', 'solid', 'ask'):
         raise EditError(f'"{name}" means something in the language already. Choose another name')
     if name in taken:
         raise EditError(f'Something else is called {label(name)} already')
     return name
 
 
-def _patched(source: bytes, *ops) -> bytes:
-    """``source`` after the language's own patch layer, which keeps comments and leaves requirements alone."""
+def _patched(source: bytes, *ops, lines: dict | None = None) -> bytes:
+    """``source`` after the language's own patch layer, which keeps comments and leaves requirements alone. ``lines``: which line of a
+    sketch is which now, so that whatever names one by its number still names the same one."""
     from engineering.language.patch import PATCH_VERSION, apply_patch, sha256
-    done = apply_patch(source, {'schema': PATCH_VERSION, 'base_source_sha256': sha256(source), 'ops': list(ops)})
+    done = apply_patch(source, {'schema': PATCH_VERSION, 'base_source_sha256': sha256(source), 'ops': list(ops)}, lines=lines)
     if done['ok']:
         return done['source']
     error = done['error']
@@ -498,9 +533,15 @@ def _patched(source: bytes, *ops) -> bytes:
         raise EditError('A requirement of this design reads that size, so change it in the code')
     if error['code'] == 'MEL-E003':
         raise EditError('That step is not in the design any more')
+    if error['code'] == 'MEL-E008':
+        raise _in_use(error['stale'][0]['path'].split('.')[-2:][0])
     if error['code'].startswith(('MEL-E', 'MEL-P', 'MEL-L')):
         raise EditError('Type one value: a number or a formula, such as 12 mm or wall * 2')
     raise EditError(plain(error['message'], 300))
+
+
+def _in_use(name: str) -> EditError:
+    return EditError(f'{label(name)} uses a face or an edge of a line that this takes away or changes for another. Change {label(name)} first')
 
 
 def change(source: bytes, edit: dict, *, bought: bool = False) -> Change:
@@ -558,7 +599,7 @@ def _set(design: Design, edit: dict) -> Change:
             raise EditError('Choose one of the list')
         return Change(_patched(design.source, _op(f'{step.name}.{field}', json.dumps(text))), what, step.name)
     if kind in ('edges', 'faces'):
-        return Change(_patched(design.source, _op(f'{step.name}.{field}', _selectors(text, kind))), what, step.name)
+        return Change(_patched(design.source, _op(f'{step.name}.{field}', _selectors(text, kind, design))), what, step.name)
     if kind == 'sketch':
         if text not in design.steps or design.steps[text].kind != 'sketch':
             raise EditError('Choose a sketch')
@@ -574,12 +615,12 @@ def _op(path: str, value: str) -> dict:
     return {'op': 'set', 'path': path, 'value': value}
 
 
-def _selectors(refs, kind: str) -> str:
+def _selectors(refs, kind: str, design: Design) -> str:
     if not isinstance(refs, list) or not refs:
         raise EditError(f'Pick at least one {"edge" if kind == "edges" else "face"}')
     if len(refs) > 256 or not all(isinstance(r, str) and re.fullmatch(r'[a-z][a-z0-9_]{0,63}\.[a-z][a-z0-9_]{0,63}', r) for r in refs):
         raise EditError('Mirum could not read that selection')
-    refs = list(dict.fromkeys(refs))
+    refs = [design.written(r) for r in dict.fromkeys(refs)]
     return refs[0] if len(refs) == 1 else f'[{", ".join(refs)}]'
 
 
@@ -649,17 +690,34 @@ def _outline(design: Design, edit: dict) -> Change:
         if kind == 'close':
             return ['"close"']
         raise EditError('Mirum could not read that outline')
-    texts = [f'[{", ".join(written(row))}]' for row in rows]
+
+    def text(row):
+        k = row.get('was')
+        return (f'{line}: ' if k is not None and (line := before[k]['name']) else '') + f'[{", ".join(written(row))}]'
+    was = [row.get('was') for row in rows]
+    kept = [k for k in was if k is not None]
+    if len(set(kept)) != len(kept) or not all(type(k) is int and 0 <= k < len(before) for k in kept):
+        raise EditError('Mirum could not read that outline')
+    texts = [text(row) for row in rows]
     name = step.name
-    old = [f'[{", ".join(w)}]' for w in map(written, before)] if len(before) == len(rows) else None
-    ops = ([_op(f'{name}.profile[{k}]', new) for k, (new, was) in enumerate(zip(texts, old)) if new != was] if old
+    same = was == list(range(len(before)))
+    ops = ([_op(f'{name}.profile[{k}]', new) for k, (new, row) in enumerate(zip(texts, before)) if new != text(row)] if same
            else [_op(f'{name}.profile', f'[{", ".join(texts)}]')])
     ops += {op['path']: op for op in lets}.values()
     if not ops:
         return Change(design.source, '', name)
     if len(rows) > 1000:
         raise EditError('That outline is too long')
-    return Change(_patched(design.source, *ops), f'Changed the outline of {label(name)}', name)
+    gone = {row['name'] for k, row in enumerate(before) if k not in kept} - {None}
+    for user, held in design.steps.items():
+        for ref in (r for key in ('edges', 'remove') if (f := held.get(key)) for r in _refs(f.value)):
+            made, selector = design.resolve(ref)
+            if (selector or '').partition('.')[2] in gone and name in design.takes(made, 'profile'):
+                raise _in_use(user)
+    # line 1 is what comes after the start; a circle, which has no start, is line 1 itself
+    first, now = int(before[:1] != [] and before[0]['kind'] == 'start'), int(rows[0]['kind'] == 'start')
+    lines = {k - first + 1: was.index(k) - now + 1 if k in kept else None for k in range(first, len(before))}
+    return Change(_patched(design.source, *ops, lines={name: lines} if before else None), f'Changed the outline of {label(name)}', name)
 
 
 # ---- sizes, names and the code itself
@@ -681,9 +739,9 @@ def _new_size(design: Design, edit: dict) -> Change:
 
 def _with_lets(design: Design, new: list) -> list:
     """The design's items with new sizes after its other ones at the top."""
-    from engineering.language.syntax import LetDecl
+    from engineering.language.syntax import AskDecl, LetDecl
     items = list(design.program.items)
-    at = next((k for k, i in enumerate(items) if not isinstance(i, LetDecl)), len(items))
+    at = next((k for k, i in enumerate(items) if not isinstance(i, (AskDecl, LetDecl))), len(items))
     return [*items[:at], *new, *items[at:]]
 
 
@@ -872,7 +930,7 @@ def _reordered(design: Design, chain: list, order: list) -> bytes:
     """The design with the steps of one body in another order. Every step takes the body from the one before it, and
     each brings along what only it needs; anything else stays above whatever reads it."""
     from engineering.language.parser import parse_construction
-    from engineering.language.syntax import LetDecl, NameDecl, RequireDecl, StepDecl
+    from engineering.language.syntax import AskDecl, LetDecl, NameDecl, RequireDecl, StepDecl
     end = chain[-1]
     ref = {s: _parsed(design, f'name x = {s};')[0].target for s in chain}
     items = []
@@ -883,7 +941,7 @@ def _reordered(design: Design, chain: list, order: list) -> bytes:
         elif order[-1] != end:  # what took the finished body in still does
             i = _rewired(i, {end: ref[order[-1]]})
         items.append(i)
-    named = {i.name: i for i in items if isinstance(i, (LetDecl, NameDecl, StepDecl))}
+    named = {i.name: i for i in items if isinstance(i, (AskDecl, LetDecl, NameDecl, StepDecl))}
     moved, brought = iter(order), set().union(*map(design.needs, order)) - set(order)  # these come along with their step
     wanted = [named[next(moved)] if isinstance(i, StepDecl) and i.name in order else i for i in items
               if not (isinstance(i, StepDecl) and i.name in brought)]
@@ -959,12 +1017,12 @@ def _add(design: Design, edit: dict) -> Change:
     name = f'{names.get(kind, kind)}_{n}'
     size = nice(_positive(edit, 'size', 100.0) / 12)
     if kind in ('fillet', 'chamfer'):
-        text = (f'{kind} {name} {{ target = {after}; edges = {_selectors(edit["edges"], "edges")}; '
+        text = (f'{kind} {name} {{ target = {after}; edges = {_selectors(edit["edges"], "edges", design)}; '
                 f'{"radius" if kind == "fillet" else "distance"} = {mm(nice(size / 3))}; }}')
         lets, steps = '', text
     elif kind == 'shell':
         lets = ''
-        steps = (f'shell {name} {{ target = {after}; remove = {_selectors(edit["faces"], "faces")}; '
+        steps = (f'shell {name} {{ target = {after}; remove = {_selectors(edit["faces"], "faces", design)}; '
                  f'thickness = {mm(nice(size / 3))}; }}')
     else:
         lets, steps, operation = _shapes(kind, name, size, edit)

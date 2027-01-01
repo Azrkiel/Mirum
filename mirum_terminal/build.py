@@ -122,6 +122,9 @@ def _stage(root: Path) -> Path:
 
 def _work(job: dict, *, stage: Path, root: Path, timeout_s: int, say, what: str = 'build') -> dict:
     """The worker's result, or ``BuildError`` in words for the person."""
+    from .reverie import given_answers
+    if table := given_answers():
+        job = {**job, 'answers': table.record()}
     outcome, late = converse(WORKER, job, stage=stage, timeout_s=timeout_s, say=say)
     if late:
         raise BuildError(f'The {what} took longer than {timeout_s // 60} minutes and was stopped')
