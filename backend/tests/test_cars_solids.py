@@ -101,6 +101,15 @@ def test_a_wire_ends_at_the_wall_of_its_box_and_never_runs_through_it(start, plu
     assert np.allclose(back[0], way[-1]) and np.allclose(back[-1], start)
 
 
+def test_crash_tubes_are_drawn_with_the_walls_that_the_crash_asks_for():
+    from cars.solids_tub import frames
+    a, c = MIDDLE.at, MIDDLE.crash
+    parts = {n: s for n, s, _ in frames(MIDDLE, route.Room(MIDDLE), {'start': a['gearbox'][0] * 1e3, 'far': a['gearbox'][1] * 1e3, 'low': 150.0, 'high': 450.0})}
+    for end in ('front', 'rear'):
+        tube = parts[f'{end} crash tube, left']
+        assert tube.Volume() / tube.BoundingBox().xlen * 1550 / 1e6 == pytest.approx(c[f'{end}_kg'] / 2 / c[f'{end}_long'], rel=0.06)  # kg per metre
+
+
 @pytest.mark.parametrize('key', sorted(LAYOUTS))
 def test_every_engine_has_a_block_with_heads_and_pipes_in_the_room_it_asks_for(key):
     card = made(key).card
