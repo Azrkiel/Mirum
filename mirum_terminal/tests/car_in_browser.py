@@ -26,8 +26,12 @@ def use(browser, view, pictures):
     # Without its shell the car shows what is inside it.
     for name in ('Body', 'Glass and lamps'):
         page.locator('#parts label', has=page.get_by_text(name, exact=True)).locator('input').uncheck()
-    page.wait_for_timeout(800)
-    assert page.locator('#view').screenshot(path=pictures / f'{view.parent.name}-bare.png') != whole
+    for _ in range(25):  # a machine without a graphics card needs seconds to draw so many parts again
+        page.wait_for_timeout(800)
+        bare = page.locator('#view').screenshot(path=pictures / f'{view.parent.name}-bare.png')
+        if bare != whole:
+            break
+    assert bare != whole
     assert not trouble and not asked, (trouble, asked)
     page.close()
 

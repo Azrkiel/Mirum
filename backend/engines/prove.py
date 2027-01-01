@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import car, control, dyno, engine, flame, fuel, heat, parts, shake, twist
+from . import car, control, dyno, engine, flame, fuel, heat, parts, shake, twist, warp
 from .gas import FUELS, fuel_share
 from .layout import Layout
 
@@ -126,6 +126,11 @@ def prove(v: dict, q: Layout, turbo: bool, brief, fuel_kind: int = 0, *, tune: c
     checks.append({'name': 'Rods and pistons do not ring with their load', 'passed': all(r['holds'] for r in others), 'says': f'at most {worst["rise"] - 1:.1%} more load, {worst["part"]}'})
     limit = brief.limit('piston_T')
     checks.append({'name': "The piston's whole section stays cool enough, by finite volumes", 'passed': section['hottest'] <= limit + 2, 'says': f'{section["hottest"] - 273:.0f} C at the crown, {section["groove"] - 273:.0f} C at the first ring, limit {limit - 273:.0f}'})
+    say('Bending the parts by their heat')
+    found['warp'] = bent = warp.study(q, found, 0, parts.GRADES[brief.grade], section['T'], 0.0005)
+    if 'head' in bent:
+        h = bent['head']
+        checks.append({'name': 'The head between its exhaust valves does not stay bent after the heat', 'passed': h['squeezed'] <= h['yields'], 'says': f'squeezed with {h["squeezed"] / 1e6:.0f} MPa at {h["spot"] - 273:.0f} C, it takes {h["yields"] / 1e6:.0f}'})
     checks += line['checks']
     for label, r in zip(('idling', 'at a third of full speed', 'at full power', 'speeding up fast', 'at the highest speed'), timing):
         bad = [c for c in r['checks'] if not c['passed']]
