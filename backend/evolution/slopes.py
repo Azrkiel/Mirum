@@ -7,6 +7,7 @@ A hundred designs a step. The hybrid race car of January 2027 went from 92.7 to 
 It only finds the bottom of the valley that it starts in, so it comes after the search, never in its place."""
 from __future__ import annotations
 
+import warnings
 from collections import deque
 
 import numpy as np
@@ -49,8 +50,10 @@ def step(here, planes, u, far: float, free=None, even: float = 0.0, spare=0.0) -
     bars = np.vstack([np.hstack([-G * easy, np.ones((len(up), 1)), np.zeros((len(up), m))]), np.hstack([-A * easy, np.zeros((len(b), 1)), own])])
     room = np.concatenate([-up, b])
     start = np.concatenate([np.zeros(n + 1), [max(0.0, float(-b[which == k].min())) for k in broken], [0.0]])
-    found = minimize(lambda q: 0.5 * q[:n] @ q[:n] + pull * q[n] + heavy * q[n + 1:].sum(), start, jac=lambda q: np.concatenate([q[:n], [pull], np.full(m, heavy)]), method='SLSQP',
-                     bounds=[*zip(low / easy, high / easy), (None, None), *[(0, None)] * m], constraints={'type': 'ineq', 'fun': lambda q: room + bars @ q, 'jac': lambda q: bars}, options={'maxiter': 100, 'ftol': 1e-12})
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')  # it may look past a bound by a rounding error, and says so each time
+        found = minimize(lambda q: 0.5 * q[:n] @ q[:n] + pull * q[n] + heavy * q[n + 1:].sum(), start, jac=lambda q: np.concatenate([q[:n], [pull], np.full(m, heavy)]), method='SLSQP',
+                         bounds=[*zip(low / easy, high / easy), (None, None), *[(0, None)] * m], constraints={'type': 'ineq', 'fun': lambda q: room + bars @ q, 'jac': lambda q: bars}, options={'maxiter': 100, 'ftol': 1e-12})
     return np.clip(found.x[:n] * easy, low, high)
 
 
