@@ -226,7 +226,7 @@ class Free(Evolution):
 
 class Dragsters:
     """What ``evolution.ladder`` asks of a problem, for CO2 cars. Breaking a rule is not impossible: such a car is scored by how far it is from the rules, which takes a tenth of the time that its air would."""
-    name, many, starts, guess, checks, impossible, still = 'dragster', 20, DRAWN, 4, 1, 100.0, 2e-4
+    name, many, starts, guess, checks, impossible, still = 'dragster', 20, DRAWN, True, 1, 100.0, 2e-4
     rules = Rules(first=12, rung=15, most=6, protect=2, sigma=(0.04, 0.04, 0.015, 0.004), heats=((4, 0.4), (2, 0.6)), mixed=False, restart=False)
 
     def __init__(self, season: str):

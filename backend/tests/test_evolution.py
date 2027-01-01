@@ -15,11 +15,11 @@ from tests.hypothesis_profiles import examples
 
 class Bowls:
     """Kinds are (family, place): a bowl at the place, higher for some. The first check finds whether a point is in the allowed half, the second one its value."""
-    name, many, starts, guess, checks, impossible = 'bowl', 8, 16, 1, 2, 1e5
+    name, many, starts, guess, checks, impossible = 'bowl', 8, 16, False, 2, 1e5
     rules = Rules(first=6, rung=3, most=3, heats=((3, 0.5), (1, 0.5)), window=4)
 
-    def __init__(self, times=1):
-        self.guess = times
+    def __init__(self, guess=False):
+        self.guess = guess
 
     def random(self, rng):
         return int(rng.integers(4)), int(rng.integers(12))
@@ -80,7 +80,7 @@ class Here:
 
 
 def climbed(folder=None, pool=Here, **how):
-    ladder = Ladder(Bowls(how.pop('times', 1)), budget=how.pop('budget', 4000), seed=how.pop('seed', 3), log=Log(folder), **how)
+    ladder = Ladder(Bowls(how.pop('guess', False)), budget=how.pop('budget', 4000), seed=how.pop('seed', 3), log=Log(folder), **how)
     return ladder, ladder.climb(pool)
 
 
@@ -171,14 +171,42 @@ def test_leaving_designs_early_changes_no_rank_in_the_better_half(seed, many, st
     assert np.all(values <= floors[:, -1])
 
 
-def test_the_guess_picks_better_candidates_than_chance():
-    plain, guessed = (np.mean([climbed(times=t, seed=s, budget=2500)[1][0].value for s in range(4)]) for t in (1, 6))
+def test_the_guess_finds_the_better_half_more_often_than_chance_and_tells_the_strategy_about_all():
+    plain, guessed = (np.mean([climbed(guess=g, seed=s, budget=2500)[1][0].value for s in range(4)]) for g in (False, True))
     assert guessed <= plain + 1e-3
-    q = Island(0, (0, 6), 'new', 1, 0.3)
-    work((Bowls(6), [(q, 8, 0.0)], None, None))
-    points = guess.screen(q.walk, q.seen, 6)
-    values = np.array([Bowls().true((0, 6), u) for u in points])
-    assert points.shape == (8, 4) and values.mean() < np.mean([Bowls().true((0, 6), u) for u in q.walk.middle + q.walk.sigma * np.random.default_rng(0).standard_normal((400, 4)) @ np.linalg.cholesky(q.walk.C).T])
+    problem, hits = Bowls(True), []
+    for seed in range(12):
+        q = Island(0, (0, 6), 'new', seed, 0.3, start=np.full(4, 0.2))
+        [q], batches, _ = work((problem, [(q, 8, 0.0)], None, None))
+        assert q.rounds == 8 and q.tried == 64 == sum(len(b.values) for b in batches) and q.walk.round > 8  # the same number of designs as without a guess, and more generations
+        points = q.walk.ask()
+        true = np.array([problem.true((0, 6), u) for u in points])
+        take = guess.half(q.walk, q.seen, points)
+        hits.append(len(set(take) & set(np.argsort(true)[:4])))
+        told = guess.ranks(q.walk, q.seen, points, take, true[take])
+        assert len(told) == len(points) and np.array_equal(np.argsort(told[take]), np.argsort(true[take]))
+    assert np.mean(hits) > 2.4  # of 4, where chance finds 2
+
+
+class Walls(Bowls):
+    """A way down between thirty walls close to the start, as the rules are for a dragster with its rear wheels inside: what is behind one of them is scored by how far."""
+    many = 20
+    down = np.random.default_rng(5).standard_normal(62) / 62**0.5
+    walls = np.random.default_rng(6).standard_normal((30, 62)) / 62**0.5
+
+    def true(self, kind, u):
+        x = np.asarray(u) - 0.5
+        over = np.maximum(self.walls @ x - 0.01, 0).sum() * 40
+        return 10 + over if over > 0 else 1 + float(self.down @ x)
+
+
+def test_the_guess_does_not_keep_the_steps_too_long_where_few_designs_keep_the_limits():
+    """Found in a race of dragsters. Handing over only the most promising of four times as many candidates left whole wheel layouts standing for hundreds of generations; here it ends near -0.9."""
+    def end(problem, seed):
+        [q], _, _ = work((problem, [(Island(0, (0, 6), 'new', seed, 0.04, start=np.full(62, 0.5)), 150, 0.0)], None, None))
+        return q.value
+    guessed, plain = ([end(Walls(g), seed) for seed in range(3)] for g in (True, False))
+    assert np.median(guessed) < -1.1 and np.median(guessed) < np.median(plain)
 
 
 @settings(max_examples=examples(200))
@@ -220,7 +248,7 @@ def test_kinds_that_somebody_asks_for_are_tried():
 def test_a_search_by_the_clock_ends_on_time_and_gives_its_last_part_to_the_leaders():
     import time
     began = time.monotonic()
-    ladder = Ladder(Bowls(6), budget=1, seconds=2.0, seed=3)
+    ladder = Ladder(Bowls(True), budget=1, seconds=2.0, seed=3)
     ladder.climb(Here)
     assert 1.9 < time.monotonic() - began < 4
     assert ladder.log.count > 500 and min(q.value for q in ladder.bag) < 1.01  # 1 is the least there is
@@ -231,7 +259,7 @@ def test_no_core_stands_idle_while_the_leaders_go_on():
     with ThreadPoolExecutor(5) as threads:
         pool = Copies(threads)
         pool._max_workers = 5
-        ladder = Ladder(Bowls(6), budget=1, seconds=1.5, seed=3, rules=Rules(first=4, rung=4, most=2, heats=((2, 1.0),), mixed=False))
+        ladder = Ladder(Bowls(True), budget=1, seconds=1.5, seed=3, rules=Rules(first=4, rung=4, most=2, heats=((2, 1.0),), mixed=False))
         few = ladder.climb(pool)
     assert len(ladder.history[-2]['herd']) >= 1 and sum(q.sigma == ladder.rules.sigma[2] for q in ladder.bag) == 3  # the two best and three twins of theirs
     assert len({q.kind for q in few}) <= 2 and min(q.value for q in few) == min(q.value for q in ladder.bag)
