@@ -68,12 +68,12 @@ class Ladder:
 
     def __init__(self, problem, *, budget: int, seconds: float | None = None, seed: int = 0, rules: Rules | None = None, log: Log | None = None, library=None, kinds=()):
         self.problem, self.budget, self.seed, self.rules = problem, int(budget), seed, rules or problem.rules
-        self.seconds = seconds  # with this the budget is whatever so much time allows on this computer, and no two searches are the same
+        self.seconds = seconds  # with this it stops after so much time instead of after its budget, and no two searches are the same
         self.log, self.library, self.ask = log or Log(), library, list(kinds)  # ``kinds``: some to try among the random ones, for a test or because somebody believes in them
         self.log.checks = problem.checks
         self.rng, self.bag, self.front, self.history = np.random.default_rng(seed), [], Front(), []
         self.given = self.on_new = self.on_second = self.seeds = 0  # designs handed out, and to whom
-        self.going, self.began, self.took = {}, time.time(), 0.0
+        self.going, self.until, self.took = {}, None, 0.0
 
     # ---- who is next
     def _seed(self) -> int:
@@ -173,7 +173,7 @@ class Ladder:
         self.given += cost
         for q, _, _ in rows:
             self.going[q.number] = q
-        job = (self.problem, rows, self.library if any(q.start is None for q, _, _ in rows) else None)
+        job = (self.problem, rows, self.library if any(q.start is None for q, _, _ in rows) else None, self.until)
         self.queue.append((pool.submit(work, job) if hasattr(pool, 'submit') else list(pool.map(work, [pickle.loads(pickle.dumps(job))]))[0], cost, [(q.number, q.tried) for q, _, _ in rows]))
 
     def _take_in(self):
@@ -214,9 +214,15 @@ class Ladder:
             self.on_new += sum(n for _, n in waiting) * self.problem.many
             say(f'{len(first)} random kinds')
         self._note('start')
-        while self.given < self._open(began) or waiting:
+        if self.seconds:
+            self.until = began + (1 - rules.final) * self.seconds  # the leaders get the rest
+        open_ = (1 - rules.final) * self.budget
+
+        def more(out=0):
+            return time.time() < self.until if self.seconds else self.given + out < open_
+        while more() or waiting:
             rows = []
-            while len(rows) < rules.pack and (waiting or self.given + sum(n for _, n, _ in rows) * self.problem.many < self._open(began)):
+            while len(rows) < rules.pack and (waiting or more(sum(n for _, n, _ in rows) * self.problem.many)):
                 q, n = waiting.pop(0) if waiting else self._next()
                 self.going[q.number] = q
                 rows.append((q, n, 0.0))
@@ -226,20 +232,22 @@ class Ladder:
                 self._all_in()
             while len(self.queue) >= rules.window:
                 self._take_in()
-            if self.log.count >= told + 0.1 * self.budget:
-                told = self.log.count
+            done = (time.time() - began) / self.seconds if self.seconds else self.log.count / self.budget
+            if done >= told + 0.1:
+                told = done
                 self._note('ladder')
                 lead = self.history[-1]['herd'][0]
-                say(f'{told:,} designs of {len(self.bag)} kinds; best: {lead["plan"]}, {self.problem.tell(lead["value"])}')
+                say(f'{self.log.count:,} designs of {len(self.bag)} kinds; best: {lead["plan"]}, {self.problem.tell(lead["value"])}')
             if time.time() - last > every:
                 last = time.time()
                 saved(self)
         self._all_in()
-        open_, few = self._open(began), self.bag
+        few, final = self.bag, began + self.seconds - time.time() if self.seconds else 0.0
         for count, share in rules.heats:
-            self._open(began)
-            few = leading(self.problem, few, count)
+            few = leading(self.problem, few, max(count, getattr(pool, '_max_workers', 1)) if self.seconds else count)  # by the clock no core may stand idle
             n = max(int(share * (self.budget - open_) / max(len(few), 1) / self.problem.many), 1)
+            if self.seconds:
+                n, self.until = 10**6, time.time() + share * final
             self._note('leaders', few)
             say(f'{self.log.count:,} designs; {len(few)} leaders go on. Best: {self.problem.key(few[0].kind)}, {self.problem.tell(few[0].value)}')
             for k in range(0, len(few), rules.pack):
@@ -252,13 +260,6 @@ class Ladder:
         self.log.save()
         saved(self)
         return leading(self.problem, few, len(few))
-
-    def _open(self, began: float) -> float:
-        """So many designs are given out before the leaders get the rest."""
-        gone = time.time() - began
-        if self.seconds and self.log.count and gone > 0.02 * self.seconds:
-            self.budget = int(self.log.count / gone * self.seconds)
-        return (1 - self.rules.final) * self.budget
 
     def _all_in(self):
         while self.queue:

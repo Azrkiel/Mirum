@@ -1,6 +1,8 @@
 """An island: one kind of design with an evolution strategy of its own, which it keeps for as long as the search runs."""
 from __future__ import annotations
 
+import time
+
 import numpy as np
 
 from engines.evolve import Evolution
@@ -74,10 +76,12 @@ class Island:
 
 
 def work(job: tuple) -> tuple:
-    """Some islands, each for its number of generations, all in step so that a problem can score them together. Runs in a process of its own. Returns (islands, batches for the log, trade-offs)."""
-    problem, rows, library = job
+    """Some islands, each for its number of generations, all in step so that a problem can score them together. Stops early at the time ``until``, if there is one. Runs in a process of its own. Returns (islands, batches for the log, trade-offs)."""
+    problem, rows, library, until = job
     np.seterr(all='ignore')
-    batches, front = [], Front()
+    batches, front, every = [], Front(), [q for q, _, _ in rows]
+    if until and time.time() > until:  # a new kind whose turn came too late is not begun
+        rows = [(q, n, again) for q, n, again in rows if q.start is not None]
 
     def scored(tasks, islands):
         out = problem.score(tasks)
@@ -104,6 +108,8 @@ def work(job: tuple) -> tuple:
             q.begin(problem)
     most = max((n for _, n, _ in rows), default=0)
     for r in range(most):
+        if until and r and time.time() > until:
+            break
         here = []
         for q, n, again in rows:
             if r >= n:
@@ -120,4 +126,4 @@ def work(job: tuple) -> tuple:
             if problem.guess > 1:
                 q.seen = (u, values) if q.seen is None else (np.concatenate([q.seen[0], u])[-MOST:], np.concatenate([q.seen[1], values])[-MOST:])
             q.tell(u, values)
-    return [q for q, _, _ in rows], batches, front
+    return every, batches, front

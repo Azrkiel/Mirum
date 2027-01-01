@@ -175,7 +175,7 @@ def test_the_guess_picks_better_candidates_than_chance():
     plain, guessed = (np.mean([climbed(times=t, seed=s, budget=2500)[1][0].value for s in range(4)]) for t in (1, 6))
     assert guessed <= plain + 1e-3
     q = Island(0, (0, 6), 'new', 1, 0.3)
-    work((Bowls(6), [(q, 8, 0.0)], None))
+    work((Bowls(6), [(q, 8, 0.0)], None, None))
     points = guess.screen(q.walk, q.seen, 6)
     values = np.array([Bowls().true((0, 6), u) for u in points])
     assert points.shape == (8, 4) and values.mean() < np.mean([Bowls().true((0, 6), u) for u in q.walk.middle + q.walk.sigma * np.random.default_rng(0).standard_normal((400, 4)) @ np.linalg.cholesky(q.walk.C).T])
@@ -215,3 +215,12 @@ def test_a_design_is_logged_with_its_worst_misses(tmp_path):
 def test_kinds_that_somebody_asks_for_are_tried():
     ladder, _ = climbed(kinds=[(3, 7)], rules=replace(Bowls.rules, first=5))
     assert ladder.bag[0].kind == (3, 7)
+
+
+def test_a_search_by_the_clock_ends_on_time_and_gives_its_last_part_to_the_leaders():
+    import time
+    began = time.monotonic()
+    ladder = Ladder(Bowls(6), budget=1, seconds=2.0, seed=3)
+    ladder.climb(Here)
+    assert 1.9 < time.monotonic() - began < 4
+    assert ladder.log.count > 500 and min(q.value for q in ladder.bag) < 1.01  # 1 is the least there is

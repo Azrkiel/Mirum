@@ -133,7 +133,7 @@ def grow(task: tuple) -> Grown:
     problem = Cars(solved=fix[0] if fix else None, many=many)
     q = Island(0, plan, born, seed, sigma, start=np.asarray(start, float))
     first = score(plan, start, problem.solved)
-    work((problem, [(q, rounds, 0.0)], None))
+    work((problem, [(q, rounds, 0.0)], None, None))
     best, value = (q.best, q.value) if q.value < first else (np.asarray(start, float), first)
     return Grown(plan, best, float(value), born, q.tried + 1)
 
