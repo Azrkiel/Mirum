@@ -9,12 +9,12 @@ from pathlib import Path
 
 import numpy as np
 
-from . import car, control, dyno, engine, flame, fuel, heat, parts, shake, twist, warp
+from . import car, control, dyno, engine, flame, fuel, heat, parts, shake, stir, twist, warp
 from .gas import FUELS, fuel_share
 from .layout import Layout
 
 WHOLE = 0.97  # share of the mixture that has to burn before the exhaust opens
-TEARS = 12.0  # Karlovitz number past which eddies tear the thin flame; engines run up to about 10
+TEARS = 26.0  # Karlovitz number past which eddies tear the thin flame, in the turbulence of ``stir.py``: two Formula 1 engines reach 21 and 24 and their flames hold. For opposed pistons, whose turbulence is the old even rule, half of it
 
 
 def chamber_of(e: dict, k: int, q: Layout) -> flame.Chamber:
@@ -29,8 +29,8 @@ def chamber_of(e: dict, k: int, q: Layout) -> flame.Chamber:
     return flame.pent_roof(bore, clear, angle)
 
 
-def ignite(found: dict, trace: dict, k: int, q: Layout, *, tumble: float, chamber=None) -> dict:
-    """The flame of engine ``k``, from the state in which the cycle left its charge when the valves closed."""
+def ignite(found: dict, trace: dict, k: int, q: Layout, *, tumble: float, less: float = 1.0, chamber=None) -> dict:
+    """The flame of engine ``k``, from the state in which the cycle left its charge when the valves closed, in the turbulence that its own intake made. ``tumble``: how well the port turns the charge; ``less``: with that share of the turbulence."""
     e, c = found['chamber'], found['cycle']
     both = 2 if q.kind == 'opposed' else 1
     area = np.pi / 4 * float(e['bore'][k]) ** 2
@@ -43,7 +43,11 @@ def ignite(found: dict, trace: dict, k: int, q: Layout, *, tumble: float, chambe
              'way': lambda a: np.interp(a, angles, ways), 'area': area, 'piston_speed': 2 * float(e['stroke'][k]) * both**0.5 * float(found['rpm'][k]) / 60, 'ca50': float(c['ca50'][k])}
     share = float(fuel_share(state['phi'], state['fuel']))
     state['m'] = float(c['air'][k]) / (1 - share) / max(1 - state['spent'], 0.05)
-    return flame.burn(shape, state, rpm=float(found['rpm'][k]), tumble=tumble)
+    rpm = float(found['rpm'][k])
+    if q.kind == 'opposed':  # its ports make a swirl, which ``stir`` does not know
+        return flame.burn(shape, state, rpm=rpm, tumble=tumble * less)
+    moved = stir.stir({n: trace[n][k] for n in ('angle', 'V', 'p', 'T', 'p_in', 'in_kg_s', 'out_kg_s', 'closed')}, float(e['bore'][k]), rpm, tumble)
+    return {**flame.burn(shape, {**state, 'stir': (moved['angle'], moved['turbulence'])}, rpm=rpm, tumble=less), 'stir': moved}
 
 
 def strict(v: dict, q: Layout, turbo: bool, brief, fuel_kind: int, *, rounds: int = 2, given: float | None = None, use: bool | None = None) -> tuple[dict, list]:
@@ -58,8 +62,8 @@ def strict(v: dict, q: Layout, turbo: bool, brief, fuel_kind: int, *, rounds: in
         lengths = np.array([f['length'] if np.isfinite(f['length']) else 140.0 for f in flames])
         if r < rounds - 1:
             scale = np.clip(scale * lengths / np.maximum(found['cycle']['length'], 1), 0.4, 4)
-    lazy = [ignite(found, found['cycle']['trace'], k, q, tumble=0.7 * brief.tumble) for k in range(n)]
-    found['misses'] = {**found['misses'], 'flame crosses in time': np.array([WHOLE - f['burned'] for f in flames]) * 5, 'flame crosses with less turbulence': np.array([WHOLE - f['burned'] for f in lazy]) * 5, 'flame holds': np.array([f['tears'] for f in flames]) / TEARS - 1}
+    lazy = [ignite(found, found['cycle']['trace'], k, q, tumble=brief.tumble, less=0.7) for k in range(n)]
+    found['misses'] = {**found['misses'], 'flame crosses in time': np.array([WHOLE - f['burned'] for f in flames]) * 5, 'flame crosses with less turbulence': np.array([WHOLE - f['burned'] for f in lazy]) * 5, 'flame holds': np.array([f['tears'] for f in flames]) / (TEARS if q.kind != 'opposed' else TEARS / 2) - 1}
     found['twist'] = [twist.study(q, found, k, parts.GRADES[brief.grade]) for k in range(n)]
     found['misses']['shaft rings'] = np.array([1 - t['margin'] if t else -1.0 for t in found['twist']])
     ring = q.shafts * np.array([t['damper']['kg'] if t and t['damper'] else 0.0 for t in found['twist']])
