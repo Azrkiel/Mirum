@@ -46,10 +46,11 @@ def fits_together(seed: int, engines: list, walled=False):
 
 def case(car, fast: bool, *, cores=4, origin='random') -> dict:
     from ..flow import ROUGH, solve
-    from ..learned import traits
+    from ..air import walled
+    from ..learned import shut_traits, traits
     with tempfile.TemporaryDirectory() as folder:
         found = solve(car, Path(folder) / 'run', fast=fast, cores=cores, **ROUGH)
-    return {'x': traits(car, fast).round(6).tolist(), 'fast': fast, 'drag': found['drag'], 'down': found['down'], 'turn': found['turn'], 'swing': found['swing'], 'from': origin}
+    return {'x': (shut_traits(car) if walled(car, fast) else traits(car, fast)).round(6).tolist(), 'fast': fast, 'drag': found['drag'], 'down': found['down'], 'turn': found['turn'], 'swing': found['swing'], 'from': origin}
 
 
 def read_cases(path=CASES) -> list[dict]:
@@ -60,11 +61,11 @@ CALM = 0.06  # m2 by which a solution still swings at its end; those that swing 
 
 
 def learn(cases: list[dict]) -> dict:
-    from ..learned import GIVES, TRAITS, fit
+    from ..learned import GIVES, SHUT, TRAITS, fit
     cases = [c for c in cases if c['swing'] < CALM]
     x = np.array([c['x'] for c in cases], float)
     models = {name: fit(x, np.array([c[name] for c in cases], float)) for name in GIVES}
-    return {'traits': list(TRAITS), 'cases': len(cases), 'x': x.tolist(), 'models': models}
+    return {'traits': [*TRAITS, *SHUT][:x.shape[1]], 'cases': len(cases), 'x': x.tolist(), 'models': models}
 
 
 def main():

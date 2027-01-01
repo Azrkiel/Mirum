@@ -57,10 +57,13 @@ def wheel(x, y, tyre, count=120, bevel=0.018):
 
 
 def dam(car, x) -> np.ndarray:
-    """m from the middle to the wall under the nose: just inside of the skin, and inside of the front wheels where they are."""
-    t = car.tyres[0]
-    wheel = np.abs(np.asarray(x) - car.at['front']) < t.outer / 2 + 0.06
-    return np.maximum(np.minimum(car.shell().hull(x)['half'] * 0.95 - 0.02, np.where(wheel, car.tracks[0] / 2 - t.width / 2 - 0.10, 9.0)), 0.05)
+    """m from the middle to the wall under the nose. With ``keel`` 1 it runs just inside of the skin and of the front wheels; with 0 it is a bow that parts the wind and leads it under the outer floor, where it pulls the car down."""
+    t, q, x = car.tyres[0], car.fan, np.asarray(x, float)
+    wheel = np.abs(x - car.at['front']) < t.outer / 2 + 0.06
+    most = np.maximum(np.minimum(car.shell().hull(x)['half'] * 0.95 - 0.02, np.where(wheel, car.tracks[0] / 2 - t.width / 2 - 0.10, 9.0)), 0.05)
+    ends = q['middle'] - q['long'] / 2
+    bow = 0.05 + (q['wide'] / 2 - 0.05) * np.clip((x - 0.05) / max(ends - 0.05, 0.1), 0, 1) ** 0.8
+    return np.minimum(bow, most) + car.v['keel'] * np.maximum(most - bow, 0.0)
 
 
 def skirts(car):

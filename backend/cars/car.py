@@ -78,9 +78,10 @@ OPEN = (
     ('motors', 60, 1100, 'kW of motors in front'), ('battery', 0.6, 12.0, 'kWh'),
     ('brake_air', 0.0, 0.10, 'm2 of openings that blow air through the four brake discs, shut for top speed'),
     ('motor_rear', 40, 600, 'kW of the motor at the gearbox'), ('motors_to', 250, 560, 'km/h up to which the front motors turn along'), ('harvest', 0.0, 1.0, 'how much electricity the exhaust makes, of the most that the engine can bear'), ('chill', 0.03, 0.50, 'm2 of radiator for battery, motors and inverters'),
+    ('keel', 0.0, 1.0, 'wall under the nose: a bow from the middle of the nose to the width of the fan\'s chamber (0), or along the skin and the wheels (1)'),
 )
 NAMES = tuple(r[0] for r in OPEN)
-NEWER = ('motor_rear', 'motors_to', 'harvest', 'chill')  # cars that were saved before there were hybrids of this kind do not have them
+NEWER = ('motor_rear', 'motors_to', 'harvest', 'chill', 'keel')  # cars that were saved before there were hybrids of this kind, or walls under the nose, do not have them
 LOW, HIGH = np.array([r[1] for r in OPEN], float), np.array([r[2] for r in OPEN], float)
 
 # People: tall adults (1.88 m) with helmets

@@ -34,6 +34,22 @@ def traits(car, fast=False) -> np.ndarray:
                      (c.top - begins) / max(c.peak - c.start, 0.2), float(h['half'][2]), float(h['half'][4]), 2 * (f.width + r.width) * (ride + 0.02), f.outer + r.outer + v['fender_front'] + v['fender_rear'], size['volume'] / size['length'] / size['front'], float(h['half'][0]) * float(h['top'][0] - h['bottom'][0]), floor * 0.05 / ride])
 
 
+SHUT = ('ahead', 'beside', 'behind', 'bow', 'reach')  # and for cars that stand over a fan's chamber, m2 of floor that the wind still sees ahead of the chamber, beside it and behind it, how blunt the wall under the nose is, and how far back the chamber begins
+
+
+def shut_traits(car) -> np.ndarray:
+    """``traits`` and ``SHUT``."""
+    from .flow import dam
+    q, a, (f, r) = car.fan, car.at, car.tyres
+    begins, ends = q['middle'] - q['long'] / 2, q['middle'] + q['long'] / 2
+    nose, tail = np.linspace(0.06, begins - 0.02, 24), np.linspace(ends, a['end'] - 0.03, 12)
+    wall, half = dam(car, nose), car.shell().hull(np.concatenate([nose, tail]))['half']
+    ahead = 2 * float(np.maximum(half[:24] - wall, 0).mean()) * begins - 2 * f.width * f.outer
+    beside = 2 * float(half[23] - q['wide'] / 2) * q['long']
+    behind = 2 * float(half[24:].mean()) * (a['end'] - ends) - 2 * r.width * r.outer
+    return np.append(traits(car), [ahead, beside, behind, float(wall[:8].mean()), begins / a['end']])
+
+
 def _kernel(a, b, how):
     """A straight part and a bent part."""
     x, y = a / how['long'], b / how['long']

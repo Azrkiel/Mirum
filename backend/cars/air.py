@@ -20,9 +20,9 @@ def walled(car, fast=False) -> bool:
 
 def body(car, fast=False, doubt: float = DOUBT, extra: tuple = ()) -> dict:
     """Drag, downforce on both axles (m2) of the shell with its wheels: the worse end of what the learned model holds for likely."""
-    from .learned import known, traits
+    from .learned import known, shut_traits, traits
     shut = walled(car, fast)
-    say = known(tuple(r for r in extra if bool(r[4:] and r[4]) == shut), shut).say(traits(car, fast))
+    say = known(tuple(r for r in extra if bool(r[4:] and r[4]) == shut), shut).say(shut_traits(car) if shut else traits(car, fast))
     (drag, d1), (down, d2), (turn, d3) = say['drag'], say['down'], say['turn']
     low, side = down - doubt * d2, 0.7 * doubt * d3  # at both ends, since nobody knows to which of them the air is unkind
     return {'skirts': shut, 'drag': max(drag + doubt * d1, 0.15), 'down': low - 2 * side, 'front': low / 2 - turn - side, 'rear': low / 2 + turn - side, 'likely': {'drag': drag, 'down': down, 'front': down / 2 - turn, 'rear': down / 2 + turn}, 'unsure': {'drag': d1, 'down': d2, 'turn': d3}}
