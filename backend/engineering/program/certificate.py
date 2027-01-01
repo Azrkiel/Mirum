@@ -152,7 +152,7 @@ def obligations_of(ir, source_map: dict, work_units: int, operator_obligations=(
         ob['expression'] = _expression(ob)
         out.append(ob)
 
-    later = ir.language_version == '0.10'
+    later = ir.language_version in ('0.10', '0.11')
     solids: dict = {}  # Reverie 0.10: how many solids a step makes
     instances = 0
     for item in expanded_items or source_map['items']:  # Reverie 0.4: the expanded design, in expansion order
@@ -322,7 +322,10 @@ def certificate(compiled, source_map: dict, *, measurement: dict | None = None,
         'obligations': obligations,
         'predicates': predicates,
         'assumptions': {'environment': environment, 'materials': materials,
-                        'not_evaluated': sorted(p['id'] for p in predicates if p['state'] == 'not_evaluated')},
+                        'not_evaluated': sorted(p['id'] for p in predicates if p['state'] == 'not_evaluated'),
+                        # Reverie 0.11: what the design asked for, what it was told, and by which table
+                        **({'answers': {'table': compiled.answers, 'asked': list(compiled.asked)}}
+                           if getattr(compiled, 'asked', ()) else {})},
         'trusted_base': trusted_base(),
         'measurement': ({'sha256': _sha(canonical_json_v2(record).encode('ascii')), 'ok': record.get('ok')}
                         if record is not None else None),

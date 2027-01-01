@@ -21,10 +21,10 @@ from .diagnostics import CONSTRUCTION, EXECUTION, LEXICAL, RESOURCE, SEMANTIC, S
 __all__ = ['repair', 'STEP_KINDS']
 
 STEP_KINDS = ('sketch', 'extrude', 'revolve', 'boolean', 'fillet', 'chamfer', 'shell', 'pattern', 'sweep', 'loft')
-LATER_KINDS = {'0.10': ('move', 'coil', 'pipe', 'group')}  # what a version has besides
+LATER_KINDS = {'0.10': ('move', 'coil', 'pipe', 'group'), '0.11': ('move', 'coil', 'pipe', 'group')}  # what a version has besides
 _NO_FIX = frozenset({'MEL-C018', 'MEL-C019', 'MEL-C025', 'MEL-C028', 'MEL-C029', 'MEL-C030', 'MEL-C031',
                      'MEL-C032', 'MEL-C035', 'MEL-R009', 'MEL-R010', 'MEL-R011', 'MEL-R012', 'MEL-P002',
-                     'MEL-P003'})
+                     'MEL-P003', 'MEL-C046', 'MEL-C047', 'MEL-C048', 'MEL-C049'})
 _SET_FIX = frozenset({'MEL-C009', 'MEL-C010', 'MEL-C011', 'MEL-C012', 'MEL-C013', 'MEL-C024', 'MEL-C026',
                       'MEL-S004', 'MEL-S005', 'MEL-S006', 'MEL-S007', 'MEL-S008'})
 
