@@ -59,6 +59,7 @@ What to take from it:
 | Bending of a sandwich strip, finite elements | Beam theory | 2 % |
 | Stiffness of a tub, quick rule | Finite elements on 26 random tubs | 11 % (one spread) |
 | Drag of a body, 3D solution averaged over many steps | The same on a grid with nearly three times the cells | 3 % |
+| How far a steel crash tube folds | 12 tests on a drop tower, see [the crash](crash.md) | −4 to +14 %, +2 % on the whole |
 | Weights of all parts together | GMA T.50, 986 kg | set to it |
 
 ## The learned air

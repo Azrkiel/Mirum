@@ -9,7 +9,7 @@ from functools import lru_cache
 
 import numpy as np
 
-from . import air, electric, road, strength
+from . import air, crash, electric, road, strength
 from .car import CLEAR, SIDE, TRAVEL, Built, disc_kg
 from .tyres import G, SURE, stretch
 
@@ -191,6 +191,7 @@ def places(car: Built) -> dict:
     miss['gearbox above the diffuser'] = float(np.max(car.floor_at(x) + 0.006 - np.where(x < a['rear'] - 0.10, low, min(car.tyres[1].outer / 2 - 0.045, a['shaft'] if car.plan.place != 'front' else 1.0) - 0.074))) / 0.15
     miss['front crash'] = strength.people(car, car.mass)['front_g'] / LIMITS['crash_g'] - 1
     miss['rear crash'] = 1 - car.crash['behind'] / LIMITS['rear_m']
+    miss['crash tubes that do not buckle'] = 1 - min(crash.upright(car.crash).values()) / crash.SAFE
     miss['stiffness of the tub'] = 1 - car.tub['stiff'] / LIMITS['stiff']
     miss['weight on the front wheels'] = max(LIMITS['front'][0] - car.on_front, car.on_front - LIMITS['front'][1]) * 8
     miss['length'] = a['end'] / LIMITS['length'] - 1
