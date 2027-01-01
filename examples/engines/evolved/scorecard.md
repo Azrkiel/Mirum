@@ -1,6 +1,6 @@
 # Star of 12 in 3 rows, turbocharged
 
-A prediction, not a measurement. The parts are drawn from the sizes that the loads ask for: heads, cams, covers, cooling channels and turbochargers are weighed but not drawn. Not simulated: the flow inside the cylinder, how block, heads and valve gear shake, how the heat bends the parts, wear of valve gear and turbochargers, sealing, exhaust clean-up and noise. This engine is not ready to build.
+A prediction, not a measurement. The parts are drawn from the sizes that the loads ask for: heads, cams, covers, cooling channels and turbochargers are weighed but not drawn. Not simulated: the flow inside the cylinder, how block, heads and valve gear shake, how the heat bends block, bores and valves, wear of valve gear and turbochargers, sealing, exhaust clean-up and noise. This engine is not ready to build.
 
 | | |
 |---|---|
@@ -28,7 +28,7 @@ A prediction, not a measurement. The parts are drawn from the sizes that the loa
 | Crankshaft: twists by itself at | 946 Hz, 13 % less to 10 % more |
 | Crankshaft: damper at its front | 0.22 kg, tuned to 901 Hz |
 
-## Checks: 59 of 59 passed
+## Checks: 60 of 60 passed
 
 | Check | | |
 |---|---|---|
@@ -66,6 +66,7 @@ A prediction, not a measurement. The parts are drawn from the sizes that the loa
 | The crankshaft stands its twisting with a cylinder that does not fire | ok | reserve 1.86 at 15,222 rpm |
 | Rods and pistons do not ring with their load | ok | at most 2.2% more load, rod, bending as it swings |
 | The piston's whole section stays cool enough, by finite volumes | ok | 348 C at the crown, 310 C at the first ring, limit 350 |
+| The head between its exhaust valves does not stay bent after the heat | ok | squeezed with 86 MPa at 231 C, it takes 136 |
 | Oil keeps the shaft off its bearings | ok | 3.6 thousandths of a mm at the thinnest, limit 0.9 |
 | Every joint leads from the tank to an injector and stands its pressure | ok |  |
 | Fuel reaches the high-pressure pumps without boiling in the line | ok | 5.6 bar arrives, it boils below 1.6 |
@@ -232,6 +233,21 @@ Speeds that ring it, without a damper:
 | rod, bending along the shaft | 2,946 | 10.8 | 1.00 at 2,327 rpm | nothing in this model pushes it that way |
 | piston's crown, like a drum | 8,844 | 32.6 | 1.00 at 16,292 rpm | pushed by the gas; knocking gas rings at about 7,475 Hz and could ring it |
 | crankshaft, bending between two bearings | 4,658 | 17.2 | 1.04 at 16,292 rpm | the lowest that it can be: bearings that let it lean, and every throw in step with its neighbours. A hint, not a check |
+
+## How the heat bends the parts
+
+At full power, against the sizes at 20 C. piston-shape.csv has the piston at every height; docs/engines/bending.md says what this leaves out.
+
+| | |
+|---|---|
+| The piston above its first ring has to be smaller than its bore by | 0.38 mm in an aluminium bore, 0.50 mm in one of iron |
+| At the foot of its skirt by at most | 0.19 or 0.26 mm. Makers leave 0.03 to 0.10 mm, because a skirt gives |
+| The crown rises by | 0.24 mm in the middle, 0.14 mm at its edge |
+| The groove of the first ring hangs at its outer end by | 0.30 degrees |
+| Stress in the piston from the heat alone | at most 20 MPa |
+| The gap between piston and head | closes by 0.08 mm: piston +0.24, rod +0.09, shaft +0.03, block -0.28 |
+| The head's face | would bow by 0.13 mm if nothing held it; held still, it carries 63 MPa |
+| Between the exhaust valves | squeezed with 86 MPa; it takes 136 at 231 C |
 
 ## Score: 96
 

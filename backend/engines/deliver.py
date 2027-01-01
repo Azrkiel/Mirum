@@ -14,7 +14,7 @@ from .layout import Layout, name
 SPARKS = (-12, -8, -4, 0, 4, 8, 12)  # degrees earlier than the first map
 MIXTURES = (-20, -10, 0, 10, 20)  # % more fuel
 NOTE = ('A prediction, not a measurement. The parts are drawn from the sizes that the loads ask for: heads, cams, covers, cooling channels and turbochargers are weighed but not drawn. Not simulated: the flow inside '
-        'the cylinder, how block, heads and valve gear shake, how the heat bends the parts, wear of valve gear and turbochargers, sealing, exhaust clean-up and noise. This engine is not ready to build.')
+        'the cylinder, how block, heads and valve gear shake, how the heat bends block, bores and valves, wear of valve gear and turbochargers, sealing, exhaust clean-up and noise. This engine is not ready to build.')
 
 
 def _one(x) -> float:
@@ -154,13 +154,27 @@ def ringing(rows: list[dict]) -> list[str]:
             *(f'| {r["part"]} | {r["hz"]:,.0f} | {r["turns"]:.1f} | {r["rise"]:.2f} at {r["rpm"]:,.0f} rpm | {r["how"]} |' for r in rows), '']
 
 
+def bending(r: dict) -> list[str]:
+    """What the heat bends, for the scorecard."""
+    a, i, s, g = r['plays']['aluminium'], r['plays']['iron'], r['shape'], r['gap']
+    lines = ['## How the heat bends the parts', '', 'At full power, against the sizes at 20 C. piston-shape.csv has the piston at every height; docs/engines/bending.md says what this leaves out.', '', '| | |', '|---|---|',
+             f'| The piston above its first ring has to be smaller than its bore by | {a["land"] * 1e3:.2f} mm in an aluminium bore, {i["land"] * 1e3:.2f} mm in one of iron |',
+             f'| At the foot of its skirt by at most | {a["skirt"] * 1e3:.2f} or {i["skirt"] * 1e3:.2f} mm. Makers leave 0.03 to 0.10 mm, because a skirt gives |',
+             f'| The crown rises by | {s["rise"][0] * 1e3:.2f} mm in the middle, {s["rise"][1] * 1e3:.2f} mm at its edge |', f'| The groove of the first ring hangs at its outer end by | {s["droop"]:.2f} degrees |', f'| Stress in the piston from the heat alone | at most {s["stress"] / 1e6:.0f} MPa |',
+             f'| The gap between piston and head | {"closes" if r["closes"] > 0 else "opens"} by {abs(r["closes"]) * 1e3:.2f} mm: piston {g["piston"] * 1e3:+.2f}, rod {g["rod"] * 1e3:+.2f}, shaft {g["shaft"] * 1e3:+.2f}, block {g["block"] * 1e3:+.2f} |']
+    if 'head' in r:
+        h = r['head']
+        lines += [f'| The head\'s face | would bow by {h["bow"] * 1e3:.2f} mm if nothing held it; held still, it carries {h["stress"] / 1e6:.0f} MPa |', f'| Between the exhaust valves | squeezed with {h["squeezed"] / 1e6:.0f} MPa; it takes {h["yields"] / 1e6:.0f} at {h["spot"] - 273:.0f} C |']
+    return [*lines, '']
+
+
 def scorecard(proof: dict, v: dict, q: Layout, turbo: bool, brief) -> str:
     good = sum(c['passed'] for c in proof['checks'])
     lines = [f'# {words(q, turbo, brief.engines)}', '', NOTE, '', '| | |', '|---|---|', *(f'| {a} | {b} |' for a, b in facts(proof, v, q, brief)), '', f'## Checks: {good} of {len(proof["checks"])} passed', '', '| Check | | |', '|---|---|---|',
              *(f'| {c["name"]} | {"ok" if c["passed"] else "**no**"} | {c["says"]} |' for c in proof['checks']), '', '## In the car', '']
     for what, rows in proof['car']['links'].items():
         lines += [f'### {what[0].upper() + what[1:]}', '', '| | | Limit | |', '|---|---|---|---|', *(f'| {r["what"]} | {r["value"]:.4g} {r["unit"]} | {"" if r["limit"] is None else r["limit"]} | {r["how"]} |' for r in rows), '']
-    lines += twisting(proof['found']['twist'][0]) + ringing(proof['found']['shake'])
+    lines += twisting(proof['found']['twist'][0]) + ringing(proof['found']['shake']) + bending(proof['found']['warp'])
     lines += [day(proof, brief), '## Weight', '', '| Part | kg |', '|---|---|', *(f'| {k} | {_one(x):.1f} |' for k, x in proof['found']['weight'].items()), '']
     return '\n'.join(lines)
 
@@ -191,6 +205,9 @@ def write(proof: dict, v: dict, q: Layout, turbo: bool, brief, fuel_kind: int, o
         kinds = [('as_it_is', r['bare'])] + ([('with_damper', r['fitted'])] if r['damper'] else [])
         _table(out / 'twist.csv', [{'rpm': round(float(rpm)), **{f'{what}_{name}': round(float(x[what][n]), digits) for name, x in kinds for what, digits in (('degrees', 4), ('torque', 1), ('reserve', 3))}} for n, rpm in enumerate(r['bare']['rpm'])])
         more = [('twist.csv', 'how far the crankshaft twists at every speed, and what it has in reserve')]
+    bent = proof['found']['warp']
+    _table(out / 'piston-shape.csv', [{'mm_from_crown': round(z * 1e3, 1), 'grows_outwards_mm': round(float(o) * 1e3, 4), **{f'smaller_than_{name}_bore_mm': round(float(x['all'][n]) * 1e3, 4) for name, x in bent['plays'].items()}} for n, (z, o) in enumerate(zip(bent['shape']['depth'], bent['shape']['out'])) if n % 2 == 0])
+    more.append(('piston-shape.csv', "the hot piston's shape, and how much smaller than its bore to make it, at every height"))
     (out / 'ignition.cir').write_text(control.coil_deck(13.5, float(np.interp(13.5, *control.COIL)), rpm=float(_one(proof['found']['rpm']))), encoding='utf-8')
     return [('engine.html', 'the engine running, with its curves, checks and maps to try'), ('scorecard.md', 'every number, check and link to the car'), ('engine.json', 'the engine as numbers, to change and judge again'),
             ('tune.json', 'the maps of the control unit, to change and run again'), ('curve.csv', 'power and torque over speed'), ('fuel-line.csv', 'every part from the tank to the injectors'), ('car.csv', 'every link to the car'), ('ignition.cir', 'the ignition circuit, for mirum circuit')] + more
