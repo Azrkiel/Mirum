@@ -118,3 +118,24 @@ def test_a_wall_under_the_nose_weighs_something_and_keeps_the_wind_out():
     y, t = flow.dam(walled, x), walled.tyres[0]
     beside = np.abs(x - walled.at['front']) < t.outer / 2
     assert (y[beside] < walled.tracks[0] / 2 - t.width / 2).all() and (y <= walled.shell().hull(x)['half']).all()
+
+
+def test_air_that_runs_away_is_solved_once_more_on_other_cells(monkeypatch, tmp_path):
+    from smooth import rans
+    cells, car = [], Built(replace(PLAN, fan=True, dam=True), MIDDLE)
+
+    def write(case, bits, *, cell, **more):
+        case.mkdir(parents=True)
+        cells.append(cell)
+
+    def solve(case, cores):
+        if len(cells) < runs:
+            raise RuntimeError('solve stopped')
+    monkeypatch.setattr(rans, 'write_case', write)
+    monkeypatch.setattr(rans, 'solve', solve)
+    monkeypatch.setattr(rans, 'read_forces', lambda case, names, speed: {n: {'drag_area': 1.0, 'lift_area': -1.0, 'pitch_volume': 1.0, 'swing': 0.0} for n in names})
+    runs = 2
+    assert flow.solve(car, tmp_path / 'a', cell=28.0, steps=10)['skirts'] and cells == [28.0, 27.0]
+    runs = 9
+    with pytest.raises(RuntimeError):
+        flow.solve(car, tmp_path / 'b', cell=28.0, steps=10)

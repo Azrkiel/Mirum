@@ -126,10 +126,17 @@ def solve(car, folder: Path, *, fast=False, cores=4, steps=600, keep=False, cell
     bits = pieces(car, folder / 'stl', fast)
     size = car.shell(fast).sized
     box = (0.0, size['length'] * 1e3 / SCALE, size['width'] / 2 * 1e3 / SCALE, size['height'] * 1e3 / SCALE)
-    rans.write_case(folder / 'case', bits, box=box, speed=SPEED * SCALE, cores=cores, steps=steps, every=max(steps // 10, 10), cell=cell, layers=layers)
-    if steps >= 300:
-        _average(folder / 'case', steps)
-    rans.solve(folder / 'case', cores=cores)
+    for again in (False, True):  # air that stands still before a wall can run away on one mesh and not on the next
+        rans.write_case(folder / 'case', bits, box=box, speed=SPEED * SCALE, cores=cores, steps=steps, every=max(steps // 10, 10), cell=cell * (27 / 28 if again else 1), layers=layers)
+        if steps >= 300:
+            _average(folder / 'case', steps)
+        try:
+            rans.solve(folder / 'case', cores=cores)
+            break
+        except RuntimeError:
+            if again:
+                raise
+            shutil.rmtree(folder / 'case')
     found = rans.read_forces(folder / 'case', [p.name for p in bits], speed=SPEED * SCALE)
     k = SCALE**2 / 1e6
     drag, down = sum(f['drag_area'] for f in found.values()) * k, -sum(f['lift_area'] for f in found.values()) * k
