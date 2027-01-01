@@ -7,7 +7,7 @@ import numpy as np
 
 from engines.evolve import Evolution
 
-from .guess import MOST, screen
+from .guess import MOST, half, ranks
 from .log import Batch, Front
 
 STILL = 1.5e-3  # a strategy whose designs lie closer together than this has arrived, unless its problem says otherwise
@@ -37,13 +37,20 @@ class Island:
         """The strategy starts again from its best design. It gets rid of a shape of steps that led it into a corner, and is why a search that is restarted ends better than one that is not."""
         self.walk = strategy(problem, self.kind, self.best, sigma, seed)
 
-    def tell(self, points, values) -> None:
-        self.walk.tell(np.asarray(values, float))
+    def tell(self, points, take, values, guess: bool) -> None:
+        """A generation of the strategy, of which ``take`` was scored."""
+        scored, values = points[take], np.asarray(values, float)
+        if guess:
+            self.seen = (scored, values) if self.seen is None else (np.concatenate([self.seen[0], scored])[-MOST:], np.concatenate([self.seen[1], values])[-MOST:])
+        self.walk.tell(ranks(self.walk, self.seen, points, take, values) if guess else values)
         k = int(np.argmin(values))
         if values[k] < self.value:
-            self.best, self.value = np.array(points[k]), float(values[k])
-        self.rounds += 1
+            self.best, self.value = np.array(scored[k]), float(values[k])
         self.tried += len(values)
+
+    def close(self) -> None:
+        """The end of a round, in which as many designs were scored as a generation has: two generations where a guess spares half of each."""
+        self.rounds += 1
         self.story.append(self.value)
 
     # ---- on disk: numbers and words only, so that a file from somebody else can't do anything
@@ -121,9 +128,13 @@ def work(job: tuple) -> tuple:
             here.append(q)
         if not here:
             break
-        points = [screen(q.walk, q.seen, problem.guess) for q in here]
-        for q, u, values in zip(here, points, scored([(q.kind, u, problem.many // 2) for q, u in zip(here, points)], here)):
-            if problem.guess > 1:
-                q.seen = (u, values) if q.seen is None else (np.concatenate([q.seen[0], u])[-MOST:], np.concatenate([q.seen[1], values])[-MOST:])
-            q.tell(u, values)
+        left = {q.number: problem.many for q in here}
+        while todo := [q for q in here if left[q.number] > 0]:
+            points = [q.walk.ask() for q in todo]
+            takes = [half(q.walk, q.seen, u) if problem.guess else np.arange(len(u)) for q, u in zip(todo, points)]
+            for q, u, take, values in zip(todo, points, takes, scored([(q.kind, u[take], len(take) // 2) for q, u, take in zip(todo, points, takes)], todo)):
+                q.tell(u, take, values, problem.guess)
+                left[q.number] -= len(take)
+        for q in here:
+            q.close()
     return every, batches, front

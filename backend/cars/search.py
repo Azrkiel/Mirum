@@ -150,7 +150,7 @@ def grow(task: tuple) -> Grown:
 
 class Cars:
     """What ``evolution.ladder`` asks of a problem, for cars. A kind is a ``Plan``."""
-    name, checks, impossible, guess = 'car', len(STAGES), 1e5, 6
+    name, checks, impossible, guess = 'car', len(STAGES), 1e5, True
     rules = Rules()
 
     def __init__(self, brief: Brief | None = None, engines: list | None = None, *, solved=None, many: int = 16):

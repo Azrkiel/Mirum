@@ -1,4 +1,7 @@
-"""A guess before the score: which of many candidates are worth working out, learned from one island's own past. Nothing is learned across kinds of design, and a strategy never learns of the candidates that were passed over."""
+"""A guess before the score: which half of a generation is worth working out, learned from one island's own past. Nothing is learned across kinds of design.
+
+The strategy draws its generation as always. The half that the guess likes is scored; the others take the rank that the guess, which by then knows the new scores too, gives them. So the strategy still learns from everything that it drew.
+To draw more and hand over only the most promising looks better and is not: all those steps point the way the guess points, the strategy takes that for progress and keeps its steps long. Where few designs keep the limits, hardly one does then, and the island stands still (docs/evolution.md)."""
 from __future__ import annotations
 
 import numpy as np
@@ -8,17 +11,20 @@ MOST = 480  # the newest designs that an island keeps for it, and the nearest 32
 LONG, LINE, ROUGH = 2.0, 0.6, 0.35  # length of the bent part over the square root of the numbers, share of the straight part, noise
 
 
-def screen(walk, seen, times: int) -> np.ndarray:
-    """A generation of ``walk``, picked from ``times`` as many candidates."""
-    if times <= 1 or seen is None or len(seen[1]) < LEAST:
-        return walk.ask()
-    many = walk.many
-    walk.many = times * many
-    points = walk.ask()
-    walk.many = many
-    take = np.argsort(predict(walk, *seen, points), kind='stable')[:many]
-    walk._steps, walk._points = walk._steps[take], walk._points[take]
-    return points[take]
+def half(walk, seen, points) -> np.ndarray:
+    """Which of a generation to score: all of them as long as too little is known."""
+    if seen is None or len(seen[1]) < LEAST:
+        return np.arange(len(points))
+    return np.sort(np.argsort(predict(walk, *seen, points), kind='stable')[:max(len(points) // 2, 1)])
+
+
+def ranks(walk, seen, points, take, values) -> np.ndarray:
+    """A whole generation in the order that the strategy is told, when only ``take`` of it was scored. ``seen`` has those already. The scored ones keep their true order among each other."""
+    if len(take) == len(points):
+        return np.asarray(values, float)
+    out = predict(walk, *seen, points)
+    out[take[np.argsort(values, kind='stable')]] = np.sort(out[take])
+    return out
 
 
 def predict(walk, x, y, points) -> np.ndarray:

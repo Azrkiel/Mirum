@@ -123,7 +123,7 @@ def _for(brief: Brief, idea: Idea) -> Brief:
 
 class Engines:
     """What ``evolution.ladder`` asks of a problem, for engines. A kind is an ``Idea``. All layouts of a job go through the cycle together, which takes a fifth of the time that one after the other takes."""
-    name, checks, impossible, guess = 'engine', 1, np.inf, 1  # nothing ends early: every number of an engine comes out of the same run
+    name, checks, impossible, guess = 'engine', 1, np.inf, False  # nothing ends early: every number of an engine comes out of the same run
     rules = Rules(first=36, rung=4, eta=3.0, protect=1, sigma=(0.25, 0.14, 0.10, 0.08), window=5, pack=8)
 
     def __init__(self, brief: Brief, *, many: int = 64):
