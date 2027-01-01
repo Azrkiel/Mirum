@@ -354,6 +354,13 @@ def test_metal_bends_for_good_before_it_breaks(js):
     assert r['bends'] / r['force'] == pytest.approx(290 / 480, rel=.03) and breaks(js, (100, 10, 10), {'material': 'pla'})['bends'] is None
 
 
+@pytest.mark.parametrize('cells', [[30, 30, 5], [40, 12, 5], [12, 40, 5], [60, 10, 5]])
+def test_a_box_that_fits_its_cells_fills_them(js, cells):
+    """Also where the cells are longer one way than the other: no cell at the side counts as partly empty."""
+    assert js.run(('m', 'mesh', box(20, 20, 8), FACES), ('s', 'settle', {'material': 'al6061'}), ('b', 'stand', of('m'), '+Z'),
+                  ('v', 'filled', of('b'), of('s'), cells)) == pytest.approx(20 * 20 * 8, rel=1e-6)
+
+
 def test_what_cannot_be_worked_out_is_refused(js):
     for load, says in [(dict(held='-X', pushed='-X'), 'are the same'), (dict(size=(0, 5, 5)), 'no surface')]:
         with pytest.raises(Refused, match=says):
@@ -370,13 +377,14 @@ def test_a_part_twice_as_large_takes_four_times_the_force(js, size, scale, mater
 
 @STRENGTH
 @given(size=st.tuples(st.floats(40, 90), st.floats(8, 20), st.floats(6, 20)), order=st.sampled_from(list(itertools.permutations(range(3)))))
+@example(size=(86, 17.25, 10), order=(0, 2, 1))  # its bricks are longer one way than the other
 def test_the_force_does_not_depend_on_how_the_part_is_drawn(js, size, order):
     """Bending about the same side of a metal bar, with the bar lying along any axis."""
     name = ['XYZ'[order.index(k)] for k in range(3)]  # where the bar's length, width and height went
     turned = [size[k] for k in order]
     one = breaks(js, size, {'material': 'al6061'}, bricks=2500)['force']
     other = breaks(js, turned, {'material': 'al6061'}, held='-' + name[0], pushed='+' + name[0], way='-' + name[2], bricks=2500)['force']
-    assert other == pytest.approx(one, rel=.02)
+    assert other == pytest.approx(one, rel=1e-6)
 
 
 @STRENGTH

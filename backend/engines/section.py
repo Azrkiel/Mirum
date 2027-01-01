@@ -1,7 +1,7 @@
-"""A body of revolution in finite elements: the section of a piston on the cells of ``heat.Piston``, which bends, stretches and rings.
+"""A body of revolution in finite elements: the section of a piston on the cells of ``heat.Piston``, which bends, stretches, rings and grows with heat.
 
 Square cells with four corners and straight edges, two ways to move at each (outwards and along the axis), exact rings in the third direction. Checked with closed answers in
-``tests/test_engines_shake.py``; docs/engines/vibration.md. SI units."""
+``tests/test_engines_shake.py`` and ``tests/test_engines_warp.py``; docs/engines/vibration.md, docs/engines/bending.md. SI units."""
 from __future__ import annotations
 
 import numpy as np
@@ -10,9 +10,9 @@ CORNERS = np.array([(0, 0), (1, 0), (1, 1), (0, 1)])  # outwards, along
 
 
 class Section:
-    """``solid``: which cells are metal, outwards by along the axis; ``cell``: their edge; the axis is the first cell's inner edge, or ``inner`` m inside of it."""
+    """``solid``: which cells are metal, outwards by along the axis; ``cell``: their edge; the axis is the first cell's inner edge, or ``inner`` m inside of it. ``young``: one for all, or one for every cell (like ``solid``)."""
 
-    def __init__(self, solid: np.ndarray, cell: float, *, young: float, density: float, poisson: float = 0.33, inner: float = 0.0):
+    def __init__(self, solid: np.ndarray, cell: float, *, young, density: float, poisson: float = 0.33, inner: float = 0.0):
         from scipy.sparse import coo_matrix
         self.solid, self.cell, self.inner = solid, cell, inner
         nr, nz = solid.shape
@@ -22,7 +22,8 @@ class Section:
         self.at = at.reshape(-1, 4)  # corners of every cell
         self.r, self.z = used // (nz + 1) * cell + inner, used % (nz + 1) * cell
         self.cells = (i, j)
-        law = young / (1 + poisson) / (1 - 2 * poisson) * (np.diag([1 - 2 * poisson] * 3 + [0.5 - poisson]) + np.pad(np.full((3, 3), poisson), (0, 1)))
+        law = 1 / (1 + poisson) / (1 - 2 * poisson) * (np.diag([1 - 2 * poisson] * 3 + [0.5 - poisson]) + np.pad(np.full((3, 3), poisson), (0, 1)))
+        stiff = np.broadcast_to(young, solid.shape)[i, j]
         n, ways = len(i), np.stack([2 * self.at, 2 * self.at + 1], axis=2).reshape(-1, 8)
         self.points, K, M = [], np.zeros((n, 8, 8)), np.zeros((n, 8, 8))
         for p in (np.array(q) for q in np.ndindex(2, 2)):
@@ -34,7 +35,7 @@ class Section:
             B[:, 0, 0::2], B[:, 1, 1::2], B[:, 2, 0::2] = slope[:, 0], slope[:, 1], shape / r[:, None]
             B[:, 3, 0::2], B[:, 3, 1::2] = slope[:, 1], slope[:, 0]
             part = 2 * np.pi * r * cell**2 / 4
-            K += np.einsum('eki,kl,elj,e->eij', B, law, B, part, optimize=True)
+            K += np.einsum('eki,kl,elj,e->eij', B, law, B, part * stiff, optimize=True)
             N = np.zeros((2, 8))
             N[0, 0::2], N[1, 1::2] = shape, shape
             M += density * part[:, None, None] * (N.T @ N)
@@ -42,7 +43,7 @@ class Section:
         rows, cols = np.repeat(ways, 8, axis=1).ravel(), np.tile(ways, (1, 8)).ravel()
         size = 2 * len(used)
         self.K, self.M = (coo_matrix((x.ravel(), (rows, cols)), shape=(size, size)).tocsc() for x in (K, M))
-        self.law, self.ways = law, ways
+        self.law, self.ways, self.stiff = law, ways, stiff
         self.axis = 2 * np.flatnonzero(self.r < 1e-9 * cell)  # nothing moves out of the axis
 
     def near(self, r=None, z=None) -> np.ndarray:
@@ -71,3 +72,30 @@ class Section:
         out = np.zeros(2 * len(self.r))
         out[free] = x
         return float(np.sqrt(w2) / 2 / np.pi), out.reshape(-1, 2)
+
+    def grow(self, strain) -> np.ndarray:
+        """N at every way that cells push with which would stretch by ``strain`` (one for all, or one for every cell) in every direction if nothing held them."""
+        each = np.broadcast_to(strain, self.solid.shape)[self.cells] * self.stiff
+        return self._sum(sum(np.einsum('eki,k,e->ei', B, self.law @ (1, 1, 1, 0), part * each) for B, _, part in self.points))
+
+    def _sum(self, each):
+        return np.bincount(self.ways.ravel(), each.ravel(), 2 * len(self.r))
+
+    def rest(self, load, held) -> np.ndarray:
+        """How far every corner goes (outwards, along) under ``load`` with ``held`` ways held."""
+        from scipy.sparse.linalg import splu
+        free, out = self.free(held), np.zeros(2 * len(self.r))
+        out[free] = splu(self.K[free][:, free].tocsc()).solve(load[free])
+        return out.reshape(-1, 2)
+
+    def stress(self, moved, strain=0.0) -> np.ndarray:
+        """Pa in the middle of every cell: outwards, along, round and shear. ``strain``: as in ``grow``."""
+        B = sum(B * (part / sum(q for _, _, q in self.points))[:, None, None] for B, _, part in self.points)
+        each = np.broadcast_to(strain, self.solid.shape)[self.cells]
+        stretched = np.einsum('eki,ei->ek', B, moved.ravel()[self.ways]) - each[:, None] * np.array([1.0, 1.0, 1.0, 0.0])
+        return (stretched @ self.law) * self.stiff[:, None]
+
+
+def mises(stress) -> np.ndarray:
+    a, b, c, d = stress.T
+    return np.sqrt(0.5 * ((a - b) ** 2 + (b - c) ** 2 + (c - a) ** 2) + 3 * d**2)

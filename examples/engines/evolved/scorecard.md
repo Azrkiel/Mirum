@@ -1,6 +1,6 @@
 # Star of 12 in 3 rows, turbocharged
 
-A prediction, not a measurement. The parts are drawn from the sizes that the loads ask for: heads, cams, covers, cooling channels and turbochargers are weighed but not drawn. Not simulated: the flow inside the cylinder, how block, heads and valve gear shake, how the heat bends the parts, oil films and wear, sealing, exhaust clean-up and noise. This engine is not ready to build.
+A prediction, not a measurement. The parts are drawn from the sizes that the loads ask for: heads, cams, covers, cooling channels and turbochargers are weighed but not drawn. Not simulated: the flow inside the cylinder, how block, heads and valve gear shake, how the heat bends block, bores and valves, wear of valve gear and turbochargers, sealing, exhaust clean-up and noise. This engine is not ready to build.
 
 | | |
 |---|---|
@@ -16,14 +16,19 @@ A prediction, not a measurement. The parts are drawn from the sizes that the loa
 | Pressure before the engine | 3.32 bar, absolute |
 | Length, width, height | 335 x 506 x 506 mm |
 | Greatest pressure in a cylinder | 166 bar |
-| Fuel into work, full power | 38.8% |
+| Air drawn in over its size, full power | 3.34 (volumetric efficiency, against the air outside) |
+| Mean power from 40 % of full speed up | 61% of full power |
+| Fuel into work, full power | 27.9% of all the fuel, 301 g/kWh |
+| of the fuel that finds air | 38.8% |
 | Fuel into work, best at half load | 36.2% |
+| Fuel into work, a day of its duty | 30.5% |
+| Hours to a rebuild, likely | 101 (62 to 141) |
 | The flame takes | 41 degrees (10 to 90 %) |
 | Hottest metal: piston, head | 348, 231 C |
 | Crankshaft: twists by itself at | 946 Hz, 13 % less to 10 % more |
 | Crankshaft: damper at its front | 0.22 kg, tuned to 901 Hz |
 
-## Checks: 58 of 58 passed
+## Checks: 60 of 60 passed
 
 | Check | | |
 |---|---|---|
@@ -61,16 +66,18 @@ A prediction, not a measurement. The parts are drawn from the sizes that the loa
 | The crankshaft stands its twisting with a cylinder that does not fire | ok | reserve 1.86 at 15,222 rpm |
 | Rods and pistons do not ring with their load | ok | at most 2.2% more load, rod, bending as it swings |
 | The piston's whole section stays cool enough, by finite volumes | ok | 348 C at the crown, 310 C at the first ring, limit 350 |
+| The head between its exhaust valves does not stay bent after the heat | ok | squeezed with 86 MPa at 231 C, it takes 136 |
+| Oil keeps the shaft off its bearings | ok | 3.6 thousandths of a mm at the thinnest, limit 0.9 |
 | Every joint leads from the tank to an injector and stands its pressure | ok |  |
 | Fuel reaches the high-pressure pumps without boiling in the line | ok | 5.6 bar arrives, it boils below 1.6 |
 | Every cylinder gets its fuel, within 2 % | ok | -0.0% to +0.0% |
 | The rail stays within 10 % of its pressure | ok | 332 to 356 bar |
 | The injectors have closed before the spark | ok | the last closes 116 degrees before the top |
-| Sparks and coils, idling | ok | within 0.26 degrees |
-| Sparks and coils, at a third of full speed | ok | within 0.33 degrees |
-| Sparks and coils, at full power | ok | within 0.69 degrees |
-| Sparks and coils, speeding up fast | ok | within 0.56 degrees |
-| Sparks and coils, at the highest speed | ok | within 0.65 degrees |
+| Sparks and coils, idling | ok | within 0.22 degrees |
+| Sparks and coils, at a third of full speed | ok | within 0.22 degrees |
+| Sparks and coils, at full power | ok | within 0.48 degrees |
+| Sparks and coils, speeding up fast | ok | within 0.42 degrees |
+| Sparks and coils, at the highest speed | ok | within 0.49 degrees |
 | In the car: room | ok |  |
 | In the car: gearbox | ok |  |
 | In the car: mounts | ok |  |
@@ -226,6 +233,65 @@ Speeds that ring it, without a damper:
 | rod, bending along the shaft | 2,946 | 10.8 | 1.00 at 2,327 rpm | nothing in this model pushes it that way |
 | piston's crown, like a drum | 8,844 | 32.6 | 1.00 at 16,292 rpm | pushed by the gas; knocking gas rings at about 7,475 Hz and could ring it |
 | crankshaft, bending between two bearings | 4,658 | 17.2 | 1.04 at 16,292 rpm | the lowest that it can be: bearings that let it lean, and every throw in step with its neighbours. A hint, not a check |
+
+## How the heat bends the parts
+
+At full power, against the sizes at 20 C. piston-shape.csv has the piston at every height; docs/engines/bending.md says what this leaves out.
+
+| | |
+|---|---|
+| The piston above its first ring has to be smaller than its bore by | 0.38 mm in an aluminium bore, 0.50 mm in one of iron |
+| At the foot of its skirt by at most | 0.19 or 0.26 mm. Makers leave 0.03 to 0.10 mm, because a skirt gives |
+| The crown rises by | 0.24 mm in the middle, 0.14 mm at its edge |
+| The groove of the first ring hangs at its outer end by | 0.30 degrees |
+| Stress in the piston from the heat alone | at most 20 MPa |
+| The gap between piston and head | closes by 0.08 mm: piston +0.24, rod +0.09, shaft +0.03, block -0.28 |
+| The head's face | would bow by 0.13 mm if nothing held it; held still, it carries 63 MPa |
+| Between the exhaust valves | squeezed with 86 MPa; it takes 136 at 231 C |
+
+## Score: 96
+
+100 is an engine that is as good as every yardstick. The weight says what a share is worth. This engine was searched for power for weight alone.
+
+| | Predicted | Yardstick | Weight |
+|---|---|---|---|
+| Power for its weight | 6034 W/kg | 5000 | 40% |
+| Power curve | 0.61 of full power | 0.70 | 15% |
+| Fuel at full power | 27.9% of the heat in the fuel | 30.0% | 10% |
+| Fuel over a day | 30.5% of the heat in the fuel | 30.0% | 15% |
+| Life | 0.32 = h / (h + 300) | 0.50 | 20% |
+
+| Factor | How it counts |
+|---|---|
+| Power for the weight | in the score |
+| Torque and power curve | in the score, as the mean power from 40 % of full speed up; at half speed also a limit |
+| Brake thermal efficiency and fuel consumption | in the score twice: at full power, and over a day of its duty |
+| Reliability | in the score, as hours to a rebuild on its duty; the crankshaft has to last for ever |
+| Mechanical stress | through the hours of bearings, rods and pistons; the crankshaft and the oil film are limits |
+| Thermal management | limits for piston, head, exhaust, radiators and charge coolers; a hot piston also costs hours |
+| Peak cylinder pressure | through the weight of the parts, their hours and knock. More of it is not better in itself |
+| Volumetric efficiency | through the power it makes |
+| Engine mass | through the power for the weight |
+| Displacement | through weight and room |
+| Operating limits | limits: piston speed, valve springs, knock, boost, twist, shaking, clearances, room in the car |
+
+## How long it lasts
+
+As a sports car, on the road and on tracks: 5 % of the time at 100 % of full speed and 100 % of full load, 10 % of the time at 80 % of full speed and 100 % of full load, 25 % of the time at 60 % of full speed and 50 % of full load, 60 % of the time at 35 % of full speed and 25 % of full load. Cold starts an hour: 1.
+
+Hours to a rebuild: likely 101 (62 to 141), about 7,056 km at 70 km/h. The range is how the published hours of real engines lay against this model; a new kind of engine can lie further off.
+
+| Part | Hours, predicted |
+|---|---|
+| Pistons | 143 |
+| Bores and rings | 1,957 |
+| Valve seats | 2,456 |
+| Bearings | 3,464 |
+| Head | 29,811 |
+| Rods | more than 100,000 |
+| All together | 142 |
+
+Thinnest oil film: 3.6 thousandths of a mm, with oil at 128 C. Fuel on such a day: 79 kg an hour.
 
 ## Weight
 
