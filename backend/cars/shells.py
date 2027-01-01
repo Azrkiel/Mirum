@@ -172,9 +172,9 @@ def panels(car) -> list:
         if long:
             rows += [(1, s * leg, (x0, xs), (z0, z0 + cover), 'side of the legs')]
         rows += [(1, s * leg, (xs, door[0]), (z0, z0 + cover), 'side of the legs')]
-        if car.plan.seats != 'line':
+        if not car.plan.narrow:
             rows += [(1, s * tw, (x0 if long else xs, x1), (z0, z0 + th), 'tunnel, side')]
-    if car.plan.seats != 'line':
+    if not car.plan.narrow:
         rows += [(2, z0 + th, (x0 if long else xs, x1), (-tw, tw), 'tunnel, top')]
     rows += [(2, z0 + cover, (x0 if long else xs, door[0]), (-leg, leg), 'cover over the legs')]
     return rows

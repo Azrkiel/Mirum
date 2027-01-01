@@ -16,6 +16,7 @@ from .tyres import G, MAKES, Make, Tyre
 INCH = 0.0254
 PLACES = ('middle', 'front', 'rear', 'both', 'pair')
 SEATS = ('side', 'stagger', 'line')
+ALONE = 'one'  # one seat in the middle: only for who asks for it, so that a search for a car for two does not save the passenger
 
 
 @dataclass(frozen=True)
@@ -23,7 +24,7 @@ class Plan:
     """What cannot be changed a little."""
     engine: motor.Engine
     place: str = 'middle'  # behind the people; in front of them; behind the rear axle; one at each end; two side by side behind the people
-    seats: str = 'side'  # two next to each other; one a little behind; one behind the other
+    seats: str = 'side'  # two next to each other; one a little behind; one behind the other; or one seat alone
     drive: str = 'rear'  # or all
     fan: bool = False  # sucks air from under a skirt
     hybrid: bool = False  # electric motors, a generator on every turbocharger's shaft and a battery
@@ -32,15 +33,21 @@ class Plan:
     tyres: str = 'car'  # what it stands on: one of ``tyres.MAKES``
     carbon: bool = False  # what is still of metal and need not be: ``carbon.swaps``
     straight: bool = False  # open pipes behind the turbochargers: no catalysts, no silencer
+    race: bool = False  # for closed tracks and records alone: nothing for comfort, light or rain, plastic for glass, a lid for doors, and fuel for a run in place of a journey
 
     @property
     def engines(self) -> int:
         return 2 if self.place in ('both', 'pair') else 1
 
+    @property
+    def narrow(self) -> bool:
+        """Who drives sits in the middle."""
+        return self.seats in ('line', ALONE)
+
     def words(self) -> str:
         where = {'middle': 'behind the seats', 'front': 'in front of the seats', 'rear': 'behind the rear axle', 'both': 'one at each end', 'pair': 'two side by side behind the seats'}[self.place]
-        seats = {'side': 'seats side by side', 'stagger': 'staggered seats', 'line': 'seats in line'}[self.seats]
-        return f'{self.engine.card["name"]} {where}, {seats}, {"all four wheels" if self.drive == "all" else "rear wheels"} driven' + (', fan' if self.fan else '') + (', hybrid with ' + {'front': 'motors at the front wheels', 'gearbox': 'a motor at the gearbox', 'both': 'motors at the front wheels and at the gearbox'}[self.motors] + {'back': ', battery behind the seats', 'knees': ', battery under the knees'}[self.pack] if self.hybrid else '') + (', open exhaust pipes' if self.straight else '') + (', carbon wherever it holds' if self.carbon else '') + (f', on {MAKES[self.tyres].words}' if self.tyres != 'car' else '')
+        seats = {'side': 'seats side by side', 'stagger': 'staggered seats', 'line': 'seats in line', ALONE: 'one seat'}[self.seats]
+        return f'{self.engine.card["name"]} {where}, {seats}, {"all four wheels" if self.drive == "all" else "rear wheels"} driven' + (', fan' if self.fan else '') + (', hybrid with ' + {'front': 'motors at the front wheels', 'gearbox': 'a motor at the gearbox', 'both': 'motors at the front wheels and at the gearbox'}[self.motors] + {'back': ', battery behind the seats', 'knees': ', battery under the knees'}[self.pack] if self.hybrid else '') + (', open exhaust pipes' if self.straight else '') + (', carbon wherever it holds' if self.carbon else '') + (', for the track alone' if self.race else '') + (f', on {MAKES[self.tyres].words}' if self.tyres != 'car' else '')
 
 
 # (name, low, high, in words)
@@ -62,12 +69,12 @@ OPEN = (
     ('lift_fast', 0.0, 0.8, 'lift coefficient of the wing for top speed'), ('flap_fast', 0.0, 0.30, 'm2 from the flaps for top speed'),
     ('fin', 0.0, 0.70, 'm2 of upright fin at the tail'), ('suck', 0.0, 45.0, 'kN that the fan presses down with'), ('suck_front', 0.35, 0.60, 'share of that on the front axle'),
     # the rest
-    ('radiator', 0.25, 1.30, 'm2 of radiator'), ('cooler', 0.10, 0.80, 'm2 of charge cooler'), ('grille', 0.15, 0.80, 'openings over the face behind them'), ('tank', 55, 120, 'litres'),
-    ('front_disc', 0.34, 0.43, 'front brake disc across'), ('rear_disc', 0.32, 0.42, 'rear brake disc across'), ('front_thick', 0.030, 0.046, 'front disc, thick'), ('rear_thick', 0.026, 0.044, 'rear disc, thick'),
+    ('radiator', 0.25, 1.30, 'm2 of radiator'), ('cooler', 0.10, 0.80, 'm2 of charge cooler'), ('grille', 0.15, 0.80, 'openings over the face behind them'), ('tank', 20, 120, 'litres'),
+    ('front_disc', 0.34, 0.44, 'front brake disc across'), ('rear_disc', 0.32, 0.44, 'rear brake disc across'), ('front_thick', 0.030, 0.046, 'front disc, thick'), ('rear_thick', 0.026, 0.044, 'rear disc, thick'),
     ('stiff_front', 1.6, 6.5, 'front springs, own frequency in Hz'), ('stiff_rear', 1.6, 6.5, 'rear springs, own frequency in Hz'), ('roll_front', 0.35, 0.72, 'share of the roll stiffness in front'),
     ('sill', 0.20, 0.42, 'height of the sills'), ('sill_wide', 0.09, 0.20, 'width of the sills'), ('ply', 0.8, 3.0, 'mm of carbon on each face of the tub'),
     ('first', 82, 125, 'km/h in first gear'), ('over', 1.00, 1.16, 'top gear, over 530 km/h at the greatest power'), ('split', 0.10, 0.45, 'share of the push that can go to the front'),
-    ('motors', 60, 750, 'kW of motors in front'), ('battery', 0.6, 12.0, 'kWh'),
+    ('motors', 60, 1100, 'kW of motors in front'), ('battery', 0.6, 12.0, 'kWh'),
     ('brake_air', 0.0, 0.10, 'm2 of openings that blow air through the four brake discs, shut for top speed'),
     ('motor_rear', 40, 600, 'kW of the motor at the gearbox'), ('motors_to', 250, 560, 'km/h up to which the front motors turn along'), ('harvest', 0.0, 1.0, 'how much electricity the exhaust makes, of the most that the engine can bear'), ('chill', 0.03, 0.50, 'm2 of radiator for battery, motors and inverters'),
 )
@@ -77,8 +84,8 @@ LOW, HIGH = np.array([r[1] for r in OPEN], float), np.array([r[2] for r in OPEN]
 
 # People: tall adults (1.88 m) with helmets
 HIP, SPINE, HEAD, LEG = 0.10, 0.60, 0.155, 0.96  # m: hip point above the floor, hip to the base of the head, half a helmet, hip to pedals
-SIDE = {'side': 0.285, 'stagger': 0.235, 'line': 0.0}
-BACK = {'side': 0.0, 'stagger': 0.30, 'line': 0.86}  # the second person sits further back
+SIDE = {'side': 0.285, 'stagger': 0.235, 'line': 0.0, ALONE: 0.0}
+BACK = {'side': 0.0, 'stagger': 0.30, 'line': 0.86, ALONE: 0.0}  # the second person sits further back
 RACK, RACKS = -0.115, tuple(k * s / 1e3 for s in (-1, 1) for k in range(90, 171, 10))  # m: the steering rack ahead of the front axle or behind it
 FLOOR = 0.037  # m of tub and floor under the people
 TRAVEL = 0.055  # m that a wheel goes up into its arch
@@ -160,6 +167,10 @@ class Built:
         lean = np.radians(v['lean'])
         long, wide = c['length'], c['width'] + (0.16 if c['turbo'] else 0.0)
         tall = c['tall'] + 0.13  # with the intake
+        drawn = c.get('drawn')  # an engine with every part drawn tells what it really takes
+        below = c['below']
+        if drawn:
+            wide, tall, below = max(wide, 2 * drawn['half']), drawn['below'] + drawn['above'], drawn['below']
         if p.place == 'pair':
             wide = 2 * wide + 0.05
         out = {'engine_long': long, 'engine_wide': wide, 'engine_tall': tall}
@@ -177,7 +188,13 @@ class Built:
         out['pack'] = (wall + 0.01, wall + 0.01 + slab)
         wall_ = wall
         wall = wall + slab
-        after = wall + tank_long + 0.055  # water and oil go in here
+        ahead = 0.055  # water and oil go in here
+        if drawn:  # a drawn engine has its pumps in front of its face; the tank has a pocket for them as deep as it can, and is longer by what that takes
+            pocket = float(np.clip(min(drawn['ahead'], tank_long - 0.05), 0.0, None))
+            out['pocket'] = pocket
+            tank_long += pocket * drawn['pocket'] / (1.05 * 0.40)
+            ahead = drawn['ahead'] + 0.010 - pocket
+        after = wall + tank_long + ahead
         front = feet + v['axle']
         if p.place in ('middle', 'pair', 'both'):
             out['rear_engine'] = (after, after + long)
@@ -191,7 +208,7 @@ class Built:
             rear = after + 0.46 + v['slack']
             box = (after, rear + 0.20)
         if e.get('rear'):  # the motor at the gearbox makes it longer
-            out['mate'] = electric.around(v['motor_rear'], 0.150 if p.place == 'front' else c['below'] + 0.012)
+            out['mate'] = electric.around(v['motor_rear'], 0.150 if p.place == 'front' else below + 0.012)
             more = out['mate'][1] + 0.014
             rear += more
             box = (box[0], box[1] + more)
@@ -202,7 +219,7 @@ class Built:
         under = lambda x: v['ride'] + v['rake'] * float(np.clip((x - front) / (rear - front), 0, 1))  # noqa: E731
         floor = under(wall) + FLOOR  # the car's underside rises to the rear, and the tub lies level on its highest place
         eyes = floor + HIP + SPINE * np.cos(lean) + 0.145
-        shaft = max(under(out[k][1]) for k in ('front_engine', 'rear_engine') if k in out) + 0.022 + c['below']  # the crankshaft above the road
+        shaft = max(under(out[k][1]) for k in ('front_engine', 'rear_engine') if k in out) + 0.022 + below  # the crankshaft above the road
         # the steering rack lies ahead of the feet; with the engine in front, ahead of that or between the two
         free = [(0.10, feet - 0.12)]
         if 'front_engine' in out:
@@ -301,19 +318,23 @@ class Built:
         r = self.tyres[1]
         z = a['floor']
         out = []
-        for n, (side, back) in enumerate(((SIDE[p.seats], 0.0), (-SIDE[p.seats], a['second']))):
-            y = 0.0 if p.seats == 'line' else side
+        for n, (side, back) in enumerate(((SIDE[p.seats], 0.0), (-SIDE[p.seats], a['second']))[:1 if p.seats == ALONE else 2]):
+            y = 0.0 if p.narrow else side
             name = ('driver', 'passenger')[n]
             lean = np.radians(v['lean'])
             wide = 0.24
             out.append(Box(f'{name}, head', (a['head'] + back - HEAD, a['head'] + back + HEAD), (y - 0.125, y + 0.125), (a['eyes'] - HEAD, a['eyes'] + HEAD)))
             out.append(Box(f'{name}, body', (a['hip'] + back - 0.05, a['hip'] + back + SPINE * np.sin(lean) + 0.10), (y - wide, y + wide), (z, z + HIP + 0.45 * np.cos(lean) + 0.10)))
-            legs = 0.17 if p.seats != 'line' or n == 0 else 0.30
+            legs = 0.17
             if p.seats != 'line' or n == 0:
                 out.append(Box(f'{name}, legs', (a['feet'] + back, a['hip'] + back), (y - legs, y + legs), (z, z + 0.36)))
         for key in ('front_engine', 'rear_engine'):
             if key in a:
                 out.append(Box(key.replace('_', ' '), a[key], (-a['engine_wide'] / 2, a['engine_wide'] / 2), (v['ride'] + 0.022, v['ride'] + 0.022 + a['engine_tall'])))
+        drawn = self.card.get('drawn')
+        if drawn and 'rear_engine' in a:  # its turbochargers stand beside the clutch
+            x = a['rear_engine'][1]
+            out.append(Box('turbochargers', (x, x + drawn['behind']), drawn['turbos'], (a['shaft'] - drawn['turbos_low'], a['shaft'] + drawn['turbos_high']), both=True))
         high = max(a['shaft'] + 0.16, r.rolling + 0.12)
         out.append(Box('gearbox', a['gearbox'], (-0.17, 0.17), (max(min(a['shaft'], r.rolling) - 0.16, v['ride'] + 0.02), high)))
         out.append(Box('tank', a['tank'], (-0.525, 0.525), (z, z + 0.40)))
@@ -391,24 +412,24 @@ class Built:
         add('rear frame and crash structure', 13.0 + self.crash['rear_kg'], a['rear'] + 0.25, z + 0.25, 'chassis')
         # body
         skin = self.shell().sized
-        glass = 1.75 if p.seats != 'line' else 1.45
+        glass = 1.75 if not p.narrow else 1.20 if p.seats == ALONE else 1.45
         middle = a['end'] * 0.52
         add('shell, floor and fenders', max(skin['skin'] - glass - 1.6, 8.0) * 2.35, middle, 0.45 * skin['height'], 'body', how='designed')
-        add('windscreen and windows', glass * 8.6, a['head'] - 0.35, 0.80 * a['top'], 'body')
-        add('doors: hinges, latches, seals', 13.0, a['hip'], z + 0.40, 'body')
+        add('windscreen and windows', glass * (4.8 if p.race else 8.6), a['head'] - 0.35, 0.80 * a['top'], 'body')
+        add('doors: hinges, latches, seals', 5.0 if p.race else 13.0, a['hip'], z + 0.40, 'body')
         area = v['span'] * v['wide'] * v['chord']
         if self.wing:
             add('wing with its drive', 3.5 + 7.5 * area, a['end'] - v['chord'] / 2, self.shell().hull(a['end'])['top'] + v['above'], 'body', how='designed')
         if v['fin'] > 0.02:
             add('fin', 0.4 + 5.0 * v['fin'], a['end'] - 0.35, self.shell().hull(a['end'])['top'] + 0.18, 'body', how='designed')
         add('moving flaps and diffuser', 4.0 + 4.0 * v['flap'], a['end'] * 0.6, v['ride'] + 0.05, 'body')
-        add('lights, wiper, cameras', 11.0, 0.35 * a['end'], 0.50, 'body')
-        add('paint, screws, glue', 13.0, middle, 0.45, 'body')
+        add('lights, wiper, cameras', 4.0 if p.race else 11.0, 0.35 * a['end'], 0.50, 'body')
+        add('paint, screws, glue', 7.0 if p.race else 13.0, middle, 0.45, 'body')
         # cabin
         seat = a['hip'] + a['second'] / 2 + 0.15
-        add('seats and belts', 21.0, seat, z + 0.28, 'cabin', how='stand-in')
-        add('steering wheel, pedals, screen', 10.0, a['feet'] + 0.45, z + 0.35, 'cabin', how='stand-in')
-        add('trim, airbags, climate', 27.0, seat - 0.3, z + 0.35, 'cabin', how='stand-in')
+        add('seats and belts', (9.5 if p.race else 10.5) * (1 if p.seats == ALONE else 2), seat, z + 0.28, 'cabin', how='stand-in')
+        add('steering wheel, pedals, screen', 7.0 if p.race else 10.0, a['feet'] + 0.45, z + 0.35, 'cabin', how='stand-in')
+        add('trim, airbags, climate' if not p.race else 'fire extinguisher, nets and fresh air', 6.0 if p.race else 27.0, seat - 0.3, z + 0.35, 'cabin', how='stand-in')
         # heat, fuel, exhaust
         pod = self.pods
         add('radiators with water', 13.0 * v['radiator'] + 0.75 * 9.0 * v['radiator'], pod['x'], pod['z'], 'cooling')
@@ -522,7 +543,7 @@ def read(data: dict) -> Built:
         numbers = {n: float(data['numbers'].get(n, LOW[NAMES.index(n)]) if n in NEWER else data['numbers'][n]) for n in NAMES}
     except (KeyError, TypeError, ValueError) as exc:
         raise ValueError(f'Not a car that Mirum saved: {type(exc).__name__} {exc}') from None
-    if plan.get('place', 'middle') not in PLACES or plan.get('seats', 'side') not in SEATS or plan.get('drive', 'rear') not in ('rear', 'all') or plan.get('motors', 'front') not in electric.MOTORS or plan.get('pack', 'back') not in electric.PACKS or plan.get('tyres', 'car') not in MAKES or set(plan) - {f.name for f in fields(Plan)}:
+    if plan.get('place', 'middle') not in PLACES or plan.get('seats', 'side') not in (*SEATS, ALONE) or plan.get('drive', 'rear') not in ('rear', 'all') or plan.get('motors', 'front') not in electric.MOTORS or plan.get('pack', 'back') not in electric.PACKS or plan.get('tyres', 'car') not in MAKES or set(plan) - {f.name for f in fields(Plan)}:
         raise ValueError('This car asks for a place, seats, a drive or something else that Mirum does not know')
     for row in OPEN:
         if not row[1] - 1e-3 <= numbers[row[0]] <= row[2] + 1e-3:
@@ -537,4 +558,4 @@ def read(data: dict) -> Built:
     return Built(Plan(**{**plan, 'engine': motor.Engine(plan['engine'], engine.card)}), numbers)
 
 
-__all__ = ['SEATS', 'PLACES', 'Built', 'Plan', 'OPEN', 'NAMES', 'decode', 'encode', 'read', 'replace', 'G']
+__all__ = ['ALONE', 'SEATS', 'PLACES', 'Built', 'Plan', 'OPEN', 'NAMES', 'decode', 'encode', 'read', 'replace', 'G']

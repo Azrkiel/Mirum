@@ -162,12 +162,12 @@ def frames(car, room: Room, gear: dict) -> list:
 
 def cabin(car, room: Room) -> list:
     """Two seats, wheel with column, pedals, a bar with a screen. Stand-ins of the right size in the right place."""
-    from .car import BACK, SIDE, SPINE
+    from .car import ALONE, BACK, SIDE, SPINE
     a, v = car.at, car.v
     out = []
     lean = np.radians(v['lean'])
-    for n, name in enumerate(('driver', 'passenger')):
-        y = 0.0 if car.plan.seats == 'line' else (SIDE[car.plan.seats] if n == 0 else -SIDE[car.plan.seats]) * MM
+    for n, name in enumerate(('driver', 'passenger')[:1 if car.plan.seats == ALONE else 2]):
+        y = 0.0 if car.plan.narrow else (SIDE[car.plan.seats] if n == 0 else -SIDE[car.plan.seats]) * MM
         dx = (0.0 if n == 0 else BACK[car.plan.seats]) * MM
         hip, z = a['hip'] * MM + dx, a['floor'] * MM
         up = np.array([np.sin(lean), np.cos(lean)])
@@ -189,7 +189,7 @@ def cabin(car, room: Room) -> list:
             outline = [(-w, wing), (-w * 0.80, 0), (w * 0.80, 0), (w, wing), (w - 9, wing + 4), (w * 0.80 - 5, 9), (-w * 0.80 + 5, 9), (-w + 9, wing + 4)]
             sections.append([(p[0] + nor[0] * q, y + s, p[1] + nor[1] * q) for s, q in outline])
         out.append((f'seat, {name}', loft(sections), 'seat'))
-    y = 0.0 if car.plan.seats == 'line' else SIDE[car.plan.seats] * MM
+    y = 0.0 if car.plan.narrow else SIDE[car.plan.seats] * MM
     lean_wheel = np.radians(24)
     c = np.array([a['hip'] * MM - 395, y, a['floor'] * MM + 455.0])
     rim = c + 158 * np.array([-np.sin(lean_wheel), 0, np.cos(lean_wheel)])

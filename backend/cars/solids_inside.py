@@ -60,7 +60,7 @@ def services(car, room: Room, gear: dict, wiring: dict) -> tuple[list, list]:
         return at + way * 0.97 * float((size_ / 2 / np.maximum(np.abs(way), 1e-6)).min())  # its plug: where the way to the fuse box leaves it
 
     y_free, where, hub = -240.0, {}, None
-    spine = p.seats != 'line' and not (p.place in ('front', 'both') and shaft < floor + 170)  # with room in the tunnel, under a shaft or without one
+    spine = not p.narrow and not (p.place in ('front', 'both') and shaft < floor + 170)  # with room in the tunnel, under a shaft or without one
 
     def electric():
         """Battery, fuse and relay box and engine control unit: (middle of the battery, its size, middle of the box)."""
@@ -70,7 +70,7 @@ def services(car, room: Room, gear: dict, wiring: dict) -> tuple[list, list]:
         if spine:  # all of it lies in the tunnel, low and in the middle
             bat = np.array([wiring['box'] * MM, 0.0, floor + size[2] / 2 + 10])
         else:
-            bat = room.settle(size, (wiring['box'] * MM if p.seats == 'line' else (a['tank'][1] + 0.12) * MM, 0.0 if p.seats == 'line' else 260.0, floor + size[2] / 2 + 10))
+            bat = room.settle(size, (wiring['box'] * MM if p.narrow else (a['tank'][1] + 0.12) * MM, 0.0 if p.narrow else 260.0, floor + size[2] / 2 + 10))
         if bat is not None:
             add('battery, 12 V', fuse([box(*zip(bat - size / 2, bat + size / 2), 6), rod(bat + (size[0] * 0.3, -size[1] * 0.25, size[2] / 2 - 3), bat + (size[0] * 0.3, -size[1] * 0.25, size[2] / 2 + 12), 8), rod(bat + (size[0] * 0.3, size[1] * 0.25, size[2] / 2 - 3), bat + (size[0] * 0.3, size[1] * 0.25, size[2] / 2 + 12), 8)]), 'battery')
         else:
@@ -381,7 +381,7 @@ def _knees(car) -> list:
     x1, z0 = (a['hip'] - 0.06) * MM, a['floor'] * MM + 14
     wide, high = 300.0, 92.0
     long = min(litres / 2 * 1e6 / wide / high, 440.0)
-    if car.plan.seats == 'line':  # one behind the other: both halves side by side under the driver
+    if car.plan.narrow:  # one behind the other: both halves side by side under the driver
         return [((x1 - long, x1), (s * 4, s * (wide * 0.55 + 4)), (z0, z0 + high)) for s in (1, -1)]
     return [((x1 - long, x1), (s * 92, s * (92 + wide)), (z0, z0 + high)) for s in (1, -1)]
 
@@ -531,7 +531,7 @@ def _people(car, room):
     room.price(((a['feet'] - 0.05) * MM, a['wall'] * MM - 15), (-t['half'] * MM, t['half'] * MM), (z, 1300), 9.0)
     for s in (-1, 1):  # and through the sills, which are hollow
         room.price((t['wide_from'] * MM, a['wall'] * MM + 30), sorted((s * (t['half'] * MM + 14), s * (t['wide'] / 2 * MM - 14))), (z, z + car.v['sill'] * MM - 10), 0.35)
-    if car.plan.seats != 'line':
+    if not car.plan.narrow:
         room.price((0.3 * a['feet'] * MM, a['wall'] * MM + 30), (-t['tunnel'][0] / 2 * MM, t['tunnel'][0] / 2 * MM), (z, z + min(t['tunnel'][1], car.v['sill']) * MM), 0.5)
     for b in car.room:
         if b.name.startswith(('driver', 'passenger')):

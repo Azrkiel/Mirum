@@ -105,7 +105,7 @@ def table(path: Path, rows: list[dict]) -> None:
 def record(car, solved=None) -> dict:
     out = {'made_by': 'mirum car', **car.record()}
     if solved:
-        out['solved'] = [{k: round(float(q[k]), 5) for k in ('drag', 'front', 'rear')} for q in solved]
+        out['solved'] = [{**{k: round(float(q[k]), 5) for k in ('drag', 'front', 'rear')}, **({'skirts': True} if q.get('skirts') else {})} for q in solved]
     return out
 
 

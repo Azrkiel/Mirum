@@ -55,9 +55,29 @@ def wheel(x, y, tyre, count=120, bevel=0.018):
     return points, np.concatenate(faces)
 
 
+def skirts(car):
+    """The chamber that a fan empties, as a closed block from under the road into the car's belly, mm: the air of the track goes round it. What the chamber's own pressure does to the car is the fan's force, which ``air.fan`` counts."""
+    q, n = car.fan, 24
+    x = np.linspace(q['middle'] - q['long'] / 2, q['middle'] + q['long'] / 2, n)
+    half, low, high = q['wide'] / 2, np.full(n, -0.08), car.floor_at(x) + 0.03
+    ring = np.stack([np.stack([x, np.full(n, y), z], -1) for y, z in ((-half, low), (half, low), (half, high), (-half, high))], 1)  # (n, 4, 3)
+    points = ring.reshape(-1, 3) * 1e3
+    i = np.arange(n - 1)[:, None] * 4
+    k = np.arange(4)[None]
+    a, b = i + k, i + (k + 1) % 4
+    sides = np.concatenate([np.stack([a, b, b + 4], -1).reshape(-1, 3), np.stack([a, b + 4, a + 4], -1).reshape(-1, 3)])
+    last = 4 * (n - 1)
+    return points, np.concatenate([sides, [[0, 2, 1], [0, 3, 2], [last, last + 1, last + 2], [last, last + 2, last + 3]]])
+
+
 def write_stl(path: Path, points, faces, scale=1 / SCALE):
     import trimesh
     trimesh.Trimesh(points * scale, faces, process=False).export(str(path))
+
+
+def skirted(car, fast=False) -> bool:
+    """Does the body stand over a fan's chamber in this setting?"""
+    return bool(car.plan.fan and not fast and car.v['suck'] > 0.5)
 
 
 def pieces(car, folder: Path, fast=False, level=(4, 5)):
@@ -69,6 +89,9 @@ def pieces(car, folder: Path, fast=False, level=(4, 5)):
     for name, t, x, track in (('fronts', car.tyres[0], car.at['front'], car.tracks[0]), ('rears', car.tyres[1], car.at['rear'], car.tracks[1])):
         write_stl(folder / f'{name}.stl', *wheel(x, track / 2, t))
         out.append(Piece(name, folder / f'{name}.stl', axle=(x * 1e3 / SCALE, t.outer / 2 * 1e3 / SCALE), radius=t.outer / 2 * 1e3 / SCALE, level=level))
+    if skirted(car, fast):
+        write_stl(folder / 'skirts.stl', *skirts(car))
+        out.append(Piece('skirts', folder / 'skirts.stl', level=level))
     return out
 
 
@@ -101,5 +124,5 @@ def solve(car, folder: Path, *, fast=False, cores=4, steps=600, keep=False, cell
     turn = (pitch - down * middle) / wb
     if not keep:
         shutil.rmtree(folder / 'case', ignore_errors=True)
-    return {'drag': drag, 'down': down, 'turn': turn, 'front': down / 2 - turn, 'rear': down / 2 + turn, 'at': pitch / down if abs(down) > 1e-3 else size['length'] / 2, 'pitch': pitch, 'swing': max(f['swing'] for f in found.values()) * k,
+    return {'skirts': skirted(car, fast), 'drag': drag, 'down': down, 'turn': turn, 'front': down / 2 - turn, 'rear': down / 2 + turn, 'at': pitch / down if abs(down) > 1e-3 else size['length'] / 2, 'pitch': pitch, 'swing': max(f['swing'] for f in found.values()) * k,
             'pieces': {n: {'drag': f['drag_area'] * k, 'pressure': f['pressure_drag'] * k, 'friction': f['friction_drag'] * k, 'down': -f['lift_area'] * k} for n, f in found.items()}}

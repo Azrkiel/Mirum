@@ -124,7 +124,7 @@ def whole(car, fast=False, solved: dict | None = None) -> dict:
     flap = v['flap_fast'] if fast else v['flap']
     height = shell.hull(a['end'])['top'] + v['above']
     front, rear = base['front'], base['rear']
-    if car.plan.fan and not fast:  # the skirts keep the air that the floor's own shape would use
+    if car.plan.fan and not fast and not base.get('skirts'):  # the skirts keep the air that the floor's own shape would use; a 3D solution that had them in it knows that already
         front, rear = (0.4 * q if q > 0 else q for q in (front, rear))
     parts = {'body and wheels': base['drag'], 'wing': w['drag'], 'flaps': flap / 7.0, 'fin': 0.011 * v['fin'], 'mirrors, gaps, lamps': 0.012}
     heat = cooling(car, 147.2 if fast else 55.0, 1.0 if fast else 0.45, fast=fast, electric=0.13 * car.electric.get('made', 0.0) if fast else 0.0)  # at top speed what the exhaust gives goes straight to the motors

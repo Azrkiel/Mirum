@@ -22,10 +22,15 @@ LIMITS = {
     'front': (0.36, 0.58), 'length': 5.0, 'height': 1.25,
     'disc': 1050.0,  # C: carbon with silicon carbide loses its bite and its skin above
     'minutes': 8.0,  # at top speed on a tank
+    'race_minutes': 3.0,  # the same for a car that only races: it reaches its top speed in half a minute, and a record takes 1.6 km each way
     'generator': 4500.0,  # W at 12 V
     'droop': 0.050,  # m that a wheel hangs out on its wishbones: so far the car may rise when the fan stops
     'gust': 0.30,  # of the front tyres' grip that may be needed to hold the car against a side wind of 6 m/s at top speed; records are driven in calmer air
 }
+
+
+def _minutes(car: Built) -> float:
+    return LIMITS['race_minutes' if car.plan.race else 'minutes']
 
 
 @lru_cache(maxsize=1)
@@ -260,7 +265,7 @@ def judge(car: Built, *, solved: tuple | None = None, detail: bool = False, hast
         sink.append(max(down, 0) * fastest * 0.75 / stiff)  # the dampers' platform takes up a quarter
     miss['floor above the road, front'] = (sink[0] + 0.022 - v['ride']) / 0.03
     miss['floor above the road, rear'] = (sink[1] + 0.022 - v['ride'] - v['rake']) / 0.03
-    miss['tank'] = 1 - v['tank'] * 0.745 / (c['fuel'] * n * share) / 60 / LIMITS['minutes']
+    miss['tank'] = 1 - v['tank'] * 0.745 / (c['fuel'] * n * share) / 60 / _minutes(car)
     miss['generator'] = car.wiring['steady'] / LIMITS['generator'] - 1
     if p.hybrid:
         miss['front motors stay cool'] = lap['motor_rms'] / max(run.motors, 1.0) / electric.STEADY - 1
