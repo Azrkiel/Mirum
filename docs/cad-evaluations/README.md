@@ -40,6 +40,10 @@ Submitters can use any CAD authoring tool that produces STEP. The grader runs tr
 
 For a model comparison, use the same cases, budget, and grader for each run. Start with at least three attempts per case and log unsuccessful attempts under their actual status. Keep raw-code or direct-CAD runs as controls for tool-assisted runs. The summary reports attempts, score coverage, pass rate, the range and mean among scored attempts, and known elapsed time, tokens, and optional dollar cost. Unreported costs stay unknown. The suite ships with tests that score the reference, accept an alternate shape, and reject damaged variants for the expected measured reason.
 
+## Run a product study
+
+Use the [manifest-first product study](product-study.md) to count every scheduled design or repair attempt, including non-submissions, and independently grade each delivered STEP.
+
 ## Grade stiffness
 
 The [50 N cantilever stiffness case](stiffness-v1.md) has a separate versioned contract and runs through the `stiffness` CLI. Its report includes the measured tip deflection, numerical qualification, and margin to the published limit.
