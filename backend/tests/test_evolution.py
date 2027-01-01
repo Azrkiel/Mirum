@@ -223,3 +223,32 @@ def test_a_kind_can_begin_from_numbers_that_are_known():
     given, other = ladder.bag[:2]
     assert given.kind == (0, 7) and np.array_equal(given.start, best) and given.value == pytest.approx(1.0, abs=0.2)
     assert other.kind == (1, 7) and not np.array_equal(other.start, best)
+
+
+def _corner(u):
+    """A bowl whose bottom lies behind two limits, one of them the worst of three planes, and a small jump on the way."""
+    u = np.asarray(u, float)
+    if u[0] > 0.98:
+        return None
+    sides = np.array([u[0] + u[1] - 0.9, 1.5 * u[0] + 0.2 * u[2] - 0.8, u[1] + 0.5 * u[3] - 0.8])
+    return float(((u - 0.8) ** 2).sum() + 1e-5 * (u[4] * 40 % 1)), np.append(sides, 0.3 - u[5])
+
+
+def test_the_last_step_follows_the_limits_to_the_bottom():
+    from evolution import slopes
+    from scipy.optimize import minimize
+    start = np.full(8, 0.35)
+    best = minimize(lambda u: ((u - 0.8) ** 2).sum(), start, constraints={'type': 'ineq', 'fun': lambda u: -_corner(u)[1]}, bounds=[(0, 0.97)] * 8).fun
+    found = slopes.down(_corner, start, rounds=25)
+    assert found['worth'] == pytest.approx(best, abs=3e-3) and found['misses'].max() < 1e-5
+    assert found['story'] == sorted(found['story'], reverse=True) and found['tried'] < 1500
+    held = slopes.down(_corner, start, rounds=5, free=np.arange(8) < 4)['numbers']
+    assert np.array_equal(held[4:], start[4:]) and not np.array_equal(held[:4], start[:4])
+
+
+def test_the_last_step_first_gets_a_design_inside_its_limits():
+    from evolution import slopes
+    found = slopes.down(_corner, np.full(8, 0.7), rounds=15)
+    assert found['story'][0] > 100 and found['misses'].max() < 1e-5
+    with pytest.raises(ValueError):
+        slopes.down(_corner, np.ones(8))

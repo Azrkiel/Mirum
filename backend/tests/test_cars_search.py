@@ -263,3 +263,11 @@ def test_finite_elements_decide_on_the_carbon_of_the_tub(saved):
     done = search.stiffened({'plan': car.plan, 'numbers': thin, 'solved': tuple(saved['solved'])})
     assert done['numbers'][k] > thin[k]
     assert twist(Built(car.plan, decode(done['numbers'])))['stiff'] >= 0.99 * LIMITS['stiff']
+
+
+def test_a_car_slides_down_its_slopes_and_keeps_its_plan():
+    u = np.full(len(NAMES), 0.5)
+    start = with_engine('flat-12', 'middle', 'side')
+    found = search.slid((start, u, None, 1, 'test'))
+    assert found.plan == start and found.value < search.score(start, u, None, whole=True) and found.tried > len(NAMES)
+    assert ((found.numbers >= 0) & (found.numbers <= 1)).all()

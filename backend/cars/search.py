@@ -27,7 +27,7 @@ from evolution.log import Log, Scored
 from . import motor
 from .car import ALONE, NAMES, PLACES, SEATS, Built, Plan, decode, encode
 from .electric import MOTORS, PACKS
-from .judge import HARDER, STAGES, Trial, judge
+from .judge import HARDER, STAGES, Trial, counts, judge
 
 
 POWER = (800e3, 2600e3)  # W of all engines together
@@ -241,6 +241,38 @@ def evolve(brief: Brief = Brief(), *, engines: list | None = None, effort: str =
         few = ladder.climb(pool, say=say, saved=note)
     grown = {q.number: Grown(q.kind, q.best, q.value, q.born, q.tried) for q in ladder.bag if np.isfinite(q.value)}
     return {'finalists': [grown[q.number] for q in few[:how['finalists']]], 'leaders': [grown[q.number] for q in leading(problem, ladder.bag, 10)], 'herd': sorted(grown.values(), key=lambda g: g.value), 'history': ladder.history, 'tried': log.count, 'ladder': ladder, 'front': ladder.front.rows()}
+
+
+def slid(task: tuple) -> Grown:
+    """One car taken down the slopes of its value, along its limits: ``evolution.slopes``. ``task``: (plan, numbers, solved, rounds, born)."""
+    from evolution import slopes
+    np.seterr(all='ignore')
+    plan, start, solved, rounds, born = task
+    names, sizes = None, None
+
+    def counted(miss):
+        return counts(miss) if miss > 0 else float(max(miss, -1e3))
+
+    def judged(u):
+        nonlocal names, sizes
+        try:
+            q = judge(Built(plan, decode(u)), solved=solved)
+        except ERRORS:
+            return None
+        if not np.isfinite(q['time']):
+            return None
+        whole, pieces = {k: counted(v) for k, v in q['misses'].items() if k not in q['pieces']}, q['pieces']
+        if names is None:
+            names, sizes = list(whole), {k: len(v) for k, v in pieces.items()}
+        new = max((v for k, v in whole.items() if k not in names), default=-1.0)  # limits that the car at the start didn't have
+        return q['time'], np.concatenate([[whole.get(k, -1.0) for k in names], [max(new, -0.05)], *(pieces[k] for k in sizes)])
+    first = score(plan, start, solved, whole=True)
+    try:
+        found = slopes.down(judged, start, rounds=rounds, again=0)
+    except ValueError:  # it has no air or no room: nothing to follow
+        return Grown(plan, np.asarray(start, float), first, born, 1)
+    value = score(plan, found['numbers'], solved, whole=True)
+    return Grown(plan, found['numbers'], value, born, found['tried']) if value < first else Grown(plan, np.asarray(start, float), first, born, found['tried'])
 
 
 # ---------------------------------------------------------------- the finalists, in 3D air

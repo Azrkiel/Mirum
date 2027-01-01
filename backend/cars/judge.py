@@ -288,11 +288,11 @@ class Trial:
         front, rear = road.loads(run, speed)
         side = road.LAPS * road.corners(run, speed)
         lean = mass * side * run.height / run.track
-        held = max(float(((front / 2 + np.minimum(lean * run.roll_front, front / 2)) / f.carries).max()), float(((rear / 2 + np.minimum(lean * (1 - run.roll_front), rear / 2)) / r.carries).max()))
-        miss['tyre load in a bend'] = held / car.make.holds / LIMITS['tyre_track'] - 1
+        held = np.concatenate([(front / 2 + np.minimum(lean * run.roll_front, front / 2)) / f.carries, (rear / 2 + np.minimum(lean * (1 - run.roll_front), rear / 2)) / r.carries])
         heat = brakes_heat(car, run, lap)
-        miss['front brakes'] = (max(heat['front']['stop'], heat['front']['track']) - LIMITS['disc']) / 400
-        miss['rear brakes'] = (max(heat['rear']['stop'], heat['rear']['track']) - LIMITS['disc']) / 400
+        pieces = {'tyre load in a bend': held / car.make.holds / LIMITS['tyre_track'] - 1, **{f'{end} brakes': (np.array([heat[end]['stop'], heat[end]['track']]) - LIMITS['disc']) / 400 for end in ('front', 'rear')}}
+        miss.update({name: float(each.max()) for name, each in pieces.items()})
+        self.out['pieces'] = pieces  # what these limits are the worst of, for a search that follows their slopes
         # springs: what the air presses down must not put the floor on the road
         fastest = 0.6 * lap['fastest'] ** 2
         sink = []
@@ -357,4 +357,4 @@ def judge(car: Built, *, solved: tuple | None = None, detail: bool = False, hast
     if q.stage < len(STAGES):
         return {'value': value, 'bad': q.crowded, 'misses': misses, 'time': np.inf}
     out = {'time': q.lap + q.back, 'lap': q.lap, 'back': q.back, 'top': q.reach, 'mass': car.mass, 'kerb': car.kerb, 'bad': q.bad, 'misses': misses, 'value': value}
-    return {**out, **q.out, 'stretch': [float(stretch(t, car.make.rated, car.make.tread, car.make.belts)) for t in car.tyres]} if detail else out
+    return {**out, **q.out, 'stretch': [float(stretch(t, car.make.rated, car.make.tread, car.make.belts)) for t in car.tyres]} if detail else {**out, 'pieces': q.out['pieces']}
