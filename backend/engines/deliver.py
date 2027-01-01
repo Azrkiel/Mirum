@@ -14,7 +14,7 @@ from .layout import Layout, name
 SPARKS = (-12, -8, -4, 0, 4, 8, 12)  # degrees earlier than the first map
 MIXTURES = (-20, -10, 0, 10, 20)  # % more fuel
 NOTE = ('A prediction, not a measurement. The parts are drawn from the sizes that the loads ask for: heads, cams, covers, cooling channels and turbochargers are weighed but not drawn. Not simulated: the flow inside '
-        'the cylinder, how block, heads and valve gear shake, how the heat bends block, bores and valves, wear of valve gear and turbochargers, sealing, exhaust clean-up and noise. This engine is not ready to build.')
+        'the cylinder in 3D (two equations stand for it), how block, heads and valve gear shake, how the heat bends block, bores and valves, wear of valve gear and turbochargers, sealing, exhaust clean-up and noise. This engine is not ready to build.')
 
 
 def _one(x) -> float:
@@ -82,6 +82,16 @@ def words(q: Layout, turbo: bool, engines: int) -> str:
     return ('Two engines, each a ' if engines == 2 else '') + (text if engines == 2 else text[0].upper() + text[1:]) + (', turbocharged' if turbo else ', naturally aspirated')
 
 
+def stirred(proof: dict) -> list:
+    """What the intake makes of the charge, for the facts; nothing for opposed pistons, whose swirl is not worked out."""
+    burn = proof['flame']
+    if 'stir' not in burn:
+        return []
+    s, speed = burn['stir'], 2 * _one(proof['found']['chamber']['stroke']) * _one(proof['found']['rpm']) / 60
+    there = float(np.interp(burn['spark'], s['angle'], s['turbulence']))
+    return [['The charge rolls over', f'{s["tumble"][(s["angle"] > -180) & (s["angle"] < burn["spark"])].max():.1f} times in a turn of the shaft at the most, before the spark'], ['Eddies at the spark', f'{there:.0f} m/s, {there / speed:.2f} of the mean piston speed, likely within a third']]
+
+
 def facts(proof: dict, v: dict, q: Layout, brief) -> list:
     f, sure = proof['found'], likely(proof, brief.engines)
     c, best = f['cycle'], proof['part_load']['efficiency'].max()
@@ -95,7 +105,7 @@ def facts(proof: dict, v: dict, q: Layout, brief) -> list:
             ['Air drawn in over its size, full power', f'{_one(c["filling"]):.2f} (volumetric efficiency, against the air outside)'], ['Mean power from 40 % of full speed up', f'{_one(f["use"]["pull"]):.0%} of full power'],
             ['Fuel into work, full power', f'{_one(f["efficiency"]):.1%} of all the fuel, {3.6e9 / (_one(f["efficiency"]) * LHV[int(_one(f["chamber"]["fuel"]))]):.0f} g/kWh'], ['of the fuel that finds air', f'{_one(f["efficiency_burned"]):.1%}'],
             ['Fuel into work, best at half load', f'{best:.1%}'], ['Fuel into work, a day of its duty', f'{_one(f["use"]["efficiency"]):.1%}'], ['Hours to a rebuild, likely', '{1:,.0f} ({0:,.0f} to {2:,.0f})'.format(*lasts(proof))], ['The flame takes', f'{proof["flame"]["length"]:.0f} degrees (10 to 90 %)'],
-            ['Hottest metal: piston, head', f'{proof["section"]["hottest"] - 273:.0f}, {proof["metal"]["head_spot"] - 273:.0f} C']]
+            *stirred(proof), ['Hottest metal: piston, head', f'{proof["section"]["hottest"] - 273:.0f}, {proof["metal"]["head_spot"] - 273:.0f} C']]
     if f['twist'][0]:
         r = f['twist'][0]
         rows.append(['Crankshaft: twists by itself at', f'{r["hz"][0]:.0f} Hz, 13 % less to 10 % more'])

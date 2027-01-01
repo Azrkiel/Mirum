@@ -28,6 +28,7 @@ What was read, all of it open, and what each figure was used for. Figures were u
 | Burned gas, energies and dissociation | [Cantera](https://cantera.org) with GRI-Mech 3.0 thermodynamics; `backend/engines/tools/burned_gas.py` makes the table |
 | Calm flame of petrol, thinned by old gas | Metghalchi and Keck 1982 ([record](https://scilit.com/publications/3d4c6b2fee842589178ebbe45b807d04)); Rhodes and Keck, [SAE 850047](https://saemobilus.sae.org/content/850047/) |
 | Calm flame of ethanol | Guelder, Symposium (International) on Combustion 19, 1982 |
+| Roll and eddies in the cylinder | Honda R&D Technical Review 27-2, see [airflow.md](airflow.md) |
 | Flame that swallows eddies | Blizard and Keck, SAE 740191; Tabaczynski, Ferguson and Radhakrishnan, [SAE 770647](https://saemobilus.sae.org/content/770647) |
 | Heat to the walls | Woschni, SAE 670931 |
 | How hot the metal gets | [heat.md](heat.md), beside SimScale's and OpenFOAM's documentation; Jens and Lottes 1951 for boiling, Stevens and Webb 1991 for the oil's jets |

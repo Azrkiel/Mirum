@@ -143,6 +143,7 @@ def burn(chamber: Chamber, state: dict, *, rpm: float, tumble: float = TUMBLE, s
     v_clear, area = chamber.volume(0.0), state['area']
     volume = v_clear + area * ways
     radii = balls.radii
+    stirred = np.interp(angles, *state['stir']) if 'stir' in state else None
     lit, m_e, m_b, turbulence = False, 0.0, 0.0, 0.0
     rows = []
     q = lambda f, *a: float(np.asarray(f(*a)).ravel()[0])  # noqa: E731
@@ -154,9 +155,11 @@ def burn(chamber: Chamber, state: dict, *, rpm: float, tumble: float = TUMBLE, s
         S = q(laminar, Tu, p, phi, spent, fuel)
         height = volume[k] / area
         big = np.clip(0.22 * height, 0.8e-3, 0.06 * np.sqrt(area))  # the large eddies fit into the gap
-        turbulence = tumble * state['piston_speed'] * (rho_u / (m / v_clear)) ** (1 / 3) if angles[k] > -60 else tumble * state['piston_speed']
-        fade = np.exp(-max(angles[k] - 5, 0) / 60)  # it dies away as the piston goes down
-        turbulence *= fade
+        if stirred is not None:
+            turbulence = tumble * stirred[k]
+        else:
+            turbulence = tumble * state['piston_speed'] * (rho_u / (m / v_clear)) ** (1 / 3) if angles[k] > -60 else tumble * state['piston_speed']
+            turbulence *= np.exp(-max(angles[k] - 5, 0) / 60)  # it dies away as the piston goes down
         nu = 1.46e-5 * (Tu / 298) ** 0.7 * 1.185 / rho_u
         small = np.sqrt(15) * big / np.sqrt(max(turbulence * big / nu, 1))
         x_new = m_b / m
