@@ -9,7 +9,7 @@ from . import road, shells, wires
 from .car import Built, read
 from .judge import LIMITS, judge
 from .suspension import design
-from .tyres import RATED, SHOWN
+from .tyres import SHOWN
 
 # How far off the numbers behind a top speed may be: one spread, as a share
 POWER = (0.86, 1.0, 1.12)  # low, likely and high, when the engine's own card has no range
@@ -20,7 +20,7 @@ LOST = 0.02  # between engine and road
 def spread(car: Built, detail: dict, *, tries: int = 400, seed: int = 0) -> dict:
     """Top speed, 0 to 400 km/h and back, and a lap, when power, drag, rolling and grip are not what is likely but what is possible."""
     rng = np.random.default_rng(seed)
-    run, c = detail['runner'], car.card
+    run, c = detail['quick'], car.card
     low, high = c['low'] / c['power'], c['high'] / c['power']
     top, why = [], []
     for _ in range(tries):
@@ -34,13 +34,13 @@ def spread(car: Built, detail: dict, *, tries: int = 400, seed: int = 0) -> dict
         why.append('gears' if v >= road.geared(one) * 0.999 else 'air')
     top = np.array(top)
     q = [float(x) * 3.6 for x in np.quantile(top, (0.05, 0.5, 0.95))]
-    return {'tries': tries, 'top_kmh': q, 'beats_measured': float((top > SHOWN).mean()), 'reaches_rated': float((top >= RATED * 0.999).mean()), 'by_gears': float(np.mean([w == 'gears' for w in why]))}
+    return {'tries': tries, 'top_kmh': q, 'beats_measured': float((top > SHOWN).mean()), 'reaches_rated': float((top >= car.make.rated * 0.999).mean()), 'by_gears': float(np.mean([w == 'gears' for w in why]))}
 
 
 def limits(car: Built, detail: dict) -> dict:
     """Top speed as each cause alone would set it, km/h."""
-    run = detail['runner']
-    share = {'tyres': RATED * 3.6, 'gears': road.geared(run) * 3.6}
+    run = detail['quick']
+    share = {'tyres': car.make.rated * 3.6, 'gears': road.geared(run) * 3.6}
     wide = replace(run, gears=tuple(g * 0.7 for g in run.gears))
     share['power against air and rolling'] = max(road.top_speed(run), road.top_speed(wide)) * 3.6
     return share
