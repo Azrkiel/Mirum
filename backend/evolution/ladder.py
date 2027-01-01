@@ -5,7 +5,7 @@ Whatever does not go on is parked with all that its strategy has learned. It is 
 Another share goes to kinds as unlike everything tried as can be found. New kinds are only held against other new ones, because a child begins where its parent ended.
 The last part of the designs goes to leaders of different families, of which fewer and fewer stay.
 
-Every decision waits for the same results whatever computer it runs on, so the same seed, budget and ``window`` give the same designs on one core or on forty."""
+Every decision waits for the same results whatever computer it runs on, so the same seed, budget and ``window`` give the same designs on one core or on many (see ``Rules.window``)."""
 from __future__ import annotations
 
 import json

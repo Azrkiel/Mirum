@@ -205,7 +205,7 @@ EFFORT = {'quick': dict(designs=15_000, first=10, heats=((5, 0.5), (2, 0.5)), fi
 
 
 def evolve(brief: Brief = Brief(), *, engines: list | None = None, effort: str = 'normal', seed: int = 0, workers: int | None = None, pool=None, say=lambda text: None, saved=lambda ladder: None, designs: int | None = None, keep: Path | None = None, library=None, plans=(), rules: Rules | None = None, go_on: bool = False) -> dict:
-    """The search for the best cars on the quick score. Same brief, engines, effort and seed give the same cars on every computer.
+    """The search for the best cars on the quick score. Same brief, engines, effort and seed give the same cars on every computer with up to 15 cores.
 
     ``designs``: how many to score, in place of what ``effort`` says. ``keep``: a folder for every design and for the search itself; with ``go_on`` the search in that folder is taken up again for so many designs more.
     ``library``: numbers of cars from earlier searches to begin near, ``plans``: some to put among the random ones."""
