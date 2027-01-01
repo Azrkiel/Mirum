@@ -307,6 +307,9 @@ class Trial:
             miss['cells stay cool in a sprint'] = back['run']['warmer'] / electric.RISES - 1
             miss['battery holds what a lap needs'] = lap['swing'] / max(run.battery, 1.0) - 1
             miss['every lap can be repeated'] = -lap['left'] / max(lap['used_j'], 1e3) - 0.03
+        if car.wing:
+            from .flex import WING, wing
+            miss['wing that stays straight'] = (wing(car, lap['fastest'])['moves'] / WING) ** (1 / 3) - 1  # by how much its chord is too short
         self.lap, self.back, bad = lap['time'], back['time'], self.bad
         self.value = float(min(self.lap + self.back, 400.0) + 1000 * bad + min(bad, 0.02) * 50)
         self.out.update(runner=run, slow=slow, fast=self.fast, lap_run=lap, back_run=back, brakes=heat, tyre_bend=float(held.max()), sink=sink, duty=duty)

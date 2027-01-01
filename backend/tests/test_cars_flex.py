@@ -1,8 +1,11 @@
 """The body in the wind: plates as in the textbook and as finite elements give them, a wing as a beam, and every panel held."""
+from dataclasses import replace
+
 import numpy as np
 import pytest
 from cars import deliver, flex, shells
 from cars.car import NAMES, PLACES, Built, decode
+from cars.judge import judge
 from hypothesis import given, settings
 from hypothesis import strategies as st
 from tests.hypothesis_profiles import examples
@@ -106,3 +109,11 @@ def test_the_scorecard_tells_of_the_worst_panel():
     text = '\n'.join(deliver.bends({'bent': found}))
     assert all(q['name'] in text for q in rows) and '-0.4 km/h' in text and 'not measured' in text
     assert len(flex.table(found)) == len(rows)
+
+
+def test_a_wing_that_bends_too_far_misses_a_limit_of_the_search():
+    v, name = {**decode(np.full(len(NAMES), 0.5)), 'span': 0.9, 'lift_fast': 0.2}, 'wing that stays straight'
+    for chord, lift, bends in ((0.12, 2.0, True), (0.44, 0.5, False)):
+        car = Built(replace(plan('w15'), race=True), {**v, 'chord': chord, 'lift': lift})
+        q = judge(car, detail=True)
+        assert (flex.wing(car, q['lap_run']['fastest'])['moves'] > flex.WING) == bends == (q['misses'][name] > 0)
