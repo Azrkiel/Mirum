@@ -1,21 +1,25 @@
 """Engines that grow: from random layouts with random numbers to a few that stand every check.
 
 1. Random ideas (how many shafts, spokes, rows, which angle, with or without turbochargers, which fuel, one engine or two), each with its numbers searched for a short while.
-2. The best ideas have children: one spoke more, a row less, another angle, a turbocharger added. A child starts from its parent's numbers. Now and then a new random idea comes in. Weak ones go.
-3. The best few of different kinds are searched for longer.
+2. They climb a ladder (``evolution.ladder``). The best have children: one spoke more, a row less, another angle, a turbocharger added. A child starts from its parent's numbers. A third of all engines goes to ideas unlike any before. Weak ideas are parked, never dropped.
+3. The leaders of different kinds are searched for longer.
 4. They are searched on with the slow method: pressure waves in every pipe and a flame in every chamber (``prove.py``). Only what stands there counts.
 
 No engine that exists is read here, neither as a start nor as a shape."""
 from __future__ import annotations
 
 import os
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from contextlib import nullcontext
 from dataclasses import dataclass, replace
+from pathlib import Path
 
 import numpy as np
 
-from . import engine, prove
+from evolution.ladder import Ladder, Rules
+from evolution.log import Log, Scored
+
+from . import cycle, engine, prove
 from .engine import OPEN, Brief
 from .evolve import Evolution
 from .gas import FUELS
@@ -117,24 +121,61 @@ def _for(brief: Brief, idea: Idea) -> Brief:
     return replace(brief, engines=idea.engines, fuel=FUELS[idea.fuel])
 
 
-def grow(task: tuple) -> Grown:
-    """The numbers of one idea, searched for some generations."""
-    idea, start, sigma, rounds, many, seed, brief, born = task
-    np.seterr(all='ignore')
-    b, n, rng = _for(brief, idea), len(OPEN[idea.layout.kind]), np.random.default_rng(seed)
+class Engines:
+    """What ``evolution.ladder`` asks of a problem, for engines. A kind is an ``Idea``. All layouts of a job go through the cycle together, which takes a fifth of the time that one after the other takes."""
+    name, checks, impossible, guess = 'engine', 1, np.inf, 1  # nothing ends early: every number of an engine comes out of the same run
+    rules = Rules(first=36, rung=4, eta=3.0, protect=1, sigma=(0.25, 0.14, 0.10, 0.08), window=5, pack=8)
 
-    def score(u, cycles=5):
-        return engine.value(engine.judge(engine.decode(u, idea.layout, b, idea.turbo), idea.layout, idea.turbo, b, fuel=idea.fuel, cycles=cycles), b)
-    if start is None or len(start) != n:
-        u = rng.random((3 * many, n))
-        start = u[np.argmin(score(u, 4))]
-    walk = Evolution(start, sigma=sigma, many=many, seed=seed)
-    for _ in range(rounds):
-        walk.tell(score(walk.ask()))
-        if walk.spread < 2e-3:
-            break
-    final = float(score(np.stack([walk.best, start]), 8)[0])
-    return Grown(idea, walk.best, final, born)
+    def __init__(self, brief: Brief, *, many: int = 64):
+        self.brief, self.many, self.starts = brief, many, 3 * many
+
+    def random(self, rng) -> Idea:
+        return random_idea(rng, self.brief)
+
+    def child(self, rng, idea: Idea) -> Idea:
+        return child(rng, idea, self.brief)
+
+    def key(self, idea: Idea) -> str:
+        return idea.words()
+
+    def family(self, idea: Idea) -> tuple:
+        q = idea.layout
+        return q.kind, q.spokes, q.shafts, idea.turbo, idea.engines
+
+    def traits(self, idea: Idea) -> dict:
+        q = idea.layout
+        return {'kind': q.kind, 'spokes': q.spokes, 'rows': q.rows, 'shafts': q.shafts, 'gap': None if q.gap is None else round(q.gap / 25), 'turbo': idea.turbo, 'engines': idea.engines, 'fuel': idea.fuel}
+
+    def carry(self, parent: Idea, numbers, idea: Idea):
+        """A child starts from its parent's numbers, unless it is built in another way and has other numbers."""
+        return numbers if len(OPEN[parent.layout.kind]) == len(OPEN[idea.layout.kind]) else None
+
+    def random_points(self, idea: Idea, rng, library=None) -> np.ndarray:
+        return rng.random((self.starts, len(OPEN[idea.layout.kind])))
+
+    def score(self, tasks) -> list:
+        table = cycle.Table(len(tasks))
+
+        def one(task):
+            idea, points, _ = task
+            np.seterr(all='ignore')
+            b = _for(self.brief, idea)
+            found = engine.judge(engine.decode(points, idea.layout, b, idea.turbo), idea.layout, idea.turbo, b, fuel=idea.fuel, cycles=5)
+            n = len(points)
+            misses = [{name: float(m[k]) for name, m in found['misses'].items()} for k in range(n)]
+            goals = [(-float(found['per_kg'][k]) / 1e3, -float(found['efficiency'][k])) if found['bad'][k] <= 1e-9 else None for k in range(n)]
+            return Scored(engine.value(found, b), np.ones(n), misses, goals)
+        with ThreadPoolExecutor(len(tasks)) as side:
+            return list(side.map(lambda task: table.sit(lambda: one(task)), tasks))
+
+    def tell(self, value: float) -> str:
+        return f'{-value:.2f} kW per kg' if self.brief.goal == 'power-to-weight' and value < 0 else f'value {value:.2f}'
+
+    def record(self, idea: Idea) -> dict:
+        return {'layout': idea.layout.record(), 'turbo': idea.turbo, 'fuel': idea.fuel, 'engines': idea.engines}
+
+    def read(self, data: dict) -> Idea:
+        return Idea(**{**data, 'layout': Layout(**data['layout'])})
 
 
 def refine(task: tuple) -> dict:
@@ -165,76 +206,23 @@ def refine(task: tuple) -> dict:
     return {'idea': idea, 'quick': grown.value, 'steps': steps, **best}
 
 
-EFFORT = {'quick': dict(ideas=18, rounds=2, children=12, keep=6, first=4, later=5, last=10, many=48, finalists=2, turns=1, slow=3, few=12),
-          'normal': dict(ideas=72, rounds=6, children=24, keep=9, first=6, later=8, last=40, many=64, finalists=4, turns=2, slow=6, few=16),
-          'deep': dict(ideas=160, rounds=10, children=40, keep=12, first=8, later=12, last=90, many=80, finalists=6, turns=3, slow=10, few=20)}
+EFFORT = {'quick': dict(designs=20_000, first=18, heats=((5, 0.5), (2, 0.5)), finalists=2, turns=1, slow=3, few=12),
+          'normal': dict(designs=160_000, first=36, heats=((10, 0.4), (5, 0.3), (4, 0.3)), finalists=4, turns=2, slow=6, few=16),
+          'deep': dict(designs=700_000, first=72, heats=((16, 0.4), (10, 0.3), (6, 0.3)), finalists=6, turns=3, slow=10, few=20)}
 
 
-def evolve(brief: Brief, *, effort: str = 'normal', seed: int = 0, workers: int | None = None, pool=None, say=lambda text: None) -> dict:
-    """The whole search, on ``pool`` or on as many processes as there are ``workers``. Same brief, effort and seed give the same engines."""
-    how, rng = EFFORT[effort], np.random.default_rng(seed)
+def evolve(brief: Brief, *, effort: str = 'normal', seed: int = 0, workers: int | None = None, pool=None, say=lambda text: None, designs: int | None = None, keep: Path | None = None, ideas=(), rules: Rules | None = None, go_on: bool = False) -> dict:
+    """The whole search, on ``pool`` or on as many processes as there are ``workers``. Same brief, effort and seed give the same engines.
+
+    ``designs``: how many to score, in place of what ``effort`` says. ``keep``: a folder for every design and for the search itself; with ``go_on`` the search in that folder is taken up again for so many designs more. ``ideas``: some to put among the random ones."""
+    how = EFFORT[effort]
     workers = workers or max(1, (os.cpu_count() or 2) - 1)
-    history, count = [], [0]
-
-    def seeds():
-        count[0] += 1
-        return seed * 100003 + count[0]
+    problem, log, designs = Engines(brief), Log(keep), designs or how['designs']
     with ProcessPoolExecutor(workers) if pool is None else nullcontext(pool) as pool:
-        ideas = []
-        while len(ideas) < how['ideas']:
-            idea = random_idea(rng, brief)
-            if idea not in ideas:
-                ideas.append(idea)
-        say(f'{len(ideas)} random engines')
-        herd = list(pool.map(grow, [(i, None, 0.25, how['first'], how['many'], seeds(), brief, 'random') for i in ideas]))
-        herd = _best(herd, how['keep'])
-        history.append(_note(0, herd))
-        for r in range(how['rounds']):
-            tasks = [(g.idea, g.numbers, 0.10, how['later'], how['many'], seeds(), brief, g.born) for g in herd]
-            for k in range(how['children']):
-                parent = herd[min(int(rng.exponential(len(herd) / 3)), len(herd) - 1)]
-                if k % 6 == 5:
-                    tasks.append((random_idea(rng, brief), None, 0.25, how['first'] + how['later'], how['many'], seeds(), brief, 'random'))
-                else:
-                    tasks.append((child(rng, parent.idea, brief), parent.numbers, 0.14, how['later'], how['many'], seeds(), brief, parent.idea.words()))
-            herd = _best(herd + list(pool.map(grow, tasks)), how['keep'])
-            history.append(_note(r + 1, herd))
-            say(f'Generation {r + 1}: {herd[0].idea.words()}, {_tell(herd[0], brief)}')
-        few = _different(herd, how['finalists'])
-        few = sorted(pool.map(grow, [(g.idea, g.numbers, 0.08, how['last'], how['many'], seeds(), brief, g.born) for g in few]), key=lambda g: g.value)
-        history.append(_note(how['rounds'] + 1, few))
+        ladder = Ladder.read(keep, problem, budget=designs, log=log) if go_on else Ladder(problem, budget=designs, seed=seed, rules=rules or replace(Engines.rules, first=how['first'], heats=how['heats']), log=log, kinds=ideas)
+        few = ladder.climb(pool, say=say, saved=(lambda q: q.save(keep)) if keep else lambda q: None)[:how['finalists']]
         say(f'{len(few)} finalists go on with pressure waves and flames')
-        finalists = sorted(pool.map(refine, [(g, brief, how['turns'], how['slow'], how['few'], seeds()) for g in few]), key=lambda f: f['value'])
+        finalists = sorted(pool.map(refine, [(Grown(q.kind, q.best, q.value, q.born), brief, how['turns'], how['slow'], how['few'], seed * 100003 + 50000 + k) for k, q in enumerate(few)]), key=lambda f: f['value'])
     for f in finalists:
         say(f'{f["idea"].words()}: {f["per_kg"] / 1e3:.2f} kW per kg, {f["power"] / 1e3:.0f} kW' + (f', but {len(f["misses"])} limits missed' if f['bad'] > 0 else ''))
-    return {'finalists': finalists, 'history': history, 'judged': count[0]}
-
-
-def _best(herd, keep):
-    """The best, each idea once and no layout more than twice, so that the herd stays mixed."""
-    out, seen = [], {}
-    for g in sorted(herd, key=lambda g: g.value):
-        q = g.idea.layout
-        family = (q.kind, q.spokes, q.shafts, g.idea.turbo, g.idea.engines)
-        if any(g.idea == o.idea for o in out) or seen.get(family, 0) >= 2:
-            continue
-        seen[family] = seen.get(family, 0) + 1
-        out.append(g)
-    return out[:keep]
-
-
-def _different(herd, count):
-    out = []
-    for g in herd:
-        q = g.idea.layout
-        if all((q.kind, q.spokes, q.shafts, g.idea.engines) != (o.idea.layout.kind, o.idea.layout.spokes, o.idea.layout.shafts, o.idea.engines) for o in out):
-            out.append(g)
-    return (out + [g for g in herd if g not in out])[:count]
-
-
-def _tell(g: Grown, brief: Brief) -> str:
-    return f'{-g.value:.2f} kW per kg' if brief.goal == 'power-to-weight' and g.value < 0 else f'value {g.value:.2f}'
-
-
-def _note(r, herd):
-    return {'generation': r, 'herd': [{'layout': g.idea.words(), 'value': round(g.value, 4), 'from': g.born} for g in herd]}
+    return {'finalists': finalists, 'history': ladder.history, 'judged': log.count, 'ladder': ladder, 'front': ladder.front.rows()}

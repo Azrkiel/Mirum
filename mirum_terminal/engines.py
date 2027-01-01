@@ -56,11 +56,14 @@ def brief(args, engines: int | None = None):
     return Brief(power=args.power * 1e3, most=args.most * 1e3, fuel=args.fuel, air=args.air, engines=engines or (0 if args.engines == 'any' else int(args.engines)))
 
 
-def search(wanted, *, effort: str, seed: int, cores: int | None, say) -> dict:
+def search(wanted, *, effort: str, seed: int, cores: int | None, say, log: Path | None = None, go_on: bool = False) -> dict:
     use_backend()
     from engines.search import evolve
     with _many(cores) as pool:
-        found = evolve(wanted, effort=effort, seed=seed, pool=pool, say=say)
+        try:
+            found = evolve(wanted, effort=effort, seed=seed, pool=pool, say=say, keep=log, go_on=go_on)
+        except (ValueError, OSError) as exc:
+            raise SizeError(str(exc)) from None
     if not found['finalists'][0]['bad'] <= 0.05:
         raise SizeError('No engine that keeps to the limits turned up. Give it more effort (--effort deep), or ask for less power')
     return found
@@ -117,9 +120,11 @@ def engine(screen, args) -> tuple[Path, bool]:
     if args.engine:
         data, wanted = read(args.engine), brief(args, 1)
     else:
+        if args.go_on and not (args.log and (args.log / 'ladder.json').is_file()):
+            raise SizeError('--go-on needs --log with the folder of a search that Mirum kept')
         wanted = brief(args)
         screen.line(f'\nGrowing engines from random ones, for the most power for their weight, {args.power:g} to {args.most:g} kW. Press Ctrl+C to stop.')
-        found = search(wanted, effort=args.effort, seed=args.seed, cores=args.cores, say=screen.progress)
+        found = search(wanted, effort=args.effort, seed=args.seed, cores=args.cores, say=screen.progress, log=args.log, go_on=args.go_on)
         screen.line('\nThe finalists, by the slow method:')
         for f in found['finalists']:
             screen.line(f'  {f["idea"].words()}: {f["per_kg"] / 1e3:.2f} kW per kg, {f["power"] / 1e3:.0f} kW' + ('' if f['bad'] <= 0.02 else ', misses a limit: ' + ', '.join(f['misses'])))

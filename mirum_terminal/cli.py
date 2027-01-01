@@ -991,7 +991,7 @@ def race(screen: Screen, args) -> bool:
         folder, result = racing.make(racing.read(args.car), root=args.out, beat=args.beat, say=screen.progress)
     else:
         screen.line(f'\nSearching for {args.minutes:g} minutes, from random cars, within the {args.season} rules. Press Ctrl+C to stop.')
-        found = racing.search(args.season, args.minutes, cores=args.cores, seed=args.seed, say=screen.progress)
+        found = racing.search(args.season, args.minutes, cores=args.cores, seed=args.seed, say=screen.progress, log=args.log)
         screen.line()
         for way in dict.fromkeys(d['name'] for d in found):
             screen.line(f'  Wheels {way}: {min(d["value"] for d in found if d["name"] == way):.3f} s')
@@ -1083,7 +1083,8 @@ def parser() -> argparse.ArgumentParser:
     raced.add_argument('--season', choices=['2025', '2026', '2027'], default='2025', help='whose rules (TSA high school)')
     raced.add_argument('--minutes', type=float, default=20.0, help='how long to search; more finds faster cars')
     raced.add_argument('--beat', type=float, metavar='SECONDS', help='a time over 20 m to compare with; the search does not use it')
-    raced.add_argument('--cores', type=int, help='how many searches at once')
+    raced.add_argument('--log', type=Path, metavar='FOLDER', help='keep every car of the search in this folder, the losers too')
+    raced.add_argument('--cores', type=int, help='how many cores to use')
     raced.add_argument('--seed', type=int, default=1, help='another number starts from other random cars')
     raced.add_argument('--out', type=Path, metavar='FOLDER', help='where to save (a new folder is made inside it)')
     raced.add_argument('--no-view', action='store_true', help='do not open the 3D view')
@@ -1100,6 +1101,8 @@ def parser() -> argparse.ArgumentParser:
     grown.add_argument('--air', choices=['any', 'natural', 'turbo'], default='any', help='with turbochargers, without, or whatever turns out best')
     grown.add_argument('--engines', choices=['1', '2', 'any'], default='any', help='one engine in the car, two that share the work, or whatever turns out best')
     grown.add_argument('--effort', choices=['quick', 'normal', 'deep'], default='normal', help='how long to search: minutes, half an hour, or a night')
+    grown.add_argument('--log', type=Path, metavar='FOLDER', help='keep every engine of the search in this folder, the losers too, with all that is needed to go on with it later')
+    grown.add_argument('--go-on', action='store_true', help='take up the search in --log again instead of starting a new one')
     grown.add_argument('--cores', type=int, help='how many cores to use')
     grown.add_argument('--seed', type=int, default=1, help='another number starts from other random engines')
     grown.add_argument('--no-solid', action='store_true', help='leave out the moving parts as solids (STEP)')

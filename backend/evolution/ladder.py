@@ -35,6 +35,7 @@ class Rules:
     heats: tuple = ((10, 0.4), (5, 0.3), (3, 0.3))  # leaders, and their share of that
     leaders: int = 6  # parents come from so many
     sigma: tuple = (0.25, 0.16, 0.09, 0.06)  # first steps of a new kind, of a child, of a strategy that starts again, and the least of those
+    restart: bool = True  # a strategy starts again with smaller steps on every rung, and not only when it has arrived
     window: int = 16  # jobs on their way at a time; what comes next waits for the one before these
     pack: int = 1  # islands in a job
 
@@ -65,8 +66,9 @@ def leading(problem, bag: list, count: int) -> list:
 class Ladder:
     """One search. ``climb`` runs it; ``save`` and ``read`` keep it for another day."""
 
-    def __init__(self, problem, *, budget: int, seed: int = 0, rules: Rules | None = None, log: Log | None = None, library=None, kinds=()):
+    def __init__(self, problem, *, budget: int, seconds: float | None = None, seed: int = 0, rules: Rules | None = None, log: Log | None = None, library=None, kinds=()):
         self.problem, self.budget, self.seed, self.rules = problem, int(budget), seed, rules or problem.rules
+        self.seconds = seconds  # with this the budget is whatever so much time allows on this computer, and no two searches are the same
         self.log, self.library, self.ask = log or Log(), library, list(kinds)  # ``kinds``: some to try among the random ones, for a test or because somebody believes in them
         self.log.checks = problem.checks
         self.rng, self.bag, self.front, self.history = np.random.default_rng(seed), [], Front(), []
@@ -87,7 +89,7 @@ class Ladder:
         return max((k for k, n in enumerate(self.reach) if q.rounds >= n), default=-1)
 
     def _free(self, q: Island) -> bool:
-        return q.number not in self.going and not q.arrived
+        return q.number not in self.going and not q.arrived(self.problem)
 
     def _earned(self):
         """(the island that has earned its next rung, the highest first, its generations)."""
@@ -121,7 +123,7 @@ class Ladder:
     def _child(self) -> tuple:
         rules, rng = self.rules, self.rng
         lead = leading(self.problem, self.bag, rules.leaders)
-        if not lead:
+        if not lead or self.problem.child is None:
             return self._new()
         parent = lead[min(int(rng.exponential(max(len(lead) / 3, 1))), len(lead) - 1)]
         for _ in range(20):
@@ -136,7 +138,9 @@ class Ladder:
     def _again(self, q: Island) -> Island:
         """An island before its next rung: its strategy starts again from its best design with smaller steps."""
         s = self.rules.sigma
-        q.renew(self._seed(), min(s[2], max(q.walk.sigma, s[3])) if q.rounds > 1 else q.walk.sigma)
+        if not self.rules.restart and not q.arrived(self.problem):
+            return q
+        q.renew(self.problem, self._seed(), min(s[2], max(q.walk.sigma, s[3])) if q.rounds > 1 else q.walk.sigma)
         return q
 
     def _next(self) -> tuple:
@@ -192,7 +196,6 @@ class Ladder:
     def climb(self, pool, *, say=lambda text: None, saved=lambda ladder: None, every: float = 120.0) -> list:
         """Runs until the budget is used. Returns the leaders, best first. ``saved`` is called every so many seconds and at the end."""
         rules, self.queue, began, last, told = self.rules, deque(), time.time(), time.time(), 0
-        open_ = (1 - rules.final) * self.budget
         waiting, beginning = [], not self.bag
         if beginning:
             first = list(self.ask)
@@ -206,9 +209,9 @@ class Ladder:
             self.on_new += sum(n for _, n in waiting) * self.problem.many
             say(f'{len(first)} random kinds')
         self._note('start')
-        while self.given < open_ or waiting:
+        while self.given < self._open(began) or waiting:
             rows = []
-            while len(rows) < rules.pack and (waiting or self.given + sum(n for _, n, _ in rows) * self.problem.many < open_):
+            while len(rows) < rules.pack and (waiting or self.given + sum(n for _, n, _ in rows) * self.problem.many < self._open(began)):
                 q, n = waiting.pop(0) if waiting else self._next()
                 self.going[q.number] = q
                 rows.append((q, n, 0.0))
@@ -227,8 +230,9 @@ class Ladder:
                 last = time.time()
                 saved(self)
         self._all_in()
-        few = self.bag
+        open_, few = self._open(began), self.bag
         for count, share in rules.heats:
+            self._open(began)
             few = leading(self.problem, few, count)
             n = max(int(share * (self.budget - open_) / max(len(few), 1) / self.problem.many), 1)
             self._note('leaders', few)
@@ -243,6 +247,13 @@ class Ladder:
         self.log.save()
         saved(self)
         return leading(self.problem, few, len(few))
+
+    def _open(self, began: float) -> float:
+        """So many designs are given out before the leaders get the rest."""
+        gone = time.time() - began
+        if self.seconds and self.log.count and gone > 0.02 * self.seconds:
+            self.budget = int(self.log.count / gone * self.seconds)
+        return (1 - self.rules.final) * self.budget
 
     def _all_in(self):
         while self.queue:
@@ -283,8 +294,7 @@ class Ladder:
                 number, key = name.split(':', 1)
                 more.setdefault(int(number), {})[key] = arrays[name]
         for row in data['islands']:
-            q = Island.read(row, more.get(row['number'], {'story': np.array([])}), problem.read(row['kind']))
-            out.bag.append(q)
+            out.bag.append(Island.read(row, more.get(row['number'], {'story': np.array([])}), problem))
         for row in data['front']:
             out.front.add(row['kind'], tuple(row['family']), row['goals'], row['numbers'])
         return out

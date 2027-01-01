@@ -34,50 +34,20 @@ def test_minutes_and_time_have_limits(said, tmp_path, capsys):
     assert said[0] in capsys.readouterr().err and not list(tmp_path.iterdir())
 
 
-def test_a_search_goes_on_from_the_best_layout_and_gives_whole_records(monkeypatch):
-    """The two halves of a search, with the hunting itself replaced: every layout once from random cars, then the best two again."""
-    asked, told = [], []
-    late = [(True, True, 1, 4, 0.9)] * 6  # what a search told before it was done, read after that
+def test_a_search_gives_the_fastest_cars_first_or_says_that_there_is_none(monkeypatch, tmp_path):
+    import contextlib
+    use_backend()
+    from dragsters.race import search
+    asked = []
 
-    class Now:
-        def __init__(self, *a, **k): pass
-        def __enter__(self): return self
-        def __exit__(self, *a): return False
-
-        def submit(self, function, *job):
-            season, front, rear, seed, minutes, start, _ = job
-            asked.append((front, rear, start))
-            value = 0.85 + 0.01 * front + 0.02 * rear - (0.03 if start else 0)
-
-            class Done:
-                done = staticmethod(lambda: True)
-                result = staticmethod(lambda: {'layout': [season, front, rear], 'name': f'{front} {rear}', 'seed': seed, 'tried': 5, 'value': value, 'u': [value], 'car': {'season': season}})
-            return Done()
-
-    class Ways:
-        def Manager(self):
-            import queue
-
-            class M:
-                @staticmethod
-                def Queue():
-                    class Q:
-                        def get(self, timeout):
-                            if not late:
-                                raise queue.Empty
-                            return late.pop()
-                    return Q()
-                __enter__ = lambda self: self  # noqa: E731
-                __exit__ = lambda self, *a: False  # noqa: E731
-            return M()
-    import multiprocessing
-    monkeypatch.setattr(racing, 'ProcessPoolExecutor', Now)
-    monkeypatch.setattr(multiprocessing, 'get_context', lambda kind: Ways())
-    found = racing.search('2025', 1, cores=4, say=told.append)
-    assert [a[:2] for a in asked[:4]] == [(True, True), (True, False), (False, True), (False, False)] and all(a[2] is None for a in asked[:4])
-    assert {a[:2] for a in asked[4:]} == {(False, False), (True, False)} and all(a[2] for a in asked[4:])
-    assert found[0]['value'] == min(f['value'] for f in found) and len(found) == 8
-    assert max(int(t.split()[0]) for t in told) == 5 * 4  # all of the first half, and none of them twice
+    def race(season, **how):
+        asked.append((season, how['minutes'], how['keep']))
+        return {'cars': [{'value': 0.85, 'name': 'front in, rear out', 'car': {}}] if season == '2025' else []}
+    monkeypatch.setattr(search, 'search', race)
+    monkeypatch.setattr(racing, '_many', lambda cores: contextlib.nullcontext())
+    assert racing.search('2025', 3, log=tmp_path)[0]['value'] == 0.85 and asked == [('2025', 3, tmp_path)]
+    with pytest.raises(SizeError, match='more minutes'):
+        racing.search('2026', 1)
 
 
 def test_a_refused_car_gives_way_to_the_next_one(monkeypatch, tmp_path):

@@ -114,17 +114,6 @@ def test_the_belly_close_to_the_track_ahead_of_the_wheels_hides_them():
 
 # ------------------------------------------------------------------ the search
 
-def test_the_strategy_finds_the_bottom_of_a_narrow_valley():
-    from dragsters.race.search import evolve
-
-    def valley(u):
-        x = (u - 0.3) @ np.linalg.qr(np.random.default_rng(0).standard_normal((8, 8)))[0]
-        return float((np.logspace(0, 4, 8) * x**2).sum()), {}
-    best, value, story = evolve(valley, np.full(8, 0.8), sigma=0.3, rounds=400, many=12, rng=np.random.default_rng(1))
-    assert value < 1e-6 and best == pytest.approx(np.full(8, 0.3), abs=2e-3)
-    assert [v for v, _ in story] == sorted((v for v, _ in story), reverse=True)
-
-
 def test_no_car_is_given_to_the_search():
     """Every start is random, and the first cars tried are far from legal."""
     from dragsters.race.search import Layout, aim, open_numbers
@@ -153,13 +142,32 @@ def test_a_random_car_is_brought_near_the_rules():
     assert broken(decode(near, layout))[0] < 2 and waviness(decode(near, layout)) < 40
 
 
-def test_a_search_stops_on_time():
+class Here:
+    map = staticmethod(map)
+
+
+def test_a_search_stops_on_time(tmp_path):
     import time
 
-    from dragsters.race.search import Layout, hunt
-    began = time.monotonic()
-    found = hunt(Layout('2025', True, True), 1, minutes=0.05)
-    assert time.monotonic() - began < 12 and found['tried'] > 5 and found['car'] is None and len(found['u']) == 62
+    from dragsters.race.search import Dragsters, search
+    from evolution import log
+    from evolution.ladder import Rules
+    began, rules = time.monotonic(), Rules(first=2, rung=2, most=1, heats=((1, 1.0),), window=1, sigma=Dragsters.rules.sigma, restart=False)
+    found = search('2025', minutes=0.05, seed=1, pool=Here, keep=tmp_path, rules=rules)
+    assert time.monotonic() - began < 30 and found['tried'] > 100
+    designs = log.read(tmp_path)
+    assert len(designs['value']) == found['tried'] and designs['numbers'].shape[1] == 62
+    assert all(name for name in designs['missed'][designs['value'] > 10][:, 0])  # every car that broke a rule says which
+
+
+def test_a_search_gives_the_same_cars_again_and_no_kind_of_wheels_is_forgotten():
+    from dragsters.race.search import Dragsters, search
+    from evolution.ladder import Rules
+    rules = Rules(first=4, rung=1, most=1, heats=((2, 1.0),), window=3, sigma=Dragsters.rules.sigma, restart=False)
+    a, b = (search('2025', designs=400, seed=2, pool=Here, rules=rules) for _ in range(2))
+    assert [(q.kind, q.value) for q in a['ladder'].bag] == [(q.kind, q.value) for q in b['ladder'].bag]
+    assert len({Dragsters('2025').family(q.kind) for q in a['ladder'].bag}) == 4
+    assert all(c['car'] for c in a['cars'])
 
 
 def test_a_found_car_keeps_to_the_rules(season_car):
