@@ -1,0 +1,12 @@
+language mirum "0.10";
+design wing {
+  sketch plan {
+    plane = "XY";
+    offset = 0 mm;
+    profile = [["start", 0 mm, 0 mm],
+      ["line", "u", 150 mm, "v", 0 mm],
+      ["line", "u", 105 mm, "v", 550 mm],
+      ["line", "u", 15 mm, "v", 550 mm], ["close"]];
+  }
+  extrude datum { profile = plan; distance = 1 mm; }
+}
