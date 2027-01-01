@@ -3,6 +3,7 @@ import contextlib
 import copy
 import io
 import json
+from dataclasses import MISSING, fields
 
 import pytest
 
@@ -52,7 +53,10 @@ def test_a_car_is_judged_from_its_file(file, tmp_path):
     for name in ('car.json', 'weights.csv', 'wiring.csv', 'wiring.cir', 'lap.csv', 'suspension.csv'):
         assert (folder / name).stat().st_size > 100
     assert '| **no** |' in card and 'A prediction, not a measurement' in card
-    assert cars.read(folder)['plan'] == cars.read(file)['plan']
+    use_backend()
+    from cars.car import Plan
+    left_out = {f.name: f.default for f in fields(Plan) if f.default is not MISSING}
+    assert cars.read(folder)['plan'] == {**left_out, **cars.read(file)['plan']}  # a file from before a choice existed is still the same car
 
 
 def test_another_engine_goes_into_a_given_car(file, tmp_path):

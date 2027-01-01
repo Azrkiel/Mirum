@@ -5,6 +5,7 @@ import cadquery as cq
 import numpy as np
 
 from .forms import ball, box, fuse, mirrored, one, plate, ring_y, rod, vec
+from .suspension import disc_middle
 
 MM = 1e3
 
@@ -56,10 +57,7 @@ def corner(car, end, made, travel=0.0) -> list:
     at = cq.Location(vec(c))
     disc, thick = v[f'{end}_disc'] * MM, v[f'{end}_thick'] * MM
     w = t.width / 2 * MM * 0.90
-    plane = w * 0.80 * 0.55 - 52 - thick / 2  # the disc's middle: inside of the spokes
-    rr, face = t.rim / 2 * MM, w * 0.80
-    behind = float(np.interp(disc * 0.29, [74.0, 0.62 * rr, rr - 8], [face * 0.60 - 44, face * 0.82 - 32, w - 44]))  # the back of the spokes there
-    plane = min(plane, w * 0.35, behind - thick / 2 - 4)
+    plane = disc_middle(car, end) * MM  # the disc's middle: inside of the spokes
     out = [('tyre', tyre(t).moved(at), 'rubber'), ('rim', rim(t, disc).moved(at), 'wheel')]
     ring = ring_y(0, 0, [(disc * 0.29, -thick / 2), (disc / 2, -thick / 2), (disc / 2, thick / 2), (disc * 0.29, thick / 2)])
     holes = [cq.Solid.makeCylinder(thick * 0.27, disc * 0.60, cq.Vector(0, 0, 0), cq.Vector(np.cos(a), 0, np.sin(a))) for a in np.arange(36) * 2 * np.pi / 36]
@@ -185,9 +183,12 @@ def running_gear(car, design) -> list:
         a = np.array([q[0] + (58 if end == 'front' else -58) * 0.2, q[1] - 120, q[2] + 38])
         if end == 'front' and 'front_engine' in car.at:  # behind the engine
             a[0] = max(a[0], car.at['front_engine'][1] * MM + 45)
+        shell, steps = car.shell(), np.arange(0, 90, 6.0)  # under a low tail it hangs lower
+        under = shell.depth(np.full(len(steps), a[0] / MM), np.full(len(steps), (a[1] + 6) / MM), (a[2] - steps + r + 6) / MM) < 0.99
+        a[2] -= steps[int(np.argmax(under))] if under.any() else 0.0
         out.append((f'{end} roll bar', rod((a[0], -a[1], a[2]), a, r), 'metal'))
     # half shafts
-    drive = [('rear', 1)] + ([('front', 0)] if car.plan.drive == 'all' or car.plan.hybrid else [])
+    drive = [('rear', 1)] + ([('front', 0)] if car.plan.drive == 'all' or car.electric.get('front') else [])
     for end, k in drive:
         t = car.tyres[k]
         x, z = car.at[end] * MM, t.outer / 2 * MM
