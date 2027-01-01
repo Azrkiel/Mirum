@@ -10,7 +10,7 @@ import pytest
 from basic import BasicError, Program
 from hypothesis import given, settings, strategies as st
 from hypothesis_profiles import examples
-from pretend_solidworks import EquationMgr, SolidWorks, mimic
+from pretend_solidworks import EquationMgr, RefPlane, SolidWorks, mimic
 
 from mirum_terminal import cli, reverie, solidworks, worker
 from mirum_terminal.solidworks.formulas import PLAIN, Sizes, centre, constant, number
@@ -375,3 +375,9 @@ End Sub
     program.run(None)
     assert program.said[0] == 'right "so far"\r\n15' and program.said[1].startswith('Subscript out of range')
     assert len(program.said) == 2
+
+
+def test_base_planes_are_known_by_their_order_when_solidworks_gives_no_place(monkeypatch):
+    monkeypatch.setattr(RefPlane, 'Transform', None)
+    ran = Ran(DESIGNS['motor-housing'].read_bytes())
+    assert 'axis_z' not in ran.said and 'body_outline' in ran.said  # past the axis, to the sketch, which needs a place

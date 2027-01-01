@@ -29,29 +29,18 @@ class Thing:
     writable: tuple = ()
 
 
-class MathPoint(Thing):
-    def __init__(self, at):
-        self.ArrayData = tuple(float(x) for x in at)
-        assert len(self.ArrayData) == 3
-
-    def MultiplyTransform(self, transform):
-        turn, move = transform.turn, transform.move
-        return MathPoint(np.asarray(self.ArrayData) @ turn + move)
-
-
 class MathTransform(Thing):
     """Rows of ``turn`` are where the three axes go, as in SolidWorks."""
 
     def __init__(self, turn, move):
         self.turn, self.move = np.asarray(turn, float), np.asarray(move, float)
 
+    @property
+    def ArrayData(self):
+        return (*(float(x) for x in self.turn.ravel()), *(float(x) for x in self.move), 1.0, 0.0, 0.0, 0.0)
+
     def back(self):
         return MathTransform(self.turn.T, -self.move @ self.turn.T)
-
-
-class MathUtility(Thing):
-    def CreatePoint(self, at):
-        return MathPoint(at)
 
 
 class Dimension(Thing):
@@ -768,9 +757,6 @@ class SolidWorks(Thing):
 
     def stumbles(self, name):
         return name in self.refuse
-
-    def GetMathUtility(self):
-        return MathUtility()
 
     def GetUserPreferenceStringValue(self, which):
         return 'C:\\Templates\\Part.PRTDOT' if which == self.template else ''
