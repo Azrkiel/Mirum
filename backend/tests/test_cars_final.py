@@ -133,7 +133,7 @@ def test_air_that_runs_away_is_solved_once_more_on_other_cells(monkeypatch, tmp_
             raise RuntimeError('solve stopped')
     monkeypatch.setattr(rans, 'write_case', write)
     monkeypatch.setattr(rans, 'solve', solve)
-    monkeypatch.setattr(rans, 'read_forces', lambda case, names, speed: {n: {'drag_area': 1.0, 'lift_area': -1.0, 'pitch_volume': 1.0, 'swing': 0.0} for n in names})
+    monkeypatch.setattr(rans, 'read_forces', lambda case, names, speed: {n: {'drag_area': 1.0, 'lift_area': -1.0, 'pitch_volume': 1.0, 'swing': 0.0, 'pressure_drag': 1.0, 'friction_drag': 0.0, 'along': []} for n in names})
     runs = 2
     assert flow.solve(car, tmp_path / 'a', cell=28.0, steps=10)['skirts'] and cells == [28.0, 27.0]
     runs = 9
