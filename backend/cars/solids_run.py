@@ -176,7 +176,7 @@ def running_gear(car, design) -> list:
             out += [(f'{end} left {name}', shape, colour), (f'{end} right {name}', mirrored(shape), colour)]
     # rack
     p = design['front']['points']['rod inner'] * MM
-    out.append(('steering rack', rod((p[0], -p[1] + 16, p[2]), (p[0], p[1] - 16, p[2]), 17).fuse(rod((p[0], 60, p[2]), (p[0], 260, p[2]), 32)).clean(), 'metal'))
+    out.append(('steering rack', rod((p[0], -p[1] + 16, p[2]), (p[0], p[1] - 16, p[2]), 17).fuse(rod((p[0], 60, p[2]), (p[0], min(p[1] - 30, 260), p[2]), 32)).clean(), 'metal'))
     for end in ('front', 'rear'):
         q = design[end]['points']['push high'] * MM
         r = 11

@@ -269,12 +269,14 @@ def grilles(car, outer) -> list:
             for y in np.arange(b.ymin + 25, b.ymax - 8, 45):
                 bars.append(box((0, 90 + abs(y) * 0.45), (y, y + 3.5), (b.zmin - 4, b.zmax + 4)))
         for k, bar in enumerate(bars):
-            try:
-                piece = one(bar.intersect(inside))
-            except ValueError:
-                continue
-            if piece.Volume() > 50:
-                out.append((f'grille, {name.replace("opening", "").strip()}, bar {k + 1}', piece, 'black'))
+            for up in (0, 3, -3, 6):  # a bar that only grazes the skin comes out broken, a little higher or lower it doesn't
+                try:
+                    piece = one(bar.translate(cq.Vector(0, 0, up)).intersect(inside))
+                except ValueError:
+                    continue
+                if piece.Volume() > 50 and piece.isValid():
+                    out.append((f'grille, {name.replace("opening", "").strip()}, bar {k + 1}', piece, 'black'))
+                    break
     # the tail: a mesh frame 25 mm inside the open end
     end = a['end'] * mm
     q = h(end - 40)
