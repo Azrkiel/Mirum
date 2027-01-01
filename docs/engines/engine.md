@@ -10,7 +10,7 @@ mirum engine my-folder --tune my-tune.json   # the same engine with your maps
 ```
 
 Mirum starts from random engines and knows no real one: how many cylinders, in how many rows, round how many shafts and at which angle is all open, and so are a ring of cylinders round the shaft, opposed pistons, and
-two engines that share a car. Where four or more cylinders share a crank pin, one master rod carries the other rods on its flanges, as in the radial engines of aircraft. Good ones have children with one thing changed, weak ones go. The best few are searched on with the slow method, pressure waves in every pipe and a flame in every chamber, and only what
+two engines that share a car. Where four or more cylinders share a crank pin, one master rod carries the other rods on its flanges, as in the radial engines of aircraft. Good ones have children with one thing changed, weak ones are parked and may be picked up again ([how all of Mirum's searches work](../evolution.md)). The best few are searched on with the slow method, pressure waves in every pipe and a flame in every chamber, and only what
 stands there counts.
 
 | Option | What it does |
@@ -23,6 +23,8 @@ stands there counts.
 | `--weights weight=40,curve=15,...` | Your own mix in place of a goal |
 | `--duty sports`, `race`, `road`, `aircraft` | What the engine does all day, for its fuel and its life, see [life.md](life.md) |
 | `--effort quick`, `normal`, `deep` | How long it searches |
+| `--log FOLDER` | Keeps every engine of the search in a folder, the losers too |
+| `--log FOLDER --go-on` | Takes that search up again |
 | `--seed 2` | Other random engines to start from. The same seed gives the same engine |
 
 ## The score
@@ -66,7 +68,7 @@ With this goal the search may also make parts stronger than the loads ask (`stou
 | `oil.csv` | The oil film in the bearings at every speed |
 | `piston-shape.csv` | The hot piston's shape, and how much smaller than its bore to make it, at every height |
 | `ignition.cir` | The ignition circuit, for `mirum circuit` |
-| `search.json` | How the engine grew: for every generation each layout that was tried, what it came from, how its numbers got better, whether it stayed, and what the finalists did in the slow method |
+| `search.json` | How the engine grew: the leading layouts after every part of the search, then every layout that was tried, what it came from and how its numbers got better, and what the finalists did in the slow method |
 
 ## What is checked
 

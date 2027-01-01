@@ -3,16 +3,21 @@
 No car is given to it, not as a start and not as a limit. A body is six free sections between a rounded nose and a flat tail;
 where they lie, how wide, high and full they are, where the axles go, which wheels are inside the body and every wheel size are
 all open. The rules and what can be made are limits; the time over the track is the only aim. Each layout of the wheels
-(inside or outside, front and rear) is searched on its own from several random starts with a covariance matrix adaptation
-evolution strategy (Hansen's CMA-ES).
+(inside or outside, front and rear) is begun from several lots of random cars, each with a covariance matrix adaptation
+evolution strategy of its own (Hansen's CMA-ES), and they climb the ladder that all of Mirum's searches use (``evolution.ladder``).
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 from scipy.optimize import least_squares
 from scipy.stats import norm
+
+from engines.evolve import Evolution
+from evolution.ladder import Ladder, Rules
+from evolution.log import Log, Scored
 from smooth.law import LawError, Station
 
 from .car import CarSpec, Hardware, Wheel
@@ -149,51 +154,11 @@ def aim(u: np.ndarray, layout: Layout, detail=(38, 9)) -> tuple[float, dict]:
         return 100.0, {'reasons': {'air': 1}}
     if aero['let_go'] > 0.3:  # no race there: its drag means nothing
         return 3.0 + aero['let_go'] + 0.2 * np.log10(1 + wavy) + outside, {'wavy': wavy, 'let_go': aero['let_go']}
-    run = race(as_runner(car, aero), step=4e-3)
+    run = race(as_runner(car, aero), step=4e-3, history=False)
     light = max(LEAST_FRONT - run['least_front_n'], 0) + max(LEAST_REAR - run['least_rear_n'], 0)
     gone = max(aero['let_go'] - MOST_GONE, 0)
     light += max(LEAST_STANDING - standing(car), 0)
     return float(run['time_s']) + light * 2 + gone + 0.05 * outside, {'let_go': aero['let_go'], 'time_s': run['time_s'], 'drag_area': aero['drag_area'], 'mass_g': car.weigh()['mass_g'], 'light': light}
-
-
-def evolve(function, start: np.ndarray, *, sigma: float, rounds: int, many: int, rng: np.random.Generator, kin: np.ndarray | None = None, each=map, tell=lambda *a: None):
-    """CMA-ES (Hansen 2016, the standard settings). Returns the best point, its value and the best value of every round.
-    ``kin`` says which numbers change together at first; it learns the rest."""
-    n = len(start)
-    keep = many // 2
-    weights = np.log(keep + .5) - np.log(np.arange(1, keep + 1))
-    weights /= weights.sum()
-    mu = 1 / (weights**2).sum()
-    cs, cc = (mu + 2) / (n + mu + 5), (4 + mu / n) / (n + 4 + 2 * mu / n)
-    c1, cmu = 2 / ((n + 1.3) ** 2 + mu), 0.0
-    cmu = min(1 - c1, 2 * (mu - 2 + 1 / mu) / ((n + 2) ** 2 + mu))
-    damp = 1 + 2 * max(0, np.sqrt((mu - 1) / (n + 1)) - 1) + cs
-    usual = np.sqrt(n) * (1 - 1 / (4 * n) + 1 / (21 * n * n))
-    middle, spread, ps, pc = start.copy(), np.eye(n) if kin is None else kin.copy(), np.zeros(n), np.zeros(n)
-    best, best_value, story = start.copy(), np.inf, []
-    for round_ in range(rounds):
-        values, axes = np.linalg.eigh((spread + spread.T) / 2)
-        root = np.sqrt(np.maximum(values, 1e-16))
-        steps = (rng.standard_normal((many, n)) * root) @ axes.T
-        points = middle + sigma * steps
-        found = list(each(function, points))
-        order = np.argsort([f[0] for f in found])
-        if found[order[0]][0] < best_value:
-            best, best_value = points[order[0]].copy(), found[order[0]][0]
-        story.append((best_value, found[order[0]][1]))
-        tell(round_, best_value, found)
-        move = weights @ steps[order[:keep]]
-        middle = middle + sigma * move
-        ps = (1 - cs) * ps + np.sqrt(cs * (2 - cs) * mu) * (axes @ ((axes.T @ move) / root))
-        length = np.linalg.norm(ps)
-        steady = length / np.sqrt(1 - (1 - cs) ** (2 * (round_ + 1))) / usual < 1.4 + 2 / (n + 1)
-        pc = (1 - cc) * pc + steady * np.sqrt(cc * (2 - cc) * mu) * move
-        chosen = steps[order[:keep]]
-        spread = (1 - c1 - cmu) * spread + c1 * (np.outer(pc, pc) + (1 - steady) * cc * (2 - cc) * spread) + cmu * (chosen.T * weights) @ chosen
-        sigma *= float(np.exp(min(1, (cs / damp) * (length / usual - 1))))
-        if sigma * root.max() < 2e-4:
-            break
-    return best, best_value, story
 
 
 # ------------------------------------------------------------------ whole searches
@@ -240,45 +205,93 @@ def straighten(u: np.ndarray, layout: Layout, *, room: float = 0.3, asks: int = 
     return least_squares(short, np.clip(u, 0.001, 0.999), bounds=(0, 1), diff_step=2e-3, max_nfev=asks).x
 
 
-def hunt(layout: Layout, seed: int, *, minutes: float = 10.0, rounds: int = 5000, many: int = 20, start=None, tell=None) -> dict:
-    """One search from random cars (or, to go on with it, from ``start``), as a plain record."""
-    import time
-    rng, end, tried = np.random.default_rng(seed), time.monotonic() + 60 * minutes, [0]
+@dataclass(frozen=True)
+class Start:
+    """What a search holds against each other: a layout of the wheels, begun from one lot of random cars."""
+    layout: Layout
+    lot: int = 0
 
-    class Enough(Exception):
-        pass
-    best = {'value': np.inf, 'u': None, 'story': []}
 
-    def count():
-        tried[0] += 1
-        if time.monotonic() > end:
-            raise Enough
+class Free(Evolution):
+    """The usual strategy, but a number may leave its range: ``aim`` then says by how much, and a car at a limit is found sooner than by mirroring. Neighbouring sections begin as kin."""
 
-    def one(u):
-        found = aim(u, layout)
-        if found[0] < best['value']:
-            best.update(value=found[0], u=np.array(u))
-        count()
-        return found
+    def __init__(self, layout: Layout, start, **how):
+        super().__init__(start, **how)
+        self.C = kinship(layout).copy()
 
-    def each(round_, value, found):
-        best['story'].append(float(value))
-        if tell:
-            tell(round_, tried[0], float(value))
-    try:
-        if start is None:
-            ways = []
-            while len(ways) < 4 and (not ways or min(ways, key=lambda w: w[0])[0] >= 11):  # within 1 mm of legal the evolution does the rest; some never get there
-                # the least impossible of some random cars, so that the search does not begin in a corner
-                near = straighten(min((random_car(layout, rng) for _ in range(DRAWN)), key=lambda u: one(u)[0]), layout, tell=count)
-                ways.append((one(near)[0], near))
-            start = min(ways, key=lambda w: w[0])[1]
-        evolve(one, np.asarray(start, float), sigma=0.04, rounds=rounds, many=many, rng=rng, kin=kinship(layout), tell=each)
-    except Enough:
-        pass
-    legal = best['value'] < 2.5
-    return {'layout': [layout.season, layout.front_inside, layout.rear_inside], 'name': layout.name, 'seed': seed, 'tried': tried[0], 'value': float(best['value']), 'u': [float(q) for q in best['u']],
-            'story': best['story'], 'car': finish(decode(best['u'], layout)).record() if legal else None}
+    def ask(self) -> np.ndarray:
+        super().ask()
+        return self._points
+
+
+class Dragsters:
+    """What ``evolution.ladder`` asks of a problem, for CO2 cars. Breaking a rule is not impossible: such a car is scored by how far it is from the rules, which takes a tenth of the time that its air would."""
+    name, many, starts, guess, checks, impossible, still = 'dragster', 20, DRAWN, 4, 1, 100.0, 2e-4
+    rules = Rules(first=12, rung=15, most=6, protect=2, sigma=(0.04, 0.04, 0.015, 0.004), heats=((4, 0.4), (2, 0.6)), mixed=False, restart=False)
+
+    def __init__(self, season: str):
+        self.season = season
+
+    def random(self, rng) -> Start:
+        every = layouts(self.season)
+        return Start(every[int(rng.integers(len(every)))], int(rng.integers(10**6)))
+
+    settling = 400  # to bring a random car near the rules takes as long as scoring so many legal ones, and comes out of the share for new kinds
+    child = None  # the numbers of one layout are no start for another, and nothing else about a layout can change
+
+    def key(self, kind: Start) -> str:
+        return f'{kind.layout.name}, lot {kind.lot}'
+
+    def family(self, kind: Start) -> tuple:
+        return kind.layout.front_inside, kind.layout.rear_inside
+
+    def traits(self, kind: Start) -> dict:
+        return {'front': kind.layout.front_inside, 'rear': kind.layout.rear_inside}
+
+    def strategy(self, kind: Start, start, sigma: float, seed: int) -> Free:
+        return Free(kind.layout, start, sigma=sigma, many=self.many, seed=seed)
+
+    def random_points(self, kind: Start, rng, library=None) -> np.ndarray:
+        return np.array([random_car(kind.layout, rng) for _ in range(DRAWN)])
+
+    def settle(self, kind: Start, start, rng) -> np.ndarray:
+        """The least impossible of the random cars, straightened; and if that does not bring it within a millimetre of legal, where the evolution can do the rest, some others too."""
+        out = [straighten(start, kind.layout)]
+        while len(out) < 4 and aim(out[-1], kind.layout)[0] >= 11:
+            out.append(straighten(min((random_car(kind.layout, rng) for _ in range(DRAWN)), key=lambda u: aim(u, kind.layout)[0]), kind.layout))
+        return np.array(out)
+
+    def score(self, tasks) -> list:
+        out = []
+        for kind, points, _ in tasks:
+            found = [aim(u, kind.layout) for u in points]
+            misses = [{**info.get('reasons', {}), **({'wavy': info['wavy']} if info.get('wavy', 0) > WAVY else {}), **({'air lets go': info['let_go'] - MOST_GONE} if info.get('let_go', 0) > MOST_GONE else {}), **({'wheels too light on the track': info['light']} if info.get('light', 0) > 0 else {})} for _, info in found]
+            stages = [3 if 'time_s' in info or 'let_go' in info else 2 if 'wavy' in info else 1 for _, info in found]  # how far it came: the rules, smooth enough, air and race
+            goals = [(info['time_s'], info['mass_g']) if 'time_s' in info and not misses[k] else None for k, (_, info) in enumerate(found)]
+            out.append(Scored(np.array([v for v, _ in found]), np.array(stages), misses, goals))
+        return out
+
+    def tell(self, value: float) -> str:
+        return f'{value:.3f} s' if value < 2.5 else 'not legal yet'
+
+    def record(self, kind: Start) -> dict:
+        return {'season': kind.layout.season, 'front_inside': kind.layout.front_inside, 'rear_inside': kind.layout.rear_inside, 'lot': kind.lot}
+
+    def read(self, data: dict) -> Start:
+        return Start(Layout(data['season'], data['front_inside'], data['rear_inside']), data['lot'])
+
+
+def search(season: str, *, minutes: float | None = None, designs: int = 0, seed: int = 0, pool, say=lambda text: None, keep: Path | None = None, rules: Rules | None = None) -> dict:
+    """The search for the fastest car of a season, for so many ``minutes`` or, to get the same cars again, so many ``designs``."""
+    log = Log(keep)
+    ladder = Ladder(Dragsters(season), budget=designs or 2000, seconds=60 * minutes if minutes else None, seed=seed, rules=rules, log=log)
+    few = ladder.climb(pool, say=say, saved=(lambda q: q.save(keep)) if keep else lambda q: None)
+    rows = []
+    for q in few + [o for o in sorted(ladder.bag, key=lambda o: o.value) if o not in few]:
+        if q.value < 2.5:
+            layout = q.kind.layout
+            rows.append({'layout': [layout.season, layout.front_inside, layout.rear_inside], 'name': layout.name, 'seed': seed, 'lot': q.kind.lot, 'tried': q.tried, 'value': float(q.value), 'u': [float(x) for x in q.best], 'story': q.story, 'car': finish(decode(q.best, layout)).record()})
+    return {'cars': sorted(rows, key=lambda r: r['value']), 'tried': log.count, 'ladder': ladder}
 
 
 def layouts(season: str) -> list[Layout]:

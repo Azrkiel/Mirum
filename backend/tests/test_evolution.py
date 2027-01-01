@@ -175,7 +175,7 @@ def test_the_guess_picks_better_candidates_than_chance():
     plain, guessed = (np.mean([climbed(times=t, seed=s, budget=2500)[1][0].value for s in range(4)]) for t in (1, 6))
     assert guessed <= plain + 1e-3
     q = Island(0, (0, 6), 'new', 1, 0.3)
-    work((Bowls(6), [(q, 8, 0.0)], None))
+    work((Bowls(6), [(q, 8, 0.0)], None, None))
     points = guess.screen(q.walk, q.seen, 6)
     values = np.array([Bowls().true((0, 6), u) for u in points])
     assert points.shape == (8, 4) and values.mean() < np.mean([Bowls().true((0, 6), u) for u in q.walk.middle + q.walk.sigma * np.random.default_rng(0).standard_normal((400, 4)) @ np.linalg.cholesky(q.walk.C).T])
@@ -253,3 +253,23 @@ def test_the_last_step_first_gets_a_design_inside_its_limits():
     assert found['story'][0] > 100 and found['misses'].max() < 1e-5
     with pytest.raises(ValueError):
         slopes.down(_corner, np.ones(8))
+
+
+def test_a_search_by_the_clock_ends_on_time_and_gives_its_last_part_to_the_leaders():
+    import time
+    began = time.monotonic()
+    ladder = Ladder(Bowls(6), budget=1, seconds=2.0, seed=3)
+    ladder.climb(Here)
+    assert 1.9 < time.monotonic() - began < 4
+    assert ladder.log.count > 500 and min(q.value for q in ladder.bag) < 1.01  # 1 is the least there is
+
+
+def test_no_core_stands_idle_while_the_leaders_go_on():
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(5) as threads:
+        pool = Copies(threads)
+        pool._max_workers = 5
+        ladder = Ladder(Bowls(6), budget=1, seconds=1.5, seed=3, rules=Rules(first=4, rung=4, most=2, heats=((2, 1.0),), mixed=False))
+        few = ladder.climb(pool)
+    assert len(ladder.history[-2]['herd']) >= 1 and sum(q.sigma == ladder.rules.sigma[2] for q in ladder.bag) == 3  # the two best and three twins of theirs
+    assert len({q.kind for q in few}) <= 2 and min(q.value for q in few) == min(q.value for q in ladder.bag)
