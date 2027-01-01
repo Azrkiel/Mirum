@@ -64,6 +64,12 @@ details summary { cursor: pointer; color: var(--dim); margin-top: 8px; }
   <details><summary>The same as a table</summary><table id="table"></table></details>
   <h2>One cylinder at full power</h2>
   <div class="chart" id="pressure"></div>
+  <section id="twisting" hidden>
+    <h2>The crankshaft's twist</h2>
+    <p id="twist-said"></p>
+    <div class="legend"><span><i style="background:var(--first)"></i>as it is</span><span id="ringed" hidden><i style="background:var(--accent)"></i>with its damper</span></div>
+    <div class="chart" id="twist"></div>
+  </section>
   <h2>Checks</h2>
   <ul id="checks"></ul>
   <h2>What it weighs</h2>
@@ -174,6 +180,11 @@ $("spark").addEventListener("input", retune); $("mixture").addEventListener("inp
 const every = (list) => list.filter((_, k) => k % 2 === 0), angles = trace.p.map((_, k) => k * trace.step - there.period / 2);
 const gauge = chart("pressure", "Pressure, bar", every(angles), [{ color: AMBER, y: every(trace.p) }], (k) => `${every(angles)[k]} degrees: ${every(trace.p)[k].toFixed(0)} bar, ${every(trace.T)[k].toFixed(0)} K`, "degrees");
 const hand = draw("line", { y1: gauge.t, y2: gauge.H - gauge.b, stroke: "#dbe5ee", "stroke-width": 1 }, gauge.svg);
+const W = data.twist;
+if (W) {  // what the corners of the crankshaft carry at every speed, while it twists
+  $("twisting").hidden = false; $("ringed").hidden = !W.held; $("twist-said").textContent = W.says;
+  chart("twist", "Load of its corners, % of what they stand for ever", W.rpm, [{ color: BLUE, y: W.bare }, ...(W.held ? [{ color: AMBER, y: W.held }] : [])], (k) => `${W.rpm[k].toLocaleString("en")} rpm: ${Math.round(W.bare[k])} %${W.held ? `, with the damper ${Math.round(W.held[k])} %` : ""}`, "rpm");
+}
 
 // ---- 3D
 const canvas = $("view"), gl = canvas.getContext("webgl2", { antialias: true, alpha: false });

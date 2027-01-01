@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import car, control, dyno, engine, flame, fuel, heat
+from . import car, control, dyno, engine, flame, fuel, heat, parts, twist
 from .gas import FUELS, fuel_share
 from .layout import Layout
 
@@ -60,6 +60,13 @@ def strict(v: dict, q: Layout, turbo: bool, brief, fuel_kind: int, *, rounds: in
             scale = np.clip(scale * lengths / np.maximum(found['cycle']['length'], 1), 0.4, 4)
     lazy = [ignite(found, found['cycle']['trace'], k, q, tumble=0.7 * brief.tumble) for k in range(n)]
     found['misses'] = {**found['misses'], 'flame crosses in time': np.array([WHOLE - f['burned'] for f in flames]) * 5, 'flame crosses with less turbulence': np.array([WHOLE - f['burned'] for f in lazy]) * 5, 'flame holds': np.array([f['tears'] for f in flames]) / TEARS - 1}
+    found['twist'] = [twist.study(q, found, k, parts.GRADES[brief.grade]) for k in range(n)]
+    found['misses']['shaft rings'] = np.array([1 - t['margin'] if t else -1.0 for t in found['twist']])
+    ring = q.shafts * np.array([t['damper']['kg'] if t and t['damper'] else 0.0 for t in found['twist']])
+    whole = found['power'] * brief.engines / found['per_kg']
+    found['per_kg'] = found['per_kg'] * whole / (whole + ring * brief.engines)
+    found['weight'] = {**found['weight'], 'crankshaft damper': ring, 'all': found['weight']['all'] + ring}
+    found['mass'] = found['weight']['all']
     found['bad'] = sum(np.maximum(np.nan_to_num(m, nan=9.0), 0) for m in found['misses'].values())
     found['lazy'] = lazy
     return found, flames
@@ -103,6 +110,12 @@ def prove(v: dict, q: Layout, turbo: bool, brief, fuel_kind: int = 0, *, tune: c
     fits = car.fit(found, 0, brief.car, engines=brief.engines, fuel=kind, turbo=turbo)
     misses = {k: float(np.ravel(x)[0]) for k, x in found['misses'].items()}
     checks = [{'name': _WORDS.get(k, k), 'passed': m <= (0.0 if 'less turbulence' in k else 0.02), 'says': f'{lazy["burned"]:.0%} burned' if 'less turbulence' in k else '' if m <= 0.02 else f'{m:+.0%} over the limit'} for k, m in misses.items()]
+    rings = found['twist'][0]
+    if rings:
+        say('Running the crankshaft with a dead cylinder')
+        rings['dead'] = dead = twist.dead_cylinder(rings)
+        next(c for c in checks if c['name'] == _WORDS['shaft rings'])['says'] = f'rings at {rings["hz"][0]:.0f} Hz, the worst speed is {rings["fitted"]["worst"]["rpm"]:,.0f} rpm, reserve {rings["fitted"]["worst"]["reserve"]:.2f}' + (f' with a damper of {rings["damper"]["kg"]:.2f} kg' if rings['damper'] else ', no damper needed')
+        checks.append({'name': 'The crankshaft stands its twisting with a cylinder that does not fire', 'passed': dead['reserve'] >= 1, 'says': f'reserve {dead["reserve"]:.2f} at {dead["rpm"]:,.0f} rpm'})
     limit = brief.limit('piston_T')
     checks.append({'name': "The piston's whole section stays cool enough, by finite volumes", 'passed': section['hottest'] <= limit + 2, 'says': f'{section["hottest"] - 273:.0f} C at the crown, {section["groove"] - 273:.0f} C at the first ring, limit {limit - 273:.0f}'})
     checks += line['checks']
@@ -118,6 +131,6 @@ def prove(v: dict, q: Layout, turbo: bool, brief, fuel_kind: int = 0, *, tune: c
 _WORDS = {'power': 'Gives the least power asked for', 'too much power': 'Gives no more power than a car can use', 'piston speed': 'Pistons no faster than in engines that last', 'knock': 'The last gas does not light itself', 'piston too hot': 'The piston stays cool enough to keep its strength', 'head too hot': 'The head stays cool enough between the exhaust valves',
           'valve springs': 'The valves follow their cams', 'valve meets piston': 'Valves stay clear of the piston', 'two intake valves side by side': 'The valves have room in the bore', 'room between cylinders': 'Cylinders stay clear of each other',
           'shaft and rods pass bores and pistons': 'Shaft and rods have room to turn between bores and pistons', 'electrics': 'The car gives the electricity it needs', 'balance of the car': 'The front wheels keep enough weight', 'room for the seats': 'Leaves room for the seats', 'tank': 'The tank lasts at full power', 'length': 'Not longer than the bay', 'width': 'Not wider than the bay', 'height': 'Not taller than the bay', 'shaft strength': "The crankshaft's fillets hold for ever",
-          'shaft twist': 'The crankshaft is stiff enough in twist', 'shaking': 'Shakes no more than allowed', 'exhaust heat': 'Exhaust no hotter than turbines stand', 'compressor': 'One stage of compressor gives the pressure',
+          'shaft twist': 'The crankshaft is stiff enough in twist', 'shaft rings': 'The crankshaft stands its own twisting at every speed', 'shaking': 'Shakes no more than allowed', 'exhaust heat': 'Exhaust no hotter than turbines stand', 'compressor': 'One stage of compressor gives the pressure',
           'pull at half speed': 'Pulls at half of its speed too', 'radiators': 'The radiators fit in the car', 'charge coolers': 'The charge coolers fit in the car', 'burned before the exhaust opens': 'Time to burn is left also when the flame is slow', 'flame crosses in time': 'The flame reaches the mixture before the exhaust opens', 'flame crosses with less turbulence': 'The flame also crosses with 30 % less turbulence', 'flame holds': 'Eddies do not tear the flame'}
 

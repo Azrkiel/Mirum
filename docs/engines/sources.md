@@ -34,6 +34,7 @@ What was read, all of it open, and what each figure was used for. Figures were u
 | Knock | Douaud and Eyzat, SAE 780080 |
 | Friction | Patton, Nitschke and Heywood, [SAE 890836](https://doi.org/10.4271/890836); Sandoval, [MIT thesis](https://dspace.mit.edu/handle/1721.1/80657) |
 | Fatigue at a crankshaft's fillets | [IACS UR M53](https://turkloydu.org/pdf-files/iacs-karar-ve-csr-degisimleri/iacs-es-gereklilikleri/UR_M53_Rev3_TR_EN.pdf) |
+| A crankshaft's twisting | [vibration.md](vibration.md): a published six-cylinder shaft ([Mitianiec and Buczek](https://www.academia.edu/64774111/Torsional_vibration_analysis_of_crankshaft_in_heavy_duty_six_cylinder_inline_engine)), [Feese and Hill](https://rotorlab.tamu.edu/me459/NOTES%209%20TPS%20lectures%20on%20torsional%20vibrations/2009%20Turbo%2038%20Torsion%20in%20Recips%20-%20Feese.pdf) on models and how near they come, Honda's review; Holzer, Ker Wilson and Den Hartog as textbooks quote them |
 | Search | Hansen, [The CMA evolution strategy: a tutorial](https://arxiv.org/abs/1604.00772) |
 
 Formulas from papers behind a paywall were taken as open theses and textbooks quote them; no paywall was passed.
