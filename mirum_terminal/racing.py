@@ -2,65 +2,22 @@
 from __future__ import annotations
 
 import json
-import os
-import queue
-from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 from . import build, use_backend
+from .engines import _many
 from .shapes import SizeError
 
-THREADS = ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS')
 
-
-def _hunt(season: str, front: bool, rear: bool, seed: int, minutes: float, start, box) -> dict:
+def search(season: str, minutes: float, *, cores: int | None = None, seed: int = 1, say=lambda text: None, log: Path | None = None) -> list[dict]:
+    """The record of every start that ended with a legal car, the fastest first."""
     use_backend()
-    from dragsters.race.search import Layout, hunt
-
-    def tell(round_, tried, value):
-        if round_ % 10 == 0:
-            box.put((front, rear, seed, tried, value))
-    return hunt(Layout(season, front, rear), seed, minutes=minutes, start=start, tell=tell)
-
-
-def search(season: str, minutes: float, *, cores: int | None = None, seed: int = 1, say=lambda text: None) -> list[dict]:
-    """Every search's record, the fastest car first. Half the time goes to all wheel layouts from random cars, half to the best of them."""
-    use_backend()
-    import multiprocessing
-    from dragsters.race.search import layouts
-    cores = cores or max(1, (os.cpu_count() or 2) - (1 if (os.cpu_count() or 2) > 4 else 0))
-    before = {k: os.environ.get(k) for k in THREADS}
-    os.environ.update({k: '1' for k in THREADS})  # one search per core is faster than many threads that wait for each other
-    try:
-        ways = multiprocessing.get_context('spawn')
-        with ways.Manager() as manager, ProcessPoolExecutor(cores, mp_context=ways) as pool:
-            box, done, seen = manager.Queue(), [], {}
-
-            def go(jobs):
-                running = [pool.submit(_hunt, *job, box) for job in jobs]
-                while running:
-                    try:
-                        front, rear, number, tried, value = box.get(timeout=1.0)
-                        seen[front, rear, number] = max(seen.get((front, rear, number), (0, 0)), (tried, value))
-                        legal = [v for _, v in seen.values() if v < 2.5]
-                        say(f'{sum(t for t, _ in seen.values()):,} cars tried' + (f', best so far {min(legal):.3f} s' if legal else ', none legal yet'))
-                    except queue.Empty:
-                        pass
-                    for one in [r for r in running if r.done()]:
-                        done.append(one.result())
-                        seen[(*done[-1]['layout'][1:], done[-1]['seed'])] = (done[-1]['tried'], done[-1]['value'])
-                        running.remove(one)
-            every = layouts(season)
-            rounds = max(1, -(-len(every) // cores))
-            go([(season, q.front_inside, q.rear_inside, seed + k, minutes / 2 / rounds, None) for k, q in enumerate(every)])
-            legal = sorted((d for d in done if d['car']), key=lambda d: d['value'])
-            if not legal:
-                raise SizeError('No car that keeps to the rules turned up in this time. Give it more minutes.')
-            go([(season, *legal[k % min(2, len(legal))]['layout'][1:], seed + 100 + k, minutes / 2, legal[k % min(2, len(legal))]['u']) for k in range(cores)])
-    finally:
-        for key, value in before.items():
-            os.environ.pop(key, None) if value is None else os.environ.__setitem__(key, value)
-    return sorted((d for d in done if d['car']), key=lambda d: d['value'])
+    from dragsters.race.search import search as race
+    with _many(cores) as pool:
+        found = race(season, minutes=minutes, seed=seed, pool=pool, say=say, keep=log)['cars']
+    if not found:
+        raise SizeError('No car that keeps to the rules turned up in this time. Give it more minutes.')
+    return found
 
 
 def read(path: Path) -> dict:

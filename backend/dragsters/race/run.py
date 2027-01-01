@@ -10,6 +10,8 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
+from smooth import loops
+
 G = 9.81
 AIR = 1.204  # kg/m3 at 20 C, sea level
 REFERENCE_SPEED = 20.0  # m/s, at which drag and lift areas are given
@@ -52,8 +54,13 @@ class Car:
 
 
 def race(car: Car, cartridge: Cartridge = Cartridge(), *, track_m: float = 20.0, air: float = AIR, step: float = 2e-4,
-         longest_s: float = 4.0) -> dict:
-    """Time, speeds and axle loads. ``time_s`` is nan for a car that does not arrive."""
+         longest_s: float = 4.0, history: bool = True) -> dict:
+    """Time, speeds and axle loads, and for one race the ``history`` of it, which a search does not need. ``time_s`` is nan for a car that does not arrive."""
+    every = (*vars(car).values(), *vars(cartridge).values(), air)
+    quick = None if history or any(np.ndim(v) for v in every) else loops.here()
+    if quick is not None:
+        found = quick('race', np.array([*every, track_m, step, longest_s], float), (5,))
+        return dict(zip(('time_s', 'top_speed_m_s', 'top_acceleration_m_s2', 'least_front_n', 'least_rear_n'), found.tolist())) | {'history': []}
     fields = np.broadcast_arrays(*[np.asarray(v, float) for v in (*vars(car).values(), *vars(cartridge).values(), air)])
     shape = fields[0].shape
     c = Car(*[f.ravel() for f in fields[:len(vars(car))]])
@@ -66,7 +73,7 @@ def race(car: Car, cartridge: Cartridge = Cartridge(), *, track_m: float = 20.0,
     done, finish, top_v, top_a = np.zeros(n, bool), np.full(n, np.nan), np.zeros(n), np.zeros(n)
     least_front, least_rear = np.full(n, np.inf), np.full(n, np.inf)
     base = c.wheelbase / 1e3
-    history = []
+    rows = []
     while t < longest_s and not done.all():
         push = np.where(t + step / 2 <= g.lasts_s, g.peak_n * np.exp(-(t + step / 2) / g.decay_s), 0.0)  # in the middle of the step, so that a long one costs little
         gas = gas0 * np.clip(1 - burned / g.impulse, 0, 1)
@@ -86,7 +93,7 @@ def race(car: Car, cartridge: Cartridge = Cartridge(), *, track_m: float = 20.0,
         front = total * G - lift - rear
         least_front, least_rear = np.where(done, least_front, np.minimum(least_front, front)), np.where(done, least_rear, np.minimum(least_rear, rear))
         if n == 1:
-            history.append((t, float(x[0]), float(v[0]), float(a[0]), float(push[0]) if np.ndim(push) else float(push), float(drag[0]), float(front[0]), float(rear[0])))
+            rows.append((t, float(x[0]), float(v[0]), float(a[0]), float(push[0]) if np.ndim(push) else float(push), float(drag[0]), float(front[0]), float(rear[0])))
         v_new = np.maximum(v + a * step, 0.0)
         x_new = x + (v + v_new) / 2 * step
         now = ~done & (x_new >= track_m)
@@ -99,7 +106,7 @@ def race(car: Car, cartridge: Cartridge = Cartridge(), *, track_m: float = 20.0,
     def back(value):
         return value.reshape(shape) if shape else float(value[0])
     return {'time_s': back(finish), 'top_speed_m_s': back(top_v), 'top_acceleration_m_s2': back(top_a),
-            'least_front_n': back(least_front), 'least_rear_n': back(least_rear), 'history': history}
+            'least_front_n': back(least_front), 'least_rear_n': back(least_rear), 'history': rows}
 
 
 def without(car: Car, **changes) -> Car:

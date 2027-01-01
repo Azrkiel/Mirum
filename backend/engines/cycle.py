@@ -8,6 +8,8 @@ was fitted to the flames of ``flame.py`` in a hundred random engines (``burn_len
 properly and ``flame.py`` the flame; finalists are judged by those."""
 from __future__ import annotations
 
+import threading
+
 import numpy as np
 
 from .gas import EVAPORATION, OCTANE, R_AIR, Burned, fresh_cv, fresh_r, fresh_u, fuel_share, released
@@ -117,11 +119,72 @@ class Swing:
         self.we = self.we + dt * self.a_ex / e['length_ex'] * (self.pe - p_ex - 0.5 * rho * np.abs(fast) * fast * np.where(self.we > 0, 1.2, 0.8))
 
 
+_here = threading.local()  # the table at which this thread sits, if any
+
+
+class Table:
+    """Where engines of different layouts sit down to one run of the cycle. A thousand engines at once take hardly three times as long as sixty-four, and a search has only so many of one layout.
+
+    Every caller is a thread of its own inside ``sit``, and waits in ``run`` until all the others have come too or have left. Then one of them runs the cycle for all, and each gets back its own rows."""
+
+    def __init__(self, count: int):
+        self.left, self.waiting, self.turn = count, [], threading.Condition()
+
+    def sit(self, call):
+        """``call()`` with every ``run`` inside it shared."""
+        _here.table = self
+        try:
+            return call()
+        finally:
+            _here.table = None
+            with self.turn:
+                self.left -= 1
+                self._serve()
+
+    def run(self, tables, e, rpm, **options):
+        n = len(tables['V'])
+        seat = {'tables': tables, 'e': {k: np.broadcast_to(np.asarray(v, float), n) for k, v in {**DEFAULTS, **e}.items()}, 'rpm': np.broadcast_to(np.asarray(rpm, float), n), 'options': options}
+        with self.turn:
+            self.waiting.append(seat)
+            self._serve()
+            while 'found' not in seat:
+                self.turn.wait()
+        if isinstance(seat['found'], Exception):
+            raise seat['found']
+        return seat['found']
+
+    def _serve(self):
+        if not self.waiting or len(self.waiting) < self.left:
+            return
+        rows, self.waiting = self.waiting, []
+        alike = {}
+        for q in rows:  # only what has the same steps and asks for the same things fits into one run
+            key = q['tables']['V'].shape[1], q['tables']['step'], q['tables']['period'], tuple(sorted(q['tables'])), tuple(sorted(q['e'])), tuple(sorted((k, str(v)) for k, v in q['options'].items()))
+            alike.setdefault(key, []).append(q)
+        mine, _here.table = getattr(_here, 'table', None), None
+        for group in alike.values():
+            try:
+                t = {k: np.concatenate([q['tables'][k] for q in group]) if isinstance(v, np.ndarray) and np.ndim(v) == 2 else v for k, v in group[0]['tables'].items()}
+                found = run(t, {k: np.concatenate([q['e'][k] for q in group]) for k in group[0]['e']}, np.concatenate([q['rpm'] for q in group]), **group[0]['options'])
+                at = 0
+                for q in group:
+                    n = len(q['rpm'])
+                    q['found'], at = {k: x[at:at + n] for k, x in found.items()}, at + n
+            except Exception as error:  # noqa: BLE001 - every thread has to hear of it
+                for q in group:
+                    q['found'] = error
+        _here.table = mine
+        self.turn.notify_all()
+
+
 def run(tables: dict, e: dict, rpm, *, cycles: int = 8, trace: bool = False, pipes=None) -> dict:
     """What a chamber gives. ``tables``: from ``motion``. ``e``: SI numbers or arrays (bore, stroke, pipes, ports and ``DEFAULTS``). ``rpm``: shaft speed.
 
     Per element: ``imep`` (net), ``pmep``, ``filling`` (air trapped over what the swept volume holds outside), ``air`` and ``fuel`` (kg per cycle),
     ``p_max``, ``ca50`` (from the knock limit, or from ``spark``, degrees before the top, where that is given), ``spent`` (share of old gas), ``T_exhaust``, ``heat`` (J per cycle to the walls), ``knock`` and more."""
+    with_others = getattr(_here, 'table', None)
+    if with_others and not trace:
+        return with_others.run(tables, e, rpm, cycles=cycles, trace=trace, pipes=pipes)
     pipes = pipes or Swing
     n = len(tables['V'])
     rpm = np.broadcast_to(np.asarray(rpm, float), n)

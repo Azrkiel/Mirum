@@ -51,34 +51,60 @@ def solver(cores: int | None, say):
         return None
     from cars import flow
 
-    def solve(car, fast):
-        say(f'3D air, {"top speed" if fast else "track"}')
+    def solve(car, fast, short=False):
+        say(f'{"Short " if short else ""}3D air, {"top speed" if fast else "track"}')
         with tempfile.TemporaryDirectory() as folder:
-            return flow.solve(car, Path(folder) / 'air', fast=fast, cores=cores or os.cpu_count() or 2, **flow.SETTLED)
+            return flow.solve(car, Path(folder) / 'air', fast=fast, cores=cores or os.cpu_count() or 2, **(flow.SORTING if short else flow.SETTLED))
     return solve
 
 
-def search(brief, *, engines: list | None = None, effort: str, seed: int, cores: int | None, air: bool, say) -> tuple[dict, list]:
-    """(the best car as ``car.json`` has it, how the herd grew)."""
+def near(paths) -> list:
+    """Numbers of cars to begin near: from saved cars, and from the best of every kind in the log of an earlier search."""
     use_backend()
-    from cars.car import Built, decode
+    from cars.car import NAMES, encode
+    from cars.car import read as known
+    out = []
+    for path in paths or ():
+        file = path / 'ladder.npz'
+        if path.is_dir() and file.is_file():
+            import numpy as np
+            with np.load(file, allow_pickle=False) as arrays:
+                out += [arrays[name] for name in arrays.files if name.endswith(':best') and len(arrays[name]) == len(NAMES)]
+        else:
+            out.append(encode(known(read(path)).v))
+    return out
+
+
+def search(brief, *, engines: list | None = None, effort: str, seed: int, cores: int | None, air: bool, say, log: Path | None = None, go_on: bool = False, starts=()) -> tuple[dict, dict]:
+    """(the best car as ``car.json`` has it, what is known of the search: how it went, its finalists, its trade-offs)."""
+    use_backend()
+    from cars.car import NAMES, Built, decode
     from cars.deliver import record
-    from cars.search import evolve, refine, stiffened
+    from cars.search import evolve, qualify, refine, stiffened
     with _many(cores) as pool:
         try:
-            found = evolve(brief, engines=engines, effort=effort, seed=seed, pool=pool, say=say)
-        except ValueError as exc:
+            found = evolve(brief, engines=engines, effort=effort, seed=seed, pool=pool, say=say, keep=log, go_on=go_on, library=near(starts) or None)
+        except (ValueError, OSError) as exc:
             raise SizeError(str(exc)) from None
-        few, solve = found['finalists'], solver(cores, say) if air else None
+        solve = solver(cores, say) if air else None
+        leaders = [g for g in found['leaders'] if g.value < 1e5]
+        if not leaders:
+            raise SizeError('No car in which everything has room turned up. Give it more effort (--effort normal)')
+        few, sorted_ = qualify(leaders, solve, len(found['finalists']), pool=pool, say=say)
+        ladder = found['ladder']
+        told = {'designs': {'scored': ladder.log.count, 'to the end': ladder.log.full, 'cannot exist': ladder.log.impossible, 'left early': ladder.log.left}, 'seed': ladder.seed, 'kinds': len(ladder.bag), 'history': found['history'],
+                'leaders': [{'plan': r['plan'].words(), 'value': round(r['value'], 2), 'on a harder day': round(r['harder'], 1), 'believed': round(r['believed'], 2), 'goes on': r['goes on']} for r in sorted_],
+                'trade-offs': [{'plan': key, 'lap_s': round(float(g[0]), 2), 'to_400_and_back_s': round(float(g[1]), 2), 'kerb_kg': round(float(g[2]), 1), **{n: round(float(x), 5) for n, x in decode(u).items()}} for key, _, g, u in found['front'] if len(u) == len(NAMES)]}
         if solve:
             done = [refine(g, solve, pool=pool, say=say, rounds={'quick': 1, 'normal': 2, 'deep': 4}[effort]) for g in few]
             best = min(done, key=lambda d: d['value'])
-            return record(Built(best['plan'], decode(best['numbers'])), best['solved']), found['history']
-    if few[0].value >= 1000:
-        raise SizeError('No car in which everything has room turned up. Give it more effort (--effort normal)')
+            return record(Built(best['plan'], decode(best['numbers'])), best['solved']), told
+    best = min(few, key=lambda g: g.value)
+    if best.value >= 1000:
+        raise SizeError('No car that keeps its limits turned up. Give it more effort (--effort normal)')
     say('Finite elements for the tub')
-    best = stiffened({'plan': few[0].plan, 'numbers': few[0].numbers})
-    return record(Built(best['plan'], decode(best['numbers']))), found['history']
+    best = stiffened({'plan': best.plan, 'numbers': best.numbers})
+    return record(Built(best['plan'], decode(best['numbers']))), told
 
 
 def deliver(data: dict, *, solids: bool, root: Path | None, say, history=(), air=None) -> tuple[Path, dict]:
@@ -115,8 +141,12 @@ def deliver(data: dict, *, solids: bool, root: Path | None, say, history=(), air
         files = saving.write(proof, stage) + more
         (stage / 'scorecard.md').write_text(saving.scorecard(proof, drawn), encoding='utf-8')
         if history:
-            (stage / 'search.json').write_text(json.dumps(history, indent=1), encoding='utf-8')
-            files.append(('search.json', 'how the car grew, generation by generation'))
+            trades = history.get('trade-offs')
+            if trades:
+                saving.table(stage / 'trade-offs.csv', trades)
+                files.append(('trade-offs.csv', f'{len(trades)} other cars that keep every limit, by the quick score: none of them is beaten in lap, sprint and weight at once'))
+            (stage / 'search.json').write_text(json.dumps({k: x for k, x in history.items() if k != 'trade-offs'}, indent=1), encoding='utf-8')
+            files.append(('search.json', 'how the car grew, which others came far, and what became of them'))
         folder = build._folder(root, 'car')
         stage.rename(folder)
     finally:
@@ -154,12 +184,14 @@ def car(screen, args) -> tuple[Path, bool]:
             if air is None:
                 raise SizeError('--air needs OpenFOAM (the command simpleFoam), which is not on this computer')
     else:
+        if args.go_on and not (args.log and (args.log / 'ladder.json').is_file()):
+            raise SizeError('--go-on needs --log with the folder of a search that Mirum kept')
         use_backend()
         from cars import motor
         from cars.search import Brief
         engines = motor.named([engine(path) for path in args.engine or ()])
         screen.line('\nGrowing whole cars from random ones: ' + ('' if engines else 'their engines first, then ') + 'engine, its place, seats, body, wheels, all at once. Press Ctrl+C to stop.')
-        data, history = search(Brief(drive=args.drive, fan=args.fan), engines=engines, effort=args.effort, seed=args.seed, cores=args.cores, air=not args.no_air, say=screen.progress)
+        data, history = search(Brief(drive=args.drive, fan=args.fan), engines=engines, effort=args.effort, seed=args.seed, cores=args.cores, air=not args.no_air, say=screen.progress, log=args.log, go_on=args.go_on, starts=args.near)
     folder, told = deliver(data, solids=not args.no_solid, root=args.out, say=screen.progress, history=history, air=air)
     screen.settle()
     screen.line(f'\n{screen.bold(told["title"])}')

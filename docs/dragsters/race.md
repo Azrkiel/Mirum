@@ -33,7 +33,7 @@ No car is given to it, not as a start and not as a limit. A car is 62 open numbe
 tail (place, width, height, belly, where it is widest, how full), length, both axles, every wheel size, the height and depth of the cartridge and the
 screw eyes. Each layout of the wheels (inside or outside, front and rear) is searched on its own from random numbers with CMA-ES,
 an evolution strategy. `mirum race` draws random cars, moves the least impossible one to the nearest smooth car that keeps to the rules (least
-squares), and lets the evolution go on from there. The time over 20 m is the only aim, as long as all wheels stay on the track. The wood is the lightest balsa sold (0.12 g/cm3) or as much heavier as the least mass asks.
+squares), and lets the evolution go on from there, on [the ladder that all of Mirum's searches use](../evolution.md): every layout is begun from several lots of random cars, and the promising ones get more time. `--log FOLDER` keeps every car, the losers too. The time over 20 m is the only aim, as long as all wheels stay on the track. The wood is the lightest balsa sold (0.12 g/cm3) or as much heavier as the least mass asks.
 
 The three cars that ship were found before the least squares step was there: their searches began at random numbers and took 10,000 to 20,000 cars to
 become legal. With it, two trials on four cores went from random cars to 0.908 s in 12 minutes and 0.897 s in 20 (quick estimate). The shipped car's 0.85 s took hours. Each time the air estimate or a limit below was corrected, the search went on from its own best cars so far.

@@ -4,9 +4,11 @@ from dataclasses import replace
 
 import numpy as np
 import pytest
+from evolution import log as evolution
+from evolution.ladder import Rules
 from cars import deliver, prove, search
 from cars.car import NAMES, Built, decode, read
-from cars.judge import judge
+from cars.judge import HARDER, Trial, counts, judge
 from cars.tyres import RATED
 from hypothesis import given, settings
 from hypothesis import strategies as st
@@ -67,13 +69,99 @@ def test_a_car_with_less_drag_and_the_same_downforce_is_never_judged_slower(save
     assert b['top'] >= a['top'] and b['back'] <= a['back'] + 1e-6 and b['lap'] <= a['lap'] + 1e-6
 
 
-def test_a_small_search_makes_cars_better(monkeypatch):
-    monkeypatch.setitem(search.EFFORT, 'tiny', dict(plans=3, rounds=1, children=2, keep=2, first=4, later=3, last=3, many=8, finalists=1))
-    found = search.evolve(search.Brief(fan='no'), engines=ENGINES, effort='tiny', seed=3, pool=Here)
-    first, last = found['history'][0]['herd'][0]['value'], found['finalists'][0].value
-    assert last <= first and found['tried'] > 100
-    again = search.evolve(search.Brief(fan='no'), engines=ENGINES, effort='tiny', seed=3, pool=Here)
-    assert again['finalists'][0].value == last  # the same seed grows the same car
+TINY = Rules(first=3, rung=2, most=2, heats=((2, 1.0),), window=3)
+
+
+def small(seed=3, **how):
+    return search.evolve(search.Brief(fan='no'), engines=ENGINES, seed=seed, pool=Here, **{'designs': 500, 'rules': TINY, **how})
+
+
+def test_a_small_search_makes_cars_better(tmp_path):
+    found = small(keep=tmp_path)
+    first, last = found['history'][1]['herd'][0]['value'], found['finalists'][0].value
+    assert last <= first and found['tried'] > 400
+    assert small()['finalists'][0].value == last  # the same seed grows the same car
+    designs, ladder = evolution.read(tmp_path), found['ladder']
+    assert len(designs['value']) == found['tried'] == ladder.log.full + ladder.log.impossible + ladder.log.left
+    # a car that was left early is finished from the log: its floor was a floor, and it was no better than the best of its generation
+    kinds = {q.number: q.kind for q in ladder.bag}
+    left = evolution.unfinished(designs, checks=5)
+    assert len(left)
+    for k in left[:6]:
+        trial = ladder.problem.trial(kinds[designs['island'][k]], designs['numbers'][k])
+        assert trial.finish() >= designs['value'][k] - 0.2 and trial.value > ladder.bag[designs['island'][k]].value  # 0.2: numbers are kept in 65,535 steps
+
+
+def test_a_search_is_taken_up_again_with_every_kind_it_parked(tmp_path):
+    before = small(keep=tmp_path)
+    after = small(keep=tmp_path, go_on=True, designs=300)
+    assert after['finalists'][0].value <= before['finalists'][0].value and after['tried'] > before['tried'] + 200
+    assert {q.kind for q in before['ladder'].bag} <= {q.kind for q in after['ladder'].bag}
+    with pytest.raises(ValueError, match='missing'):
+        search.evolve(search.Brief(fan='no'), engines=ENGINES[:1], pool=Here, keep=tmp_path, go_on=True, designs=50)
+
+
+def test_a_search_can_begin_near_earlier_cars_and_with_plans_somebody_asks_for(saved):
+    from cars.car import encode
+    near = encode(read(saved).v)
+    u = search.Cars().random_points(with_engine(), np.random.default_rng(0), [near, near * 0.5])
+    assert sum(np.array_equal(x, near) for x in u) == 1 and len(u) == 32
+    plan = with_engine('w15', 'middle', 'stagger')
+    assert small(designs=150, plans=[plan])['ladder'].bag[0].kind == plan
+
+
+def test_every_car_of_a_search_stands_on_the_tyres_it_was_asked_for():
+    brief, rng = search.Brief(drive='hybrid', tyres='both', carbon=True), np.random.default_rng(1)
+    plan = search.random_plan(rng, brief, ENGINES)
+    for _ in range(30):
+        assert (plan.tyres, plan.carbon, plan.straight) == ('both', True, False)
+        plan = search.child(rng, plan, brief, ENGINES)
+
+
+@settings(max_examples=examples(40), deadline=None)
+@given(CUBE, st.sampled_from(['rear', 'all']), st.booleans())
+def test_the_floor_under_a_car_only_rises_to_its_value(u, drive, hasty):
+    trial, last = Trial(Built(with_engine('flat-12', 'middle', 'side', drive), decode(u)), hasty=hasty), 0.0
+    try:
+        while trial.value is None:
+            trial.step()
+            assert trial.floor >= last - 1e-9
+            last = trial.floor
+    except ValueError:
+        return
+    assert trial.floor == trial.value and (trial.stage == 5 or (hasty and trial.why == 'parts do not fit'))
+    if hasty and trial.stage == 5:
+        assert trial.value == judge(trial.car)['value']
+
+
+def test_a_miss_counts_as_it_is_and_then_by_its_logarithm_and_never_less_for_more():
+    x = np.linspace(-1, 50, 2000)
+    y = np.array([counts(m) for m in x])
+    assert np.all(np.diff(y) >= 0) and counts(-1) == 0 and counts(2.5) == 2.5 and counts(6) > counts(4) > 3
+    assert abs(counts(3.001) - counts(2.999)) < 0.003 and counts(float('nan')) > counts(1e3)
+
+
+def test_a_harder_day_is_never_quicker(saved):
+    car = read(saved)
+    a, b = (judge(car, solved=tuple(saved['solved']), harder=h) for h in (None, HARDER))
+    assert b['lap'] > a['lap'] and b['back'] > a['back'] and b['top'] < a['top'] and b['value'] > a['value']
+    assert judge(car, solved=tuple(saved['solved']), harder=dict.fromkeys(HARDER, 1.0))['value'] == pytest.approx(a['value'])
+
+
+def test_leaders_are_sorted_in_short_3d_air_by_two_days(saved):
+    from cars.car import encode
+    from cars.air import body
+    car, asked = read(saved), []
+
+    def solver(car, fast, short=False):
+        asked.append(short)
+        return {k: body(car, fast)[k] for k in ('drag', 'front', 'rear')}
+    leaders = [search.Grown(car.plan, encode({**car.v, 'ply': ply}), float(k)) for k, ply in enumerate((1.0, 2.0, 2.8))]
+    few, rows = search.qualify(leaders, solver, 2, pool=Here, rounds=1, many=6)
+    assert len(few) == 2 and len(rows) == 3 and asked == [True] * 6
+    best = [min(rows, key=lambda r: r[by]) for by in ('value', 'harder')]
+    assert all(r['goes on'] for r in best) and sum(r['goes on'] for r in rows) == 2
+    assert few[0].value == best[0]['value']
 
 
 def test_a_finalist_is_corrected_by_what_the_3d_air_says(saved):

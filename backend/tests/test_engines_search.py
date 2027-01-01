@@ -10,6 +10,9 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from evolution import log
+from evolution.ladder import Ladder, Rules
+
 from backend.engines import engine, evolve, prove, scene, search, waves
 from backend.engines.layout import Layout
 from tests.hypothesis_profiles import examples
@@ -65,35 +68,37 @@ def test_the_strategy_finds_a_bent_valley():
     assert walk.best * 2 == pytest.approx(np.ones(4), abs=0.02) and walk.spread < 0.02
 
 
-def test_a_search_betters_random_engines_and_ends_with_the_slow_method(monkeypatch):
-    monkeypatch.setitem(search.EFFORT, 'tiny', dict(ideas=3, rounds=1, children=2, keep=2, first=2, later=2, last=2, many=24, finalists=1, turns=1, slow=1, few=4))
+TINY = Rules(first=3, rung=2, most=2, eta=3, protect=1, heats=((2, 1.0),), window=2, pack=2, sigma=search.Engines.rules.sigma)
+
+
+def test_a_search_betters_random_engines_and_ends_with_the_slow_method(monkeypatch, tmp_path):
+    monkeypatch.setitem(search.EFFORT, 'tiny', dict(designs=2600, first=3, heats=TINY.heats, finalists=1, turns=1, slow=1, few=4))
     monkeypatch.setattr(waves, 'CELL', 0.09)  # coarse pipes: this is about the search
     told = []
-    found = search.evolve(engine.Brief(power=100e3), effort='tiny', seed=4, pool=Here, say=told.append)
-    best = [h['herd'][0]['value'] for h in found['history']]
-    assert best[1] <= best[0] + 0.05 and best[-1] <= best[1] + 0.05
+    found = search.evolve(engine.Brief(power=100e3), effort='tiny', seed=4, pool=Here, say=told.append, rules=TINY, keep=tmp_path)
+    best = [h['herd'][0]['value'] for h in found['history'][1:]]
+    assert best == sorted(best, reverse=True)
     one = found['finalists'][0]
     assert len(one['steps']) == 2 and one['value'] == min(s['value'] for s in one['steps']) and 0 < one['burned'] <= 1
     assert told and json.dumps(found['history'])
-    tried = [len(h['tried']) for h in found['history']]
-    assert tried == [3, 4, 1]  # every idea is on record, also those that went: three random ones, two that stayed with two children, and one finalist
-    assert all(len(t['numbers']) == engine.width(Layout(kind='ring' if 'ring' in t['layout'] else 'opposed' if 'opposed' in t['layout'] else 'crank'), engine.Brief()) and t['path'] for h in found['history'] for t in h['tried'])
-    assert sum(t['kept'] for t in found['history'][0]['tried']) == 2 and found['history'][-1]['finalists'][0]['steps'][0]['value'] == round(one['steps'][0]['value'], 99)
+    tried = found['history'][-1]['tried']
+    assert len(tried) == len(found['ladder'].bag) and all(len(t['numbers']) == engine.width(q.kind.layout, engine.Brief()) and len(t['path']) == q.rounds for t, q in zip(tried, found['ladder'].bag))  # every idea is on record, also those that were parked
+    assert found['history'][-1]['finalists'][0]['steps'][0]['value'] == one['steps'][0]['value']
+    designs, ladder = log.read(tmp_path), found['ladder']
+    assert len(designs['value']) == found['judged'] >= 2000 and set(designs['island']) == {q.number for q in ladder.bag}
+    again = Ladder.read(tmp_path, search.Engines(engine.Brief(power=100e3)), budget=500)
+    assert [(q.kind, q.value) for q in again.bag] == [(q.kind, q.value) for q in ladder.bag]
 
 
-def test_the_same_seed_grows_the_same_engine():
-    b = engine.Brief(power=100e3)
-    idea = search.random_idea(np.random.default_rng(2), b)
-    one, two = (search.grow((idea, None, 0.25, 1, 12, 9, b, 'random')) for _ in range(2))
-    assert one.value == two.value and np.array_equal(one.numbers, two.numbers)
-
-
-def test_a_mixed_herd_keeps_no_idea_twice():
-    q = Layout(2, 4, gap=90)
-    herd = [search.Grown(search.Idea(Layout(2, 4, gap=g), True, 0), np.zeros(3), v) for g, v in ((90.0, -3), (90.0, -2.9), (85.0, -2.8), (80.0, -2.7))] + [search.Grown(search.Idea(Layout(1, 6), True, 0), np.zeros(3), -1)]
-    kept = search._best(herd, 9)
-    assert [g.value for g in kept] == [-3, -2.8, -1] and q
-    assert [g.value for g in search._different(herd, 2)] == [-3, -1]
+def test_engines_scored_together_get_the_numbers_that_they_get_alone():
+    problem, rng = search.Engines(engine.Brief(power=100e3), many=12), np.random.default_rng(5)
+    ideas = [search.random_idea(rng, problem.brief) for _ in range(5)] + [search.Idea(Layout(1, 4, 2, kind='opposed'), True, 0), search.Idea(Layout(3, 1, kind='ring'), False, 1)]
+    tasks = [(idea, problem.random_points(idea, rng)[:5 + k], None) for k, idea in enumerate(ideas)]
+    for task, one in zip(tasks, problem.score(tasks)):
+        alone = problem.score([task])[0]
+        assert np.array_equal(one.values, alone.values) and one.misses == alone.misses and one.goals == alone.goals
+    with pytest.raises(IndexError):  # one that fails takes nobody else down with it, and nobody waits for it for ever
+        problem.score([tasks[0], (ideas[1], np.zeros((3, 2)), None)])
 
 
 # ---- proving

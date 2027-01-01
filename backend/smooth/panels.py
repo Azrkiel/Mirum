@@ -18,6 +18,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.linalg import lu_factor, lu_solve
 
+from . import loops
 from .law import Body
 
 NU = 1.5e-5
@@ -95,8 +96,9 @@ class Outer:
         self.keep = (points.shape[0] - 1) * (points.shape[1] - 1)
         self.all = middle, normal, area
         corners, middle, self.normal, self.area = corners[self.real], middle[self.real], normal[self.real], area[self.real]
-        pull = np.zeros((3, len(middle), len(middle)))
-        for flip in ((1, 1, 1), (1, -1, 1), (1, 1, -1), (1, -1, -1)):
+        quick = loops.here()
+        pull = np.zeros((3, len(middle), len(middle))) if quick is None else quick('pull', len(middle), len(middle), middle, corners, area, (3, len(middle), len(middle)))
+        for flip in ((1, 1, 1), (1, -1, 1), (1, 1, -1), (1, -1, -1)) if quick is None else ():
             sign = np.array(flip, float)
             pull += _pull(middle, corners * sign, area)
         k = np.arange(len(middle))
@@ -158,6 +160,10 @@ def layer(along: np.ndarray, speed: np.ndarray, width: np.ndarray, nu: float = N
     change[0] = False
     turned = np.where(change.any(axis=0), change.argmax(axis=0), steps)
     let_go = np.full(strips, steps)
+    quick = loops.here()
+    if quick is not None:  # from where a strip turns turbulent the compiled loop goes on
+        theta, shape, rub, let_go = quick('march', steps, strips, float(nu), SEPARATES, ds, u, np.asarray(width, float), thin, turned.astype(np.int64), [thin], [h_lam], [np.maximum(2 * l_lam / np.maximum(re_t, 1), 0)], [let_go.astype(np.int64)])
+        return theta, shape, rub, turned, let_go
 
     def h1_of(h):
         return np.where(h <= 1.6, 3.3 + 0.8234 * np.maximum(h - 1.1, 1e-3) ** -1.287, 3.3 + 1.5501 * np.maximum(h - 0.6778, 1e-3) ** -3.064)

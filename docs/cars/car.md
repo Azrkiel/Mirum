@@ -8,6 +8,8 @@ mirum car                          # an hour or two on a laptop
 mirum car --effort quick           # some twenty minutes, for a first look
 mirum car --drive hybrid           # with electric motors, a battery and a generator on the exhaust
 mirum car --engine my/engine.json  # around an engine of yours (or several to pick from) instead of growing them first
+mirum car --log runs/first         # keep every car of the search, the losers too
+mirum car --near my-car runs/first # begin near earlier cars as well as from random ones
 mirum car my-car/car.json          # judge and build a car that you changed
 ```
 
@@ -30,6 +32,8 @@ Among the cars that can do that, the fastest on a race track wins: the time for 
 The shell is one smooth surface, melted together from a hull, a canopy over the helmets and four fenders. Its shape is Mirum's own.
 
 Whatever does not help goes: at the end every wing, flap, fin and duct is taken away or made smaller on its own, and stays so if the car is no worse for it.
+
+How the search itself works, and what it keeps, is in [evolution.md](../evolution.md). Beside the winner a folder has `trade-offs.csv`: other cars of the search that keep every limit and that none beats in lap, sprint and weight at once.
 
 ## Hybrids
 
