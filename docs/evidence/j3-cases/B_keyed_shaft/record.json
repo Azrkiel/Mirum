@@ -1,0 +1,36 @@
+{
+  "density_kg_m3": null,
+  "dimensions": [],
+  "holes": [],
+  "mass_limit_kg": null,
+  "material_class": null,
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "ef751c78f250f1b9bc566b66bffdd621b0bc3d6c4afcfee7d8309e98e49501c3",
+  "unmeasurable": [
+    {
+      "item": "keyway_depth_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "keyway_length_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "keyway_start_offset_from_end_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "keyway_width_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "shaft_diameter_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "shaft_length_mm",
+      "reason": "unclassified_dimension"
+    }
+  ]
+}

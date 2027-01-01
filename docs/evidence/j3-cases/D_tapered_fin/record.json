@@ -1,0 +1,24 @@
+{
+  "density_kg_m3": null,
+  "dimensions": [],
+  "holes": [],
+  "mass_limit_kg": null,
+  "material_class": null,
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "1b9fe5d6d4bdd3c841e583bb17e3b9c72610aae1121ede892fc5351e60a4b0e1",
+  "unmeasurable": [
+    {
+      "item": "root_chord_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "span_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "tip_chord_mm",
+      "reason": "unclassified_dimension"
+    }
+  ]
+}

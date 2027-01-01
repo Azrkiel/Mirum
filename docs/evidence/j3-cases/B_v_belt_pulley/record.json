@@ -1,0 +1,34 @@
+{
+  "density_kg_m3": null,
+  "dimensions": [
+    {
+      "kind": "diameter",
+      "name": "outer_diameter_mm",
+      "value_mm": 60.0
+    },
+    {
+      "kind": "width",
+      "name": "width_mm",
+      "value_mm": 15.0
+    }
+  ],
+  "holes": [
+    {
+      "count": null,
+      "diameter_mm": 20.0,
+      "origin": "key_dimensions",
+      "text": ""
+    }
+  ],
+  "mass_limit_kg": null,
+  "material_class": null,
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "1d016fce5a1930f50b08913553844d3fb4dd13a5ceda2312266ac4d4efd69e5c",
+  "unmeasurable": [
+    {
+      "item": "groove_depth_mm",
+      "reason": "unclassified_dimension"
+    }
+  ]
+}

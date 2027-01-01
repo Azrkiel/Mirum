@@ -1,0 +1,32 @@
+{
+  "density_kg_m3": null,
+  "dimensions": [],
+  "holes": [],
+  "mass_limit_kg": null,
+  "material_class": null,
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "e3906c262f256dbfe5f7c95cb54043508e7ff2102103d3c20f075a79237293a9",
+  "unmeasurable": [
+    {
+      "item": "blade_span_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "hub_diameter_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "propeller_diameter_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "root_chord_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "tip_chord_mm",
+      "reason": "unclassified_dimension"
+    }
+  ]
+}

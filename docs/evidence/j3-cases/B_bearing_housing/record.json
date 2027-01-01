@@ -1,0 +1,32 @@
+{
+  "density_kg_m3": null,
+  "dimensions": [],
+  "holes": [],
+  "mass_limit_kg": null,
+  "material_class": null,
+  "reviewed": true,
+  "schema_version": "freeform_requirements_v1",
+  "source_sha256": "2480ac7ae59f714ad533dea6691b0bcfbf7880b96b4bc3704325bb310fe6659c",
+  "unmeasurable": [
+    {
+      "item": "bearing_outer_diameter_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "bearing_width_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "housing_length_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "housing_outer_diameter_mm",
+      "reason": "unclassified_dimension"
+    },
+    {
+      "item": "retaining_lip_dimension_mm",
+      "reason": "unclassified_dimension"
+    }
+  ]
+}
