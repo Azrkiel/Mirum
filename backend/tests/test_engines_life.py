@@ -147,6 +147,19 @@ def test_a_weight_is_what_a_share_is_worth():
     assert max(engine.GOALS['all'], key=engine.GOALS['all'].get) == 'weight'
 
 
+def test_the_crankshafts_damper_weighs_in_the_score(monkeypatch):
+    """``strict`` finds the damper after ``judge`` has given its score, so the score is worked out again with what the damper weighs."""
+    judge = engine.judge
+    monkeypatch.setattr(engine, 'judge', lambda *a, pipes, cycles, **how: judge(*a, cycles=3, **how))  # the quick method is enough here
+
+    def with_damper(kg):
+        monkeypatch.setattr(prove.twist, 'study', lambda *a: {'margin': 1.0, 'damper': {'kg': kg} if kg else None})
+        return prove.strict(open_(), V8, True, ALL, 0, rounds=1)[0]
+    light, heavy = with_damper(0.0), with_damper(5.0)
+    assert one(heavy['mass']) == pytest.approx(one(light['mass']) + 5.0)
+    assert one(heavy['score']) / one(light['score']) == pytest.approx((one(heavy['per_kg']) / one(light['per_kg'])) ** ALL.mix['weight']) and one(heavy['score']) < one(light['score'])
+
+
 def test_power_for_weight_alone_stays_as_it_was():
     plain = engine.Brief(power=50e3)
     v = {k: x for k, x in open_().items() if k != 'stout'}

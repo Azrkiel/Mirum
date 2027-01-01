@@ -120,7 +120,7 @@ def size(q: Layout, e: dict, grade: Grade, *, turn: Turning | None = None) -> di
         rod_width = np.minimum(share * pin, load / (pin * grade.bearing) * 1.0 + 0.002)
         pin_width = rod_width * rods_on_pin * 1.06 + 0.001
         radius = np.clip(0.055 * pin, 0.0018, 0.004)
-    out.update(crank_reserve=reserve)
+    out.update(crank_reserve=reserve, crank_bend=sigma)
     rod = grade.rod_density * (shank * (L - 0.5 * pin) + 3.8 * shank * pin)
     big, small = 0.68 * rod, 0.32 * rod
     hub = 0.70 * pin  # radius that the big end sweeps round the crank pin
@@ -210,11 +210,6 @@ def size(q: Layout, e: dict, grade: Grade, *, turn: Turning | None = None) -> di
     out['shake_primary'] = turn.primary * both * big_r * w2
     out['shake_secondary'] = turn.secondary * both * big_r * w2 * lam
     out['shake_moment'] = (turn.primary_moment + turn.secondary_moment * lam) * both * big_r * w2 * pitch
-    # twist: the shaft as springs and discs, held at the flywheel. One number: its first own frequency
-    inertia = throws * ((turning_mass + 0.5 * q.spokes * both) * (S / 2) ** 2 + 0.5 * counter * swing**2)
-    twist_length = throws * (main_width + 1.1 * pin_width * (main / pin) ** 4 + 1.6 * web * (main / pin) ** 1.0)
-    spring_ = 80e9 * np.pi / 32 * main**4 / twist_length
-    out['twist_hz'] = 0.25 * np.sqrt(spring_ / inertia)
     return out
 
 

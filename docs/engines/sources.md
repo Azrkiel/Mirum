@@ -34,6 +34,8 @@ What was read, all of it open, and what each figure was used for. Figures were u
 | Knock | Douaud and Eyzat, SAE 780080 |
 | Friction | Patton, Nitschke and Heywood, [SAE 890836](https://doi.org/10.4271/890836); Sandoval, [MIT thesis](https://dspace.mit.edu/handle/1721.1/80657) |
 | Fatigue at a crankshaft's fillets | [IACS UR M53](https://turkloydu.org/pdf-files/iacs-karar-ve-csr-degisimleri/iacs-es-gereklilikleri/UR_M53_Rev3_TR_EN.pdf) |
+| A crankshaft's twisting | [vibration.md](vibration.md): a published six-cylinder shaft ([Mitianiec and Buczek](https://www.academia.edu/64774111/Torsional_vibration_analysis_of_crankshaft_in_heavy_duty_six_cylinder_inline_engine)), [Feese and Hill](https://rotorlab.tamu.edu/me459/NOTES%209%20TPS%20lectures%20on%20torsional%20vibrations/2009%20Turbo%2038%20Torsion%20in%20Recips%20-%20Feese.pdf) on models and how near they come, Honda's review; Holzer, Ker Wilson and Den Hartog as textbooks quote them |
+| Parts that ring | [vibration.md](vibration.md): Marti's measured springs ([NACA TM 818](https://ntrs.nasa.gov/api/citations/19930094598/downloads/19930094598.pdf)), [Irvine](https://blog.vibrationdata.com/?p=151029) on a racing spring and the 8 to 13 rule, [Kobe Steel](https://www.kobelco.co.jp:443/english/ktr/pdf/ktr_26/021-025.pdf) on what spring wire stands; Leissa for plates and Draper for the tone of a knock, as textbooks quote them |
 | Oil film in bearings | Booker 1965 and 1971, mobility method; Ocvirk, short bearing |
 | How long parts last, and the fuel map | [life.md](life.md) names every source at its place |
 | Search | Hansen, [The CMA evolution strategy: a tutorial](https://arxiv.org/abs/1604.00772) |

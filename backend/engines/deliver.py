@@ -14,7 +14,7 @@ from .layout import Layout, name
 SPARKS = (-12, -8, -4, 0, 4, 8, 12)  # degrees earlier than the first map
 MIXTURES = (-20, -10, 0, 10, 20)  # % more fuel
 NOTE = ('A prediction, not a measurement. The parts are drawn from the sizes that the loads ask for: heads, cams, covers, cooling channels and turbochargers are weighed but not drawn. Not simulated: the flow inside '
-        'the cylinder, wear of valve gear and turbochargers, sealing, exhaust clean-up and noise. This engine is not ready to build.')
+        'the cylinder, how block, heads and valve gear shake, how the heat bends the parts, wear of valve gear and turbochargers, sealing, exhaust clean-up and noise. This engine is not ready to build.')
 
 
 def _one(x) -> float:
@@ -96,6 +96,10 @@ def facts(proof: dict, v: dict, q: Layout, brief) -> list:
             ['Fuel into work, full power', f'{_one(f["efficiency"]):.1%} of all the fuel, {3.6e9 / (_one(f["efficiency"]) * LHV[int(_one(f["chamber"]["fuel"]))]):.0f} g/kWh'], ['of the fuel that finds air', f'{_one(f["efficiency_burned"]):.1%}'],
             ['Fuel into work, best at half load', f'{best:.1%}'], ['Fuel into work, a day of its duty', f'{_one(f["use"]["efficiency"]):.1%}'], ['Hours to a rebuild, likely', '{1:,.0f} ({0:,.0f} to {2:,.0f})'.format(*lasts(proof))], ['The flame takes', f'{proof["flame"]["length"]:.0f} degrees (10 to 90 %)'],
             ['Hottest metal: piston, head', f'{proof["section"]["hottest"] - 273:.0f}, {proof["metal"]["head_spot"] - 273:.0f} C']]
+    if f['twist'][0]:
+        r = f['twist'][0]
+        rows.append(['Crankshaft: twists by itself at', f'{r["hz"][0]:.0f} Hz, 13 % less to 10 % more'])
+        rows.append(['Crankshaft: damper at its front', f'{r["damper"]["kg"]:.2f} kg, tuned to {r["damper"]["hz"]:.0f} Hz' if r['damper'] else 'not needed'])
     if _one(v['pressure']) > 1:
         rows.insert(9, ['Pressure before the engine', f'{_one(v["pressure"]):.2f} bar, absolute'])
     return rows
@@ -116,9 +120,38 @@ def page(proof: dict, v: dict, q: Layout, turbo: bool, brief, fuel_kind: int, tu
     data = {'title': words(q, turbo, brief.engines), 'about': f'Evolved by Mirum from random engines on {proof["fuel"]}, for {aim(brief)}.' + (' One of the two is shown.' if brief.engines == 2 else ''), 'facts': facts(proof, v, q, brief),
             'weights': [[key[0].upper() + key[1:], f'{_one(x):.1f} kg'] for key, x in sorted(f['weight'].items(), key=lambda kv: -_one(kv[1])) if key != 'all' and _one(x) > 0.05] + [['All', f'{_one(f["weight"]["all"]):.1f} kg']],
             'checks': [{'name': c['name'], 'passed': bool(c['passed']), 'says': str(c['says'])} for c in proof['checks']], 'notes': NOTE, 'rpm': _one(f['rpm']), 'scene': scene.scene(q, f), 'trace': {**trace, 'step': step},
-            'tune': tuned or grid(proof, v, q, turbo, brief, fuel_kind)}
+            'twist': _twist_curves(f['twist'][0]), 'tune': tuned or grid(proof, v, q, turbo, brief, fuel_kind)}
     text = json.dumps(data, allow_nan=False, default=float).replace('<', '\\u003c').replace('\u2028', '\\u2028').replace('\u2029', '\\u2029')
     return Path(__file__).with_name('engine.html').read_text(encoding='utf-8').replace('/*DATA*/', text)
+
+
+def _twist_curves(r: dict | None) -> dict | None:
+    """For the page: the load of the crankshaft's corners over the speed, in % of what they stand."""
+    if r is None:
+        return None
+    at = slice(None, None, -2)  # from the highest speed down, every other one
+    load = lambda x: np.round(100 / x['reserve'][at][::-1], 1).tolist()  # noqa: E731
+    worst = next(iter(r['criticals']), None)
+    says = f'It twists by itself at {r["hz"][0]:.0f} Hz.' + (f' At {worst["rpm"]:,.0f} rpm its pistons push in step with that.' if worst else '') + (f' A ring of {r["damper"]["kg"]:.2f} kg on rubber at its front takes most of it away.' if r['damper'] else '')
+    return {'rpm': np.round(r['bare']['rpm'][at][::-1]).tolist(), 'bare': load(r['bare']), 'held': load(r['fitted']) if r['damper'] else None, 'says': says + ' How much oil and steel damp it is an assumption.'}
+
+
+def twisting(r: dict | None) -> list[str]:
+    """The crankshaft's twist, for the scorecard."""
+    if r is None:
+        return ['## How the crankshaft twists', '', 'Not worked out for a wobble plate.', '']
+    rows = [('As it is', r['bare'], r['bare']['careful'])] + ([(f'With a ring of {r["damper"]["kg"]:.2f} kg on rubber at the front', r['fitted'], r['fitted']['careful'])] if r['damper'] else [])
+    lines = ['## How the crankshaft twists', '', f'Its own frequencies: {", ".join(f"{x:.0f}" for x in r["hz"])} Hz. Assumed: how much the steel and the oil damp it, and how heavy flywheel and clutch are; docs/engines/vibration.md says what that leaves open.', '',
+             '| | Worst speed, rpm | Twist there, degrees either way | Torque, Nm either way | Reserve (1.15 asked) | Reserve with little damping and the frequency 13 % lower or 10 % higher (1 asked) |', '|---|---|---|---|---|---|',
+             *(f'| {name} | {x["worst"]["rpm"]:,.0f} | {x["worst"]["degrees"]:.2f} | {x["worst"]["torque"]:,.0f} | {x["worst"]["reserve"]:.2f} | {careful:.2f} |' for name, x, careful in rows), '',
+             'Speeds that ring it, without a damper:', '', '| Order | rpm | Twist from this order, degrees either way |', '|---|---|---|', *(f'| {c["order"]:g} | {c["rpm"]:,.0f} | {c["degrees"]:.2f} |' for c in r['criticals']), '']
+    return lines
+
+
+def ringing(rows: list[dict]) -> list[str]:
+    """The parts that ring, for the scorecard."""
+    return ['## How other parts ring', '', '| Part | Its own frequency, Hz | Times the turns at the highest speed | Load or force with ringing over that without, at the worst speed | |', '|---|---|---|---|---|',
+            *(f'| {r["part"]} | {r["hz"]:,.0f} | {r["turns"]:.1f} | {r["rise"]:.2f} at {r["rpm"]:,.0f} rpm | {r["how"]} |' for r in rows), '']
 
 
 def scorecard(proof: dict, v: dict, q: Layout, turbo: bool, brief) -> str:
@@ -127,6 +160,7 @@ def scorecard(proof: dict, v: dict, q: Layout, turbo: bool, brief) -> str:
              *(f'| {c["name"]} | {"ok" if c["passed"] else "**no**"} | {c["says"]} |' for c in proof['checks']), '', '## In the car', '']
     for what, rows in proof['car']['links'].items():
         lines += [f'### {what[0].upper() + what[1:]}', '', '| | | Limit | |', '|---|---|---|---|', *(f'| {r["what"]} | {r["value"]:.4g} {r["unit"]} | {"" if r["limit"] is None else r["limit"]} | {r["how"]} |' for r in rows), '']
+    lines += twisting(proof['found']['twist'][0]) + ringing(proof['found']['shake'])
     lines += [day(proof, brief), '## Weight', '', '| Part | kg |', '|---|---|', *(f'| {k} | {_one(x):.1f} |' for k, x in proof['found']['weight'].items()), '']
     return '\n'.join(lines)
 
@@ -152,6 +186,11 @@ def write(proof: dict, v: dict, q: Layout, turbo: bool, brief, fuel_kind: int, o
                               for r, p, m, n, s, k in zip(curve['rpm'], curve['power'], curve['torque'], curve['efficiency'], curve['cycle']['spark'], curve['cycle']['pulled'])])
     _table(out / 'fuel-line.csv', fuel.table(proof['fuel_system']))
     _table(out / 'car.csv', [{'link': link, **{k: r[k] for k in ('what', 'value', 'unit', 'limit', 'kept', 'how')}} for link, rows in proof['car']['links'].items() for r in rows])
+    more = []
+    if (r := proof['found']['twist'][0]):
+        kinds = [('as_it_is', r['bare'])] + ([('with_damper', r['fitted'])] if r['damper'] else [])
+        _table(out / 'twist.csv', [{'rpm': round(float(rpm)), **{f'{what}_{name}': round(float(x[what][n]), digits) for name, x in kinds for what, digits in (('degrees', 4), ('torque', 1), ('reserve', 3))}} for n, rpm in enumerate(r['bare']['rpm'])])
+        more = [('twist.csv', 'how far the crankshaft twists at every speed, and what it has in reserve')]
     (out / 'ignition.cir').write_text(control.coil_deck(13.5, float(np.interp(13.5, *control.COIL)), rpm=float(_one(proof['found']['rpm']))), encoding='utf-8')
     return [('engine.html', 'the engine running, with its curves, checks and maps to try'), ('scorecard.md', 'every number, check and link to the car'), ('engine.json', 'the engine as numbers, to change and judge again'),
-            ('tune.json', 'the maps of the control unit, to change and run again'), ('curve.csv', 'power and torque over speed'), ('fuel-line.csv', 'every part from the tank to the injectors'), ('car.csv', 'every link to the car'), ('ignition.cir', 'the ignition circuit, for mirum circuit')]
+            ('tune.json', 'the maps of the control unit, to change and run again'), ('curve.csv', 'power and torque over speed'), ('fuel-line.csv', 'every part from the tank to the injectors'), ('car.csv', 'every link to the car'), ('ignition.cir', 'the ignition circuit, for mirum circuit')] + more
