@@ -112,6 +112,9 @@ def pieces(car, folder: Path, fast=False, level=(4, 5)):
     return out
 
 
+LOST = 5.0  # m2 of drag: far above any car, so a solution above it, or below none, has run away
+
+
 def _average(case: Path, steps: int, saves=12):
     """The air behind a blunt car never comes to rest, and a single step can be off by a third in downforce. So a long run saves many steps of its last six tenths, and ``rans.read_forces`` takes the mean of all of them."""
     file = case / 'system/controlDict'
@@ -135,12 +138,14 @@ def solve(car, folder: Path, *, fast=False, cores=4, steps=600, keep=False, cell
             _average(folder / 'case', steps)
         try:
             rans.solve(folder / 'case', cores=cores)
+            found = rans.read_forces(folder / 'case', [p.name for p in bits], speed=SPEED * SCALE)
+            if not 0 < sum(f['drag_area'] for f in found.values()) * SCALE**2 / 1e6 < LOST:
+                raise RuntimeError('The air ran away: its drag is not that of a car.')
             break
         except RuntimeError:
             if again:
                 raise
             shutil.rmtree(folder / 'case')
-    found = rans.read_forces(folder / 'case', [p.name for p in bits], speed=SPEED * SCALE)
     k = SCALE**2 / 1e6
     drag, down = sum(f['drag_area'] for f in found.values()) * k, -sum(f['lift_area'] for f in found.values()) * k
     pitch = sum(f['pitch_volume'] for f in found.values()) * k * SCALE / 1e3

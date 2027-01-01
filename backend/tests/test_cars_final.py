@@ -137,9 +137,13 @@ def test_air_that_runs_away_is_solved_once_more_on_other_cells(monkeypatch, tmp_
             raise RuntimeError('solve stopped')
     monkeypatch.setattr(rans, 'write_case', write)
     monkeypatch.setattr(rans, 'solve', solve)
-    monkeypatch.setattr(rans, 'read_forces', lambda case, names, speed: {n: {'drag_area': 1.0, 'lift_area': -1.0, 'pitch_volume': 1.0, 'swing': 0.0, 'pressure_drag': 1.0, 'friction_drag': 0.0, 'along': []} for n in names})
-    runs = 2
+    monkeypatch.setattr(rans, 'read_forces', lambda case, names, speed: {n: {'drag_area': drag if len(cells) == 1 else 1.0, 'lift_area': -1.0, 'pitch_volume': 1.0, 'swing': 0.0, 'pressure_drag': 1.0, 'friction_drag': 0.0, 'along': []} for n in names})
+    runs, drag = 2, 1.0
     assert flow.solve(car, tmp_path / 'a', cell=28.0, steps=10)['skirts'] and cells == [28.0, 27.0]
+    for drag in (-30000.0, 30000.0):  # it came to an end, but at no car's drag
+        runs = 0
+        cells.clear()
+        assert flow.solve(car, tmp_path / 'c', cell=28.0, steps=10)['drag'] > 0 and cells == [28.0, 27.0]
     runs = 9
     with pytest.raises(RuntimeError):
         flow.solve(car, tmp_path / 'b', cell=28.0, steps=10)
