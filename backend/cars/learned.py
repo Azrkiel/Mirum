@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 
 FILE = Path(__file__).with_name('fitted.json')
+WALLED = Path(__file__).with_name('fitted-walled.json')  # the same for cars with a fan that have skirts and a wall under the nose on the road: no air flows under them
 TRAITS = ('front', 'skin', 'tail', 'length', 'ride', 'rake', 'diffuser', 'diffuser_long', 'lip', 'tip', 'hood', 'drop', 'deck', 'screen', 'waist', 'tail_wide', 'wheels', 'fenders', 'hump', 'nose_blunt', 'under')
 GIVES = ('drag', 'down', 'turn')  # m2, m2, and the downforce's moment about the middle between the axles over the wheelbase, m2
 
@@ -113,12 +114,13 @@ class Learned:
         return out
 
 
-@lru_cache(maxsize=1)
-def _first() -> Learned | None:
-    return Learned(json.loads(FILE.read_text(encoding='utf-8'))) if FILE.is_file() else None
+@lru_cache(maxsize=2)
+def _first(walled: bool = False) -> Learned | None:
+    file = WALLED if walled and WALLED.is_file() else FILE
+    return Learned(json.loads(file.read_text(encoding='utf-8'))) if file.is_file() else None
 
 
 @lru_cache(maxsize=4)
-def known(extra: tuple = ()) -> Learned | None:
-    """``extra``: more solutions, each as (traits, drag, down, turn)."""
-    return _first().more([(r[0], dict(zip(('drag', 'down', 'turn'), r[1:]))) for r in extra]) if extra else _first()
+def known(extra: tuple = (), walled: bool = False) -> Learned | None:
+    """``extra``: more solutions, each as (traits, drag, down, turn, walled)."""
+    return _first(walled).more([(r[0], dict(zip(('drag', 'down', 'turn'), r[1:4]))) for r in extra]) if extra else _first(walled)

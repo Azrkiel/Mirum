@@ -246,10 +246,11 @@ def evolve(brief: Brief = Brief(), *, engines: list | None = None, effort: str =
 # ---------------------------------------------------------------- the finalists, in 3D air
 
 def lesson(car: Built, fast: bool, found: dict) -> tuple:
-    """One 3D solution as the learned air takes it: (traits, drag, down, turn)."""
+    """One 3D solution as the learned air takes it: (traits, drag, down, turn, whether skirts and a wall kept the wind from under it)."""
+    from .air import walled
     from .learned import traits
     down = found['front'] + found['rear']
-    return tuple(float(q) for q in traits(car, fast)), float(found['drag']), float(down), float(down / 2 - found['front'])
+    return tuple(float(q) for q in traits(car, fast)), float(found['drag']), float(down), float(down / 2 - found['front']), walled(car, fast)
 
 
 def _off(step: dict, fast: bool, extra: tuple) -> dict:

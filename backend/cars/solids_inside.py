@@ -339,7 +339,7 @@ def cold(car, room, real, spots, out, lost):
     """The air of a drawn engine: a filter before each compressor, a cooler behind it, and from both coolers, joined by a pipe since the inlets do not take the same, to the cylinders. As wide as the air asks."""
     c, ends = car.card, {}
     each = c['air'] / 2
-    bar = float(c['engine'].get('boost', 0) or 0) or float((c['charge_before'] / 300.0) ** 2.6)  # a compressor of some 75 % heats the air so much for that pressure
+    bar = float(c['engine']['numbers'].get('pressure', 2.5))
     for side, name in ((1, 'left'), (-1, 'right')):
         mouth, way = real.ends[f'air {name}']
         clean = room.settle((230, 190, 190), mouth + way * 190 + (0, side * 40, 60), reach=(900, 1e9, 1e9))

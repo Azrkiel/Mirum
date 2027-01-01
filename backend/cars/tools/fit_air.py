@@ -2,6 +2,7 @@
 
     python -m cars.tools.fit_air solve 40 --seed 5 --cores 4   # 40 random cars that hold together, solved by OpenFOAM, added to the cases
     python -m cars.tools.fit_air fit                           # learns from every case and writes ../fitted.json
+    python -m cars.tools.fit_air fit --walled                  # the same for cars with a fan, skirts and a wall under the nose: cases-walled.jsonl and ../fitted-walled.json
 
 ``cases.jsonl`` beside this file holds one line for each solution: the traits of the shape, the setting, and drag, downforce and its moment in m2."""
 from __future__ import annotations
@@ -14,9 +15,10 @@ from pathlib import Path
 import numpy as np
 
 CASES = Path(__file__).with_name('cases.jsonl')
+WALLED = Path(__file__).with_name('cases-walled.jsonl')
 
 
-def fits_together(seed: int, engines: list):
+def fits_together(seed: int, engines: list, walled=False):
     """A random car whose parts have room in it: (car, what is still missed)."""
     from engines.evolve import Evolution
 
@@ -25,7 +27,7 @@ def fits_together(seed: int, engines: list):
     from ..search import Brief, random_plan
     rng = np.random.default_rng(1000 + seed)
     np.seterr(all='ignore')
-    plan = random_plan(rng, Brief(), engines)
+    plan = random_plan(rng, Brief(race=True, fan='yes') if walled else Brief(), engines)
 
     def bad(u):
         try:
@@ -71,7 +73,9 @@ def main():
     ask.add_argument('count', type=int, nargs='?', default=10)
     ask.add_argument('--seed', type=int, default=0)
     ask.add_argument('--cores', type=int, default=4)
+    ask.add_argument('--walled', action='store_true')
     q = ask.parse_args()
+    file = WALLED if q.walled else CASES
     if q.what == 'solve':
         from concurrent.futures import ProcessPoolExecutor
 
@@ -79,15 +83,16 @@ def main():
         with ProcessPoolExecutor(q.cores) as pool:
             engines = grow(effort='quick', seed=q.seed, pool=pool, say=print)
         for seed in range(q.seed, q.seed + q.count):
-            car, _ = fits_together(seed, engines)
-            row = case(car, bool(seed % 2), cores=q.cores)
-            with CASES.open('a', encoding='utf-8') as f:
+            car, _ = fits_together(seed, engines, q.walled)
+            row = case(car, bool(seed % 2) and not q.walled, cores=q.cores)
+            with file.open('a', encoding='utf-8') as f:
                 f.write(json.dumps(row) + '\n')
             print(seed, {k: round(row[k], 3) for k in ('drag', 'down', 'turn')}, flush=True)
     else:
         from ..learned import FILE
-        data = learn(read_cases())
-        FILE.write_text(json.dumps(data) + '\n', encoding='utf-8')
+        from ..learned import WALLED as OTHER
+        data = learn(read_cases(file))
+        (OTHER if q.walled else FILE).write_text(json.dumps(data) + '\n', encoding='utf-8')
         print({k: (round(m['missed'], 3), round(m['knew'], 2)) for k, m in data['models'].items()}, data['cases'], 'cases')
 
 

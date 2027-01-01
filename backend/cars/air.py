@@ -13,13 +13,19 @@ G = 9.81
 DOUBT = 0.8  # spreads of not knowing that count against a car
 
 
+def walled(car, fast=False) -> bool:
+    """Does a wall under the nose and skirts keep the wind from under the car in this setting? Then its air is another one, and learned on its own."""
+    return bool(car.plan.fan and car.plan.dam and not fast)
+
+
 def body(car, fast=False, doubt: float = DOUBT, extra: tuple = ()) -> dict:
     """Drag, downforce on both axles (m2) of the shell with its wheels: the worse end of what the learned model holds for likely."""
     from .learned import known, traits
-    say = known(extra).say(traits(car, fast))
+    shut = walled(car, fast)
+    say = known(tuple(r for r in extra if bool(r[4:] and r[4]) == shut), shut).say(traits(car, fast))
     (drag, d1), (down, d2), (turn, d3) = say['drag'], say['down'], say['turn']
     low, side = down - doubt * d2, 0.7 * doubt * d3  # at both ends, since nobody knows to which of them the air is unkind
-    return {'drag': max(drag + doubt * d1, 0.15), 'down': low - 2 * side, 'front': low / 2 - turn - side, 'rear': low / 2 + turn - side, 'likely': {'drag': drag, 'down': down, 'front': down / 2 - turn, 'rear': down / 2 + turn}, 'unsure': {'drag': d1, 'down': d2, 'turn': d3}}
+    return {'skirts': shut, 'drag': max(drag + doubt * d1, 0.15), 'down': low - 2 * side, 'front': low / 2 - turn - side, 'rear': low / 2 + turn - side, 'likely': {'drag': drag, 'down': down, 'front': down / 2 - turn, 'rear': down / 2 + turn}, 'unsure': {'drag': d1, 'down': d2, 'turn': d3}}
 
 
 def wing(car, fast=False) -> dict:
@@ -119,7 +125,7 @@ def whole(car, fast=False, solved: dict | None = None) -> dict:
         base = body(car, fast, extra=solved['extra'] if solved else ())
         if solved:
             base = {**base, **{k: base[k] + solved['off'][k] for k in ('drag', 'front', 'rear')}}
-            base.update(down=base['front'] + base['rear'], skirts=solved.get('skirts', False))
+            base['down'] = base['front'] + base['rear']
     w = wing(car, fast)
     flap = v['flap_fast'] if fast else v['flap']
     height = shell.hull(a['end'])['top'] + v['above']
