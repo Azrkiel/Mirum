@@ -12,6 +12,8 @@ before descending, so recursion is bounded at 16 levels whatever the input. The 
 """
 from __future__ import annotations
 
+from dataclasses import replace
+
 from .diagnostics import ReverieError, Span, make, snippet
 from .lexer import Token, tokenize
 from .syntax import Assignment, ListValue, Program, Quantity, String, Value
@@ -378,6 +380,9 @@ class _ParserV2(_Parser):
             return self._list_v2(depth)
         return super()._value(depth if depth <= MAX_DEPTH else MAX_DEPTH)
 
+    def _element(self, depth: int) -> ValueV2:
+        return self._value(depth)  # Reverie 0.11 lets a line of a sketch have a name
+
     def _list_v2(self, depth: int) -> ListV2:
         open_ = self._advance()
         items, notes = [], []
@@ -391,7 +396,7 @@ class _ParserV2(_Parser):
             if items:
                 raise self._unexpected("',' or ']'")
             while True:
-                item = self._value(depth + 1)
+                item = self._element(depth + 1)
                 items.append(item)
                 last = self.tokens[self.i - 1]
                 if self.tok.kind == 'punct' and self.tok.text == ',':
@@ -501,8 +506,8 @@ class _ParserV3(_ParserV2):
 
 # ---------------------------------------------------------------- Reverie 0.4 (LANGUAGE-0.4.md)
 
-from .lexer import tokenize_v0_4, tokenize_v0_5, tokenize_v0_6, tokenize_v0_7, tokenize_v0_8  # noqa: E402
-from .syntax import (BoardDecl, CheckDecl, Clause, Compare, ComponentDecl, ContentHash, ExportDecl, ImportDecl,  # noqa: E402
+from .lexer import tokenize_v0_4, tokenize_v0_5, tokenize_v0_6, tokenize_v0_7, tokenize_v0_8, tokenize_v0_11  # noqa: E402
+from .syntax import (AskDecl, BoardDecl, CheckDecl, Clause, Compare, ComponentDecl, ContentHash, ExportDecl, ImportDecl,  # noqa: E402
                      JointDecl, Measured, Param, PlaceDecl, Ref, UseDecl)
 
 V0_4 = '0.4'
@@ -511,7 +516,8 @@ V0_6 = '0.6'  # Reverie 0.6 (LANGUAGE-0.6.md): boards. Not a construction versio
 V0_7 = '0.7'  # Reverie 0.7 (LANGUAGE-0.7.md): assemblies with joints, and solids
 V0_8 = '0.8'  # Reverie 0.8 (LANGUAGE-0.8.md): devices. Not a construction version either: a device wires what an assembly holds
 V0_10 = '0.10'  # Reverie 0.10 (LANGUAGE-0.10.md): designs, parts and assemblies with coils, moves, free curves and joints that follow
-CONSTRUCTION_VERSIONS = (V0_2, V0_3, V0_4, V0_5, V0_7, V0_10)
+V0_11 = '0.11'  # Reverie 0.11 (LANGUAGE-0.11.md): designs and parts with named lines, questions and components that share a name
+CONSTRUCTION_VERSIONS = (V0_2, V0_3, V0_4, V0_5, V0_7, V0_10, V0_11)
 
 
 def parse_v0_4(source: bytes | str) -> ProgramV2:
@@ -544,6 +550,11 @@ def parse_v0_10(source: bytes | str) -> ProgramV2:
     return _ParserV10(tokens, comments).program()
 
 
+def parse_v0_11(source: bytes | str) -> ProgramV2:
+    tokens, comments = tokenize_v0_11(source)
+    return _ParserV11(tokens, comments).program()
+
+
 def parse_construction(source: bytes | str) -> ProgramV2:  # noqa: F811 - 0.4 joins the 0.2 and 0.3 frontends
     """Parse a 0.2, 0.3 or 0.4 source with its own frontend (the header picks it)."""
     version = sniff_version(source)
@@ -555,6 +566,8 @@ def parse_construction(source: bytes | str) -> ProgramV2:  # noqa: F811 - 0.4 jo
         return parse_v0_7(source)
     if version == V0_10:
         return parse_v0_10(source)
+    if version == V0_11:
+        return parse_v0_11(source)
     return parse_v0_3(source) if version == V0_3 else parse_v0_2(source)
 
 
@@ -594,7 +607,7 @@ class _ParserV4(_ParserV3):
             while True:
                 pname = self._name()
                 self._punct(':', "':'")
-                ptype = self._name()
+                ptype = self._param_type()
                 where, end = (), ptype.span.end
                 if self.tok.kind == 'keyword' and self.tok.text == 'where':
                     self._advance()
@@ -638,6 +651,9 @@ class _ParserV4(_ParserV3):
         self.in_component = False
         return ComponentDecl(name.text, tuple(params), tuple(items), Span(tok.span.start, close.span.end),
                              name.span, notes, close_notes, tuple(clauses))
+
+    def _param_type(self) -> Token:
+        return self._name()
 
     # R3: contract clauses
     COMPARISONS = ('<', '<=', '>', '>=', '==', '!=')
@@ -1086,6 +1102,55 @@ class _ParserV10(_ParserV7):
         if self.tok.kind == 'keyword' and self.tok.text == 'solid':
             raise make('MEL-C040', self.tok.span, 'a 0.10 file is a design, a part or an assembly; solids are 0.7')
         return _ParserV5._block_keyword(self)
+
+    def _param_type(self) -> Token:
+        """``solid`` is a word since 0.7, and still what a component calls a body that it is given."""
+        return self._advance() if self.tok.kind == 'keyword' and self.tok.text == 'solid' else super()._param_type()
+
+
+class _ParserV11(_ParserV10):
+    """Reverie 0.11: the 0.10 grammar of a design or a part, plus
+
+        entry = [name ":"] list                       (an element of a list; the compiler says where a name may stand)
+        ask   = "ask" name ":" type "=" string ";"    (an item)
+    """
+
+    VERSION = V0_11
+
+    def _block_keyword(self) -> Token:
+        if self.tok.kind == 'keyword' and self.tok.text in ('solid', 'assembly'):
+            raise make('MEL-C040', self.tok.span, 'a 0.11 file is a design or a part; an assembly is 0.10 or older and places '
+                       'parts of every version, and solids are 0.7')
+        return super()._block_keyword()
+
+    def _element(self, depth: int):
+        nxt = self.tokens[self.i + 1] if self.i + 1 < len(self.tokens) else self.tok
+        if self.tok.kind == 'ident' and nxt.kind == 'punct' and nxt.text == ':':
+            name = self._advance()
+            self._advance()
+            if not self._is('['):
+                raise self._unexpected('the line that the name is for, such as ["line", ...]')
+            entry = self._value(depth)
+            return replace(entry, label=name.text, label_span=name.span)
+        return super()._element(depth)
+
+    def _item(self, lead: tuple[str, ...]):
+        tok = self.tok
+        if tok.kind == 'keyword' and tok.text == 'ask':
+            if not self.in_component:
+                self.items_seen = True
+            self._advance()
+            name = self._name()
+            self._punct(':', "':'")
+            kind = self._name()
+            self._punct('=', "'='")
+            if self.tok.kind != 'string':
+                raise self._unexpected('what is asked for, in quotes')
+            what = self._advance()
+            end = self._punct(';')
+            return AskDecl(name.text, kind.text, String(what.text, what.span), Span(tok.span.start, end.span.end), name.span,
+                           kind.span, self._notes(lead, end))
+        return super()._item(lead)
 
 
 class _ParserV8(_ParserV6):

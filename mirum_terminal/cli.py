@@ -131,7 +131,7 @@ def make(screen: Screen, shape: Shape, values: dict, *, root: Path | None, view:
         open_view(screen, folder)
     if result.get('draw'):
         finish_drawing(screen, folder, folder / result['draw'], result['draw_title'], given or {}, asks, result.get('sizes', ()), result.get('parts'))
-    if isinstance(spec, (bytes, assembly.Model)):
+    if isinstance(spec, assembly.Model) or isinstance(spec, bytes) and not reverie.has_components(spec):
         screen.line(screen.dim(f'  mirum edit "{folder}"  to change its {"parts" if isinstance(spec, assembly.Model) else "steps"}{", or e in the menu" if asks else ""}'))
     return not failed
 
@@ -1048,6 +1048,11 @@ def parser() -> argparse.ArgumentParser:
     file = sub.add_parser('build', parents=[building, sized], help='build a Reverie design file (.mir)')
     file.add_argument('file', type=Path)
     file.add_argument('--at', action='append', default=[], metavar='JOINT=WHERE', help='build an assembly with a hinge or slide at another place, like lid_hinge=45; repeat for more')
+    file.add_argument('--answers', type=Path, metavar='FILE', help='a table (.json) that answers what the design asks for; without it, Mirum has the densities of common materials')
+    weighed = sub.add_parser('compare', help='what differs between two parts that Mirum made from Reverie designs, and what could have done it')
+    weighed.add_argument('first', type=Path, help='the folder of a part, or its run.json')
+    weighed.add_argument('second', type=Path, help='the folder of the other one')
+    weighed.add_argument('--accept', default='0.0001%', metavar='PERCENT', help='how far a result may move, like 0.1%% (0.0001%%)')
     steps = sub.add_parser('edit', parents=[building], help='change the steps of a part in your browser: sketches, extrudes, holes, fillets')
     steps.add_argument('part', nargs='?', help='the folder of a part that Mirum made, a .mir file, or a ready-made shape; leave it out to pick one')
     paper = sub.add_parser('drawing', help='a 2D drawing to machine from, of a finished part or a STEP file')
@@ -1132,6 +1137,8 @@ def parser() -> argparse.ArgumentParser:
 def run(args, screen: Screen, store: Store) -> int:
     command = args.command
     given = given_checked({key: getattr(args, key) for key in build.GIVEN}) if hasattr(args, 'material') else None
+    if getattr(args, 'answers', None):
+        reverie.read_answers(args.answers)
     if command is None:
         if not sys.stdin.isatty():
             parser().print_help(screen.out)
@@ -1167,6 +1174,9 @@ def run(args, screen: Screen, store: Store) -> int:
         if not args.no_view:
             open_view(screen, folder)
         return EXIT_FAILED if failed else EXIT_OK
+    elif command == 'compare':
+        from .comparing import compare
+        return EXIT_OK if compare(screen, args.first, args.second, args.accept) else EXIT_FAILED
     elif command == 'build':
         shape = _standing(reverie.from_file(args.file, screen.progress), args.at)
         good = make(screen, shape, _pairs(shape, args.set), root=args.out, view=not args.no_view, given=given)

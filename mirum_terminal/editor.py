@@ -154,6 +154,7 @@ def _folder(folder: Path) -> Opened:
     name = slug(found[0].stem)
     notes = tuple(n for n in about.get('notes', ()) if isinstance(n, str) and n.startswith(('ChatGPT wrote this design', 'Assumed: ')))
     title = plain(about.get('title') or '', 60) or found[0].stem.replace('-', ' ').capitalize()
+    reverie.answers_beside(found[0])
     source, more = _read(found[0])
     return Opened(source, title, name, (*notes, *more), name if name in {s.id for s in shapes.catalog()} else None)
 
@@ -169,6 +170,7 @@ def open_design(what: str, root: Path) -> Opened:
                             'there from its file')
         if path.suffix.lower() != '.mir':
             raise SizeError(f'{plain(path.name, 80)} has no steps. Give the folder of a part that Mirum made, or its .mir file')
+        reverie.answers_beside(path)
         source, notes = _read(path)
         opened = Opened(source, plain(path.stem.replace('-', ' ').replace('_', ' '), 60).capitalize() or 'Part', slug(path.stem), notes)
     elif shape := next((s for s in shapes.catalog() if s.id == what), None):

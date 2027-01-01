@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from mirum_terminal import assembly, build, reverie, shapes
+from mirum_terminal import assembly, build, cli, reverie, shapes
 
 cq = pytest.importorskip('cadquery')
 
@@ -78,6 +78,30 @@ def test_a_duct_from_a_rectangle_to_a_circle_keeps_to_its_outlines(tmp_path):
     assert b.xlen == pytest.approx(120, abs=0.4) and b.ylen == pytest.approx(72, abs=0.3) and b.zlen == pytest.approx(200, abs=0.01)
     inside = [duct.distance(cq.Vertex.makeVertex(0, 0, z)) for z in (20, 110, 190)]  # open along its axis, up to the wall
     assert inside == pytest.approx([23.5, 34, 34], abs=1.0)
+
+
+def test_a_tray_with_a_question_named_lines_and_two_kinds_of_hole_is_what_its_numbers_say(tmp_path, capsys):
+    source = Path('examples/shapes/cable-tray.mir').read_bytes()
+    folders = {}
+    for wall in (3, 4):
+        tray = reverie.shape(source, id='tray', title='Tray')
+        folders[wall], result = make(tray, tmp_path, {'wall': float(wall)})
+        assert [c['name'] for c in result['checks'] if not c['passed']] == ([] if wall == 3 else ['Mass limit'])  # 33 g and 43 g, and 40 g are allowed
+        assert ['Petg, density', '1270 kg/m3'] in result['facts']
+        w = wall
+        hollow = 80 * 50 * 30 - (80 - 2 * w) * (50 - w) * (30 - w)
+        holes = math.pi * (2.5**2 * w + 2 * (2**2 * w + (4**2 - 2**2) * w / 2))
+        assert solid(folders[wall]).Volume() == pytest.approx(hollow - holes, rel=1e-6)
+        weighed = json.loads((folders[wall] / 'run.json').read_text())['results']['requirements']['require.mass_max']
+        assert weighed['value'] == pytest.approx((hollow - holes) * 1.27e-6, rel=1e-6) and weighed['state'] == ('passed' if wall == 3 else 'failed')
+        # open at the top and at the back, closed at the front
+        inside = solid(folders[wall])
+        assert not inside.isInside(cq.Vector(40, 49.9, 20)) and inside.isInside(cq.Vector(40, 0.1, 20)) and not inside.isInside(cq.Vector(40, 25, 29.9))
+    capsys.readouterr()
+    assert cli.main(['compare', str(folders[3]), str(folders[3])]) == 0
+    assert cli.main(['compare', str(folders[3]), str(folders[4])]) == 1
+    said = capsys.readouterr().out
+    assert 'size wall: 3 mm -> 4' in said and 'require.mass_max: passed -> failed' in said
 
 
 def test_the_housing_has_the_symmetry_and_size_its_numbers_say(tmp_path):
