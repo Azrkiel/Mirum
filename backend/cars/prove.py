@@ -1,11 +1,11 @@
-"""The slow answers on one finished car: finite elements for the tub, the wires in the circuit engine, 3D air when there is a solver, and how far the predicted speeds may be off."""
+"""The slow answers on one finished car: finite elements for the tub, a crash in small steps, the wires in the circuit engine, 3D air when there is a solver, and how far the predicted speeds may be off."""
 from __future__ import annotations
 
 from dataclasses import replace
 
 import numpy as np
 
-from . import road, shells, wires
+from . import crash, flex, road, shells, wires
 from .car import Built, read
 from .judge import LIMITS, judge
 from .suspension import design
@@ -59,10 +59,16 @@ def prove(record: dict, *, solver=None, circuit=None, say=lambda text: None) -> 
     twist = shells.twist(car)
     checks.append({'name': f'Finite elements: the tub is stiffer than {LIMITS["stiff"]:,.0f} Nm per degree', 'passed': twist['stiff'] >= 0.95 * LIMITS['stiff'], 'says': f'{twist["stiff"]:,.0f}'})
     checks.append({'name': 'Finite elements: a pothole at 3 g strains the tub no more than half of what its carbon stands', 'passed': twist['share'] < 0.5, 'says': f'{twist["share"]:.0%}'})
+    say('Crashing it, step by step')
+    hit = crash.crash(car)
+    checks += crash.checks(hit)
+    say('Bending the body in the wind')
+    wind = flex.bent(car, detail)
+    checks += flex.checks(wind)
     say('Wishbones, springs and dampers')
     made = design(car, detail)
     checks.append({'name': 'The wheels keep their direction over 60 mm of travel', 'passed': max(abs(made[e]['bump_steer']) for e in ('front', 'rear')) < 0.002, 'says': ', '.join(f'{e} {made[e]["bump_steer"] * 60:+.3f} degrees' for e in ('front', 'rear'))})
-    out = {'car': car, 'detail': detail, 'solved': solved, 'twist': twist, 'design': made, 'limits': limits(car, detail), 'spread': spread(car, detail)}
+    out = {'car': car, 'detail': detail, 'solved': solved, 'twist': twist, 'crash': hit, 'bent': wind, 'design': made, 'limits': limits(car, detail), 'spread': spread(car, detail)}
     if circuit:
         say('Running every wire and relay in the circuit engine')
         more, out['wires'] = wires.check(car, circuit)

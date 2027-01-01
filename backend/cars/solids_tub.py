@@ -6,6 +6,7 @@ from __future__ import annotations
 import cadquery as cq
 import numpy as np
 
+from .crash import FRONT, REAR
 from .forms import ball, bent, box, fuse, loft, mirrored, one, plate, rod
 from .route import Room
 from .drawn import Placed
@@ -128,8 +129,10 @@ def frames(car, room: Room, gear: dict) -> list:
     del nose
     for s, name in ((1, 'left'), (-1, 'right')):
         y = s * aside
-        tube = loft([[(x0 - 2, y + p * 55, beam_z + q * 62) for p, q in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [(beam_x + 14, y + p * 38, beam_z + q * 42) for p, q in ((-1, -1), (1, -1), (1, 1), (-1, 1))]])
-        core = loft([[(x0 - 1, y + p * 52, beam_z + q * 59) for p, q in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [(beam_x + 13, y + p * 35, beam_z + q * 39) for p, q in ((-1, -1), (1, -1), (1, 1), (-1, 1))]])
+        (w0, h0), (w1, h1) = ([q * MM / 2 for q in size] for size in FRONT)
+        thick = car.crash['front_wall'] * MM
+        tube = loft([[(x0 - 2, y + p * w0, beam_z + q * h0) for p, q in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [(beam_x + 14, y + p * w1, beam_z + q * h1) for p, q in ((-1, -1), (1, -1), (1, 1), (-1, 1))]])
+        core = loft([[(x0 - 1, y + p * (w0 - thick), beam_z + q * (h0 - thick)) for p, q in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [(beam_x + 13, y + p * (w1 - thick), beam_z + q * (h1 - thick)) for p, q in ((-1, -1), (1, -1), (1, 1), (-1, 1))]])
         out.append((f'front crash tube, {name}', one(tube.cut(core)), 'carbon'))
     wide = min(aside + 120, room.wide(beam_x - 20, beam_z + 40, margin=10), room.wide(beam_x - 20, beam_z - 40, margin=10))
     out.append(('front bumper beam', box((beam_x - 14, beam_x + 14), (-max(wide, 80), max(wide, 80)), (beam_z - 42, beam_z + 42), 6), 'metal'))
@@ -164,7 +167,8 @@ def frames(car, room: Room, gear: dict) -> list:
     zb = float(min(fits, key=lambda z: abs(z - zb), default=zb))
     if end - last > 60:
         for s, name in ((1, 'left'), (-1, 'right')):
-            out.append((f'rear crash tube, {name}', box((last + 2, end - 14), (s * 95 - 42, s * 95 + 42), (zb - 48, zb + 48)).cut(box((last - 9, end), (s * 95 - 39, s * 95 + 39), (zb - 45, zb + 45))), 'carbon'))
+            (w, h), thick = [q * MM / 2 for q in REAR], car.crash['rear_wall'] * MM
+            out.append((f'rear crash tube, {name}', box((last + 2, end - 14), (s * 95 - w, s * 95 + w), (zb - h, zb + h)).cut(box((last - 9, end), (s * 95 - w + thick, s * 95 + w - thick), (zb - h + thick, zb + h - thick))), 'carbon'))
     w = min(room.wide(end, zb + 45), room.wide(end, zb - 45), 480)
     out.append(('rear bumper beam', box((end - 13, end + 13), (-w, w), (zb - 45, zb + 45), 6), 'metal'))
     return out

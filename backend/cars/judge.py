@@ -9,7 +9,7 @@ from functools import lru_cache
 
 import numpy as np
 
-from . import air, electric, road, strength
+from . import air, crash, electric, road, strength
 from .car import CLEAR, SIDE, TRAVEL, Built, disc_kg
 from .tyres import G, SURE, stretch
 
@@ -333,6 +333,7 @@ def places(car: Built) -> dict:
     low = (a['shaft'] if car.plan.place != 'front' else car.tyres[1].outer / 2 - 0.02) - max(0.108, a['mate'][0] if 'mate' in a else 0.0)  # clutch bell and motor; behind them the gears hang on the axle
     miss['gearbox above the diffuser'] = float(np.max(car.floor_at(x) + 0.006 - np.where(x < a['rear'] - 0.10, low, min(car.tyres[1].outer / 2 - 0.045, a['shaft'] if car.plan.place != 'front' else 1.0) - 0.074))) / 0.15
     miss['rear crash'] = 1 - car.crash['behind'] / LIMITS['rear_m']
+    miss['crash tubes that do not buckle'] = 1 - min(crash.upright(car.crash).values()) / crash.SAFE
     miss['length'] = a['end'] / LIMITS['race_length' if car.plan.race else 'length'] - 1
     # a driver sees the road from 12 m ahead of the eyes
     eye = (a['head'] - 0.08, a['eyes'] + 0.02)

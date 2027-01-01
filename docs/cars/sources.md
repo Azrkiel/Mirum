@@ -86,6 +86,8 @@ Not known: how fast slicks lose grip at the loads of a car with a fan. In Mirum 
 
 ## Physics
 
+Sources of the crash stand with [the crash](crash.md).
+
 | What | Source |
 |---|---|
 | Flat shells: the discrete Kirchhoff triangle | Batoz, Bathe and Ho, A study of three-node triangular plate bending elements, 1980 |
