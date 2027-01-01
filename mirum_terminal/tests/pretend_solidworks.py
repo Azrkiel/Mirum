@@ -3,7 +3,9 @@
 It follows the SolidWorks help pages: the names and the number of arguments of each call, which marks a selection needs,
 metres and radians, which way each base plane faces, and that a feature uses bodies up. It is strict where SolidWorks may
 be forgiving: corners must be joined, a size too many in a sketch is an error, and what it was not told about does not
-exist. It says nothing about how SolidWorks itself behaves beyond those pages.
+exist. Where a run in SolidWorks itself showed something else, it does what SolidWorks did: a new part is in inches, and
+setting ``LengthUnit`` does not change that. Beyond the pages and those runs (``docs/solidworks.md``) it says nothing about
+how SolidWorks behaves.
 
 What bodies look like is left to a kernel. ``Samples`` needs nothing but numpy: it knows a body by which of many fixed
 points are inside it. ``test_solidworks_cad.py`` has one that uses the CAD kernel.

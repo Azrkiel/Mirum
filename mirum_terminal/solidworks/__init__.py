@@ -5,7 +5,7 @@ SolidWorks feature of the same kind, with the same name and in the same order, a
 macro checks each step against the volume and centre that Mirum measured in its own build of that step, and says so when
 one differs. ``runtime.bas`` holds the routines that every macro shares; this module writes the calls.
 
-SolidWorks itself has not been part of any test here: see ``docs/solidworks.md`` for what that leaves open.
+``docs/solidworks.md`` explains the method, what ran in SolidWorks itself, what that leaves open and how to add a kind of step.
 """
 from __future__ import annotations
 
