@@ -83,9 +83,18 @@ def test_an_assembly_inside_itself_is_refused():
 
 
 def test_too_much_is_refused_before_it_is_built():
-    many = top('array all = block_shape { grid = [[20 mm, 0 mm, 0 mm, 60], [0 mm, 20 mm, 0 mm, 60]]; }')
-    with pytest.raises(SizeError, match='3,600 parts'):
+    many = top('array all = block_shape { grid = [[20 mm, 0 mm, 0 mm, 80], [0 mm, 20 mm, 0 mm, 80]]; }')
+    with pytest.raises(SizeError, match='6,400 parts'):
         assembly.compile_model(make_model([many, block('block')]))
+
+
+def test_a_machine_of_many_different_parts_goes_through():
+    """A whole engine has about 300 different parts and 3,400 placed ones."""
+    names = [f'plate_{k}' for k in range(130)]
+    whole = top('array all = plate_0_shape { grid = [[20 mm, 0 mm, 0 mm, 60], [0 mm, 20 mm, 0 mm, 55]]; }',
+                *[f'place {n} = {n}_shape {{ move = [0 mm, 0 mm, {20 * k} mm]; }}' for k, n in enumerate(names) if k], uses=names)
+    compiled = assembly.compile_model(make_model([whole, *(block(n, height=10 + k / 10) for k, n in enumerate(names))]))
+    assert compiled.placed == 3300 + 129 and len(assembly.parts_list(compiled)) == 130
 
 
 # ------------------------------------------------------------------ saved and opened again

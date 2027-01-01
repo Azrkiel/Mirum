@@ -143,6 +143,9 @@ class _Writer:
 
     def sketch(self, sid: str, a: dict) -> None:
         sketch = self.sketches[sid] = self.g.sketch_from_args(a)
+        if any('points' in side for side in sketch['segments']):
+            self._stop(sid, 'it has a free curve, which this macro cannot draw yet')
+            return
         offset = self.sizes.field(sid, 'offset', sketch['offset'])
         self.say('SketchOn', sid, sketch['plane'], _tidy(sketch['offset']),
                  self._free(f'{sid}_plane') if sketch['offset'] else '', self.link(offset, turn=sketch['offset'] < 0))
@@ -244,6 +247,9 @@ class _Writer:
                  *self.fit(sid))
 
     def pattern(self, sid: str, a: dict) -> None:
+        if next(s['produces'] for s in self.steps if s['id'] == a['target']['target']) == 'solid_set':
+            self._stop(sid, 'it repeats a set of bodies, which this macro cannot do yet')
+            return
         target, count = self.body(a['target']['target']), int(a['count']['value'])
         many = self.link(self.sizes.field(sid, 'count', float(count), PLAIN))
         if many:
@@ -269,6 +275,19 @@ class _Writer:
             return
         target = self.body(a['target']['target'])
         self.say('Combine', sid, COMBINE[how], target, self.body(a['tool']['target']), *self.fit(sid))
+
+    # The steps of Reverie 0.10
+    def move(self, sid: str, a: dict) -> None:
+        self._stop(sid, 'it turns or moves a body, which this macro cannot do yet')
+
+    def coil(self, sid: str, a: dict) -> None:
+        self._stop(sid, 'it winds a sketch round an axis, which this macro cannot do yet')
+
+    def pipe(self, sid: str, a: dict) -> None:
+        self._stop(sid, 'it runs a tube through points in space, which this macro cannot do yet')
+
+    def group(self, sid: str, a: dict) -> None:
+        self._stop(sid, 'it takes several bodies as one, which this macro cannot do yet')
 
     def _stop(self, sid: str, why: str) -> None:
         self.stops_at = sid

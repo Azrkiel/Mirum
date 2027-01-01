@@ -8,11 +8,12 @@ from __future__ import annotations
 import math
 import re
 
-from ..assembly import MAX_DESIGNS, MAX_PLACED, Model, make_model
+from ..assembly import Model, make_model
 from ..electrical import forms
 from ..electrical.draft import num
 from .engine import CircuitError
 
+MAX_DESIGNS, MAX_PLACED = 100, 2000  # bodies of one board: what is left out of a crowded board stays the same
 ASSUMED = 1.0  # mm that a part stands up where nothing says how high it is
 MOST_HOLES = 120  # a design file has room for about this many
 MOST_POINTS = 32  # of each kind that the board names for others to attach to

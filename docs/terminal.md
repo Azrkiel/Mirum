@@ -301,7 +301,7 @@ What it cannot do yet:
 - The heat of a board does not reach the parts around it.
 - A bought part is its shape, its points and what you write about it. Mirum does not find, price or order parts, and does not know what
   they weigh or can hold. Meshes (STL, OBJ, 3MF) cannot be placed.
-- An assembly takes up to 100 different parts and 2,000 placed ones. A circuit board counts as one of each.
+- An assembly takes up to 400 different parts and 6,000 placed ones. A circuit board counts as one of each.
 
 ## Describe a part, with your ChatGPT plan
 
