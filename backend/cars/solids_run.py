@@ -116,7 +116,7 @@ def corner(car, end, made, travel=0.0) -> list:
     out.append(('pushrod', one(rod(low + way * 26, high - way * 14, r)), 'metal'))
     # rocker with spring and damper lying along the car
     s = made['coil']
-    along = -1.0
+    along = 1.0 if end == 'rear' and high[0] > c[0] else -1.0  # behind a pushrod that stands behind the axle
     pivot = high + np.array([0, -52.0, -8.0])
     long = s['long'] * MM
     for drop, down in ((d, w) for d in (0, 15, 30, 45) for w in range(0, 31, 5)):  # under a low nose the damper hangs lower and points down, as far as it has to

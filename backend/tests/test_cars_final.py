@@ -1,0 +1,98 @@
+"""A car for the track alone, round an engine that is drawn with every part, held against the quickest real ones."""
+from dataclasses import replace
+
+import numpy as np
+import pytest
+from cars import air, drawn, flow, motor, rivals, road, suspension
+from cars.car import ALONE, BEHIND, NAMES, SEATS, Built, decode, read
+from cars.judge import judge
+from cars.search import Brief, allowed, random_plan
+from tests.made_engines import plan as with_engine
+
+MIDDLE = decode(np.full(len(NAMES), 0.5))
+PLAN = with_engine('w15')
+ROOM = {'below': 0.150, 'above': 0.392, 'half': 0.318, 'ahead': 0.166, 'behind': 0.285, 'pocket': 0.152, 'turbos': (0.185, 0.480), 'turbos_low': 0.030, 'turbos_high': 0.255}
+DRAWN = replace(PLAN, engine=motor.Engine('w15', {**PLAN.engine.card, 'drawn': ROOM}))
+
+
+def test_one_seat_and_nothing_for_comfort_weigh_less_and_only_who_asks_gets_them():
+    two, race, one = (Built(p, MIDDLE) for p in (PLAN, replace(PLAN, race=True), replace(PLAN, race=True, seats=ALONE)))
+    assert two.mass > race.mass + 40 and race.mass > one.mass + 9
+    assert not any('passenger' in b.name for b in one.room) and any('passenger' in b.name for b in two.room)
+    assert ALONE not in SEATS and 'one seat' in one.plan.words() and 'for the track alone' in one.plan.words()
+    assert read(one.record()).plan == one.plan
+    rng, seen = np.random.default_rng(0), set()
+    for _ in range(60):
+        plan = random_plan(rng, Brief(race=True), [PLAN.engine])
+        assert plan.race and not allowed(plan, Brief())
+        seen.add(plan.seats)
+        assert random_plan(rng, Brief(), [PLAN.engine]).seats in SEATS
+    assert ALONE in seen
+
+
+def test_a_drawn_engine_takes_the_room_it_really_has():
+    plain, real = Built(PLAN, MIDDLE), Built(DRAWN, MIDDLE)
+    a = real.at
+    assert a['rear'] >= a['rear_engine'][1] + ROOM['behind'] + BEHIND - 1e-9 and a['rear'] >= plain.at['rear']
+    assert a['rear_engine'][0] - a['tank'][1] >= 0.045 - 1e-9  # the pipes' way
+    assert a['tank'][1] - a['tank'][0] > plain.at['tank'][1] - plain.at['tank'][0]  # a pocket costs the tank length
+    assert any(b.name == 'turbochargers' for b in real.room) and not any(b.name == 'turbochargers' for b in plain.room)
+    p = suspension.points(real, 'rear')
+    past = a['rear_engine'][1] + ROOM['behind']
+    assert min(p[k][0] for k in ('lower front', 'upper front', 'push low', 'push high')) > past + 0.029
+    assert p['lower rear'][0] - p['lower front'][0] == pytest.approx(0.40)  # as wide a foot as ever
+
+
+def test_cubes_and_ends_of_a_drawn_engine_come_back_as_they_went_in():
+    rng = np.random.default_rng(1)
+    cubes = np.unique(rng.integers(-20, 20, (300, 3)), axis=0)
+    ends = {k: ((10.0 if 'left' in k else -10.0 if 'right' in k else 0.0, 0.0, 5.0), (0, 0, 1)) for k in drawn.ENDS}
+    data = drawn.packed(cubes, ends)
+    assert np.array_equal(drawn.middles(data), (cubes + 0.5) * drawn.CELL)
+    for turn in ([[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [-1, 0, 0], [0, 1, 0]]):  # the clutch looks back, or forwards
+        q = drawn.Placed(data, turn, (1000.0, 0, 300.0))
+        assert q.end('gas left')[1] == pytest.approx(10) and q.end('air right')[1] == pytest.approx(-10)
+        assert q.end('fuel', 4)[0] == pytest.approx(1000 + 9 * turn[0][2])
+    with pytest.raises(ValueError, match='fuel'):
+        drawn.packed(cubes, {k: v for k, v in ends.items() if k != 'fuel'})
+
+
+def test_a_surface_touches_every_cube_it_runs_through():
+    flat = np.array([[[0, 0, 5], [120, 0, 5], [120, 120, 5]], [[0, 0, 5], [120, 120, 5], [0, 120, 5]]], float)
+    cubes = drawn.touched(flat, 12.0)
+    inside = cubes[(cubes[:, :2] < 10).all(1)]
+    assert len(np.unique(inside[:, :2], axis=0)) == 100 and set(cubes[:, 2]) == {0}
+
+
+def test_the_air_goes_round_the_skirts_only_where_the_fan_runs(tmp_path):
+    fan = Built(replace(PLAN, fan=True), MIDDLE)
+    assert flow.skirted(fan) and not flow.skirted(fan, True) and not flow.skirted(Built(PLAN, MIDDLE))
+    import trimesh
+    block = trimesh.Trimesh(*flow.skirts(fan))
+    assert block.is_watertight and block.volume > 0
+    (x0, _, z0), (x1, _, z1) = block.bounds
+    assert x1 - x0 == pytest.approx(fan.fan['long'] * 1e3) and z0 < 0 and z1 > MIDDLE['ride'] * 1e3
+    assert [q.name for q in flow.pieces(fan, tmp_path)][-1] == 'skirts'
+    says = {'drag': 0.4, 'front': 0.1, 'rear': 0.2}
+    without, with_ = air.whole(fan, False, says), air.whole(fan, False, {**says, 'skirts': True})
+    assert with_['front'] - without['front'] == pytest.approx(0.06) and with_['rear'] - without['rear'] == pytest.approx(0.12)
+
+
+def test_marks_are_met_on_their_own_test_and_a_win_has_to_outlast_the_simulators_error():
+    car = Built(PLAN, MIDDLE)
+    q = judge(car, detail=True)
+    run = q['runner']
+    (t0, v0), (t1, v1) = (rivals.timed(run, rivals.FAR[k]) for k in ('1/4 mile', '1 mile'))
+    assert t0 < t1 and v0 < v1
+    assert rivals.timed(run, 402.3, ahead=rivals.FOOT)[0] < t0
+    s, bend = road.ring()
+    rows = rivals.against(run, tracks={'Spa': (s, bend)}, fast=q['quick'], rated=car.make.rated)
+    assert len(rows) == len(rivals.MARKS)
+    for row in rows:
+        driven = row['test'] in (*rivals.FAR, 'Spa', '0-97 km/h', '0-400-0', 'top')
+        assert (row['wins'] != 'not driven') == driven
+        if driven:
+            better = (lambda a, b: a < b) if row['unit'] == 's' else (lambda a, b: a > b)
+            assert (row['wins'] == 'yes') == better(row['worst'], row['theirs']) and (row['wins'] != 'no') == better(row['ours'], row['theirs'])
+    f1 = rivals.found(rivals.RACERS['Formula 1'], rivals.Mark('Spa', '', '', 0, 's'), tracks={'Spa': (s, bend)})
+    assert f1 < q['lap']  # a race car is quicker round a track than a petrol car of random numbers

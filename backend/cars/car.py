@@ -54,7 +54,7 @@ class Plan:
 OPEN = (
     ('lean', 32, 66, 'backs lean back, degrees from upright'),
     ('feet', 0.62, 1.30, 'pedals behind the nose'), ('axle', -0.42, 0.42, 'front axle behind the pedals'), ('slack', 0.0, 0.40, 'free length between engine and rear axle'), ('tail', 0.50, 1.50, 'body behind the rear axle'),
-    ('wide', 1.78, 2.08, 'width over the wheels'), ('front_tyre', 0.225, 0.340, 'width of a front tyre'), ('rear_tyre', 0.265, 0.400, 'width of a rear tyre'), ('front_wheel', 0.62, 0.74, 'front tyre across'), ('rear_wheel', 0.66, 0.78, 'rear tyre across'),
+    ('wide', 1.78, 2.08, 'width over the wheels'), ('front_tyre', 0.225, 0.405, 'width of a front tyre'), ('rear_tyre', 0.265, 0.405, 'width of a rear tyre'), ('front_wheel', 0.62, 0.74, 'front tyre across'), ('rear_wheel', 0.66, 0.78, 'rear tyre across'),
     # skin
     ('ride', 0.045, 0.095, 'floor above the road, front'), ('rake', 0.0, 0.050, 'floor higher at the rear by'), ('lip', 0.0, 0.16, 'floor higher at the nose by'), ('throat', 0.0, 1.0, 'where the diffuser starts'), ('diffuser', 0.0, 15.0, 'diffuser for the track, degrees'),
     ('diffuser_fast', 0.0, 9.0, 'diffuser for top speed, degrees'),
@@ -88,6 +88,7 @@ SIDE = {'side': 0.285, 'stagger': 0.235, 'line': 0.0, ALONE: 0.0}
 BACK = {'side': 0.0, 'stagger': 0.30, 'line': 0.86, ALONE: 0.0}  # the second person sits further back
 RACK, RACKS = -0.115, tuple(k * s / 1e3 for s in (-1, 1) for k in range(90, 171, 10))  # m: the steering rack ahead of the front axle or behind it
 FLOOR = 0.037  # m of tub and floor under the people
+BEHIND = 0.085  # m from the turbochargers of a drawn engine to the rear axle: the half shaft's joint and the front leg of a wishbone
 TRAVEL = 0.055  # m that a wheel goes up into its arch
 GAP = 0.020  # m between a tyre and its arch
 FORGOTTEN = 0.20  # on every part but engine, gearbox and tyres: brackets, sealing, sound, joints. With it this sum gives the weight of the GMA T.50
@@ -214,6 +215,9 @@ class Built:
             box = (box[0], box[1] + more)
             if p.place == 'rear':
                 out['rear_engine'] = tuple(x + more for x in out['rear_engine'])
+        if drawn and p.place == 'middle':  # half shafts and wishbones pass behind its turbochargers
+            more = max(after + long + drawn['behind'] + BEHIND - rear, 0.0)
+            rear, box = rear + more, (box[0], box[1] + more)
         tank_at, wall = (wall + 0.01, wall + 0.01 + tank_long), wall_
         end = rear + v['tail']
         under = lambda x: v['ride'] + v['rake'] * float(np.clip((x - front) / (rear - front), 0, 1))  # noqa: E731

@@ -53,7 +53,7 @@ class Placed:
     def __init__(self, drawn: dict, turn, at):
         turn, at = np.asarray(turn, float), np.asarray(at, float)
         self.cubes = middles(drawn) @ turn.T + at
-        ends = {k: (turn @ np.array(p), turn @ np.array(w)) for k, (p, w) in drawn['ends'].items()}
+        ends = {k: (turn @ np.array(p) + at, turn @ np.array(w)) for k, (p, w) in drawn['ends'].items()}
         if ends['gas left'][0][1] < ends['gas right'][0][1]:  # left in the engine's frame can be right in the car
             ends = {k.replace('left', '_').replace('right', 'left').replace('_', 'right'): q for k, q in ends.items()}
         self.ends = ends

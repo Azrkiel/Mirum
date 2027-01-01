@@ -19,7 +19,7 @@ LIMITS = {
     'stiff': 30e3,  # Nm per degree; sports cars with a carbon tub have 25,000 to 65,000
     'tyre_fast': 0.66,  # of its load index that a tyre carries at top speed: what the record runs of the U9 Xtreme and the Chiron asked for
     'tyre_track': 1.60,  # of it for the seconds of a bend
-    'front': (0.36, 0.58), 'length': 5.0, 'height': 1.25,
+    'front': (0.36, 0.58), 'length': 5.0, 'race_length': 5.6, 'height': 1.25,  # race cars for the longest tracks are 5.1 to 5.6 m long
     'disc': 1050.0,  # C: carbon with silicon carbide loses its bite and its skin above
     'minutes': 8.0,  # at top speed on a tank
     'race_minutes': 3.0,  # the same for a car that only races: it reaches its top speed in half a minute, and a record takes 1.6 km each way
@@ -334,7 +334,7 @@ def places(car: Built) -> dict:
     low = (a['shaft'] if car.plan.place != 'front' else car.tyres[1].outer / 2 - 0.02) - max(0.108, a['mate'][0] if 'mate' in a else 0.0)  # clutch bell and motor; behind them the gears hang on the axle
     miss['gearbox above the diffuser'] = float(np.max(car.floor_at(x) + 0.006 - np.where(x < a['rear'] - 0.10, low, min(car.tyres[1].outer / 2 - 0.045, a['shaft'] if car.plan.place != 'front' else 1.0) - 0.074))) / 0.15
     miss['rear crash'] = 1 - car.crash['behind'] / LIMITS['rear_m']
-    miss['length'] = a['end'] / LIMITS['length'] - 1
+    miss['length'] = a['end'] / LIMITS['race_length' if car.plan.race else 'length'] - 1
     # a driver sees the road from 12 m ahead of the eyes
     eye = (a['head'] - 0.08, a['eyes'] + 0.02)
     ahead = np.linspace(0.1, eye[0] - 0.35, 15)
