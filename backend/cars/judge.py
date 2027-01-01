@@ -309,7 +309,7 @@ class Trial:
             miss['every lap can be repeated'] = -lap['left'] / max(lap['used_j'], 1e3) - 0.03
         self.lap, self.back, bad = lap['time'], back['time'], self.bad
         self.value = float(min(self.lap + self.back, 400.0) + 1000 * bad + min(bad, 0.02) * 50)
-        self.out.update(runner=run, slow=slow, fast=self.fast, lap_run=lap, back_run=back, brakes=heat, tyre_bend=held, sink=sink, duty=duty)
+        self.out.update(runner=run, slow=slow, fast=self.fast, lap_run=lap, back_run=back, brakes=heat, tyre_bend=float(held.max()), sink=sink, duty=duty)
 
     @property
     def goals(self) -> tuple | None:
