@@ -126,7 +126,7 @@ move by 0.0001 % without being named; `--accept 0.1%` allows more. The command r
 changed from passed to failed or back. Assemblies have no such record yet.
 
 `mirum engine` grows a car engine from random ones, in any layout, simulates it down to the flame, the fuel line and the
-sparks, and shows it running on a page where you can tune it. See [Grow a car engine](engines/engine.md).
+sparks, and shows it running on a page where you can tune it. See [Grow a car engine](engines/engine.md), and [an engine drawn with every part](engines/complete.md).
 
 `mirum car` grows a whole car from random ones: engine and where it sits, seats, body, wheels, brakes, cooling and wiring together. It
 judges and builds it part by part as solids. See [Grow a whole car](cars/car.md).
