@@ -193,18 +193,23 @@ class Ladder:
         rows = leading(self.problem, few or self.bag, 10)
         self.history.append({'part': name, 'designs': self.log.count, 'kinds': len(self.bag), 'herd': [{'plan': self.problem.key(q.kind), 'value': round(q.value, 4), 'from': q.born, 'tried': q.tried, 'generations': q.rounds} for q in rows]})
 
+    def first(self) -> list:
+        """The kinds it begins with: those asked for, four random ones, and then each time one unlike those before."""
+        first = list(self.ask)
+        for _ in range(100 * self.rules.first):
+            if len(first) >= self.rules.first:
+                break
+            kind = self.problem.random(self.rng) if len(first) < 4 + len(self.ask) else strange(self.problem, self.rng, first, 12)
+            if all(kind != k for k in first):
+                first.append(kind)
+        return first
+
     def climb(self, pool, *, say=lambda text: None, saved=lambda ladder: None, every: float = 120.0) -> list:
         """Runs until the budget is used. Returns the leaders, best first. ``saved`` is called every so many seconds and at the end."""
         rules, self.queue, began, last, told = self.rules, deque(), time.time(), time.time(), 0
         waiting, beginning = [], not self.bag
         if beginning:
-            first = list(self.ask)
-            for _ in range(100 * rules.first):
-                if len(first) >= rules.first:
-                    break
-                kind = self.problem.random(self.rng) if len(first) < 4 + len(self.ask) else strange(self.problem, self.rng, first, 12)
-                if all(kind != k for k in first):
-                    first.append(kind)
+            first = self.first()
             waiting = [self._new(kind) for kind in first]
             self.on_new += sum(n for _, n in waiting) * self.problem.many
             say(f'{len(first)} random kinds')

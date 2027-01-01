@@ -306,8 +306,9 @@ function outlines(mesh, heights) {
 }
 
 // Signed distance to an outline at the middles of a grid's cells, exact up to ``reach`` and cut off there; inside is
-// positive. ``grid`` is {nx, ny, ax, ay}, starting at the origin.
-function distances(segments, grid, reach) {
+// positive. ``grid`` is {nx, ny, ax, ay}, starting at the origin. ``wide``, when given, gets how wide each cell is
+// towards the outline nearest to it: ax, ay, or between them on a slope.
+function distances(segments, grid, reach, wide = null) {
   const { nx, ny, ax, ay } = grid, d = new Float32Array(nx * ny).fill(reach), wind = new Int16Array(nx * ny + 1);
   for (let s = 0; s < segments.length; s += 4) {
     const x0 = segments[s], y0 = segments[s + 1], x1 = segments[s + 2], y1 = segments[s + 3], dx = x1 - x0, dy = y1 - y0, long = dx * dx + dy * dy;
@@ -321,7 +322,10 @@ function distances(segments, grid, reach) {
       const i0 = Math.max(0, Math.ceil((Math.min(xa, xb) - reach) / ax - .5)), i1 = Math.min(nx - 1, Math.floor((Math.max(xa, xb) + reach) / ax - .5));
       for (let i = i0; i <= i1; i++) {
         const x = (i + .5) * ax, t = clamp(((x - x0) * dx + (y - y0) * dy) / long, 0, 1), far = Math.hypot(x - x0 - t * dx, y - y0 - t * dy);
-        if (far < d[j * nx + i]) d[j * nx + i] = far;
+        if (far < d[j * nx + i]) {
+          d[j * nx + i] = far;
+          if (wide) { const [u, v, size] = far > 1e-9 ? [x - x0 - t * dx, y - y0 - t * dy, far] : [dy, dx, Math.sqrt(long)]; wide[j * nx + i] = Math.hypot(ax * u, ay * v) / size; }
+        }
       }
     }
     // each crossing of a row turns everything to its right by one
@@ -342,13 +346,14 @@ function distances(segments, grid, reach) {
 function sample(solid, settings, cells) {
   const [nx, ny, nz] = cells, size = solid.size, ax = size[0] / nx, ay = size[1] / ny, az = size[2] / nz, flat = nx * ny;
   const heights = Array.from({ length: nz }, (_, k) => (k + .5) * az), lists = outlines(solid, heights);
-  const all = new Uint8Array(flat * nz), core = new Uint8Array(flat * nz), wall = settings.wall ?? 0, soft = Math.sqrt(ax * ay);
+  const all = new Uint8Array(flat * nz), core = new Uint8Array(flat * nz), wall = settings.wall ?? 0;
+  const most = Math.max(ax, ay), wide = new Float32Array(flat);
   const hollow = settings.density < 100;
   for (let k = 0; k < nz; k++) {
-    const d = distances(lists[k], { nx, ny, ax, ay }, wall + 2 * soft);
-    for (let c = 0; c < flat; c++) {
-      all[k * flat + c] = 255 * clamp(.5 + d[c] / soft, 0, 1) + .5;
-      if (hollow) core[k * flat + c] = 255 * clamp(.5 + (d[c] - wall) / soft, 0, 1) + .5;
+    const d = distances(lists[k], { nx, ny, ax, ay }, wall + 2 * most, wide.fill(most));
+    for (let c = 0; c < flat; c++) { // a cell is full when the outline runs along its side, however long that side is
+      all[k * flat + c] = 255 * clamp(.5 + d[c] / wide[c], 0, 1) + .5;
+      if (hollow) core[k * flat + c] = 255 * clamp(.5 + (d[c] - wall) / wide[c], 0, 1) + .5;
     }
   }
   if (hollow) { // top and bottom skins: what lies within the skin's thickness of the open air above or below

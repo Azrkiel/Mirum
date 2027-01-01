@@ -20,7 +20,7 @@ from evolution.ladder import Ladder, Rules
 from evolution.log import Log, Scored
 
 from . import cycle, engine, prove
-from .engine import OPEN, Brief
+from .engine import Brief
 from .evolve import Evolution
 from .gas import FUELS
 from .layout import Layout, name
@@ -148,10 +148,10 @@ class Engines:
 
     def carry(self, parent: Idea, numbers, idea: Idea):
         """A child starts from its parent's numbers, unless it is built in another way and has other numbers."""
-        return numbers if len(OPEN[parent.layout.kind]) == len(OPEN[idea.layout.kind]) else None
+        return numbers if engine.width(parent.layout, self.brief) == engine.width(idea.layout, self.brief) else None
 
     def random_points(self, idea: Idea, rng, library=None) -> np.ndarray:
-        return rng.random((self.starts, len(OPEN[idea.layout.kind])))
+        return rng.random((self.starts, engine.width(idea.layout, self.brief)))
 
     def score(self, tasks) -> list:
         table = cycle.Table(len(tasks))
@@ -163,13 +163,16 @@ class Engines:
             found = engine.judge(engine.decode(points, idea.layout, b, idea.turbo), idea.layout, idea.turbo, b, fuel=idea.fuel, cycles=5)
             n = len(points)
             misses = [{name: float(m[k]) for name, m in found['misses'].items()} for k in range(n)]
-            goals = [(-float(found['per_kg'][k]) / 1e3, -float(found['efficiency'][k])) if found['bad'][k] <= 1e-9 else None for k in range(n)]
+            more = [found['use'][name] for name in ('efficiency', 'pull', 'hours') if name in found.get('use', {})]  # where the score counts a day of its duty too
+            goals = [(-float(found['per_kg'][k]) / 1e3, -float(found['efficiency'][k]), *(-float(x[k]) for x in more)) if found['bad'][k] <= 1e-9 else None for k in range(n)]
             return Scored(engine.value(found, b), np.ones(n), misses, goals)
         with ThreadPoolExecutor(len(tasks)) as side:
             return list(side.map(lambda task: table.sit(lambda: one(task)), tasks))
 
     def tell(self, value: float) -> str:
-        return f'{-value:.2f} kW per kg' if self.brief.goal == 'power-to-weight' and value < 0 else f'value {value:.2f}'
+        if value >= 0:
+            return 'still over a limit'
+        return f'{-value:.2f} kW per kg' if self.brief.mix is None else f'score {-value / 0.06:.0f}'
 
     def record(self, idea: Idea) -> dict:
         return {'layout': idea.layout.record(), 'turbo': idea.turbo, 'fuel': idea.fuel, 'engines': idea.engines}
@@ -190,7 +193,7 @@ def refine(task: tuple) -> dict:
         v = engine.decode(numbers, q, b, idea.turbo)
         found, flames = prove.strict(v, q, idea.turbo, b, idea.fuel, given=best and best['burn'])
         value = float(engine.value(found, b)[0])
-        now = {'numbers': numbers, 'value': value, 'burn': float(np.ravel(found['chamber']['burn'])[0]), 'per_kg': float(found['per_kg'][0]), 'power': float(found['power'][0] * b.engines), 'bad': float(found['bad'][0]),
+        now = {'numbers': numbers, 'value': value, 'burn': float(np.ravel(found['chamber']['burn'])[0]), 'score': float(found['score'][0]) if 'score' in found else None, 'per_kg': float(found['per_kg'][0]), 'power': float(found['power'][0] * b.engines), 'bad': float(found['bad'][0]),
                'burned': flames[0]['burned'], 'length': flames[0]['length'], 'misses': {k: float(np.ravel(m)[0]) for k, m in found['misses'].items() if np.ravel(m)[0] > 0.0}}
         steps.append(now)
         if best is None or value < best['value']:
@@ -223,6 +226,9 @@ def evolve(brief: Brief, *, effort: str = 'normal', seed: int = 0, workers: int 
         few = ladder.climb(pool, say=say, saved=(lambda q: q.save(keep)) if keep else lambda q: None)[:how['finalists']]
         say(f'{len(few)} finalists go on with pressure waves and flames')
         finalists = sorted(pool.map(refine, [(Grown(q.kind, q.best, q.value, q.born), brief, how['turns'], how['slow'], how['few'], seed * 100003 + 50000 + k) for k, q in enumerate(few)]), key=lambda f: f['value'])
+    # the record: everything that was tried, with its numbers as places between the least and the most of each (``engine.rows``), and the finalists step by step. Lower values are better
+    ladder.history[-1] |= {'tried': [{'layout': q.kind.words(), 'value': round(q.value, 4), 'from': q.born, 'generations': q.rounds, 'path': [round(v, 4) for v in q.story], 'numbers': np.round(q.best, 5).tolist()} for q in ladder.bag if np.isfinite(q.value)],
+                           'finalists': [{'layout': f['idea'].words(), **{k: f[k] for k in ('value', 'score', 'per_kg', 'power', 'bad', 'misses')}, 'numbers': np.round(f['numbers'], 6).tolist(), 'steps': [{k: s[k] for k in ('value', 'score', 'per_kg', 'power', 'bad', 'burned', 'length', 'misses')} for s in f['steps']]} for f in finalists]}
     for f in finalists:
-        say(f'{f["idea"].words()}: {f["per_kg"] / 1e3:.2f} kW per kg, {f["power"] / 1e3:.0f} kW' + (f', but {len(f["misses"])} limits missed' if f['bad'] > 0 else ''))
+        say(f'{f["idea"].words()}: ' + ('' if f['score'] is None else f'score {f["score"]:.0f}, ') + f'{f["per_kg"] / 1e3:.2f} kW per kg, {f["power"] / 1e3:.0f} kW' + (f', but {len(f["misses"])} limits missed' if f['bad'] > 0 else ''))
     return {'finalists': finalists, 'history': ladder.history, 'judged': log.count, 'ladder': ladder, 'front': ladder.front.rows()}

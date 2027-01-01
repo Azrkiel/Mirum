@@ -48,12 +48,27 @@ def read(path: Path) -> dict:
         raise SizeError(f'{file}: {exc}' if str(exc) and not isinstance(exc, json.JSONDecodeError) else f'{file} is not an engine that Mirum saved') from None
 
 
+def weights(text: str | None) -> tuple:
+    """``weight=40,life=30`` as the brief has it."""
+    from engines.engine import YARD, Brief
+    if not text:
+        return ()
+    try:
+        pairs = tuple((k.strip(), float(x)) for k, x in (part.split('=') for part in text.split(',')))
+        if not all(0 <= x < 1e6 for _, x in pairs) or len({k for k, _ in pairs}) < len(pairs):
+            raise ValueError
+        Brief(weights=pairs).mix  # noqa: B018 - it looks at the names
+    except ValueError:
+        raise SizeError(f'--weights: like weight=40,life=30, with any of {", ".join(YARD)}, each once, 0 or more and not all 0') from None
+    return pairs
+
+
 def brief(args, engines: int | None = None):
     use_backend()
     from engines.engine import Brief
     if not 20 <= args.power < args.most <= 5000:
         raise SizeError('--power and --most: kW, from 20 to 5000, and --most the larger')
-    return Brief(power=args.power * 1e3, most=args.most * 1e3, fuel=args.fuel, air=args.air, engines=engines or (0 if args.engines == 'any' else int(args.engines)))
+    return Brief(power=args.power * 1e3, most=args.most * 1e3, fuel=args.fuel, air=args.air, engines=engines or (0 if args.engines == 'any' else int(args.engines)), goal=args.goal, weights=weights(args.weights), duty=args.duty)
 
 
 def search(wanted, *, effort: str, seed: int, cores: int | None, say, log: Path | None = None, go_on: bool = False) -> dict:
@@ -77,7 +92,11 @@ def deliver(data: dict, wanted, *, tune: Path | None, solids: bool, root: Path |
     from engines import control, engine, prove
     from engines import deliver as saving
     v, q, turbo, fuel = engine.read(data)
-    wanted = dataclasses.replace(wanted, engines=max(1, int(data.get('engines', 1))), fuel=data['fuel'], grade=data.get('grade', wanted.grade))
+    from engines import life
+    duty = data.get('duty', wanted.duty)
+    if duty not in life.DUTIES:
+        raise SizeError(f'duty: one of {", ".join(life.DUTIES)}')
+    wanted = dataclasses.replace(wanted, duty=duty, engines=max(1, int(data.get('engines', 1))), fuel=data['fuel'], grade=data.get('grade', wanted.grade))
     maps = None
     if tune:
         try:
@@ -105,7 +124,7 @@ def deliver(data: dict, wanted, *, tune: Path | None, solids: bool, root: Path |
         say('Trying other maps')
         files = saving.write(proof, v, q, turbo, wanted, fuel, stage) + files
         if history:
-            (stage / 'search.json').write_text(json.dumps(history, indent=1), encoding='utf-8')
+            (stage / 'search.json').write_text('[\n' + ',\n'.join(json.dumps(round_) for round_ in history) + '\n]\n', encoding='utf-8')
             files.append(('search.json', 'how the engine grew, generation by generation'))
         folder = build._folder(root, 'engine')
         stage.rename(folder)
@@ -123,11 +142,12 @@ def engine(screen, args) -> tuple[Path, bool]:
         if args.go_on and not (args.log and (args.log / 'ladder.json').is_file()):
             raise SizeError('--go-on needs --log with the folder of a search that Mirum kept')
         wanted = brief(args)
-        screen.line(f'\nGrowing engines from random ones, for the most power for their weight, {args.power:g} to {args.most:g} kW. Press Ctrl+C to stop.')
+        from engines.deliver import aim
+        screen.line(f'\nGrowing engines from random ones, for {aim(wanted)}, {args.power:g} to {args.most:g} kW. Press Ctrl+C to stop.')
         found = search(wanted, effort=args.effort, seed=args.seed, cores=args.cores, say=screen.progress, log=args.log, go_on=args.go_on)
         screen.line('\nThe finalists, by the slow method:')
         for f in found['finalists']:
-            screen.line(f'  {f["idea"].words()}: {f["per_kg"] / 1e3:.2f} kW per kg, {f["power"] / 1e3:.0f} kW' + ('' if f['bad'] <= 0.02 else ', misses a limit: ' + ', '.join(f['misses'])))
+            screen.line(f'  {f["idea"].words()}: ' + ('' if f.get('score') is None else f'score {f["score"]:.0f}, ') + f'{f["per_kg"] / 1e3:.2f} kW per kg, {f["power"] / 1e3:.0f} kW' + ('' if f['bad'] <= 0.02 else ', misses a limit: ' + ', '.join(f['misses'])))
         best = next((f for f in found['finalists'] if f['bad'] <= 0.02), found['finalists'][0])
         from engines import engine as judging
         idea = best['idea']

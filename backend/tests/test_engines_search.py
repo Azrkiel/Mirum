@@ -81,6 +81,9 @@ def test_a_search_betters_random_engines_and_ends_with_the_slow_method(monkeypat
     one = found['finalists'][0]
     assert len(one['steps']) == 2 and one['value'] == min(s['value'] for s in one['steps']) and 0 < one['burned'] <= 1
     assert told and json.dumps(found['history'])
+    tried = found['history'][-1]['tried']
+    assert len(tried) == len(found['ladder'].bag) and all(len(t['numbers']) == engine.width(q.kind.layout, engine.Brief()) and len(t['path']) == q.rounds for t, q in zip(tried, found['ladder'].bag))  # every idea is on record, also those that were parked
+    assert found['history'][-1]['finalists'][0]['steps'][0]['value'] == one['steps'][0]['value']
     designs, ladder = log.read(tmp_path), found['ladder']
     assert len(designs['value']) == found['judged'] >= 2000 and set(designs['island']) == {q.number for q in ladder.bag}
     again = Ladder.read(tmp_path, search.Engines(engine.Brief(power=100e3)), budget=500)
@@ -102,8 +105,10 @@ def test_engines_scored_together_get_the_numbers_that_they_get_alone():
 
 def test_the_range_of_real_engines_is_a_range():
     b = prove.band()
-    for x in b.values():
-        assert 0.4 < x['low'] < x['middle'] < x['high'] < 1.6 and x['engines'] >= 8
+    assert set(b) >= {'power', 'mass', 'per_kg', 'hours'}
+    for name, x in b.items():
+        assert 0.4 < x['low'] < x['middle'] < x['high'] < 1.6
+        assert x['engines'] >= (7 if name == 'hours' else 8)  # of the ten with published hours, seven have a planned rebuild; for the three road cars there is only a least life
     assert b['power']['middle'] < 1  # the model promises more than most real engines give, and says so
 
 

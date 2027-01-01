@@ -38,6 +38,8 @@ class Real:
     phi: float = 1.12
     tuned: bool = True  # built for power above all, so that the comparison is fair
     parts: dict = field(default_factory=dict)  # published masses in kg and sizes in mm
+    hours: float | None = None  # to a rebuild on its duty
+    duty: str = 'race'
     source: str = ''
 
 
@@ -60,6 +62,21 @@ ENGINES = (
     Real('Toyota A25A-FKS', Layout(1, 4), 'road', 87.5, 103.4, 13.0, 151, 6600, None, 6800, None, 249, 4800, direct=1, phi=1.0, tuned=False, source='epa-a25a'),
 )
 
+RACE_KMH, ROAD_HOURS = 200.0, 150000 * 1.609 / 50  # to turn km into hours: about the mean of a Formula 1 race; and what the EPA calls the useful life of a car, at 50 km/h
+# Engines whose makers or series say when to rebuild them, only for ``life.py``. The road engines are not rebuilt on a plan: their hours are the least that the law wants of what cleans their exhaust, so they should come out above.
+LASTING = (
+    Real('Formula 1 V10, 2005: two race weekends', Layout(2, 5, gap=90), 'race', 97, 40.52, 13.0, 699.5, 18700, 89, 19000, 102, valves=(41.6, 32.6), lift=13.5, back=1.03, hours=1400 / RACE_KMH, source='honda-structure, f1-1400'),
+    Real('Renault RS27, 2013: eight for a season', Layout(2, 4, gap=90), 'race', 98, 39.75, 13.0, 559, 18000, 95, 18000, 102, back=1.03, hours=2500 / RACE_KMH, source='renault-rs27'),
+    Real('Porsche 911 GT3 Cup (992)', Layout(2, 3), 'supercar', 102, 81.5, 13.3, 375, 8400, None, 8750, back=1.10, direct=1, hours=100, source='porsche-100, porsche-cup'),
+    Real('Audi R8 LMS GT3', Layout(2, 5, gap=90), 'steel', 84.5, 92.8, 12.7, 430, 8000, None, 8250, 154, back=1.10, direct=1, hours=20000 / 170, source='audi-lms'),
+    Real('Rotax 912 ULS', Layout(2, 2), 'road', 84, 61, 10.8, 73.5, 5800, 56.6, 5800, hours=2000, duty='aircraft', back=1.10, source='rotax-912'),
+    Real('Rotax 915 iS', Layout(2, 2), 'road', 84, 61, 8.2, 104, 5800, 84.6, 5800, bar=1.7, hours=1200, duty='aircraft', source='rotax-915'),
+    Real('Lycoming IO-360, 200 hp', Layout(2, 2), 'road', 130.2, 111.1, 8.7, 149, 2700, 134, 2700, 171.5, hours=2000, duty='aircraft', back=1.10, source='lycoming-tbo, lycoming-360'),
+    Real('Honda S2000 F20C', Layout(1, 4), 'road', 87, 84, 11.0, 177, 8300, 148, 9000, 153, valves=(36, 31), hours=ROAD_HOURS, duty='road', source='honda-s2000, epa-life'),
+    Real('BMW S65 V8', Layout(2, 4, gap=90), 'road', 92, 75.2, 12.0, 309, 8300, 202, 8400, hours=ROAD_HOURS, duty='road', source='bmw-s65, epa-life'),
+    Real('Toyota A25A-FKS', Layout(1, 4), 'road', 87.5, 103.4, 13.0, 151, 6600, None, 6800, direct=1, phi=1.0, tuned=False, hours=ROAD_HOURS, duty='road', source='epa-a25a, epa-life'),
+)
+
 
 def _numbers(real: Real, u: np.ndarray) -> dict:
     """The open numbers of the real engine, with its pipes and cams from the points ``u`` of the unit cube."""
@@ -78,21 +95,24 @@ def _numbers(real: Real, u: np.ndarray) -> dict:
 
 def compare(real: Real, *, rounds: int = 11, many: int = 16, seed: int = 1, pipes='waves') -> dict:
     """The model's best for this engine beside what is published."""
-    brief = engine.Brief(grade=real.grade, fuel=real.fuel, power=1.0, room=(9, 9, 9))
+    brief = engine.Brief(grade=real.grade, fuel=real.fuel, power=1.0, room=(9, 9, 9), duty=real.duty)
     turbo, q = real.bar is not None, real.layout
     search = Evolution(np.full(9, 0.5), sigma=0.28, many=many, seed=seed)
     for _ in range(rounds):
         found = engine.judge(_numbers(real, search.ask()), q, turbo, brief, pipes=pipes, cycles=5, second=False)
         search.tell(-np.nan_to_num(found['power'], nan=0.0) / 1e5)
     best = _numbers(real, search.best[None])
-    found = engine.judge(best, q, turbo, brief, pipes=pipes, cycles=8, second=False, detail=True)
+    found = engine.judge(best, q, turbo, brief, pipes=pipes, cycles=8, second=False, detail=True, use=real.hours is not None)
     s = found['sized']
     out = {'name': real.name, 'power_kw': float(found['power'][0] / 1e3), 'published_kw': real.kw, 'mass_kg': float(found['mass'][0]), 'published_kg': real.kg, 'filling': float(found['cycle']['filling'][0]),
            'fmep_bar': float(found['fmep'][0] / 1e5), 'bmep_bar': float(found['bmep'][0] / 1e5), 'p_max_bar': float(found['cycle']['p_max'][0] / 1e5), 'flux_mw_m2': float(found['flux'][0] / 1e6), 'piston_c': float(found['metal']['crown_middle'][0] - 273.15), 'head_c': float(found['metal']['head_spot'][0] - 273.15),
-           'T_exhaust': float(found['cycle']['T_exhaust'][0]), 'ca50': float(found['cycle']['ca50'][0]), 'efficiency': float(found['efficiency'][0]), 'tuned': real.tuned,
+           'T_exhaust': float(found['cycle']['T_exhaust'][0]), 'ca50': float(found['cycle']['ca50'][0]), 'efficiency': float(found['efficiency'][0]), 'efficiency_burned': float(found['efficiency_burned'][0]), 'tuned': real.tuned,
            'spring': float(found['misses']['valve springs'][0] + 1) * engine.LIMITS['air_spring'],
            'parts': {k: [float({'pin': s['pin'] * 1e3, 'main': s['main'] * 1e3, 'wrist': s['wrist'] * 1e3, 'crank': s['one_crank'], 'length': s['length'] * 1e3, 'piston': s['one_piston'], 'rod': s['one_rod']}[k][0]), v]
                      for k, v in real.parts.items()}}
+    if real.hours:
+        use = found['use']
+        out.update(hours=float(use['hours'][0]), published_hours=real.hours, duty=real.duty, film_um=float(use['film'][0] * 1e6), lives={k: float(x[0]) for k, x in use['parts'].items()})
     if real.nm:
         u = np.tile(search.best, (many, 1))
         u[:, 2:4] = np.random.default_rng(seed).random((many, 2))
@@ -114,19 +134,31 @@ def table(rows: list[dict]) -> str:
     return '\n'.join(lines)
 
 
+def life_table(rows: list[dict]) -> str:
+    """``checked_life.json`` as the table in docs/engines/life.md."""
+    lines = ['| Engine | Use | Hours to a rebuild, published | Simulated | Goes first | Thinnest oil film, thousandths of a mm |', '|---|---|---|---|---|---|']
+    for r in rows:
+        first = min(r['lives'], key=r['lives'].get)
+        lines.append(f'| {r["name"]} | {r["duty"]} | {"more than " if r["duty"] == "road" else ""}{r["published_hours"]:,.0f} | {r["hours"]:,.0f} | {first} | {r["film_um"]:.1f} |')
+    return '\n'.join(lines)
+
+
 def main() -> None:
     """Compares again with every engine and writes ``checked.json``."""
     import json
     from concurrent.futures import ProcessPoolExecutor
     from pathlib import Path
     with ProcessPoolExecutor() as pool:
-        rows = list(pool.map(compare, ENGINES))
+        rows, lasting = list(pool.map(compare, ENGINES)), list(pool.map(compare, LASTING))
 
     def short(x):
         return round(x, 3) if isinstance(x, float) else [short(v) for v in x] if isinstance(x, list) else {k: short(v) for k, v in x.items()} if isinstance(x, dict) else x
     rows = [short({**row, 'boosted': real.bar is not None}) for row, real in zip(rows, ENGINES)]
-    Path(__file__).with_name('checked.json').write_text('[\n' + ',\n'.join(' ' + json.dumps(r) for r in rows) + '\n]\n', encoding='utf-8')
-    print(table(rows))
+    keep = ('name', 'duty', 'hours', 'published_hours', 'lives', 'film_um', 'power_kw', 'published_kw', 'p_max_bar', 'piston_c')
+    lasting = [short({k: row[k] for k in keep}) for row in lasting]
+    for name, found in (('checked.json', rows), ('checked_life.json', lasting)):
+        Path(__file__).with_name(name).write_text('[\n' + ',\n'.join(' ' + json.dumps(r) for r in found) + '\n]\n', encoding='utf-8')
+    print(table(rows) + '\n\n' + life_table(lasting))
 
 
 if __name__ == '__main__':

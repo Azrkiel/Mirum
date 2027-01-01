@@ -160,14 +160,24 @@ def test_a_search_stops_on_time(tmp_path):
     assert all(name for name in designs['missed'][designs['value'] > 10][:, 0])  # every car that broke a rule says which
 
 
-def test_a_search_gives_the_same_cars_again_and_no_kind_of_wheels_is_forgotten():
+def test_a_search_gives_the_same_cars_again(monkeypatch):
+    from functools import partial
+
+    import dragsters.race.search as here
     from dragsters.race.search import Dragsters, search
     from evolution.ladder import Rules
-    rules = Rules(first=4, rung=1, most=1, heats=((2, 1.0),), window=3, sigma=Dragsters.rules.sigma, restart=False)
-    a, b = (search('2025', designs=400, seed=2, pool=Here, rules=rules) for _ in range(2))
+    monkeypatch.setattr(here, 'straighten', partial(here.straighten, asks=3))  # a car this far from the rules will do here
+    rules = Rules(first=2, rung=1, most=1, heats=((1, 1.0),), window=3, sigma=Dragsters.rules.sigma, restart=False)
+    a, b = (search('2025', designs=200, seed=2, pool=Here, rules=rules) for _ in range(2))
     assert [(q.kind, q.value) for q in a['ladder'].bag] == [(q.kind, q.value) for q in b['ladder'].bag]
-    assert len({Dragsters('2025').family(q.kind) for q in a['ladder'].bag}) == 4
     assert all(c['car'] for c in a['cars'])
+
+
+def test_no_kind_of_wheels_is_forgotten():
+    from dragsters.race.search import Dragsters
+    from evolution.ladder import Ladder
+    problem = Dragsters('2025')
+    assert all(len({problem.family(k) for k in Ladder(problem, budget=1, seed=seed).first()}) == 4 for seed in range(50))
 
 
 def test_a_found_car_keeps_to_the_rules(season_car):

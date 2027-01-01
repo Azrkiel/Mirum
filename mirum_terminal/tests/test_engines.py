@@ -41,6 +41,12 @@ def test_power_has_limits(said, tmp_path, capsys):
     assert '--power' in capsys.readouterr().err
 
 
+@pytest.mark.parametrize('said', ['beauty=3', 'weight', 'weight=-1', 'weight=0', 'weight=1,weight=2', 'weight=nan', 'weight=x', ','])
+def test_a_mix_that_makes_no_sense_is_refused_in_words(said, tmp_path, capsys):
+    assert cli.main(['engine', '--no-view', '--out', str(tmp_path / 'out'), '--weights', said]) == 1
+    assert '--weights: like weight=40' in capsys.readouterr().err
+
+
 def test_the_search_hands_its_best_engine_on(monkeypatch, tmp_path, capsys):
     """The search itself is tested in the backend; here it is replaced, and the best one that keeps to the limits is delivered."""
     use_backend()
@@ -56,9 +62,9 @@ def test_the_search_hands_its_best_engine_on(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(engines, '_many', many)
     monkeypatch.setattr(search, 'evolve', lambda wanted, **how: asked.append((wanted, how)) or {'finalists': [bad, good], 'history': [{'generation': 0}]})
     monkeypatch.setattr(engines, 'deliver', lambda data, wanted, **how: handed.append((data, how)) or (tmp_path, {'title': 'x', 'facts': [], 'checks': [], 'files': [], 'note': ''}))
-    assert cli.main(['engine', '--no-view', '--effort', 'quick', '--fuel', 'e85', '--engines', '2', '--seed', '7', '--out', str(tmp_path)]) == 0
+    assert cli.main(['engine', '--no-view', '--effort', 'quick', '--fuel', 'e85', '--engines', '2', '--seed', '7', '--out', str(tmp_path), '--weights', 'weight=1, life=3', '--duty', 'race']) == 0
     wanted, how = asked[0]
-    assert (wanted.fuel, wanted.engines, wanted.power, wanted.most) == ('e85', 2, 600e3, 1500e3) and (how['effort'], how['seed'], how['pool']) == ('quick', 7, 'the pool')
+    assert (wanted.fuel, wanted.engines, wanted.power, wanted.most) == ('e85', 2, 600e3, 1500e3) and wanted.duty == 'race' and {k: w for k, w in wanted.mix.items() if w} == {'weight': 0.25, 'life': 0.75} and (how['effort'], how['seed'], how['pool']) == ('quick', 7, 'the pool')
     data, more = handed[0]
     assert data['engines'] == 2 and data['numbers']['bore'] == pytest.approx(.092) and more['history'] == [{'generation': 0}]
     assert 'misses a limit: knock' in capsys.readouterr().out
@@ -73,14 +79,20 @@ def test_an_engine_is_judged_saved_and_tuned(file, tmp_path, capsys):
     said = capsys.readouterr().out
     folder = next(out.iterdir())
     assert 'checks passed' in said and 'not ready to build' in said and 'V2, 90 degrees' in said
-    assert {p.name for p in folder.iterdir()} == {'engine.html', 'scorecard.md', 'engine.json', 'tune.json', 'curve.csv', 'fuel-line.csv', 'car.csv', 'ignition.cir', 'twist.csv'}
+    assert {p.name for p in folder.iterdir()} == {'engine.html', 'scorecard.md', 'engine.json', 'tune.json', 'curve.csv', 'fuel-line.csv', 'car.csv', 'ignition.cir', 'twist.csv', 'piston-shape.csv'}
     page = (folder / 'engine.html').read_text(encoding='utf-8')
     data = json.loads(re.search(r'<script id="data" type="application/json">(.*?)</script>', page, re.S)[1])
     assert len(data['scene']['cylinders']) == 2 and len(data['tune']['power']) == len(data['tune']['spark']) and page.count('://') == 1  # the name of SVG, and no address
     twist = np.genfromtxt(folder / 'twist.csv', delimiter=',', names=True)
     assert twist['reserve_as_it_is'].min() == pytest.approx(100 / max(data['twist']['bare']), rel=0.05) and data['twist']['rpm'][-1] == pytest.approx(twist['rpm'][-1], abs=1)
-    assert 'The crankshaft stands its own twisting at every speed' in {c['name'] for c in data['checks']} and all(f'## How {what}' in (folder / 'scorecard.md').read_text(encoding='utf-8') for what in ('the crankshaft twists', 'other parts ring'))
-    assert engines.read(folder)['numbers'] == pytest.approx(NUMBERS)
+    assert 'The crankshaft stands its own twisting at every speed' in {c['name'] for c in data['checks']} and all(f'## How {what}' in (folder / 'scorecard.md').read_text(encoding='utf-8') for what in ('the crankshaft twists', 'other parts ring', 'the heat bends the parts'))
+    shape = np.genfromtxt(folder / 'piston-shape.csv', delimiter=',', names=True)
+    assert shape['smaller_than_iron_bore_mm'][0] > shape['smaller_than_aluminium_bore_mm'][0] > 0 and (np.diff(shape['mm_from_crown']) > 0).all()
+    kept = engines.read(folder)
+    assert kept['numbers'] == pytest.approx(NUMBERS) and (kept['goal'], kept['duty']) == ('all', 'sports')
+    card = (folder / 'scorecard.md').read_text(encoding='utf-8')
+    for text in ('## Score: ', 'Torque and power curve', 'Hours to a rebuild: likely', 'Bores and rings', 'of all the fuel', 'of the fuel that finds air', 'Oil keeps the shaft off its bearings'):
+        assert text in card, text
     coil = [c for c in data['checks'] if 'coil jumps' in c['name']]
     assert coil and coil[0]['passed'], coil  # by Mirum's circuit engine
     tune = json.loads((folder / 'tune.json').read_text(encoding='utf-8'))
@@ -93,6 +105,12 @@ def test_an_engine_is_judged_saved_and_tuned(file, tmp_path, capsys):
     assert cli.main(['engine', str(folder), '--tune', str(tmp_path / 'late.json'), '--no-view', '--out', str(out)]) == 1
 
 
+def test_a_saved_engine_with_an_unknown_duty_is_refused(file, tmp_path, capsys):
+    file.write_text(json.dumps({**TWIN, 'duty': 'tractor'}), encoding='utf-8')
+    assert cli.main(['engine', str(file), '--no-view', '--no-solid', '--out', str(tmp_path / 'made')]) == 1
+    assert 'duty: one of' in capsys.readouterr().err
+
+
 def test_the_table_of_real_engines_in_the_docs_is_the_one_that_was_worked_out():
     use_backend()
     from engines import prove, published
@@ -101,3 +119,7 @@ def test_the_table_of_real_engines_in_the_docs_is_the_one_that_was_worked_out():
     assert published.table(rows) in (docs / 'checked.md').read_text(encoding='utf-8')
     power = prove.band()['power']
     assert f'{power["low"]:.2f} to {power["high"]:.2f} times' in (docs / 'engine.md').read_text(encoding='utf-8').replace('\n', ' ')
+    text = (docs / 'life.md').read_text(encoding='utf-8')
+    assert published.life_table(json.loads(Path(published.__file__).with_name('checked_life.json').read_text(encoding='utf-8'))) in text
+    hours = prove.band()['hours']
+    assert f'{hours["low"]:.2f} to {hours["high"]:.2f} times' in text.replace('\n', ' ')
