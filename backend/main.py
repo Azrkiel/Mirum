@@ -1866,6 +1866,9 @@ app.router.add_api_route("/dragsters/interpret", interpret_dragster, methods=["P
 @limiter.limit("5/minute")
 async def generate(body: BuildRequest, request: Request):
     stream_headers = {"Cache-Control": "no-store"}
+    attempt = request.headers.get('X-Mirum-Study-Attempt')
+    if attempt is not None and (body.provider != 'chatgpt' or not body.plan_id):
+        raise HTTPException(409, 'Study generation requires the signed-in reviewed plan.')
     plan = None
     if body.plan_id is not None:
         binding = _plan_binding(body, request)
@@ -1878,12 +1881,25 @@ async def generate(body: BuildRequest, request: Request):
                                  media_type="text/event-stream", headers=stream_headers)
 
     selection = _generation_selection(body, request)
+    stream = _pipeline(body.prompt, run_aero=body.run_aero, run_struct=body.run_struct,
+                       selection=selection, plan=plan, check_route=False)
+    if attempt is not None:
+        from cad_evaluations import study_binding
+        from cad_evaluations.study_stream import bind_stream
+        try:
+            study_binding.dispatch(attempt, body.provider, body.model, body.prompt, body.plan_id)
+        except ValueError as exc:
+            raise HTTPException(409, 'Study dispatch rejected.') from exc
+        stream = bind_stream(stream, attempt, study_binding)
     return StreamingResponse(
-        _pipeline(body.prompt, run_aero=body.run_aero, run_struct=body.run_struct,
-                  selection=selection, plan=plan, check_route=False),
-        media_type="text/event-stream",
+        stream, media_type="text/event-stream",
         headers=stream_headers,
     )
+
+
+if os.environ.get('MIRUM_STUDY_ROOT') and os.environ.get('MIRUM_STUDY_PIN'):
+    from cad_evaluations.study_binding import attach as attach_study_routes
+    attach_study_routes(app)
 
 
 @app.get("/download/{run_id}/{fmt}")
