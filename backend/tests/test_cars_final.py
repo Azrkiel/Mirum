@@ -199,3 +199,14 @@ def test_numbers_of_an_earlier_search_mean_the_same_car_after_its_ranges_moved()
     old = {r[0]: (lambda low, high, x: low + (high - low) * x)(*BEFORE.get(r[0], r[1:3]), x) for r, x in zip(OPEN, u)}
     now = decode(moved(u))
     assert now == pytest.approx(old) and moved(u, {}) == pytest.approx(u) and encode(now) == pytest.approx(moved(u))
+
+
+def test_a_mesh_face_with_many_corners_is_read_as_one_row(tmp_path):
+    from smooth import rans
+    many = ' '.join(str(k) for k in range(11))
+    file = tmp_path / 'faces'
+    rows = ['4(1 2 3 4)', '\n11\n(\n' + many.replace(' ', '\n') + '\n)\n', '3(5 6 7)']  # as OpenFOAM writes them
+    for order in ((0, 1, 2), (1, 0, 2), (0, 2, 1)):
+        file.write_text('FoamFile\n{\n    object faces;\n}\n\n\n3\n(\n' + '\n'.join(rows[k] for k in order) + '\n)\n\n\n// ***\n', encoding='utf-8')
+        right = [[[1, 2, 3, 4], list(range(11)), [5, 6, 7]][k] for k in order]
+        assert rans._faces(file, 0, 3) == right and rans._faces(file, 1, 2) == right[1:]
