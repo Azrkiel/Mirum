@@ -66,6 +66,8 @@ The piston may have 350 C at its hottest place. For aluminium pistons in petrol 
 has lost [up to 80 % of its fatigue strength](https://dieselnet.com/tech/combustion_piston-cool.php) by then. The head may have 250 C between its exhaust valves, where one and a half times the mean heat is assumed.
 Real engines come out at 282 to 382 C and 200 to 244 C in this model, see [checked.md](checked.md); only Koenigsegg's Jesko, at 368 and 382 C, passes the limit for pistons, so the limit is on the careful side.
 
+What the heat does to the shape of the parts is in [bending.md](bending.md).
+
 ## Not simulated
 
-The flow of gas, water and oil; the exhaust valves and their seats; how the heat bends the parts; the swing of the metal's skin within a cycle; deposits on the crown.
+The flow of gas, water and oil; the exhaust valves and their seats; the swing of the metal's skin within a cycle; deposits on the crown.
