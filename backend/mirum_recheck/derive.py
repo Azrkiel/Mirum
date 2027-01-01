@@ -160,7 +160,7 @@ class Derivation:
         self.reading: set | None = None
         self.obligations: list[dict] = []
         # Reverie 0.3 (LANGUAGE-0.3.md): arithmetic, its operator obligations and each expression's folded literal
-        self.v10 = smap.get('version') == '0.10'
+        self.v10 = smap.get('version') in ('0.10', '0.11')
         self.v5 = smap.get('version') in ('0.5', '0.7') or self.v10
         self.v4 = smap.get('version') == '0.4' or self.v5
         self.v3 = smap.get('version') == '0.3' or self.v4
@@ -417,8 +417,7 @@ class Derivation:
     def check_components(self) -> None:
         for idx, comp in enumerate(self.smap.get('components', [])):
             self.plain(comp['name'], comp['name_span'])
-            if comp['name'] in self.comps:
-                raise _no('MEL-C005', comp['name_span'], 'component declared twice')
+            self.only_once(comp, idx)
             names = set()
             for prm in comp['params']:
                 self.plain(prm['name'], prm['name_span'])
@@ -428,14 +427,28 @@ class Derivation:
                 if prm['type'] not in PARAM_DIMS:
                     raise _no('MEL-C027', prm['type_span'], 'unknown parameter type')
             for it in comp['items']:
+                if it['item'] == 'ask':  # Reverie 0.11
+                    raise _no('MEL-C048', it['span'], 'a component that asks')
                 if it['item'] in ('require', 'field'):
                     raise _no('MEL-C027', it['span'], 'require or a capability field in a component')
                 self.plain(it['name'], it['name_span'])
             self.contract_rules(comp)
             self.comps[comp['name']] = (idx, comp)
         for it in self.smap['items']:
-            if it['item'] in ('let', 'name', 'step', 'use'):
+            if it['item'] in ('let', 'ask', 'name', 'step', 'use'):
                 self.plain(it['name'], it['name_span'])
+
+    # What Reverie 0.11 has otherwise (derive_v0_11.py): components that share a name
+    def only_once(self, comp: dict, idx: int) -> None:
+        if comp['name'] in self.comps:
+            raise _no('MEL-C005', comp['name_span'], 'component declared twice')
+
+    def listed_as(self, comp: dict) -> str:
+        return comp['name']
+
+    def called(self, it: dict):
+        found = self.comps.get(it['component'])
+        return found if found is not None and found[0] < self.visible else None
 
     def plain(self, name: str, sp: dict) -> None:
         if '__' in name:
@@ -466,8 +479,8 @@ class Derivation:
         self.charge(10, it['span'])
         if self.depth + 1 > MAX_CALLS:
             raise _no('MEL-R007', it['span'], 'calls nested too deep')
-        found = self.comps.get(it['component'])
-        if found is None or found[0] >= self.visible:
+        found = self.called(it)
+        if found is None:
             raise _no('MEL-C006', it['component_span'], 'component not declared above')
         idx, comp = found
         inst = f"{self.scope}__{it['name']}" if self.scope else it['name']
@@ -549,7 +562,7 @@ class Derivation:
                 for part in c['parts']:
                     _reads_only(part['left'], allowed)
                     _reads_only(part['right'], allowed)
-        self.interfaces[comp['name']] = interface_hash(comp)
+        self.interfaces[self.listed_as(comp)] = interface_hash(comp)
 
     def decide(self, inst: str, parts: list, local: dict, label: str, at: dict) -> None:
         saved = self.arith.scope
@@ -1473,6 +1486,9 @@ def derive_unit(smap: dict, imports: dict | None = None):
     if smap.get('version') == '0.10':
         from .derive_v0_10 import DerivationV0_10
         d = DerivationV0_10(smap, imports)
+    elif smap.get('version') == '0.11':
+        from .derive_v0_11 import DerivationV0_11
+        d = DerivationV0_11(smap, imports)
     else:
         d = Derivation(smap, imports)
     ir = d.run()
@@ -1482,6 +1498,9 @@ def derive_unit(smap: dict, imports: dict | None = None):
             'imports': [{'name': it['name'], 'content_sha256': h, 'interface_sha256': part['interface_sha256']}
                         for it, part, h in d.imported],
             'height': max([0] + [part['height'] + 1 for _, part, _ in d.imported])}
+    if smap.get('version') == '0.11' and d.asked:  # with the table's own hash, so that a certificate cannot name another one
+        table = smap['answers']
+        unit['answers'] = {'table': {'name': table['name'], 'sha256': _json_sha(table)}, 'asked': d.asked}
     return ir, d.obligations, d.work, d.interfaces, unit
 
 

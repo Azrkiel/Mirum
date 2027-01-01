@@ -18,7 +18,7 @@ MAX_SOURCE_BYTES = 64 * 1024
 MAX_TOKENS = 10_000
 MAX_SOURCE_BYTES_V0_10 = 1024 * 1024  # LANGUAGE-0.10.md section 9: a casting with all its holes is long
 MAX_TOKENS_V0_10 = 200_000
-_LARGE = re.compile(rb'(?:[ \t\r\n]|//[^\n]*\n)*language[ \t]+mirum[ \t]+"0\.10"')
+_LARGE = re.compile(rb'(?:[ \t\r\n]|//[^\n]*\n)*language[ \t]+mirum[ \t]+"0\.1[01]"')
 MAX_IDENTIFIER = 64
 MAX_NUMBER = 32
 MAX_STRING = 4096
@@ -193,7 +193,7 @@ class _Scanner:
         if kind != 'eof' and len(self.tokens) >= self.most:
             raise _ScanError('MEL-L023', start, end)
         self.tokens.append(Token(kind, value, self.src.span(start, end)))
-        if len(self.tokens) == 3 and [t.text for t in self.tokens[:2]] == ['language', 'mirum'] and value == '0.10':
+        if len(self.tokens) == 3 and [t.text for t in self.tokens[:2]] == ['language', 'mirum'] and value in ('0.10', '0.11'):
             self.most = MAX_TOKENS_V0_10
 
     def run(self) -> list[Token]:
@@ -604,6 +604,28 @@ def tokenize_v0_7(source: bytes | str) -> tuple[list[Token], list[Comment]]:
 
 class _ScannerV0_7(_ScannerV0_5):
     WORDS = KEYWORDS_V0_7
+
+
+# ---------------------------------------------------------------- Reverie 0.11 (LANGUAGE-0.11.md)
+
+KEYWORDS_V0_11 = KEYWORDS_V0_7 | {'ask'}
+
+
+def tokenize_v0_11(source: bytes | str) -> tuple[list[Token], list[Comment]]:
+    """Reverie 0.11 tokens: those of 0.10, which are those of 0.7, plus the keyword ask."""
+    holder: list = []
+
+    def factory(src):
+        scanner = _ScannerV0_11(src)
+        holder.append(scanner)
+        return scanner
+
+    tokens = _tokenize(source, factory)
+    return tokens, holder[0].comments
+
+
+class _ScannerV0_11(_ScannerV0_7):
+    WORDS = KEYWORDS_V0_11
 
 
 # ---------------------------------------------------------------- Reverie 0.8 (LANGUAGE-0.8.md)

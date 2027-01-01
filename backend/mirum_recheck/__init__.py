@@ -164,6 +164,9 @@ def recheck(source_map: dict, *, ir_bytes: bytes | None = None, compiler_code: s
         if listed != not_evaluated:
             problems.append({'path': 'certificate.assumptions.not_evaluated', 'rechecker': not_evaluated,
                              'compiler': listed})
+        if certificate.get('assumptions', {}).get('answers') != unit.get('answers'):  # Reverie 0.11
+            problems.append({'path': 'certificate.assumptions.answers', 'rechecker': unit.get('answers'),
+                             'compiler': certificate.get('assumptions', {}).get('answers')})
         if measurement is not None:
             m_hash = sha256(canonical(measurement_record(measurement)))
             if certificate.get('measurement', {}).get('sha256') != m_hash:
