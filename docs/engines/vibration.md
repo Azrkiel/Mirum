@@ -1,4 +1,8 @@
-# How the crankshaft twists
+# How an engine's parts shake
+
+First the crankshaft's twist, which breaks shafts. Then [the other parts that ring](#how-other-parts-ring): valve springs, rods and pistons.
+
+## How the crankshaft twists
 
 Every time a cylinder fires, it twists the crankshaft a little. The shaft springs back at a speed of its own, like a bell. When the firing keeps step with that, the twist grows with every push until the shaft breaks. Long, thin and fast shafts are the
 first to go. `mirum engine` works out at which speeds that happens, how far the shaft twists there, whether its corners stand it, and which damper it needs.
@@ -103,7 +107,69 @@ It agrees with what engines need in practice: the long straight six is by far th
 | Damper | Rubber with a loss factor of 0.20, a ring as large as the counterweights | 0.15 to 0.25 is used, same source as the damping. Whether the rubber stays cool enough is not checked |
 | Pressure | That of full power at every speed | Too much at low speed, so on the careful side |
 
+## How other parts ring
+
+Every part has a speed of its own at which it shakes. If the engine pushes it in step with that, its load grows past what it was sized for. `scorecard.md` lists for each part how fast it rings, how many times the engine's turns that is, and how much the load grows at the worst speed.
+
+| Part | How it is worked out | What is asked |
+|---|---|---|
+| Valve springs of steel | The coils swing between the valve and the head (surge). The spring is the one whose wire just stands its stress; its own frequency then follows from the valve's lift alone. The valve's lift over the cam's turn is taken apart into orders, and each is passed through the exact answer of an even spring | Its own frequency at least 8 times the cam's turns; the usual rule is 8 to 13. Engines with air springs skip this |
+| Rods, longer and shorter | The shank as a spring, the piston and a third of the rod as the weight, pushed by gas and piston over the whole cycle | At most 5 % more load than without ringing |
+| Rods, bending as they swing | The H-shaped shank as a beam between its two pins, swung up to three times a turn | The same |
+| Piston's crown | Finite elements of a round piston, held at the height of its pin, pushed by the gas | The same |
+| Rods, bending along the shaft | As a beam. Nothing in the model pushes it that way | Nothing, it is only told |
+| Crankshaft, bending between two bearings | Finite elements of one throw in three dimensions | Nothing, it is a hint |
+
+Two checks come from it: one for steel valve springs, one for rods and pistons.
+
+### What it is checked with
+
+| What | Against | How near |
+|---|---|---|
+| A valve spring's own frequency | [Ten springs measured on a bench](https://ntrs.nasa.gov/api/citations/19930094598/downloads/19930094598.pdf) (Marti, NACA TM 818, 1937), 87 to 318 Hz | From 12 % lower to 6 % higher, 3 % lower on average |
+| The same | [A racing spring](https://blog.vibrationdata.com/?p=151029) worked out elsewhere at 583 Hz | Within 2 % |
+| Surge at one order | Closed form, z / sin z | Within 0.1 % |
+| One weight on one spring | Textbook | Within 0.2 % |
+| The piston's finite elements | Leissa's round plates, clamped and supported | Within 3 and 2 % |
+| The throw's finite elements, bent | A round bar on two bearings, with shear | Within 5 %, its moving weight within 3 % |
+
+No measured rod or piston of an engine in the list below was found in open sources. A [diesel's rod](https://dergipark.org.tr/en/download/article-file/2176680) that others put through finite elements rings at 1,367, 1,582 and 2,399 Hz; it is longer and heavier than these, and its ends were not held the same way, so it shows the size of the answer and no more.
+
+### Real engines
+
+`python -m engines.shake` in `backend`, with the parts that Mirum sizes for these engines. Springs: turns of the cam at 5 % over the highest speed, and in brackets how many times larger the force swings with surge. Rods and crown: Hz, and how much more load.
+
+| Engine | Springs, if of steel: inlet and exhaust | Rod, longer and shorter | Rod, bending as it swings | Crown | Gas of a knock, Hz |
+|---|---|---|---|---|---|
+| Honda RA005E (Formula 1, 2005) | 4.2 (10.5) and 4.3 (10.6) | 5,746, 0.4 % | 7,374, 1.8 % | 5,444, 4.1 % | 5,751 |
+| Formula 1 V8, 2006 | 4.2 (10.9) and 4.6 (11.2) | 5,751, 0.6 % | 7,447, 1.9 % | 5,559, 4.3 % | 5,692 |
+| Ducati Panigale V4 R | 6.3 (8.1) and 7.0 (8.2) | 5,905, 2.1 % | 5,926, 1.9 % | 7,225, 1.5 % | 6,887 |
+| Cosworth GMA V12 | 8.4 (3.4) and 9.3 (3.4) | 5,067, 2.2 % | 4,517, 1.8 % | 7,385, 1.0 % | 6,845 |
+| Ferrari 458 V8 | 9.3 (3.4) and 10.3 (1.8) | 4,204, 2.2 % | 3,517, 1.8 % | 6,030, 1.0 % | 5,935 |
+| Honda S2000 F20C | 11.0 (1.9) and 11.4 (1.9) | 4,423, 1.6 % | 2,980, 2.2 % | 6,751, 0.7 % | 6,412 |
+| BMW S54 | 11.1 (1.9) and 11.4 (1.8) | 4,624, 1.6 % | 3,610, 1.3 % | 6,751, 0.7 % | 6,412 |
+| BMW S65 V8 | 10.3 (1.9) and 11.4 (1.9) | 4,613, 1.1 % | 3,867, 1.3 % | 5,909, 0.9 % | 6,064 |
+| Bugatti Tourbillon V16 | 9.5 (3.4) and 10.5 (1.9) | 4,252, 2.2 % | 3,635, 1.7 % | 5,909, 1.0 % | 6,064 |
+| Koenigsegg Jesko V8, petrol | 10.9 (1.9) and 12.2 (1.9) | 4,857, 0.4 % | 3,002, 1.9 % | 6,963, 0.3 % | 6,064 |
+| Koenigsegg Jesko V8, E85 | 10.9 (1.9) and 12.2 (1.9) | 4,718, 0.5 % | 3,002, 1.9 % | 6,963, 0.3 % | 6,064 |
+| Mercedes-AMG M139 | 14.0 (1.3) and 15.6 (1.3) | 4,193, 0.0 % | 3,154, 1.3 % | 7,772, 0.2 % | 6,721 |
+| Toyota G16E-GTS | 13.8 (1.3) and 15.3 (1.3) | 4,255, 0.3 % | 3,190, 1.2 % | 7,125, 0.3 % | 6,376 |
+| Toyota A25A-FKS | 13.6 (1.3) and 15.1 (1.3) | 4,162, 1.8 % | 2,854, 1.5 % | 6,549, 0.5 % | 6,376 |
+
+- **Valve springs** are the part that rings. At 4 to 7 turns of the cam the force of a steel spring would swing 8 to 11 times as far as it should, at 8 to 10 up to 3.4 times, above 10 less than twice. The engines under 8 in this list are the ones that did without plain steel springs: the Formula 1 engines had air springs and Ducati's V4 R shuts its valves by cam.
+- **Rods and crowns** do not ring with their load in any of them, the racing ones come closest.
+- **Knock** is another matter: its gas rings within a sixth of the crown's own frequency in all of them, and within a tenth in ten. Such a blow could ring the crown. How hard is not worked out; the chamber is checked not to knock.
+
+### What is assumed
+
+| What | Value | Why |
+|---|---|---|
+| Swing of a spring's stress between closed and open | 650 MPa | Spring makers give [600 to 950 MPa](https://www.kobelco.co.jp:443/english/ktr/pdf/ktr_26/021-025.pdf) as what good wire stands for long. 10 % more gives a frequency 10 % higher |
+| Loss of a spring | Loss factor 0.01 | Marti measured about 0.007 for a bare one. Real ones have a damper coil or wind closer at one end, which helps and is left out |
+| Loss of rods, pistons and shaft | Loss factor 0.03 | A guess. It hardly matters this far from ringing |
+| The piston | Round all over, aluminium at 72 GPa | Without the bosses and ribs that hold the pin, so the real crown rings higher; hot aluminium is softer, so it rings lower |
+| The shaft between two bearings | Free to lean in both, every throw in step with its neighbours | The lowest that it can be: held stiffly by its bearings it rings at 9,000 to 12,000 Hz, and the truth lies between. That is why it is only a hint |
+
 ## Not simulated
 
-The shaft bending or moving along its axis while it shakes; gears, belts, gearbox and wheels behind the clutch; how the inertia of a throw swings within a turn; the master rod of a star moving unlike the others; a wobble plate, which has no throws; other parts that
-shake (rods, valve springs, block); a viscous or pendulum damper.
+The shaft bending as a whole from end to end, or moving along its axis; gears, belts, gearbox and wheels behind the clutch; how the inertia of a throw swings within a turn; the master rod of a star moving unlike the others; a wobble plate, which has no throws; block, heads, covers, cams, rockers and valves; valves that bounce or float; a viscous or pendulum damper.

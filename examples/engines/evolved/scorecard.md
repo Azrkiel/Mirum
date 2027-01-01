@@ -1,6 +1,6 @@
 # Star of 12 in 3 rows, turbocharged
 
-A prediction, not a measurement. The parts are drawn from the sizes that the loads ask for: heads, cams, covers, cooling channels and turbochargers are weighed but not drawn. Not simulated: the flow inside the cylinder, how other parts than the crankshaft shake, how the heat bends the parts, oil films and wear, sealing, exhaust clean-up and noise. This engine is not ready to build.
+A prediction, not a measurement. The parts are drawn from the sizes that the loads ask for: heads, cams, covers, cooling channels and turbochargers are weighed but not drawn. Not simulated: the flow inside the cylinder, how block, heads and valve gear shake, how the heat bends the parts, oil films and wear, sealing, exhaust clean-up and noise. This engine is not ready to build.
 
 | | |
 |---|---|
@@ -23,7 +23,7 @@ A prediction, not a measurement. The parts are drawn from the sizes that the loa
 | Crankshaft: twists by itself at | 946 Hz, 13 % less to 10 % more |
 | Crankshaft: damper at its front | 0.22 kg, tuned to 901 Hz |
 
-## Checks: 57 of 57 passed
+## Checks: 58 of 58 passed
 
 | Check | | |
 |---|---|---|
@@ -59,6 +59,7 @@ A prediction, not a measurement. The parts are drawn from the sizes that the loa
 | Eddies do not tear the flame | ok |  |
 | The crankshaft stands its own twisting at every speed | ok | rings at 946 Hz, the worst speed is 15,253 rpm, reserve 1.90 with a damper of 0.22 kg |
 | The crankshaft stands its twisting with a cylinder that does not fire | ok | reserve 1.86 at 15,222 rpm |
+| Rods and pistons do not ring with their load | ok | at most 2.2% more load, rod, bending as it swings |
 | The piston's whole section stays cool enough, by finite volumes | ok | 348 C at the crown, 310 C at the first ring, limit 350 |
 | Every joint leads from the tank to an injector and stands its pressure | ok |  |
 | Fuel reaches the high-pressure pumps without boiling in the line | ok | 5.6 bar arrives, it boils below 1.6 |
@@ -213,6 +214,18 @@ Speeds that ring it, without a damper:
 | 8 | 7,092 | 0.12 |
 | 7.5 | 7,565 | 0.06 |
 | 12 | 4,728 | 0.05 |
+
+## How other parts ring
+
+| Part | Its own frequency, Hz | Times the turns at the highest speed | Load or force with ringing over that without, at the worst speed | |
+|---|---|---|---|---|
+| inlet valve spring, if of steel | 938 | 3.5 | 4.08 at 14,081 rpm | 6.9 turns of its cam at the highest speed, 8 are asked; this engine has air springs, which have no coils to ring |
+| exhaust valve spring, if of steel | 889 | 3.3 | 5.56 at 15,245 rpm | 6.5 turns of its cam at the highest speed, 8 are asked; this engine has air springs, which have no coils to ring |
+| rod, longer and shorter with its piston | 5,640 | 20.8 | 1.01 at 16,292 rpm | pushed by gas and piston |
+| rod, bending as it swings | 5,586 | 20.6 | 1.02 at 16,292 rpm | swung by the crank, up to three times a turn |
+| rod, bending along the shaft | 2,946 | 10.8 | 1.00 at 2,327 rpm | nothing in this model pushes it that way |
+| piston's crown, like a drum | 8,844 | 32.6 | 1.00 at 16,292 rpm | pushed by the gas; knocking gas rings at about 7,475 Hz and could ring it |
+| crankshaft, bending between two bearings | 4,658 | 17.2 | 1.04 at 16,292 rpm | the lowest that it can be: bearings that let it lean, and every throw in step with its neighbours. A hint, not a check |
 
 ## Weight
 

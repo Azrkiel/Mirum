@@ -1,4 +1,4 @@
-"""How stiff one throw of a crankshaft is in twist, by finite elements in three dimensions: what the formula in ``twist.py`` is checked with (docs/engines/vibration.md).
+"""How stiff one throw of a crankshaft is in twist and in bending, by finite elements in three dimensions: what the formulas in ``twist.py`` and ``shake.py`` are checked with (docs/engines/vibration.md).
 
 The throw is cut out of a block of boxes with eight corners each, and with Wilson's three inner bends, so that a thin web bends as it should. Faces of webs lie between boxes; a box that a round surface cuts
 through counts with the share of it that is steel. Both ends are cuts through the middle of a main journal. They turn as stiff discs about the shaft's axis, which their bearings hold, and may move along it.
@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import numpy as np
 
-E, NU = 206e9, 0.30  # steel
+E, NU, DENSITY = 206e9, 0.30, 7850.0  # steel
 G = E / 2 / (1 + NU)
 AT = np.array([(x, y, z) for x in (0, 1) for y in (0, 1) for z in (0, 1)])
 
@@ -31,8 +31,9 @@ def brick(size) -> np.ndarray:
     return out[:24, :24] - out[:24, 24:] @ np.linalg.solve(out[24:, 24:], out[24:, :24])
 
 
-def twist(inside, wide: float, low: float, high: float, along, cell: float, *, fine: int = 4, tol: float = 1e-5, most: int = 4000) -> float:
-    """Nm/rad between both ends of a body round the axis x = y = 0 that is its own mirror image in x. ``inside(x, y, z)`` says where its steel is, for x from 0 to ``wide`` and y from ``low`` to ``high``; ``along``: the z where
+def twist(inside, wide: float, low: float, high: float, along, cell: float, *, bend: bool = False, lean: bool = True, fine: int = 4, tol: float = 1e-5, most: int = 4000):
+    """Nm/rad between both ends of a body round the axis x = y = 0 that is its own mirror image in x. ``bend``: instead (N/m, kg) for its middle section (z = 0) pushed along y while the middles of its two bearings, the
+    ends, stay where they are and, with ``lean``, may lean; the kg are those that would move as far as the middle with the same energy. ``inside(x, y, z)`` says where its steel is, for x from 0 to ``wide`` and y from ``low`` to ``high``; ``along``: the z where
     its shape changes, ends included; ``cell``: m, about the edge of a box."""
     def cuts(a, b):
         return np.linspace(a, b, max(1, int(np.ceil((b - a) / cell - 1e-6))) + 1)
@@ -55,10 +56,16 @@ def twist(inside, wide: float, low: float, high: float, along, cell: float, *, f
             live[b] |= full[..., 0] > 0
             middle[b] += full * own.diagonal()[3 * n:3 * n + 3]
     free = np.repeat(live[..., None], 3, axis=3)
-    u[:, :, -1, 0], u[:, :, -1, 1] = -y[None], x[:, None]  # one radian
-    u *= free
     free[:, :, (0, -1), :2] = False
-    free[0, :, :, 1:] = False
+    if bend:
+        middle_z = int(np.argmin(abs(np.concatenate([z[:-1] for z in parts] + [parts[-1][-1:]]))))
+        u[:, :, middle_z, 1] = live[:, :, middle_z]
+        free[:, :, middle_z, 1:] = False  # the middle section stays in its plane, as both halves are alike
+        free[0, :, :, 0] = False
+        free[:, :, (0, -1), 2] &= lean
+    else:
+        u[:, :, -1, 0], u[:, :, -1, 1] = -y[None] * live[:, :, -1], x[:, None] * live[:, :, -1]  # one radian
+        free[0, :, :, 1:] = False
 
     def force(v):
         """Forces at the corners for the ways ``v``."""
@@ -87,11 +94,18 @@ def twist(inside, wide: float, low: float, high: float, along, cell: float, *, f
     else:
         if start > 0:
             raise RuntimeError('The equations did not settle')
-    return 2 * float(np.vdot(u, force(u)))
+    k = 2 * float(np.vdot(u, force(u)))
+    if not bend:
+        return k
+    weight = np.zeros(shape[:3])
+    for (rows, full, _), z in zip(slabs, parts):
+        for b in places(rows):
+            weight[b] += full[..., 0] * DENSITY * x[1] * (y[1] - y[0]) * (z[1] - z[0]) / 8
+    return k, 2 * float((weight[..., None] * u * u).sum())
 
 
-def throw(s: dict, *, web_width: float = 1.75, heavy: bool = False, across: float = 12) -> float:
-    """Nm/rad of a throw from the middle of one main journal to that of the next, with the sizes ``s`` (m: pin, main, web, pin_width, pitch, stroke and, for ``heavy``, swing) and ``across`` boxes to the pin's diameter.
+def throw(s: dict, *, web_width: float = 1.75, heavy: bool = False, across: float = 12, **how):
+    """Nm/rad (or with ``bend=True`` N/m and kg, see ``twist``) of a throw from the middle of one main journal to that of the next, with the sizes ``s`` (m: pin, main, web, pin_width, pitch, stroke and, for ``heavy``, swing) and ``across`` boxes to the pin's diameter.
     ``web_width`` in pin diameters; ``heavy``: with the half discs of the counterweights."""
     r, pin, main, half, t = s['stroke'] / 2, s['pin'] / 2, s['main'] / 2, s['pin_width'] / 2, s['web']
     wide, top = web_width * pin, r + max(pin, main / 2)
@@ -106,7 +120,7 @@ def throw(s: dict, *, web_width: float = 1.75, heavy: bool = False, across: floa
         return web | (y < 0) & (x * x + y * y < s['swing'] ** 2) if heavy else web
     low = max(main, s['swing'] if heavy else 0)
     end = s['pitch'] / 2
-    return twist(inside, max(wide, low), -low, top, [-end, -half - t, -half, half, half + t, end], 2 * pin / across)
+    return twist(inside, max(wide, low), -low, top, [-end, -half - t, -half, 0, half, half + t, end], 2 * pin / across, **how)
 
 
 # the throws that parts.py gives real engines in published.py, mm: pin, main, web, width of the pin, distance between throws, stroke, radius of the counterweights
