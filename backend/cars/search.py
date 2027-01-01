@@ -11,6 +11,7 @@ Engines come first: a search grows its own from random ones too (``motor.grow``)
 No car that exists is read here, neither as a start nor as a shape."""
 from __future__ import annotations
 
+import json
 import os
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import nullcontext
@@ -25,7 +26,7 @@ from evolution.ladder import Ladder, Rules, leading
 from evolution.log import Log, Scored
 
 from . import motor
-from .car import ALONE, NAMES, PLACES, SEATS, Built, Plan, decode, encode
+from .car import ALONE, NAMES, OPEN, PLACES, SEATS, Built, Plan, decode, encode
 from .electric import MOTORS, PACKS
 from .judge import HARDER, STAGES, Trial, counts, judge
 
@@ -237,6 +238,7 @@ def evolve(brief: Brief = Brief(), *, engines: list | None = None, effort: str =
         def note(ladder):
             if keep:
                 ladder.save(keep)
+                (Path(keep) / 'ranges.json').write_text(json.dumps({r[0]: r[1:3] for r in OPEN}) + '\n', encoding='utf-8')  # the numbers of the log are shares of these
             saved(ladder)
         few = ladder.climb(pool, say=say, saved=note)
     grown = {q.number: Grown(q.kind, q.best, q.value, q.born, q.tried) for q in ladder.bag if np.isfinite(q.value)}

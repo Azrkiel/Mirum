@@ -461,20 +461,28 @@ def nose_wall(car) -> list:
 
 
 def _knees(car) -> list:
-    """The two halves of a battery that lies under the knees: of each its outline seen from the side, and from where to where it goes across, in mm."""
+    """The two halves of a battery that lies under the knees: of each its pieces, as an outline seen from the side and from where to where that goes across, in mm."""
     hip, z, litres = car.at['hip'] * MM, car.at['floor'] * MM, car.pack['litres'] * 1e6
     if not car.plan.narrow:  # a flat box under the knees of each person
         wide, high = 300.0, 92.0
         long = min(litres / 2 / wide / high, 440.0)
-        return [([(hip - 60 - long, z + 14), (hip - 60, z + 14), (hip - 60, z + 14 + high), (hip - 60 - long, z + 14 + high)], (s * 92, s * (92 + wide))) for s in (1, -1)]
-    # one person in a narrow tub: both halves side by side, filling what the seat, the thighs and the calves leave over the floor
-    x, top = np.array([-60, -150, -330, -500, -800.0]), np.array([41, 52, 113, 165, 55.0])
+        return [[([(hip - 60 - long, z + 14), (hip - 60, z + 14), (hip - 60, z + 14 + high), (hip - 60 - long, z + 14 + high)], (s * 92, s * (92 + wide)))] for s in (1, -1)]
+    # one person in a narrow tub: both halves side by side, filling what the seat, the thighs and the calves leave over the floor; narrower where the tub only goes round the legs
+    from .strength import THICK
+    wall, split = THICK * MM / 2 + car.v['ply'] + 4, -500.0
+    wides = min(car.tub['half'] * MM - wall, 240.0) - 3, max(car.tub['legs'] * MM - wall - 3, 60.0)
+    x, top = np.array([-60, -150, -330, split, -800.0]), np.array([41, 52, 113, 165, 55.0])
     far = np.linspace(-60, -800, 149)
-    filled = np.concatenate([[0], np.cumsum(-np.diff(far) * ((np.interp(far[1:], x[::-1], top[::-1]) + np.interp(far[:-1], x[::-1], top[::-1])) / 2 - 14))]) * 2 * 192.0
+    over = np.interp(far, x[::-1], top[::-1])
+    middle = (far[1:] + far[:-1]) / 2
+    filled = np.concatenate([[0], np.cumsum(-np.diff(far) * ((over[1:] + over[:-1]) / 2 - 14) * 2 * np.where(middle > split, *wides))])
     end = float(np.interp(litres, filled, far))
-    over = [(q, t) for q, t in zip(x, top) if q > end + 1] + [(end, float(np.interp(end, x[::-1], top[::-1])))]
-    outline = [(hip + end, z + 14), (hip - 60, z + 14)] + [(hip + q, z + t) for q, t in over]
-    return [(outline, (s * 3, s * 195.0)) for s in (1, -1)]
+    pieces = []
+    for (a, b), wide in zip(((-60.0, max(end, split)), (split, end)), wides):
+        if b < a - 1:
+            roof = [(a, float(np.interp(a, x[::-1], top[::-1])))] + [(q, t) for q, t in zip(x, top) if b + 1 < q < a - 1] + [(b, float(np.interp(b, x[::-1], top[::-1])))]
+            pieces.append(([(hip + b, z + 14), (hip + a, z + 14)] + [(hip + q, z + t) for q, t in roof], wide))
+    return [[(outline, (s * 3, s * (3 + wide))) for outline, wide in pieces] for s in (1, -1)]
 
 
 def motors(car, room, gear, out, lost) -> dict:
@@ -496,9 +504,9 @@ def motors(car, room, gear, out, lost) -> dict:
         ends['pack side'] = np.array([(x0 + x1) / 2, 504.0, floor + 0.6 * high])
     else:
         halves = _knees(car)
-        for (outline, across), name in zip(halves, ('left', 'right')):
-            add(f'traction battery, {name} half', plate(outline, abs(across[1] - across[0]), at=min(across)), 'battery')
-        ahead = min(q for q, _ in halves[0][0])
+        for pieces, name in zip(halves, ('left', 'right')):
+            add(f'traction battery, {name} half', one(fuse([plate(outline, abs(across[1] - across[0]), at=min(across)) for outline, across in pieces])), 'battery')
+        ahead = min(q for outline, _ in halves[0] for q, _ in outline)
         ends['pack'] = np.array([ahead - 6, 0.0, floor + 40]) if p.narrow else np.array([(ahead + a['hip'] * MM - 60) / 2, 84.0, floor + 60])
     if e['front']:
         x, z, r = a['front'] * MM, car.tyres[0].outer / 2 * MM, electric.radius(v['motors']) * MM

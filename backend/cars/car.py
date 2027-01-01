@@ -53,35 +53,37 @@ class Plan:
 
 # (name, low, high, in words)
 OPEN = (
-    ('lean', 32, 66, 'backs lean back, degrees from upright'),
+    ('lean', 22, 66, 'backs lean back, degrees from upright'),
     ('feet', 0.62, 1.30, 'pedals behind the nose'), ('axle', -0.42, 0.42, 'front axle behind the pedals'), ('slack', 0.0, 0.40, 'free length between engine and rear axle'), ('tail', 0.50, 1.50, 'body behind the rear axle'),
     ('wide', 1.78, 2.08, 'width over the wheels'), ('front_tyre', 0.225, 0.405, 'width of a front tyre'), ('rear_tyre', 0.265, 0.405, 'width of a rear tyre'), ('front_wheel', 0.62, 0.74, 'front tyre across'), ('rear_wheel', 0.66, 0.78, 'rear tyre across'),
     # skin
     ('ride', 0.045, 0.095, 'floor above the road, front'), ('rake', 0.0, 0.050, 'floor higher at the rear by'), ('lip', 0.0, 0.16, 'floor higher at the nose by'), ('throat', 0.0, 1.0, 'where the diffuser starts'), ('diffuser', 0.0, 15.0, 'diffuser for the track, degrees'),
     ('diffuser_fast', 0.0, 9.0, 'diffuser for top speed, degrees'),
-    ('tip', 0.16, 0.42, 'height of the nose\'s tip'), ('nose_wide', 0.45, 1.0, 'width half way to the front axle'), ('waist', 0.0, 1.0, 'width between the wheels'), ('tail_wide', 0.40, 1.0, 'width of the tail'),
-    ('nose_top', 0.0, 0.22, 'hood above what is under it'), ('cowl', 0.0, 0.25, 'body at the windscreen'), ('deck', 0.0, 0.20, 'body over the engine'), ('tail_top', -0.35, 0.10, 'tail against the deck'),
+    ('tip', 0.08, 0.42, 'height of the nose\'s tip'), ('nose_wide', 0.45, 1.0, 'width half way to the front axle'), ('waist', 0.0, 1.0, 'width between the wheels'), ('tail_wide', 0.40, 1.0, 'width of the tail'),
+    ('nose_top', 0.0, 0.22, 'hood above what is under it'), ('cowl', 0.0, 0.36, 'body at the windscreen'), ('deck', 0.0, 0.20, 'body over the engine'), ('tail_top', -0.35, 0.2, 'tail against the deck'),
     ('wide_front', 0.0, 1.0, 'height of the widest line, front'), ('wide_mid', 0.0, 1.0, 'the same, middle'), ('wide_rear', 0.0, 1.0, 'the same, rear'), ('round_front', 2.0, 4.0, 'fullness above, front'), ('round_rear', 2.0, 4.0, 'fullness above, rear'), ('square', 3.0, 7.0, 'fullness below'),
-    ('glass', 0.0, 1.0, 'windscreen starts'), ('roof', 0.0, 0.10, 'roof above the heads'), ('canopy_end', 0.0, 1.0, 'canopy ends'), ('canopy_wide', 0.0, 0.16, 'canopy wider than needed'), ('canopy_tail', 0.25, 0.9, 'canopy narrows to'), ('canopy_round', 1.9, 3.0, 'canopy fullness'),
+    ('glass', 0.0, 1.0, 'windscreen starts'), ('roof', 0.0, 0.10, 'roof above the heads'), ('canopy_end', 0.0, 1.0, 'canopy ends'), ('canopy_wide', 0.0, 0.16, 'canopy wider than needed'), ('canopy_tail', 0.25, 1.0, 'canopy narrows to'), ('canopy_round', 1.9, 3.0, 'canopy fullness'),
     ('fender_front', 0.0, 0.10, 'front fender above the tyre'), ('fender_rear', 0.0, 0.14, 'rear fender above the tyre'), ('front_in', 0.0, 0.14, 'front fender towards the middle'), ('rear_in', 0.0, 0.16, 'rear fender towards the middle'),
     ('front_ahead', 0.0, 1.0, 'front fender runs out ahead'), ('front_behind', 0.0, 1.0, 'and behind'), ('rear_ahead', 0.0, 1.0, 'rear fender runs out ahead'), ('rear_behind', 0.0, 1.0, 'and behind'),
     # what presses it down
-    ('span', 0.55, 1.0, 'wing over the width'), ('chord', 0.12, 0.46, 'depth of the wing'), ('above', 0.06, 0.40, 'wing above the tail'), ('lift', 0.0, 2.4, 'lift coefficient of the wing on the track'), ('flap', 0.0, 0.40, 'm2 of downforce area from flaps at the nose'),
-    ('lift_fast', 0.0, 0.8, 'lift coefficient of the wing for top speed'), ('flap_fast', 0.0, 0.30, 'm2 from the flaps for top speed'),
+    ('span', 0.3, 1.0, 'wing over the width'), ('chord', 0.12, 0.46, 'depth of the wing'), ('above', 0.06, 0.40, 'wing above the tail'), ('lift', 0.0, 2.4, 'lift coefficient of the wing on the track'), ('flap', 0.0, 0.40, 'm2 of downforce area from flaps at the nose'),
+    ('lift_fast', 0.0, 1.2, 'lift coefficient of the wing for top speed'), ('flap_fast', 0.0, 0.30, 'm2 from the flaps for top speed'),
     ('fin', 0.0, 0.70, 'm2 of upright fin at the tail'), ('suck', 0.0, 45.0, 'kN that the fan presses down with'), ('suck_front', 0.35, 0.60, 'share of that on the front axle'),
     # the rest
-    ('radiator', 0.25, 1.30, 'm2 of radiator'), ('cooler', 0.10, 0.80, 'm2 of charge cooler'), ('grille', 0.15, 0.80, 'openings over the face behind them'), ('tank', 20, 120, 'litres'),
-    ('front_disc', 0.34, 0.44, 'front brake disc across'), ('rear_disc', 0.32, 0.44, 'rear brake disc across'), ('front_thick', 0.030, 0.046, 'front disc, thick'), ('rear_thick', 0.026, 0.044, 'rear disc, thick'),
+    ('radiator', 0.25, 1.30, 'm2 of radiator'), ('cooler', 0.10, 0.80, 'm2 of charge cooler'), ('grille', 0.15, 0.9, 'openings over the face behind them'), ('tank', 20, 120, 'litres'),
+    ('front_disc', 0.34, 0.48, 'front brake disc across'), ('rear_disc', 0.32, 0.48, 'rear brake disc across'), ('front_thick', 0.030, 0.06, 'front disc, thick'), ('rear_thick', 0.026, 0.06, 'rear disc, thick'),
     ('stiff_front', 1.6, 6.5, 'front springs, own frequency in Hz'), ('stiff_rear', 1.6, 6.5, 'rear springs, own frequency in Hz'), ('roll_front', 0.35, 0.72, 'share of the roll stiffness in front'),
     ('sill', 0.20, 0.42, 'height of the sills'), ('sill_wide', 0.09, 0.20, 'width of the sills'), ('ply', 0.8, 3.0, 'mm of carbon on each face of the tub'),
     ('first', 82, 125, 'km/h in first gear'), ('over', 1.00, 1.16, 'top gear, over 530 km/h at the greatest power'), ('split', 0.10, 0.45, 'share of the push that can go to the front'),
-    ('motors', 60, 1100, 'kW of motors in front'), ('battery', 0.6, 12.0, 'kWh'),
-    ('brake_air', 0.0, 0.10, 'm2 of openings that blow air through the four brake discs, shut for top speed'),
+    ('motors', 60, 1100, 'kW of motors in front'), ('battery', 0.2, 12.0, 'kWh'),
+    ('brake_air', 0.0, 0.25, 'm2 of openings that blow air through the four brake discs, shut for top speed'),
     ('motor_rear', 40, 600, 'kW of the motor at the gearbox'), ('motors_to', 250, 560, 'km/h up to which the front motors turn along'), ('harvest', 0.0, 1.0, 'how much electricity the exhaust makes, of the most that the engine can bear'), ('chill', 0.03, 0.50, 'm2 of radiator for battery, motors and inverters'),
     ('keel', 0.0, 1.0, 'wall under the nose: a bow from the middle of the nose to the width of the fan\'s chamber (0), or along the skin and the wheels (1)'),
 )
 NAMES = tuple(r[0] for r in OPEN)
 NEWER = ('motor_rear', 'motors_to', 'harvest', 'chill', 'keel')  # cars that were saved before there were hybrids of this kind, or walls under the nose, do not have them
+# What the ranges were until January 2027. The best cars stood at their ends, where habit had set them and not physics
+BEFORE = {'lean': (32, 66), 'tip': (0.16, 0.42), 'cowl': (0.0, 0.25), 'tail_top': (-0.35, 0.10), 'span': (0.55, 1.0), 'lift_fast': (0.0, 0.8), 'grille': (0.15, 0.80), 'front_disc': (0.34, 0.44), 'rear_disc': (0.32, 0.44), 'front_thick': (0.030, 0.046), 'rear_thick': (0.026, 0.044), 'battery': (0.6, 12.0), 'brake_air': (0.0, 0.10), 'canopy_tail': (0.25, 0.9)}
 LOW, HIGH = np.array([r[1] for r in OPEN], float), np.array([r[2] for r in OPEN], float)
 
 # People: tall adults (1.88 m) with helmets
@@ -103,6 +105,13 @@ def decode(u) -> dict:
 
 def encode(v: dict) -> np.ndarray:
     return (np.array([v[n] for n in NAMES]) - LOW) / (HIGH - LOW)
+
+
+def moved(u, ranges: dict | None = None) -> np.ndarray:
+    """Numbers in the unit cube of other ranges, as a search of that time kept them, in the cube of today. ``ranges``: {name: (low, high)}; None: those before January 2027."""
+    ranges = BEFORE if ranges is None else ranges
+    low, high = (np.array([ranges.get(r[0], r[1:3])[k] for r in OPEN], float) for k in (0, 1))
+    return np.clip((low + (high - low) * np.clip(np.asarray(u, float), 0, 1) - LOW) / (HIGH - LOW), 0, 1)
 
 
 def tyre_of(width, outer) -> Tyre:

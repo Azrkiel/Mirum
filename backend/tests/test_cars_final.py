@@ -181,13 +181,21 @@ def test_a_battery_under_the_knees_of_one_person_has_its_litres_and_stays_under_
     from cars.solids_inside import _knees
     for litres in (8.0, KNEES):
         real = Built(replace(PLAN, race=True, seats=ALONE), MIDDLE)
-        car = SimpleNamespace(at=real.at, plan=real.plan, pack={'litres': litres})
-        halves = [(outline, across, plate(outline, abs(across[1] - across[0]), at=min(across))) for outline, across in _knees(car)]
-        assert sum(solid.Volume() for *_, solid in halves) / 1e6 == pytest.approx(litres, rel=0.01)
-        hip, floor = car.at['hip'] * 1e3, car.at['floor'] * 1e3
-        for outline, across, _ in halves:
-            x, z = np.array(outline).T
-            assert x.min() > car.at['feet'] * 1e3 + 75 and z.min() > floor
-            under = np.interp(x[x >= hip - 330], [hip - 330, hip - 150, hip + 40], [floor + 125, floor + 62, floor + 40])
-            assert (z[x >= hip - 330] < under - 5).all()
-        assert halves[0][1][0] > 0 > halves[1][1][0]
+        car = SimpleNamespace(at=real.at, plan=real.plan, tub=real.tub, v=real.v, pack={'litres': litres})
+        halves = _knees(car)
+        assert sum(plate(outline, abs(q - p), at=min(p, q)).Volume() for pieces in halves for outline, (p, q) in pieces) / 1e6 == pytest.approx(litres, rel=0.01)
+        hip, floor, seat = car.at['hip'] * 1e3, car.at['floor'] * 1e3, ([-330, -150, 40], [125, 62, 40])
+        for outline, across in (piece for pieces in halves for piece in pieces):
+            x, z = np.array(outline).T - np.array([[hip], [floor]])
+            assert x.min() + hip > car.at['feet'] * 1e3 + 75 and z.min() > 0
+            assert (z[x >= -330] < np.interp(x[x >= -330], *seat) - 5).all()
+            assert max(map(abs, across)) < car.tub['legs' if x.min() < -520 else 'half'] * 1e3 - 10  # inside the walls of the tub
+        assert all(a > 0 > b for (_, (a, _)), (_, (b, _)) in zip(*halves))
+
+
+def test_numbers_of_an_earlier_search_mean_the_same_car_after_its_ranges_moved():
+    from cars.car import BEFORE, OPEN, encode, moved
+    u = np.random.default_rng(3).random(len(NAMES))
+    old = {r[0]: (lambda low, high, x: low + (high - low) * x)(*BEFORE.get(r[0], r[1:3]), x) for r, x in zip(OPEN, u)}
+    now = decode(moved(u))
+    assert now == pytest.approx(old) and moved(u, {}) == pytest.approx(u) and encode(now) == pytest.approx(moved(u))

@@ -185,7 +185,8 @@ class Room:
             return None
         points = self.low + (cells[_way(before, s, e)] + 0.5) * self.cell
         points[0], points[-1] = start, end
-        return self._straight(points, free & ~self.out, tight if through else None) if len(points) > 1 else np.stack([start, end])
+        inner = free & (ndimage.distance_transform_edt(~self.out) > (radius + gap) / self.cell)  # only short pieces at its ends may run closer to the skin
+        return self._straight(points, inner, tight if through else None) if len(points) > 1 else np.stack([start, end])
 
     def _straight(self, points, free, shut=None):
         """Leaves corners out where a straight line is free. ``shut``: cubes inside parts; no line may pass more of them than the way it replaces."""

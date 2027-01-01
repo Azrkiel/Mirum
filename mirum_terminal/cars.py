@@ -77,15 +77,16 @@ def remembered(solve, log: Path | None):
 def near(paths) -> list:
     """Numbers of cars to begin near: from saved cars, and from the best of every kind in the log of an earlier search."""
     use_backend()
-    from cars.car import NAMES, encode
+    from cars.car import NAMES, encode, moved
     from cars.car import read as known
     out = []
     for path in paths or ():
         file = path / 'ladder.npz'
         if path.is_dir() and file.is_file():
             import numpy as np
+            ranges = json.loads((path / 'ranges.json').read_text(encoding='utf-8')) if (path / 'ranges.json').is_file() else None
             with np.load(file, allow_pickle=False) as arrays:
-                out += [arrays[name] for name in arrays.files if name.endswith(':best') and len(arrays[name]) == len(NAMES)]
+                out += [moved(arrays[name], ranges) for name in arrays.files if name.endswith(':best') and len(arrays[name]) == len(NAMES)]
         else:
             out.append(encode(known(read(path)).v))
     return out
