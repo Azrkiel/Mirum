@@ -215,3 +215,11 @@ def test_a_design_is_logged_with_its_worst_misses(tmp_path):
 def test_kinds_that_somebody_asks_for_are_tried():
     ladder, _ = climbed(kinds=[(3, 7)], rules=replace(Bowls.rules, first=5))
     assert ladder.bag[0].kind == (3, 7)
+
+
+def test_a_kind_can_begin_from_numbers_that_are_known():
+    best = np.full(4, 7 / 12)
+    ladder, _ = climbed(kinds=[(0, 7), (1, 7)], begins=[best], rules=replace(Bowls.rules, first=5))
+    given, other = ladder.bag[:2]
+    assert given.kind == (0, 7) and np.array_equal(given.start, best) and given.value == pytest.approx(1.0, abs=0.2)
+    assert other.kind == (1, 7) and not np.array_equal(other.start, best)
