@@ -96,8 +96,9 @@ def pin_load(q: Layout, s: dict, e: dict, p, rpm, *, main: bool = False):
     return 0.5 * total if main else total
 
 
-def film(load, rpm, diameter, width, *, sleeve: float = 0.0, period: float = 720.0, turns: int = 2):
-    """(thinnest oil film in m, K of the oil in it) of a journal bearing under a load that goes round. Booker's mobility method (1965, 1971) with his map for short bearings (Ocvirk). ``sleeve``: its own speed over the shaft's."""
+def film(load, rpm, diameter, width, *, sleeve: float = 0.0, period: float = 720.0, turns: int = 2, eases=None, cut=1.0, feed=1.0):
+    """(thinnest oil film in m, K of the oil in it) of a journal bearing under a load that goes round. Booker's mobility method (1965, 1971) with his map for short bearings (Ocvirk). ``sleeve``: its own speed over the shaft's.
+    ``oil.py`` adds what a short bearing leaves out: ``eases(eccentricity)``, how many times easier oil leaves a bearing of its true width; ``cut`` (n, m), the same for a groove under the load; ``feed``, the share of the pump's pressure that is there."""
     n, m, _ = load.shape
     size = np.hypot(load[..., 0], load[..., 1])
     omega, c = rpm * np.pi / 30, CLEARANCE * diameter
@@ -107,12 +108,13 @@ def film(load, rpm, diameter, width, *, sleeve: float = 0.0, period: float = 720
     for _ in range(4):  # what shearing makes, the oil that runs out at the sides carries away
         mu = viscosity(T)
         lost = mu * speed**2 * np.pi * diameter * width / (c * 0.55)
-        flow = 0.85 * speed * c * width + 0.15 * speed * c * diameter * 0.5  # and what the pump pushes through
+        flow = 0.85 * speed * c * width + 0.15 * feed * speed * c * diameter * 0.5  # and what the pump pushes through
         T = 0.5 * T + 0.5 * (OIL_IN + 0.5 * lost / (820.0 * 2200.0 * flow))
     mu = viscosity(T)
     pushes = size / (width * diameter)[:, None] * (4 * CLEARANCE**2) / (mu * omega)[:, None]  # of eccentricity for each radian at a mobility of 1
     ex, ey = np.full(n, 0.0), np.full(n, 0.0)
     step = np.radians(period / m)
+    cut = np.broadcast_to(cut, (n, m))
     with np.errstate(divide='ignore', invalid='ignore'):
         ux, uy = np.where(size > 0, load[..., 0] / size, 1.0), np.where(size > 0, load[..., 1] / size, 0.0)
     most = np.zeros(n)
@@ -127,7 +129,7 @@ def film(load, rpm, diameter, width, *, sleeve: float = 0.0, period: float = 720
                 open_ = np.maximum(1 - xi, 1e-5)
                 along = open_**2.5 / (np.pi * aspect**2)
                 across = -4 * eta * open_**1.5 / (np.pi**2 * aspect**2)
-                go = pushes[:, k] * step / 2
+                go = pushes[:, k] * cut[:, k] * step / 2 * (1.0 if eases is None else eases(np.hypot(ex, ey)))
                 # implicit in the direction in which the gap closes, so that a long step cannot pass the wall
                 near = np.maximum(open_ ** -1.5 + 1.5 * go / (np.pi * aspect**2), 1e-9) ** (-1 / 1.5)
                 move, turn_ = np.where(along * go > 0, open_ - near, 0.0), across * go

@@ -28,7 +28,7 @@ A prediction, not a measurement. The parts are drawn from the sizes that the loa
 | Crankshaft: twists by itself at | 946 Hz, 13 % less to 10 % more |
 | Crankshaft: damper at its front | 0.22 kg, tuned to 901 Hz |
 
-## Checks: 60 of 60 passed
+## Checks: 61 of 61 passed
 
 | Check | | |
 |---|---|---|
@@ -68,6 +68,7 @@ A prediction, not a measurement. The parts are drawn from the sizes that the loa
 | The piston's whole section stays cool enough, by finite volumes | ok | 348 C at the crown, 310 C at the first ring, limit 350 |
 | The head between its exhaust valves does not stay bent after the heat | ok | squeezed with 86 MPa at 231 C, it takes 136 |
 | Oil keeps the shaft off its bearings | ok | 3.6 thousandths of a mm at the thinnest, limit 0.9 |
+| Oil keeps the shaft off its bearings at every speed | ok | 1.59 thousandths of a mm at the thinnest, in the big end bearing at 16,292 rpm at full load in a long corner; limit 0.38 |
 | Every joint leads from the tank to an injector and stands its pressure | ok |  |
 | Fuel reaches the high-pressure pumps without boiling in the line | ok | 5.6 bar arrives, it boils below 1.6 |
 | Every cylinder gets its fuel, within 2 % | ok | -0.0% to +0.0% |
@@ -199,6 +200,27 @@ A prediction, not a measurement. The parts are drawn from the sizes that the loa
 | 0 to 300 km/h | 7.846 s |  |  |
 | 400 m from standing | 8.59 s |  |  |
 | top speed | 497.7 km/h |  | if the tyres allow it |
+
+## The oil film at every speed
+
+Thinnest film over a turn, in thousandths of a mm: at full load, rolling along with hardly any, and at full load in a long corner with little of the oil pump's pressure left.
+
+| rpm | Big end: full, rolling, corner | Main bearing: full, rolling, corner | Oil, C |
+|---|---|---|---|
+| 1,552 | 2.33, 10.10, 2.33 | 2.22, 5.94, 2.22 | 114 |
+| 2,892 | 3.35, 6.98, 3.34 | 2.60, 6.96, 2.58 | 115 |
+| 4,232 | 3.82, 5.77, 3.80 | 2.63, 7.04, 2.61 | 117 |
+| 5,572 | 3.03, 4.73, 3.01 | 2.58, 6.94, 2.56 | 119 |
+| 6,912 | 2.59, 4.03, 2.56 | 2.77, 7.40, 2.74 | 120 |
+| 8,252 | 2.47, 3.57, 2.44 | 2.94, 7.66, 2.90 | 121 |
+| 9,592 | 2.41, 3.23, 2.38 | 3.12, 8.40, 3.08 | 123 |
+| 10,932 | 2.11, 2.91, 2.08 | 3.32, 8.87, 3.26 | 124 |
+| 12,272 | 1.93, 2.63, 1.90 | 3.45, 9.29, 3.39 | 125 |
+| 13,612 | 1.81, 2.39, 1.78 | 3.54, 9.77, 3.48 | 127 |
+| 14,952 | 1.70, 2.19, 1.67 | 3.62, 10.39, 3.55 | 128 |
+| 16,292 | 1.61, 2.02, 1.59 | 3.75, 10.89, 3.67 | 129 |
+
+In bearings that do not give way under the load. Compare these numbers with those of other engines by this same sum (docs/engines/oil.md), not with a measured film.
 
 ## How the crankshaft twists
 

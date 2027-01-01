@@ -79,7 +79,7 @@ def test_an_engine_is_judged_saved_and_tuned(file, tmp_path, capsys):
     said = capsys.readouterr().out
     folder = next(out.iterdir())
     assert 'checks passed' in said and 'not ready to build' in said and 'V2, 90 degrees' in said
-    assert {p.name for p in folder.iterdir()} == {'engine.html', 'scorecard.md', 'engine.json', 'tune.json', 'curve.csv', 'fuel-line.csv', 'car.csv', 'ignition.cir', 'twist.csv', 'piston-shape.csv'}
+    assert {p.name for p in folder.iterdir()} == {'engine.html', 'scorecard.md', 'engine.json', 'tune.json', 'curve.csv', 'fuel-line.csv', 'car.csv', 'ignition.cir', 'twist.csv', 'oil.csv', 'piston-shape.csv'}
     page = (folder / 'engine.html').read_text(encoding='utf-8')
     data = json.loads(re.search(r'<script id="data" type="application/json">(.*?)</script>', page, re.S)[1])
     assert len(data['scene']['cylinders']) == 2 and len(data['tune']['power']) == len(data['tune']['spark']) and page.count('://') == 1  # the name of SVG, and no address
