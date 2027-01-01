@@ -61,7 +61,7 @@ Four choices that a saved car can make in its `plan`; none is taken unless it is
 | Tub | Closed thin tubes, by Bredt | Finite elements for the whole tub |
 | Wishbones | | Every rod in 3D, in six load cases, and how the wheel moves |
 | Wiring | Wire, fuse and relay for each circuit | The whole net in Mirum's circuit engine, with every relay's coil |
-| Crash | Energy over the length that can fold | the same |
+| Crash | Energy over the length that can be crushed; walls of the crash tubes from it, and that no tube buckles | The crash in steps of 0.02 ms, with weak, likely and strong carbon, and what the belts do to the people. See [the crash](crash.md) |
 | Does it all fit? | Every part has a box that has to lie inside the skin | Every part as a solid, held against its neighbours |
 
 Beside the time, a car has to keep some forty limits: people and parts inside the skin, the crash, the tub's stiffness, tyres that are not overloaded, downforce that never turns into lift, a straight run in a side wind, brakes and radiators that stay cool, a tank for eight minutes at

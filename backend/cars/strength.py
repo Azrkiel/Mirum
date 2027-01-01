@@ -3,13 +3,13 @@ from __future__ import annotations
 
 import numpy as np
 
+from . import crash as crashes
 from .electric import radius
 
 CARBON, CORE = 1550.0, 60.0  # kg/m3 of laid cloth and of honeycomb with its glue films
 THICK = 0.020  # m of core
 SHEAR = 21e9  # Pa: shear stiffness of a laminate with most plies at 45 degrees
 WORKS = (1.118, 1.227, 0.172, 0.335)  # how much of the sums below the sills in twist, the tunnel in twist, the pair of sills in bending and the box round the legs really give, against shells.py on 26 random tubs: spread of 11 %
-EATS = 45e3  # J that a kilogram of crushed carbon tube takes
 NEEDS = 40e3  # Nm per degree between the axles, the least
 
 
@@ -45,13 +45,8 @@ def tub(car) -> dict:
 
 
 def crash(car) -> dict:
-    """Head on at 56 km/h into a wall, 50 km/h from behind, and rolled over. Energy that has to go into tubes, over the length that is free for it."""
-    a, p = car.at, car.plan
-    guess = 1250.0 + 210 * (p.engines - 1)  # the weight depends on the crash and the crash on the weight: near enough here, judged with the real one in ``people``
-    e = car.electric
-    if e:  # what a hybrid carries on top has to be stopped too
-        guess += e['pack']['kg'] + e['front_kg'] + e['rear_kg']
-    front = 0.5 * guess * 15.56**2
+    """Head on at 56 km/h into a wall, 50 km/h from behind, and rolled over. Energy that has to go into tubes, over the length that is free for it: ``crash.py`` makes the walls of the tubes from that, and plays the crash through."""
+    a = car.at
     free = a['front_engine'][0] - 0.02 if 'front_engine' in a else a['feet'] - 0.08
     hard = 0.12  # cooler, lamps, what does not fold
     if car.electric.get('front'):
@@ -59,10 +54,16 @@ def crash(car) -> dict:
     crush = max(free - hard, 0.05) * 0.78
     last = max(a['gearbox'][1], a.get('rear_engine', (0, 0))[1])
     behind = max(a['end'] - last - 0.03, 0.02) * 0.78
-    return {'front_kg': front * 0.80 / EATS * 1.3, 'rear_kg': 0.25 * 0.5 * guess * 13.9**2 / EATS * 1.3, 'crush': crush, 'behind': behind}
+    long, back = a['feet'] - 0.06 - 0.07, max(a['end'] - 0.07 - last, 0.02)  # from the bumper beam to the tub, and from the gearbox to the beam behind
+    room = {'crush': crush, 'behind': behind, 'front_long': long, 'rear_long': back}
+    # the tubes depend on the weight and the weight on the tubes: weigh the car with the tubes of a guess first, then make them for that weight. Nothing else in ``parts`` asks for the crash
+    car.__dict__['crash'] = {**crashes.tubes(1300.0, crush, long, behind, back), **room}
+    weight = sum(q.kg for q in type(car).parts.func(car))
+    del car.__dict__['crash']
+    return {**crashes.tubes(1.01 * weight, crush, long, behind, back), **room}
 
 
 def people(car, mass: float) -> dict:
     """Mean pull on the people head on, in g: a real pulse has a peak about 1.5 times as high."""
     c = car.crash
-    return {'front_g': 15.56**2 / 2 / c['crush'] / 9.81, 'rear_m': c['behind'], 'roof_n': 3.0 * mass * 9.81}
+    return {'front_g': crashes.WALL**2 / 2 / c['crush'] / 9.81, 'rear_m': c['behind'], 'roof_n': 3.0 * mass * 9.81}
