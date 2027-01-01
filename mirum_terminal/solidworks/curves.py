@@ -11,6 +11,7 @@ import math
 import numpy as np
 
 CLOSE, WIDE = 5e-4, 1e-5  # how far off the curve of SolidWorks may be: mm, and as a part of its size
+TIGHT = .02  # mm between two points at the least: SolidWorks warned about the one sketch that had them 0.0016 mm apart
 
 
 def _slopes(h: np.ndarray, p: np.ndarray, first, last) -> np.ndarray:
@@ -78,7 +79,7 @@ class Curve:
                 + s * s * (3 - 2 * s) * self.p[j] - s * s * (1 - s) * h * self.m[j])
 
 
-WAYS = tuple((parts, near) for parts in (1, 2, 3, 4, 6, 8, 12, 16, 24, 32) for near in range(6))
+WAYS = tuple((parts, near) for parts in (1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64) for near in range(6))
 
 
 def _stretches(curve: Curve) -> list:
@@ -102,18 +103,21 @@ def dense(points, closed: bool) -> tuple:
     """The fewest points, as (parts, near), that leave nothing to choose."""
     curve = Curve(points, closed)
     close = CLOSE + WIDE * float(np.ptp(curve.p, axis=0).max())
+    tight = min(TIGHT, .05 * float(curve.h.min()))
     between = np.linspace(0, 1, 9)[1:-1]
 
     def tells(way) -> bool:
         for low, high in _stretches(curve):
             t = _spots(curve, low, high, way)
+            if np.hypot(*np.diff(curve.at(t), axis=0).T).min() < tight:
+                return False
             made = Curve(curve.at(t), natural=True)
             mine, its = (np.concatenate([a + (b - a) * between for a, b in zip(s, s[1:])]) for s in (t, made.t))
             if np.abs(curve.at(mine) - made.at(its)).max() >= close:
                 return False
         return True
     ways = sorted(WAYS, key=lambda w: w[0] * len(curve.h) + 2 * w[1])
-    return next((way for way in ways if tells(way)), WAYS[-1])
+    return next((way for way in ways if tells(way)), (WAYS[-1][0], 0))
 
 
 def through(points, closed: bool, way: tuple | None = None) -> list:

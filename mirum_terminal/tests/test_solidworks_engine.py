@@ -86,14 +86,17 @@ class Made:
             self.files[f'{HERE}steps\\{f.name}'] = f.read_text().splitlines()
         return self
 
-    def run(self, *, macro=HERE + 'Test.swb', chosen='', **pretend):
+    def run(self, *, macro=HERE + 'Test.swb', chosen='', asked=None, answer=6, **pretend):
         program, self.app = Program(self.text), SolidWorks(self.kernel, **pretend)
+        program.answer = answer
         program.files = self.app.files = self.files
         self.app.disk, self.app.macro, self.app.chosen = self.disk, macro, chosen
         was = self.files.get(HERE + 'report.txt', [])
         many = len(was)
         program.run(self.app)
-        start, self.said = program.said
+        start, *questions, self.said = program.said
+        self.question = ''.join(questions)
+        assert asked is None or len(questions) == asked
         assert start.startswith('Test starts when you press OK')
         self.new = self.files.get(HERE + 'report.txt', [])[many:]
         return self.said
@@ -156,6 +159,20 @@ def test_an_outline_of_many_sides_or_with_a_curve_is_fixed_where_it_is():
     assert RIGHT in ran.said and all(s.fixed for s in sketch.segments) and not sketch.feature.dimensions
 
 
+@pytest.mark.parametrize('points', [
+    [(29, 0), ('arc', 0, 29, -29, 0), (-27, 0), ('arc', 0, 27, 27, 0)],  # half of a bearing shell
+    [(20, 0), ('arc', 20 * math.cos(.5), 20 * math.sin(.5), 20 * math.cos(1), 20 * math.sin(1)),  # a slot bent round the middle
+     (14 * math.cos(1), 14 * math.sin(1)), ('arc', 14 * math.cos(.5), 14 * math.sin(.5), 14, 0)],
+    [(5, 0), ('arc', 5 * math.cos(.4), 5 * math.sin(.4), 5 * math.cos(.8), 5 * math.sin(.8)),  # an arc in two, and another
+     ('arc', 5 * math.cos(1.2), 5 * math.sin(1.2), 0, 5), (0, 9), ('arc', 9 * math.cos(.8), 9 * math.sin(.8), 9, 0)]])
+@pytest.mark.parametrize('ways', [{}, dict(contrary=True)])
+def test_arcs_round_one_place_are_set_fully_and_once(points, ways):
+    """SolidWorks gives such arcs one centre. Each then holds its ends at one distance from it, so a size for every end is one
+    too many, and it showed a warning on the half shell of a rod."""
+    ran = Ran(part('a', lambda p: p.extrude(p.outline(points), 5)).text().encode(), **ways)
+    assert RIGHT in ran.said and not ran.loose(), (ran.said, ran.loose())
+
+
 def test_a_smooth_loft_and_what_is_made_from_it_may_be_a_little_off():
     def draw(p):
         p.join(p.cyl(3, -2, 32), p.loft([(0, [(-9, -9), (9, -9), (9, 9), (-9, 9)]), (15, [(-5, -5), (5, -5), (5, 5), (-5, 5)]),
@@ -173,6 +190,19 @@ def test_how_far_off_a_step_may_be_goes_by_its_shape(draw, wide):
     ir = reverie.compile_design(source).ir.model_dump(mode='json', exclude_none=True)
     lines = [line.split('\t') for line in engine.steps(ir, source, mimic(ir)[1])[1]]
     assert {w[0]: pytest.approx(float(w[-2]) / float(w[-6]), rel=.01) for w in lines if w[0] in wide} == wide
+
+
+def test_a_long_thread_has_more_room_along_its_axis_and_only_there():
+    """A thread of 26 turns was 0.006 mm off along its axis in SolidWorks, with 0.014 % more volume at one end."""
+    def lines(turns):
+        source = part('s', lambda p: p.move(p.coil([(3, -.4), (4, -.1), (4, .1), (3, .4)], 1, turns), at(9, 0, 0))).text().encode()
+        ir = reverie.compile_design(source).ir.model_dump(mode='json', exclude_none=True)
+        return {w[0]: w for w in (line.split('\t') for line in engine.steps(ir, source, mimic(ir)[1])[1])}
+    short, long = lines(2), lines(26)
+    size = float(long['Coil'][-6]) ** (1 / 3)
+    assert float(long['Coil'][-1]) == pytest.approx(1e-4 + 5e-4 * size, rel=.01)  # the macro adds to it along the axis
+    assert float(long['ShiftBody'][-1]) == pytest.approx(1e-4 + 5e-4 * max(size, 26), rel=.01)
+    assert float(short['ShiftBody'][-1]) < float(long['ShiftBody'][-1])
 
 
 @pytest.mark.parametrize('ways', [{}, dict(contrary=True)])
@@ -200,6 +230,7 @@ def test_what_passed_on_the_wider_limit_and_what_solidworks_warns_about_is_in_th
 
 def test_the_macro_makes_every_part_and_puts_every_piece_in_its_place(made):
     assert made.run().startswith(ALL) and 'Every step of every part' in made.said
+    assert made.built() == list(made.folder.parts) and len(made.said) < 1000
     assert {p.rsplit('\\', 1)[-1] for p in made.disk} == {'bracket.SLDPRT', 'screw.SLDPRT', 'hose.SLDPRT', 'lobe.SLDPRT',
                                                          'pair.SLDASM', 'Test.SLDASM'}
     got = sorted((n[:-7], *np.round([*a.T.ravel(), *m], 5) + 0.0) for n, a, m in made.disk[HERE + 'SolidWorks\\Test.SLDASM'].leaves())
@@ -218,6 +249,26 @@ def test_the_macro_makes_every_part_and_puts_every_piece_in_its_place(made):
 def test_it_gets_there_the_other_ways_too(made, ways):
     """With bodies that all have one name it has to fall back on measuring them."""
     assert made.run(**ways).startswith(ALL)
+
+
+def test_a_few_parts_with_every_kind_of_step_come_first_and_it_asks_when_they_are_wrong(tmp_path):
+    top = Group('whole')
+    for k in range(4):
+        top.put(part(f'peg_{k}', lambda p: p.cyl(3 + k, 0, 9)), at(20 * k, 0, 0))
+    top.put(part('screw', screw), at(0, 50, 0))
+    top.put(part('bracket', bracket), at(0, 100, 0))
+    made = Made(top).at(tmp_path / 'out')
+    kinds = {name: {line.split('\t')[0] for line in lines} for name, (_, lines, _) in made.folder.parts.items()}
+    first, rest = list(kinds)[:made.folder.early], list(kinds)[made.folder.early:]
+    assert set().union(*(kinds[n] for n in first)) == set().union(*kinds.values()) and rest
+    assert [made.folder.parts[n][0] for n in rest] == sorted(made.folder.parts[n][0] for n in rest)
+    made.run(refuse={'Sweep'}, asked=1)
+    assert 'of the first' in made.question and 'screw' in made.question and made.built() == first
+    assert 'Running the macro again goes on' in made.said
+    made.run(refuse={'Sweep'}, asked=0)  # running it again is to go on
+    assert made.built() == rest and '6 of 6 pieces' in made.said
+    made.rows([])
+    assert made.run(refuse={'Sweep'}, asked=1, answer=7).startswith('Test: 5 of 6 parts') and len(made.built()) == 6
 
 
 def test_a_second_run_makes_nothing_again(made):
@@ -255,7 +306,7 @@ def test_a_step_that_fails_costs_what_is_made_from_it_and_no_more(made):
     assert len(made.disk[HERE + 'SolidWorks\\screw.SLDPRT'].bodies()) == 1
     # A new script, and only the two that did not come out are made again.
     made.files[HERE + 'steps\\parts.txt'][0] = made.files[HERE + 'steps\\parts.txt'][0].replace('engine\t', 'engine\tnew')
-    assert made.run().startswith(ALL) and made.built() == ['screw', 'hose']
+    assert made.run().startswith(ALL) and set(made.built()) == {'screw', 'hose'}
 
 
 def test_one_body_that_does_not_combine_is_left_out_and_named(tmp_path):

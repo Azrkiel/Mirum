@@ -147,6 +147,7 @@ class Program:
         self.procedures: dict = {}
         self.fixed: dict = {}
         self.said: list = []
+        self.answer = 6  # what is pressed when it asks
         self.files: dict = {}  # path: its lines. What is in here before the run is there to read.
         self.folders: set = set()
         self.handles: dict = {}
@@ -911,6 +912,14 @@ class _Frame:
         if word == 'timer':
             self.program.clock += 0.25
             return self.program.clock
+        if word == 'msgbox':  # as a question, with 4 for Yes and No: 6 is Yes, and 7 is No
+            t.expect('(')
+            self.program.said.append(_string(self.value(t)))
+            t.expect(',')
+            if self.value(t) != 4:
+                raise BasicError('a question with other buttons than Yes and No')
+            t.expect(')')
+            return self.program.answer
         if word == 'err':
             t.expect('.')
             t.expect('description')

@@ -54,6 +54,7 @@ class Folder:
     assemblies: list
     left_out: dict = field(default_factory=dict)  # part: what is not the same as in Mirum
     held: dict = field(default_factory=dict)  # part: sketches that are drawn in place without sizes
+    early: int = 0  # how many parts come first because they have every kind of step between them
 
     def pieces(self) -> int:
         """How many parts stand in the last assembly, counted one by one."""
@@ -82,6 +83,8 @@ class Folder:
         for name, (count, lines, shade) in self.parts.items():
             _save(steps / f'{name}.txt', '\n'.join(lines) + '\n')
             rows.append(f'part\t{name}\t{count}\t{_tag("".join(lines))}\t{shade}')
+            if len(rows) - 1 == self.early:
+                rows.append('pause')
         for a in self.assemblies:
             pieces = []
             for name, nested, at in a.pieces:
@@ -181,4 +184,15 @@ def whole(tree, title: str, measured: dict, *, only=None) -> Folder:
             made.left_out[name] = left_out
         if held:
             made.held[name] = held
+    # A few that have every kind of step between them come first, and then the quick ones before the long ones. So what goes
+    # wrong everywhere shows soon, and a stop in a long one costs only that one.
+    quick = sorted(made.parts, key=lambda name: (made.parts[name][0], name))
+    kinds = {name: {line.split('\t')[0] for line in made.parts[name][1]} for name in quick}
+    first: list = []
+    missing = set().union(*kinds.values())
+    while missing:
+        first.append(max(quick, key=lambda name: len(kinds[name] & missing) / (5 + made.parts[name][0])))
+        missing -= kinds[first[-1]]
+    made.parts = {name: made.parts[name] for name in (*first, *(name for name in quick if name not in first))}
+    made.early = len(first) if len(first) < len(quick) else 0
     return made

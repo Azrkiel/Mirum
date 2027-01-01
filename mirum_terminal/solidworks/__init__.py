@@ -86,6 +86,51 @@ def measures(ir: dict) -> dict:
     return out
 
 
+def _independent(sizes: list, arcs: list, corners: list, head) -> set:
+    """Which sizes set an outline fully and nothing twice, when arcs round one place share their centre. Each arc keeps both
+    its ends at one distance from there, so some of the sizes follow from the others. The ones that say most come first, so
+    that what follows from them is not left to a tiny angle."""
+    places: dict = {}
+
+    def spot(what, axis, k):
+        key = head((axis, k)) if what == 'corner' else (what, axis, k)
+        return places.setdefault(key, len(places))
+    rows = []
+    for (_, k), middle, a, b in arcs:
+        row: dict = {}
+        for end, way in ((a, 1), (b, -1)):
+            for axis in (0, 1):
+                by = way * (corners[end][axis] - middle[axis])
+                for at, share in ((spot('corner', axis, end), by), (spot('middle', axis, k), -by)):
+                    row[at] = row.get(at, 0.0) + share
+        rows.append(row)
+    wanted = [spot(*key) for *_, key in sizes]
+    known: list = []  # directions that are set, at right angles to each other
+
+    def left(line):
+        for other in (*known, *known):
+            line = line - (line @ other) * other
+        return line
+
+    def take(line):
+        line = left(line)
+        if np.linalg.norm(line) > 1e-6:
+            known.append(line / np.linalg.norm(line))
+    for row in rows:
+        line = np.zeros(len(places))
+        for at, share in row.items():
+            line[at] = share
+        take(line / np.linalg.norm(line))
+    lines, needed = np.eye(len(places)), set()
+    while True:
+        open_ = {k: round(float(np.linalg.norm(left(lines[at]))), 6) for k, at in enumerate(wanted) if k not in needed}
+        best = max(open_, key=lambda k: (open_[k], not sizes[k][3].fixed), default=None)
+        if best is None or open_[best] <= 1e-5:
+            return needed
+        needed.add(best)
+        take(lines[wanted[best]])
+
+
 class _Writer:
     def __init__(self, ir: dict, source: bytes, measured: dict):
         from engineering.program import construct_geometry
@@ -108,9 +153,13 @@ class _Writer:
             for used in self._uses(s):
                 self.uses[used] = self.uses.get(used, 0) + 1
         self.dense = self._alike()
+        self.long: dict = {}  # step -> how long the longest thread in it is
         self.wide: dict = {}  # step -> how far off it may be, when a curve, a thread or a smooth loft is in it
         for s in self.steps:
             self.wide[s['id']] = max([self._kind(s), *(self.wide[used] for used in self._uses(s))])
+            self.long[s['id']] = max([0.0, *(self.long[used] for used in self._uses(s))])
+            if s['operation'].endswith('.coil'):
+                self.long[s['id']] = s['args']['pitch']['value'] * s['args']['turns']['value']
 
     def _kind(self, step: dict) -> float:
         args, how = step['args'], step['operation'].rpartition('.')[2]
@@ -164,11 +213,11 @@ class _Writer:
         takes away, or its absence would pass."""
         volume, middle = self.measured[step]
         less = None if change is None else .05 * abs(volume - self.measured[change][0])
-        return self._as(volume, middle, less=less, loose=self.wide[step])
+        return self._as(volume, middle, less=less, loose=self.wide[step], long=self.long[step])
 
     @staticmethod
-    def _as(volume: float, middle: tuple, *, less: float | None = None, loose: float = 0.0) -> tuple:
-        size = abs(volume) ** (1 / 3)
+    def _as(volume: float, middle: tuple, *, less: float | None = None, loose: float = 0.0, long: float = 0.0) -> tuple:
+        size = max(abs(volume) ** (1 / 3), long)
         slack = (loose or EXACT) * abs(volume)
         if less is not None:
             slack = max(2e-6 * abs(volume), min(slack, less))
@@ -287,10 +336,8 @@ class _Writer:
                     group[head((axis, b))] = head((axis, a))
                     self.say('KeepStraight', k + 1, axis == 1)
                     break
-        for k, corner in enumerate(corners):
-            for axis in (0, 1):
-                if head((axis, k)) == (axis, k):
-                    self._place(corner, axis, 1, places[k][axis])
+        sizes = [(corner, axis, 1, places[k][axis], ('corner', axis, k)) for k, corner in enumerate(corners) for axis in (0, 1)
+                 if head((axis, k)) == (axis, k)]
         for ks in spots.values():
             for which, k in enumerate(ks, 1):
                 (a, b), m = ends[k], middles[k]
@@ -301,10 +348,23 @@ class _Writer:
                     formula.text()
                 except (NotAFormula, ZeroDivisionError):
                     formula = constant(m[axis])
-                self._place(m, axis, which, formula)
+                sizes.append((m, axis, which, formula, ('middle', axis, ks[0])))
+        shared = [(middles[ks[0]], len(ks)) for ks in spots.values() if len(ks) > 1]
+        needed = range(len(sizes))
+        if shared:
+            first = {k: ks[0] for ks in spots.values() for k in ks}
+            arcs = [(('middle', first[k]), middles[k], a, b) for k, (a, b) in enumerate(ends) if middles[k]]
+            needed = _independent(sizes, arcs, corners, head)
+        for k, (at, axis, which, formula, _) in enumerate(sizes):
+            if k in needed:
+                self._place('Place', at, axis, which, formula)
+        for k, (at, axis, which, formula, _) in enumerate(sizes):
+            if k not in needed:
+                (u, v), many = shared[0]
+                self._place('PlaceApart', at, axis, which, formula, _tidy(u), _tidy(v), many)
 
-    def _place(self, at: tuple, axis: int, which: int, formula) -> None:
-        self.say('Place', _tidy(at[0]), _tidy(at[1]), axis == 0, which, self.link(formula, turn=_tidy(at[axis]) < 0))
+    def _place(self, how: str, at: tuple, axis: int, which: int, formula, *before) -> None:
+        self.say(how, *before, _tidy(at[0]), _tidy(at[1]), axis == 0, which, self.link(formula, turn=_tidy(at[axis]) < 0))
 
     def extrude(self, sid: str, a: dict) -> None:
         profile, distance = a['profile']['target'], a['distance']['value']
@@ -368,7 +428,7 @@ class _Writer:
             last = k == len(turns) and not far
             name = sid if last else self._free(f'{sid}_turn' + (f'_{k}' if len(turns) > 1 else ''))
             middle = self.g.rotate(middle, axis, angle)
-            self.say('TurnBody', name, source, copies, NUMBERS[axis], angle, *(self.fit(sid) if last else self._as(volume, middle, loose=self.wide[sid])))
+            self.say('TurnBody', name, source, copies, NUMBERS[axis], angle, *(self.fit(sid) if last else self._as(volume, middle, loose=self.wide[sid], long=self.long[sid])))
             source, copies = name, False
         if far:
             self.say('ShiftBody', sid, source, copies, *map(_tidy, by), *self.fit(sid))
@@ -396,7 +456,7 @@ class _Writer:
             return _tidy(start[n] + pitch * (quarter + math.floor(turns - quarter) / 2)) if turns >= .75 else 0.0
         mine, other = (.25, .75) if right else (.75, .25)
         self.say('Coil', sid, profile, ring, helix, n + 1, pitch, turns, right, *map(_tidy, start), crest(mine), crest(other),
-                 *self.fit(sid))
+                 *self._as(*self.measured[sid], loose=COILED))  # the macro gives it more room along its axis
 
     def _middle(self, sketch: dict) -> tuple:
         if any('points' in s for s in sketch['segments']):

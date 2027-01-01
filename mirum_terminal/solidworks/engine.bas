@@ -65,6 +65,8 @@ Sub Engine(ByVal name As String)
             AddLine Folder & "report.txt", Title & ", SolidWorks " & App.RevisionNumber & ", script " & RunTag
         ElseIf w(0) = "part" Then
             OnePart w(1), CLng(w(2)), w(3), w(4)
+        ElseIf w(0) = "pause" Then
+            AskToGoOn 0
         ElseIf w(0) = "assembly" Then
             AsmName = w(1)
             AsmTag = w(2)
@@ -187,6 +189,16 @@ End Sub
 
 ' ---------------------------------------------------------------- one part
 
+Function Since(ByVal began As Double) As Long
+    Dim s As Double
+    s = Timer - began
+    If s < 0 Then
+        ' The clock starts again at midnight.
+        s = s + 86400
+    End If
+    Since = Int(s)
+End Function
+
 Sub OnePart(ByVal name As String, ByVal steps As Long, ByVal tag As String, ByVal paint1 As String)
     Dim w As Variant
     Dim text As String
@@ -270,7 +282,7 @@ Sub OnePart(ByVal name As String, ByVal steps As Long, ByVal tag As String, ByVa
     Else
         Problem says
     End If
-    AddLine Folder & "report.txt", "  " & StepsDone & " steps, " & Int(Timer - began) & " s, " & WideCount & " within the wider limit, " & WarnCount & " with a warning in SolidWorks"
+    AddLine Folder & "report.txt", "  " & StepsDone & " steps, " & Since(began) & " s, " & WideCount & " within the wider limit, " & WarnCount & " with a warning in SolidWorks"
     ' The numbers of every step, where something is off or the run is a small one.
     If how <> "good" Or WarnCount > 0 Or PartTotal <= 20 Then
         AddLine Folder & "report.txt", Trace
@@ -356,6 +368,20 @@ Sub Paint(ByVal doc As Object, ByVal colour As String)
     v(8) = 0
     given = v
     doc.MaterialPropertyValues = given
+End Sub
+
+' After the first few parts, which have one of every kind of step between them: what goes wrong in those would go wrong
+' all through an engine, and that is better known after a minute than after an hour.
+Sub AskToGoOn(ByVal n As Long)
+    Dim text As String
+    If PartsNew = 0 Or PartsGood = PartCount Then
+        Exit Sub
+    End If
+    text = Title & ": " & (PartCount - PartsGood) & " of the first " & PartCount & " parts did not come out like in Mirum. They have every kind of step between them, so more of the same may follow." & vbCrLf & Problems & vbCrLf & vbCrLf
+    AddLine Folder & "report.txt", text
+    If MsgBox(Left(text, 700) & "Stop here, to send report.txt back first? Yes stops, and No goes on.", 4) = 6 Then
+        StopAll = True
+    End If
 End Sub
 
 ' The first open file that has the name of something this macro makes, or nothing.
@@ -449,6 +475,7 @@ Sub BuildAssembly(ByVal n As Long)
     Dim right1 As Long
     Dim good As Boolean
     Dim says As String
+    Dim began As Double
     file = AsmName & ".SLDASM"
     path = Folder & "SolidWorks\" & file
     RightPlaced = 0
@@ -466,6 +493,7 @@ Sub BuildAssembly(ByVal n As Long)
         Exit Sub
     End If
     ShowBusy "putting together " & AsmName, 1
+    began = Timer
     AddLine Folder & "report.txt", AsmName & " ..."
     ' What could not be made cannot be put in.
     count = 0
@@ -543,6 +571,7 @@ Sub BuildAssembly(ByVal n As Long)
         End If
     Next k
     Placed = here
+    AddLine Folder & "report.txt", "  " & here & " pieces, " & Since(began) & " s"
     If here > 0 Then
         CountUp Leaves, file, here
     End If

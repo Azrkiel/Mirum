@@ -23,6 +23,7 @@ Dim Quick As Boolean
 Dim Follows As Long
 Dim PlaceRight As Boolean
 Dim FarOff As Double
+Dim Longer(3) As Double
 Dim WideCount As Long
 Dim WarnCount As Long
 Dim StepLog As String
@@ -802,7 +803,8 @@ Function Origin(ByVal n As Long) As Object
 End Function
 
 ' The size from the origin to a point of the sketch, along u or v. At zero there is no size to give, so the point is
-' lined up with the origin instead. "which" tells apart points in one place, such as the centres of two arcs.
+' lined up with the origin instead. "which" tells apart points in one place, such as the centres of two arcs. SolidWorks
+' 2027 gives such arcs one centre between them, and then it is that one.
 Sub Place(ByVal u As Double, ByVal v As Double, ByVal alongU As Boolean, ByVal which As Long, ByVal expr As String)
     Dim found() As Object
     Dim ok As Boolean
@@ -810,13 +812,18 @@ Sub Place(ByVal u As Double, ByVal v As Double, ByVal alongU As Boolean, ByVal w
     Dim at As Double
     Dim w As Variant
     Dim flat As Boolean
+    Dim here As Long
     Doing = "sizing the sketch"
     If Halted Then
         Exit Sub
     End If
-    If PointsAt(u, v, found) < which Then
+    here = PointsAt(u, v, found)
+    If here = 0 Then
         Tell "no point to size at " & u & ", " & v
         Exit Sub
+    End If
+    If here > which Then
+        here = which
     End If
     at = v
     If alongU Then
@@ -824,7 +831,7 @@ Sub Place(ByVal u As Double, ByVal v As Double, ByVal alongU As Boolean, ByVal w
     End If
     flat = (alongU = Across)
     Part.ClearSelection2 True
-    ok = found(which).Select4(False, Nothing)
+    ok = found(here).Select4(False, Nothing)
     ok = Origin(0).Select4(True, Nothing)
     If Abs(at) < 0.0000001 Then
         If flat Then
@@ -842,6 +849,18 @@ Sub Place(ByVal u As Double, ByVal v As Double, ByVal alongU As Boolean, ByVal w
         SketchSize shown, Abs(at) / 1000, expr
     End If
     Part.ClearSelection2 True
+End Sub
+
+' A size that is needed only when arcs round one place have a centre each. With one centre between them it would be a size
+' too many, because each arc then keeps the distance of its ends from there.
+Sub PlaceApart(ByVal cu As Double, ByVal cv As Double, ByVal arcs As Long, ByVal u As Double, ByVal v As Double, ByVal alongU As Boolean, ByVal which As Long, ByVal expr As String)
+    Dim found() As Object
+    If Halted Then
+        Exit Sub
+    End If
+    If PointsAt(cu, cv, found) >= arcs Then
+        Place u, v, alongU, which, expr
+    End If
 End Sub
 
 Sub CircleSize(ByVal u As Double, ByVal v As Double, ByVal diameter As Double, ByVal expr As String)
@@ -1300,7 +1319,8 @@ End Function
 
 ' Whether bodies have the volume (mm3) and the centre (mm) that Mirum measured in its own copy of the part. The two are
 ' judged apart: PlaceRight says whether the centre is where it should be, and FarOff how far away it is, to tell which way
-' round a step has to go. A volume that is a little off says nothing about that.
+' round a step has to go. A volume that is a little off says nothing about that. Longer is more room along an axis: a thread
+' is long for its volume, and a little more or less of it at one end moves its centre by a share of that length.
 Function Fits(ByVal keys As Variant, ByVal volume As Double, ByVal x As Double, ByVal y As Double, ByVal z As Double, ByVal slack As Double, ByVal reach As Double) As Boolean
     Dim v As Double
     Dim cx As Double
@@ -1319,7 +1339,7 @@ Function Fits(ByVal keys As Variant, ByVal volume As Double, ByVal x As Double, 
     If v > 0 Then
         Tell "volume " & v * 1000000000# & " (Mirum " & volume & "), centre " & cx / v * 1000 & " " & cy / v * 1000 & " " & cz / v * 1000 & " (Mirum " & x & " " & y & " " & z & ")"
         FarOff = Abs(cx / v * 1000 - x) + Abs(cy / v * 1000 - y) + Abs(cz / v * 1000 - z)
-        PlaceRight = Abs(cx / v * 1000 - x) <= reach And Abs(cy / v * 1000 - y) <= reach And Abs(cz / v * 1000 - z) <= reach
+        PlaceRight = Abs(cx / v * 1000 - x) <= reach + Longer(1) And Abs(cy / v * 1000 - y) <= reach + Longer(2) And Abs(cz / v * 1000 - z) <= reach + Longer(3)
         If PlaceRight And Abs(v * 1000000000# - volume) <= slack Then
             Fits = True
             If slack > 0.00011 * volume And Abs(v * 1000000000# - volume) > 0.0001 * volume Then
@@ -1995,7 +2015,9 @@ Sub Coil(ByVal id As String, ByVal profile As String, ByVal ring As String, ByVa
         good = False
         If Not f Is Nothing Then
             keys = NewKeys("", "")
+            Longer(axis) = slack / volume * pitch * turns
             good = Fits(keys, volume, x, y, z, slack, reach)
+            Longer(axis) = 0
             If PlaceRight Then
                 If GoesRound(axis, sx, sy, sz, crest, other) Then
                     CoilWay = k

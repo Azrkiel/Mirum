@@ -212,6 +212,9 @@ class Sketch(Thing):
             if put:
                 raise OverDefined('a size in a sketch that is fixed')
             return
+        middles = [s.centre for s in self.segments if s.kind == 'arc']
+        if len(set(middles)) < len(middles):
+            return self._settle(heads, top, put)
         for s in self.segments:
             if s.kind == 'arc':
                 a, b = ([p if p is not None else q for p, q in zip(found[k], self.points[k])] for k in s.ends)
@@ -235,6 +238,41 @@ class Sketch(Thing):
         self.free += sum(found[h][axis] is None for h in set(heads) for axis in (0, 1)
                          if top((axis, h)) == (axis, h))
         self.points = [[p if p is not None else q for p, q in zip(f, was)] for f, was in zip(found, self.points)]
+
+    def _settle(self, heads, top, put):
+        """The same for arcs that share a centre, where one place follows from another along an arc."""
+        where = {key: k for k, key in enumerate(sorted({top((axis, h)) for h in set(heads) for axis in (0, 1)}))}
+        x = np.zeros(len(where))
+        for (axis, h), k in where.items():
+            x[k] = self.points[h][axis] * MM
+
+        def at(k, axis):
+            return where[top((axis, heads[k]))]
+        for _ in range(30):
+            rows, off = [], []
+            for key, value in put.items():
+                rows.append(np.eye(len(x))[where[key]])
+                off.append(x[where[key]] - value * MM)
+            for s in self.segments:
+                if s.kind == 'arc':
+                    row, apart = np.zeros(len(x)), []
+                    for end, way in zip(s.ends, (1, -1)):
+                        by = [x[at(end, axis)] - x[at(s.centre, axis)] for axis in (0, 1)]
+                        apart.append(math.hypot(*by))
+                        for axis in (0, 1):
+                            row[at(end, axis)] += way * by[axis] / apart[-1]
+                            row[at(s.centre, axis)] -= way * by[axis] / apart[-1]
+                    rows.append(row)
+                    off.append(apart[0] - apart[1])
+            step = np.linalg.lstsq(np.array(rows), np.array(off), rcond=1e-9)[0]
+            x = x - step
+            if np.abs(step).max() < 1e-12:
+                break
+        rank = np.linalg.matrix_rank(np.array(rows), tol=1e-6)
+        if rank < len(rows):
+            raise OverDefined('a size says again what an arc already holds')
+        self.free = len(x) - rank
+        self.points = [[float(x[at(k, axis)]) / MM for axis in (0, 1)] for k in range(len(self.points))]
 
     def outline(self):
         """The sides end to end, in millimetres in space: ('line', a, b), ('arc', a, middle, b) or ('circle', centre, r)."""
@@ -525,7 +563,10 @@ class SketchManager(Thing):
         made = self._new('arc', (x1, y1), (x2, y2))
         a, b, m = np.array([x1, y1]), np.array([x2, y2]), np.array([x3, y3])
         c = np.linalg.solve(2 * np.array([b - a, m - a]), [b @ b - a @ a, m @ m - a @ a])
-        made.centre = self.ActiveSketch.add(c)
+        near = [o.centre for o in self.ActiveSketch.segments if o.centre is not None
+                and np.abs(np.array(self.ActiveSketch.points[o.centre]) - c).max() < 1e-9]
+        # As the first run of an engine showed: arcs round one place get one centre between them.
+        made.centre = near[0] if near and not self.ActiveSketch.doc.app.contrary else self.ActiveSketch.add(c)
         p, q = m - a, b - a
         made.left = bool(p[0] * q[1] - p[1] * q[0] > 0)
         return made
