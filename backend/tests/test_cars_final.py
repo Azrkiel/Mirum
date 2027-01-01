@@ -154,3 +154,21 @@ def test_a_saved_car_keeps_the_room_of_its_drawn_engine():
     car = Built(DRAWN, MIDDLE)
     again = read(json.loads(json.dumps(car.record())))
     assert again.at['rear'] == pytest.approx(car.at['rear'], abs=0.01) and [b.name for b in again.room] == [b.name for b in car.room]
+
+
+def test_bad_days_and_rivals_come_with_the_scorecard():
+    from cars import harsh
+    car = Built(replace(PLAN, fan=True, race=True), MIDDLE)
+    q = judge(car, detail=True)
+    rows = {r['day']: r for r in harsh.days(car, q)}
+    first = rows['as designed']
+    assert first['lap'] == pytest.approx(q['lap'], rel=1e-6) and first['to_400_and_back'] == pytest.approx(q['back'], rel=1e-6)
+    for day in ('a bad day', 'grip 20 % less', 'one of two fans stops', 'both fans stop', '100 kg heavier'):
+        assert rows[day]['lap'] > first['lap'], day
+    assert rows['both fans stop']['lap'] > rows['one of two fans stops']['lap']
+    assert ('battery empty' in rows) == bool(q['runner'].battery)
+    for r in harsh.in_a_bend(q['runner']):
+        assert r['left_g'] < r['asked_g']
+    assert all(any(line.startswith(f'| {day}') for line in harsh.table(list(rows.values()))) for day in rows)
+    lines = rivals.table(rivals.against(q['runner'], fast=q['quick'], rated=car.make.rated))
+    assert any('Top Fuel' in line for line in lines) and not any('Nordschleife' in line for line in lines)

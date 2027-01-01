@@ -388,25 +388,51 @@ def _tuned(job):
     return tune(step, rounds=rounds, many=many, seed=seed)
 
 
-def refine(grown: Grown, solver, *, pool, rounds=3, last=60, many=16, copies=3, slopes=6, extra=(), seed=1, say=lambda text: None) -> dict:
-    """One finalist: solved in 3D, set right under its skin for that air, searched on nearby with the learned air that now knows this solution too, solved again, and so on. ``solver(car, fast)`` gives ``flow.solve``'s answer. ``extra``: what was solved before of other cars, each as ``lesson`` gives it.
+SPARE = {'drag': 0.01, 'front': -0.04, 'rear': -0.04}  # m2 at top speed: three solutions of nearly the same car differ by so much, so a finalist keeps its limits with that against it
 
-    Returns the car with the best value that a 3D solution of that very car stands behind."""
-    done, now = [], grown
+
+def spared(found: dict, fast: bool) -> dict:
+    """A 3D solution as a finalist is held to it."""
+    return {**found, **{k: found[k] + SPARE[k] for k in SPARE}} if fast else found
+
+
+def slide(herd: list, *, pool, solved=None, count=32, rounds=14, say=lambda text: None) -> list:
+    """The best car of every kind that a search has tried, the parked ones too, each taken down the slopes along its limits. Random steps leave nearly every kind well short of its best, so their order only counts after this.
+    ``herd``: every ``Grown`` of the search."""
+    kinds = []
+    for g in sorted(herd, key=lambda g: g.value):
+        if len(kinds) < count and all(g.plan != k.plan for k in kinds):
+            kinds.append(g)
+    out = []
+    for g, now in zip(kinds, pool.map(slid, [(g.plan, g.numbers, solved, rounds, g.born) for g in kinds])):
+        out.append(replace(now, tried=g.tried + now.tried))
+        say(f'{g.plan.words()}: {g.value:.1f}, {now.value:.1f} down its slopes')
+    return sorted(out, key=lambda g: g.value)
+
+
+def refine(grown: Grown, solver, *, pool, rounds=3, last=40, many=16, copies=4, slopes=10, near=0.12, lessons: list | None = None, seed=1, say=lambda text: None) -> dict:
+    """One finalist, in steps that the learned air can be trusted for. Solved in 3D on the track and at top speed, set right under its skin for that air, then taken down its slopes with the learned air that now knows this solution too, no number further than ``near`` of its range from the best car so far. The car that comes out is solved next.
+    If it is better, the next step may be longer, and if it is not, half as long: the learned air is good near what was solved and nowhere else.
+
+    ``solver(car, fast)`` gives ``flow.solve``'s answer. ``lessons``: what was solved of other cars, as ``lesson`` gives it; what is solved here is added. Returns the car with the best value that a 3D solution of that very car stands behind."""
+    lessons, done, now = [] if lessons is None else lessons, [], grown
     for r in range(rounds + 1):
         car = Built(now.plan, decode(now.numbers))
-        solved = tuple(solver(car, fast) for fast in (False, True))
-        extra += tuple(lesson(car, fast, q) for fast, q in zip((False, True), solved))
+        found = tuple(solver(car, fast) for fast in (False, True))
+        lessons += [lesson(car, fast, q) for fast, q in zip((False, True), found)]
+        solved = tuple(spared(q, fast) for fast, q in zip((False, True), found))
         true = judge(car, solved=solved)
-        step = {'plan': now.plan, 'numbers': now.numbers, 'solved': solved, 'value': true['value'], 'believed': now.value, 'time': true['time'], 'top': true['top'], 'bad': true['bad'], 'misses': {k: round(m, 3) for k, m in true['misses'].items() if m > 0.001}}
+        step = {'plan': now.plan, 'numbers': now.numbers, 'solved': solved, 'found': found, 'value': true['value'], 'believed': now.value, 'time': true['time'], 'top': true['top'], 'bad': true['bad'], 'misses': {k: round(m, 3) for k, m in true['misses'].items() if m > 0.001}}
+        best = min(done, key=lambda d: d['value'], default=None)
         done.append(min(pool.map(_tuned, [(step, last, many, seed + 100 * r + k) for k in range(copies)]), key=lambda d: d['value']))
         say(f'{now.plan.words()}: in 3D air {true["value"]:.1f} (believed {now.value:.1f}), {done[-1]["value"]:.1f} with everything under the skin set for it')
+        if best is not None:
+            near = min(1.5 * near, 0.4) if done[-1]['value'] < best['value'] else near / 2
         if r == rounds:
             break
-        fixes = {id(d): tuple({'extra': extra, 'off': _off(d, fast, extra)} for fast in (False, True)) for d in done}
-        starts = sorted(done, key=lambda d: d['value'])[:2]  # from the best, and from the one after it
-        tasks = [(q['plan'], q['numbers'], 0.05 / (1 + 0.5 * r), last, many, seed * 977 + 31 * r + k, grown.born, fixes[id(q)]) for k in range(copies) for q in (starts[k % len(starts)],)]
-        found = list(pool.map(slid, [(g.plan, g.numbers, task[-1], slopes, g.born) for g, task in zip(pool.map(grow, tasks), tasks)]))
-        now = min(found, key=lambda g: g.value)
+        best = min(done, key=lambda d: d['value'])
+        extra = tuple(lessons)
+        tasks = [(best['plan'], best['numbers'], tuple({'extra': extra, 'off': _off(best, fast, extra), 'doubt': doubt} for fast in (False, True)), slopes, grown.born, way) for way, doubt in ((near, 0.3), (near, 0.6), (near / 2, 0.3))]
+        now = min(pool.map(slid, tasks), key=lambda g: g.value)
     best = stiffened(min(done, key=lambda d: d['value']))
     return {**best, 'steps': done, 'born': grown.born}

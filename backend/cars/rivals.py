@@ -93,4 +93,15 @@ def against(run: Runner, *, tracks: dict | None = None, fast: Runner | None = No
     return rows
 
 
-__all__ = ['MARKS', 'RACERS', 'Mark', 'against', 'found', 'timed']
+def table(rows: list[dict]) -> list[str]:
+    """For the scorecard: every mark whose test was driven."""
+    def say(x, unit):
+        return f'{x:.0f} km/h' if unit == 'km/h' else f'{x:.2f} s'
+    driven = [r for r in rows if r['ours'] is not None]
+    if not driven:
+        return []
+    return ['## Against the quickest cars', '', f'Theirs are measured. This car\'s are simulated, and the simulator has been up to {TIMES_OFF:.0%} too quick, so a win counts only if it stands at the far end of that.', '', '| Test | Rival | Theirs | This car | At worst | Quicker? |', '|---|---|---|---|---|---|',
+            *(f'| {r["test"]} | {r["rival"]}{" (" + r["how"] + ")" if r["how"] else ""} | {say(r["theirs"], r["unit"])} | {say(r["ours"], r["unit"])} | {say(r["worst"], r["unit"])} | {r["wins"]} |' for r in driven), '']
+
+
+__all__ = ['MARKS', 'RACERS', 'Mark', 'against', 'found', 'table', 'timed']

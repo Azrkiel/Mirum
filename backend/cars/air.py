@@ -122,8 +122,8 @@ def whole(car, fast=False, solved: dict | None = None) -> dict:
     if solved and 'drag' in solved:
         base = {'down': solved['front'] + solved['rear'], **solved}
     else:
-        base = body(car, fast, extra=solved['extra'] if solved else ())
-        if solved:
+        base = body(car, fast, solved.get('doubt', DOUBT), solved['extra']) if solved else body(car, fast)
+        if solved and 'off' in solved:
             base = {**base, **{k: base[k] + solved['off'][k] for k in ('drag', 'front', 'rear')}}
             base['down'] = base['front'] + base['rear']
     w = wing(car, fast)

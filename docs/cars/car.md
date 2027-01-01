@@ -7,6 +7,7 @@ gears are searched together, because each of them changes what is best for the o
 mirum car                          # an hour or two on a laptop
 mirum car --effort quick           # some twenty minutes, for a first look
 mirum car --drive hybrid           # with electric motors, a battery and a generator on the exhaust
+mirum car --race --drive hybrid --fan yes --effort deep --log tries  # a car for the track alone; every design that it tries is kept in tries/
 mirum car --engine my/engine.json  # around an engine of yours (or several to pick from) instead of growing them first
 mirum car my-car/car.json          # judge and build a car that you changed
 ```
@@ -85,7 +86,16 @@ With a fan, the air of the track goes round the closed chamber under the car, an
 
 So a car for the track alone may have a wall under its nose (`dam`), with its own shape from a ship's bow to a line along the skin (`keel`). It keeps the wind out of the gap in front of the skirts and wins back about 2.6 of the 3.7 s. Such cars have their own quick estimate (`fitted-walled.json`, `fit_air.py --walled`), learned from cars of the search that were solved in 3D. A solution that runs away, or that ends at a drag that no car has, is solved once more on slightly smaller cells.
 
-The last step solves the finalists' air in 3D when OpenFOAM is installed (`simpleFoam` on the path). Without it the learned estimate has the last word, and the scorecard says so. `--air` solves a saved car again.
+The search ends in four steps (`cars/search.py`):
+
+1. **Down the slopes** (`slide`). Random steps leave most kinds of car 4 to 20 s short of their best, so their order says little. The best car of every kind, the parked ones too, goes down the slopes of its time along the limits that it meets.
+2. **Short 3D air** (`qualify`). The leaders are solved roughly, which is good enough to sort them, and judged on a good and a bad day.
+3. **Short steps in long 3D air** (`refine`). A finalist is solved, set right under its skin, and taken down its slopes again with a learned air that now knows its solution, but only so far that this can be trusted. What comes out is solved next. The steps grow while the car gets better and shrink when it doesn't. At top speed nearly equal cars give answers 0.03 to 0.05 m² apart, so a finalist keeps its limits with that against it.
+4. **Bad days** (`cars/harsh.py`) and **rivals** (`cars/rivals.py`). The scorecard says what the car does with cold tyres, a dead fan or an empty battery, and holds it against the quickest cars that anybody timed. A win counts only if it stands with the simulator as far off as it has been.
+
+With `--effort deep` the first step runs twice, and the learned air takes up the leaders' solutions in between. With `--log` every 3D solution is kept in `air.jsonl`. `python -m cars.tools.fit_air fit --log FOLDER` (and once more with `--walled`) then teaches them to the learned air for good.
+
+These steps use 3D air when OpenFOAM is installed (`simpleFoam` on the path). Without it the learned estimate has the last word, and the scorecard says so. `--air` solves a saved car again.
 
 ## What it is not
 

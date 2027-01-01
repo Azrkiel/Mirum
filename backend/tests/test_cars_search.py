@@ -176,7 +176,7 @@ def test_a_finalist_is_corrected_by_what_the_3d_air_says(saved):
         return {'drag': q['drag'] * 1.10 + 0.01, 'front': q['front'], 'rear': q['rear']}
     car = read(saved)
     grown = search.Grown(car.plan, encode(car.v), 0.0)
-    best = search.refine(grown, solver, pool=Here, rounds=1, last=2, many=6, copies=1)
+    best = search.refine(grown, solver, pool=Here, rounds=1, last=2, many=6, copies=1, slopes=1)
     assert len(asked) == 4 and best['value'] <= min(s['value'] for s in best['steps']) + 2  # carbon that finite elements ask for
     step = {'plan': car.plan, 'numbers': encode(car.v), 'solved': tuple(solver(car, fast) for fast in (False, True))}
     for fast in (False, True):  # and the learned air leans toward the solution, with the rest of the way known as what it is still off by
@@ -273,3 +273,30 @@ def test_a_car_slides_down_its_slopes_and_keeps_its_plan():
     found = search.slid((start, u, None, 1, 'test'))
     assert found.plan == start and found.value < search.score(start, u, None, whole=True) and found.tried > len(NAMES)
     assert ((found.numbers >= 0) & (found.numbers <= 1)).all()
+
+
+def test_the_best_of_every_kind_goes_down_its_slopes_and_the_parked_ones_too():
+    u, kinds = np.full(len(NAMES), 0.5), [with_engine('flat-12', 'middle', seats) for seats in ('side', 'stagger')]
+    herd = [search.Grown(kinds[0], u, 900.0, 'a', 5), search.Grown(kinds[0], u, 800.0, 'b', 5), search.Grown(kinds[1], u, 5000.0, 'parked', 5)]
+    out = search.slide(herd, pool=Here, rounds=1)
+    assert sorted(g.born for g in out) == ['b', 'parked'] and {g.plan for g in out} == set(kinds)
+    assert [g.value for g in out] == sorted(g.value for g in out) and all(g.tried > 5 for g in out)
+    assert len(search.slide(herd, pool=Here, rounds=1, count=1)) == 1
+
+
+def test_a_finalist_has_to_spare_what_solutions_at_top_speed_differ_by():
+    q = {'drag': 0.3, 'front': 0.05, 'rear': 0.1, 'swing': 0.01}
+    assert search.spared(q, False) == q
+    hard = search.spared(q, True)
+    assert hard['drag'] > q['drag'] and hard['front'] < q['front'] and hard['rear'] < q['rear'] and hard['swing'] == q['swing']
+
+
+def test_what_a_search_solved_can_teach_the_learned_air_later(tmp_path, monkeypatch):
+    import json
+    from cars.learned import SHUT, TRAITS
+    from cars.tools import fit_air
+    rows = [{'x': [0.1] * (len(TRAITS) + more), 'fast': False, 'drag': 0.5 + k, 'down': 1.0, 'turn': 0.0, 'swing': 0.0, 'from': 'here'} for k, more in enumerate((0, len(SHUT), len(SHUT)))]
+    (tmp_path / 'air.jsonl').write_text(''.join(json.dumps(r) + '\n' for r in rows), encoding='utf-8')
+    (tmp_path / 'cases.jsonl').write_text(json.dumps(rows[1]) + '\n', encoding='utf-8')
+    monkeypatch.setattr(fit_air, 'WALLED', tmp_path / 'cases.jsonl')
+    assert fit_air.kept(tmp_path, True) == [rows[2]] and fit_air.kept(tmp_path, False) == [rows[0]]

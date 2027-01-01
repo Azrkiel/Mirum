@@ -2,6 +2,7 @@
 
     python -m cars.tools.fit_air solve 40 --seed 5 --cores 4   # 40 random cars that hold together, solved by OpenFOAM, added to the cases
     python -m cars.tools.fit_air fit                           # learns from every case and writes ../fitted.json
+    python -m cars.tools.fit_air fit --log FOLDER              # adds what a search solved (mirum car --log FOLDER) to the cases, then learns
     python -m cars.tools.fit_air fit --walled                  # the same for cars with a fan, skirts and a wall under the nose: cases-walled.jsonl and ../fitted-walled.json
 
 ``cases.jsonl`` beside this file holds one line for each solution: the traits of the shape, the setting, and drag, downforce and its moment in m2."""
@@ -68,6 +69,14 @@ def learn(cases: list[dict]) -> dict:
     return {'traits': [*TRAITS, *SHUT][:x.shape[1]], 'cases': len(cases), 'x': x.tolist(), 'models': models}
 
 
+def kept(log: Path, walled: bool) -> list[dict]:
+    """What a search solved in 3D, from ``air.jsonl`` in the folder of its log: the settings with skirts and a wall, or the others. A solution that is among the cases already is left out."""
+    from ..learned import SHUT, TRAITS
+    long = len(TRAITS) + (len(SHUT) if walled else 0)
+    old = {(tuple(c['x']), c['fast'], round(c['drag'], 4)) for c in read_cases(WALLED if walled else CASES)}
+    return [c for c in read_cases(log / 'air.jsonl') if len(c['x']) == long and (tuple(c['x']), c['fast'], round(c['drag'], 4)) not in old]
+
+
 def main():
     ask = argparse.ArgumentParser(description=__doc__)
     ask.add_argument('what', choices=('solve', 'fit'))
@@ -75,6 +84,7 @@ def main():
     ask.add_argument('--seed', type=int, default=0)
     ask.add_argument('--cores', type=int, default=4)
     ask.add_argument('--walled', action='store_true')
+    ask.add_argument('--log', type=Path, metavar='FOLDER')
     q = ask.parse_args()
     file = WALLED if q.walled else CASES
     if q.what == 'solve':
@@ -92,6 +102,9 @@ def main():
     else:
         from ..learned import FILE
         from ..learned import WALLED as OTHER
+        if q.log:
+            with file.open('a', encoding='utf-8') as f:
+                f.writelines(json.dumps(c) + '\n' for c in kept(q.log, q.walled))
         data = learn(read_cases(file))
         (OTHER if q.walled else FILE).write_text(json.dumps(data) + '\n', encoding='utf-8')
         print({k: (round(m['missed'], 3), round(m['knew'], 2)) for k, m in data['models'].items()}, data['cases'], 'cases')
