@@ -16,7 +16,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 
 from . import engine, prove
-from .engine import OPEN, Brief
+from .engine import Brief
 from .evolve import Evolution
 from .gas import FUELS
 from .layout import Layout, name
@@ -41,6 +41,7 @@ class Grown:
     numbers: np.ndarray  # in the unit cube
     value: float
     born: str = 'random'
+    path: tuple = ()  # the best value after each generation of its numbers
 
 
 def allowed(idea: Idea, brief: Brief) -> bool:
@@ -121,7 +122,7 @@ def grow(task: tuple) -> Grown:
     """The numbers of one idea, searched for some generations."""
     idea, start, sigma, rounds, many, seed, brief, born = task
     np.seterr(all='ignore')
-    b, n, rng = _for(brief, idea), len(OPEN[idea.layout.kind]), np.random.default_rng(seed)
+    b, n, rng = _for(brief, idea), engine.width(idea.layout, brief), np.random.default_rng(seed)
 
     def score(u, cycles=5):
         return engine.value(engine.judge(engine.decode(u, idea.layout, b, idea.turbo), idea.layout, idea.turbo, b, fuel=idea.fuel, cycles=cycles), b)
@@ -129,12 +130,15 @@ def grow(task: tuple) -> Grown:
         u = rng.random((3 * many, n))
         start = u[np.argmin(score(u, 4))]
     walk = Evolution(start, sigma=sigma, many=many, seed=seed)
+    path = []
     for _ in range(rounds):
-        walk.tell(score(walk.ask()))
+        found = score(walk.ask())
+        walk.tell(found)
+        path.append(round(float(np.nanmin(found)), 4))
         if walk.spread < 2e-3:
             break
     final = float(score(np.stack([walk.best, start]), 8)[0])
-    return Grown(idea, walk.best, final, born)
+    return Grown(idea, walk.best, final, born, tuple(path))
 
 
 def refine(task: tuple) -> dict:
@@ -149,7 +153,7 @@ def refine(task: tuple) -> dict:
         v = engine.decode(numbers, q, b, idea.turbo)
         found, flames = prove.strict(v, q, idea.turbo, b, idea.fuel, given=best and best['burn'])
         value = float(engine.value(found, b)[0])
-        now = {'numbers': numbers, 'value': value, 'burn': float(np.ravel(found['chamber']['burn'])[0]), 'per_kg': float(found['per_kg'][0]), 'power': float(found['power'][0] * b.engines), 'bad': float(found['bad'][0]),
+        now = {'numbers': numbers, 'value': value, 'burn': float(np.ravel(found['chamber']['burn'])[0]), 'score': float(found['score'][0]) if 'score' in found else None, 'per_kg': float(found['per_kg'][0]), 'power': float(found['power'][0] * b.engines), 'bad': float(found['bad'][0]),
                'burned': flames[0]['burned'], 'length': flames[0]['length'], 'misses': {k: float(np.ravel(m)[0]) for k, m in found['misses'].items() if np.ravel(m)[0] > 0.0}}
         steps.append(now)
         if best is None or value < best['value']:
@@ -187,8 +191,8 @@ def evolve(brief: Brief, *, effort: str = 'normal', seed: int = 0, workers: int 
                 ideas.append(idea)
         say(f'{len(ideas)} random engines')
         herd = list(pool.map(grow, [(i, None, 0.25, how['first'], how['many'], seeds(), brief, 'random') for i in ideas]))
-        herd = _best(herd, how['keep'])
-        history.append(_note(0, herd))
+        tried, herd = herd, _best(herd, how['keep'])
+        history.append(_note(0, herd, tried))
         for r in range(how['rounds']):
             tasks = [(g.idea, g.numbers, 0.10, how['later'], how['many'], seeds(), brief, g.born) for g in herd]
             for k in range(how['children']):
@@ -197,16 +201,19 @@ def evolve(brief: Brief, *, effort: str = 'normal', seed: int = 0, workers: int 
                     tasks.append((random_idea(rng, brief), None, 0.25, how['first'] + how['later'], how['many'], seeds(), brief, 'random'))
                 else:
                     tasks.append((child(rng, parent.idea, brief), parent.numbers, 0.14, how['later'], how['many'], seeds(), brief, parent.idea.words()))
-            herd = _best(herd + list(pool.map(grow, tasks)), how['keep'])
-            history.append(_note(r + 1, herd))
+            tried = list(pool.map(grow, tasks))
+            herd = _best(herd + tried, how['keep'])
+            history.append(_note(r + 1, herd, tried))
             say(f'Generation {r + 1}: {herd[0].idea.words()}, {_tell(herd[0], brief)}')
         few = _different(herd, how['finalists'])
         few = sorted(pool.map(grow, [(g.idea, g.numbers, 0.08, how['last'], how['many'], seeds(), brief, g.born) for g in few]), key=lambda g: g.value)
-        history.append(_note(how['rounds'] + 1, few))
+        history.append(_note(how['rounds'] + 1, few, few))
         say(f'{len(few)} finalists go on with pressure waves and flames')
         finalists = sorted(pool.map(refine, [(g, brief, how['turns'], how['slow'], how['few'], seeds()) for g in few]), key=lambda f: f['value'])
+    history[-1].update({'finalists': [{'layout': f['idea'].words(), **{k: f[k] for k in ('value', 'score', 'per_kg', 'power', 'bad', 'misses')}, 'numbers': np.round(f['numbers'], 6).tolist(),
+                                       'steps': [{k: s[k] for k in ('value', 'score', 'per_kg', 'power', 'bad', 'burned', 'length', 'misses')} for s in f['steps']]} for f in finalists]})
     for f in finalists:
-        say(f'{f["idea"].words()}: {f["per_kg"] / 1e3:.2f} kW per kg, {f["power"] / 1e3:.0f} kW' + (f', but {len(f["misses"])} limits missed' if f['bad'] > 0 else ''))
+        say(f'{f["idea"].words()}: ' + ('' if f['score'] is None else f'score {f["score"]:.0f}, ') + f'{f["per_kg"] / 1e3:.2f} kW per kg, {f["power"] / 1e3:.0f} kW' + (f', but {len(f["misses"])} limits missed' if f['bad'] > 0 else ''))
     return {'finalists': finalists, 'history': history, 'judged': count[0]}
 
 
@@ -233,8 +240,12 @@ def _different(herd, count):
 
 
 def _tell(g: Grown, brief: Brief) -> str:
-    return f'{-g.value:.2f} kW per kg' if brief.goal == 'power-to-weight' and g.value < 0 else f'value {g.value:.2f}'
+    if g.value >= 0:
+        return 'still over a limit'
+    return f'{-g.value:.2f} kW per kg' if brief.mix is None else f'score {-g.value / 0.06:.0f}'
 
 
-def _note(r, herd):
-    return {'generation': r, 'herd': [{'layout': g.idea.words(), 'value': round(g.value, 4), 'from': g.born} for g in herd]}
+def _note(r, herd, tried):
+    """One round for the record: who stays, and everything that was tried, with its numbers as places between the least and the most of each (``engine.rows``). Lower values are better."""
+    return {'generation': r, 'herd': [{'layout': g.idea.words(), 'value': round(g.value, 4), 'from': g.born} for g in herd],
+            'tried': [{'layout': g.idea.words(), 'value': round(g.value, 4), 'from': g.born, 'kept': any(g is o for o in herd), 'path': list(g.path), 'numbers': np.round(g.numbers, 5).tolist()} for g in tried]}

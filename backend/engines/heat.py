@@ -95,7 +95,7 @@ def crown(h, T, bore, thick, *, jets=JETS):
 def walls(e: dict, h, T, p_max) -> dict:
     """Temperatures of all walls from the mean coefficient ``h`` of the gas over the cycle and the temperature ``T`` that belongs to it (the mean of h times T over the mean of h)."""
     bore = e['bore']
-    thick = crown_thickness(bore, p_max)
+    thick = crown_thickness(bore, p_max) * e.get('crown_by', 1.0)
     middle, mean, edge, taken, oiled = crown(h, T, bore, thick, jets=e.get('jets', JETS))
     head, wet = np.full_like(h, 480.0), 0.0
     deck = np.maximum(0.085 * bore, 0.006)

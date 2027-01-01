@@ -46,14 +46,14 @@ def ignite(found: dict, trace: dict, k: int, q: Layout, *, tumble: float, chambe
     return flame.burn(shape, state, rpm=float(found['rpm'][k]), tumble=tumble)
 
 
-def strict(v: dict, q: Layout, turbo: bool, brief, fuel_kind: int, *, rounds: int = 2, given: float | None = None) -> tuple[dict, list]:
-    """``engine.judge`` with waves and with each engine's own flame. Returns what it found and the flames."""
+def strict(v: dict, q: Layout, turbo: bool, brief, fuel_kind: int, *, rounds: int = 2, given: float | None = None, use: bool | None = None) -> tuple[dict, list]:
+    """``engine.judge`` with waves and with each engine's own flame. Returns what it found and the flames. ``use``: as in ``engine.judge``."""
     v = {**v, 'given': dict(v.get('given', {}))}
     n = len(v['bore'])
     flames, scale = [], np.full(n, given or 1.0)
     for r in range(rounds):
         v['given']['burn'] = scale
-        found = engine.judge(v, q, turbo, brief, fuel=fuel_kind, pipes='waves', cycles=7, detail=True, second=r == rounds - 1, trace=True)
+        found = engine.judge(v, q, turbo, brief, fuel=fuel_kind, pipes='waves', cycles=7, detail=True, second=r == rounds - 1, trace=True, use=use if r == rounds - 1 else False)
         flames = [ignite(found, found['cycle']['trace'], k, q, tumble=brief.tumble) for k in range(n)]
         lengths = np.array([f['length'] if np.isfinite(f['length']) else 140.0 for f in flames])
         if r < rounds - 1:
@@ -67,6 +67,8 @@ def strict(v: dict, q: Layout, turbo: bool, brief, fuel_kind: int, *, rounds: in
     found['per_kg'] = found['per_kg'] * whole / (whole + ring * brief.engines)
     found['weight'] = {**found['weight'], 'crankshaft damper': ring, 'all': found['weight']['all'] + ring}
     found['mass'] = found['weight']['all']
+    if 'score' in found:
+        found['score'] = engine.score(found, brief.mix or engine.GOALS['all'])  # the damper weighs something too
     found['bad'] = sum(np.maximum(np.nan_to_num(m, nan=9.0), 0) for m in found['misses'].values())
     found['lazy'] = lazy
     return found, flames
@@ -81,13 +83,15 @@ def band() -> dict:
     mass = np.array([r['published_kg'] / r['mass_kg'] for r in rows if r['published_kg']])
     both = np.array([r['published_kw'] / r['published_kg'] / (r['power_kw'] / r['mass_kg']) for r in tuned if r['published_kg']])
     pick = lambda x: {'low': float(np.quantile(x, 0.1)), 'middle': float(np.median(x)), 'high': float(np.quantile(x, 0.9)), 'engines': len(x)}  # noqa: E731
-    return {'power': pick(power), 'mass': pick(mass), 'per_kg': pick(both)}
+    lasting = json.loads(Path(__file__).with_name('checked_life.json').read_text(encoding='utf-8'))
+    hours = np.array([r['published_hours'] / r['hours'] for r in lasting if r['duty'] != 'road'])  # nobody plans to rebuild a road car's engine, so those say only that it lasts longer
+    return {'power': pick(power), 'mass': pick(mass), 'per_kg': pick(both), 'hours': pick(hours)}
 
 
 def prove(v: dict, q: Layout, turbo: bool, brief, fuel_kind: int = 0, *, tune: control.Tune | None = None, say=lambda text: None) -> dict:
     """Everything about one engine (arrays of length 1)."""
     say('Running the pipes with pressure waves and the flame in its chamber')
-    found, flames = strict(v, q, turbo, brief, fuel_kind)
+    found, flames = strict(v, q, turbo, brief, fuel_kind, use=True)
     lazy = found['lazy'][0]
     kind, rpm = FUELS[fuel_kind], float(found['rpm'][0])
     say('Finding how hot the metal gets')
@@ -131,6 +135,9 @@ def prove(v: dict, q: Layout, turbo: bool, brief, fuel_kind: int = 0, *, tune: c
     if 'head' in bent:
         h = bent['head']
         checks.append({'name': 'The head between its exhaust valves does not stay bent after the heat', 'passed': h['squeezed'] <= h['yields'], 'says': f'squeezed with {h["squeezed"] / 1e6:.0f} MPa at {h["spot"] - 273:.0f} C, it takes {h["yields"] / 1e6:.0f}'})
+    if 'oil film' not in misses:
+        thin = float(found['use']['film'][0])
+        checks.append({'name': _WORDS['oil film'], 'passed': thin >= brief.limit('film') * 0.98, 'says': f'{thin * 1e6:.1f} thousandths of a mm at the thinnest, limit {brief.limit("film") * 1e6:.1f}'})
     checks += line['checks']
     for label, r in zip(('idling', 'at a third of full speed', 'at full power', 'speeding up fast', 'at the highest speed'), timing):
         bad = [c for c in r['checks'] if not c['passed']]
@@ -141,7 +148,7 @@ def prove(v: dict, q: Layout, turbo: bool, brief, fuel_kind: int = 0, *, tune: c
             'passed': all(c['passed'] for c in checks), 'band': band(), 'fuel': kind}
 
 
-_WORDS = {'power': 'Gives the least power asked for', 'too much power': 'Gives no more power than a car can use', 'piston speed': 'Pistons no faster than in engines that last', 'knock': 'The last gas does not light itself', 'piston too hot': 'The piston stays cool enough to keep its strength', 'head too hot': 'The head stays cool enough between the exhaust valves',
+_WORDS = {'oil film': 'Oil keeps the shaft off its bearings', 'power': 'Gives the least power asked for', 'too much power': 'Gives no more power than a car can use', 'piston speed': 'Pistons no faster than in engines that last', 'knock': 'The last gas does not light itself', 'piston too hot': 'The piston stays cool enough to keep its strength', 'head too hot': 'The head stays cool enough between the exhaust valves',
           'valve springs': 'The valves follow their cams', 'valve meets piston': 'Valves stay clear of the piston', 'two intake valves side by side': 'The valves have room in the bore', 'room between cylinders': 'Cylinders stay clear of each other',
           'shaft and rods pass bores and pistons': 'Shaft and rods have room to turn between bores and pistons', 'electrics': 'The car gives the electricity it needs', 'balance of the car': 'The front wheels keep enough weight', 'room for the seats': 'Leaves room for the seats', 'tank': 'The tank lasts at full power', 'length': 'Not longer than the bay', 'width': 'Not wider than the bay', 'height': 'Not taller than the bay', 'shaft strength': "The crankshaft's fillets hold for ever",
           'shaft twist': 'The crankshaft is stiff enough in twist', 'shaft rings': 'The crankshaft stands its own twisting at every speed', 'shaking': 'Shakes no more than allowed', 'exhaust heat': 'Exhaust no hotter than turbines stand', 'compressor': 'One stage of compressor gives the pressure',

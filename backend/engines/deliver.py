@@ -7,13 +7,14 @@ from pathlib import Path
 
 import numpy as np
 
-from . import control, dyno, engine, fuel, motion, scene
+from . import control, dyno, engine, fuel, life, motion, scene
+from .gas import LHV
 from .layout import Layout, name
 
 SPARKS = (-12, -8, -4, 0, 4, 8, 12)  # degrees earlier than the first map
 MIXTURES = (-20, -10, 0, 10, 20)  # % more fuel
 NOTE = ('A prediction, not a measurement. The parts are drawn from the sizes that the loads ask for: heads, cams, covers, cooling channels and turbochargers are weighed but not drawn. Not simulated: the flow inside '
-        'the cylinder, how block, heads and valve gear shake, how the heat bends block, bores and valves, oil films and wear, sealing, exhaust clean-up and noise. This engine is not ready to build.')
+        'the cylinder, how block, heads and valve gear shake, how the heat bends block, bores and valves, wear of valve gear and turbochargers, sealing, exhaust clean-up and noise. This engine is not ready to build.')
 
 
 def _one(x) -> float:
@@ -41,6 +42,41 @@ def likely(proof: dict, engines: int = 1) -> dict:
     return {'kw': kw, 'kg': kg, 'kw_per_kg': kw / kg, 'power': [kw * b['power'][k] for k in ('low', 'middle', 'high')], 'mass': [kg * b['mass'][k] for k in ('low', 'middle', 'high')], 'per_kg': [kw / kg * b['per_kg'][k] for k in ('low', 'middle', 'high')]}
 
 
+def lasts(proof: dict) -> list:
+    """Hours to a rebuild on its duty with the range in which real engines lay against the model: low, middle, high."""
+    return [_one(proof['found']['use']['hours']) * proof['band']['hours'][k] for k in ('low', 'middle', 'high')]
+
+
+def aim(brief) -> str:
+    if brief.mix is None:
+        return 'the most power for its weight'
+    return ', '.join(f'{SHORT[k]} {w:.0%}' for k, w in brief.mix.items() if w)
+
+
+SHORT = {'weight': 'power for its weight', 'curve': 'power curve', 'fuel': 'fuel at full power', 'use': 'fuel over a day', 'life': 'life'}
+# every factor that engines are compared by, and how it counts here
+COUNTS = (('Power for the weight', 'in the score'), ('Torque and power curve', 'in the score, as the mean power from 40 % of full speed up; at half speed also a limit'), ('Brake thermal efficiency and fuel consumption', 'in the score twice: at full power, and over a day of its duty'),
+          ('Reliability', 'in the score, as hours to a rebuild on its duty; the crankshaft has to last for ever'), ('Mechanical stress', 'through the hours of bearings, rods and pistons; the crankshaft and the oil film are limits'),
+          ('Thermal management', 'limits for piston, head, exhaust, radiators and charge coolers; a hot piston also costs hours'), ('Peak cylinder pressure', 'through the weight of the parts, their hours and knock. More of it is not better in itself'),
+          ('Volumetric efficiency', 'through the power it makes'), ('Engine mass', 'through the power for the weight'), ('Displacement', 'through weight and room'), ('Operating limits', 'limits: piston speed, valve springs, knock, boost, twist, shaking, clearances, room in the car'))
+
+
+def day(proof: dict, brief) -> str:
+    """The score and what is behind it, as a part of the scorecard."""
+    f, mix = proof['found'], brief.mix or engine.GOALS['all']
+    use, got = f['use'], engine.factors(f)
+    show = {'weight': ('W/kg', 1, '.0f'), 'curve': ('of full power', 1, '.2f'), 'fuel': ('of the heat in the fuel', 1, '.1%'), 'use': ('of the heat in the fuel', 1, '.1%'), 'life': (f'= h / (h + {engine.HOURS:.0f})', 1, '.2f')}
+    lines = [f'## Score: {_one(engine.score(f, mix)):.0f}', '', '100 is an engine that is as good as every yardstick. The weight says what a share is worth.' + (' This engine was searched for power for weight alone.' if brief.mix is None else ''), '', '| | Predicted | Yardstick | Weight |', '|---|---|---|---|',
+             *(f'| {SHORT[k][0].upper() + SHORT[k][1:]} | {_one(got[k]):{show[k][2]}} {show[k][0]} | {engine.YARD[k]:{show[k][2]}} | {w:.0%} |' for k, w in mix.items()), '', '| Factor | How it counts |', '|---|---|', *(f'| {a} | {b} |' for a, b in COUNTS), '']
+    duty = life.DUTIES[brief.duty]
+    low, middle, high = lasts(proof)
+    lines += ['## How long it lasts', '', f'As {duty.name}: ' + ', '.join(f'{w * 100:g} % of the time at {s * 100:g} % of full speed and {load * 100:g} % of full load' for w, s, load in duty.points) + f'. Cold starts an hour: {duty.starts:g}.', '',
+              f'Hours to a rebuild: likely {middle:,.0f} ({low:,.0f} to {high:,.0f}), about {middle * duty.kmh:,.0f} km at {duty.kmh:.0f} km/h. The range is how the published hours of real engines lay against this model; a new kind of engine can lie further off.', '',
+              '| Part | Hours, predicted |', '|---|---|', *(f'| {k[0].upper() + k[1:]} | {"more than 100,000" if _one(x) > 1e5 else format(_one(x), ",.0f")} |' for k, x in sorted(use['parts'].items(), key=lambda kv: _one(kv[1]))), f'| All together | {_one(use["hours"]):,.0f} |', '',
+              f'Thinnest oil film: {_one(use["film"]) * 1e6:.1f} thousandths of a mm, with oil at {_one(use["film_T"]) - 273:.0f} C. Fuel on such a day: {_one(use["fuel_kg_h"]) * brief.engines:.0f} kg an hour.', '']
+    return '\n'.join(lines)
+
+
 def words(q: Layout, turbo: bool, engines: int) -> str:
     text = name(q)
     return ('Two engines, each a ' if engines == 2 else '') + (text if engines == 2 else text[0].upper() + text[1:]) + (', turbocharged' if turbo else ', naturally aspirated')
@@ -56,7 +92,9 @@ def facts(proof: dict, v: dict, q: Layout, brief) -> list:
             ['Greatest torque, predicted', f'{proof["curve"]["torque"][peak] * brief.engines:,.0f} Nm at {proof["curve"]["rpm"][peak]:,.0f} rpm'],
             ['Size', f'{_one(f["litres"]):.2f} l, {_one(v["bore"]) * 1e3:.1f} x {_one(v["stroke"]) * 1e3:.1f} mm'], ['Compression', f'{_one(v["ratio"]):.1f}'],
             ['Length, width, height', ' x '.join(f'{_one(f["sized"][k]) * 1e3:.0f}' for k in ('length', 'width', 'tall')) + ' mm'], ['Greatest pressure in a cylinder', f'{_one(c["p_max"]) / 1e5:.0f} bar'],
-            ['Fuel into work, full power', f'{_one(f["efficiency"]):.1%}'], ['Fuel into work, best at half load', f'{best:.1%}'], ['The flame takes', f'{proof["flame"]["length"]:.0f} degrees (10 to 90 %)'],
+            ['Air drawn in over its size, full power', f'{_one(c["filling"]):.2f} (volumetric efficiency, against the air outside)'], ['Mean power from 40 % of full speed up', f'{_one(f["use"]["pull"]):.0%} of full power'],
+            ['Fuel into work, full power', f'{_one(f["efficiency"]):.1%} of all the fuel, {3.6e9 / (_one(f["efficiency"]) * LHV[int(_one(f["chamber"]["fuel"]))]):.0f} g/kWh'], ['of the fuel that finds air', f'{_one(f["efficiency_burned"]):.1%}'],
+            ['Fuel into work, best at half load', f'{best:.1%}'], ['Fuel into work, a day of its duty', f'{_one(f["use"]["efficiency"]):.1%}'], ['Hours to a rebuild, likely', '{1:,.0f} ({0:,.0f} to {2:,.0f})'.format(*lasts(proof))], ['The flame takes', f'{proof["flame"]["length"]:.0f} degrees (10 to 90 %)'],
             ['Hottest metal: piston, head', f'{proof["section"]["hottest"] - 273:.0f}, {proof["metal"]["head_spot"] - 273:.0f} C']]
     if f['twist'][0]:
         r = f['twist'][0]
@@ -79,7 +117,7 @@ def page(proof: dict, v: dict, q: Layout, turbo: bool, brief, fuel_kind: int, tu
         for side, middle in (('in', _one(e['mid_in'])), ('ex', 720 - _one(e['mid_ex']))):
             away = (turn - middle + 360) % 720 - 360
             trace[f'lift_{side}'] = np.round(motion.lift_shape(away / (_one(e[f'open_{side}']) / 2)) * _one(e[f'lift_{side}']), 5).tolist()
-    data = {'title': words(q, turbo, brief.engines), 'about': f'Evolved by Mirum from random engines, for the most power for its weight on {proof["fuel"]}.' + (' One of the two is shown.' if brief.engines == 2 else ''), 'facts': facts(proof, v, q, brief),
+    data = {'title': words(q, turbo, brief.engines), 'about': f'Evolved by Mirum from random engines on {proof["fuel"]}, for {aim(brief)}.' + (' One of the two is shown.' if brief.engines == 2 else ''), 'facts': facts(proof, v, q, brief),
             'weights': [[key[0].upper() + key[1:], f'{_one(x):.1f} kg'] for key, x in sorted(f['weight'].items(), key=lambda kv: -_one(kv[1])) if key != 'all' and _one(x) > 0.05] + [['All', f'{_one(f["weight"]["all"]):.1f} kg']],
             'checks': [{'name': c['name'], 'passed': bool(c['passed']), 'says': str(c['says'])} for c in proof['checks']], 'notes': NOTE, 'rpm': _one(f['rpm']), 'scene': scene.scene(q, f), 'trace': {**trace, 'step': step},
             'twist': _twist_curves(f['twist'][0]), 'tune': tuned or grid(proof, v, q, turbo, brief, fuel_kind)}
@@ -137,7 +175,7 @@ def scorecard(proof: dict, v: dict, q: Layout, turbo: bool, brief) -> str:
     for what, rows in proof['car']['links'].items():
         lines += [f'### {what[0].upper() + what[1:]}', '', '| | | Limit | |', '|---|---|---|---|', *(f'| {r["what"]} | {r["value"]:.4g} {r["unit"]} | {"" if r["limit"] is None else r["limit"]} | {r["how"]} |' for r in rows), '']
     lines += twisting(proof['found']['twist'][0]) + ringing(proof['found']['shake']) + bending(proof['found']['warp'])
-    lines += ['## Weight', '', '| Part | kg |', '|---|---|', *(f'| {k} | {_one(x):.1f} |' for k, x in proof['found']['weight'].items()), '']
+    lines += [day(proof, brief), '## Weight', '', '| Part | kg |', '|---|---|', *(f'| {k} | {_one(x):.1f} |' for k, x in proof['found']['weight'].items()), '']
     return '\n'.join(lines)
 
 
@@ -152,13 +190,13 @@ def write(proof: dict, v: dict, q: Layout, turbo: bool, brief, fuel_kind: int, o
     """Every file, as (name, what it is)."""
     out.mkdir(parents=True, exist_ok=True)
     bare = {k: x for k, x in v.items() if k != 'given'}
-    saved = {**engine.record(bare, 0, q, turbo, brief, fuel_kind), 'engines': brief.engines, 'power_w': brief.power, 'most_w': brief.most}
+    saved = {**engine.record(bare, 0, q, turbo, brief, fuel_kind), 'engines': brief.engines, 'power_w': brief.power, 'most_w': brief.most, 'goal': brief.goal, 'weights': dict(brief.weights), 'duty': brief.duty}
     (out / 'engine.json').write_text(engine.dumps(saved), encoding='utf-8')
     (out / 'tune.json').write_text(proof['tune'].dumps(), encoding='utf-8')
     (out / 'scorecard.md').write_text(scorecard(proof, v, q, turbo, brief), encoding='utf-8')
     (out / 'engine.html').write_text(page(proof, v, q, turbo, brief, fuel_kind), encoding='utf-8')
     curve = proof['curve']
-    _table(out / 'curve.csv', [{'rpm': round(r), 'power_kw': round(p / 1e3, 1), 'torque_nm': round(m, 1), 'efficiency': round(n, 4), 'spark_deg': round(-s, 1), 'knock_took_deg': round(k, 1)}
+    _table(out / 'curve.csv', [{'rpm': round(r), 'power_kw': round(p / 1e3, 1), 'torque_nm': round(m, 1), 'efficiency': round(n, 4), 'fuel_g_kwh': round(3.6e9 / (n * LHV[fuel_kind])) if n > 0 else '', 'spark_deg': round(-s, 1), 'knock_took_deg': round(k, 1)}
                               for r, p, m, n, s, k in zip(curve['rpm'], curve['power'], curve['torque'], curve['efficiency'], curve['cycle']['spark'], curve['cycle']['pulled'])])
     _table(out / 'fuel-line.csv', fuel.table(proof['fuel_system']))
     _table(out / 'car.csv', [{'link': link, **{k: r[k] for k in ('what', 'value', 'unit', 'limit', 'kept', 'how')}} for link, rows in proof['car']['links'].items() for r in rows])
