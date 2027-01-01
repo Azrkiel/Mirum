@@ -55,6 +55,7 @@ The Jesko's crankshaft and pistons are lighter than the model dares: its maker k
 - An ideal cycle, burned at once and without losses, gives 0.471 of the fuel's heat as work at a compression of 11; Cantera gives 0.471. Within 1 % at two more compressions and mixtures.
 - Halving the step of the shaft changes the result by less than 2 %. Cells of 12 mm instead of 30 mm in the pipes change the filling by less than 0.3 %.
 - The balance of layouts agrees with the textbooks: a straight four shakes twice a turn, a straight six, a V8 with crossed throws and a V12 do not.
+- The crankshaft's twisting repeats all eight frequencies of a published six-cylinder shaft, and its stiffness lies within 4 % of finite elements. [vibration.md](vibration.md) has the rest.
 - The quick burning curve repeats 107 flames in random engines within 9 % (rms).
 
 There is no published open data here for a ring of cylinders round a wobble plate, or for a high-speed opposed-piston petrol engine, so results for those two kinds are less sure than the range says.

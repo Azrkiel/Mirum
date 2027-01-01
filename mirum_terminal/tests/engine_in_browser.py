@@ -52,6 +52,10 @@ def use(browser, view, pictures):
     page.check('#walls')
     page.check('#gas')
 
+    # The crankshaft's twist is drawn, without and with its damper where it has one.
+    twist = page.evaluate('data.twist')
+    assert page.locator('#twist polyline').count() == (0 if twist is None else 2 if twist['held'] else 1)
+
     # A tuner moves the maps: a later spark gives less, and going back gives what was there.
     first, curve = page.locator('#tuned').inner_text(), page.locator('#power polyline').nth(1).get_attribute('points')
     assert 'as with the first maps' in first

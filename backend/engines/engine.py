@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from . import car, cycle, friction, heat, motion, parts
+from . import car, cycle, friction, heat, motion, parts, twist
 from .gas import FUELS
 from .layout import Layout, name, turning
 
@@ -62,7 +62,7 @@ LIMITS = {
     'half_torque': 0.60,  # torque at half the speed over the torque at full power
     'shake': 25.0,  # m/s2 of the whole engine from what counterweights cannot hold, rms
     'pressure_ratio': 3.7,  # one stage of compressor
-    'twist': 2.2,  # first own frequency of the shaft's twist over its turns per second
+    'twist': 1.6,  # first own frequency of the shaft's twist over its turns per second: the strong orders up to 1.5 stay above all speeds. twist.py looks at the others for a finalist
 }
 
 
@@ -139,6 +139,8 @@ def judge(v: dict, q: Layout, turbo: bool, brief: Brief, *, fuel: int | None = N
     turns = 120.0 if not q.two_stroke else 60.0
     top = 1.05 * rpm
     sized = parts.size(q, {**e, 'p_max': r['p_max'] * 1.12, 'rpm_max': top, 'bmep': np.maximum(r['imep'], 1e5)}, grade, turn=turn)
+    if q.kind != 'ring':
+        sized['twist_hz'] = twist.first(q, sized, e, grade.name)
     rub = {'bore': e['bore'], 'stroke': e['stroke'], 'cylinders': q.cylinders * ends, 'main': sized['main'], 'main_width': sized['main_width'], 'mains': sized['mains'], 'pin': sized['pin'], 'pin_width': sized['rod_width'],
            'pins': q.cylinders * ends, 'seals': q.shafts, 'ratio': e['ratio'], 'inlet': e['p_plenum'] / 1.013e5, 'lift': np.maximum(e['lift_in'], 1e-4), 'valves': 0 if q.kind == 'opposed' else 4 * q.cylinders,
            'cam_bearings': 2 * q.cylinders + 2 * q.spokes * q.shafts, 'follower': 'dlc'}

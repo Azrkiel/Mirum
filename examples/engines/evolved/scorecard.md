@@ -1,6 +1,6 @@
 # Star of 12 in 3 rows, turbocharged
 
-A prediction, not a measurement. The parts are drawn from the sizes that the loads ask for: heads, cams, covers, cooling channels and turbochargers are weighed but not drawn. Not simulated: the flow inside the cylinder, oil films and wear, sealing, exhaust clean-up and noise. This engine is not ready to build.
+A prediction, not a measurement. The parts are drawn from the sizes that the loads ask for: heads, cams, covers, cooling channels and turbochargers are weighed but not drawn. Not simulated: the flow inside the cylinder, how other parts than the crankshaft shake, how the heat bends the parts, oil films and wear, sealing, exhaust clean-up and noise. This engine is not ready to build.
 
 | | |
 |---|---|
@@ -9,7 +9,7 @@ A prediction, not a measurement. The parts are drawn from the sizes that the loa
 | predicted | 1321 kW at 15,516 rpm |
 | Weight, predicted | 219 kg |
 | Power for its weight, likely | 5.2 kW/kg |
-| likely range | 4.3 to 7.2 kW/kg |
+| likely range | 4.2 to 7.2 kW/kg |
 | Greatest torque, predicted | 781 Nm at 16,290 rpm |
 | Size | 2.49 l, 74.6 x 47.4 mm |
 | Compression | 10.3 |
@@ -20,8 +20,10 @@ A prediction, not a measurement. The parts are drawn from the sizes that the loa
 | Fuel into work, best at half load | 36.2% |
 | The flame takes | 41 degrees (10 to 90 %) |
 | Hottest metal: piston, head | 348, 231 C |
+| Crankshaft: twists by itself at | 946 Hz, 13 % less to 10 % more |
+| Crankshaft: damper at its front | 0.22 kg, tuned to 901 Hz |
 
-## Checks: 55 of 55 passed
+## Checks: 57 of 57 passed
 
 | Check | | |
 |---|---|---|
@@ -55,6 +57,8 @@ A prediction, not a measurement. The parts are drawn from the sizes that the loa
 | The flame reaches the mixture before the exhaust opens | ok |  |
 | The flame also crosses with 30 % less turbulence | ok | 99% burned |
 | Eddies do not tear the flame | ok |  |
+| The crankshaft stands its own twisting at every speed | ok | rings at 946 Hz, the worst speed is 15,253 rpm, reserve 1.90 with a damper of 0.22 kg |
+| The crankshaft stands its twisting with a cylinder that does not fire | ok | reserve 1.86 at 15,222 rpm |
 | The piston's whole section stays cool enough, by finite volumes | ok | 348 C at the crown, 310 C at the first ring, limit 350 |
 | Every joint leads from the tank to an injector and stands its pressure | ok |  |
 | Fuel reaches the high-pressure pumps without boiling in the line | ok | 5.6 bar arrives, it boils below 1.6 |
@@ -108,8 +112,8 @@ A prediction, not a measurement. The parts are drawn from the sizes that the loa
 
 | | | Limit | |
 |---|---|---|---|
-| weight carried | 218.7 kg |  |  |
-| load of each of four mounts in a crash | 34.71 kN |  | 40 g forwards, torque in first gear |
+| weight carried | 218.9 kg |  |  |
+| load of each of four mounts in a crash | 34.72 kN |  | 40 g forwards, torque in first gear |
 | screw for it, 10.9 steel | 12 mm | 14 | one each, in shear |
 | shaking that is left | 1.187e-14 m/s2 | 25.0 | of the engine alone, at full speed |
 
@@ -176,7 +180,7 @@ A prediction, not a measurement. The parts are drawn from the sizes that the loa
 | | | Limit | |
 |---|---|---|---|
 | crush space behind the engine | 0.62 m | 0.5 | for the 50 km/h rear crash of UN R153, gearbox included |
-| engine pushed at the bulkhead | 85.83 kN |  | 40 g, the mounts hold it |
+| engine pushed at the bulkhead | 85.92 kN |  | 40 g, the mounts hold it |
 
 ### On the road
 
@@ -187,6 +191,28 @@ A prediction, not a measurement. The parts are drawn from the sizes that the loa
 | 0 to 300 km/h | 7.846 s |  |  |
 | 400 m from standing | 8.59 s |  |  |
 | top speed | 497.7 km/h |  | if the tyres allow it |
+
+## How the crankshaft twists
+
+Its own frequencies: 946, 2382, 3379 Hz. Assumed: how much the steel and the oil damp it, and how heavy flywheel and clutch are; docs/engines/vibration.md says what that leaves open.
+
+| | Worst speed, rpm | Twist there, degrees either way | Torque, Nm either way | Reserve (1.15 asked) | Reserve with little damping and the frequency 13 % lower or 10 % higher (1 asked) |
+|---|---|---|---|---|---|
+| As it is | 14,193 | 0.92 | 4,095 | 0.82 | 0.51 |
+| With a ring of 0.22 kg on rubber at the front | 15,253 | 0.29 | 1,493 | 1.90 | 1.38 |
+
+Speeds that ring it, without a damper:
+
+| Order | rpm | Twist from this order, degrees either way |
+|---|---|---|
+| 4 | 14,184 | 0.76 |
+| 5.5 | 10,316 | 0.51 |
+| 6.5 | 8,729 | 0.31 |
+| 4.5 | 12,608 | 0.27 |
+| 3.5 | 16,210 | 0.23 |
+| 8 | 7,092 | 0.12 |
+| 7.5 | 7,565 | 0.06 |
+| 12 | 4,728 | 0.05 |
 
 ## Weight
 
@@ -208,5 +234,6 @@ A prediction, not a measurement. The parts are drawn from the sizes that the loa
 | flywheel, starter, generator | 10.6 |
 | screws and seals | 1.9 |
 | turbochargers | 27.7 |
-| all | 218.7 |
+| all | 218.9 |
 | air springs | 3.2 |
+| crankshaft damper | 0.2 |
