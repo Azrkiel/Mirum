@@ -8,6 +8,7 @@ import numpy as np
 
 from .forms import ball, bent, box, fuse, loft, mirrored, one, plate, rod
 from .route import Room
+from .drawn import Placed
 from .solids_power import engine, gearbox, place, turbo
 
 MM = 1e3
@@ -142,11 +143,15 @@ def frames(car, room: Room, gear: dict) -> list:
             start = (wall + 14, s * (half - (40 if k == 0 else 8)), z_a)
             past = (a['tank'][1] * MM + 60, start[1], z_a) if car.plan.place != 'rear' else (wall + 40, start[1], z_a)
             ways = []
-            for up in (0, 45, 90, -35) if k else (0, -15, 15, -30, 30):  # the lower tubes pass over the wishbones or under them, the upper ones past the springs, wherever there is most room
-                mid = (gx[0] - 20 if car.plan.place != 'rear' else gx[0] + 40, s * out_w, (z_a + z_b) / 2 + up)
-                end = (min(a['rear'] * MM - 60, gx[1] - 60), s * (y_box + 22), z_b + up)
+            tries = [(up, 0.0, 0.0) for up in ((0, 45, 90, -35) if k else (0, -15, 15, -30, 30))]
+            if gear.get('drawn'):  # past turbochargers and pipes as they really are
+                tries = [(up, wide, on) for up in range(-120, 181, 20) for wide in range(-40, 221, 20) for on in (0.0, 120.0, 240.0)]
+            for up, wide, on in tries:  # the lower tubes pass over the wishbones or under them, the upper ones past the springs, wherever there is most room
+                mid = (gx[0] - 20 + on if car.plan.place != 'rear' else gx[0] + 40, s * (out_w + wide), (z_a + z_b) / 2 + up)
+                end = (min(a['rear'] * MM - 60, gx[1] - 60), s * (y_box + 22), z_b + (up if not gear.get('drawn') else float(np.clip(up, -30, 60))))
                 p = np.concatenate([np.linspace(past, mid, 25), np.linspace(mid, end, 40)[:-12]])
-                ways.append((sum(int((~np.array([room.fits([q + (0, dy, dz)]) for q in p])).sum()) for dy, dz in ((0, 16), (0, -16), (16, 0), (-16, 0))), abs(up), mid, end))
+                around = np.concatenate([p + (0, dy, dz) for dy, dz in ((0, 16), (0, -16), (16, 0), (-16, 0))])
+                ways.append((int(room.blocked(around).sum()), abs(up) + 0.5 * abs(wide) + 0.1 * on, mid, end))
             _, _, mid, end = min(ways)
             out.append((f'rear frame, {"upper" if k == 0 else "lower"} {name}', bent([start, past, mid, end], 20 if car.plan.carbon else 15, 70), of))
     last = max(gx[1], a.get('rear_engine', (0, 0))[1] * MM)
@@ -226,6 +231,9 @@ def heart(car, room: Room, reductions) -> tuple[list, dict]:
     made, gear = gearbox(car, reductions)
     out += made
     drawn, ends = engine(car.card)
+    real = (car.card.get('drawn') or {}).get('cubes')
+    if real:  # its pipes are drawn with it
+        drawn, ends = [q for q in drawn if not q[0].startswith(('inlet box', 'exhaust manifold', 'case of the cam'))], []
     for key in ('front_engine', 'rear_engine'):
         if key not in a:
             continue
@@ -237,6 +245,9 @@ def heart(car, room: Room, reductions) -> tuple[list, dict]:
             m = np.array(where.toTuple()[0]), 1 if (a['gearbox'][0] + a['gearbox'][1]) / 2 > sum(a[key]) / 2 or key == 'front_engine' else -1
             turn = np.array([[0, 0, m[1]], [m[1], 0, 0], [0, 1, 0]], float)
             ports += [(tag, kind, turn @ p + m[0], turn @ w) for kind, p, w in ends]
+            if real:
+                gear['drawn'] = Placed(car.card['drawn'], turn, m[0])
+                gear['drawn'].take(room)
     gear['ports'] = ports
     if car.plan.place == 'front':  # the engine's power runs back through the tunnel, in a tube that keeps its shaft from whipping
         ends = np.array([[a['front_engine'][1] * MM + 4, 0, a['shaft'] * MM], [gear['start'] - 2, 0, gear['crank']]])

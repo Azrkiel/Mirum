@@ -189,8 +189,8 @@ class Built:
         wall_ = wall
         wall = wall + slab
         ahead = 0.055  # water and oil go in here
-        if drawn:  # a drawn engine has its pumps in front of its face; the tank has a pocket for them as deep as it can, and is longer by what that takes
-            pocket = float(np.clip(min(drawn['ahead'], tank_long - 0.05), 0.0, None))
+        if drawn:  # a drawn engine has its pumps in front of its face; the tank has a pocket for them as deep as it can, and is longer by what that takes. Between tank and face the pipes still need their way
+            pocket = float(np.clip(min(drawn['ahead'] + 0.010 - ahead, tank_long - 0.05), 0.0, None))
             out['pocket'] = pocket
             tank_long += pocket * drawn['pocket'] / (1.05 * 0.40)
             ahead = drawn['ahead'] + 0.010 - pocket

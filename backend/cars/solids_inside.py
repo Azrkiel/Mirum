@@ -105,6 +105,10 @@ def services(car, room: Room, gear: dict, wiring: dict) -> tuple[list, list]:
     # ---- tank first: it has the one place between the people and what is behind them
     tank = a['tank']
     whole = box((tank[0] * MM + 4, tank[1] * MM - 4), (-500, 500), (floor + 2, floor + 434), 22).cut(box((tank[0] * MM - 9, tank[1] * MM + 9), (-68, 68), (floor - 9, max(floor + 170, max(shaft, gear['crank']) + 50 if p.place == 'front' else 0)), 0))  # loom and pipes go through under its middle
+    real = gear.get('drawn')
+    if real:  # a pocket for what stands in front of the engine
+        for y, z in real.ahead(tank[0] * MM, tank[1] * MM):
+            whole = whole.cut(box((tank[1] * MM - a['pocket'] * MM, tank[1] * MM + 9), y, z))
     add('fuel tank', one(whole), 'tank')
     ends = motors(car, room, gear, out, lost) if p.hybrid else {}
     if spine:  # battery and boxes have the tunnel, and pipes and wires pass over them
@@ -146,8 +150,10 @@ def services(car, room: Room, gear: dict, wiring: dict) -> tuple[list, list]:
     behind = e1 if gear['way'] > 0 or p.place == 'front' else e0
     y_out = a['engine_wide'] / 2 * MM
     gas = {}
+    if real:
+        gas = {side: real.end(f'generator {name}', 34) for side, name in ((1, 'left'), (-1, 'right'))}
     exs = sorted((q for q in ports if q[1] == 'ex'), key=lambda q: -q[2][1])
-    if c['turbo']:
+    if c['turbo'] and not real:
         for side, name in ((1, 'left'), (-1, 'right')):
             at = room.settle((236, 172, 172), (behind + 60, side * y_out, shaft + 40), weigh=(1, 1.4, 1), reach=(900, 1e9, 1e9)) if side > 0 else room.settle((236, 172, 172), (behind + 60, side * y_out, shaft + 40), weigh=(1, 1.4, 1), reach=(900, 1e9, 1e9))
             if at is None:
@@ -160,7 +166,9 @@ def services(car, room: Room, gear: dict, wiring: dict) -> tuple[list, list]:
         high_voltage(car, room, ends, gas, out, lost)
     # the hot side first: its pipes are thick and short
     ends = []
-    if gas:
+    if real:
+        ends = [(side, real.end(f'gas {name}', 4)) for side, name in ((1, 'left'), (-1, 'right'))]
+    elif gas:
         for n, (tag, _, q, w) in enumerate(exs, 1):
             side = 1 if q[1] > 5 or (abs(q[1]) <= 5 and n % 2) else -1
             side = side if side in gas else next(iter(gas))
@@ -192,7 +200,9 @@ def services(car, room: Room, gear: dict, wiring: dict) -> tuple[list, list]:
             _line(room, out, f'tail pipe, {name}', quiet + (112, s * 120, 0), (tail - 4, s * 120, tail_z), 38, 'hot', lost=lost, open_=60)
     # ---- the cold side
     ins = [q for q in ports if q[1] == 'in']
-    for n, (side, t) in enumerate(gas.items()):
+    if real:
+        cold(car, room, real, spots, out, lost)
+    for n, (side, t) in enumerate(gas.items() if not real else ()):
         name = 'left' if side > 0 else 'right'
         spot = spots.get(f'cooler {name}')
         clean = room.settle((190, 150, 150), t + (-230, side * 60, 90), reach=(900, 1e9, 1e9))
@@ -216,10 +226,17 @@ def services(car, room: Room, gear: dict, wiring: dict) -> tuple[list, list]:
     middles = [('', 0.0)] if p.place != 'pair' else [(f', {n} engine', s * (a['engine_wide'] / 4 * MM + 12)) for n, s in (('left', 1), ('right', -1))]
     face = front_end - s_front * 8  # pipes for water, oil and fuel end at the face that looks away from the clutch
     # ---- water and oil
-    pump = room.settle((110, 110, 110), (front_end + s_front * 40, 0, shaft + 120), reach=(500, 400, 400)) if p.place != 'pair' else room.settle((110, 110, 110), (front_end + s_front * 40, 0, shaft + 200))
-    if pump is None:
+    pump = None if real else room.settle((110, 110, 110), (front_end + s_front * 40, 0, shaft + 120), reach=(500, 400, 400)) if p.place != 'pair' else room.settle((110, 110, 110), (front_end + s_front * 40, 0, shaft + 200))
+    if pump is None and not real:
         pump = room.settle((110, 110, 110), ((e0 + e1) / 2, 0, shaft))
-    if pump is not None:
+    if real:
+        for name in ('left', 'right'):
+            spot = spots[f'radiator {name}']
+            u = np.array([np.cos(np.radians(spot['turn'])), np.sin(np.radians(spot['turn'])), 0]) * (spot['long'] / 2 - 20)
+            q = np.array(spot['at'])
+            _line(room, out, f'water pipe from the radiator, {name}', q - u + (0, 0, -0.35 * spot['high']), real.end('water in', 6), 17, 'blue', lost=lost)
+            _line(room, out, f'water pipe to the radiator, {name}', real.end(f'water out {name}', 6), q + u + (0, 0, 0.35 * spot['high']), 17, 'blue', lost=lost, open_=95)
+    elif pump is not None:
         add('water pump, electric', fuse([_drum(pump, X, 46, 60), _drum(pump + (0, 0, 0), np.array([0, 1.0, 0]), 26, 100)]), 'metal')
         cases.append((pump - (30, 50, 46), pump + (30, 50, 46)))
         for side, name in ((1, 'left'), (-1, 'right')):
@@ -233,13 +250,16 @@ def services(car, room: Room, gear: dict, wiring: dict) -> tuple[list, list]:
     dry = room.settle((160, 160, 300), (e0 - 60, 0.42e3, floor + 260), weigh=(1, 1, 0.6))
     if dry is not None:
         add('oil tank', rod(dry - (0, 0, 145), dry + (0, 0, 145), 74), 'metal')
-        for n, y in middles:
+        if real:
+            _line(room, out, 'oil pipe to the engine', dry - (0, 0, 100), real.end('oil in', 6), 11, 'gold', lost=lost, open_=80)
+            _line(room, out, 'oil pipe from the engine', real.end('oil out', 6), dry + (0, 0, 60), 11, 'gold', lost=lost, open_=80)
+        for n, y in middles if not real else ():
             _line(room, out, f'oil pipe to the engine{n}', dry - (0, 0, 100), (face, y + 45, shaft - 55), 11, 'gold', lost=lost, open_=80)
         _line(room, out, 'oil pipe from the radiator', np.array(spots['radiator left']['at']) + (0, 0, 0), dry + (0, 0, 100), 11, 'gold', lost=lost)
     else:
         lost.append('oil tank')
     for n, y in middles:
-        _line(room, out, f'fuel line to the injectors{n}', (tank[1] * MM - 6 if p.place != 'front' else tank[0] * MM + 10, 120, floor + 380), (face, y - 30, shaft + 95), 6, 'red', lost=lost, open_=80)
+        _line(room, out, f'fuel line to the injectors{n}', (tank[1] * MM - 6 if p.place != 'front' else tank[0] * MM + 10, 120, floor + 380), (face, y - 30, shaft + 95) if not real else real.end('fuel', 6), 6, 'red', lost=lost, open_=80)
     neck = room.wide(sum(tank) / 2 * MM, a['wall'] * 0 + car.shell().hull(np.array([sum(tank) / 2]))['wide'][0] * MM + 60)
     _line(room, out, 'filler neck', (sum(tank) / 2 * MM, 380, floor + 410), (sum(tank) / 2 * MM, -0 + max(neck - 10, 300), car.shell().hull(np.array([sum(tank) / 2]))['wide'][0] * MM + 60), 24, 'black', lost=lost, open_=110)
     # ---- electricity
@@ -251,6 +271,9 @@ def services(car, room: Room, gear: dict, wiring: dict) -> tuple[list, list]:
     where['flaps and diffuser drives'] = unit('drive of the flaps and the diffuser', (90, 70, 60), (a['rear'] * MM + 200, 260, gear['low'] + 20), 'metal')
     where['nose lift'] = unit('pump of the nose lift', (110, 90, 90), (a['front'] * MM, 0, floor + 320), 'metal')
     for name, r, long, near in (('starter', 40, 150, (behind + 40 * gear['way'], 150, shaft - 90)), ('generator', 66, 130, (front_end, 200, shaft + 100))):
+        if real and car.electric.get('rear'):  # the motor at the gearbox starts the engine and makes the electricity
+            where[name] = np.array([gear['start'] + 40 * gear['way'], 0.0, gear['crank'] + 0.9 * a['mate'][0] * MM])
+            continue
         at = room.settle((long + 8, 2 * r + 4, 2 * r + 4), near)
         if at is None:
             lost.append(name)
@@ -260,16 +283,16 @@ def services(car, room: Room, gear: dict, wiring: dict) -> tuple[list, list]:
         where[name] = at
     where['fuel pumps'] = unit('fuel pumps', (110, 70, 60), (tank[1] * MM + 60 if p.place != 'front' else tank[0] * MM - 60, 200, floor + 120), 'metal')
     where['oil pump of the gearbox'] = unit('oil pump of the gearbox', (90, 70, 70), (a['rear'] * MM, 150, gear['low'] - 40), 'metal')
-    sump = room.settle((110, 90, 80), (front_end + s_front * 60, 0, shaft - (100 if p.place == 'pair' else 60)))
-    if sump is None:
+    sump = None if real else room.settle((110, 90, 80), (front_end + s_front * 60, 0, shaft - (100 if p.place == 'pair' else 60)))
+    if sump is None and not real:
         lost.append('oil pump of the engine')
-    else:
+    elif not real:
         add('oil pump of the engine', box(*zip(sump - (55, 45, 40), sump + (55, 45, 40)), 4), 'metal')
         room.mark(box(*zip(sump - (55, 59, 40), sump + (55, 59, 40))))  # no wire ends here, and the loom that passes beside it is as thick as 30 mm
     if car.wing:
         where['wing drive'] = unit('drive of the wing', (90, 70, 70), (tail - 200, 0, car.shell().hull(np.array([a['end'] - 0.2]))['top'][0] * MM - 90), 'metal')
     h = lambda x, k: float(car.shell().hull(np.array([x / MM]))[k][0]) * MM  # noqa: E731
-    where.update({'coils and injectors': np.array([(e0 + e1) / 2, 0, shaft + (c['tall'] - c['below']) * MM]), 'water pumps': pump if pump is not None else np.array([e0, 0, shaft]),
+    where.update({'coils and injectors': real.end('wires', 6) if real else np.array([(e0 + e1) / 2, 0, shaft + (c['tall'] - c['below']) * MM]), 'water pumps': real.end('water in', 6) + (0, 0, 40) if real else pump if pump is not None else np.array([e0, 0, shaft]),
                   'radiator fans': np.array(spots['radiator left']['at']), 'steering assistance': np.array([(a['front'] + a['rack']) * MM, 160, floor + 215]), 'headlamps': np.array([0.30 * a['front'] * MM + 60, (car.tracks[0] / 2 - 0.16) * MM * 0.9, h(0.30 * a['front'] * MM + 60, 'wide') - 10]),
                   'tail and brake lamps': np.array([tail - 45, 0, h(tail - 20, 'wide') + 0.4 * (h(tail - 20, 'top') - h(tail - 20, 'wide'))]), 'wiper and washer': np.array([car.shell().canopy.start * MM + 60, 0, h(car.shell().canopy.start * MM + 60, 'top') - 60]),
                   'screen, radio, cameras': np.array([a['hip'] * MM - 510, 0, floor + 500]), 'doors, windows, horn': np.array([a['hip'] * MM, car.tub['half'] * MM - 30, floor + 330]), 'fan control': np.array([a['rear'] * MM + 250, 150, gear['low'] + 60])})
@@ -305,6 +328,45 @@ def services(car, room: Room, gear: dict, wiring: dict) -> tuple[list, list]:
             y = side * (car.tracks[k] / 2 - car.tyres[k].width / 2 - 0.13) * MM
             _line(room, out, f'brake line, {end} {name}', main, (a[end] * MM, y, car.tyres[k].outer / 2 * MM + 40), 3.2, 'red', lost=lost, open_=130, gap=2.0)
     return out, lost
+
+
+def _wide(kg_s: float, kelvin: float, bar: float, speed: float) -> float:
+    """Half the width in mm of a pipe for this much air at some speed."""
+    return float(np.sqrt(kg_s * 287.0 * kelvin / (bar * 1e5) / speed / np.pi)) * MM
+
+
+def cold(car, room, real, spots, out, lost):
+    """The air of a drawn engine: a filter before each compressor, a cooler behind it, and from both coolers, joined by a pipe since the inlets do not take the same, to the cylinders. As wide as the air asks."""
+    c, ends = car.card, {}
+    each = c['air'] / 2
+    bar = float(c['engine'].get('boost', 0) or 0) or float((c['charge_before'] / 300.0) ** 2.6)  # a compressor of some 75 % heats the air so much for that pressure
+    for side, name in ((1, 'left'), (-1, 'right')):
+        mouth, way = real.ends[f'air {name}']
+        clean = room.settle((230, 190, 190), mouth + way * 190 + (0, side * 40, 60), reach=(900, 1e9, 1e9))
+        if clean is None:
+            lost.append(f'air filter, {name}')
+        else:
+            solid = box(*zip(clean - (106, 86, 86), clean + (106, 86, 86)), 20)
+            out.append((f'air filter, {name}', solid, 'black'))
+            room.mark(solid)
+            _line(room, out, f'pipe from air filter to turbo, {name}', clean, mouth + way * 4, _wide(each, 300, 1.0, 95), 'carbon', lost=lost, open_=130, bend=75)
+        spot = spots.get(f'cooler {name}')
+        if not spot:
+            continue
+        u = np.array([np.cos(np.radians(spot['turn'])), np.sin(np.radians(spot['turn'])), 0]) * (spot['long'] / 2 - 20)
+        start = real.end(f'pressed {name}', 4)
+        first, last = sorted((np.array(spot['at']) + u, np.array(spot['at']) - u), key=lambda q: np.linalg.norm(q - start))
+        up = np.array([0, 0, spot['high'] / 2 * 0.8])
+        _line(room, out, f'pipe from turbo to charge cooler, {name}', start, first + up, _wide(each, c['charge_before'], bar, 90), 'metal', lost=lost, open_=95)
+        ends[name] = last + up
+    goals = [real.end('charge 1', 6), real.end('charge 2', 6)]
+    if len(ends) == 2:
+        if abs(ends['left'][1] - goals[0][1]) + abs(ends['right'][1] - goals[1][1]) > abs(ends['left'][1] - goals[1][1]) + abs(ends['right'][1] - goals[0][1]):
+            goals = goals[::-1]
+        r = _wide(each, 320, bar, 60)
+        for (name, q), goal in zip(ends.items(), goals):
+            _line(room, out, f'pipe from charge cooler to the engine, {name}', q, goal, r, 'metal', lost=lost, open_=110)
+        _line(room, out, 'pipe between the charge coolers', ends['left'], ends['right'], 0.75 * r, 'metal', lost=lost, open_=110)
 
 
 def _outside(points, cases, r) -> list:
