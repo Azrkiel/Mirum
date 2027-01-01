@@ -199,6 +199,10 @@ class Walls(Bowls):
         over = np.maximum(self.walls @ x - 0.01, 0).sum() * 40
         return 10 + over if over > 0 else 1 + float(self.down @ x)
 
+    def score(self, tasks):
+        """To the end for every design, as with dragsters."""
+        return super().score([(kind, points, None) for kind, points, _ in tasks])
+
 
 def test_the_guess_does_not_keep_the_steps_too_long_where_few_designs_keep_the_limits():
     """Found in a race of dragsters. Handing over only the most promising of four times as many candidates left whole wheel layouts standing for hundreds of generations; here it ends near -0.9."""
