@@ -248,17 +248,14 @@ def evolve(brief: Brief = Brief(), *, engines: list | None = None, effort: str =
     return {'finalists': [grown[q.number] for q in few[:how['finalists']]], 'leaders': [grown[q.number] for q in leading(problem, ladder.bag, 10)], 'herd': sorted(grown.values(), key=lambda g: g.value), 'history': ladder.history, 'tried': log.count, 'ladder': ladder, 'front': ladder.front.rows()}
 
 
-def slid(task: tuple) -> Grown:
-    """One car taken down the slopes of its value, along its limits: ``evolution.slopes``. ``task``: (plan, numbers, solved, rounds, born), and how far from the start any number may go."""
-    from evolution import slopes
-    np.seterr(all='ignore')
-    plan, start, solved, rounds, born, *within = task
+def limited(plan, airs):
+    """A car as ``evolution.slopes`` takes it: numbers -> (the time, every limit in each of these airs)."""
     names, sizes = None, None
 
     def counted(miss):
         return counts(miss) if miss > 0 else float(max(miss, -1e3))
 
-    def judged(u):
+    def one(u, solved):
         nonlocal names, sizes
         try:
             q = judge(Built(plan, decode(u)), solved=solved)
@@ -271,9 +268,21 @@ def slid(task: tuple) -> Grown:
             names, sizes = list(whole), {k: len(v) for k, v in pieces.items()}
         new = max((v for k, v in whole.items() if k not in names), default=-1.0)  # limits that the car at the start didn't have
         return q['time'], np.concatenate([[whole.get(k, -1.0) for k in names], [max(new, -0.05)], *(pieces[k] for k in sizes)])
+
+    def judged(u):
+        found = [one(u, solved) for solved in airs]
+        return None if any(q is None for q in found) else (max(q[0] for q in found), np.concatenate([q[1] for q in found]))
+    return judged
+
+
+def slid(task: tuple) -> Grown:
+    """One car taken down the slopes of its value, along its limits: ``evolution.slopes``. ``task``: (plan, numbers, solved, rounds, born), and how far from the start any number may go."""
+    from evolution import slopes
+    np.seterr(all='ignore')
+    plan, start, solved, rounds, born, *within = task
     first = score(plan, start, solved, whole=True)
     try:
-        found = slopes.down(judged, start, rounds=rounds, again=0, within=within[0] if within else 1.0)
+        found = slopes.down(limited(plan, [solved]), start, rounds=rounds, again=0, within=within[0] if within else 1.0)
     except ValueError:  # it has no air or no room: nothing to follow
         return Grown(plan, np.asarray(start, float), first, born, 1)
     value = score(plan, found['numbers'], solved, whole=True)
@@ -306,14 +315,9 @@ def inside(plan: Plan) -> tuple:
     return INSIDE + (PACKED if not plan.hybrid or plan.pack == 'knees' else ())
 
 
-def hardest(plan, u, airs, whole=False) -> float:
-    """The value in the worst of several answers for its air."""
-    return max(score(plan, u, solved, whole=whole) for solved in airs)
-
-
-def earned(plan, u, airs) -> np.ndarray:
+def earned(plan, u, solved) -> np.ndarray:
     """The car without what does not help it. The search hardly feels a part that costs next to nothing, so each of these is taken away or made smaller on its own, and stays so when the car is no worse for it."""
-    now, u = hardest(plan, u, airs, True), np.array(u, float)
+    now, u = score(plan, u, solved, whole=True), np.array(u, float)
     for name in ('fin', 'brake_air', 'chord', 'span', 'above', 'flap', 'flap_fast', 'battery', 'suck'):
         if name in PACKED and name not in inside(plan):
             continue
@@ -321,7 +325,7 @@ def earned(plan, u, airs) -> np.ndarray:
         for share in (0.0, 0.25, 0.5, 0.75, 0.9):
             less = u.copy()
             less[k] *= share
-            value = hardest(plan, less, airs, True)
+            value = score(plan, less, solved, whole=True)
             if value <= now + 0.02:  # s; what is not worth two hundredths is not worth a part
                 now, u = value, less
                 break
@@ -329,11 +333,10 @@ def earned(plan, u, airs) -> np.ndarray:
 
 
 def tune(step: dict, *, rounds=80, many=16, seed=0) -> dict:
-    """The last word on a solved car: wing, flaps, fan, brakes, cooling, springs and gears set for the air that the 3D solution found, with the shape left alone. With ``airs`` in the step, it is set for the worst of them."""
+    """The last word on a solved car: wing, flaps, fan, brakes, cooling, springs and gears set for the air that the 3D solution found, with the shape left alone."""
     from engines.evolve import Evolution
     np.seterr(all='ignore')
     plan, solved = step['plan'], tuple(step['solved'])
-    airs = step.get('airs') or [solved]
     k = np.array([NAMES.index(n) for n in inside(plan)])
 
     def whole(x):
@@ -342,8 +345,8 @@ def tune(step: dict, *, rounds=80, many=16, seed=0) -> dict:
         return u
     walk = Evolution(np.asarray(step['numbers'], float)[k], sigma=0.05, many=many, seed=seed)
     for _ in range(rounds):
-        walk.tell(np.array([hardest(plan, whole(x), airs) for x in walk.ask()]))
-    best = earned(plan, min((np.asarray(step['numbers'], float), whole(walk.best)), key=lambda u: hardest(plan, u, airs, True)), airs)
+        walk.tell(np.array([score(plan, whole(x), solved) for x in walk.ask()]))
+    best = earned(plan, min((np.asarray(step['numbers'], float), whole(walk.best)), key=lambda u: score(plan, u, solved, whole=True)), solved)
     q = judge(Built(plan, decode(best)), solved=solved)
     return {**step, 'numbers': best, 'value': q['value'], 'time': q['time'], 'top': q['top'], 'bad': q['bad'], 'misses': {n: round(m, 3) for n, m in q['misses'].items() if m > 0.001}}
 
@@ -413,6 +416,19 @@ def unsure(found) -> list:
     return [(slow, fast), (slow, spared(fast, True)), (slow, {**fast, 'front': fast['front'] - SPARE['front'], 'rear': fast['rear'] + SPARE['rear']})]
 
 
+def steady(step: dict, *, rounds=16) -> dict:
+    """What sits under the skin of a finalist, set for every air that it could have (``unsure``) and not for one answer alone: down the slopes, along the limits in all of them."""
+    from evolution import slopes
+    np.seterr(all='ignore')
+    plan, airs, u = step['plan'], unsure(step['found']), np.asarray(step['numbers'], float)
+
+    def hardest(u):
+        return max(score(plan, u, solved, whole=True) for solved in airs)
+    found = slopes.down(limited(plan, airs), u, rounds=rounds, again=0, free=np.isin(NAMES, inside(plan)))['numbers']
+    best = min((u, found), key=hardest)
+    return {**step, 'numbers': best, 'value': hardest(best)}
+
+
 def slide(herd: list, *, pool, solved=None, count=32, rounds=14, say=lambda text: None) -> list:
     """The best car of every kind that a search has tried, the parked ones too, each taken down the slopes along its limits. Random steps leave nearly every kind well short of its best, so their order only counts after this.
     ``herd``: every ``Grown`` of the search."""
@@ -454,5 +470,5 @@ def refine(grown: Grown, solver, *, pool, rounds=3, last=40, many=16, copies=4, 
         least = min(found, key=lambda g: g.value)
         now = least if found[0].value > least.value + 2 else found[0]  # a step of the length that has proved itself, unless another keeps a limit that this one can't
     best = min(done, key=lambda d: d['value'])
-    best = stiffened(min(pool.map(_tuned, [({**best, 'airs': unsure(best['found'])}, last, many, seed + 9000 + k) for k in range(copies)]), key=lambda d: hardest(d['plan'], d['numbers'], d['airs'], True)))
+    best = stiffened({**steady(best, rounds=2 * slopes), 'solved': best['found']})
     return {**best, 'steps': done, 'born': grown.born}

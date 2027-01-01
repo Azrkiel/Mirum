@@ -288,6 +288,8 @@ def test_a_finalist_has_to_spare_what_solutions_at_top_speed_differ_by():
     q = {'drag': 0.3, 'front': 0.05, 'rear': 0.1, 'swing': 0.01}
     assert search.spared(q, False) == q
     hard = search.spared(q, True)
+    other = search.unsure((q, q))
+    assert other[0] == (q, q) and other[1] == (q, hard) and other[2][1]['front'] > q['front'] and other[2][1]['rear'] < q['rear']
     assert hard['drag'] > q['drag'] and hard['front'] < q['front'] and hard['rear'] < q['rear'] and hard['swing'] == q['swing']
 
 
@@ -300,3 +302,16 @@ def test_what_a_search_solved_can_teach_the_learned_air_later(tmp_path, monkeypa
     (tmp_path / 'cases.jsonl').write_text(json.dumps(rows[1]) + '\n', encoding='utf-8')
     monkeypatch.setattr(fit_air, 'WALLED', tmp_path / 'cases.jsonl')
     assert fit_air.kept(tmp_path, True) == [rows[2]] and fit_air.kept(tmp_path, False) == [rows[0]]
+
+
+def test_a_finalist_is_set_for_every_answer_of_the_air_with_its_shape_left_alone(saved):
+    from cars.air import body
+    from cars.car import encode
+    car = read(saved)
+    found = tuple({k: body(car, fast)[k] for k in ('drag', 'front', 'rear')} for fast in (False, True))
+    step = {'plan': car.plan, 'numbers': np.clip(encode(car.v), 0, 1), 'found': found}
+    now = search.steady(step, rounds=2)
+    worst = [max(search.score(car.plan, u, solved, whole=True) for solved in search.unsure(found)) for u in (step['numbers'], now['numbers'])]
+    assert worst[1] <= worst[0] and now['value'] == pytest.approx(worst[1])
+    outside = [k for k, n in enumerate(NAMES) if n not in search.inside(car.plan)]
+    assert np.array_equal(now['numbers'][outside], step['numbers'][outside])
