@@ -29,11 +29,11 @@ def pack(room: Room, area: float, thick: float, seed: int, x_span, side=1, *, tr
     """A place on one side for a cooler of ``area`` m2, as far out as there is room."""
     rng = np.random.default_rng(seed)
     best, found = 1e9, None
-    low = room.car.v['ride'] * MM
+    low, small = room.car.v['ride'] * MM, min(np.sqrt(area / 0.05), 1.0)  # a small cooler may be shorter and lower than the large ones are
     for _ in range(tries):
-        long = rng.uniform(220, 950)
+        long = rng.uniform(220 * small, 950)
         high = area * 1e6 / long
-        if not 160 < high < 680:
+        if not 160 * small < high < 680:
             continue
         x, turn, lean = rng.uniform(*x_span), rng.uniform(-60, 60), rng.uniform(-40, 40)
         z, y = low + 30 + 0.5 * high * rng.uniform(0.85, 1.5), side * rng.uniform(280, 950)
