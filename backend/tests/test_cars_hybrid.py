@@ -162,11 +162,10 @@ def test_a_saved_hybrid_with_two_things_in_one_place_is_refused(monkeypatch):
         read(data)
 
 
-def test_a_small_search_for_a_hybrid_ends_with_one(monkeypatch):
+def test_a_small_search_for_a_hybrid_ends_with_one():
     class Here:
         map = staticmethod(map)
-    monkeypatch.setitem(search.EFFORT, 'tiny', dict(plans=2, rounds=1, children=1, keep=2, first=2, later=2, last=2, many=6, finalists=1))
-    found = search.evolve(search.Brief(drive='hybrid'), engines=[engine('w15'), engine('flat-12')], effort='tiny', seed=1, pool=Here)
+    found = search.evolve(search.Brief(drive='hybrid'), engines=[engine('w15'), engine('flat-12')], designs=200, rules=search.Rules(first=2, rung=2, most=1, heats=((1, 1.0),)), seed=1, pool=Here)
     assert found['finalists'][0].plan.hybrid
 
 

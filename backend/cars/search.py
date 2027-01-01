@@ -3,9 +3,10 @@
 Engines come first: a search grows its own from random ones too (``motor.grow``), unless somebody brings his.
 
 1. Random plans (which engine, one or two, where, who sits where, which wheels, a fan or none), each with its numbers searched for a while.
-2. The best have children: another place for the engine, another engine, other seats, a fan added. A child starts from its parent's numbers. New random plans keep coming in. Weak ones go.
-3. The best few of different kinds are searched for longer.
-4. Their air is solved in 3D (``flow.py``), the quick estimate learns from what came out, and they are searched on with that. Only what stands there counts.
+2. They climb a ladder (``evolution.ladder``). The best have children: another place for the engine, another engine, other seats, a fan added. A child starts from its parent's numbers. A third of all cars goes to plans unlike any before. Weak plans are parked, never dropped.
+3. The leaders of different families are searched for longer.
+4. The leaders, all of different families, get a short 3D solution of their air and are judged on a harder day too. A few go on.
+5. Their air is solved in 3D for longer (``flow.py``), the quick estimate learns from what came out, and they are searched on with that. Only what stands there counts.
 
 No car that exists is read here, neither as a start nor as a shape."""
 from __future__ import annotations
@@ -13,14 +14,20 @@ from __future__ import annotations
 import os
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import nullcontext
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
+from pathlib import Path
 
 import numpy as np
 
+from evolution.early import ERRORS, sift
+from evolution.islands import Island, work
+from evolution.ladder import Ladder, Rules, leading
+from evolution.log import Log, Scored
+
 from . import motor
-from .car import NAMES, PLACES, SEATS, Built, Plan, decode, encode
+from .car import ALONE, NAMES, PLACES, SEATS, Built, Plan, decode, encode
 from .electric import MOTORS, PACKS
-from .judge import judge
+from .judge import HARDER, STAGES, Trial, judge
 
 
 POWER = (800e3, 2600e3)  # W of all engines together
@@ -30,6 +37,14 @@ POWER = (800e3, 2600e3)  # W of all engines together
 class Brief:
     drive: str = 'petrol'  # petrol, hybrid or any
     fan: str = 'any'  # yes, no or any
+    tyres: str = 'car'  # what every car of the search stands on: one of ``tyres.MAKES``
+    carbon: bool = False  # and these two as in ``Plan``
+    straight: bool = False
+    race: bool = False  # the same; and one seat alone is among its seats
+
+    @property
+    def seats(self) -> tuple:
+        return (*SEATS, ALONE) if self.race else SEATS
 
 
 @dataclass(eq=False)
@@ -42,6 +57,8 @@ class Grown:
 
 
 def allowed(plan: Plan, brief: Brief) -> bool:
+    if (plan.tyres, plan.carbon, plan.straight, plan.race) != (brief.tyres, brief.carbon, brief.straight, brief.race) or plan.seats not in brief.seats:
+        return False
     kw = plan.engine.card['power'] * plan.engines
     if not POWER[0] < kw < POWER[1]:  # too weak for the speed, or more heat than two radiators can shed
         return False
@@ -65,7 +82,7 @@ def random_plan(rng, brief: Brief, engines: list) -> Plan:
     if not strong(engines, 1) + strong(engines, 2):
         raise ValueError(f'No engine here gives a car its power: {POWER[0] / 1e3:.0f} to {POWER[1] / 1e3:.0f} kW from one of them or from two')
     while True:
-        plan = Plan(engines[int(rng.integers(len(engines)))], str(rng.choice(PLACES)), str(rng.choice(SEATS)), str(rng.choice(['rear', 'all'])), bool(rng.random() < 0.5), bool(rng.random() < 0.5))
+        plan = Plan(engines[int(rng.integers(len(engines)))], str(rng.choice(PLACES)), str(rng.choice(brief.seats)), str(rng.choice(['rear', 'all'])), bool(rng.random() < 0.5), bool(rng.random() < 0.5), tyres=brief.tyres, carbon=brief.carbon, straight=brief.straight, race=brief.race)
         plan = replace(plan, hybrid=False) if brief.drive == 'petrol' else replace(plan, hybrid=True) if brief.drive == 'hybrid' else plan
         if plan.hybrid:
             plan = replace(plan, motors=str(rng.choice(MOTORS)), pack=str(rng.choice(PACKS)))
@@ -95,7 +112,7 @@ def child(rng, plan: Plan, brief: Brief, engines: list) -> Plan:
         elif what == 'pack':
             new = replace(plan, pack=str(rng.choice(PACKS)))
         elif what == 'seats':
-            new = replace(plan, seats=str(rng.choice(SEATS)))
+            new = replace(plan, seats=str(rng.choice(brief.seats)))
         elif what == 'drive':
             new = replace(plan, drive='rear' if plan.drive == 'all' else 'all')
         elif what == 'fan':
@@ -107,108 +124,119 @@ def child(rng, plan: Plan, brief: Brief, engines: list) -> Plan:
     return plan
 
 
-def score(plan: Plan, u, fix=None) -> float:
+def score(plan: Plan, u, fix=None, whole=False) -> float:
+    """``whole``: to the end even when parts don't fit."""
     try:
-        return judge(Built(plan, decode(u)), hasty=True, solved=fix)['value']
-    except (ValueError, FloatingPointError, np.linalg.LinAlgError, ZeroDivisionError):
+        return judge(Built(plan, decode(u)), hasty=not whole, solved=fix)['value']
+    except ERRORS:
         return 1e6
 
 
 def grow(task: tuple) -> Grown:
-    """The numbers of one plan, searched for some generations."""
-    from engines.evolve import Evolution
+    """The numbers of one plan, searched for some generations. ``fix``: what 3D air said about the car that it starts from."""
     plan, start, sigma, rounds, many, seed, born, *fix = task
-    fix = fix[0] if fix else None
-    np.seterr(all='ignore')
-    rng = np.random.default_rng(seed)
-    tried = 0
-    if start is None:
-        u = rng.random((2 * many, len(NAMES)))
-        values = [score(plan, x, fix) for x in u]
-        start, tried = u[int(np.argmin(values))], len(u)
-    walk = Evolution(start, sigma=sigma, many=many, seed=seed)
-    for _ in range(rounds):
-        walk.tell(np.array([score(plan, x, fix) for x in walk.ask()]))
-        tried += many
-        if walk.spread < 1.5e-3:
-            break
-    best, value = walk.best, walk.value
-    first = score(plan, start, fix)
-    if first < value:
-        best, value = start, first
-    return Grown(plan, best, float(value), born, tried + 1)
+    problem = Cars(solved=fix[0] if fix else None, many=many)
+    q = Island(0, plan, born, seed, sigma, start=np.asarray(start, float))
+    first = score(plan, start, problem.solved)
+    work((problem, [(q, rounds, 0.0)], None))
+    best, value = (q.best, q.value) if q.value < first else (np.asarray(start, float), first)
+    return Grown(plan, best, float(value), born, q.tried + 1)
 
 
-EFFORT = {'quick': dict(plans=10, rounds=2, children=5, keep=4, first=25, later=25, last=80, many=16, finalists=2),
-          'normal': dict(plans=28, rounds=4, children=12, keep=7, first=40, later=30, last=110, many=16, finalists=4),
-          'deep': dict(plans=56, rounds=6, children=20, keep=10, first=60, later=50, last=250, many=20, finalists=6)}
+class Cars:
+    """What ``evolution.ladder`` asks of a problem, for cars. A kind is a ``Plan``."""
+    name, checks, impossible, guess = 'car', len(STAGES), 1e5, 6
+    rules = Rules()
 
+    def __init__(self, brief: Brief | None = None, engines: list | None = None, *, solved=None, many: int = 16):
+        self.brief, self.engines, self.solved, self.many, self.starts = brief or Brief(), engines or [], solved, many, 2 * many
 
-def evolve(brief: Brief = Brief(), *, engines: list | None = None, effort: str = 'normal', seed: int = 0, workers: int | None = None, pool=None, say=lambda text: None, saved=lambda herd: None) -> dict:
-    how, rng = EFFORT[effort], np.random.default_rng(seed)
-    workers = workers or max(1, os.cpu_count() or 2)
-    history, count, tried = [], [0], [0]
+    def __getstate__(self):
+        return {**vars(self), 'engines': []}  # a worker gets its engine with the plan
 
-    def seeds():
-        count[0] += 1
-        return seed * 100003 + count[0]
+    def random(self, rng) -> Plan:
+        return random_plan(rng, self.brief, self.engines)
 
-    def go(tasks):
+    def child(self, rng, plan: Plan) -> Plan:
+        return child(rng, plan, self.brief, self.engines)
+
+    def key(self, plan: Plan) -> str:
+        return plan.words()
+
+    def family(self, plan: Plan) -> tuple:
+        return plan.place, plan.fan, plan.motors if plan.hybrid else ''
+
+    def traits(self, plan: Plan) -> dict:
+        """What a plan is made of, so that two can be held against each other."""
+        return {'engine': plan.engine.key, 'cylinders': plan.engine.card['cylinders'] // 4, 'place': plan.place, 'seats': plan.seats, 'drive': plan.drive, 'fan': plan.fan, 'motors': plan.motors if plan.hybrid else '-', 'pack': plan.pack if plan.hybrid else '-'}
+
+    def carry(self, parent: Plan, numbers, plan: Plan):
+        """A child starts from its parent's numbers."""
+        return numbers
+
+    def random_points(self, plan: Plan, rng, library=None) -> np.ndarray:
+        """``library``: numbers of cars from earlier searches; half of the random ones give way to some of those."""
+        u = rng.random((self.starts, len(NAMES)))
+        rows = [n for n in library or () if len(n) == len(NAMES)]
+        if rows:
+            pick = rng.permutation(len(rows))[:len(u) // 2]
+            u[:len(pick)] = np.array(rows, float)[pick]
+        return u
+
+    def trial(self, plan: Plan, u) -> Trial:
+        return Trial(Built(plan, decode(u)), hasty=True, solved=self.solved)
+
+    def score(self, tasks) -> list:
         out = []
-        for g in pool.map(grow, tasks):
-            tried[0] += g.tried
-            out.append(g)
+        for plan, points, need in tasks:
+            cars = [self.trial(plan, u) for u in points]
+            out.append(Scored(sift(cars, need), np.array([q.stage for q in cars]), [q.miss for q in cars], [q.goals for q in cars]))
         return out
+
+    def tell(self, value: float) -> str:
+        return f'{value:.1f}'
+
+    def record(self, plan: Plan) -> dict:
+        return {**asdict(replace(plan, engine=None)), 'engine': plan.engine.key}
+
+    def read(self, data: dict) -> Plan:
+        known = {e.key: e for e in self.engines}
+        if data['engine'] not in known:
+            raise ValueError(f'The engine {data["engine"]} of that search is missing')
+        return Plan(**{**data, 'engine': known[data['engine']]})
+
+
+EFFORT = {'quick': dict(designs=15_000, first=10, heats=((5, 0.5), (2, 0.5)), finalists=2), 'normal': dict(designs=80_000, first=14, heats=((10, 0.4), (5, 0.3), (4, 0.3)), finalists=4), 'deep': dict(designs=400_000, first=28, heats=((16, 0.4), (10, 0.3), (6, 0.3)), finalists=6)}
+
+
+def evolve(brief: Brief = Brief(), *, engines: list | None = None, effort: str = 'normal', seed: int = 0, workers: int | None = None, pool=None, say=lambda text: None, saved=lambda ladder: None, designs: int | None = None, keep: Path | None = None, library=None, plans=(), rules: Rules | None = None, go_on: bool = False) -> dict:
+    """The search for the best cars on the quick score. Same brief, engines, effort and seed give the same cars on every computer.
+
+    ``designs``: how many to score, in place of what ``effort`` says. ``keep``: a folder for every design and for the search itself; with ``go_on`` the search in that folder is taken up again for so many designs more.
+    ``library``: numbers of cars from earlier searches to begin near, ``plans``: some to put among the random ones."""
+    how = EFFORT[effort]
+    workers = workers or max(1, os.cpu_count() or 2)
     with ProcessPoolExecutor(workers) if pool is None else nullcontext(pool) as pool:
         engines = engines or motor.grow(effort=effort, seed=seed, pool=pool, say=say)
         if brief.drive != 'petrol':
             say('Finding how much electricity their exhaust can make')
             engines = list(pool.map(motor.turbined, engines))
-        plans = []
-        for _ in range(100 * how['plans']):  # one engine alone allows only so many plans
-            plan = random_plan(rng, brief, engines)
-            if plan not in plans and len(plans) < how['plans']:
-                plans.append(plan)
-        say(f'{len(plans)} random plans')
-        herd = go([(q, None, 0.25, how['first'], how['many'], seeds(), 'random') for q in plans])
-        history.append(note(0, herd))
-        herd = best_of(herd, how['keep'])
-        saved(herd)
-        say(f'{tried[0]:,} cars; best: {herd[0].plan.words()}, {herd[0].value:.1f}')
-        for r in range(how['rounds']):
-            tasks = [(g.plan, g.numbers, 0.09, how['later'], how['many'], seeds(), g.born) for g in herd]
-            for k in range(how['children']):
-                if k % 5 == 4:
-                    tasks.append((random_plan(rng, brief, engines), None, 0.25, how['first'] + how['later'], how['many'], seeds(), 'random'))
-                else:
-                    parent = herd[min(int(rng.exponential(len(herd) / 3)), len(herd) - 1)]
-                    tasks.append((child(rng, parent.plan, brief, engines), parent.numbers, 0.16, how['first'], how['many'], seeds(), parent.plan.words()))
-            every = herd + go(tasks)
-            history.append(note(r + 1, every))
-            herd = best_of(every, how['keep'])
-            saved(herd)
-            say(f'Generation {r + 1}, {tried[0]:,} cars; best: {herd[0].plan.words()}, {herd[0].value:.1f}')
-        few = go([(g.plan, g.numbers, 0.06, how['last'], how['many'], seeds(), g.born) for g in herd[:how['finalists']]])
-        history.append(note(how['rounds'] + 1, few))
-        few.sort(key=lambda g: g.value)
-        saved(few)
-    return {'finalists': few, 'herd': herd, 'history': history, 'tried': tried[0]}
+        if brief.straight:
+            engines = list(pool.map(motor.piped, engines))
+        problem, log = Cars(brief, engines), Log(keep)
+        designs = designs or how['designs']
+        if go_on:
+            ladder = Ladder.read(keep, problem, budget=designs, log=log, library=library)
+        else:
+            ladder = Ladder(problem, budget=designs, seed=seed, rules=rules or replace(Cars.rules, first=how['first'], heats=how['heats']), log=log, library=library, kinds=plans)
 
-
-def best_of(herd, keep):
-    """The best, each plan once, and no more than two with the engine in the same place, so that the herd stays mixed."""
-    out, seen = [], {}
-    for g in sorted(herd, key=lambda g: g.value):
-        family = (g.plan.place, g.plan.fan, g.plan.motors if g.plan.hybrid else '')
-        if any(g.plan == o.plan for o in out) or seen.get(family, 0) >= 2:
-            continue
-        seen[family] = seen.get(family, 0) + 1
-        out.append(g)
-    return out[:keep]
-
-
-def note(r, herd):
-    return {'generation': r, 'herd': [{'plan': g.plan.words(), 'value': round(g.value, 2), 'from': g.born, 'tried': g.tried} for g in sorted(herd, key=lambda g: g.value)]}
+        def note(ladder):
+            if keep:
+                ladder.save(keep)
+            saved(ladder)
+        few = ladder.climb(pool, say=say, saved=note)
+    grown = {q.number: Grown(q.kind, q.best, q.value, q.born, q.tried) for q in ladder.bag if np.isfinite(q.value)}
+    return {'finalists': [grown[q.number] for q in few[:how['finalists']]], 'leaders': [grown[q.number] for q in leading(problem, ladder.bag, 10)], 'herd': sorted(grown.values(), key=lambda g: g.value), 'history': ladder.history, 'tried': log.count, 'ladder': ladder, 'front': ladder.front.rows()}
 
 
 # ---------------------------------------------------------------- the finalists, in 3D air
@@ -238,7 +266,7 @@ def inside(plan: Plan) -> tuple:
 
 def earned(plan, u, solved) -> np.ndarray:
     """The car without what does not help it. The search hardly feels a part that costs next to nothing, so each of these is taken away or made smaller on its own, and stays so when the car is no worse for it."""
-    now, u = score(plan, u, solved), np.array(u, float)
+    now, u = score(plan, u, solved, whole=True), np.array(u, float)
     for name in ('fin', 'brake_air', 'chord', 'span', 'above', 'flap', 'flap_fast', 'battery', 'suck'):
         if name in PACKED and name not in inside(plan):
             continue
@@ -246,7 +274,7 @@ def earned(plan, u, solved) -> np.ndarray:
         for share in (0.0, 0.25, 0.5, 0.75, 0.9):
             less = u.copy()
             less[k] *= share
-            value = score(plan, less, solved)
+            value = score(plan, less, solved, whole=True)
             if value <= now + 0.02:  # s; what is not worth two hundredths is not worth a part
                 now, u = value, less
                 break
@@ -267,7 +295,7 @@ def tune(step: dict, *, rounds=80, many=16, seed=0) -> dict:
     walk = Evolution(np.asarray(step['numbers'], float)[k], sigma=0.05, many=many, seed=seed)
     for _ in range(rounds):
         walk.tell(np.array([score(plan, whole(x), solved) for x in walk.ask()]))
-    best = earned(plan, min((np.asarray(step['numbers'], float), whole(walk.best)), key=lambda u: score(plan, u, solved)), solved)
+    best = earned(plan, min((np.asarray(step['numbers'], float), whole(walk.best)), key=lambda u: score(plan, u, solved, whole=True)), solved)
     q = judge(Built(plan, decode(best)), solved=solved)
     return {**step, 'numbers': best, 'value': q['value'], 'time': q['time'], 'top': q['top'], 'bad': q['bad'], 'misses': {n: round(m, 3) for n, m in q['misses'].items() if m > 0.001}}
 
@@ -286,6 +314,36 @@ def stiffened(step: dict) -> dict:
         u[k] = min(encode(v)[k], 1.0)
     q = judge(Built(step['plan'], decode(u)), solved=solved)
     return {**step, 'numbers': u, 'value': q['value'], 'time': q['time'], 'top': q['top'], 'bad': q['bad'], 'misses': {n: round(m, 3) for n, m in q['misses'].items() if m > 0.001}}
+
+
+def _sorted(job) -> dict:
+    """One leader set right under its skin for its short 3D air, and judged as it is and on a harder day."""
+    plan, numbers, solved, rounds, many, seed = job
+    step = {'plan': plan, 'numbers': numbers, 'solved': solved}
+    if solved:
+        step = tune(step, rounds=rounds, many=many, seed=seed)
+    car = Built(plan, decode(step['numbers']))
+    return {**step, 'value': judge(car, solved=solved)['value'], 'harder': judge(car, solved=solved, harder=HARDER)['value']}
+
+
+def qualify(leaders: list, solver, keep: int, *, pool, rounds=30, many=16, seed=1, say=lambda text: None) -> tuple[list, list]:
+    """Which of a search's leaders go on to the long 3D air: (those, what came out for every one).
+
+    The quick air is too unsure to choose between leaders: any of some eight in ten could be the best. So each gets a short 3D solution, a third of the time of a long one and good enough to sort by, and is set right under its skin for it.
+    Half of the places go by the value on the day that the car was designed for, half by the value with less grip, less power and worse air (``judge.HARDER``), since another car often wins then. ``solver(car, fast, short=True)``; None: the quick air has the word."""
+    jobs = []
+    for k, g in enumerate(leaders):
+        car = Built(g.plan, decode(g.numbers))
+        jobs.append((g.plan, g.numbers, tuple(solver(car, fast, short=True) for fast in (False, True)) if solver else None, rounds, many, seed + k))
+    rows = [{**found, 'believed': g.value, 'born': g.born, 'tried': g.tried} for g, found in zip(leaders, pool.map(_sorted, jobs))]
+    order, chosen = [sorted(range(len(rows)), key=lambda k: rows[k][by]) for by in ('value', 'harder')], []
+    for k in (k for pair in zip(*order) for k in pair):
+        if k not in chosen and len(chosen) < keep:
+            chosen.append(k)
+    for k, row in enumerate(rows):
+        row['goes on'] = k in chosen
+        say(f'{row["plan"].words()}: {row["value"]:.1f} in {"short 3D" if solver else "quick"} air (believed {row["believed"]:.1f}), {row["harder"]:.0f} on a harder day' + (', goes on' if k in chosen else ', parked'))
+    return [Grown(rows[k]['plan'], rows[k]['numbers'], rows[k]['value'], rows[k]['born'], rows[k]['tried']) for k in chosen], rows
 
 
 def _tuned(job):
