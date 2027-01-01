@@ -111,14 +111,43 @@ def wire_of(sketch: dict, step: str):
 
 def _spline(points: list, closed: bool):
     """The cubic spline through points, by chord length: slope and curvature do not jump, closed or not (Reverie 0.10)."""
+    if closed:
+        return _closed_spline(points)
     from OCP.GeomAPI import GeomAPI_Interpolate
     from OCP.TColgp import TColgp_HArray1OfPnt
     array = TColgp_HArray1OfPnt(1, len(points))
     for k, p in enumerate(points, 1):
         array.SetValue(k, pnt(p))
-    maker = GeomAPI_Interpolate(array, closed, 1e-9)
+    maker = GeomAPI_Interpolate(array, False, 1e-9)
     maker.Perform()
     return maker.Curve()
+
+
+def _closed_spline(points: list):
+    """The periodic cubic spline through points. It is worked out here: the kernel's own periodic interpolation lets the curvature jump at
+    the first point, so its shape depends on which point that is. Each control point belongs to three knots that follow each other, and
+    the curve passes a point as a mix of the control points before it, at it and after it."""
+    import numpy as np
+    from OCP.Geom import Geom_BSplineCurve
+    from OCP.TColgp import TColgp_Array1OfPnt
+    from OCP.TColStd import TColStd_Array1OfInteger, TColStd_Array1OfReal
+    n = len(points)
+    h = [math.dist(points[i], points[(i + 1) % n]) for i in range(n)]
+    matrix = np.zeros((n, n))
+    for i in range(n):
+        a, b, c, d = h[i - 2], h[i - 1], h[i], h[(i + 1) % n]
+        before, after = c * c / (a + b + c) / (b + c), b * b / (b + c + d) / (b + c)
+        matrix[i, i - 1] += before
+        matrix[i, (i + 1) % n] += after
+        matrix[i, i] += 1 - before - after
+    control = np.linalg.solve(matrix, np.array(points, float))
+    poles, knots, times = TColgp_Array1OfPnt(1, n), TColStd_Array1OfReal(1, n + 1), TColStd_Array1OfInteger(1, n + 1)
+    for i in range(n):
+        poles.SetValue(i + 1, pnt(tuple(map(float, control[i - 1]))))
+    for i in range(n + 1):
+        knots.SetValue(i + 1, math.fsum(h[:i]))
+        times.SetValue(i + 1, 1)
+    return Geom_BSplineCurve(poles, knots, times, 3, True)
 
 
 def face_of(sketch: dict, step: str):
