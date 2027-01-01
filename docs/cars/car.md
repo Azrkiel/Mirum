@@ -80,7 +80,9 @@ The simulator was held against real cars before it was used. See [how far off it
 
 ## 3D air on your own computer
 
-With a fan, the air of the track goes round the closed chamber under the car, and not through it.
+With a fan, the air of the track goes round the closed chamber under the car, and not through it. The skirts that close it are a wall in the wind: they turn a floor that pulled the car down into a box that the air goes over, and the suction on top then lifts it. In 3D air the hybrid with a fan and slicks loses 2.3 m² of downforce at the front axle that way, and 3.7 s a lap.
+
+So a car for the track alone may have a wall under its nose (`dam`), with its own shape from a ship's bow to a line along the skin (`keel`). It keeps the wind out of the gap in front of the skirts and wins back about 2.6 of the 3.7 s. Such cars have their own quick estimate (`fitted-walled.json`, `fit_air.py --walled`), learned from cars of the search that were solved in 3D. A solution that runs away, or that ends at a drag that no car has, is solved once more on slightly smaller cells.
 
 The last step solves the finalists' air in 3D when OpenFOAM is installed (`simpleFoam` on the path). Without it the learned estimate has the last word, and the scorecard says so. `--air` solves a saved car again.
 
