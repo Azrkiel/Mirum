@@ -437,7 +437,9 @@ def refine(grown: Grown, solver, *, pool, rounds=3, last=40, many=16, copies=4, 
             break
         best = min(done, key=lambda d: d['value'])
         extra = tuple(lessons)
-        tasks = [(best['plan'], best['numbers'], tuple({'extra': extra, 'off': _off(best, fast, extra), 'doubt': doubt} for fast in (False, True)), slopes, grown.born, way) for way, doubt in ((near, 0.3), (near, 0.6), (1.0 if best['misses'] else near / 2, 0.3))]  # a car that misses a limit may have to go far to keep it
-        now = min(pool.map(slid, tasks), key=lambda g: g.value)
+        tasks = [(best['plan'], best['numbers'], tuple({'extra': extra, 'off': _off(best, fast, extra), 'doubt': doubt} for fast in (False, True)), slopes, grown.born, way) for way, doubt in ((near, 0.3), (near, 0.6), (near / 2, 0.3), (2 * near, 0.3))]
+        found = list(pool.map(slid, tasks))
+        least = min(found, key=lambda g: g.value)
+        now = least if found[0].value > least.value + 2 else found[0]  # a step of the length that has proved itself, unless another keeps a limit that this one can't
     best = stiffened(min(done, key=lambda d: d['value']))
     return {**best, 'steps': done, 'born': grown.born}
