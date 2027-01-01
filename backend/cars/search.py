@@ -244,10 +244,10 @@ def evolve(brief: Brief = Brief(), *, engines: list | None = None, effort: str =
 
 
 def slid(task: tuple) -> Grown:
-    """One car taken down the slopes of its value, along its limits: ``evolution.slopes``. ``task``: (plan, numbers, solved, rounds, born)."""
+    """One car taken down the slopes of its value, along its limits: ``evolution.slopes``. ``task``: (plan, numbers, solved, rounds, born), and how far from the start any number may go."""
     from evolution import slopes
     np.seterr(all='ignore')
-    plan, start, solved, rounds, born = task
+    plan, start, solved, rounds, born, *within = task
     names, sizes = None, None
 
     def counted(miss):
@@ -268,7 +268,7 @@ def slid(task: tuple) -> Grown:
         return q['time'], np.concatenate([[whole.get(k, -1.0) for k in names], [max(new, -0.05)], *(pieces[k] for k in sizes)])
     first = score(plan, start, solved, whole=True)
     try:
-        found = slopes.down(judged, start, rounds=rounds, again=0)
+        found = slopes.down(judged, start, rounds=rounds, again=0, within=within[0] if within else 1.0)
     except ValueError:  # it has no air or no room: nothing to follow
         return Grown(plan, np.asarray(start, float), first, born, 1)
     value = score(plan, found['numbers'], solved, whole=True)

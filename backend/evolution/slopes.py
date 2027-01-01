@@ -20,12 +20,12 @@ def worth(value: float, misses) -> float:
     return float(value + HEAVY * np.maximum(misses, 0).sum())
 
 
-def step(here, planes, u, far: float, free=None, even: float = 0.0, spare=0.0) -> np.ndarray:
+def step(here, planes, u, far: float, free=None, even: float = 0.0, spare=0.0, ends=(0.0, 1.0)) -> np.ndarray:
     """The best step from ``u`` (all 0 to 1) that is about ``far`` in the number with the steepest slope, and shorter in the others as theirs is less steep; with ``even`` 1 all of them go as far, since many that help a little help a lot together.
     ``here``: (value, misses) at ``u``. ``planes``: what was measured, (point, value, its slope, misses, their slopes), the newest at ``u`` itself. The value is never thought better than any plane says, and every limit has to be kept as each of them sees it.
-    If that can't be, they are missed by as little as can be. ``free``: which numbers may move. ``spare``: how much better than its limit each miss has to look."""
+    If that can't be, they are missed by as little as can be. ``free``: which numbers may move. ``spare``: how much better than its limit each miss has to look. ``ends``: how low and how high the numbers may go."""
     n = len(u)
-    low, high = np.maximum(-2 * far, -u), np.minimum(2 * far, 1 - u)
+    low, high = np.maximum(-2 * far, ends[0] - u), np.minimum(2 * far, ends[1] - u)
     if free is not None:
         low, high = np.where(free, low, 0), np.where(free, high, 0)
     steep = [slope for point, _, slope, _, _ in planes if np.array_equal(point, u)][-1]
@@ -57,9 +57,9 @@ def step(here, planes, u, far: float, free=None, even: float = 0.0, spare=0.0) -
     return np.clip(found.x[:n] * easy, low, high)
 
 
-def down(judged, u, *, rounds: int = 30, far: float = 0.05, least: float = 5e-4, small: float = 5e-3, known: int = 8, mend: int = 2, again: int = 2, free=None, spread=map, say=lambda text: None) -> dict:
+def down(judged, u, *, rounds: int = 30, far: float = 0.05, least: float = 5e-4, small: float = 5e-3, known: int = 8, mend: int = 2, again: int = 2, within: float = 1.0, free=None, spread=map, say=lambda text: None) -> dict:
     """``judged(u)`` gives (value, misses): what should be small, and by what share each limit is missed (below 0: kept with room). None where there is no such design.
-    ``spread``: a ``map`` that may use many cores. ``rounds``: how often slopes are measured. Returns the best numbers, their worth, and the worth after every round."""
+    ``spread``: a ``map`` that may use many cores. ``rounds``: how often slopes are measured. ``within``: how far any number may end from where it began, for a value that is only trusted near there. Returns the best numbers, their worth, and the worth after every round."""
     u = np.array(u, float)
     here = judged(u)
     if here is None:
@@ -67,7 +67,7 @@ def down(judged, u, *, rounds: int = 30, far: float = 0.05, least: float = 5e-4,
     moves = np.array([k for k in range(len(u)) if free is None or free[k]])
     story, tried, planes, able = [worth(*here)], 1, deque(maxlen=known), np.zeros(len(u), bool)
     able[moves] = True
-    start, usual = far, small
+    start, usual, ends = far, small, (np.maximum(u - within, 0), np.minimum(u + within, 1))
 
     def measured(u, here):
         sign = np.where(u[moves] + small <= 1, small, -small)
@@ -85,7 +85,7 @@ def down(judged, u, *, rounds: int = 30, far: float = 0.05, least: float = 5e-4,
         evens, spares, rows = 3 * (0.0, 0.6, 1.0), [np.zeros(len(here[1]))] * 9, []
         for _ in range(1 + mend):  # a limit that a step broke after all is given as much more room, and the step made again
             tried += 9
-            points = [np.clip(u + step(here, list(planes), u, d, able, even, spare), 0, 1) for d, even, spare in zip(lengths, evens, spares)]
+            points = [np.clip(u + step(here, list(planes), u, d, able, even, spare, ends), *ends) for d, even, spare in zip(lengths, evens, spares)]
             met = list(spread(judged, points))
             rows += [(worth(*got), d, point, got) for d, point, got in zip(lengths, points, met) if got is not None]
             spares = [q if got is None else q + np.maximum(got[1], 0) * 1.2 for q, got in zip(spares, met)]

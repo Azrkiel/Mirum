@@ -242,6 +242,7 @@ def test_the_last_step_follows_the_limits_to_the_bottom():
     found = slopes.down(_corner, start, rounds=25)
     assert found['worth'] == pytest.approx(best, abs=3e-3) and found['misses'].max() < 1e-5
     assert found['story'] == sorted(found['story'], reverse=True) and found['tried'] < 1500
+    assert np.abs(slopes.down(_corner, start, rounds=5, within=0.1)['numbers'] - start).max() == pytest.approx(0.1)
     held = slopes.down(_corner, start, rounds=5, free=np.arange(8) < 4)['numbers']
     assert np.array_equal(held[4:], start[4:]) and not np.array_equal(held[:4], start[:4])
 
