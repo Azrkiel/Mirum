@@ -9,9 +9,9 @@ from functools import cached_property
 
 import numpy as np
 
-from . import motor
+from . import carbon, electric, motor
 from .shape import Canopy, Fender, Lines, Shell
-from .tyres import G, Tyre
+from .tyres import G, MAKES, Make, Tyre
 
 INCH = 0.0254
 PLACES = ('middle', 'front', 'rear', 'both', 'pair')
@@ -26,7 +26,12 @@ class Plan:
     seats: str = 'side'  # two next to each other; one a little behind; one behind the other
     drive: str = 'rear'  # or all
     fan: bool = False  # sucks air from under a skirt
-    hybrid: bool = False  # motors at the front axle and a battery
+    hybrid: bool = False  # electric motors, a generator on every turbocharger's shaft and a battery
+    motors: str = 'front'  # of a hybrid: one at each front wheel; one at the gearbox; all three
+    pack: str = 'back'  # its battery: between the seats and the tank; or in two halves under the knees
+    tyres: str = 'car'  # what it stands on: one of ``tyres.MAKES``
+    carbon: bool = False  # what is still of metal and need not be: ``carbon.swaps``
+    straight: bool = False  # open pipes behind the turbochargers: no catalysts, no silencer
 
     @property
     def engines(self) -> int:
@@ -35,14 +40,14 @@ class Plan:
     def words(self) -> str:
         where = {'middle': 'behind the seats', 'front': 'in front of the seats', 'rear': 'behind the rear axle', 'both': 'one at each end', 'pair': 'two side by side behind the seats'}[self.place]
         seats = {'side': 'seats side by side', 'stagger': 'staggered seats', 'line': 'seats in line'}[self.seats]
-        return f'{self.engine.card["name"]} {where}, {seats}, {"all four wheels" if self.drive == "all" else "rear wheels"} driven' + (', fan' if self.fan else '') + (', hybrid' if self.hybrid else '')
+        return f'{self.engine.card["name"]} {where}, {seats}, {"all four wheels" if self.drive == "all" else "rear wheels"} driven' + (', fan' if self.fan else '') + (', hybrid with ' + {'front': 'motors at the front wheels', 'gearbox': 'a motor at the gearbox', 'both': 'motors at the front wheels and at the gearbox'}[self.motors] + {'back': ', battery behind the seats', 'knees': ', battery under the knees'}[self.pack] if self.hybrid else '') + (', open exhaust pipes' if self.straight else '') + (', carbon wherever it holds' if self.carbon else '') + (f', on {MAKES[self.tyres].words}' if self.tyres != 'car' else '')
 
 
 # (name, low, high, in words)
 OPEN = (
     ('lean', 32, 66, 'backs lean back, degrees from upright'),
     ('feet', 0.62, 1.30, 'pedals behind the nose'), ('axle', -0.42, 0.42, 'front axle behind the pedals'), ('slack', 0.0, 0.40, 'free length between engine and rear axle'), ('tail', 0.50, 1.50, 'body behind the rear axle'),
-    ('wide', 1.78, 2.08, 'width over the wheels'), ('front_tyre', 0.225, 0.325, 'width of a front tyre'), ('rear_tyre', 0.265, 0.385, 'width of a rear tyre'), ('front_wheel', 0.62, 0.74, 'front tyre across'), ('rear_wheel', 0.66, 0.78, 'rear tyre across'),
+    ('wide', 1.78, 2.08, 'width over the wheels'), ('front_tyre', 0.225, 0.340, 'width of a front tyre'), ('rear_tyre', 0.265, 0.400, 'width of a rear tyre'), ('front_wheel', 0.62, 0.74, 'front tyre across'), ('rear_wheel', 0.66, 0.78, 'rear tyre across'),
     # skin
     ('ride', 0.045, 0.095, 'floor above the road, front'), ('rake', 0.0, 0.050, 'floor higher at the rear by'), ('lip', 0.0, 0.16, 'floor higher at the nose by'), ('throat', 0.0, 1.0, 'where the diffuser starts'), ('diffuser', 0.0, 15.0, 'diffuser for the track, degrees'),
     ('diffuser_fast', 0.0, 9.0, 'diffuser for top speed, degrees'),
@@ -55,17 +60,19 @@ OPEN = (
     # what presses it down
     ('span', 0.55, 1.0, 'wing over the width'), ('chord', 0.12, 0.46, 'depth of the wing'), ('above', 0.06, 0.40, 'wing above the tail'), ('lift', 0.0, 2.4, 'lift coefficient of the wing on the track'), ('flap', 0.0, 0.40, 'm2 of downforce area from flaps at the nose'),
     ('lift_fast', 0.0, 0.8, 'lift coefficient of the wing for top speed'), ('flap_fast', 0.0, 0.30, 'm2 from the flaps for top speed'),
-    ('fin', 0.0, 0.70, 'm2 of upright fin at the tail'), ('suck', 0.0, 20.0, 'kN that the fan presses down with'), ('suck_front', 0.35, 0.60, 'share of that on the front axle'),
+    ('fin', 0.0, 0.70, 'm2 of upright fin at the tail'), ('suck', 0.0, 45.0, 'kN that the fan presses down with'), ('suck_front', 0.35, 0.60, 'share of that on the front axle'),
     # the rest
     ('radiator', 0.25, 1.30, 'm2 of radiator'), ('cooler', 0.10, 0.80, 'm2 of charge cooler'), ('grille', 0.15, 0.80, 'openings over the face behind them'), ('tank', 55, 120, 'litres'),
     ('front_disc', 0.34, 0.43, 'front brake disc across'), ('rear_disc', 0.32, 0.42, 'rear brake disc across'), ('front_thick', 0.030, 0.046, 'front disc, thick'), ('rear_thick', 0.026, 0.044, 'rear disc, thick'),
     ('stiff_front', 1.6, 6.5, 'front springs, own frequency in Hz'), ('stiff_rear', 1.6, 6.5, 'rear springs, own frequency in Hz'), ('roll_front', 0.35, 0.72, 'share of the roll stiffness in front'),
     ('sill', 0.20, 0.42, 'height of the sills'), ('sill_wide', 0.09, 0.20, 'width of the sills'), ('ply', 0.8, 3.0, 'mm of carbon on each face of the tub'),
     ('first', 82, 125, 'km/h in first gear'), ('over', 1.00, 1.16, 'top gear, over 530 km/h at the greatest power'), ('split', 0.10, 0.45, 'share of the push that can go to the front'),
-    ('motors', 60, 400, 'kW of motors in front'), ('battery', 0.6, 9.0, 'kWh'),
-    ('brake_air', 0.0, 0.06, 'm2 of openings that blow air through the four brake discs, shut for top speed'),
+    ('motors', 60, 750, 'kW of motors in front'), ('battery', 0.6, 12.0, 'kWh'),
+    ('brake_air', 0.0, 0.10, 'm2 of openings that blow air through the four brake discs, shut for top speed'),
+    ('motor_rear', 40, 600, 'kW of the motor at the gearbox'), ('motors_to', 250, 560, 'km/h up to which the front motors turn along'), ('harvest', 0.0, 1.0, 'how much electricity the exhaust makes, of the most that the engine can bear'), ('chill', 0.03, 0.50, 'm2 of radiator for battery, motors and inverters'),
 )
 NAMES = tuple(r[0] for r in OPEN)
+NEWER = ('motor_rear', 'motors_to', 'harvest', 'chill')  # cars that were saved before there were hybrids of this kind do not have them
 LOW, HIGH = np.array([r[1] for r in OPEN], float), np.array([r[2] for r in OPEN], float)
 
 # People: tall adults (1.88 m) with helmets
@@ -128,11 +135,22 @@ class Built:
     # ---------------------------------------------------------------- the engine and its places
     @cached_property
     def card(self) -> dict:
-        return self.plan.engine.card
+        c = self.plan.engine.card
+        return motor.harvested(c, self.v['harvest'] if self.plan.hybrid else 0.0, self.plan.straight) if self.plan.hybrid or self.plan.straight else c
+
+    @cached_property
+    def electric(self) -> dict:
+        return electric.equip(self)
+
+    @property
+    def make(self) -> Make:
+        return MAKES[self.plan.tyres]
 
     @cached_property
     def tyres(self) -> tuple[Tyre, Tyre]:
         v = self.v
+        if self.make.size:
+            return (tyre_of(*self.make.size),) * 2
         return tyre_of(v['front_tyre'], v['front_wheel']), tyre_of(v['rear_tyre'], v['rear_wheel'])
 
     @cached_property
@@ -154,6 +172,11 @@ class Built:
         head = hip + SPINE * np.sin(lean) - 0.03  # the neck bends forwards
         wall = hip + back + SPINE * np.sin(lean) + 0.13  # the wall behind the people
         tank_long = max(v['tank'] / 1e3 / (1.05 * 0.40), 0.10)
+        e = self.electric
+        slab = max(e['pack']['litres'] / 1e3 / (1.05 * 0.40) * 1.08 + 0.012, 0.06) if e and p.pack == 'back' else 0.0  # the traction battery stands between the seats and the tank, with an arch for what passes under it
+        out['pack'] = (wall + 0.01, wall + 0.01 + slab)
+        wall_ = wall
+        wall = wall + slab
         after = wall + tank_long + 0.055  # water and oil go in here
         front = feet + v['axle']
         if p.place in ('middle', 'pair', 'both'):
@@ -167,6 +190,14 @@ class Built:
         else:
             rear = after + 0.46 + v['slack']
             box = (after, rear + 0.20)
+        if e.get('rear'):  # the motor at the gearbox makes it longer
+            out['mate'] = electric.around(v['motor_rear'], 0.150 if p.place == 'front' else c['below'] + 0.012)
+            more = out['mate'][1] + 0.014
+            rear += more
+            box = (box[0], box[1] + more)
+            if p.place == 'rear':
+                out['rear_engine'] = tuple(x + more for x in out['rear_engine'])
+        tank_at, wall = (wall + 0.01, wall + 0.01 + tank_long), wall_
         end = rear + v['tail']
         under = lambda x: v['ride'] + v['rake'] * float(np.clip((x - front) / (rear - front), 0, 1))  # noqa: E731
         floor = under(wall) + FLOOR  # the car's underside rises to the rear, and the tub lies level on its highest place
@@ -176,7 +207,8 @@ class Built:
         free = [(0.10, feet - 0.12)]
         if 'front_engine' in out:
             free = [(0.10, out['front_engine'][0] - 0.045), (out['front_engine'][1] + 0.066, feet - 0.115)]
-        found = [(max(lo - q, q - hi, 0.0), abs(d - RACK), d) for d in (RACK, *RACKS) for q in (front + d,) for lo, hi in free]
+        clear = electric.radius(v['motors']) + 0.035 if e.get('front') else 0.0  # motors at the front axle push it away
+        found = [(max(lo - q, q - hi, 0.0), abs(d - RACK), d) for d in (RACK, *RACKS) if abs(d) >= clear for q in (front + d,) for lo, hi in free]
         short, _, rack = min(found)
         f, up = self.tyres[0], 0.0
         if 'front_engine' in out and front + rack > out['front_engine'][1]:  # there it passes over the shaft to the gearbox, or well under it
@@ -184,7 +216,7 @@ class Built:
             up = shaft + 0.085 - low if shaft - low < 0.085 else 0.0
             short = max(short, up - 0.16)
         out.update(rack=rack, rack_short=short, rack_up=max(up, 0.0))
-        out.update(floor=floor, feet=feet, hip=hip, head=head, eyes=eyes, top=eyes + HEAD, wall=wall, tank=(wall + 0.01, wall + 0.01 + tank_long), gearbox=box, front=front, rear=rear, end=end, wheelbase=rear - front, shaft=shaft, second=back)
+        out.update(floor=floor, feet=feet, hip=hip, head=head, eyes=eyes, top=eyes + HEAD, wall=wall, tank=tank_at, gearbox=box, front=front, rear=rear, end=end, wheelbase=rear - front, shaft=shaft, second=back)
         return out
 
     # ---------------------------------------------------------------- the skin
@@ -285,6 +317,12 @@ class Built:
         high = max(a['shaft'] + 0.16, r.rolling + 0.12)
         out.append(Box('gearbox', a['gearbox'], (-0.17, 0.17), (max(min(a['shaft'], r.rolling) - 0.16, v['ride'] + 0.02), high)))
         out.append(Box('tank', a['tank'], (-0.525, 0.525), (z, z + 0.40)))
+        e = self.electric
+        if e and p.pack == 'back':
+            out.append(Box('traction battery', a['pack'], (-0.525, 0.525), (z, z + 0.40)))
+        if e.get('front'):
+            m, mid = electric.radius(v['motors']), self.tyres[0].outer / 2
+            out.append(Box('front motors', (a['front'] - m, a['front'] + m), (-0.13, 0.13), (mid - m, mid + m)))
         t = self.tub
         out.append(Box('sills', (t['wide_from'], a['wall']), (-t['wide'] / 2 - 0.012, t['wide'] / 2 + 0.012), (z - 0.024, z + v['sill'])))
         out.append(Box('front of the tub', (a['feet'] - 0.07, t['wide_from']), (-t['legs'] - 0.012, t['legs'] + 0.012), (z - 0.024, z + 0.38)))
@@ -338,7 +376,7 @@ class Built:
         for end, t, disc, thick, x, wide in (('front', f, v['front_disc'], v['front_thick'], a['front'], self.tracks[0]), ('rear', r, v['rear_disc'], v['rear_thick'], a['rear'], self.tracks[1])):
             rim = 6.3 * (t.rim * (t.width + 0.02)) / (0.508 * 0.260) * 1.12
             add(f'{end} wheels', 2 * rim, x, t.rolling, 'wheels', how='designed')
-            add(f'{end} tyres', 2 * t.mass, x, t.rolling, 'wheels')
+            add(f'{end} tyres', 2 * t.mass * self.make.heavy, x, t.rolling, 'wheels')
             add(f'{end} brake discs', 2 * disc_kg(disc, thick), x, t.rolling, 'brakes')
             add(f'{end} calipers and pads', 2 * (4.1 * disc / 0.40 * (1.0 if end == 'front' else 0.85)), x, t.rolling, 'brakes')
             add(f'{end} uprights, hubs and bearings', 2 * 6.3, x, t.rolling, 'suspension', how='designed')
@@ -381,7 +419,10 @@ class Built:
         add('tank, pumps and lines', 6.0 + 0.075 * v['tank'], sum(a['tank']) / 2, z + 0.2, 'fuel')
         add('half a tank of petrol', 0.745 * v['tank'] / 2, sum(a['tank']) / 2, z + 0.12, 'load')
         out_x = (a['end'] + a['rear']) / 2 if p.place != 'front' else a['end'] * 0.6
-        add('exhaust, catalysts and silencers', 7.0 + 0.010 * c['power'] * n / 1e3, out_x, 0.45, 'exhaust')
+        if p.straight:
+            add('open exhaust pipes', 3.0 + 0.003 * c['power'] * n / 1e3, out_x, 0.45, 'exhaust')  # two titanium pipes of 110 mm with 1 mm of wall, their joints and a shield against their heat
+        else:
+            add('exhaust, catalysts and silencers', 7.0 + 0.010 * c['power'] * n / 1e3, out_x, 0.45, 'exhaust')
         # electrics
         w = self.wiring
         add('battery', w['battery_kg'], a['feet'] + 0.75, z + 0.08, 'electrics')
@@ -391,9 +432,28 @@ class Built:
             q = self.fan
             add('fans with motors', q['kg'], a['rear'] + 0.35, 0.35, 'fan')
             add('skirts with their drive', q['skirt_kg'], (a['front'] + a['rear']) / 2, v['ride'] / 2 + 0.02, 'fan')
-        if p.hybrid:
-            add('front motors, gears and inverters', 0.115 * v['motors'] + 9.0, a['front'], f.rolling, 'hybrid')
-            add('traction battery', self.pack['kg'], a['wall'] - 0.15, z + 0.12, 'hybrid')
+            add('floor that the fan pulls at, and its hangers', q['floor_kg'], a['rear'] - 0.6, v['ride'] + 0.02, 'fan')
+        e = self.electric
+        if e:
+            at_pack = sum(a['pack']) / 2 if p.pack == 'back' else a['hip'] - 0.28
+            engine_at = np.mean([sum(a[k]) / 2 for k in ('front_engine', 'rear_engine') if k in a])
+            add('traction battery', e['pack']['kg'], at_pack, z + (0.20 if p.pack == 'back' else 0.05), 'hybrid')
+            wires = 3.5  # switches, fuses and the converter that feeds 12 V
+            if e['front']:
+                add('front motors, gears and inverters', e['front_kg'], a['front'], f.rolling, 'hybrid')
+                wires += electric.cable(e['front'] / electric.GOOD, abs(at_pack - a['front']) + 0.4)['kg']
+            if e['rear']:
+                add('motor at the gearbox with its inverter', e['rear_kg'], a['gearbox'][0] + 0.05, max(a['shaft'], r.rolling), 'hybrid')
+                wires += electric.cable(e['rear'] / electric.GOOD, abs(at_pack - a['gearbox'][0]) + 0.4)['kg']
+            if e['made']:
+                add('generators on the turbochargers with their inverters', e['made_kg'], engine_at, z + 0.30, 'hybrid')
+                wires += electric.cable(e['made'], abs(at_pack - engine_at) + 0.6)['kg']
+            add('high-voltage cables, switches and converter', wires, (a['front'] + a['rear']) / 2, z + 0.12, 'hybrid')
+            add('radiator, pump and liquid of the electric loop', 19.75 * v['chill'] + 3.0, pod['x'], pod['z'], 'hybrid')
+        if p.carbon:
+            for swap in carbon.swaps(self, out):
+                k = next(k for k, q in enumerate(out) if q.name == swap['part'])
+                out[k] = replace(out[k], kg=out[k].kg - swap['goes'] + swap['comes'])
         own = [q for q in out if q.group not in ('engine', 'load') and q.name not in ('gearbox with clutch and rear differential',) and 'tyres' not in q.name]
         heavy = sum(q.kg for q in own) * FORGOTTEN
         add('what a first design forgets', heavy, sum(q.kg * q.x for q in own) / sum(q.kg for q in own), sum(q.kg * q.z for q in own) / sum(q.kg for q in own), 'reserve')
@@ -434,11 +494,9 @@ class Built:
         from .air import fan
         return fan(self)
 
-    @cached_property
+    @property
     def pack(self) -> dict:
-        """The traction battery: as heavy as its power or its energy asks, whichever is more. Cells for power: 7 kW/kg for some seconds and 0.17 kWh/kg, a third on top for case and cooling."""
-        kw, kwh = self.v['motors'] * 1.06, self.v['battery']
-        return {'kg': 1.34 * max(kw / 7.0, kwh / 0.17), 'joules': kwh * 3.6e6 * 0.8}
+        return self.electric['pack']
 
     @cached_property
     def wiring(self) -> dict:
@@ -461,15 +519,22 @@ def read(data: dict) -> Built:
         plan = dict(data['plan'])
         if 'engine' not in data:
             raise ValueError(f'the engine {plan["engine"]} is named, but its own numbers are not in the file')
-        numbers = {n: float(data['numbers'][n]) for n in NAMES}
+        numbers = {n: float(data['numbers'].get(n, LOW[NAMES.index(n)]) if n in NEWER else data['numbers'][n]) for n in NAMES}
     except (KeyError, TypeError, ValueError) as exc:
         raise ValueError(f'Not a car that Mirum saved: {type(exc).__name__} {exc}') from None
-    if plan.get('place', 'middle') not in PLACES or plan.get('seats', 'side') not in SEATS or plan.get('drive', 'rear') not in ('rear', 'all') or set(plan) - {f.name for f in fields(Plan)}:
+    if plan.get('place', 'middle') not in PLACES or plan.get('seats', 'side') not in SEATS or plan.get('drive', 'rear') not in ('rear', 'all') or plan.get('motors', 'front') not in electric.MOTORS or plan.get('pack', 'back') not in electric.PACKS or plan.get('tyres', 'car') not in MAKES or set(plan) - {f.name for f in fields(Plan)}:
         raise ValueError('This car asks for a place, seats, a drive or something else that Mirum does not know')
     for row in OPEN:
         if not row[1] - 1e-3 <= numbers[row[0]] <= row[2] + 1e-3:
             raise ValueError(f'{row[3]}: {numbers[row[0]]:g} is outside {row[1]:g} to {row[2]:g}')
-    return Built(Plan(**{**plan, 'engine': motor.Engine(plan['engine'], motor.known(data['engine']).card)}), numbers)
+    engine = motor.known(data['engine'])
+    if plan.get('hybrid'):
+        if plan.get('motors', 'front') != 'gearbox' and (plan.get('drive') == 'all' or plan.get('place') in ('front', 'both')):
+            raise ValueError('Motors at the front wheels need the place that an engine or a differential has in this car')
+        engine = motor.turbined(engine)
+    if plan.get('straight'):
+        engine = motor.piped(engine)
+    return Built(Plan(**{**plan, 'engine': motor.Engine(plan['engine'], engine.card)}), numbers)
 
 
 __all__ = ['SEATS', 'PLACES', 'Built', 'Plan', 'OPEN', 'NAMES', 'decode', 'encode', 'read', 'replace', 'G']

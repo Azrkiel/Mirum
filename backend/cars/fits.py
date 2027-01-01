@@ -91,14 +91,14 @@ def clashes(parts, ends: dict, *, least=2000.0) -> list[dict]:
 
 
 def outside(car, parts) -> list[tuple[str, float]]:
-    """Parts under the skin that come through it: (name, share of the way beyond)."""
+    """Parts under the skin that come through it: (name, share of the way beyond). An open exhaust pipe may leave through the open tail, nowhere else."""
     shell, out = car.shell(), []
     for name, shape, colour in parts:
         if group(name, colour) in SKIN or any(k in name for k in ('tyre', 'rim', 'wheel nut', 'tail pipe', 'brake', 'caliper', 'hub', 'wishbone', 'upright', 'track rod', 'filler', 'disc', 'pushrod', 'strake', 'skirt', 'brake duct')):
             continue
         p = _dots(shape, 40.0) / MM
         deep = shell.depth(np.clip(p[:, 0], 2e-3, shell.long - 2e-3), p[:, 1], p[:, 2])
-        worst = float(np.maximum(deep, np.where((p[:, 0] < 0) | (p[:, 0] > shell.long), 2.0, 0)).max())
+        worst = float(np.maximum(deep, np.where((p[:, 0] < 0) | ((p[:, 0] > shell.long) & ('open exhaust pipe' not in name)), 2.0, 0)).max())
         if worst > 1.004:
             out.append((name, worst - 1))
     return sorted(out, key=lambda q: -q[1])
