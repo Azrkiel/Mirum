@@ -7,9 +7,10 @@ from pathlib import Path
 
 import numpy as np
 
+from . import flex
 from .tyres import SHOWN
 
-NOTE = ('A prediction, not a measurement, and not a car that is ready to build or to drive on a road. Not simulated: crash with folding parts (energy and lengths are summed), tyres above the speed that their makers test, how the body bends in the wind, '
+NOTE = ('A prediction, not a measurement, and not a car that is ready to build or to drive on a road. Not simulated: crash with folding parts (energy and lengths are summed), tyres above the speed that their makers test, how the air changes where the body bends, flutter, '
         'gusts and other cars, noise, exhaust clean-up, wear, and everything that comfort asks for. Seats, dash, pedals, lamps, pumps and control units are stand-in shapes with a sensible size and weight.')
 MADE = {'designed': 'designed: its shape was searched or worked out part by part', 'sized': 'sized by a rule that fits real parts', 'stand-in': 'a stand-in shape and weight'}
 GROUPS = ('Body', 'Glass and lamps', 'Wheels and brakes', 'Suspension and steering', 'Engine', 'Gearbox and drive', 'Turbos and charge air', 'Exhaust', 'Water, oil and radiators', 'Fuel', 'Tub, frames and crash tubes', 'Cabin', 'Battery, relays and wires', 'Motors, traction battery and high voltage')
@@ -82,12 +83,21 @@ def facts(proof: dict) -> list:
             ['Length, width, height', f'{car.at["end"]:.2f} x {car.v["wide"]:.2f} x {d["slow"]["size"]["height"]:.2f} m'], ['Tub, finite elements', f'{proof["twist"]["stiff"]:,.0f} Nm per degree']]
 
 
+def bends(proof: dict) -> list:
+    """The body in the wind on the scorecard."""
+    q = proof['bent']
+    rows = flex.table(q)
+    return ['## The body in the wind', '', f'At {q["speed"] * 3.6:.0f} km/h, each panel with the strongest suction that its place can see (high), and with the usual one.', '', '| Panel | Width x length, mm | Suction, kPa | Core, mm | Lines of stays | Moves, mm: usual, high | Plain skin would move, mm |', '|---|---|---|---|---|---|---|',
+            *(f'| {r["panel"]}{" (each of two)" if r["how_many"] == 2 else ""} | {r["width_mm"]} x {r["length_mm"]} | {r["suction_kpa"]:.1f} | {r["core_mm"] if r["core_mm"] > 2 else 0:.0f} | {r["lines_of_stays"]} | {r["moves_mm_likely"]:.1f}, {r["moves_mm_high"]:.1f} | {r["plain_skin_moves_mm"]:.0f} |' for r in rows), '',
+            f'Cores and stays weigh {q["kg"]:.1f} kg and are in the weight of the car. The floor comes down by {q["sinks"][1] * 1e3:.1f} mm on the mean, {q["sinks"][2] * 1e3:.1f} at most, which moves the top speed by {(q["top"] - q["was"]) * 3.6:+.1f} km/h. The suctions are a table and not measured: with 3D air they could be read from the car itself.', '']
+
+
 def scorecard(proof: dict, drawn: dict | None = None) -> str:
     car, d = proof['car'], proof['detail']
     good = sum(c['passed'] for c in proof['checks'])
     lines = [f'# {words(car)}', '', NOTE, '', '| | |', '|---|---|', *(f'| {a} | {b} |' for a, b in facts(proof)), '', '## What sets the top speed', '', '| Alone | km/h |', '|---|---|', *(f'| {k} | {v:.0f} |' for k, v in sorted(proof['limits'].items(), key=lambda q: q[1])), '',
              f'Of {proof["spread"]["tries"]} cars with other power, drag and losses inside their likely ranges, {proof["spread"]["beats_measured"]:.0%} are faster than {SHOWN * 3.6:.1f} km/h and {proof["spread"]["reaches_rated"]:.0%} reach {car.make.rated * 3.6:.0f} km/h.', '',
-             f'## Checks: {good} of {len(proof["checks"])} passed', '', '| Check | | |', '|---|---|---|', *(f'| {c["name"]} | {"ok" if c["passed"] else "**no**"} | {c["says"]} |' for c in proof['checks']), '', '## Air, m2 of drag', '', '| Part | Track | Top speed |', '|---|---|---|',
+             f'## Checks: {good} of {len(proof["checks"])} passed', '', '| Check | | |', '|---|---|---|', *(f'| {c["name"]} | {"ok" if c["passed"] else "**no**"} | {c["says"]} |' for c in proof['checks']), '', *(bends(proof) if 'bent' in proof else []), '## Air, m2 of drag', '', '| Part | Track | Top speed |', '|---|---|---|',
              *(f'| {k} | {v:.3f} | {d["fast"]["parts"].get(k, 0):.3f} |' for k, v in d['slow']['parts'].items()), '', '## Weight', '', '| Part | kg | How |', '|---|---|---|', *(f'| {q.name} | {q.kg:.1f} | {MADE[q.how]} |' for q in car.parts), f'| All | {car.mass:.1f} | with driver and half a tank |', '']
     if drawn and drawn.get('lost'):
         lines += ['## Not drawn, because no room was found', '', *(f'- {k}' for k in drawn['lost']), '']
@@ -121,5 +131,6 @@ def write(proof: dict, out: Path) -> list[tuple[str, str]]:
     lap = d['lap_run']
     table(out / 'lap.csv', [{'metres': round(float(s), 1), 'kmh': round(float(v) * 3.6, 1)} for s, v in list(zip(np.concatenate([[0], np.cumsum(np.asarray(lap['v']) * np.asarray(lap['t']))]), lap['v']))[::4]])
     table(out / 'suspension.csv', [{'end': end, 'rod': name, 'outer_mm': round(r['outer'] * 1e3, 1), 'wall_mm': r['wall'] * 1e3, 'length_mm': round(r['long'] * 1e3), 'pull_kn': round(r['pull'] / 1e3, 1), 'push_kn': round(r['push'] / 1e3, 1), 'worst_case': r['by']} for end in ('front', 'rear') for name, r in proof['design'][end]['rods'].items()])
+    table(out / 'panels.csv', flex.table(proof['bent']))
     return [('scorecard.md', 'every number, check and weight'), ('car.json', 'the car as numbers, to change and judge again'), ('weights.csv', 'what every part weighs and where it sits'), ('wiring.csv', 'every circuit with its wire, fuse and relay'), ('wiring.cir', 'the whole 12 V net, for mirum circuit'),
-            ('lap.csv', 'speed round the test track'), ('suspension.csv', 'every rod with its worst load')]
+            ('lap.csv', 'speed round the test track'), ('suspension.csv', 'every rod with its worst load'), ('panels.csv', 'how far every panel bends in the wind, and what holds it')]

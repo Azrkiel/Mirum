@@ -37,12 +37,14 @@ def test_carbon_only_goes_where_it_holds():
 def test_a_tyre_for_more_speed_asks_the_whole_car_for_more_speed():
     car = Built(PLAN, MIDDLE)
     old = judge(car, detail=True)
-    new = judge(Built(replace(PLAN, tyres='wish'), MIDDLE), detail=True)
+    quick = Built(replace(PLAN, tyres='wish'), MIDDLE)
+    new = judge(quick, detail=True)
     assert MAKES['car'].rated == RATED < MAKES['wish'].rated and not MAKES['wish'].sold
     for limit in ('power for the top speed', 'side wind at top speed'):
         assert new['misses'][limit] > old['misses'][limit]
-    still = np.array([car.on_front, 1 - car.on_front]) * car.mass * 9.81 / 2 / np.array([t.carries for t in car.tyres])
-    assert new['tyres_on'] - still == pytest.approx((old['tyres_on'] - still) * (MAKES['wish'].rated / RATED) ** 2)  # what the air adds grows with speed squared
+    assert quick.held['kg'] > car.held['kg']  # its skin has to be held harder, so it weighs a little more
+    still, heavier = (np.array([c.on_front, 1 - c.on_front]) * c.mass * 9.81 / 2 / np.array([t.carries for t in c.tyres]) for c in (car, quick))
+    assert new['tyres_on'] - heavier == pytest.approx((old['tyres_on'] - still) * (MAKES['wish'].rated / RATED) ** 2)  # what the air adds grows with speed squared
 
 
 def test_the_belts_of_the_tyre_that_nobody_makes_pull_no_harder_at_its_speed():

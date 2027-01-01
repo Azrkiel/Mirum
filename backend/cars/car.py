@@ -394,6 +394,7 @@ class Built:
         glass = 1.75 if p.seats != 'line' else 1.45
         middle = a['end'] * 0.52
         add('shell, floor and fenders', max(skin['skin'] - glass - 1.6, 8.0) * 2.35, middle, 0.45 * skin['height'], 'body', how='designed')
+        add('cores and stays that hold the skin in the wind', self.held['kg'], middle, 0.45 * skin['height'], 'body', how='designed')
         add('windscreen and windows', glass * 8.6, a['head'] - 0.35, 0.80 * a['top'], 'body')
         add('doors: hinges, latches, seals', 13.0, a['hip'], z + 0.40, 'body')
         area = v['span'] * v['wide'] * v['chord']
@@ -488,6 +489,11 @@ class Built:
     def crash(self) -> dict:
         from .strength import crash
         return crash(self)
+
+    @cached_property
+    def held(self) -> dict:
+        from .flex import skin
+        return skin(self)
 
     @cached_property
     def fan(self) -> dict:

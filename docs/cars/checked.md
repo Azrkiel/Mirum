@@ -59,6 +59,7 @@ What to take from it:
 | Bending of a sandwich strip, finite elements | Beam theory | 2 % |
 | Stiffness of a tub, quick rule | Finite elements on 26 random tubs | 11 % (one spread) |
 | Drag of a body, 3D solution averaged over many steps | The same on a grid with nearly three times the cells | 3 % |
+| Bending of a body panel, quick rule | Timoshenko's table; finite elements | 0.5 %; 3 % |
 | Weights of all parts together | GMA T.50, 986 kg | set to it |
 
 ## The learned air
