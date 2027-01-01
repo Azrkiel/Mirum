@@ -55,10 +55,10 @@ geometry. In particular:
    be copied to a reflexed/deflected airfoil.
 3. C's complete sampled Re 30,000/300,000 grids do not establish intermediate
    interpolation coverage. Since 2026-11-05 the
-   [low-Re decision](cem-low-re-method-decision.md) governs this: no section
-   below Re 50,000 is admissible, and each actual coordinate foil/control state
-   is checked with NeuralFoil plus single-point XFOIL spot checks (160/240-panel,
-   header and replay discipline unchanged), not complete banks.
+   [low-Re decision](cem-low-re-method-decision.md) sets a Re 30,000 admission
+   floor with degraded evidence below Re 70,000. Use NeuralFoil for each actual
+   coordinate foil/control state and single-point XFOIL spot checks at
+   Re ≥ 50,000 with the 160/240-panel, header and replay checks.
    The NACA 0006 failure does not establish failure of C's different foils;
    those require their own evidence.
 4. Installed body/junction effects, full force/moment equilibrium, nonlinear

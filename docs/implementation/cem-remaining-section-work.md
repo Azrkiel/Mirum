@@ -15,8 +15,8 @@ reinterpretation of results.
 ## Withdrawn or closed (do not resume)
 
 - ~~Resolve low-Re initialization sensitivity and missing interior rows for
-  neutral and +3° canard/tandem sections at Re 33,000.~~ **Withdrawn**: below the
-  Re 50,000 method-validity floor (decision P1). The recorded failures
+  neutral and +3° canard/tandem sections at Re 33,000.~~ **Withdrawn** under the
+  Re 50,000 XFOIL spot-check minimum (decision P3). The recorded failures
   (neutral 7.5° and deflected 7° missing at Re 33,000; panel ΔCl ≈ .035–.037 and
   ΔCd ≈ .0012–.0013 over limits) remain as historical evidence.
 - ~~Resolve excessive post-transition Hk gradients and panel disagreements with
@@ -37,24 +37,20 @@ reinterpretation of results.
   binaries, installed identities and the archive checksums in
   `docs/testing/artifacts/cem-panel-distribution/manifest.json`. Keep absent
   historical raw archives explicitly unavailable.
-- [ ] **P1, Re floor in code.** Raise `reynolds_floor` in
-  `backend/cem/glider/model.py` from 30,000 to 50,000. Apply it to every lifting
-  and control surface station at the lowest declared speed, including trim and
-  authority-limit states. Add the 50,000–70,000 degraded band (initial +30% Cd
-  at P10, labelled as a placeholder) and the
-  `section Re below method validity floor` fail reason. Bump the provenance
-  version. Add positive tests and countercases at 49,999/50,000 and
-  69,999/70,000.
-- [ ] **Check the frozen swept states against P1.** Their passed F1/F2 banks
-  start at Re 49,000. Either declare ≥ 2% more chord or speed so the lowest
-  station clears 50,000, or record their rejection under P1. Do not lower the
-  floor to keep them.
-- [ ] **Resize canard/tandem development geometries.** Increase canard and fore
-  surface chord (or the declared minimum speed) so every station is ≥ 50,000 at
-  the lowest speed. Write the new operating domains to disk **before** running
-  anything, then rerun the family development diagnostics on NeuralFoil (P2).
-  If a family cannot satisfy P1 within its geometry/mass limits, record that as
-  an explicit no-design result.
+- [x] **P1, Re floor in code (production glider path).** Done in
+  `backend/cem/glider/validity.py`: floor 30,000, degraded band below 70,000 with
+  the +30%-at-P90 profile-drag placeholder in the uncertainty propagation, the
+  `section Re below method validity floor` fail reason, matching parent-side
+  checks, `VERSION` 0.2.0 and boundary tests in `test_cem_low_re_validity.py`.
+- [ ] **P1 for families in development.** Apply `station_validity` at each
+  family's trim and authority-limit states when canard, tandem and tailless are
+  wired into admission. The XFOIL tool input ranges (30,000–1,000,000) are left
+  unchanged so historical evidence still replays.
+- [ ] **Check the frozen swept and canard/tandem domains against P1.** The
+  Re 49,000 and 33,000 lower edges are in the degraded band. Declare changes to
+  the operating domains before rerunning the family diagnostics on NeuralFoil
+  (P2). Record an explicit no-design result for a family that cannot satisfy P1
+  within its geometry and mass limits.
 - [ ] **P2, confidence as constraint.** Keep `analysis_confidence ≥ 0.8` as a
   hard station gate and expose it as an optimizer constraint for the families in
   development.
@@ -98,10 +94,10 @@ receipts remain interpretable. They are **not** current requirements.
 
 | Exact foil role | Re bounds | Alpha bounds, degrees | Recorded result | Current disposition |
 | --- | --- | --- | --- | --- |
-| Swept neutral/reflexed F1 | 49,000–74,000 | 3–6 | Passed/replayed | Valid evidence; lowest edge below P1 floor |
+| Swept neutral/reflexed F1 | 49,000–74,000 | 3–6 | Passed/replayed | Valid evidence, with lowest edge in the P1 degraded band |
 | Swept +3° pitch region F2 | 49,000–64,000 | 2.5–5.5 | Passed/replayed | Same as F1 |
-| Canard/tandem neutral F3 | 33,000–73,000 | 4–8 | Failed | Withdrawn (P1) |
-| Canard/tandem +3° fore/front F4 | 33,000–61,000 | 5–8 | Failed | Withdrawn (P1) |
+| Canard/tandem neutral F3 | 33,000–73,000 | 4–8 | Failed | Bank requirement withdrawn (P3) |
+| Canard/tandem +3° fore/front F4 | 33,000–61,000 | 5–8 | Failed | Bank requirement withdrawn (P3) |
 | F1, 14 m/s initialization | 114,000–170,000 | 0–2 | Passed/replayed | Valid evidence |
 | F2, 14 m/s initialization | 114,000–149,000 | 0–1.5 | Passed/replayed | Valid evidence |
 | F3, 14 m/s initialization | 77,000–170,000 | 0–4 | Failed | Bank requirement withdrawn (P3) |

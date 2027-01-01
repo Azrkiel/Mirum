@@ -116,6 +116,11 @@ def test_real_pair_report_is_revision_bound_and_fails_closed_on_tampering(tmp_pa
     bad = copy.deepcopy(report)
     bad['baseline']['placement']['ballast_kg'] += .01
     with pytest.raises(ValueError): validate_comparison(bad, payload, tmp_path)
+    bad = copy.deepcopy(report)
+    envelope = bad['baseline']['result']['validity_envelope']
+    envelope['low_re_degraded'] = not envelope['low_re_degraded']
+    with pytest.raises(ValueError, match='degraded-band flag'):
+        validate_comparison(bad, payload, tmp_path)
 
 
 def test_rechecks_missing_binaries_are_explicit_and_do_not_fallback(tmp_path, monkeypatch):
