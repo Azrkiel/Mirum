@@ -122,7 +122,10 @@ def test_a_wall_under_the_nose_weighs_something_and_keeps_the_wind_out():
     from cars.solids_inside import nose_wall
     drawn_ = {n: s for n, s, _ in nose_wall(walled)}
     assert len(drawn_) == 3 and all(q.isValid() and len(q.Solids()) == 1 for q in drawn_.values())
-    assert all(q.BoundingBox().zmin > 3 and q.BoundingBox().zmax < 1e3 * walled.floor_at(x).max() for q in drawn_.values())
+    for solid in drawn_.values():  # from just over the road as far as the skin, which rises to the sides of a nose, and nowhere through it
+        at = np.array([v.toTuple() for v in solid.Vertices()]) / 1e3
+        room = walled.under(at[:, 0], at[:, 1]) - at[:, 2]
+        assert solid.BoundingBox().zmin > 3 and room.min() > -0.004 and (room < 0.006).sum() >= len(at) / 3
     assert (y[beside] < walled.tracks[0] / 2 - t.width / 2).all() and (y <= walled.shell().hull(x)['half']).all()
 
 
