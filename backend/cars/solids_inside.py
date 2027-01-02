@@ -671,7 +671,8 @@ def whole(car, detail: dict, *, say=lambda text: None) -> tuple[list, dict]:
     wall = shell[0][1]
     for s in holes:
         if _touch(wall, s):
-            wall = wall.cut(s)
+            less = wall.cut(s)
+            wall = less if less.Solids() and less.Volume() > 0.9 * wall.Volume() else _through(wall, [s], 2.0)  # a cut can fail where a pipe's skin runs along a wall: then a square hole
     tubes = [q for n, q, _ in carry if n.startswith(('rear frame', 'roll hoop'))]
     more = [(n, one(_through(q, tubes)) if n in ('fuel tank', 'traction battery') else q, c) for n, q, c in more]  # behind a narrow tub the frame and the foot of the hoop pass through the corners of both
     parts = [('carbon tub', one(wall), 'tub')] + carry + power + run + seats + more + outside
