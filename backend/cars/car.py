@@ -98,6 +98,7 @@ FLOOR = 0.037  # m of tub and floor under the people
 BEHIND = 0.085  # m from the turbochargers of a drawn engine to the rear axle: the half shaft's joint and the front leg of a wishbone
 TRAVEL = 0.055  # m that a wheel goes up into its arch
 GAP = 0.020  # m between a tyre and its arch
+LOCK, BUMP = 28.0, 0.050  # degrees that a front wheel turns either way, and m that any wheel can rise before its stop: all of it under a whole skin
 FORGOTTEN = 0.20  # on every part but engine, gearbox and tyres: brackets, sealing, sound, joints. With it this sum gives the weight of the GMA T.50
 CLEAR = 0.03  # m of air between a part and the skin or its neighbour
 

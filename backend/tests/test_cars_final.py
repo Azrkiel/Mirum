@@ -210,3 +210,29 @@ def test_a_mesh_face_with_many_corners_is_read_as_one_row(tmp_path):
         file.write_text('FoamFile\n{\n    object faces;\n}\n\n\n3\n(\n' + '\n'.join(rows[k] for k in order) + '\n)\n\n\n// ***\n', encoding='utf-8')
         right = [[[1, 2, 3, 4], list(range(11)), [5, 6, 7]][k] for k in order]
         assert rans._faces(file, 0, 3) == right and rans._faces(file, 1, 2) == right[1:]
+
+
+def test_a_car_for_two_keeps_its_limits_with_both_aboard():
+    alone = Built(replace(PLAN, race=True), MIDDLE)
+    both = Built(replace(alone.plan, passenger=True), MIDDLE)
+    two = both.laden
+    assert two.mass == pytest.approx(alone.mass + 75) and two.kerb == pytest.approx(alone.kerb) and two.on_front > 0
+    assert alone.centre[0] != two.centre[0] and both.mass == alone.mass
+    for end, share in (('front', lambda c: c.on_front), ('rear', lambda c: 1 - c.on_front)):  # the same springs
+        assert two.v[f'stiff_{end}'] ** 2 * two.mass * share(two) == pytest.approx(both.v[f'stiff_{end}'] ** 2 * both.mass * share(both))
+    a, b = judge(alone, detail=True), judge(both, detail=True)
+    assert (a['lap'], a['back'], a['mass']) == (b['lap'], b['back'], b['mass']) and 'laden' not in a
+    assert b['laden']['lap'] > b['lap'] and b['laden']['back'] > b['back'] and b['bad'] >= a['bad'] and b['value'] >= a['value']
+    assert b['misses']['front brakes, with a passenger'] > b['misses']['front brakes']
+    assert not any('inside the skin, with' in name for name in b['misses'])  # what weight has no say in
+    assert set(b['pieces']) > set(a['pieces'])
+    assert read(both.record()).plan == both.plan
+    made = [suspension.design(c, d) for c, d in ((alone, a), (both, b))]
+    assert made[1]['front']['rods']['pushrod']['push'] > made[0]['front']['rods']['pushrod']['push']
+
+
+def test_who_asks_for_a_passenger_never_gets_one_seat():
+    rng, brief = np.random.default_rng(0), Brief(race=True, passenger=True)
+    plans = [random_plan(rng, brief, [PLAN.engine]) for _ in range(40)]
+    assert all(p.passenger and p.seats != ALONE and allowed(p, brief) and not allowed(p, Brief(race=True)) for p in plans)
+    assert Built(replace(PLAN, race=True, seats=ALONE), MIDDLE).laden is None

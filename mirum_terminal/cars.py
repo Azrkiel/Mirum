@@ -218,7 +218,7 @@ def car(screen, args) -> tuple[Path, bool]:
         from cars.search import Brief
         engines = motor.named([engine(path) for path in args.engine or ()])
         screen.line('\nGrowing whole cars from random ones: ' + ('' if engines else 'their engines first, then ') + 'engine, its place, seats, body, wheels, all at once. Press Ctrl+C to stop.')
-        data, history = search(Brief(drive=args.drive, fan=args.fan, **({'race': True, 'straight': True, 'carbon': True, 'tyres': 'both'} if args.race else {})), engines=engines, effort=args.effort, seed=args.seed, cores=args.cores, air=not args.no_air, say=screen.progress, log=args.log, go_on=args.go_on, starts=args.near)
+        data, history = search(Brief(drive=args.drive, fan=args.fan, passenger=args.passenger, **({'race': True, 'straight': True, 'carbon': True, 'tyres': 'both'} if args.race else {})), engines=engines, effort=args.effort, seed=args.seed, cores=args.cores, air=not args.no_air, say=screen.progress, log=args.log, go_on=args.go_on, starts=args.near)
     folder, told = deliver(data, solids=not args.no_solid, root=args.out, say=screen.progress, history=history, air=air)
     screen.settle()
     screen.line(f'\n{screen.bold(told["title"])}')

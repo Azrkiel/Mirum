@@ -166,6 +166,8 @@ def tube(force_pull, force_push, long) -> dict:
 
 def design(car, found: dict) -> dict:
     """Both ends: points, how the wheel moves, every rod with its worst load, springs. ``found``: ``judge(detail=True)``."""
+    if car.plan.passenger and 'laden' in found:  # its rods carry both people, on the same springs
+        car, found = car.laden, {**found, **found['laden']}
     out, run = {}, found['runner']
     mass = car.mass
     fast = 0.6 * found['lap_run']['fastest'] ** 2

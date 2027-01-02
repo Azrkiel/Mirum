@@ -8,7 +8,7 @@ from dataclasses import replace
 import numpy as np
 
 from . import road
-from .car import G, Built
+from .car import G, PERSON, Built
 from .judge import HARDER, brakes_heat, judge, _ring
 
 BEND = (30.0, 50.0, 70.0, 90.0)  # m/s
@@ -32,6 +32,9 @@ def days(car: Built, detail: dict) -> list[dict]:
     if run.battery:
         go('battery empty', 'the motors only get what the exhaust gives', replace(run, battery_out=1e3, battery=1.0))
         go('battery full', 'the motors cannot brake, so the discs take it all', replace(run, battery_in=1.0))
+    if car.laden:
+        two = car.laden
+        go('with a passenger', f'{PERSON:.0f} kg in the second seat', replace(run, mass=two.mass, front=two.on_front, height=two.centre[1]))
     go('100 kg heavier', '', replace(run, mass=run.mass + 100))
     low = car.card['low'] / car.card['power']
     go("the engine gives the low end of its range", '', replace(run, power=run.power * low, curve=(run.curve[0], tuple(np.asarray(run.curve[1]) * low))))

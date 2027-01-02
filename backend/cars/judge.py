@@ -10,7 +10,7 @@ from functools import lru_cache
 import numpy as np
 
 from . import air, crash, electric, road, strength
-from .car import CLEAR, SIDE, TRAVEL, Built, disc_kg
+from .car import BUMP, CLEAR, LOCK, SIDE, TRAVEL, Built, disc_kg
 from .tyres import G, SURE, stretch
 
 LIMITS = {
@@ -66,6 +66,18 @@ def runner(car: Built, slow: dict, fast: dict) -> road.Runner:
                        shift=0.03, lag=(0.12 if car.electric.get('made') else 0.35) if c['turbo'] else 0.0, compound=car.make.compound, held=0.94, roll_front=v['roll_front'], tuck=1 - 0.010 * max(stiff - 2.2, 0), brake_area=0.9 * slow['wing']['area'], **fan, **more)
 
 
+def swept(x, t, y, lock, clear=0.011) -> np.ndarray:
+    """Where the inner half of a tyre's top gets to, turned as far as it goes and with the wheel at its stop; ``clear``: the skin and the air under it. The outer half comes out through the opening in the fender's side."""
+    angle = np.radians(np.linspace(20, 160, 11))
+    out = []
+    for aside, less in ((-0.44, 0.0), (-0.5, 0.022)):  # its shoulder is round
+        r = t.outer / 2 - less + clear
+        for turn in np.radians(np.linspace(-lock, lock, 5) if lock else [0.0]):
+            along, across = r * np.cos(angle), aside * t.width - clear
+            out.append(np.stack([x + along * np.cos(turn) - across * np.sin(turn), y + along * np.sin(turn) + across * np.cos(turn), t.outer / 2 + BUMP + r * np.sin(angle)], -1))
+    return np.concatenate(out)
+
+
 def _inside(car: Built) -> dict:
     """How far (m, about) every part sticks out of the skin."""
     shell, out = car.shell(), {}
@@ -84,7 +96,7 @@ def _inside(car: Built) -> dict:
         angle = np.radians(np.linspace(35, 145, 9))
         r = t.outer / 2 + 0.012
         q = [np.stack([x + r * np.cos(angle), np.full(9, wide / 2 + s * t.width * 0.44), t.outer / 2 + r * np.sin(angle) + 0.6 * TRAVEL], -1) for s in (-1, 1)]
-        groups[name] = q
+        groups[name] = [*q, swept(x, t, wide / 2, LOCK if name.startswith('front') else 0.0)]
     every = [(name, np.concatenate(q)) for name, q in groups.items()]
     points = np.concatenate([q for _, q in every])
     beyond = np.where((points[:, 0] < 0) | (points[:, 0] > shell.long), 1.5, 0.0)
@@ -99,7 +111,7 @@ def _inside(car: Built) -> dict:
 def _apart(car: Built) -> dict:
     """How far (m) parts are short of room beside each other."""
     a, v, (f, r) = car.at, car.v, car.tyres
-    turn = np.radians(28)
+    turn = np.radians(LOCK)
     inner = car.tracks[0] / 2 - f.width / 2 * np.cos(turn) - f.outer / 2 * np.sin(turn) - 0.02
     out = {}
     if a['feet'] < a['front'] + f.outer / 2 * 0.9 and a['hip'] > a['front'] - f.outer / 2:
@@ -324,7 +336,7 @@ class Trial:
         same = {k for k, m in two.miss.items() if k in self.miss and abs(m - self.miss[k]) < 1e-9}
         self.miss |= {f'{k}, with a passenger': m for k, m in two.miss.items() if k not in same}
         self.out['pieces'] = {**self.out['pieces'], **{f'{k}, with a passenger': m for k, m in two.out['pieces'].items()}}
-        self.out['laden'] = {'lap': two.lap, 'back': two.back, 'top': two.reach, 'mass': two.car.mass, 'runner': two.out['runner'], 'quick': two.out['quick']}
+        self.out['laden'] = {'lap': two.lap, 'back': two.back, 'top': two.reach, 'mass': two.car.mass, **{k: two.out[k] for k in ('runner', 'quick', 'lap_run', 'tyre_bend')}}
 
     @property
     def goals(self) -> tuple | None:

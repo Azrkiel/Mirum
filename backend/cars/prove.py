@@ -56,12 +56,14 @@ def prove(record: dict, *, solver=None, circuit=None, say=lambda text: None) -> 
     detail = judge(car, solved=solved and tuple(solved), detail=True)
     checks = [{'name': name[0].upper() + name[1:], 'passed': bool(m <= 0.005), 'says': 'kept' if m <= 0 else f'{m:.1%} over'} for name, m in detail['misses'].items()]
     say('Finite elements for the tub')
-    twist = shells.twist(car)
+    twist = shells.twist(car.laden if car.plan.passenger else car)
     checks.append({'name': f'Finite elements: the tub is stiffer than {LIMITS["stiff"]:,.0f} Nm per degree', 'passed': twist['stiff'] >= 0.95 * LIMITS['stiff'], 'says': f'{twist["stiff"]:,.0f}'})
     checks.append({'name': 'Finite elements: a pothole at 3 g strains the tub no more than half of what its carbon stands', 'passed': twist['share'] < 0.5, 'says': f'{twist["share"]:.0%}'})
     say('Crashing it, step by step')
     hit = crash.crash(car)
     checks += crash.checks(hit)
+    if car.plan.passenger:
+        checks += [{**q, 'name': f'{q["name"]}, with a passenger'} for q in crash.checks(crash.crash(car.laden))[:3]]
     say('Bending the body in the wind')
     wind = flex.bent(car, detail)
     checks += flex.checks(wind)
