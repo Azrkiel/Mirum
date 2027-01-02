@@ -274,6 +274,13 @@ class Built:
         angle = np.tan(np.radians(v['diffuser_fast'] if fast else v['diffuser']))
         return v['ride'] + lift + v['rake'] * np.clip((np.asarray(x) - a['front']) / a['wheelbase'], 0, 1) + np.clip(np.asarray(x) - start, 0, None) * angle
 
+    def under(self, x, y, fast=False) -> np.ndarray:
+        """Height of the skin's underside at ``x`` and ``y`` m from the middle: round a nose it is well above ``floor_at``."""
+        x, y = np.broadcast_arrays(np.atleast_1d(np.asarray(x, float)), np.abs(np.asarray(y, float)))
+        across, high = self.shell(fast)._outline(np.clip(x, 2e-3, self.at['end'] - 2e-3), 241)
+        n = across.shape[1] // 2 + 1  # from the middle below to the widest line
+        return np.array([np.interp(b, p[:n], q[:n]) for b, p, q in zip(y, across, high)])
+
     def shell(self, fast=False) -> Shell:
         return self._shells[bool(fast)]
 
@@ -442,7 +449,7 @@ class Built:
             add('wing with its drive', 3.5 + 7.5 * area, a['end'] - v['chord'] / 2, self.shell().hull(a['end'])['top'] + v['above'], 'body', how='designed')
         if v['fin'] > 0.02:
             add('fin', 0.4 + 5.0 * v['fin'], a['end'] - 0.35, self.shell().hull(a['end'])['top'] + 0.18, 'body', how='designed')
-        add('moving flaps and diffuser', 4.0 + 4.0 * v['flap'], a['end'] * 0.6, v['ride'] + 0.05, 'body')
+        add('moving flaps and diffuser', 4.0 + 4.0 * max(v['flap'] if not (p.fan and p.dam) else 0.0, v['flap_fast']), a['end'] * 0.6, v['ride'] + 0.05, 'body')
         add('lights, wiper, cameras', 4.0 if p.race else 11.0, 0.35 * a['end'], 0.50, 'body')
         add('paint, screws, glue', 7.0 if p.race else 13.0, middle, 0.45, 'body')
         # cabin

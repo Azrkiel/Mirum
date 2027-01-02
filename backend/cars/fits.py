@@ -127,6 +127,35 @@ def holes(car, parts) -> list[tuple]:
     return [tuple(q) for q in gone.round()]
 
 
+def leaks(car, parts, most=6.0) -> list[tuple]:
+    """Where the skirts and the wall under the nose don't reach the skin: (part, mm from the nose, mm of air over it). The air is solved as if none got over them."""
+    from scipy.spatial import cKDTree
+    out = []
+    for name, shape, _ in parts:
+        if not name.startswith(('skirt', 'wall under the nose')):
+            continue
+        p = _dots(shape, 10.0, (0.3, 0.1))
+        b = np.round(p[:, :2] / 25.0).astype(int)  # the highest point of every little square of road
+        keys, which = np.unique(b, axis=0, return_inverse=True)
+        top = np.full(len(keys), -np.inf)
+        np.maximum.at(top, which.ravel(), p[:, 2])
+        best = np.flatnonzero(p[:, 2] >= top[which.ravel()] - 1e-9)
+        gap = car.under(p[best, 0] / MM, np.maximum(np.abs(p[best, 1]) / MM - 0.0035, 0)) * MM - p[best, 2]
+        if gap.max() > most:
+            out.append((name, float(p[best[gap.argmax()], 0].round()), float(gap.max().round())))
+    if car.plan.fan:
+        from .flow import dam
+        q = car.fan
+        x0, x1 = q['middle'] - q['long'] / 2, q['middle'] + q['long'] / 2
+        line = [np.stack([(x := np.linspace(x0, x1, 60)), np.full(60, q['wide'] / 2)], 1)] + ([np.stack([(x := np.linspace(0.05, x0 - 0.02, 60)), dam(car, x)], 1)] if car.plan.dam else [])
+        line = np.concatenate([np.concatenate(line) * (1, side) for side in (1, -1)]) * MM
+        there = [_dots(s, 10.0)[:, :2] for n, s, _ in parts if n.startswith(('skirt', 'wall under the nose'))]
+        far = np.array([np.inf]) if not there else cKDTree(np.concatenate(there)).query(line)[0]
+        if far.max() > 30:
+            out.append(('nothing there', float(line[int(far.argmax()) % len(line), 0].round()), round(float(min(far.max(), 999)))))
+    return out
+
+
 def rubs(car, parts) -> list[tuple]:
     """Where a front wheel at full lock, or any wheel at its stop, would touch the skin: (which wheel, degrees, mm up, mm3 or so of skin in its way)."""
     panels = np.concatenate([_dots(s, 9.0, (0.3, 0.1)) for n, s, c in parts if group(n, c) in SKIN]) / MM
@@ -150,12 +179,13 @@ def rubs(car, parts) -> list[tuple]:
 def checks(car, parts, drawn: dict) -> list[dict]:
     bad = [n for n, s, _ in parts if not s.isValid() or len(s.Solids()) != 1 or s.Volume() <= 0]
     met, through = clashes(parts, drawn['ends']), outside(car, parts)
-    open_, rub = holes(car, parts), rubs(car, parts)
-    drawn['clashes'], drawn['through'], drawn['holes'], drawn['rubs'] = met, through, open_, rub
+    open_, rub, over = holes(car, parts), rubs(car, parts), leaks(car, parts)
+    drawn['clashes'], drawn['through'], drawn['holes'], drawn['rubs'], drawn['leaks'] = met, through, open_, rub, over
     return [{'name': f'Each of the {len(parts)} parts is one whole solid', 'passed': not bad, 'says': ', '.join(bad[:4])},
             {'name': 'Every part found its room, and every pipe and wire its way', 'passed': not drawn['lost'], 'says': ', '.join(drawn['lost'][:4])},
             {'name': 'No part sits in another', 'passed': not met, 'says': '; '.join(f'{q["parts"][0]} and {q["parts"][1]} share {q["mm3"] / 1e3:.1f} cm3' for q in met[:3])},
             {'name': 'The skin has no holes but those that air, wheels and light need', 'passed': not open_, 'says': f'{len(open_)} points, such as {open_[len(open_) // 2]} mm' if open_ else ''},
+            *([{'name': 'Skirts and the wall under the nose reach up to the skin', 'passed': not over, 'says': '; '.join(f'{n}: {g:.0f} mm short' for n, _, g in over[:3])}] if car.plan.fan else []),
             {'name': f'The wheels clear the skin {BUMP * MM:.0f} mm higher, the front ones also turned by {LOCK:.0f} degrees', 'passed': not rub, 'says': '; '.join(f'{w} at {a:.0f} degrees, {u:.0f} mm up' for w, a, u, _ in rub[:3])},
             {'name': 'Nothing comes through the skin', 'passed': not through, 'says': ', '.join(n for n, _ in through[:4])}]
 

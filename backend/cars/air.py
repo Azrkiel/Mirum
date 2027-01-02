@@ -127,7 +127,7 @@ def whole(car, fast=False, solved: dict | None = None) -> dict:
             base = {**base, **{k: base[k] + solved['off'][k] for k in ('drag', 'front', 'rear')}}
             base['down'] = base['front'] + base['rear']
     w = wing(car, fast)
-    flap = v['flap_fast'] if fast else v['flap']
+    flap = v['flap_fast'] if fast else 0.0 if walled(car, fast) else v['flap']  # behind a wall under the nose no wind reaches a flap
     height = shell.hull(a['end'])['top'] + v['above']
     front, rear = base['front'], base['rear']
     if car.plan.fan and not fast and not base.get('skirts'):  # the skirts keep the air that the floor's own shape would use; a 3D solution that had them in it knows that already

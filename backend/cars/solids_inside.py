@@ -429,12 +429,13 @@ def fans(car, room, gear, out, lost):
         foot = (at[0] - 260, at[1], car.floor_at((at[0] - 260) / MM) * MM + 34)
         _line(room, out, f'duct from the floor to the fan, {name}', foot, at - (64, 0, 0), min(0.55 * r, 95), 'carbon', lost=lost, open_=140, bend=130, gap=1.0)
     y, x0, x1 = q['wide'] / 2 * MM, (q['middle'] - q['long'] / 2) * MM, (q['middle'] + q['long'] / 2) * MM
-    z = lambda x: float(car.floor_at(x / MM)) * MM - 2  # noqa: E731
     from .forms import plate
-    for side, name in ((1, 'left'), (-1, 'right')):
-        out.append((f'skirt, {name}', plate([(x0, 3.5), (x1, 3.5), *[(x, z(x)) for x in np.linspace(x1, x0, 7)]], 7, at=side * y - 3.5), 'black'))
+    along, across = np.linspace(x1, x0, 25), np.linspace(-y + 5, y - 5, 25)
+    for side, name in ((1, 'left'), (-1, 'right')):  # up to the skin all along, or the air goes over them
+        out.append((f'skirt, {name}', plate([(x0, 3.5), (x1, 3.5), *zip(along, car.under(along / MM, y / MM - 0.0035) * MM - 1)], 7, at=side * y - 3.5), 'black'))
     for x, name in ((x0, 'front'), (x1, 'rear')):
-        out.append((f'skirt, {name}', box((x - 3.5, x + 3.5), (-y + 5, y - 5), (3.5, z(x))), 'black'))
+        top = car.under(np.full(25, x / MM), across / MM) * MM - 1
+        out.append((f'skirt, {name}', loft([[(x + d, across[0], 3.5), (x + d, across[-1], 3.5), *((x + d, a, h) for a, h in zip(across[::-1], top[::-1]))] for d in (-3.5, 3.5)]), 'black'))
     if car.plan.dam:
         out.extend(nose_wall(car))
 
@@ -445,18 +446,20 @@ def nose_wall(car) -> list:
     q, t, a = car.fan, car.tyres[0], car.at
     x0, x1 = 0.05, q['middle'] - q['long'] / 2 - 0.02
     wheel = [x for x in (a['front'] - t.outer / 2 - 0.06, a['front'] + t.outer / 2 + 0.06) if x0 + 0.02 < x < x1 - 0.02]
-    x = np.array(sorted([*np.linspace(x0, x1, 9), *[w + d for w in wheel for d in (-0.002, 0.002)]]))
+    x = np.array(sorted([*np.linspace(x0, x1, 31), *[w + d for w in wheel for d in (-0.002, 0.002)]]))
     y = dam(car, x)
-    out = [('wall under the nose, front', box((x0 * MM - 3.5, x0 * MM + 3.5), (-y[0] * MM, y[0] * MM), (3.5, float(car.floor_at(x0)) * MM - 2)), 'black')]
+    high = car.under(x, np.maximum(y - 0.0035, 0)) * MM - 1  # as far as the skin, which rises to the sides of a nose
+    b = np.linspace(-y[0], y[0], 25)
+    top = car.under(np.full(25, x0), b) * MM - 1
+    out = [('wall under the nose, front', loft([[(x0 * MM + d, b[0] * MM, 3.5), (x0 * MM + d, b[-1] * MM, 3.5), *((x0 * MM + d, q * MM, h) for q, h in zip(b[::-1], top[::-1]))] for d in (-3.5, 3.5)]), 'black')]
+    way = np.diff(np.stack([x, y], 1), axis=0)
+    way /= np.linalg.norm(way, axis=1)[:, None]
+    aside = np.stack([-way[:, 1], way[:, 0]], 1)  # of every stretch; where two meet, the corner lies on both their lines
+    corner = np.concatenate([aside[:1], aside[:-1] + aside[1:], aside[-1:]])
+    corner *= np.concatenate([[1.0], 2 / (corner[1:-1] ** 2).sum(1), [1.0]])[:, None]
     for side, name in ((1, 'left'), (-1, 'right')):
-        bits = []
-        for k in range(len(x) - 1):
-            p, r = np.array([x[k], side * y[k]]) * MM, np.array([x[k + 1], side * y[k + 1]]) * MM
-            way = (r - p) / np.linalg.norm(r - p)
-            aside = np.array([-way[1], way[0]]) * 3.5
-            p, r = p - way * 3.4, r + way * 3.4  # so that two pieces meet at their corner
-            bits.append(loft([[(*(c + aside), 3.5), (*(c - aside), 3.5), (*(c - aside), h), (*(c + aside), h)] for c, h in ((p, float(car.floor_at(x[k])) * MM - 2), (r, float(car.floor_at(x[k + 1])) * MM - 2))]))
-        out.append((f'wall under the nose, {name}', one(fuse(bits)), 'black'))
+        rows = [[(px * MM + d * cx, side * (py * MM + d * cy), z) for d, z in ((-3.5, 3.5), (3.5, 3.5), (3.5, h), (-3.5, h))] for (px, py), (cx, cy), h in zip(zip(x, y), corner, high)]
+        out.append((f'wall under the nose, {name}', one(loft(rows)), 'black'))
     return out
 
 

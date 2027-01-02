@@ -76,7 +76,7 @@ def skirts(car):
         half = np.concatenate([dam(car, ahead), half])
         x = np.concatenate([ahead, x])
         n = len(x)
-    low, high = np.full(n, -0.08), car.floor_at(x) + 0.03
+    low, high = np.full(n, -0.08), np.maximum(car.under(x, half) + 0.012, car.floor_at(x) + 0.03)  # up into the skin where the wall stands, so that no air finds a way over it
     ring = np.stack([np.stack([x, y * half, z], -1) for y, z in ((-1, low), (1, low), (1, high), (-1, high))], 1)  # (n, 4, 3)
     points = ring.reshape(-1, 3) * 1e3
     i = np.arange(n - 1)[:, None] * 4
