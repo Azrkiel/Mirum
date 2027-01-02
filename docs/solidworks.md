@@ -58,10 +58,9 @@ engine.whole(tree, 'W18', engine.measure(tree)).write(Path('W18'))   # tree = wh
   whether to stop there. After that the quick parts come before the long ones, and the assemblies last.
 - **To stop it**, close SolidWorks. **Running it again goes on where it was:** parts that are done are not made again.
   A part during which SolidWorks stopped twice is left out and named.
-- **After about ninety new parts it stops and asks for a fresh SolidWorks.** SolidWorks does not clear away all of every
-  file that it closes, and after a hundred or more it can close by itself. Close it, open it again and run the macro
-  again. A whole W18 takes four such runs. It asks sooner when SolidWorks holds more than 8,000 of the 10,000 handles that
-  Windows lets one program have.
+- **After two hundred new parts it stops and asks for a fresh SolidWorks.** SolidWorks does not clear away all of every
+  file that it closes, and it once closed by itself after 150. Close it, open it again and run the macro again. It asks
+  sooner when SolidWorks holds more than 8,000 of the 10,000 handles that Windows lets one program have.
 - **A step that fails** costs what is made from it and no more. The message at the end names the part and the step.
 - **The last message** says how many parts came out like in Mirum and how many pieces are in place. `report.txt` has
   the same, with the numbers of every part that differs, the time each part took, and what SolidWorks itself warns
@@ -98,6 +97,10 @@ The macro says these things in its first lines, and `mirum solidworks` prints th
 
 - **The number of copies.** SolidWorks keeps a list of bodies in a Combine step. After you change how many copies a
   pattern makes, open the Combine step after it and pick the copies again.
+- **Cuts that only just touch.** Two holes that meet along a line, or a hole as wide as the rounding it runs into, leave a
+  wall of no thickness. Mirum's kernel keeps such a body and SolidWorks refuses the whole cut. So one of the two is moved
+  by 0.02 mm, as a step of its own, and the script says which (`touch.py`). When SolidWorks refuses a cut that the script
+  does not know of, the macro tries the six ways itself and names it in the report.
 - **Smooth lofts through three or more outlines** (`smooth` and `fair`). SolidWorks curves them in its own way, so the
   surface differs a little, by up to 0.06 % of the volume where it was measured. Straight (`ruled`) ones become one
   loft for each stretch, joined.
@@ -288,11 +291,20 @@ cap and screws, a valve, a spring, a compressor wheel and a bent pipe. 16 parts 
 | 3 | 15 of 16 parts matched, all 19 pieces were put in, in about a minute and a half | The centre of a thread of 26 turns was 0.006 mm off along its axis, with 0.014 % more volume, so it gets room by its length. Two sketches showed a warning: one with two arcs round one place was set twice, and one had points 0.0016 mm apart, which now stay 0.02 mm apart. That these were the causes has not been seen in SolidWorks yet |
 | 4, the whole engine | 6 of the first 7 parts matched, with a linear pattern among them, and the half shell of a rod had no warning any more. The turned curve of a turbine shaft had 0.030 % too much volume, 26.5 mm3 | The exact volume, worked out from the curve without any CAD, is Mirum's. However a spline runs through the points, it changes by no more than 0.23 mm3, and SolidWorks also put the centre of this turned body 0.001 mm off its own axis. So its quick measurement is rough, and the macro now takes the fine one when a volume is off. That the fine one is closer has not been seen in SolidWorks yet |
 | 5, the same macro, further | SolidWorks closed by itself during part 111, a small screw, after about five minutes. 109 of the 110 parts before it matched, and the other one was the turbine shaft of run 4 | The two screws before it have the same steps and came out right. It was the 150th new file since SolidWorks was opened, and [others](https://3dswym.3dexperience.3ds.com/question/solidworks-user-forum/macro-crashing-after-opening-and-closing-100-parts_cejM4ngQR6CCVgJXcKdxxw) saw it close after 100 to 113 files. The macro now lets go of everything in a part before it closes it, stops for a fresh SolidWorks in time, and writes down each step before it makes it, and how many handles SolidWorks has after each part. That the number of files was the cause is a guess until the report of a longer run shows it |
+| 6, with the fine measurement, from part 111 on | It ran to the end in one go: 179 parts and 34 assemblies, with all 3,432 pieces in place, and 270 of 289 parts matched. Nine exhausts and six housings stayed in loose pieces, and four parts looked right but were named for a step on the way | See below |
+
+What run 6 showed:
+
+- **The number of files alone is not why run 5 closed**, because this one made 213 and did not. The handles of Windows are in the report now, so the next time will say more.
+- **Six housings:** SolidWorks refused one cut in each. In all six it only just touches another cut or the outside, so the body would have a wall of no thickness. The stand-in now refuses those as well, and with the old script it then stops at the same cuts with the same words as SolidWorks did. Over the whole engine it finds these six and no others. The cuts are now moved by 0.02 mm.
+- **Basic locks an array while one of its elements is handed to a routine.** The way round a refused cut made such an array longer, so it stopped with error 10. The stand-in now locks them too.
+- **Nine exhausts:** SolidWorks did not make the two lofts from an outline with sides of 29 mm to one with sides of 0.8 mm. It gave no reason, and why is still open. The macro now tries five ways, then makes the same shape in three pieces, and writes down what SolidWorks says each time.
+- **Four shafts and wheels:** the quick measurement of a body in the middle of a part was up to 0.13 % and 0.8 mm off. The fine one did not work beside other bodies. A step that is a little off now waits for the finished part, which has one body and is measured finely.
 
 Run 2 also settled what the help pages leave open: the three angles of Move/Copy Body are about Z, Y and X in that
 order, and a distance of 1 in that call moves the body a metre, whatever the way is.
 
-Seven rules for the routines came out of this:
+Eight rules for the routines came out of this:
 
 - **Do the sums in the script.** Ask SolidWorks only for what it alone knows.
 - **Set what you rely on and read it back.** A setting that is not taken gives no error.
@@ -301,6 +313,7 @@ Seven rules for the routines came out of this:
 - **Keep the best try, not the last one**, and let only the place decide which way round a step goes.
 - **Doubt the measurement before the shape.** Work out a plain case by hand to see which of the two is off.
 - **Write down what comes next, not what went well.** When SolidWorks closes, only what is in the file is left.
+- **Build the failure before the fix.** When the stand-in fails in the same words as SolidWorks, the cause is found.
 - **Declare everything before the first `Sub`.** One fault anywhere stops the whole macro without a word.
 
 ### On the computers that test Mirum

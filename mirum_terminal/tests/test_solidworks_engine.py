@@ -6,7 +6,7 @@ import math
 
 import numpy as np
 import pytest
-from basic import Array, Program
+from basic import Array, BasicError, Program
 from engines.complete.mir import Group, Part, at, turn
 from hypothesis import assume, given, settings, strategies as st
 from hypothesis_profiles import examples
@@ -275,6 +275,49 @@ def test_a_rough_measurement_is_made_again_finely(made):
     assert 'bracket: 11 of 11' in made.said and 'lobe:' not in made.said and made.where() == made.belongs()  # a curve has room for that
 
 
+def test_a_step_that_solidworks_measures_roughly_is_judged_by_the_finished_part(tmp_path):
+    """It measured a camshaft 0.06 % out and its centre 0.6 mm off, beside other bodies. The finished one was right."""
+    def draw(p):
+        last = p.cyl(7, 20, 24)
+        p.join(p.join(p.cyl(5, 0, 30), p.cyl(8, 10, 14)), last)
+    top = Group('whole')
+    top.put(part('shaft', draw))
+    made = Made(top).at(tmp_path / 'out')
+    halfway = made.measured['shaft']['bo1'][0]
+
+    def rough(share, way):
+        return lambda kernel, shape, volume, middle: (share, (way, 0, 0)) if volume == halfway else (0.0, (0.0, 0.0, 0.0))
+    made.run(rough=rough(6e-4, .6), refuse={'UseSelected'})
+    assert made.said.startswith('Test: 1 of 1 parts'), made.said
+    assert 'step bo1 is a little off, so the finished part decides' in '\n'.join(made.new)
+    # Not for a step that is further off than a measurement can be, and not when the finished part is off as well.
+    for ways in (dict(rough=rough(.02, 0)), dict(rough=lambda *_: (6e-4, (0.0, 0.0, 0.0)))):
+        made.disk.clear(), made.rows([])
+        assert made.run(**ways, refuse={'UseSelected', 'GetMassProperties2'}).startswith('Test: 0 of 1 parts')
+
+
+def test_basic_locks_an_array_while_an_element_of_it_is_handed_on():
+    """Error 10 stopped the last Combine of fifteen parts of the W18."""
+    text = """Option Explicit
+Dim rows() As Variant
+Sub Longer(ByVal one As Variant)
+    ReDim Preserve rows(5)
+End Sub
+Sub main()
+    Dim held As Variant
+    ReDim rows(2)
+    held = rows(1)
+    Longer held
+    MsgBox "a copy may"
+    Longer rows(1)
+End Sub
+"""
+    program = Program(text)
+    with pytest.raises(BasicError, match='fixed or temporarily locked'):
+        program.run(None)
+    assert program.said == ['a copy may']
+
+
 def test_a_stop_between_the_assemblies_leaves_no_old_count(made):
     made.run(refuse={'Sweep'})
     assert '7 of 8 pieces' in made.said
@@ -348,6 +391,14 @@ def pegs(many):
     return top
 
 
+def sooner(made, parts, assemblies):
+    """The macro rests after fewer parts, so that a test needs fewer."""
+    first, mark, second = made.text.partition('NeedsRest(200)')
+    assert mark and second.count(mark) == 1
+    made.text = f'{first}NeedsRest({parts}){second.replace(mark, f"NeedsRest({assemblies})")}'
+    return made
+
+
 def rests(made, **pretend):
     """Runs it, each time in a fresh SolidWorks, until it says that it is done. Gives how many parts each run made."""
     counts = []
@@ -361,15 +412,15 @@ def rests(made, **pretend):
 
 
 def test_it_stops_for_a_fresh_solidworks_before_that_closes_by_itself(tmp_path):
-    """SolidWorks 2027 closed by itself with the 150th new file since it was opened."""
-    made = Made(pegs(200)).at(tmp_path / 'out')
+    """SolidWorks 2027 closed by itself with the 150th new file since it was opened, and another time it made 213 and did not."""
+    made = sooner(Made(pegs(200)).at(tmp_path / 'out'), 90, 60)
     assert rests(made, patience=100) == [90, 90, 20]
     assert made.said.startswith('Test: 200 of 200 parts came out like in Mirum, and 200 of 200 pieces') and made.where() == made.belongs()
     assert '  new file 20, Windows handles 900 and 1200' in made.new
 
 
 def test_it_rests_before_the_assemblies_too_and_after_files_of_another_run(tmp_path):
-    made = Made(pegs(70)).at(tmp_path / 'out')
+    made = sooner(Made(pegs(70)).at(tmp_path / 'out'), 90, 60)
     assert rests(made) == [70, 0] and made.said.startswith('Test: 70 of 70 parts') and '70 of 70 pieces' in made.said
     made.disk.clear(), made.rows([])
     made.run(made=60)
@@ -385,7 +436,7 @@ def test_it_rests_when_solidworks_holds_too_much_of_windows(tmp_path):
 
 
 def test_assemblies_from_before_a_part_was_made_again_are_put_together_again(tmp_path):
-    made = Made(pegs(70)).at(tmp_path / 'out')
+    made = sooner(Made(pegs(70)).at(tmp_path / 'out'), 90, 60)
     rests(made)
     was = made.disk[HERE + 'SolidWorks\\low.SLDASM']
     made.rows([r.replace('good\t', 'odd\t') if '\tpeg_' in r else r for r in made.files[HERE + 'progress.txt']])
@@ -531,12 +582,13 @@ def test_any_part_of_moved_bent_and_wound_bodies_comes_back(data):
 
 
 def test_a_sample_point_on_a_curve_is_told_from_a_wrong_body():
-    """The case that the property above found on Linux: one point of 707 is within a thousandth of a millimetre of the curve."""
+    """The case that the property above found on Linux: one point of 707 is within a thousandth of a millimetre of the curve.
+    Only a step on the way was off by it, so now the finished part decides, and that one is right."""
     def draw(p):
         curved = p.extrude(p.outline([(0, 0), (20, 0), ('curve', [(23, 8), (13, 14), (0, 10)])]), 4)
         p.cut(p.cyl(8, -15, 15), p.move(curved, at(0, 0, 0)), p.move(p.box((0, 5), (0, 5), (0, 5)), at(0, 0, 0)))
     ran = Ran(part('any', draw).text().encode())
-    assert RIGHT not in ran.said and on_a_curve(ran)
+    assert RIGHT in ran.said and on_a_curve(ran)
     straight = Ran(part('any', bracket).text().encode(), swollen=1.01)
     assert RIGHT not in straight.said and not on_a_curve(straight)
 

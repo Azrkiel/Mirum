@@ -9,6 +9,7 @@ one differs. ``runtime.bas`` holds the routines that every macro shares; this mo
 """
 from __future__ import annotations
 
+import cmath
 import json
 import math
 from dataclasses import dataclass
@@ -16,7 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import curves
+from . import curves, touch
 from .formulas import ANGLE, PLAIN, NotAFormula, Sizes, centre, constant, number
 
 RUNTIME = Path(__file__).with_name('runtime.bas')
@@ -73,12 +74,18 @@ def _tidy(value: float) -> float:
     return round(value, 9) + 0.0
 
 
-def measures(ir: dict) -> dict:
-    """{step: (volume, centre)} of every solid step, from Mirum's own build of it. Needs the CAD kernel."""
+class Measures(dict):
+    """{step: (volume, centre)}. ``apart`` has the cuts that have to move by a hair: {step: (x, y, z)}."""
+    apart: dict = {}
+
+
+def measures(ir: dict) -> Measures:
+    """What every solid step measures in Mirum's own build of it. Needs the CAD kernel."""
     from engineering.program.adapters import _occt_construct_worker as occt
     occt._load_occ()
     shapes, _ = occt.build(ir)
-    out = {}
+    out = Measures()
+    out.apart = touch.apart(ir, shapes)
     for step, shape in shapes.items():
         props = occt.volume_properties(shape)
         c = props.CentreOfMass()
@@ -136,6 +143,7 @@ class _Writer:
         from engineering.program import construct_geometry
         self.g = construct_geometry
         self.ir, self.measured = ir, measured
+        self.apart = getattr(measured, 'apart', {})
         self.steps = ir['construction']['steps']
         self.sizes = Sizes(source)
         self.sketches: dict = {}
@@ -229,7 +237,7 @@ class _Writer:
         uses one again needs a copy first."""
         self.uses[step] -= 1
         if self.uses[step] == 0:
-            return step
+            return self.names.get(step, step)
         copy = self._free(f'{step}_copy')
         self.say('CopyBody', copy, step)
         return copy
@@ -568,13 +576,43 @@ class _Writer:
             self.say('Combine', joined, COMBINE['union'], so_far, stretch, *(self.fit(sid) if last else UNKNOWN))
             so_far = joined
 
+    def _part(self, sid: str) -> None:
+        """Moves a cut by a hair, where it would leave a wall of no thickness. SolidWorks refuses those."""
+        by, (volume, middle) = self.apart[sid], self.measured[sid]
+        self.names[sid] = self._free(f'{sid}_apart')
+        self.say('ShiftBody', self.names[sid], sid, False, *by, *self._as(
+            volume, tuple(c + d for c, d in zip(middle, by)), loose=self.wide[sid], long=self.long[sid]))
+        self.left_out.append(f'The cut "{sid}" is moved by {touch.HAIR:g} mm, because it only just touches another one or the '
+                             'outside, and SolidWorks refuses a wall of no thickness.')
+
+    def _spare(self, outline: str) -> tuple | None:
+        """What ``Spare`` takes, for an outline of an arc, a side, an arc and a side."""
+        sketch = self.sketches[outline]
+        sides = sketch['segments']
+        if [side['kind'] for side in sides] != ['arc', 'line', 'arc', 'line']:
+            return None
+        corners = [side['start'] for side in sides]
+        a, via, b = (complex(*p) for p in (sides[0]['start'], sides[0]['via'], sides[0]['end']))
+        w = (b - a) / (via - a)
+        middle = (a - via) * (w - abs(w) ** 2) / (2j * w.imag) - a  # the centre of the arc, the other way round
+        turn = cmath.phase((via + middle) / (a + middle))
+        near = (a + middle) * cmath.exp(.25j * turn) - middle
+        return (sketch['plane'], _tidy(sketch['offset']), *map(_tidy, self.g.world(sketch, (near.real, near.imag))),
+                *(_tidy(c) for p in (*corners, sides[0]['via'], sides[2]['via']) for c in p))
+
     def _loft(self, name: str, outlines: list, fit: tuple) -> None:
         self.say('BeginLoft', name)
-        for outline in outlines:
+        spares = [self._spare(outline) for outline in outlines]
+        flats = [math.dist(s['start'], s['end']) for o in outlines if None not in spares for s in self.sketches[o]['segments'][1::2]]
+        # SolidWorks refused a loft from sides of 29 mm to sides of 0.8 mm.
+        spares = spares if len(spares) == 2 and flats and min(flats) < .05 * max(flats) else [None] * len(outlines)
+        for outline, spare in zip(outlines, spares):
             sketch = self.sketches[outline]
             side = sketch['segments'][0]
             corner = side['start'] if 'start' in side else (side['center'][0] + side['radius'], side['center'][1])
             self.say('Through', outline, *map(_tidy, self.g.world(sketch, corner)))
+            if spare:
+                self.say('Spare', *spare)
         self.say('Loft', name, *fit)
 
     # -------------------------------------------------------------- the whole macro
@@ -590,6 +628,8 @@ class _Writer:
             self.lines = []
             getattr(self, kind)(step['id'], step['args'])
             if self.stops_at is None:
+                if step['id'] in self.apart:
+                    self._part(step['id'])
                 self.say('Done', 0)
             blocks.append((f'{kind} {step["id"]}', self.lines))
             if self.stops_at is not None:

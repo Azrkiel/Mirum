@@ -250,7 +250,7 @@ Sub OnePart(ByVal name As String, ByVal steps As Long, ByVal tag As String, ByVa
         Problem says
         Exit Sub
     End If
-    If NeedsRest(90) Then
+    If NeedsRest(200) Then
         PartCount = PartCount - 1
         Exit Sub
     End If
@@ -307,8 +307,8 @@ Sub OnePart(ByVal name As String, ByVal steps As Long, ByVal tag As String, ByVa
     End If
     AddLine Folder & "report.txt", "  new file " & Newest1 & ", Windows handles " & Handles(0) & " and " & Handles(1)
     AddLine Folder & "report.txt", "  " & StepsDone & " steps, " & Since(began) & " s, " & WideCount & " within the wider limit, " & WarnCount & " with a warning in SolidWorks"
-    ' The numbers of every step, where something is off or the run is a small one.
-    If how <> "good" Or WarnCount > 0 Or PartTotal <= 20 Then
+    ' The numbers of every step, where something is off or was refused, or the run is a small one.
+    If how <> "good" Or WarnCount > 0 Or Telling Or PartTotal <= 20 Then
         AddLine Folder & "report.txt", Trace
     End If
     If how <> "none" Then
@@ -397,6 +397,7 @@ Sub TryEnd(ByVal paint1 As String)
     ListWarnings 0
     HideHelpers 0
     Paint Part, paint1
+    Settle 0
     n = CountBodies(0)
     If n <> 1 Then
         Note "It has " & n & " bodies and not one."
@@ -565,7 +566,7 @@ Sub BuildAssembly(ByVal n As Long)
         End If
         Exit Sub
     End If
-    If NeedsRest(60) Then
+    If NeedsRest(200) Then
         Exit Sub
     End If
     ShowBusy "putting together " & AsmName, 1

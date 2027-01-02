@@ -26,6 +26,11 @@ Dim FarOff As Double
 Dim Longer(3) As Double
 Dim WideCount As Long
 Dim WarnCount As Long
+Dim Doubts As String
+Dim DoubtCount As Long
+Dim LastWant(5) As Double
+Dim LastOff As Double
+Dim Telling As Boolean
 Dim StepLog As String
 Dim Known As Object
 Dim NewOnes() As Object
@@ -75,6 +80,13 @@ Dim PieceCount As Long
 Dim CurveAt() As Double
 Dim CurveCount As Long
 
+Dim PickNames() As String
+Dim PickAt() As Double
+Dim PickCount As Long
+Dim SparePlane As String
+Dim SpareAt() As Double
+Dim SpareCount As Long
+
 Dim WantKind() As String
 Dim WantX() As Double
 Dim WantY() As Double
@@ -90,6 +102,50 @@ Sub Note(ByVal text As String)
     NoteCount = NoteCount + 1
     Notes = Notes & vbCrLf & "- " & text
     Tell "note: " & text
+End Sub
+
+' A step that does not measure as in Mirum. What SolidWorks says of a body in the middle of a part can be rough, so one that
+' is nearly right waits for the finished part, which is measured finely.
+Sub Doubt(ByVal id As String)
+    If LastWant(0) > 0 And FarOff < 3 And LastOff < 0.005 * LastWant(0) Then
+        DoubtCount = DoubtCount + 1
+        Doubts = Doubts & "|" & id
+        Tell "step " & id & " is a little off, so the finished part decides"
+    Else
+        Note "Step """ & id & """ does not have the volume or the place that it has in Mirum. Check it."
+    End If
+End Sub
+
+' Measures the finished part as finely as SolidWorks can. When it is as in Mirum, so were the steps before it.
+Sub Settle(ByVal n As Long)
+    Dim keys As Variant
+    Dim list As Variant
+    Dim good As Boolean
+    Dim k As Long
+    If DoubtCount = 0 Then
+        Exit Sub
+    End If
+    Telling = True
+    keys = AllKeys(0)
+    good = False
+    If UBound(keys) = 1 And LastWant(0) > 0 And NoteCount = 0 Then
+        Tell "the finished part"
+        ' The wider limit of a part with curves or threads is for its own last step. This has to be as near as any other.
+        If LastWant(4) > 0.0001 * LastWant(0) Then
+            LastWant(4) = 0.0001 * LastWant(0)
+        End If
+        good = Fits(keys, LastWant(0), LastWant(1), LastWant(2), LastWant(3), LastWant(4), LastWant(5))
+    End If
+    list = Split(Doubts, "|")
+    DoubtCount = 0
+    For k = 1 To UBound(list)
+        If Not good Then
+            Note "Step """ & list(k) & """ does not have the volume or the place that it has in Mirum. Check it."
+        End If
+    Next k
+    If good Then
+        Tell "it is as in Mirum, so the steps that were a little off count as right"
+    End If
 End Sub
 
 Sub Tell(ByVal text As String)
@@ -231,6 +287,10 @@ Sub Forget(ByVal n As Long)
     Follows = 0
     WideCount = 0
     WarnCount = 0
+    Doubts = ""
+    DoubtCount = 0
+    Telling = False
+    LastWant(0) = 0
     Trace = ""
     StepsDone = 0
     FeatureCount = 0
@@ -240,6 +300,8 @@ Sub Forget(ByVal n As Long)
     WayCount = 0
     PieceCount = 0
     CurveCount = 0
+    PickCount = 0
+    SpareCount = 0
     NewCount = 0
     Set LastFeature = Nothing
     Set Known = Nothing
@@ -1046,9 +1108,12 @@ End Function
 
 ' Gives one step the bodies of another.
 Sub SameBodies(ByVal id As String, ByVal source As String)
+    Dim keys As Variant
     Dim tags As Variant
+    ' Copies, because Basic locks an array while one of its elements is handed on, and KeepBodies makes these longer.
+    keys = BodyKeys(BodyIndex(source))
     tags = BodyTags(BodyIndex(source))
-    KeepBodies id, BodyKeys(BodyIndex(source))
+    KeepBodies id, keys
     BodyTags(BodyIndex(id)) = tags
 End Sub
 
@@ -1343,6 +1408,13 @@ Function Fits(ByVal keys As Variant, ByVal volume As Double, ByVal x As Double, 
     Fits = False
     PlaceRight = False
     FarOff = 1000000
+    LastOff = 1000000000
+    LastWant(0) = volume
+    LastWant(1) = x
+    LastWant(2) = y
+    LastWant(3) = z
+    LastWant(4) = slack
+    LastWant(5) = reach
     For k = 1 To UBound(keys)
         v = v + keys(k)(0)
         cx = cx + keys(k)(0) * keys(k)(1)
@@ -1354,8 +1426,9 @@ Function Fits(ByVal keys As Variant, ByVal volume As Double, ByVal x As Double, 
         wide = slack > 0.00011 * volume
         PlaceRight = InPlace(cx / v, cy / v, cz / v, x, y, z, reach)
         off = Abs(v * 1000000000# - volume)
-        ' A centre that is nearly there is measured again too. One that is far off went the other way round.
-        If (PlaceRight And (off > slack Or off > 0.0001 * volume)) Or (Not PlaceRight And FarOff < 30 * reach) Then
+        ' A centre that is nearly there is measured again too, and the quick one of a camshaft was 0.8 mm out. One that is
+        ' further off went the other way round.
+        If (PlaceRight And (off > slack Or off > 0.0001 * volume)) Or (Not PlaceRight And (FarOff < 30 * reach Or FarOff < 3)) Then
             fine = Finely(keys, v)
             If fine(0) > 0 Then
                 Tell "measured finely: volume " & fine(0) * 1000000000# & ", centre " & fine(1) * 1000 & " " & fine(2) * 1000 & " " & fine(3) * 1000
@@ -1366,6 +1439,7 @@ Function Fits(ByVal keys As Variant, ByVal volume As Double, ByVal x As Double, 
                 off = off / 2
             End If
         End If
+        LastOff = off
         If PlaceRight And off <= slack Then
             Fits = True
             If wide And off > 0.0001 * volume Then
@@ -1402,6 +1476,7 @@ Function Finely(ByVal keys As Variant, ByVal rough As Double) As Variant
     Dim n As Long
     Dim ok As Boolean
     Dim used() As Boolean
+    Dim data As Object
     key(0) = 0
     Finely = key
     bodies = Part.GetBodies2(0, False)
@@ -1419,14 +1494,17 @@ Function Finely(ByVal keys As Variant, ByVal rough As Double) As Variant
                 If SameKey(keys(k), m) Then
                     used(k) = True
                     n = n + 1
-                    ok = bodies(j).Select2(True, Nothing)
+                    Set data = Part.SelectionManager.CreateSelectData
+                    data.Mark = 0
+                    ok = bodies(j).Select2(True, data)
                     Exit For
                 End If
             End If
         Next k
     Next j
     If n = UBound(keys) Then
-        got = Part.Extension.GetMassProperties2(2, status, True)
+        ' A part of one body needs no selection.
+        got = Part.Extension.GetMassProperties2(2, status, UBound(bodies) > LBound(bodies))
     End If
     On Error GoTo 0
     Part.ClearSelection2 True
@@ -1438,7 +1516,11 @@ Function Finely(ByVal keys As Variant, ByVal rough As Double) As Variant
             key(2) = got(1)
             key(3) = got(2)
             Finely = key
+        Else
+            Tell "the fine measurement was of something else: " & got(3) * 1000000000# & " with " & n & " bodies picked"
         End If
+    Else
+        Tell "no fine measurement, with " & n & " of " & UBound(keys) & " bodies picked"
     End If
 End Function
 
@@ -1470,7 +1552,7 @@ Sub Finish(ByVal id As String, ByVal f As Object, ByVal keys As Variant, ByVal g
     KeepBodies id, keys
     TagBodies id, a, b
     If Not good Then
-        Note "Step """ & id & """ does not have the volume or the place that it has in Mirum. Check it."
+        Doubt id
     End If
     Part.ClearSelection2 True
 End Sub
@@ -1654,7 +1736,7 @@ Sub Combine(ByVal id As String, ByVal how As Long, ByVal target As String, ByVal
     End If
     If good And volume > 0 Then
         If Not Fits(BodyKeys(BodyIndex(id)), volume, x, y, z, slack, reach) Then
-            Note "Step """ & id & """ does not have the volume or the place that it has in Mirum. Check it."
+            Doubt id
         End If
     End If
     Part.ClearSelection2 True
@@ -1675,6 +1757,7 @@ Function CombineAll(ByVal id As String, ByVal how As Long, ByVal target As Strin
     Dim half As Long
     Dim good As Boolean
     CombineAll = False
+    Reasons ""
     Set f = OneCombine(how, target, tool)
     If Halted Then
         Exit Function
@@ -1692,6 +1775,11 @@ Function CombineAll(ByVal id As String, ByVal how As Long, ByVal target As Strin
         Exit Function
     End If
     If n = 1 Then
+        Reasons "the piece at " & Spot(keys(1))
+        If MovedApart(id, how, target, tool) Then
+            CombineAll = True
+            Exit Function
+        End If
         Note "Step """ & id & """ is made without one piece, because SolidWorks did not combine it. The piece is at " & Spot(keys(1)) & " (mm)."
         DropBodies tool
         SameBodies id, target
@@ -1730,6 +1818,72 @@ Function CombineAll(ByVal id As String, ByVal how As Long, ByVal target As Strin
     End If
     Begin id
     CombineAll = CombineAll(id, how, id & "_" & depth, id & "_b" & depth, depth + 1) And good
+End Function
+
+' SolidWorks refuses a body that touches itself along a line or in a point, because its wall would have no thickness there.
+' Two hundredths of a millimetre are enough to open such a place or to part it. Each way is tried, and the body goes back
+' when it does not help.
+Function MovedApart(ByVal id As String, ByVal how As Long, ByVal target As String, ByVal tool As String) As Boolean
+    Dim f As Object
+    Dim m As Object
+    Dim keys As Variant
+    Dim wasKeys As Variant
+    Dim wasTags As Variant
+    Dim at(3) As Double
+    Dim apart As String
+    Dim where1 As String
+    Dim turn As Long
+    Dim k As Long
+    MovedApart = False
+    apart = tool & "_apart"
+    wasKeys = BodyKeys(BodyIndex(tool))
+    wasTags = BodyTags(BodyIndex(tool))
+    where1 = Spot(wasKeys(1))
+    For turn = 1 To 6
+        For k = 1 To 3
+            at(k) = 0
+        Next k
+        k = Int((turn + 1) / 2)
+        at(k) = 0.00002 * (4 * k - 2 * turn - 1)
+        Begin apart
+        Part.ClearSelection2 True
+        SelectBodies tool, 1, ""
+        If Halted Then
+            Exit Function
+        End If
+        Set m = Part.FeatureManager.InsertMoveCopyBody2(at(1), at(2), at(3), 0, 0, 0, 0, 0, 0, 0, False, 0)
+        Set m = Made(m)
+        If m Is Nothing Then
+            Begin id
+            Exit Function
+        End If
+        keys = NewKeys(tool, "")
+        Finish apart, m, keys, True, tool, ""
+        Begin id
+        Set f = OneCombine(how, target, apart)
+        If Not f Is Nothing Then
+            keys = NewKeys(target, apart)
+            Finish id, f, keys, True, target, apart
+            Tell "the piece at " & where1 & " only just touched, so it is moved by " & at(1) * 1000 & ", " & at(2) * 1000 & ", " & at(3) * 1000 & " mm"
+            MovedApart = True
+            Exit Function
+        End If
+        ' Back to how it was, with the names that SolidWorks gives its bodies then.
+        Remove m
+        FeatureCount = FeatureCount - 1
+        If Quick Then
+            keys = BodyTags(BodyIndex(apart))
+            For k = 1 To UBound(keys)
+                Known.Remove keys(k)
+            Next k
+            For k = 1 To UBound(wasTags)
+                Known.Add wasTags(k), wasKeys(k)
+            Next k
+        End If
+        KeepBodies tool, wasKeys
+        BodyTags(BodyIndex(tool)) = wasTags
+        Begin id
+    Next turn
 End Function
 
 Function Spot(ByVal key As Variant) As String
@@ -2648,40 +2802,230 @@ End Sub
 
 ' One outline of a loft, picked at its first corner so that the outlines line up. The point is in millimetres.
 Sub Through(ByVal profile As String, ByVal x As Double, ByVal y As Double, ByVal z As Double)
-    Dim was As Long
-    Dim ok As Boolean
     If Not Drawn(profile) Then
         Exit Sub
     End If
-    was = SelectedCount(0)
-    ok = Part.Extension.SelectByID2(Features(FeatureIndex(profile)).Name, "SKETCH", x / 1000, y / 1000, z / 1000, True, 1, Nothing, 0)
-    If SelectedCount(0) = was Then
-        SelectFeature profile, True, 1
+    PickCount = PickCount + 1
+    ReDim Preserve PickNames(PickCount)
+    ReDim Preserve PickAt(6 * PickCount + 5)
+    PickNames(PickCount) = profile
+    PickAt(6 * PickCount) = x
+    PickAt(6 * PickCount + 1) = y
+    PickAt(6 * PickCount + 2) = z
+End Sub
+
+' For a loft between two outlines of an arc, a side, an arc and a side, where a side of one is very short: another place to
+' pick the outline just named, on its first arc and nearer to the first corner than to any other. Then the plane of the
+' outline, its four corners, and a point on each arc. LoftInPieces makes the same shape out of these.
+Sub Spare(ByVal plane As String, ByVal offset As Double, ByVal x As Double, ByVal y As Double, ByVal z As Double, ByVal u1 As Double, ByVal v1 As Double, ByVal u2 As Double, ByVal v2 As Double, ByVal u3 As Double, ByVal v3 As Double, ByVal u4 As Double, ByVal v4 As Double, ByVal ua As Double, ByVal va As Double, ByVal ub As Double, ByVal vb As Double)
+    If Halted Then
+        Exit Sub
     End If
+    PickAt(6 * PickCount + 3) = x
+    PickAt(6 * PickCount + 4) = y
+    PickAt(6 * PickCount + 5) = z
+    SpareCount = SpareCount + 1
+    ReDim Preserve SpareAt(13 * SpareCount + 12)
+    SparePlane = plane
+    SpareAt(13 * SpareCount) = offset
+    SpareAt(13 * SpareCount + 1) = u1
+    SpareAt(13 * SpareCount + 2) = v1
+    SpareAt(13 * SpareCount + 3) = u2
+    SpareAt(13 * SpareCount + 4) = v2
+    SpareAt(13 * SpareCount + 5) = u3
+    SpareAt(13 * SpareCount + 6) = v3
+    SpareAt(13 * SpareCount + 7) = u4
+    SpareAt(13 * SpareCount + 8) = v4
+    SpareAt(13 * SpareCount + 9) = ua
+    SpareAt(13 * SpareCount + 10) = va
+    SpareAt(13 * SpareCount + 11) = ub
+    SpareAt(13 * SpareCount + 12) = vb
 End Sub
 
 Sub BeginLoft(ByVal id As String)
     Begin id
+    PickCount = 0
+    SpareCount = 0
     Part.ClearSelection2 True
 End Sub
+
+' One try at a loft. The first way picks the outlines at their first corners, the second beside them, and the third as a
+' whole. The fourth does not keep the walls smooth where the outlines are, and the fifth draws them as splines.
+Function RawLoft(ByVal way As Long) As Object
+    Dim f As Object
+    Dim at As Long
+    Dim k As Long
+    Dim was As Long
+    Dim ok As Boolean
+    Part.ClearSelection2 True
+    For k = 1 To PickCount
+        was = SelectedCount(0)
+        If way <> 3 Then
+            at = 6 * k
+            If way > 1 And SpareCount > 0 Then
+                at = at + 3
+            End If
+            ok = Part.Extension.SelectByID2(Features(FeatureIndex(PickNames(k))).Name, "SKETCH", PickAt(at) / 1000, PickAt(at + 1) / 1000, PickAt(at + 2) / 1000, True, 1, Nothing, 0)
+        End If
+        If SelectedCount(0) = was Then
+            SelectFeature PickNames(k), True, 1
+        End If
+    Next k
+    Set f = Part.FeatureManager.InsertProtrusionBlend2(False, way <> 4, way = 5, 1, 0, 0, 1, 1, True, True, False, 0, 0, 0, False, True, True, 0)
+    Set RawLoft = Made(f)
+End Function
 
 Sub Loft(ByVal id As String, ByVal volume As Double, ByVal x As Double, ByVal y As Double, ByVal z As Double, ByVal slack As Double, ByVal reach As Double)
     Dim f As Object
     Dim keys As Variant
+    Dim way As Long
+    Dim best As Long
+    Dim bestOff As Double
+    Dim good As Boolean
     If Halted Then
         Exit Sub
     End If
-    Set f = Part.FeatureManager.InsertProtrusionBlend2(False, True, False, 1, 0, 0, 1, 1, True, True, False, 0, 0, 0, False, True, True, 0)
-    Set f = Made(f)
-    If f Is Nothing Then
-        Halt "SolidWorks did not make the loft."
-        Exit Sub
-    End If
-    keys = NewKeys("", "")
-    If volume < 0 Then
-        Finish id, f, keys, True, "", ""
-    Else
+    Reasons ""
+    best = 0
+    For way = 1 To 5
+        Doing = "making the loft"
+        Set f = Nothing
+        If way <> 2 Or SpareCount > 0 Then
+            Set f = RawLoft(way)
+            If f Is Nothing Then
+                Reasons "loft, way " & way
+            End If
+        End If
+        If Not f Is Nothing Then
+            keys = NewKeys("", "")
+            good = True
+            If volume > 0 Then
+                good = Fits(keys, volume, x, y, z, slack, reach)
+            End If
+            If good Then
+                If way > 1 Then
+                    Tell "the loft is made in way " & way
+                End If
+                Finish id, f, keys, True, "", ""
+                Exit Sub
+            End If
+            If best = 0 Or LastOff + FarOff < bestOff Then
+                best = way
+                bestOff = LastOff + FarOff
+            End If
+            Remove f
+        End If
+    Next way
+    If SpareCount = 2 Then
+        LoftInPieces id, volume, x, y, z, slack, reach
+    ElseIf best > 0 Then
+        Set f = RawLoft(best)
+        If f Is Nothing Then
+            Halt "SolidWorks did not make the loft again."
+            Exit Sub
+        End If
+        keys = NewKeys("", "")
         Finish id, f, keys, Fits(keys, volume, x, y, z, slack, reach), "", ""
+    Else
+        Halt "SolidWorks did not make the loft."
+    End If
+End Sub
+
+' The same shape as three lofts and a Combine: each end with its arc, and the block with flat sides between them.
+Sub LoftInPieces(ByVal id As String, ByVal volume As Double, ByVal x As Double, ByVal y As Double, ByVal z As Double, ByVal slack As Double, ByVal reach As Double)
+    Dim at() As Double
+    Dim plane As String
+    Dim name As String
+    Dim outline As String
+    Dim p As Variant
+    Dim piece As Long
+    Dim turn As Long
+    Dim b As Long
+    Dim way As Long
+    Dim first1 As Long
+    Dim f As Object
+    Dim keys As Variant
+    ' A copy, because the lofts of the pieces start afresh.
+    ReDim at(UBound(SpareAt))
+    For b = 1 To UBound(SpareAt)
+        at(b) = SpareAt(b)
+    Next b
+    plane = SparePlane
+    Tell "the loft " & id & " is made in three pieces"
+    For piece = 1 To 3
+        name = id & "_" & piece
+        For turn = 1 To 2
+            b = 13 * turn
+            outline = name & "_outline" & turn
+            SketchOn outline, plane, at(b), outline & "_plane", ""
+            If piece < 3 Then
+                Corner at(b + 4 * piece - 3), at(b + 4 * piece - 2)
+                Corner at(b + 4 * piece - 1), at(b + 4 * piece)
+                ArcSide 1, at(b + 2 * piece + 7), at(b + 2 * piece + 8), 2
+                LineSide 2, 1
+            Else
+                Corner at(b + 1), at(b + 2)
+                Corner at(b + 3), at(b + 4)
+                Corner at(b + 5), at(b + 6)
+                Corner at(b + 7), at(b + 8)
+                LineSide 1, 2
+                LineSide 2, 3
+                LineSide 3, 4
+                LineSide 4, 1
+            End If
+            JoinCorners 0
+            FixSketch 0
+            EndSketch 0
+        Next turn
+        If Halted Then
+            Exit Sub
+        End If
+        BeginLoft name
+        For turn = 1 To 2
+            b = 13 * turn
+            SketchPlane = plane
+            first1 = 0
+            If piece = 2 Then
+                first1 = 4
+            End If
+            p = World(at(b + 1 + first1), at(b + 2 + first1), at(b))
+            Through name & "_outline" & turn, p(0) * 1000, p(1) * 1000, p(2) * 1000
+        Next turn
+        Set f = Nothing
+        For way = 1 To 5
+            If f Is Nothing And way <> 2 Then
+                Set f = RawLoft(way)
+            End If
+        Next way
+        If f Is Nothing Then
+            Reasons "piece " & piece
+            Halt "SolidWorks did not make the loft, and not in three pieces either."
+            Exit Sub
+        End If
+        keys = NewKeys("", "")
+        Finish name, f, keys, True, "", ""
+    Next piece
+    GroupBodies id & "_rest", id & "_2|" & id & "_3"
+    Combine id, 15903, id & "_1", id & "_rest", volume, x, y, z, slack, reach
+End Sub
+
+' What SolidWorks itself has said since the last time it was asked.
+Sub Reasons(ByVal about As String)
+    Dim texts As Variant
+    Dim numbers As Variant
+    Dim kinds As Variant
+    Dim n As Long
+    Dim k As Long
+    On Error Resume Next
+    n = App.GetErrorMessages(texts, numbers, kinds)
+    If about <> "" Then
+        Telling = True
+        Tell "refused: " & about
+        If IsArray(texts) Then
+            For k = LBound(texts) To UBound(texts)
+                Tell "SolidWorks said: " & Replace(Replace(texts(k), vbCr, " "), vbLf, " ")
+            Next k
+        End If
     End If
 End Sub
 
@@ -2878,6 +3222,7 @@ Sub Report(ByVal title As String, ByVal final As String)
         HideHelpers 0
     End If
     If Not Halted Then
+        Settle 0
         n = UBound(AllKeys(0))
         If n > 1 Then
             Note "The part holds " & n & " bodies, because the design leaves some unused. The finished one is """ & final & """."

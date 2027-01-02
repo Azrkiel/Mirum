@@ -609,10 +609,12 @@ class Extension(Thing):
 
     def GetMassProperties2(self, Accuracy, Status, UseSelected):
         """Of the bodies that are selected, as finely as it goes."""
-        assert Accuracy == 2 and UseSelected
+        assert Accuracy == 2
         if self.doc.app.stumbles('GetMassProperties2'):
             return None, (1,)
-        bodies = [thing for thing, _, _ in self.doc.selection]
+        bodies = [thing for thing, _, _ in self.doc.selection] if UseSelected else self.doc.bodies()
+        if self.doc.app.stumbles('UseSelected'):
+            bodies = self.doc.bodies()  # as SolidWorks 2027 seems to do
         assert bodies and all(isinstance(b, Body) for b in bodies)
         all_ = [self.doc.kernel.measure(b.shape) for b in bodies]
         volume = sum(v for v, _ in all_)
@@ -795,9 +797,16 @@ class FeatureManager(Thing):
             return None
         keys = [b.key for b in rest]
 
+        def combined():
+            return self.doc.kernel.combine(kinds[OperationType], self.doc.shapes[first[0].key], [self.doc.shapes[k] for k in keys])
+        ready = [combined()]
+        why = self.doc.kernel.refuses(ready[0], kinds[OperationType]) if hasattr(self.doc.kernel, 'refuses') else ''
+        if why:
+            self.doc.app.says.append(why)
+            return None
+
         def make(own):
-            return [self.doc.kernel.combine(kinds[OperationType], self.doc.shapes[first[0].key],
-                                            [self.doc.shapes[k] for k in keys])]
+            return [ready.pop() if ready else combined()]
         return self._solid('Combine', 'CombineBodies', make, uses=[*first, *rest])
 
     def InsertMoveCopyBody2(self, TransX, TransY, TransZ, TransDist, RotPointX, RotPointY, RotPointZ, RotAngleX, RotAngleY,
@@ -876,6 +885,9 @@ class FeatureManager(Thing):
         assert not (Closed or IsThinBody or Merge)
         profiles = self._marked(1, Feature)
         assert len(profiles) > 1
+        if self.doc.app.stubborn and self.doc.app.stubborn([p.specific.outline()[0] for p in profiles], KeepTangency, ForceNonRational):
+            self.doc.app.says.append('The loft feature could not be completed.')
+            return None
         return self._solid('Loft', 'Blend', lambda own: [self.doc.kernel.loft([p.specific.outline() for p in profiles])])
 
 
@@ -1194,15 +1206,17 @@ class SolidWorks(Thing):
     ``refuse`` calls that never work. Every volume is ``swollen`` by that factor, and ``faults`` are the features that show
     a warning or an error: {name: (number, only a warning)}. ``rough`` says how far off the quick measurement of a shape is:
     a share of its volume, and a way in mm. Each file that was ever opened keeps ``leak`` handles of Windows, ``made`` is how
-    many were new before the run, and after ``patience`` of them SolidWorks is gone."""
+    many were new before the run, and after ``patience`` of them SolidWorks is gone. ``stubborn`` says which lofts it
+    does not make."""
 
     def __init__(self, kernel, *, contrary=False, shy=False, casts=True, silent=(), refuse=(), language='en', template=8, unit=3,
-                 same_names=False, most=10**6, awkward=None, swollen=1.0, faults=None, rough=None, leak=0, made=0, patience=10**6):
+                 same_names=False, most=10**6, awkward=None, swollen=1.0, faults=None, rough=None, leak=0, made=0, patience=10**6, stubborn=None):
         self.kernel, self.contrary, self.shy, self.casts = kernel, contrary, shy, casts
         self.silent, self.refuse, self.template = set(silent), set(refuse), template
         self.same_names, self.most, self.awkward = same_names, most, awkward
         self.swollen, self.faults, self.rough = swollen, faults or {}, rough
         self.leak, self.made, self.patience, self.numbers = leak, made, patience, {}
+        self.stubborn, self.says = stubborn, []
         self.closing = None  # what is called when a file is closed
         self.toggles, self.unit = {10: True, 100: True}, unit
         self.names = {k: v for k, v in zip(('Front', 'Top', 'Right'), {
@@ -1267,6 +1281,12 @@ class SolidWorks(Thing):
         return True, (ProgressBar(self),)
 
     GetUserProgressBar.outs = (0,)
+
+    def GetErrorMessages(self, texts, numbers, kinds):
+        said, self.says = self.says, []
+        return len(said), (said, [0] * len(said), [0] * len(said))
+
+    GetErrorMessages.outs = (0, 1, 2)
 
     def GetMathUtility(self):
         return None if 'MathUtility' in self.refuse else MathUtility()

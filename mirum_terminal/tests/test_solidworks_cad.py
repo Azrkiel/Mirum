@@ -8,13 +8,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 from basic import Program
-from engines.complete.mir import Group, Part
+from engines.complete.mir import Group, Part, at, turn
 from pretend_solidworks import SolidWorks, arc_of
 from test_solidworks_engine import ALL, HERE, Made, machine
 
 from engineering.program.adapters import _occt_construct_worker as occt
 from mirum_terminal import build, reverie, solidworks
-from mirum_terminal.solidworks import curves, engine
+from mirum_terminal.solidworks import curves, engine, touch
 
 cq = pytest.importorskip('cadquery')
 
@@ -65,6 +65,12 @@ class Solids:
         # The kernel now and then loses a body in one go. Mirum's own worker sees that and tries again.
         made = cq.Shape.cast(occt._sure_boolean(how, [s.wrapped for s in a.Solids()], [s.wrapped for r in rest for s in r.Solids()], 'test'))
         return made.Solids()[0] if len(made.Solids()) == 1 else made
+
+    def refuses(self, shape, how):
+        """SolidWorks keeps no body with a wall of no thickness, and adds no bodies that do not meet."""
+        if how == 'union' and len(shape.Solids()) > 1:
+            return 'The bodies do not meet.'
+        return 'This would result in zero thickness geometry.' if touch.touches(shape) else ''
 
     def loft(self, outlines):
         from OCP.BRepOffsetAPI import BRepOffsetAPI_ThruSections
@@ -350,3 +356,85 @@ def test_the_command_writes_the_same_script_as_the_build(tmp_path):
     with pytest.raises(build.BuildError, match='MEL-'):
         build.script(b'language mirum "0.3";\ndesign x { let a = 1 mm; }\n', name='x', into=tmp_path)
     assert [p.name for p in tmp_path.iterdir()] == [file.name]
+
+
+# ------------------------------------------------------------------ what SolidWorks refused in the W18
+
+def _alone(draw, tmp_path, apart=True, **pretend):
+    """One part as a whole engine, with what Mirum measures of it. Without ``apart`` its cuts stay where they are."""
+    top = Group('whole')
+    made = Part('piece', 'steel', 'loads', 'for a test')
+    draw(made)
+    top.put(made)
+    measured = engine._measure(made.text().encode())
+    assert not isinstance(measured, str), measured
+    found = measured.apart
+    if not apart:
+        measured.apart = {}
+    run = Made(top, Solids(), {'piece': measured}).at(tmp_path / 'out')
+    run.run(**pretend)
+    return run, found
+
+
+def _crossing(p):
+    """A hole with a flat end that just touches one across it, as in the pump head."""
+    p.cut(p.box((0, 40), (-15, 15), (-15, 15)), p.cyl(2, -20, 20, at(13, 0, 0)), p.cyl(5, 0, 30, at(15, 0, 0) @ turn('Y', 90)),
+          p.cyl(1, -20, 20, at(32, 9, 0)))
+
+
+def _slot(p):
+    """A slot whose floor just touches a round hole, as in the housing of the turbo."""
+    p.cut(p.cyl(30, -20, 20), p.cyl(12, -30, 30), p.box((-7, 7), (-16, -12), (-25, 25)))
+
+
+def _rounded(p):
+    """A hole as wide as the rounding that it runs into, as at the bolts of the block. It touches the outside in a point."""
+    p.cut(p.join(p.cyl(4.5, -20, 20), p.box((0, 30), (-4.5, 4.5), (-20, 20))), p.cyl(4.5, -10, 10, turn('X', 90)))
+
+
+@pytest.mark.parametrize('draw', [_crossing, _slot, _rounded])
+def test_a_wall_of_no_thickness_is_opened_by_a_hair(draw, tmp_path):
+    """SolidWorks refused these, and they stayed in loose pieces. The cut moves by 0.02 mm in the script, and when the script
+    does not know of it, the macro finds the way itself."""
+    run, found = _alone(draw, tmp_path)
+    assert len(found) == 1 and math.isclose(math.hypot(*next(iter(found.values()))), touch.HAIR)
+    assert run.said.startswith('Test: 1 of 1 parts'), run.said
+    assert len(run.disk[HERE + 'SolidWorks\\piece.SLDPRT'].bodies()) == 1
+    run, _ = _alone(draw, tmp_path / 'again', apart=False)
+    assert run.said.startswith('Test: 1 of 1 parts') and 'only just touched, so it is moved by' in '\n'.join(run.new), run.new
+    assert 'SolidWorks said: This would result in zero thickness geometry.' in '\n'.join(run.new)
+
+
+def test_holes_that_only_come_near_stay_where_they_are():
+    for gap in (-.5, .5):
+        measured = engine._measure(_text(lambda p: p.cut(p.cyl(30, -20, 20), p.cyl(12, -30, 30), p.box((-7, 7), (-16 - gap, -12 - gap), (-25, 25)))))
+        assert measured.apart == {}
+
+
+def _text(draw):
+    made = Part('piece', 'steel', 'loads', 'for a test')
+    draw(made)
+    return made.text().encode()
+
+
+def _tapered(p):
+    """From a wide outline with long sides to one that is nearly round, as at the exhaust ports. SolidWorks 2027 refused it."""
+    def oval(middle, half, r):
+        return [(middle - r, -half), ('arc', middle, -half - r, middle + r, -half), (middle + r, half), ('arc', middle, half + r, middle - r, half)]
+    p.loft([(56, oval(28, 14.4, 20)), (82, oval(33, .4, 27))], 'ruled', 'YZ')
+
+
+@pytest.mark.parametrize('ways, said', [(0, None), (1, 'the loft is made in way 2'), (3, 'the loft is made in way 4'),
+                                        (5, 'is made in three pieces')])
+def test_a_loft_that_solidworks_refuses_is_made_another_way(ways, said, tmp_path):
+    tries = []
+
+    def refused(outlines, *_):
+        tries.append(len(outlines[0]))
+        return len(tries) <= ways
+    run, _ = _alone(_tapered, tmp_path, stubborn=refused)
+    assert run.said.startswith('Test: 1 of 1 parts') and len(run.disk[HERE + 'SolidWorks\\piece.SLDPRT'].bodies()) == 1, run.said
+    text = '\n'.join(run.new)
+    assert said is None or said in text
+    assert text.count('SolidWorks said: The loft feature could not be completed.') == ways
+    assert tries == [4] * min(ways + 1, 5) + ([2, 2, 4] if ways == 5 else [])

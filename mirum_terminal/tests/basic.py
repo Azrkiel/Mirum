@@ -22,7 +22,7 @@ LONGEST_LINE, LONGEST_NAME, LONGEST_SUB, MOST_PARAMS = 1023, 255, 64_000, 60
 # What is there without being declared, and how many arguments it takes. None is for what takes none or is a word of a statement.
 BUILT_IN = {'abs': 1, 'sqr': 1, 'atn': 1, 'sin': 1, 'cos': 1, 'int': 1, 'len': 1, 'lcase': 1, 'left': 2, 'right': 2, 'instr': 2,
             'instrrev': 2, 'isarray': 1, 'ubound': 1, 'lbound': 1, 'clng': 1, 'cstr': 1, 'split': 2, 'val': 1, 'createobject': 1,
-            'eof': 1, 'dir': 1, 'replace': 3, 'timer': None, 'application': None, 'vbcrlf': None, 'vbtab': None, 'err': None,
+            'eof': 1, 'dir': 1, 'replace': 3, 'timer': None, 'application': None, 'vbcrlf': None, 'vbtab': None, 'vbcr': None, 'vblf': None, 'err': None,
             'msgbox': None, 'doevents': None, 'mkdir': None, 'append': None, 'output': None}
 # What a macro may declare of Windows: the library, its arguments, and what it gives.
 WINDOWS = {'getcurrentprocess': ('kernel32', [], 'longptr'), 'getguiresources': ('user32', ['longptr', 'long'], 'long')}
@@ -148,6 +148,8 @@ class Program:
     def __init__(self, text: str):
         self.procedures: dict = {}
         self.fixed: dict = {}
+        self.handed: list = []  # the arrays of which an element is handed on in the call that is being read
+        self.locked: list = []  # and those of the calls that are running
         self.outside: dict = {}  # the functions of Windows that it declares
         self.said: list = []
         self.answer = 6  # what is pressed when it asks
@@ -396,8 +398,12 @@ class Program:
                 here[name] = Cell(kind, _fit(kind, arg.value if isinstance(arg, Cell) else arg))
         if p.kind:
             here[p.name.lower()] = Cell(p.kind, _blank(p.kind))
-        frame = _Frame(self, p, here)
-        frame.go()
+        locks, self.handed = self.handed, []
+        self.locked += locks
+        try:
+            _Frame(self, p, here).go()
+        finally:
+            del self.locked[len(self.locked) - len(locks):]
         return here[p.name.lower()].value if p.kind else None
 
 
@@ -601,6 +607,8 @@ class _Frame:
             if keep:
                 t.take()
             array = self.cell(t.name()).value
+            if any(array is held for held in self.program.locked):
+                raise BasicError('This array is fixed or temporarily locked', 10)
             t.expect('(')
             top = _long(self.value(t))
             t.expect(')')
@@ -800,6 +808,15 @@ class _Frame:
             args[k].value = _fit(args[k].kind, _given(value))
         return _given(made)
 
+    def holds(self, given):
+        """Basic locks an array while an element of it is handed to a routine. Making it longer there is error 10."""
+        if len(given) > 3 and given[0][0] == 'name' and given[1][:2] == ('sign', '('):
+            cell = self.here.get(given[0][1].lower()) or self.program.fixed.get(given[0][1].lower())
+            depth = [1 if i[:2] == ('sign', '(') else -1 if i[:2] == ('sign', ')') else 0 for i in given]
+            closes = next(k for k in range(1, len(given)) if sum(depth[:k + 1]) == 0)
+            if cell is not None and isinstance(cell.value, Array) and closes == len(given) - 1:
+                self.program.handed.append(cell.value)
+
     def arguments(self, t, brackets, procedure=None, outs=()):
         out = []
         if brackets:
@@ -815,7 +832,10 @@ class _Frame:
             if byref:
                 out.append(self.cell(t.name()))
             else:
+                start = t.k
                 out.append(self.value(t))
+                if procedure is not None:
+                    self.holds(t.items[start:t.k])
             if t.peek() == ',':
                 t.take()
                 continue
@@ -928,8 +948,8 @@ class _Frame:
             return self.reach(self.cell(word).value, t, until_call=False)
         if word == 'application':
             return self.reach(self.program.application, t, until_call=False)
-        if word in ('vbcrlf', 'vbtab'):
-            return '\r\n' if word == 'vbcrlf' else '\t'
+        if word in ('vbcrlf', 'vbtab', 'vbcr', 'vblf'):
+            return {'vbcrlf': '\r\n', 'vbtab': '\t', 'vbcr': '\r', 'vblf': '\n'}[word]
         if word == 'timer':
             self.program.clock += 0.25
             return self.program.clock
