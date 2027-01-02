@@ -129,3 +129,15 @@ Marks that `backend/cars/rivals.py` compares with, as read on 1 January 2027.
 | Pikes Peak | Volkswagen ID.R (2018), hill climb car | [477.148 s](https://cargaadi.com/fords-super-mustang-mach-e-just-ran-the-third-fastest-pikes-peak-ever-and-beat-every-gas-car-to-the-summit/) | road with turns and height not in Mirum |
 | Goodwood hill | McMurtry Speirling (2022), fan car | [39.08 s](https://mcmurtry.com/record-breaking/) | road not in Mirum |
 | Top Gear track | McMurtry Speirling (2025), fan car | [55.9 s](https://mcmurtry.com/record-breaking/) | no open race line in Mirum |
+
+## Turbochargers that take their time (`backend/cars/turbo.py`)
+
+| What | Number | From |
+|---|---|---|
+| Inertia of a shaft with two 112 mm wheels | 1.063e-3 kg m2 | the solids of a drawn engine, built by Reverie |
+| Motor on the shaft | 90 to 100 kW from 4 kg | [Motor Sport](https://www.motorsportmagazine.com/articles/racing-tech/the-best-engine-that-will-ever-exist-ultimate-efficiency-of-f1s-hybrid) on Formula 1; some 80 kW at up to 100,000 rpm in the [Mercedes-AMG ONE](https://www.mercedes-amg.com/en/technical-briefing-combustion-engine) |
+| What such a motor does for a road engine | 1 s to full torque in place of 4.5 s at 1,500 rpm | [Design News](https://www.designnews.com/automotive-engineering/how-garrett-motion-s-e-turbos-leapt-from-the-race-track-to-the-showroom) on Garrett |
+| Lag of race engines without one | one to three seconds in 1985 | [Nigel Mansell](https://www.autosport.com/f1/news/melted-pistons-and-massive-turbo-lag-how-mansell-tamed-1980s-f1-monsters/10812757/). The model gives 0.7 to 2.4 s for an engine of that size with turbines 20 to 40 % smaller than they could be |
+| Efficiencies | 0.75, 0.72 and 0.97 at their best | those of `engines/cycle.py`; how they fall away from there is a usual parabola |
+
+Estimates: how much air a compressor moves with the throttle shut, the volume between compressors and cylinders (35 litres), the weight of the flaps and pipes of a second pair.
