@@ -42,10 +42,11 @@ class Brief:
     carbon: bool = False  # and these two as in ``Plan``
     straight: bool = False
     race: bool = False  # the same; and one seat alone is among its seats
+    passenger: bool = False  # the same; and then never one seat alone
 
     @property
     def seats(self) -> tuple:
-        return (*SEATS, ALONE) if self.race else SEATS
+        return (*SEATS, ALONE) if self.race and not self.passenger else SEATS
 
 
 @dataclass(eq=False)
@@ -58,7 +59,7 @@ class Grown:
 
 
 def allowed(plan: Plan, brief: Brief) -> bool:
-    if (plan.tyres, plan.carbon, plan.straight, plan.race) != (brief.tyres, brief.carbon, brief.straight, brief.race) or plan.seats not in brief.seats:
+    if any(getattr(plan, k) != getattr(brief, k) for k in ('tyres', 'carbon', 'straight', 'race', 'passenger')) or plan.seats not in brief.seats:
         return False
     kw = plan.engine.card['power'] * plan.engines
     if not POWER[0] < kw < POWER[1]:  # too weak for the speed, or more heat than two radiators can shed
@@ -91,6 +92,7 @@ def random_plan(rng, brief: Brief, engines: list) -> Plan:
             plan = replace(plan, motors=str(rng.choice(MOTORS)), pack=str(rng.choice(PACKS)))
         if brief.race and plan.fan:
             plan = replace(plan, dam=True)
+        plan = replace(plan, passenger=brief.passenger)
         if allowed(plan, brief):
             return plan
 

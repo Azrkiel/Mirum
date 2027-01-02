@@ -4,6 +4,7 @@ The numbers are mostly *extras*: how much longer, higher or wider than the least
 from the numbers; ``judge.py`` drives it and holds it against its limits. Metres, kilograms, x from the nose, z from the road."""
 from __future__ import annotations
 
+from copy import copy
 from dataclasses import dataclass, field, fields, replace
 from functools import cached_property
 
@@ -35,6 +36,7 @@ class Plan:
     straight: bool = False  # open pipes behind the turbochargers: no catalysts, no silencer
     dam: bool = False  # of a car with a fan: a wall under the nose that slides on the road as the skirts do, so that the wind cannot push the nose up
     race: bool = False  # for closed tracks and records alone: nothing for comfort, light or rain, plastic for glass, a lid for doors, and fuel for a run in place of a journey
+    passenger: bool = False  # it keeps its limits with somebody in the second seat too. Its times stay those of the driver alone
 
     @property
     def engines(self) -> int:
@@ -89,6 +91,7 @@ LOW, HIGH = np.array([r[1] for r in OPEN], float), np.array([r[2] for r in OPEN]
 # People: tall adults (1.88 m) with helmets
 HIP, SPINE, HEAD, LEG = 0.10, 0.60, 0.155, 0.96  # m: hip point above the floor, hip to the base of the head, half a helmet, hip to pedals
 SIDE = {'side': 0.285, 'stagger': 0.235, 'line': 0.0, ALONE: 0.0}
+PERSON = 75.0  # kg of one person with a helmet
 BACK = {'side': 0.0, 'stagger': 0.30, 'line': 0.86, ALONE: 0.0}  # the second person sits further back
 RACK, RACKS = -0.115, tuple(k * s / 1e3 for s in (-1, 1) for k in range(90, 171, 10))  # m: the steering rack ahead of the front axle or behind it
 FLOOR = 0.037  # m of tub and floor under the people
@@ -496,7 +499,7 @@ class Built:
         own = [q for q in out if q.group not in ('engine', 'load') and q.name not in ('gearbox with clutch and rear differential',) and 'tyres' not in q.name]
         heavy = sum(q.kg for q in own) * FORGOTTEN
         add('what a first design forgets', heavy, sum(q.kg * q.x for q in own) / sum(q.kg for q in own), sum(q.kg * q.z for q in own) / sum(q.kg for q in own), 'reserve')
-        add('driver', 75.0, a['hip'] + 0.12, z + 0.30, 'load')
+        add('driver', PERSON, a['hip'] + 0.12, z + 0.30, 'load')
         return out
 
     @cached_property
@@ -507,7 +510,7 @@ class Built:
     @cached_property
     def kerb(self) -> float:
         """As cars are weighed for sale: a full tank, 90 % of it here, and no driver."""
-        return self.mass - 75.0 + 0.40 * 0.745 * self.v['tank']
+        return self.mass - sum(q.kg for q in self.parts if q.name in ('driver', 'passenger')) + 0.40 * 0.745 * self.v['tank']
 
     @cached_property
     def centre(self) -> tuple[float, float]:
@@ -516,6 +519,20 @@ class Built:
     @cached_property
     def on_front(self) -> float:
         return (self.at['rear'] - self.centre[0]) / self.at['wheelbase']
+
+    @cached_property
+    def laden(self) -> Built | None:
+        """The same car with a passenger; None when it has one seat. Its springs stay as they are, so what rides on them swings slower, and their perches are set for the same height."""
+        if self.plan.seats == ALONE:
+            return None
+        two = copy(self)
+        for name in ('mass', 'kerb', 'centre', 'on_front', 'laden'):
+            two.__dict__.pop(name, None)
+        driver = next(q for q in self.parts if q.name == 'driver')
+        two.parts = [*self.parts, replace(driver, name='passenger', x=driver.x + self.at['second'])]
+        carried = self.mass * self.on_front / (two.mass * two.on_front), self.mass * (1 - self.on_front) / (two.mass * (1 - two.on_front))
+        two.v = {**self.v, **{f'stiff_{end}': self.v[f'stiff_{end}'] * share ** 0.5 for end, share in zip(('front', 'rear'), carried)}}
+        return two
 
     # ---------------------------------------------------------------- the tub, crash, fan, pack
     @cached_property
@@ -581,4 +598,4 @@ def read(data: dict) -> Built:
     return Built(Plan(**{**plan, 'engine': motor.Engine(plan['engine'], engine.card)}), numbers)
 
 
-__all__ = ['ALONE', 'SEATS', 'PLACES', 'Built', 'Plan', 'OPEN', 'NAMES', 'decode', 'encode', 'read', 'replace', 'G']
+__all__ = ['ALONE', 'SEATS', 'PLACES', 'Built', 'Plan', 'PERSON', 'OPEN', 'NAMES', 'decode', 'encode', 'read', 'replace', 'G']

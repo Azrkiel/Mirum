@@ -310,9 +310,21 @@ class Trial:
         if car.wing:
             from .flex import WING, wing
             miss['wing that stays straight'] = (wing(car, lap['fastest'])['moves'] / WING) ** (1 / 3) - 1  # by how much its chord is too short
+        if p.passenger and car.laden and 'passenger' not in (q.name for q in car.parts):
+            self._with_passenger()
         self.lap, self.back, bad = lap['time'], back['time'], self.bad
         self.value = float(min(self.lap + self.back, 400.0) + 1000 * bad + min(bad, 0.02) * 50)
         self.out.update(runner=run, slow=slow, fast=self.fast, lap_run=lap, back_run=back, brakes=heat, tyre_bend=float(held.max()), sink=sink, duty=duty)
+
+    def _with_passenger(self):
+        """The limits once more for the car with both aboard. What weight has no say in is not asked again."""
+        two = Trial(self.car.laden, solved=self.solved, harder=self.harder)
+        two.stage = 1
+        two.finish()
+        same = {k for k, m in two.miss.items() if k in self.miss and abs(m - self.miss[k]) < 1e-9}
+        self.miss |= {f'{k}, with a passenger': m for k, m in two.miss.items() if k not in same}
+        self.out['pieces'] = {**self.out['pieces'], **{f'{k}, with a passenger': m for k, m in two.out['pieces'].items()}}
+        self.out['laden'] = {'lap': two.lap, 'back': two.back, 'top': two.reach, 'mass': two.car.mass, 'runner': two.out['runner'], 'quick': two.out['quick']}
 
     @property
     def goals(self) -> tuple | None:
