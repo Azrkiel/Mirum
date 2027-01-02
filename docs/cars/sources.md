@@ -98,3 +98,46 @@ Sources of the crash stand with [the crash](crash.md).
 | Wires, their sizes and what they carry | ISO 6722 sizes; a bundle at 60 C |
 | Crash from behind | 50 km/h, as in UN Regulation 153 |
 | Search | Hansen, [The CMA evolution strategy: a tutorial](https://arxiv.org/abs/1604.00772) |
+
+## The quickest real cars
+
+Marks that `backend/cars/rivals.py` compares with, as read on 1 January 2027.
+
+| Test | Car | Mark | Conditions |
+|---|---|---|---|
+| Spa | Formula 1 (McLaren, Piastri, 2025 sprint qualifying), race car | [100.501 s](https://www.lightsoutblog.com/f1-lap-records) | dry, qualifying |
+| Spa | Porsche 919 Hybrid Evo (Jani, 2018), race car freed of its rules | [101.77 s](https://newsroom.porsche.com/en/motorsports/919-hybrid-evo-spa-francorchamps-track-record-drive-neel-jani-15184.html) | 359 km/h at the most, 849 kg dry, 1,160 PS |
+| Monza | Formula 1 (Red Bull, Verstappen, 2025), race car | [78.792 s](https://www.beinsports.com/en-us/motorsports/motorsports-formula-1/articles/the-impossible-lap-max-verstappen-breaks-the-all-time-speed-record-in-f1-2025-09-07) | dry, qualifying; 264.7 km/h on average |
+| Suzuka | Formula 1 (Red Bull, Verstappen, 2025), race car | [86.983 s](https://www.lightsoutblog.com/f1-lap-records) | dry, qualifying |
+| Austin | Formula 1 (Mercedes, Bottas, 2019), race car | [92.029 s](https://www.lightsoutblog.com/f1-lap-records) | dry, qualifying |
+| SaoPaulo | Formula 1 (Mercedes, Hamilton, 2018), race car | [67.281 s](https://www.lightsoutblog.com/f1-lap-records) | dry, qualifying |
+| Budapest | Formula 1 (Mercedes, Hamilton, 2020), race car | [73.447 s](https://www.lightsoutblog.com/f1-lap-records) | dry, qualifying |
+| Spielberg | Formula 1 (Mercedes, Bottas, 2020), race car | [62.939 s](https://www.lightsoutblog.com/f1-lap-records) | dry, qualifying |
+| Hockenheim | Formula 1 (Ferrari, Vettel, 2018), race car | [71.212 s](https://www.lightsoutblog.com/f1-lap-records) | dry, qualifying |
+| Hockenheim | McMurtry Speirling (2024), fan car | [84.43 s](https://mcmurtry.com/record-breaking/) | 75 % of its power and of its downforce |
+| 1/4 mile | Top Fuel dragster, over 1,000 ft (Force, 2019), dragster | [3.623 s](https://competitionplus.com/nhra-national-records-fastest-drag-cars/) | 1,000 ft in place of 1,320; rolls 1 ft before the clock starts; glued track |
+| 1/4 mile | Pro Mod (King, 2026), drag car | [5.596 s](https://competitionplus.com/nhra-national-records-fastest-drag-cars/) | rolls 1 ft; glued track |
+| 1/4 mile | Ford Mustang of Brett LaSala (TX2K 2026), tuned car | [5.879 s](https://www.inkl.com/news/tx2k26-delivers-records-rivalries-and-a-new-benchmark-for-modern-street-cars) | rolls 1 ft; glued track; 242 mph |
+| 1/4 mile | Dodge Viper of Ned Dunphy (Drag Week 2026), tuned car that drives on roads between tracks | [5.974 s](https://www.sickthemagazine.com/news/the-top-ten-single-runs-of-all-time-from-2005-to-2026) | rolls 1 ft; glued track; 249 mph |
+| 1/4 mile | McMurtry Speirling, fan car | [7.97 s](https://mcmurtry.com/record-breaking/) | no rollout; limited to 249 km/h |
+| 0-97 km/h | McMurtry Speirling, fan car | [1.55 s](https://en.wikipedia.org/wiki/McMurtry_Sp%C3%A9irling) | no rollout |
+| 0-400-0 | Koenigsegg Jesko Absolut (2025), hypercar | [25.21 s](https://carbuzz.com/koenigsegg-jesko-absolut-0-400-0-record-broken/) | damp airfield |
+| 1/2 mile | Lamborghini Huracan of Underground Racing, tuned car | [418 km/h](https://autos.yahoo.com/underground-racing-lamborghini-broke-own-half-mile-speed-190000317.html) | 259.7 mph, airfield |
+| 1 mile | Ford GT of M2K Motorsports (2019), tuned car | [483.4 km/h](https://www.thedrive.com/news/27135/ford-gt-with-2500-hp-hits-300-4-mph-at-the-texas-mile-sets-new-standing-mile-record) | 300.4 mph, runway |
+| top | Yangwang U9 Xtreme (2026), hypercar | [503.17 km/h](https://www.fia.com/news/yangwang-u9-xtreme-surpasses-500-kmh-speed-achievement-recognised-fia) | one way |
+| Nordschleife | Porsche 919 Hybrid Evo (2018), race car freed of its rules | [319.546 s](https://nurburginfo.com/en/nurburgring-lap-times-2/nurburgring-lap-records/) | no open race line in Mirum |
+| Pikes Peak | Volkswagen ID.R (2018), hill climb car | [477.148 s](https://cargaadi.com/fords-super-mustang-mach-e-just-ran-the-third-fastest-pikes-peak-ever-and-beat-every-gas-car-to-the-summit/) | road with turns and height not in Mirum |
+| Goodwood hill | McMurtry Speirling (2022), fan car | [39.08 s](https://mcmurtry.com/record-breaking/) | road not in Mirum |
+| Top Gear track | McMurtry Speirling (2025), fan car | [55.9 s](https://mcmurtry.com/record-breaking/) | no open race line in Mirum |
+
+## Turbochargers that take their time (`backend/cars/turbo.py`)
+
+| What | Number | From |
+|---|---|---|
+| Inertia of a shaft with two 112 mm wheels | 1.063e-3 kg m2 | the solids of a drawn engine, built by Reverie |
+| Motor on the shaft | 90 to 100 kW from 4 kg | [Motor Sport](https://www.motorsportmagazine.com/articles/racing-tech/the-best-engine-that-will-ever-exist-ultimate-efficiency-of-f1s-hybrid) on Formula 1; some 80 kW at up to 100,000 rpm in the [Mercedes-AMG ONE](https://www.mercedes-amg.com/en/technical-briefing-combustion-engine) |
+| What such a motor does for a road engine | 1 s to full torque in place of 4.5 s at 1,500 rpm | [Design News](https://www.designnews.com/automotive-engineering/how-garrett-motion-s-e-turbos-leapt-from-the-race-track-to-the-showroom) on Garrett |
+| Lag of race engines without one | one to three seconds in 1985 | [Nigel Mansell](https://www.autosport.com/f1/news/melted-pistons-and-massive-turbo-lag-how-mansell-tamed-1980s-f1-monsters/10812757/). The model gives 0.7 to 2.4 s for an engine of that size with turbines 20 to 40 % smaller than they could be |
+| Efficiencies | 0.75, 0.72 and 0.97 at their best | those of `engines/cycle.py`; how they fall away from there is a usual parabola |
+
+Estimates: how much air a compressor moves with the throttle shut, the volume between compressors and cylinders (35 litres), the weight of the flaps and pipes of a second pair.

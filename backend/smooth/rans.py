@@ -197,9 +197,15 @@ def _numbers(path: Path, width: int, after: str | None = None):
     return data.reshape(-1, width) if width > 1 else data
 
 
+def _face_rows(path: Path) -> list:
+    """The faces of a mesh, each as ``n(c1 .. cn)``. OpenFOAM writes a face with more than ten corners over many lines, one for each corner, with an empty line before and after."""
+    body = b'\n' + path.read_bytes().split(b'\n(\n', 1)[1].rsplit(b'\n)', 1)[0] + b'\n'
+    body = re.sub(rb'\n+(\d+)\n\(\n([\d\n]+)\n\)\n+', lambda m: b'\n' + m[1] + b'(' + m[2].replace(b'\n', b' ') + b')\n', body)
+    return body.strip().split(b'\n')
+
+
 def _faces(path: Path, first: int, count: int):
-    lines = path.read_bytes().split(b'\n(\n', 1)[1].split(b'\n')
-    return [[int(v) for v in line[line.index(b'(') + 1:-1].split()] for line in lines[first:first + count]]
+    return [[int(v) for v in row[row.index(b'(') + 1:-1].split()] for row in _face_rows(path)[first:first + count]]
 
 
 def read_forces(case: Path, names, speed: float = 20.0) -> dict:
@@ -272,17 +278,17 @@ def _patch(text: str, name: str, count: int, width: int):
 def _cell_middles(mesh: Path, points, owner, wanted):
     import numpy as np
     neighbour = _numbers(mesh / 'neighbour', 1).astype(int)
-    raw = (mesh / 'faces').read_bytes().split(b'\n(\n', 1)[1].rsplit(b'\n)', 1)[0]
-    flat = np.array(raw.replace(b'(', b' ').replace(b')', b' ').split(), dtype=np.int64)
+    rows = _face_rows(mesh / 'faces')
+    flat = np.array(b' '.join(rows).replace(b'(', b' ').replace(b')', b' ').split(), dtype=np.int64)
     # rows are "n c1 .. cn": walk them by their counts
-    lines = raw.count(b'\n') + 1
+    lines = len(rows)
     starts = np.empty(lines, np.int64)
-    counts = np.array([int(r[:r.index(b'(')]) for r in raw.split(b'\n')], np.int64)
+    counts = np.array([int(r[:r.index(b'(')]) for r in rows], np.int64)
     starts = np.concatenate([[0], np.cumsum(counts + 1)[:-1]]) + 1
     face_of = np.repeat(np.arange(lines), counts)
     index = np.repeat(starts - np.concatenate([[0], np.cumsum(counts)[:-1]]), counts) + np.arange(counts.sum())
     middle = np.stack([np.bincount(face_of, points[flat[index], k], minlength=lines) for k in range(3)], axis=1) / counts[:, None]
-    size = int(owner.max()) + 1
+    size = int(max(owner.max(), neighbour.max(initial=0))) + 1  # the last cell can be the neighbour of all its faces and own none
     total, seen = np.zeros((size, 3)), np.zeros(size)
     for cells, faces in ((owner, np.arange(lines)), (neighbour, np.arange(len(neighbour)))):
         seen += np.bincount(cells, minlength=size)

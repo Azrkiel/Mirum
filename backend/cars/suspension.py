@@ -37,12 +37,17 @@ def points(car, end: str) -> dict:
     hub = y - max(0.055, car.v[f'{end}_thick'] / 2 - disc_middle(car, end) + 0.014)  # the balls sit inside the rim, near the wheel's middle; in a narrow wheel the brake disc keeps them further in
     trail = 0.020 if front else 0.0
     back = 0.17 if front else 0.20
+    ahead = back
+    drawn = not front and car.card.get('drawn')
+    if drawn and car.plan.place == 'middle':  # the front legs stay behind its turbochargers, and the rear ones stand as much further back
+        ahead = float(np.clip(x - car.at['rear_engine'][1] - drawn['behind'] - 0.030, 0.050, back))
+        back = 2 * back - ahead
     rack = car.at['rack'] if front else 0.125
-    aside = -0.062 if not front else -np.sign(rack) * 0.062 if car.plan.drive == 'all' or car.plan.hybrid else 0.0  # the pushrod passes beside a half shaft
+    aside = (0.062 if ahead < 0.15 else -0.062) if not front else -np.sign(rack) * 0.062 if car.plan.drive == 'all' or car.plan.hybrid else 0.0  # the pushrod passes beside a half shaft
     p = {
         'lower ball': (x - trail, hub, low), 'upper ball': (x + trail, hub - 0.030, high),
-        'lower front': (x - back, inner, low + 0.012), 'lower rear': (x + back, inner, low + 0.004),
-        'upper front': (x - back * 0.8, inner + 0.05, high - 0.045), 'upper rear': (x + back * 0.8, inner + 0.05, high - 0.055),
+        'lower front': (x - ahead, inner, low + 0.012), 'lower rear': (x + back, inner, low + 0.004),
+        'upper front': (x - ahead * 0.8, inner + 0.05, high - 0.045), 'upper rear': (x + back * 0.8, inner + 0.05, high - 0.055),
         'rod ball': (x + rack, hub - 0.012, low + 0.055 + car.at['rack_up'] if front else low + 0.03), 'rod inner': (x + rack, inner + 0.012 if front else inner, low + 0.062 + car.at['rack_up'] if front else low + 0.034),
         'push low': (x + aside, y - 0.110, low + 0.030), 'push high': (x + aside + (0.03 if front else -0.03), inner + 0.045, high + 0.075), 'wheel': (x, y, R), 'patch': (x, y, 0.0)}
     p = {k: np.array(v, float) for k, v in p.items()}
@@ -161,6 +166,8 @@ def tube(force_pull, force_push, long) -> dict:
 
 def design(car, found: dict) -> dict:
     """Both ends: points, how the wheel moves, every rod with its worst load, springs. ``found``: ``judge(detail=True)``."""
+    if car.plan.passenger and 'laden' in found:  # its rods carry both people, on the same springs
+        car, found = car.laden, {**found, **found['laden']}
     out, run = {}, found['runner']
     mass = car.mass
     fast = 0.6 * found['lap_run']['fastest'] ** 2

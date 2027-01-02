@@ -5,7 +5,7 @@ from dataclasses import replace
 
 import numpy as np
 
-from . import crash, flex, road, shells, wires
+from . import crash, flex, harsh, rivals, road, shells, wires
 from .car import Built, read
 from .judge import LIMITS, judge
 from .suspension import design
@@ -56,19 +56,21 @@ def prove(record: dict, *, solver=None, circuit=None, say=lambda text: None) -> 
     detail = judge(car, solved=solved and tuple(solved), detail=True)
     checks = [{'name': name[0].upper() + name[1:], 'passed': bool(m <= 0.005), 'says': 'kept' if m <= 0 else f'{m:.1%} over'} for name, m in detail['misses'].items()]
     say('Finite elements for the tub')
-    twist = shells.twist(car)
+    twist = shells.twist(car.laden if car.plan.passenger else car)
     checks.append({'name': f'Finite elements: the tub is stiffer than {LIMITS["stiff"]:,.0f} Nm per degree', 'passed': twist['stiff'] >= 0.95 * LIMITS['stiff'], 'says': f'{twist["stiff"]:,.0f}'})
     checks.append({'name': 'Finite elements: a pothole at 3 g strains the tub no more than half of what its carbon stands', 'passed': twist['share'] < 0.5, 'says': f'{twist["share"]:.0%}'})
     say('Crashing it, step by step')
     hit = crash.crash(car)
     checks += crash.checks(hit)
+    if car.plan.passenger:
+        checks += [{**q, 'name': f'{q["name"]}, with a passenger'} for q in crash.checks(crash.crash(car.laden))[:3]]
     say('Bending the body in the wind')
     wind = flex.bent(car, detail)
     checks += flex.checks(wind)
     say('Wishbones, springs and dampers')
     made = design(car, detail)
     checks.append({'name': 'The wheels keep their direction over 60 mm of travel', 'passed': max(abs(made[e]['bump_steer']) for e in ('front', 'rear')) < 0.002, 'says': ', '.join(f'{e} {made[e]["bump_steer"] * 60:+.3f} degrees' for e in ('front', 'rear'))})
-    out = {'car': car, 'detail': detail, 'solved': solved, 'twist': twist, 'crash': hit, 'bent': wind, 'design': made, 'limits': limits(car, detail), 'spread': spread(car, detail)}
+    out = {'car': car, 'detail': detail, 'solved': solved, 'twist': twist, 'crash': hit, 'bent': wind, 'design': made, 'limits': limits(car, detail), 'spread': spread(car, detail), 'bad days': harsh.days(car, detail), 'rivals': rivals.against(detail['runner'], fast=detail['quick'], rated=car.make.rated)}
     if circuit:
         say('Running every wire and relay in the circuit engine')
         more, out['wires'] = wires.check(car, circuit)

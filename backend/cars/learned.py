@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 
 FILE = Path(__file__).with_name('fitted.json')
+WALLED = Path(__file__).with_name('fitted-walled.json')  # the same for cars with a fan that have skirts and a wall under the nose on the road: no air flows under them
 TRAITS = ('front', 'skin', 'tail', 'length', 'ride', 'rake', 'diffuser', 'diffuser_long', 'lip', 'tip', 'hood', 'drop', 'deck', 'screen', 'waist', 'tail_wide', 'wheels', 'fenders', 'hump', 'nose_blunt', 'under')
 GIVES = ('drag', 'down', 'turn')  # m2, m2, and the downforce's moment about the middle between the axles over the wheelbase, m2
 
@@ -31,6 +32,22 @@ def traits(car, fast=False) -> np.ndarray:
     floor = 2 * float(h['half'][2]) * a['wheelbase']
     return np.array([size['front'], size['skin'], size['tail'], size['length'], ride, v['rake'], angle, end - start, v['lip'], float(h['bottom'][0] + h['top'][0]) / 2, float(h['top'][1]), np.arctan2(c.top - float(h['top'][4]), max(end - c.peak, 0.3)), np.arctan2(float(h['top'][3] - h['top'][4]), end - rear),
                      (c.top - begins) / max(c.peak - c.start, 0.2), float(h['half'][2]), float(h['half'][4]), 2 * (f.width + r.width) * (ride + 0.02), f.outer + r.outer + v['fender_front'] + v['fender_rear'], size['volume'] / size['length'] / size['front'], float(h['half'][0]) * float(h['top'][0] - h['bottom'][0]), floor * 0.05 / ride])
+
+
+SHUT = ('ahead', 'beside', 'behind', 'bow', 'reach')  # and for cars that stand over a fan's chamber, m2 of floor that the wind still sees ahead of the chamber, beside it and behind it, how blunt the wall under the nose is, and how far back the chamber begins
+
+
+def shut_traits(car) -> np.ndarray:
+    """``traits`` and ``SHUT``."""
+    from .flow import dam
+    q, a, (f, r) = car.fan, car.at, car.tyres
+    begins, ends = q['middle'] - q['long'] / 2, q['middle'] + q['long'] / 2
+    nose, tail = np.linspace(0.06, begins - 0.02, 24), np.linspace(ends, a['end'] - 0.03, 12)
+    wall, half = dam(car, nose), car.shell().hull(np.concatenate([nose, tail]))['half']
+    ahead = 2 * float(np.maximum(half[:24] - wall, 0).mean()) * begins - 2 * f.width * f.outer
+    beside = 2 * float(half[23] - q['wide'] / 2) * q['long']
+    behind = 2 * float(half[24:].mean()) * (a['end'] - ends) - 2 * r.width * r.outer
+    return np.append(traits(car), [ahead, beside, behind, float(wall[:8].mean()), begins / a['end']])
 
 
 def _kernel(a, b, how):
@@ -113,12 +130,13 @@ class Learned:
         return out
 
 
-@lru_cache(maxsize=1)
-def _first() -> Learned | None:
-    return Learned(json.loads(FILE.read_text(encoding='utf-8'))) if FILE.is_file() else None
+@lru_cache(maxsize=2)
+def _first(walled: bool = False) -> Learned | None:
+    file = WALLED if walled and WALLED.is_file() else FILE
+    return Learned(json.loads(file.read_text(encoding='utf-8'))) if file.is_file() else None
 
 
 @lru_cache(maxsize=4)
-def known(extra: tuple = ()) -> Learned | None:
-    """``extra``: more solutions, each as (traits, drag, down, turn)."""
-    return _first().more([(r[0], dict(zip(('drag', 'down', 'turn'), r[1:]))) for r in extra]) if extra else _first()
+def known(extra: tuple = (), walled: bool = False) -> Learned | None:
+    """``extra``: more solutions, each as (traits, drag, down, turn, walled)."""
+    return _first(walled).more([(r[0], dict(zip(('drag', 'down', 'turn'), r[1:4]))) for r in extra]) if extra else _first(walled)

@@ -13,13 +13,19 @@ G = 9.81
 DOUBT = 0.8  # spreads of not knowing that count against a car
 
 
+def walled(car, fast=False) -> bool:
+    """Does a wall under the nose and skirts keep the wind from under the car in this setting? Then its air is another one, and learned on its own."""
+    return bool(car.plan.fan and car.plan.dam and not fast)
+
+
 def body(car, fast=False, doubt: float = DOUBT, extra: tuple = ()) -> dict:
     """Drag, downforce on both axles (m2) of the shell with its wheels: the worse end of what the learned model holds for likely."""
-    from .learned import known, traits
-    say = known(extra).say(traits(car, fast))
+    from .learned import known, shut_traits, traits
+    shut = walled(car, fast)
+    say = known(tuple(r for r in extra if bool(r[4:] and r[4]) == shut), shut).say(shut_traits(car) if shut else traits(car, fast))
     (drag, d1), (down, d2), (turn, d3) = say['drag'], say['down'], say['turn']
     low, side = down - doubt * d2, 0.7 * doubt * d3  # at both ends, since nobody knows to which of them the air is unkind
-    return {'drag': max(drag + doubt * d1, 0.15), 'down': low - 2 * side, 'front': low / 2 - turn - side, 'rear': low / 2 + turn - side, 'likely': {'drag': drag, 'down': down, 'front': down / 2 - turn, 'rear': down / 2 + turn}, 'unsure': {'drag': d1, 'down': d2, 'turn': d3}}
+    return {'skirts': shut, 'drag': max(drag + doubt * d1, 0.15), 'down': low - 2 * side, 'front': low / 2 - turn - side, 'rear': low / 2 + turn - side, 'likely': {'drag': drag, 'down': down, 'front': down / 2 - turn, 'rear': down / 2 + turn}, 'unsure': {'drag': d1, 'down': d2, 'turn': d3}}
 
 
 def wing(car, fast=False) -> dict:
@@ -116,15 +122,15 @@ def whole(car, fast=False, solved: dict | None = None) -> dict:
     if solved and 'drag' in solved:
         base = {'down': solved['front'] + solved['rear'], **solved}
     else:
-        base = body(car, fast, extra=solved['extra'] if solved else ())
-        if solved:
+        base = body(car, fast, solved.get('doubt', DOUBT), solved['extra']) if solved else body(car, fast)
+        if solved and 'off' in solved:
             base = {**base, **{k: base[k] + solved['off'][k] for k in ('drag', 'front', 'rear')}}
             base['down'] = base['front'] + base['rear']
     w = wing(car, fast)
-    flap = v['flap_fast'] if fast else v['flap']
+    flap = v['flap_fast'] if fast else 0.0 if walled(car, fast) else v['flap']  # behind a wall under the nose no wind reaches a flap
     height = shell.hull(a['end'])['top'] + v['above']
     front, rear = base['front'], base['rear']
-    if car.plan.fan and not fast:  # the skirts keep the air that the floor's own shape would use
+    if car.plan.fan and not fast and not base.get('skirts'):  # the skirts keep the air that the floor's own shape would use; a 3D solution that had them in it knows that already
         front, rear = (0.4 * q if q > 0 else q for q in (front, rear))
     parts = {'body and wheels': base['drag'], 'wing': w['drag'], 'flaps': flap / 7.0, 'fin': 0.011 * v['fin'], 'mirrors, gaps, lamps': 0.012}
     heat = cooling(car, 147.2 if fast else 55.0, 1.0 if fast else 0.45, fast=fast, electric=0.13 * car.electric.get('made', 0.0) if fast else 0.0)  # at top speed what the exhaust gives goes straight to the motors

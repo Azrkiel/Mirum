@@ -58,9 +58,13 @@ def bent(points, radius, bend) -> cq.Shape:
         else:
             k += 1
     try:
-        return _swept(keep, radius, bend, corner)
-    except (StdFail_NotDone, ValueError):  # a corner too tight or too flat for a sweep: straight bars with balls between them
-        return fuse([*[rod(a, b, radius) for a, b in zip(keep, keep[1:])], *[ball(q, radius) for q in keep[1:-1]]])
+        swept = _swept(keep, radius, bend, corner)
+    except (StdFail_NotDone, ValueError):
+        swept = None
+    if swept is not None and swept.Solids() and swept.Volume() > 0:
+        return swept
+    # a corner too tight or too flat for a sweep: straight bars with balls between them
+    return fuse([*[rod(a, b, radius) for a, b in zip(keep, keep[1:])], *[ball(q, radius) for q in keep[1:-1]]])
 
 
 def _swept(keep, radius, bend, corner) -> cq.Shape:

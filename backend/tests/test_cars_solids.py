@@ -1,10 +1,13 @@
 """The car as solids: every part whole, in its place, and none inside another; pipes and wires that find their way."""
+from dataclasses import replace
+
 import numpy as np
 import pytest
-from cars import fits, forms, listing, route, solids_power
+from cars import fits, forms, judge, listing, route, solids_power
 from cars.deliver import GROUPS
 from cars.car import NAMES, Built, decode
 from cars.judge import gears
+from cars.solids_body import shutters
 from hypothesis import given, settings
 from hypothesis import strategies as st
 from tests.hypothesis_profiles import examples
@@ -196,3 +199,61 @@ def test_a_shell_holds_what_is_in_the_car():
     for b in car.room:
         p = b.corners().mean(axis=0) * 1e3
         assert room.deep(p[None])[0] < 1, b.name
+
+
+def test_a_small_cooler_finds_its_place_as_large_ones_do():
+    from types import SimpleNamespace
+
+    from cars.solids_tub import cooler, pack
+    room = SimpleNamespace(car=SimpleNamespace(v={'ride': 0.05}), fits=lambda points: True, deep=lambda points: np.abs(points[:, 1]) / 800)
+    for area in (0.012, 0.03, 0.05, 0.3):
+        spot = pack(room, area, 40, 31, (1500, 2500))
+        assert spot['long'] * spot['high'] == pytest.approx(area * 1e6) and np.abs(spot['corners'][:, 1]).max() < 800  # and stays off the skin
+        solid = cooler(spot)
+        assert solid.isValid() and len(solid.Solids()) == 1
+
+
+def test_the_skin_is_whole_over_wheels_that_turn_and_rise_and_a_gap_beside_them_is_found():
+    from cars.solids_body import arch, skins
+    wide = Built(MIDDLE.plan, {**MIDDLE.v, 'front_in': 0.14, 'rear_in': 0.12, 'fender_front': 0.10, 'fender_rear': 0.10, 'brake_air': 0.06})
+    outer, inner = skins(wide, 81, 61)
+    skin = outer.cut(inner)
+    drums = [q for end in ('front', 'rear') for a in (arch(wide, end),) for q in (a, forms.mirrored(a))]
+    whole = skin.cut(*drums)
+    assert fits.holes(wide, [('body', whole, 'paint')]) == [] and fits.rubs(wide, [('body', whole, 'paint')]) == []
+    x, r, y = wide.at['front'] * 1e3, (wide.tyres[0].outer / 2 + 0.25) * 1e3, (wide.tracks[0] - wide.tyres[0].width) / 2 * 1e3
+    gap = forms.box((x - 100, x + 100), (y - 100, y + 20), (r, 3 * r))  # a skin cut open beside the tyre, as it once was
+    found = fits.holes(wide, [('body', whole.cut(gap), 'paint')])
+    assert found and all(abs(q[0] - x) < 115 and y - 115 < q[1] < y + 35 for q in found)
+    slats = shutters(wide, outer)
+    assert len(slats) >= 6 and all(s.isValid() and len(s.Solids()) == 1 for _, s, _ in slats)
+
+
+def test_a_wheel_that_has_no_room_to_turn_is_seen_before_anything_is_drawn():
+    large = {**MIDDLE.v, 'front_tyre': 0.40, 'front_wheel': 0.74, 'rear_tyre': 0.40, 'rear_wheel': 0.78}
+    tight, wide = (judge._inside(Built(MIDDLE.plan, {**large, **{k: share * v for k, v in (('front_in', 0.10), ('rear_in', 0.10), ('fender_front', 0.06), ('fender_rear', 0.06))}})) for share in (0, 1))
+    assert all(tight[end] > max(wide[end], 0.0) + 0.02 for end in ('front tyres', 'rear tyres')) and wide['rear tyres'] < 0
+    t = MIDDLE.tyres[0]
+    still, turned = (judge.swept(1.0, t, 0.8, lock) for lock in (0.0, 28.0))
+    assert turned[:, 1].min() < still[:, 1].min() - 0.05 and turned[:, 2].max() == pytest.approx(still[:, 2].max())
+    assert still[:, 2].max() == pytest.approx(t.outer + 0.050 + 0.011, abs=1e-3)
+
+
+def test_the_wall_under_the_nose_reaches_the_skin_and_one_that_ends_short_is_found():
+    from cars import flow
+    from cars.air import walled, whole
+    from cars.solids_inside import nose_wall
+    car = Built(replace(MIDDLE.plan, fan=True, dam=True, race=True), {**MIDDLE.v, 'lip': 0.05, 'flap': 0.3})
+    wall = nose_wall(car)
+    assert all(s.isValid() and len(s.Solids()) == 1 for _, s, _ in wall)
+    at, half = np.array([0.1, 0.3, 0.6]), flow.dam(car, np.array([0.1, 0.3, 0.6]))
+    assert (car.under(at, half) > car.floor_at(at) + 0.01).all() and np.allclose(car.shell().depth(at, half, car.under(at, half)), 1, atol=0.03)
+    found = [q for q in fits.leaks(car, wall) if q[0] != 'nothing there']
+    assert found == [] and [q[0] for q in fits.leaks(car, wall)] == ['nothing there']  # the skirts are not among these parts
+    high = forms.box((-10, 500), (-3000, 3000), (float(car.floor_at(0.3)) * 1e3 - 2, 900))
+    short = [(n, s.cut(high), c) for n, s, c in wall]
+    assert any(n == 'wall under the nose, left' and g > 30 for n, _, g in fits.leaks(car, short))
+    block = flow.skirts(car)[0].reshape(-1, 4, 3)[:, 2] / 1e3  # what the air is solved round ends inside the body as well
+    under = car.under(block[:, 0], block[:, 1])
+    assert (block[:, 2] >= under + 0.01).all()
+    assert walled(car) and whole(car)['parts']['flaps'] == 0 and whole(replace(car, plan=replace(car.plan, dam=False)))['parts']['flaps'] > 0

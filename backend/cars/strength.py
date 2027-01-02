@@ -27,7 +27,7 @@ def tub(car) -> dict:
     high, sill = v['sill'], v['sill_wide']
     tunnel = (0.16, 0.31 if 'front_engine' in a or car.plan.drive == 'all' else 0.24)  # m wide and high: higher where a shaft runs through it, over the battery
     front, back = 0.36, 0.75
-    seats = car.plan.seats == 'line'
+    seats = car.plan.narrow
     area = (long - narrow) * wide + narrow * 2 * legs + 2 * (long - narrow) * (2 * high + sill) + (0 if seats else long * (2 * tunnel[1] + tunnel[0])) + 2 * legs * front + 2 * half * back + 2 * sill * high + (narrow + 0.25) * (2 * legs + 4 * front)  # floor, sills, tunnel, walls, box round the legs
     face = 2 * t * CARBON + THICK * CORE + 0.55
     mass = area * face * 1.18 + 6.0  # plies on top where loads enter; screws and inserts
@@ -46,6 +46,7 @@ def tub(car) -> dict:
 
 def crash(car) -> dict:
     """Head on at 56 km/h into a wall, 50 km/h from behind, and rolled over. Energy that has to go into tubes, over the length that is free for it: ``crash.py`` makes the walls of the tubes from that, and plays the crash through."""
+    from .car import PERSON
     a = car.at
     free = a['front_engine'][0] - 0.02 if 'front_engine' in a else a['feet'] - 0.08
     hard = 0.12  # cooler, lamps, what does not fold
@@ -60,7 +61,7 @@ def crash(car) -> dict:
     car.__dict__['crash'] = {**crashes.tubes(1300.0, crush, long, behind, back), **room}
     weight = sum(q.kg for q in type(car).parts.func(car))
     del car.__dict__['crash']
-    return {**crashes.tubes(1.01 * weight, crush, long, behind, back), **room}
+    return {**crashes.tubes(1.01 * (weight + (PERSON if car.plan.passenger else 0.0)), crush, long, behind, back), **room}  # strong enough for everybody who can sit in it
 
 
 def people(car, mass: float) -> dict:

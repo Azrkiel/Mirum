@@ -63,7 +63,7 @@ def spaced(y, z, count: int):
 
 def _axles(car, fast) -> np.ndarray:
     c, f, r = car.compound, car.tyre_front, car.tyre_rear
-    return np.array([car.mass, car.front, car.height, car.wheelbase, car.down_front, car.down_rear, car.keeps if fast else 1.0, 0.0 if fast else car.fan, car.fan_front, f.width * f.outer, r.width * r.outer, c.grip, tyres.USUAL, tyres.FADES, tyres.TIRES,
+    return np.array([car.mass, car.front, car.height, car.wheelbase, *car.presses(fast), 1.0, 0.0 if fast else car.fan, car.fan_front, f.width * f.outer, r.width * r.outer, c.grip, tyres.USUAL, tyres.FADES, tyres.TIRES,
                      car.held, WAYS[car.drive], car.split, car.drag - (car.slip if fast else 0.0), car.passes, car.track, car.roll_front, car.tuck, car.brake_area], float)
 
 

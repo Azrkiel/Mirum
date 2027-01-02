@@ -7,6 +7,8 @@ from __future__ import annotations
 import cadquery as cq
 import numpy as np
 
+from .air import walled
+from .car import BUMP
 from .forms import box, loft, mirrored, one, plate, rod, vec, wing_section
 
 THICK = 2.5  # mm of carbon
@@ -53,12 +55,17 @@ def skins(car, along=ALONG, around=AROUND):
 
 
 def arch(car, end, outer=True):
-    """The room of a wheel in the shell: a drum round the axle, wide open to the outside."""
+    """What a wheel takes out of the shell: a drum round the axle, open to the side and below. Above the axle the skin stays whole over the inner half of the tyre, which has its room under there (``judge.swept``)."""
     k = 0 if end == 'front' else 1
     t, x = car.tyres[k], car.at[end] * 1e3
     r = (t.outer / 2 + 0.030) * 1e3
     y0 = (car.tracks[k] / 2 - t.width / 2 - (0.10 if end == 'front' else 0.035)) * 1e3
-    return cq.Workplane('XZ', origin=(x, 0, (t.outer / 2 + 0.012) * 1e3)).circle(r).extrude(-1400).translate((0, y0, 0)).val()
+    z0, middle = (t.outer / 2 + 0.012) * 1e3, car.tracks[k] / 2 * 1e3
+    drum = cq.Workplane('XZ', origin=(x, 0, z0)).circle(r).extrude(-1400).translate((0, y0, 0)).val()
+    rise = (BUMP + 0.010) * 1e3 - (z0 + r - t.outer * 1e3)  # at its stop the tyre still has a centimetre to the edge of the opening
+    low = drum.intersect(box((x - 2 * r, x + 2 * r), (0, 2000), (z0 - 2 * r, z0)))
+    side = drum.fuse(drum.translate(cq.Vector(0, 0, rise))).intersect(box((x - 2 * r, x + 2 * r), (middle, 2000), (z0 - 2 * r, z0 + 2 * r)))
+    return low.fuse(side).clean()
 
 
 def body(car) -> list:
@@ -181,6 +188,7 @@ def _floor_tool(car, h):
     return plate([(xs[0], -50), *top, (xs[-1], -50)], 5000, at=-2500)
 
 
+SLATS = 4
 ONE_DUCT = 72.0  # mm: a wider pipe finds no way past half shafts and pushrods, so its air comes through two
 
 
@@ -223,17 +231,16 @@ def openings(car, h, nudge=0):
     y_in = max(q['half'] * 0.80, 300)
     scoop = plate([(x1 - long, z0 + 30), (x1 - 30, z0), (x1, z0 + 0.35 * high), (x1 - 40, z1), (x1 - 0.7 * long, z1 - 20)], 2500, at=y_in)
     tools += [('side opening, left', scoop), ('side opening, right', mirrored(scoop))]
-    # ---- nose: a low slot across, with a middle bar
-    nose = car.shell().sized
-    del nose
-    w = h(0.30 * a['front'] * mm)
-    slot_h = float(np.clip(face * 0.38 * 2 * 1e6 / (1.1 * w['half']), 40, 130))
-    zt = h(12)['wide'] - 14
+    # ---- nose: a low mouth above its tip, with a middle bar. Under the tip it would take the floor away, and open what a wall under the nose keeps shut
+    ducts = brake_inlets(car)
+    wide = min([0.62 * h(0.30 * a['front'] * mm)['half'], *(abs(y) - r - 25 for _, y, _, r in ducts.values())])
+    slot_h = float(np.clip(face * 0.38 * 1e6 / max(wide - 40, 60), 40, 130))
+    low = h(12)['wide'] + 6
+    floor = _floor_tool(car, h)
     for s in (1, -1):
-        b = box((-60, 0.62 * a['front'] * mm), tuple(sorted((s * 40, s * 0.62 * w['half']))), (zt - slot_h, zt))
-        tools.append((f'nose opening {s}', b))
+        tools.append((f'nose opening {s}', one(box((-60, 0.62 * a['front'] * mm), tuple(sorted((s * 40, s * wide))), (low, low + slot_h)).cut(floor))))
     # ---- two round holes in the nose for the front brakes
-    for side, (x, y, z, r) in brake_inlets(car).items():
+    for side, (x, y, z, r) in ducts.items():
         q = r + 3 * nudge
         tools.append((f'brake duct, {side}', rod((-60, y, z), (x + 60, y, z), r) if nudge == 0 else box((-60, x + 60), (y - q, y + q), (z - q, z + q))))
     # ---- out: louvres on the fenders behind the front wheels, and the open tail
@@ -245,6 +252,21 @@ def openings(car, h, nudge=0):
         tools += [(f'louvre {k}, left', slit), (f'louvre {k}, right', mirrored(slit))]
     del x2
     return tools, stay
+
+
+def shutters(car, outer) -> list:
+    """Slats that close the holes for the front brakes at top speed, each on its own pin; drawn as they stand on the track, edge on to the wind."""
+    out = []
+    for side, (x, y, z, r) in brake_inlets(car).items():
+        for k in range(SLATS):
+            up = z + r * (2 * k + 1 - SLATS) / SLATS
+            half = float(np.sqrt(max(r**2 - (up - z) ** 2, 0))) - 1.0
+            try:
+                slat = one(box((x - 2 * r / SLATS + 8, x + 8), (y - half, y + half), (up - 1.2, up + 1.2)).fuse(rod((x - r / SLATS + 8, y - half, up), (x - r / SLATS + 8, y + half, up), 3.5)).intersect(outer))
+            except ValueError:  # so close to the rim that the skin is in its way
+                continue
+            out.append((f'brake duct shutter, {side}, slat {k + 1}', slat, 'black'))
+    return out
 
 
 def grilles(car, outer) -> list:
@@ -267,14 +289,17 @@ def grilles(car, outer) -> list:
                 bars.append(box((b.xmin - 6, b.xmax + 6), tuple(sorted((sign * (h((b.xmin + b.xmax) / 2)['half'] - 120), sign * (h((b.xmin + b.xmax) / 2)['half'] + 80)))), (z, z + 4)))
         else:
             for y in np.arange(b.ymin + 25, b.ymax - 8, 45):
-                bars.append(box((0, 90 + abs(y) * 0.45), (y, y + 3.5), (b.zmin - 4, b.zmax + 4)))
+                bars.append(box((0, b.xmax), (y, y + 3.5), (b.zmin - 4, b.zmax + 4)))
         for k, bar in enumerate(bars):
-            try:
-                piece = one(bar.intersect(inside))
-            except ValueError:
-                continue
-            if piece.Volume() > 50:
-                out.append((f'grille, {name.replace("opening", "").strip()}, bar {k + 1}', piece, 'black'))
+            for up in (0, 3, -3, 6):  # a bar that only grazes the skin comes out broken, a little higher or lower it doesn't
+                try:
+                    piece = bar.translate(cq.Vector(0, 0, up)).intersect(inside)
+                    piece = one(piece.cut(piece.translate(cq.Vector(45, 0, 0))) if name.startswith('nose') else piece)  # in the nose a fin that follows the skin, 45 mm deep
+                except ValueError:
+                    continue
+                if piece.Volume() > 50 and piece.isValid():
+                    out.append((f'grille, {name.replace("opening", "").strip()}, bar {k + 1}', piece, 'black'))
+                    break
     # the tail: a mesh frame 25 mm inside the open end
     end = a['end'] * mm
     q = h(end - 40)
@@ -320,12 +345,13 @@ def extras(car) -> list:
         start = end - long + 10
         roof = [(x, float(_top(shell, x))) for x in np.linspace(start, end - 30, 9)]
         out.append(('fin', plate([(x, z - 12) for x, z in roof] + [(end + 5, roof[-1][1] + high), (end - 0.50 * long, roof[-1][1] + high * 1.02)], 7, at=-3.5), 'paint'))
-    most = max(v['flap'], v['flap_fast'])
-    if most > 0.02:  # two flaps hinged to the floor under the nose, drawn as they stand on the track
+    now = 0.0 if walled(car) else v['flap']
+    most = max(now, v['flap_fast'])
+    if most > 0.02:  # two flaps hinged to the floor under the nose, drawn as they stand on the track: behind a wall they lie flat until it is lifted for top speed
         x = 0.34 * a['front'] * mm
         wide = 0.52 * h(x)['half']
         chord = float(np.clip(most / 2 / 1.5 * 1e6 / wide, 60, 170))
-        turn = np.radians(4 + 10 * v['flap'] / most)
+        turn = np.radians(4 + 10 * now / most if now else 0.0)
         z = h(x + chord)['bottom'] - 9
         for s in (1, -1):
             out.append((f'nose flap, {"left" if s > 0 else "right"}', plate([(x, z), (x + chord, z - chord * np.sin(turn)), (x + chord, z - chord * np.sin(turn) - 4), (x, z - 4)], wide, at=(60 if s > 0 else -60 - wide)), 'carbon'))
@@ -340,7 +366,9 @@ def extras(car) -> list:
         low = [(x, max(h(x)['bottom'] - 8 - 95 * (x - xs[0]) / (xs[-1] - xs[0]), (v['ride'] + 0.004) * mm)) for x in xs[::-1]]
         out.append((f'diffuser strake {k + 1}', plate(up + low, 4, at=y - 2), 'carbon'))
     x = (shell.canopy.start + 0.40 * (shell.canopy.peak - shell.canopy.start)) * mm
-    y, z = _side(shell, x, h(x)['top'] + 25)
+    z = h(x)['top'] + 25
+    across = np.linspace(0, 1.2 * shell.canopy.half, 200)
+    y = float(across[int(np.argmax(shell.depth(np.full(200, x / mm), across, np.full(200, (z + 60) / mm)) > 1))]) * mm  # the canopy's side at the camera's height; further out the fenders may stand higher again
     for s in (1, -1):
         out.append((f'camera for the mirror, {"left" if s > 0 else "right"}', loft([[(x + dx, s * (y - 10 + k * 150), z + 60 + dz) for dx, dz in ((0, -6), (60 - 15 * k, -9), (70 - 15 * k, 0), (60 - 15 * k, 9), (0, 6), (-10, 0))] for k in (0.0, 1.0)]), 'black'))
     return out
@@ -352,11 +380,4 @@ def _top(shell, x):
     return z[0, -1]
 
 
-def _side(shell, x, z):
-    """(y, z) of the skin at a height."""
-    y, zz = shell.section(shell.s_of(np.array([x])), 121)
-    k = int(np.argmax(y[0]))
-    return float(np.interp(z, zz[0, k:], y[0, k:])), float(z)
-
-
-__all__ = ['body', 'extras', 'grilles', 'skins', 'rod']
+__all__ = ['body', 'extras', 'grilles', 'shutters', 'skins', 'rod']

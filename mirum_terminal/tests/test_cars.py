@@ -118,3 +118,15 @@ def test_a_search_keeps_its_cars_and_what_became_of_the_others(tmp_path, monkeyp
 def test_going_on_needs_a_search_that_was_kept(tmp_path):
     assert cli.main(['car', '--go-on', '--log', str(tmp_path)]) != cli.EXIT_OK
     assert cli.main(['car', '--go-on']) != cli.EXIT_OK
+
+
+def test_every_3d_solution_of_a_search_is_written_down(tmp_path, file):
+    from mirum_terminal import cars
+    cars.use_backend()
+    from cars.car import read as known
+    solve = cars.remembered(lambda car, fast, short=False: {'drag': 0.5, 'front': 0.2, 'rear': 0.3, 'swing': 0.01}, tmp_path / 'log')
+    car = known(cars.read(file))
+    assert solve(car, False, short=True)['drag'] == 0.5 and solve(car, True)['rear'] == 0.3
+    rows = [json.loads(line) for line in (tmp_path / 'log' / 'air.jsonl').read_text(encoding='utf-8').splitlines()]
+    assert [(r['fast'], r['short'], r['down']) for r in rows] == [(False, True, 0.5), (True, False, 0.5)]
+    assert cars.remembered(None, tmp_path) is None

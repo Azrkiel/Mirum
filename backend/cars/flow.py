@@ -56,9 +56,45 @@ def wheel(x, y, tyre, count=120, bevel=0.018):
     return points, np.concatenate(faces)
 
 
+def dam(car, x) -> np.ndarray:
+    """m from the middle to the wall under the nose. With ``keel`` 1 it runs just inside of the skin and of the front wheels; with 0 it is a bow that parts the wind and leads it under the outer floor, where it pulls the car down."""
+    t, q, x = car.tyres[0], car.fan, np.asarray(x, float)
+    wheel = np.abs(x - car.at['front']) < t.outer / 2 + 0.06
+    most = np.maximum(np.minimum(car.shell().hull(x)['half'] * 0.95 - 0.02, np.where(wheel, car.tracks[0] / 2 - t.width / 2 - 0.10, 9.0)), 0.05)
+    ends = q['middle'] - q['long'] / 2
+    bow = 0.05 + (q['wide'] / 2 - 0.05) * np.clip((x - 0.05) / max(ends - 0.05, 0.1), 0, 1) ** 0.8
+    return np.minimum(bow, most) + car.v['keel'] * np.maximum(most - bow, 0.0)
+
+
+def skirts(car):
+    """The chamber that a fan empties, as a closed block from under the road into the car's belly, mm: the air of the track goes round it. What the chamber's own pressure does to the car is the fan's force, which ``air.fan`` counts."""
+    q, n = car.fan, 24
+    x = np.linspace(q['middle'] - q['long'] / 2, q['middle'] + q['long'] / 2, n)
+    half = np.full(n, q['wide'] / 2)
+    if car.plan.dam:  # and the room under the nose, which its own wall keeps the wind out of; the air in there is still, so it neither lifts nor pulls
+        ahead = np.linspace(0.05, x[0] - 0.02, 30)
+        half = np.concatenate([dam(car, ahead), half])
+        x = np.concatenate([ahead, x])
+        n = len(x)
+    low, high = np.full(n, -0.08), np.maximum(car.under(x, half) + 0.012, car.floor_at(x) + 0.03)  # up into the skin where the wall stands, so that no air finds a way over it
+    ring = np.stack([np.stack([x, y * half, z], -1) for y, z in ((-1, low), (1, low), (1, high), (-1, high))], 1)  # (n, 4, 3)
+    points = ring.reshape(-1, 3) * 1e3
+    i = np.arange(n - 1)[:, None] * 4
+    k = np.arange(4)[None]
+    a, b = i + k, i + (k + 1) % 4
+    sides = np.concatenate([np.stack([a, b, b + 4], -1).reshape(-1, 3), np.stack([a, b + 4, a + 4], -1).reshape(-1, 3)])
+    last = 4 * (n - 1)
+    return points, np.concatenate([sides, [[0, 2, 1], [0, 3, 2], [last, last + 1, last + 2], [last, last + 2, last + 3]]])
+
+
 def write_stl(path: Path, points, faces, scale=1 / SCALE):
     import trimesh
     trimesh.Trimesh(points * scale, faces, process=False).export(str(path))
+
+
+def skirted(car, fast=False) -> bool:
+    """Does the body stand over a fan's chamber in this setting?"""
+    return bool(car.plan.fan and not fast and car.v['suck'] > 0.5)
 
 
 def pieces(car, folder: Path, fast=False, level=(4, 5)):
@@ -70,7 +106,13 @@ def pieces(car, folder: Path, fast=False, level=(4, 5)):
     for name, t, x, track in (('fronts', car.tyres[0], car.at['front'], car.tracks[0]), ('rears', car.tyres[1], car.at['rear'], car.tracks[1])):
         write_stl(folder / f'{name}.stl', *wheel(x, track / 2, t))
         out.append(Piece(name, folder / f'{name}.stl', axle=(x * 1e3 / SCALE, t.outer / 2 * 1e3 / SCALE), radius=t.outer / 2 * 1e3 / SCALE, level=level))
+    if skirted(car, fast):
+        write_stl(folder / 'skirts.stl', *skirts(car))
+        out.append(Piece('skirts', folder / 'skirts.stl', level=level))
     return out
+
+
+LOST = 5.0  # m2 of drag: far above any car, so a solution above it, or below none, has run away
 
 
 def _average(case: Path, steps: int, saves=12):
@@ -90,11 +132,20 @@ def solve(car, folder: Path, *, fast=False, cores=4, steps=600, keep=False, cell
     bits = pieces(car, folder / 'stl', fast)
     size = car.shell(fast).sized
     box = (0.0, size['length'] * 1e3 / SCALE, size['width'] / 2 * 1e3 / SCALE, size['height'] * 1e3 / SCALE)
-    rans.write_case(folder / 'case', bits, box=box, speed=SPEED * SCALE, cores=cores, steps=steps, every=max(steps // 10, 10), cell=cell, layers=layers)
-    if steps >= 300:
-        _average(folder / 'case', steps)
-    rans.solve(folder / 'case', cores=cores)
-    found = rans.read_forces(folder / 'case', [p.name for p in bits], speed=SPEED * SCALE)
+    for again in (False, True):  # air that stands still before a wall can run away on one mesh and not on the next
+        rans.write_case(folder / 'case', bits, box=box, speed=SPEED * SCALE, cores=cores, steps=steps, every=max(steps // 10, 10), cell=cell * (27 / 28 if again else 1), layers=layers)
+        if steps >= 300:
+            _average(folder / 'case', steps)
+        try:
+            rans.solve(folder / 'case', cores=cores)
+            found = rans.read_forces(folder / 'case', [p.name for p in bits], speed=SPEED * SCALE)
+            if not 0 < sum(f['drag_area'] for f in found.values()) * SCALE**2 / 1e6 < LOST:
+                raise RuntimeError('The air ran away: its drag is not that of a car.')
+            break
+        except RuntimeError:
+            if again:
+                raise
+            shutil.rmtree(folder / 'case')
     k = SCALE**2 / 1e6
     drag, down = sum(f['drag_area'] for f in found.values()) * k, -sum(f['lift_area'] for f in found.values()) * k
     pitch = sum(f['pitch_volume'] for f in found.values()) * k * SCALE / 1e3
@@ -102,5 +153,5 @@ def solve(car, folder: Path, *, fast=False, cores=4, steps=600, keep=False, cell
     turn = (pitch - down * middle) / wb
     if not keep:
         shutil.rmtree(folder / 'case', ignore_errors=True)
-    return {'drag': drag, 'down': down, 'turn': turn, 'front': down / 2 - turn, 'rear': down / 2 + turn, 'at': pitch / down if abs(down) > 1e-3 else size['length'] / 2, 'pitch': pitch, 'swing': max(f['swing'] for f in found.values()) * k,
+    return {'skirts': skirted(car, fast), 'drag': drag, 'down': down, 'turn': turn, 'front': down / 2 - turn, 'rear': down / 2 + turn, 'at': pitch / down if abs(down) > 1e-3 else size['length'] / 2, 'pitch': pitch, 'swing': max(f['swing'] for f in found.values()) * k,
             'pieces': {n: {'drag': f['drag_area'] * k, 'pressure': f['pressure_drag'] * k, 'friction': f['friction_drag'] * k, 'down': -f['lift_area'] * k} for n, f in found.items()}}

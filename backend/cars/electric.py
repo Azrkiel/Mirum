@@ -28,7 +28,7 @@ WARMS = 0.60 * 1000.0  # J/K for a kilogram of pack: only the cells take part in
 RISES = 30.0  # K that they may warm in one go, from 40 C
 HOT = 60.0  # C of the liquid that cools cells, motors and inverters
 LITRE = 1.9  # kg
-KNEES = 25.0  # litres that fit under the knees of two people
+KNEES = 25.0  # litres that fit under the knees of two people, or under those of one in a narrow tub when the battery takes the shape of what the legs leave
 
 
 def pack(kw: float, kwh: float) -> dict:
@@ -56,6 +56,11 @@ def around(kw: float, room: float) -> tuple[float, float]:
     return fits, 0.076 * (wide / fits) ** 2
 
 
+def spun(watts: float) -> tuple[float, float]:
+    """(m of radius, m along the shaft) of a motor on a turbocharger's shaft: a rotor of 44 mm that pulls with 25 kPa in its gap, full torque up to 57,000 rpm, and 12 mm of winding at each end."""
+    return 0.045, float(watts) / 6000.0 / (2 * np.pi * 0.022**2 * 25e3) + 0.024
+
+
 def cable(watts: float, long: float) -> dict:
     """There and back at some 650 V: 8 A for every mm2, since the peak lasts seconds."""
     size = max(watts / VOLTS / 8.0, 4.0)
@@ -70,9 +75,11 @@ def equip(car) -> dict:
     front = v['motors'] * 1e3 if p.motors in ('front', 'both') else 0.0
     rear = v['motor_rear'] * 1e3 if p.motors in ('gearbox', 'both') else 0.0
     made = car.card.get('made', 0.0) * p.engines
+    turbos = car.card.get('turbos')
+    shafts = max(turbos.drives, turbos.makes) * p.engines if turbos else 0.0  # W on each side; their battery is the front motors', which give way
     cells = pack(max((front + rear) / GOOD - made, 20e3) / 1e3, v['battery'])
     return {'front': front, 'rear': rear, 'made': made, 'pack': cells, 'front_kg': (MOTOR + INVERTER + FRONT[0]) * front / 1e3 + FRONT[1] if front else 0.0, 'rear_kg': (MOTOR + INVERTER + REAR[0]) * rear / 1e3 + REAR[1] if rear else 0.0,
-            'made_kg': TURNS[0] * made / 1e3 + 2 * p.engines * TURNS[1] if made else 0.0}
+            'shafts': shafts, 'shafts_kg': TURNS[0] * 2 * shafts / 1e3 + 2 * p.engines * TURNS[1] if shafts else 0.0, 'made_kg': TURNS[0] * made / 1e3 + 2 * p.engines * TURNS[1] if made else 0.0}
 
 
 def warmth(run: dict, car) -> dict:

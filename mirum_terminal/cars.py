@@ -58,45 +58,72 @@ def solver(cores: int | None, say):
     return solve
 
 
+def remembered(solve, log: Path | None):
+    """``solve`` that also writes every solution down in ``air.jsonl`` beside the log, as the learned air can take it up later (``cars.tools.fit_air fit --log``)."""
+    if solve is None or log is None:
+        return solve
+    from cars.search import lesson
+
+    def both(car, fast, **how):
+        found = solve(car, fast, **how)
+        x, drag, down, turn, _ = lesson(car, fast, found)
+        log.mkdir(parents=True, exist_ok=True)
+        with (log / 'air.jsonl').open('a', encoding='utf-8') as file:
+            file.write(json.dumps({'x': [round(q, 6) for q in x], 'fast': fast, 'drag': drag, 'down': down, 'turn': turn, 'swing': found.get('swing', 0.0), 'short': bool(how.get('short')), 'from': f'{car.plan.words()} of a search'}) + '\n')
+        return found
+    return both
+
+
 def near(paths) -> list:
     """Numbers of cars to begin near: from saved cars, and from the best of every kind in the log of an earlier search."""
     use_backend()
-    from cars.car import NAMES, encode
+    from cars.car import NAMES, encode, moved
     from cars.car import read as known
     out = []
     for path in paths or ():
         file = path / 'ladder.npz'
         if path.is_dir() and file.is_file():
             import numpy as np
+            ranges = json.loads((path / 'ranges.json').read_text(encoding='utf-8')) if (path / 'ranges.json').is_file() else None
             with np.load(file, allow_pickle=False) as arrays:
-                out += [arrays[name] for name in arrays.files if name.endswith(':best') and len(arrays[name]) == len(NAMES)]
+                out += [moved(arrays[name], ranges) for name in arrays.files if name.endswith(':best') and len(arrays[name]) == len(NAMES)]
         else:
             out.append(encode(known(read(path)).v))
     return out
 
 
-def search(brief, *, engines: list | None = None, effort: str, seed: int, cores: int | None, air: bool, say, log: Path | None = None, go_on: bool = False, starts=()) -> tuple[dict, dict]:
-    """(the best car as ``car.json`` has it, what is known of the search: how it went, its finalists, its trade-offs)."""
+SLIDES = {'quick': 0, 'normal': 1, 'deep': 2}  # how often the best of every kind goes down its slopes before the 3D air chooses
+
+
+def search(brief, *, engines: list | None = None, effort: str, seed: int, cores: int | None, air: bool, say, log: Path | None = None, go_on: bool = False, starts=(), lag: bool = False) -> tuple[dict, dict]:
+    """(the best car as ``car.json`` has it, what is known of the search: how it went, its finalists, its trade-offs). ``lag``: laps of a hybrid finalist wait for its turbochargers, and it may have motors on their shafts."""
     use_backend()
     from cars.car import NAMES, Built, decode
     from cars.deliver import record
-    from cars.search import evolve, qualify, refine, stiffened
+    from cars.search import evolve, lesson, qualify, refine, slide, stiffened
     with _many(cores) as pool:
         try:
             found = evolve(brief, engines=engines, effort=effort, seed=seed, pool=pool, say=say, keep=log, go_on=go_on, library=near(starts) or None)
         except (ValueError, OSError) as exc:
             raise SizeError(str(exc)) from None
-        solve = solver(cores, say) if air else None
-        leaders = [g for g in found['leaders'] if g.value < 1e5]
+        solve, lessons, leaders = remembered(solver(cores, say) if air else None, log), [], [g for g in found['leaders'] if g.value < 1e5]
         if not leaders:
             raise SizeError('No car in which everything has room turned up. Give it more effort (--effort normal)')
+        herd = [g for g in found['herd'] if g.value < 1e5]
+        for again in range(SLIDES[effort] if solve else min(SLIDES[effort], 1)):
+            say('Down the slopes with the best car of every kind, the parked ones too')
+            herd = slide(herd, pool=pool, solved=({'extra': tuple(lessons)},) * 2 if lessons else None, count=24 * (1 + SLIDES[effort]), say=say)
+            leaders = herd[:len(leaders)]
+            if again + 1 < SLIDES[effort] and solve:  # the leaders teach the learned air how cars like them behave, and then every kind goes down its slopes again
+                for one in (Built(g.plan, decode(g.numbers)) for g in leaders[:5]):
+                    lessons += [lesson(one, fast, solve(one, fast, short=True)) for fast in (False, True)]
         few, sorted_ = qualify(leaders, solve, len(found['finalists']), pool=pool, say=say)
         ladder = found['ladder']
         told = {'designs': {'scored': ladder.log.count, 'to the end': ladder.log.full, 'cannot exist': ladder.log.impossible, 'left early': ladder.log.left}, 'seed': ladder.seed, 'kinds': len(ladder.bag), 'history': found['history'],
                 'leaders': [{'plan': r['plan'].words(), 'value': round(r['value'], 2), 'on a harder day': round(r['harder'], 1), 'believed': round(r['believed'], 2), 'goes on': r['goes on']} for r in sorted_],
                 'trade-offs': [{'plan': key, 'lap_s': round(float(g[0]), 2), 'to_400_and_back_s': round(float(g[1]), 2), 'kerb_kg': round(float(g[2]), 1), **{n: round(float(x), 5) for n, x in decode(u).items()}} for key, _, g, u in found['front'] if len(u) == len(NAMES)]}
         if solve:
-            done = [refine(g, solve, pool=pool, say=say, rounds={'quick': 1, 'normal': 2, 'deep': 4}[effort]) for g in few]
+            done = [refine(g, solve, pool=pool, lessons=lessons, say=say, lag=lag, rounds={'quick': 1, 'normal': 2, 'deep': 5}[effort]) for g in few]
             best = min(done, key=lambda d: d['value'])
             return record(Built(best['plan'], decode(best['numbers'])), best['solved']), told
     best = min(few, key=lambda g: g.value)
@@ -191,7 +218,7 @@ def car(screen, args) -> tuple[Path, bool]:
         from cars.search import Brief
         engines = motor.named([engine(path) for path in args.engine or ()])
         screen.line('\nGrowing whole cars from random ones: ' + ('' if engines else 'their engines first, then ') + 'engine, its place, seats, body, wheels, all at once. Press Ctrl+C to stop.')
-        data, history = search(Brief(drive=args.drive, fan=args.fan), engines=engines, effort=args.effort, seed=args.seed, cores=args.cores, air=not args.no_air, say=screen.progress, log=args.log, go_on=args.go_on, starts=args.near)
+        data, history = search(Brief(drive=args.drive, fan=args.fan, passenger=args.passenger, **({'race': True, 'straight': True, 'carbon': True, 'tyres': 'both'} if args.race else {})), engines=engines, effort=args.effort, seed=args.seed, cores=args.cores, air=not args.no_air, say=screen.progress, log=args.log, go_on=args.go_on, starts=args.near, lag=args.lag)
     folder, told = deliver(data, solids=not args.no_solid, root=args.out, say=screen.progress, history=history, air=air)
     screen.settle()
     screen.line(f'\n{screen.bold(told["title"])}')
