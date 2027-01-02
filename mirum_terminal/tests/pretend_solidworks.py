@@ -476,13 +476,16 @@ class SelectableFace(Face):
 
 
 class SketchManager(Thing):
-    writable = ('AddToDB',)
+    writable = ('AddToDB', 'DisplayWhenAdded')
+    DisplayWhenAdded = True
 
     def __init__(self, doc):
         self.doc, self.AddToDB, self.ActiveSketch = doc, False, None
 
     def InsertSketch(self, rebuild):
         doc = self.doc
+        if doc.app.drew:
+            doc.app.drew(doc)
         if self.ActiveSketch is not None:
             assert not self.AddToDB
             self.ActiveSketch.solve()
@@ -1208,6 +1211,8 @@ class SolidWorks(Thing):
     a share of its volume, and a way in mm. Each file that was ever opened keeps ``leak`` handles of Windows, ``made`` is how
     many were new before the run, and after ``patience`` of them SolidWorks is gone. ``stubborn`` says which lofts it
     does not make."""
+    writable = ('CommandInProgress',)
+    CommandInProgress = False
 
     def __init__(self, kernel, *, contrary=False, shy=False, casts=True, silent=(), refuse=(), language='en', template=8, unit=3,
                  same_names=False, most=10**6, awkward=None, swollen=1.0, faults=None, rough=None, leak=0, made=0, patience=10**6, stubborn=None):
@@ -1218,6 +1223,7 @@ class SolidWorks(Thing):
         self.leak, self.made, self.patience, self.numbers = leak, made, patience, {}
         self.stubborn, self.says = stubborn, []
         self.closing = None  # what is called when a file is closed
+        self.drew = None  # what is called when a sketch is opened or closed
         self.toggles, self.unit = {10: True, 100: True}, unit
         self.names = {k: v for k, v in zip(('Front', 'Top', 'Right'), {
             'en': ('Front Plane', 'Top Plane', 'Right Plane'), 'de': ('Ebene vorne', 'Ebene oben', 'Ebene rechts')}[language])}

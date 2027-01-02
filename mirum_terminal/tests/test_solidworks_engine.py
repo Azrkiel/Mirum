@@ -378,7 +378,9 @@ def test_a_run_that_was_broken_off_goes_on_where_it_was(made):
     assert made.run().startswith(ALL) and made.built() == ['hose']
     assert '  pi1' in made.new  # each step is written down before it is made
     made.rows([*rows, begun, begun])
-    assert 'hose: left out, because SolidWorks stopped twice' in made.run() and made.built() == []
+    assert made.run().startswith(ALL) and made.built() == ['hose']  # twice can be chance
+    made.rows([*rows, begun, begun, begun])
+    assert 'hose: left out, because SolidWorks stopped three times' in made.run() and made.built() == []
     assert '3 of 4 parts' in made.said and '7 of 8 pieces' in made.said
 
 
@@ -452,6 +454,22 @@ def test_when_solidworks_closes_the_report_ends_with_the_step_that_it_was_at(mad
     name = list(made.folder.parts)[2]
     assert lines[-1] == f'{name} ...' and made.files[HERE + 'progress.txt'][-1].startswith(f'start\t{name}\t')
     assert made.run().startswith(ALL) and len(made.built()) == 2 and '  co1' in made.files[HERE + 'report.txt']
+
+
+def test_solidworks_draws_nothing_while_a_part_is_made_and_draws_again_after(made):
+    program, app, seen, after = Program(made.text), SolidWorks(made.kernel), set(), []
+    program.files = app.files = made.files
+    on = lambda doc: (app.CommandInProgress, doc.FeatureManager.EnableFeatureTree, doc.SketchManager.DisplayWhenAdded, doc.ActiveView().EnableGraphicsUpdate)
+
+    def drew(doc):
+        seen.add(on(doc))
+
+    def closing(title):
+        after.extend(on(app.disk[p]) for p in app.opened if title.endswith('.SLDPRT') and p.endswith('\\' + title))
+    app.macro, app.drew, app.closing = HERE + 'Test.swb', drew, closing
+    program.run(app)
+    assert program.said[-1].startswith(ALL)
+    assert seen == {(True, False, False, False)} and len(after) >= 4 and set(after) == {(False, True, True, True)}
 
 
 def test_nothing_of_a_part_is_held_when_it_is_closed(made):

@@ -30,6 +30,7 @@ Dim PutNew As Long
 Dim Resting As Boolean
 Dim PartRows As Long
 Dim RowsThen As Object
+Dim LastDrawn As Double
 
 Dim Asm As Object
 Dim AsmName As String
@@ -194,6 +195,11 @@ End Sub
 Sub StepBusy(ByVal at As Long)
     Dim n As Long
     On Error Resume Next
+    ' Once a second is enough to see that it works, and the less SolidWorks has to draw in between, the better.
+    If Timer >= LastDrawn And Timer < LastDrawn + 1 Then
+        Exit Sub
+    End If
+    LastDrawn = Timer
     n = Bar.UpdateProgress(at)
     ' Lets Windows draw. Nothing is selected between two steps, so a click does no harm.
     DoEvents
@@ -243,8 +249,8 @@ Sub OnePart(ByVal name As String, ByVal steps As Long, ByVal tag As String, ByVa
         End If
         Exit Sub
     End If
-    If CountOf(Started, name & tag) > 1 Then
-        says = name & ": left out, because SolidWorks stopped twice while it was being made."
+    If CountOf(Started, name & tag) > 2 Then
+        says = name & ": left out, because SolidWorks stopped three times while it was being made."
         SetDone "none", name, tag, 0, says
         PartsNew = PartsNew + 1
         Problem says
@@ -384,9 +390,14 @@ End Sub
 
 ' The list of features is left alone while a part is made, which is a good deal faster. The part itself is drawn as it
 ' grows, because a screen that stands still looks like a run that hangs.
+' While the steps of a part are made, SolidWorks draws neither the part, its sketches nor its tree, and is told that a command is
+' running. It is quicker, and others saw SolidWorks close by itself while a program sketched until all four were set.
 Sub Faster(ByVal yes As Boolean)
     On Error Resume Next
+    App.CommandInProgress = yes
     Part.FeatureManager.EnableFeatureTree = Not yes
+    Part.SketchManager.DisplayWhenAdded = Not yes
+    Part.ActiveView.EnableGraphicsUpdate = Not yes
 End Sub
 
 Sub TryEnd(ByVal paint1 As String)

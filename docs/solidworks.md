@@ -57,7 +57,7 @@ engine.whole(tree, 'W18', engine.measure(tree)).write(Path('W18'))   # tree = wh
 - **The first few parts** have every kind of step between them. If one of those does not come out right, it asks
   whether to stop there. After that the quick parts come before the long ones, and the assemblies last.
 - **To stop it**, close SolidWorks. **Running it again goes on where it was:** parts that are done are not made again.
-  A part during which SolidWorks stopped twice is left out and named.
+  A part during which SolidWorks stopped three times is left out and named.
 - **After two hundred new parts it stops and asks for a fresh SolidWorks.** SolidWorks does not clear away all of every
   file that it closes, and it once closed by itself after 150. Close it, open it again and run the macro again. It asks
   sooner when SolidWorks holds more than 8,000 of the 10,000 handles that Windows lets one program have.
@@ -291,14 +291,21 @@ cap and screws, a valve, a spring, a compressor wheel and a bent pipe. 16 parts 
 | 4, the whole engine | 6 of the first 7 parts matched, with a linear pattern among them, and the half shell of a rod had no warning any more. The turned curve of a turbine shaft had 0.030 % too much volume, 26.5 mm3 | The exact volume, worked out from the curve without any CAD, is Mirum's. However a spline runs through the points, it changes by no more than 0.23 mm3, and SolidWorks also put the centre of this turned body 0.001 mm off its own axis. So its quick measurement is rough, and the macro now takes the fine one when a volume is off. That the fine one is closer has not been seen in SolidWorks yet |
 | 5, the same macro, further | SolidWorks closed by itself during part 111, a small screw, after about five minutes. 109 of the 110 parts before it matched, and the other one was the turbine shaft of run 4 | The two screws before it have the same steps and came out right. It was the 150th new file since SolidWorks was opened, and [others](https://3dswym.3dexperience.3ds.com/question/solidworks-user-forum/macro-crashing-after-opening-and-closing-100-parts_cejM4ngQR6CCVgJXcKdxxw) saw it close after 100 to 113 files. The macro now lets go of everything in a part before it closes it, stops for a fresh SolidWorks in time, and writes down each step before it makes it, and how many handles SolidWorks has after each part. That the number of files was the cause is a guess until the report of a longer run shows it |
 | 6, with the fine measurement, from part 111 on | It ran to the end in one go: 179 parts and 34 assemblies, with all 3,432 pieces in place, and 270 of 289 parts matched. Nine exhausts and six housings stayed in loose pieces, and four parts looked right but were named for a step on the way | See below |
+| 7, with those corrected | Four of the 19 parts were made again and all four matched, three of them exhausts. Then SolidWorks closed by itself in the fifth, while it drew the circle of a bolt hole | See below |
 
 What run 6 showed:
 
 - **The number of files alone is not why run 5 closed**, because this one made 213 and did not. The handles of Windows are in the report now, so the next time will say more.
 - **Six housings:** SolidWorks refused one cut in each. In all six it only just touches another cut or the outside, so the body would have a wall of no thickness. The stand-in now refuses those as well, and with the old script it then stops at the same cuts with the same words as SolidWorks did. Over the whole engine it finds these six and no others. The cuts are now moved by 0.02 mm.
 - **Basic locks an array while one of its elements is handed to a routine.** The way round a refused cut made such an array longer, so it stopped with error 10. The stand-in now locks them too.
-- **Nine exhausts:** SolidWorks did not make the two lofts from an outline with sides of 29 mm to one with sides of 0.8 mm. It gave no reason, and why is still open. The macro now tries five ways, then makes the same shape in three pieces, and writes down what SolidWorks says each time.
+- **Nine exhausts:** SolidWorks did not make the two lofts from an outline with sides of 29 mm to one with sides of 0.8 mm. The macro now tries five ways, then makes the same shape in three pieces, and writes down what SolidWorks says each time. In run 7 it said that the loft "would produce self-intersecting geometry", and made all six of them once it did not have to keep the faces tangent. So that way comes first now.
 - **Four shafts and wheels:** the quick measurement of a body in the middle of a part was up to 0.13 % and 0.8 mm off. The fine one did not work beside other bodies. A step that is a little off now waits for the finished part, which has one body and is measured finely.
+
+What run 7 showed:
+
+- **It is not the number of files or handles that closes SolidWorks.** This was the fifth file, with 1,500 and 1,850 handles of the 10,000. The same kind of sketch had just come out right in the parts before it.
+- **Others see the same.** With SolidWorks 2026 SP4 and programs that sketch, it closed at random while a line was drawn, in the library that draws the window. [One](https://github.com/VincentLF0615/solidworks-mcp-2024/blob/sw2024/Docs/PROGRESS.md) had no more of it in 300 calls once it stopped the drawing of the part, its sketches and its tree and also set `CommandInProgress`. Either of those alone did not help. [Another](https://github.com/Anoymoboy/SolidworksMCP-python/blob/main/docs/agents/com-api-pitfalls.md) saw it mostly two to five minutes after SolidWorks was opened.
+- Run 5 had the tree and `CommandInProgress`, and run 7 only the tree. The macro now sets all four while it makes a part. It also lets Windows draw once a second and not after every step, and leaves a part out after three stops and not two. That this is the same fault, and that it helps, is a guess until longer runs show it.
 
 Run 2 also settled what the help pages leave open: the three angles of Move/Copy Body are about Z, Y and X in that
 order, and a distance of 1 in that call moves the body a metre, whatever the way is.

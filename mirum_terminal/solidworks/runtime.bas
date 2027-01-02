@@ -2879,6 +2879,7 @@ Sub Loft(ByVal id As String, ByVal volume As Double, ByVal x As Double, ByVal y 
     Dim f As Object
     Dim keys As Variant
     Dim way As Long
+    Dim turn As Long
     Dim best As Long
     Dim bestOff As Double
     Dim good As Boolean
@@ -2887,7 +2888,15 @@ Sub Loft(ByVal id As String, ByVal volume As Double, ByVal x As Double, ByVal y 
     End If
     Reasons ""
     best = 0
-    For way = 1 To 5
+    For turn = 1 To 5
+        way = turn
+        ' SolidWorks 2027 makes a loft to a much smaller outline in way 4, and called the first three self-intersecting.
+        If SpareCount > 0 And turn <= 4 Then
+            way = turn - 1
+            If turn = 1 Then
+                way = 4
+            End If
+        End If
         Doing = "making the loft"
         Set f = Nothing
         If way <> 2 Or SpareCount > 0 Then
@@ -2903,7 +2912,7 @@ Sub Loft(ByVal id As String, ByVal volume As Double, ByVal x As Double, ByVal y 
                 good = Fits(keys, volume, x, y, z, slack, reach)
             End If
             If good Then
-                If way > 1 Then
+                If way > 1 Or turn > 1 Then
                     Tell "the loft is made in way " & way
                 End If
                 Finish id, f, keys, True, "", ""
@@ -2915,7 +2924,7 @@ Sub Loft(ByVal id As String, ByVal volume As Double, ByVal x As Double, ByVal y 
             End If
             Remove f
         End If
-    Next way
+    Next turn
     If SpareCount = 2 Then
         LoftInPieces id, volume, x, y, z, slack, reach
     ElseIf best > 0 Then

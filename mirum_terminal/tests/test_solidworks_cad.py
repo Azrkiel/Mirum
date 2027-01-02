@@ -424,7 +424,7 @@ def _tapered(p):
     p.loft([(56, oval(28, 14.4, 20)), (82, oval(33, .4, 27))], 'ruled', 'YZ')
 
 
-@pytest.mark.parametrize('ways, said', [(0, None), (1, 'the loft is made in way 2'), (3, 'the loft is made in way 4'),
+@pytest.mark.parametrize('ways, said', [(0, 'the loft is made in way 4'), (1, 'the loft is made in way 1'), (3, 'the loft is made in way 3'),
                                         (5, 'is made in three pieces')])
 def test_a_loft_that_solidworks_refuses_is_made_another_way(ways, said, tmp_path):
     tries = []
@@ -435,6 +435,6 @@ def test_a_loft_that_solidworks_refuses_is_made_another_way(ways, said, tmp_path
     run, _ = _alone(_tapered, tmp_path, stubborn=refused)
     assert run.said.startswith('Test: 1 of 1 parts') and len(run.disk[HERE + 'SolidWorks\\piece.SLDPRT'].bodies()) == 1, run.said
     text = '\n'.join(run.new)
-    assert said is None or said in text
+    assert said in text
     assert text.count('SolidWorks said: The loft feature could not be completed.') == ways
     assert tries == [4] * min(ways + 1, 5) + ([2, 2, 4] if ways == 5 else [])
