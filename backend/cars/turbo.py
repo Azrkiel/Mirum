@@ -9,6 +9,7 @@ The steps run through ``numba`` where that is installed, and as plain Python whe
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from functools import wraps
 
 import numpy as np
 
@@ -342,6 +343,23 @@ def start(q, omega=0.6) -> np.ndarray:
     return z
 
 
+_DRIVEN: dict = {}
+
+
+def _once(drive):
+    """Keeps the last few laps and sprints: a car that is held against several answers of its air at top speed drives the same lap every time."""
+    @wraps(drive)
+    def f(car, *args, **more):
+        key = (drive.__name__, replace(car, slip=0.0, keeps=0.0, down_fast=None) if not more.get('fast') else car, *(id(a) for a in args), *sorted(more.items()))
+        if key not in _DRIVEN:
+            if len(_DRIVEN) > 12:
+                _DRIVEN.clear()
+            _DRIVEN[key] = drive(car, *args, **more), args  # with the track, so that its id stays its own
+        return dict(_DRIVEN[key][0])
+    return f
+
+
+@_once
 def lap(car: road.Runner, s, bend, *, detail=False, last=False) -> dict:
     """``road.lap`` of a hybrid with turbochargers that take their time (``car.shafts``), and with their motors on the same battery."""
     setup, m = car.shafts.setup, car.shafts.map
@@ -504,6 +522,7 @@ def _sprint(z, q, rows, pms, pxs, tabs, gears, back_only, heavy, passes, shift, 
     return up, v, x, left, warm, n
 
 
+@_once
 def sprint(car: road.Runner, *, to: float = 400.0, fast: bool = False, awake: float | None = None) -> dict:
     """``road.sprint`` with the shafts' own speed. ``awake``: of their greatest speed at the start; by default 0.5 for plain ones, which a launch control brings up with late sparks, and whole for those with motors."""
     setup, m, table = car.shafts.setup, car.shafts.map, road.TABLE
@@ -541,6 +560,12 @@ class Shafts:
     lost: float = 0.0  # W that hang on the engine's shaft besides, like a fan's
     rpm: float = 0.0
     whole: float = 1.0  # W less ``lost`` at ``rpm`` once the boost is there
+
+    def __eq__(self, other):
+        return isinstance(other, Shafts) and hash(self) == hash(other)
+
+    def __hash__(self):
+        return hash((self.setup, id(self.map), float(self.lost), float(self.rpm), float(self.whole)))
 
     def rows(self, car: road.Runner, rpm) -> np.ndarray:
         """``charted`` for the engine that ``car`` has today: a weaker one on a bad day is weaker everywhere."""
