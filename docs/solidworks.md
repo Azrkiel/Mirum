@@ -58,6 +58,10 @@ engine.whole(tree, 'W18', engine.measure(tree)).write(Path('W18'))   # tree = wh
   whether to stop there. After that the quick parts come before the long ones, and the assemblies last.
 - **To stop it**, close SolidWorks. **Running it again goes on where it was:** parts that are done are not made again.
   A part during which SolidWorks stopped twice is left out and named.
+- **After about ninety new parts it stops and asks for a fresh SolidWorks.** SolidWorks does not clear away all of every
+  file that it closes, and after a hundred or more it can close by itself. Close it, open it again and run the macro
+  again. A whole W18 takes four such runs. It asks sooner when SolidWorks holds more than 8,000 of the 10,000 handles that
+  Windows lets one program have.
 - **A step that fails** costs what is made from it and no more. The message at the end names the part and the step.
 - **The last message** says how many parts came out like in Mirum and how many pieces are in place. `report.txt` has
   the same, with the numbers of every part that differs, the time each part took, and what SolidWorks itself warns
@@ -283,11 +287,12 @@ cap and screws, a valve, a spring, a compressor wheel and a bent pipe. 16 parts 
 
 | 3 | 15 of 16 parts matched, all 19 pieces were put in, in about a minute and a half | The centre of a thread of 26 turns was 0.006 mm off along its axis, with 0.014 % more volume, so it gets room by its length. Two sketches showed a warning: one with two arcs round one place was set twice, and one had points 0.0016 mm apart, which now stay 0.02 mm apart. That these were the causes has not been seen in SolidWorks yet |
 | 4, the whole engine | 6 of the first 7 parts matched, with a linear pattern among them, and the half shell of a rod had no warning any more. The turned curve of a turbine shaft had 0.030 % too much volume, 26.5 mm3 | The exact volume, worked out from the curve without any CAD, is Mirum's. However a spline runs through the points, it changes by no more than 0.23 mm3, and SolidWorks also put the centre of this turned body 0.001 mm off its own axis. So its quick measurement is rough, and the macro now takes the fine one when a volume is off. That the fine one is closer has not been seen in SolidWorks yet |
+| 5, the same macro, further | SolidWorks closed by itself during part 111, a small screw, after about five minutes. 109 of the 110 parts before it matched, and the other one was the turbine shaft of run 4 | The two screws before it have the same steps and came out right. It was the 150th new file since SolidWorks was opened, and [others](https://3dswym.3dexperience.3ds.com/question/solidworks-user-forum/macro-crashing-after-opening-and-closing-100-parts_cejM4ngQR6CCVgJXcKdxxw) saw it close after 100 to 113 files. The macro now lets go of everything in a part before it closes it, stops for a fresh SolidWorks in time, and writes down each step before it makes it, and how many handles SolidWorks has after each part. That the number of files was the cause is a guess until the report of a longer run shows it |
 
 Run 2 also settled what the help pages leave open: the three angles of Move/Copy Body are about Z, Y and X in that
 order, and a distance of 1 in that call moves the body a metre, whatever the way is.
 
-Six rules for the routines came out of this:
+Seven rules for the routines came out of this:
 
 - **Do the sums in the script.** Ask SolidWorks only for what it alone knows.
 - **Set what you rely on and read it back.** A setting that is not taken gives no error.
@@ -295,6 +300,7 @@ Six rules for the routines came out of this:
   and a failed equation names the size that moved.
 - **Keep the best try, not the last one**, and let only the place decide which way round a step goes.
 - **Doubt the measurement before the shape.** Work out a plain case by hand to see which of the two is off.
+- **Write down what comes next, not what went well.** When SolidWorks closes, only what is in the file is left.
 - **Declare everything before the first `Sub`.** One fault anywhere stops the whole macro without a word.
 
 ### On the computers that test Mirum

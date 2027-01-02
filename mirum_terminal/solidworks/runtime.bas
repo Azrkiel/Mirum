@@ -243,6 +243,16 @@ Sub Forget(ByVal n As Long)
     NewCount = 0
     Set LastFeature = Nothing
     Set Known = Nothing
+    ' What is left here would hold on to the part before, also after it is closed.
+    Set Sketch = Nothing
+    Set ToSketch = Nothing
+    Before = ""
+    ReDim Features(0)
+    ReDim Sides(0)
+    ReDim NewOnes(0)
+    ReDim BodyTags(0)
+    ReDim BodyKeys(0)
+    ReDim Pieces(0)
     For k = 1 To 3
         Set Bases(k) = Nothing
     Next k

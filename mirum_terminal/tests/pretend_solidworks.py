@@ -886,6 +886,7 @@ class View(Thing):
 
 class PartDoc(Thing):
     writable = ('LengthUnit', 'MaterialPropertyValues')
+    number = 1
     MaterialPropertyValues = EMPTY
     path = None
 
@@ -957,7 +958,7 @@ class PartDoc(Thing):
         return self.app._next()
 
     def GetTitle(self):
-        return self.path.rsplit('\\', 1)[-1] if self.path else 'Part1'
+        return self.path.rsplit('\\', 1)[-1] if self.path else f'Part{self.number}'
 
     def ActiveView(self):
         self.view = getattr(self, 'view', None) or View()
@@ -1183,19 +1184,26 @@ class ProgressBar(Thing):
         return True
 
 
+class Gone(Exception):
+    """SolidWorks closed by itself, and the macro with it."""
+
+
 class SolidWorks(Thing):
     """``kernel`` makes the bodies. ``contrary`` turns every direction the help pages leave open the other way, ``shy``
     refuses the easy ways to select things, ``silent`` names features that are made without being given back, and
     ``refuse`` calls that never work. Every volume is ``swollen`` by that factor, and ``faults`` are the features that show
     a warning or an error: {name: (number, only a warning)}. ``rough`` says how far off the quick measurement of a shape is:
-    a share of its volume, and a way in mm."""
+    a share of its volume, and a way in mm. Each file that was ever opened keeps ``leak`` handles of Windows, ``made`` is how
+    many were new before the run, and after ``patience`` of them SolidWorks is gone."""
 
     def __init__(self, kernel, *, contrary=False, shy=False, casts=True, silent=(), refuse=(), language='en', template=8, unit=3,
-                 same_names=False, most=10**6, awkward=None, swollen=1.0, faults=None, rough=None):
+                 same_names=False, most=10**6, awkward=None, swollen=1.0, faults=None, rough=None, leak=0, made=0, patience=10**6):
         self.kernel, self.contrary, self.shy, self.casts = kernel, contrary, shy, casts
         self.silent, self.refuse, self.template = set(silent), set(refuse), template
         self.same_names, self.most, self.awkward = same_names, most, awkward
         self.swollen, self.faults, self.rough = swollen, faults or {}, rough
+        self.leak, self.made, self.patience, self.numbers = leak, made, patience, {}
+        self.closing = None  # what is called when a file is closed
         self.toggles, self.unit = {10: True, 100: True}, unit
         self.names = {k: v for k, v in zip(('Front', 'Top', 'Right'), {
             'en': ('Front Plane', 'Top Plane', 'Right Plane'), 'de': ('Ebene vorne', 'Ebene oben', 'Ebene rechts')}[language])}
@@ -1205,8 +1213,8 @@ class SolidWorks(Thing):
         self.bars: list = []  # every progress bar that was shown
         self.macro = 'C:\\Parts\\part-solidworks.swb'
 
-    writable = ('CommandInProgress',)
-    CommandInProgress = False
+    def handles(self, kind):
+        return 900 + self.leak * self.made if kind == 0 else 1200
 
     def roughly(self, kernel, shape, volume, middle):
         """What a body says of itself. SolidWorks 2027 was up to 0.06 % out on curved faces, and the same each time."""
@@ -1230,6 +1238,8 @@ class SolidWorks(Thing):
         return self._walk.pop(0) if self._walk else None
 
     def CloseDoc(self, title):
+        if self.closing:
+            self.closing(title)
         self.opened -= {path for path in self.opened if path.endswith('\\' + title)}
 
     CloseDoc.gives_nothing = True
@@ -1278,7 +1288,11 @@ class SolidWorks(Thing):
         self.toggles[which] = on
 
     def NewDocument(self, template, paper, width, height):
+        self.made += 1
+        if self.made > self.patience:
+            raise Gone('SolidWorks has encountered a problem and needs to close.')
         self.doc = (PartDoc if template.lower().endswith('.prtdot') else AssemblyDoc)(self)
+        self.doc.number = self.made
         return self.doc
 
     def NewPart(self):

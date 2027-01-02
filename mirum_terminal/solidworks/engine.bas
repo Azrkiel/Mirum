@@ -3,6 +3,10 @@
 ' parts.txt there says which parts there are and where each piece goes. progress.txt keeps what is done, so that a run that
 ' was broken off goes on where it was.
 
+' What SolidWorks holds of Windows, of which a program may have 10,000 each: 0 for what it draws with, and 1 for windows.
+Private Declare PtrSafe Function GetCurrentProcess Lib "kernel32" () As LongPtr
+Private Declare PtrSafe Function GetGuiResources Lib "user32" (ByVal hProcess As LongPtr, ByVal uiFlags As Long) As Long
+
 Dim Folder As String
 Dim Title As String
 Dim RunTag As String
@@ -21,6 +25,11 @@ Dim Problems As String
 Dim ProblemCount As Long
 Dim StopAll As Boolean
 Dim Bar As Object
+Dim Newest1 As Long
+Dim PutNew As Long
+Dim Resting As Boolean
+Dim PartRows As Long
+Dim RowsThen As Object
 
 Dim Asm As Object
 Dim AsmName As String
@@ -110,6 +119,7 @@ Sub ReadProgress(ByVal n As Long)
     Dim w As Variant
     Set Progress = CreateObject("Scripting.Dictionary")
     Set Started = CreateObject("Scripting.Dictionary")
+    Set RowsThen = CreateObject("Scripting.Dictionary")
     If Dir(Folder & "progress.txt") = "" Then
         Exit Sub
     End If
@@ -125,6 +135,15 @@ Sub ReadProgress(ByVal n As Long)
                     Progress.Remove w(1)
                 End If
                 Progress.Add w(1), text
+                ' Only a part has a row for its start.
+                If Started.Exists(w(1) & w(2)) Then
+                    PartRows = PartRows + 1
+                Else
+                    If RowsThen.Exists(w(1)) Then
+                        RowsThen.Remove w(1)
+                    End If
+                    RowsThen.Add w(1), PartRows
+                End If
                 If Started.Exists(w(1) & w(2)) Then
                     Started.Remove w(1) & w(2)
                 End If
@@ -224,24 +243,27 @@ Sub OnePart(ByVal name As String, ByVal steps As Long, ByVal tag As String, ByVa
         End If
         Exit Sub
     End If
-    StepLog = ""
-    If CountOf(Started, name & tag) = 1 Then
-        ' SolidWorks stopped during this part the last time. Each step is written down, to see where.
-        StepLog = Folder & "report.txt"
-    ElseIf CountOf(Started, name & tag) > 1 Then
+    If CountOf(Started, name & tag) > 1 Then
         says = name & ": left out, because SolidWorks stopped twice while it was being made."
         SetDone "none", name, tag, 0, says
         PartsNew = PartsNew + 1
         Problem says
         Exit Sub
     End If
+    If NeedsRest(90) Then
+        PartCount = PartCount - 1
+        Exit Sub
+    End If
     ShowBusy "part " & PartCount & " of " & PartTotal & ", " & name, steps
     SetDone "start", name, tag, 0, ""
     AddLine Folder & "report.txt", name & " ..."
+    ' Each step is written down before it is made, so that the report shows where SolidWorks was if it closes.
+    StepLog = Folder & "report.txt"
     began = Timer
     Forget 0
     Carry = True
     Start steps
+    Newest1 = NumberOf(Part)
     If Halted Then
         StopAll = True
         Problem name & ": SolidWorks did not open a new part. Choose a default part template in Tools > Options > Default Templates, then run this again."
@@ -283,6 +305,7 @@ Sub OnePart(ByVal name As String, ByVal steps As Long, ByVal tag As String, ByVa
     Else
         Problem says
     End If
+    AddLine Folder & "report.txt", "  new file " & Newest1 & ", Windows handles " & Handles(0) & " and " & Handles(1)
     AddLine Folder & "report.txt", "  " & StepsDone & " steps, " & Since(began) & " s, " & WideCount & " within the wider limit, " & WarnCount & " with a warning in SolidWorks"
     ' The numbers of every step, where something is off or the run is a small one.
     If how <> "good" Or WarnCount > 0 Or PartTotal <= 20 Then
@@ -292,9 +315,51 @@ Sub OnePart(ByVal name As String, ByVal steps As Long, ByVal tag As String, ByVa
         CountUp Leaves, name & ".SLDPRT", 1
     End If
     SetDone how, name, tag, StepsDone, says
-    CloseDoc Part
-    Set Part = Nothing
+    ClosePart 0
 End Sub
+' Lets go of everything in the part before it is closed. SolidWorks cannot clear away what a macro still holds.
+Sub ClosePart(ByVal n As Long)
+    Dim name As String
+    On Error Resume Next
+    name = Part.GetTitle
+    Forget 0
+    Set Part = Nothing
+    App.CloseDoc name
+End Sub
+Function Handles(ByVal kind As Long) As Long
+    Handles = 0
+    On Error Resume Next
+    Handles = GetGuiResources(GetCurrentProcess(), kind)
+End Function
+' The number in the name of a new file, like 150 of Part150. SolidWorks counts on until it is closed itself.
+Function NumberOf(ByVal doc As Object) As Long
+    Dim name As String
+    Dim k As Long
+    NumberOf = 0
+    On Error Resume Next
+    name = doc.GetTitle
+    k = Len(name)
+    Do While k > 0 And InStr("0123456789", Right(Left(name, k), 1)) > 0
+        k = k - 1
+    Loop
+    NumberOf = CLng(Right(name, Len(name) - k))
+End Function
+' SolidWorks does not clear away all of a file that it closes, and after a hundred files or more it may close by itself. This
+' stops before that, and a fresh SolidWorks goes on from here. It never stops before it has made a good number of parts, so
+' that running it again always gets further.
+Function NeedsRest(ByVal most As Long) As Boolean
+    NeedsRest = False
+    If PartsNew >= 40 And (Newest1 >= most Or PartsNew >= most) Then
+        NeedsRest = True
+    End If
+    If PartsNew + PutNew >= 5 And (Handles(0) > 8000 Or Handles(1) > 8000) Then
+        NeedsRest = True
+    End If
+    If NeedsRest Then
+        Resting = True
+        StopAll = True
+    End If
+End Function
 
 ' The first thing that went wrong with a part, on one line.
 Function FirstNote(ByVal n As Long) As String
@@ -322,7 +387,6 @@ End Sub
 Sub Faster(ByVal yes As Boolean)
     On Error Resume Next
     Part.FeatureManager.EnableFeatureTree = Not yes
-    App.CommandInProgress = yes
 End Sub
 
 Sub TryEnd(ByVal paint1 As String)
@@ -486,7 +550,8 @@ Sub BuildAssembly(ByVal n As Long)
         here = here + CountOf(Leaves, PutFile(k))
     Next k
     CountUp RightOnes, file, RightPlaced
-    good = DoneBefore(AsmName, AsmTag, file) And PartsNew = 0
+    ' A part that was made since, in this run or in one before it, is not in there yet.
+    good = DoneBefore(AsmName, AsmTag, file) And PartsNew = 0 And CountOf(RowsThen, AsmName) = PartRows
     If good Then
         ' When a run stopped between the assemblies, one in this one may have got more pieces since.
         w = Split(Progress.Item(AsmName), vbTab)
@@ -498,6 +563,9 @@ Sub BuildAssembly(ByVal n As Long)
         If w(0) <> "good" Then
             Problem w(5)
         End If
+        Exit Sub
+    End If
+    If NeedsRest(60) Then
         Exit Sub
     End If
     ShowBusy "putting together " & AsmName, 1
@@ -574,6 +642,7 @@ Sub BuildAssembly(ByVal n As Long)
     For k = 1 To docCount
         If Not docs(k) Is Nothing Then
             CloseDoc docs(k)
+            Set docs(k) = Nothing
         End If
     Next k
     Placed = here
@@ -589,7 +658,10 @@ Sub BuildAssembly(ByVal n As Long)
     ' The last one is the whole engine, and it stays open.
     If AsmName <> Title Then
         CloseDoc Asm
+        Set Asm = Nothing
     End If
+    PutNew = PutNew + 1
+    AddLine Folder & "report.txt", "  Windows handles " & Handles(0) & " and " & Handles(1)
 End Sub
 
 Sub HideNew(ByVal yes As Boolean)
@@ -710,6 +782,13 @@ End Sub
 
 Sub Summary(ByVal n As Long)
     Dim text As String
+    If Resting Then
+        text = Title & ": " & PartCount & " of " & PartTotal & " parts are done. SolidWorks needs a fresh start now, because it can close by itself after many parts in a row." & vbCrLf & vbCrLf & "Please close SolidWorks, open it again and run this again. It goes on from here."
+        AddLine Folder & "report.txt", text
+        HideBusy 0
+        MsgBox text
+        Exit Sub
+    End If
     text = Title & ": " & PartsGood & " of " & PartTotal & " parts came out like in Mirum, and " & Placed & " of " & Wanted & " pieces are in place."
     If RightPlaced < Placed Then
         text = text & " " & (Placed - RightPlaced) & " of those pieces are of a part that did not come out right."

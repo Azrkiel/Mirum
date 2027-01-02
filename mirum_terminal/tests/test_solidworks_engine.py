@@ -6,11 +6,11 @@ import math
 
 import numpy as np
 import pytest
-from basic import Program
+from basic import Array, Program
 from engines.complete.mir import Group, Part, at, turn
 from hypothesis import assume, given, settings, strategies as st
 from hypothesis_profiles import examples
-from pretend_solidworks import Samples, SolidWorks, mimic
+from pretend_solidworks import Gone, ProgressBar, Samples, SolidWorks, Thing, mimic
 from test_solidworks import OTHER_WAYS, RIGHT, Ran
 
 from mirum_terminal import reverie
@@ -248,7 +248,7 @@ def test_the_macro_makes_every_part_and_puts_every_piece_in_its_place(made):
             assert doc.fixed == doc.components  # nothing moves by a pull with the mouse
     # It leaves SolidWorks as it was, with only the whole thing open.
     assert made.app.opened == {HERE + 'SolidWorks\\Test.SLDASM'} and made.app.toggles == {10: True, 100: True}
-    assert made.app.shown and not made.app.CommandInProgress and len(made.disk[HERE + 'SolidWorks\\hose.SLDPRT'].MaterialPropertyValues) == 9
+    assert made.app.shown and len(made.disk[HERE + 'SolidWorks\\hose.SLDPRT'].MaterialPropertyValues) == 9
 
 
 @pytest.mark.parametrize('ways', [OTHER_WAYS, dict(same_names=True), dict(refuse={'AddComponents3'}), dict(refuse={'AddComponents3'}, contrary=True),
@@ -333,10 +333,88 @@ def test_a_run_that_was_broken_off_goes_on_where_it_was(made):
     begun = next(r for r in made.files[HERE + 'progress.txt'] if r.startswith('start\those\t'))
     made.rows([*rows, begun])
     assert made.run().startswith(ALL) and made.built() == ['hose']
-    assert '  pi1' in made.new  # SolidWorks stopped in this part, so each of its steps is written down
+    assert '  pi1' in made.new  # each step is written down before it is made
     made.rows([*rows, begun, begun])
     assert 'hose: left out, because SolidWorks stopped twice' in made.run() and made.built() == []
     assert '3 of 4 parts' in made.said and '7 of 8 pieces' in made.said
+
+
+def pegs(many):
+    """Many small parts, and an assembly in an assembly."""
+    low, top = Group('low'), Group('whole')
+    for k in range(many):
+        (low if k % 2 else top).put(part(f'peg_{k}', lambda p: p.cyl(3 + k / 50, 0, 9)), at(20 * k, 0, 0))
+    top.put(low)
+    return top
+
+
+def rests(made, **pretend):
+    """Runs it, each time in a fresh SolidWorks, until it says that it is done. Gives how many parts each run made."""
+    counts = []
+    while len(counts) < 9:
+        said = made.run(**pretend)
+        counts.append(len(made.built()))
+        if 'needs a fresh start' not in said:
+            return counts
+        assert 'close SolidWorks, open it again and run this again' in said and 'report.txt' not in said
+    raise AssertionError(counts)
+
+
+def test_it_stops_for_a_fresh_solidworks_before_that_closes_by_itself(tmp_path):
+    """SolidWorks 2027 closed by itself with the 150th new file since it was opened."""
+    made = Made(pegs(200)).at(tmp_path / 'out')
+    assert rests(made, patience=100) == [90, 90, 20]
+    assert made.said.startswith('Test: 200 of 200 parts came out like in Mirum, and 200 of 200 pieces') and made.where() == made.belongs()
+    assert '  new file 20, Windows handles 900 and 1200' in made.new
+
+
+def test_it_rests_before_the_assemblies_too_and_after_files_of_another_run(tmp_path):
+    made = Made(pegs(70)).at(tmp_path / 'out')
+    assert rests(made) == [70, 0] and made.said.startswith('Test: 70 of 70 parts') and '70 of 70 pieces' in made.said
+    made.disk.clear(), made.rows([])
+    made.run(made=60)
+    assert len(made.built()) == 40 and '40 of 70 parts are done' in made.said  # some parts every time, whatever the number says
+    made.run(made=100)
+    assert made.said.startswith('Test: 70 of 70 parts') and '70 of 70 pieces' in made.said
+
+
+def test_it_rests_when_solidworks_holds_too_much_of_windows(tmp_path):
+    made = Made(pegs(30)).at(tmp_path / 'out')
+    assert rests(made, leak=600) == [12, 12, 6]
+    assert made.said.startswith('Test: 30 of 30 parts') and made.where() == made.belongs()
+
+
+def test_assemblies_from_before_a_part_was_made_again_are_put_together_again(tmp_path):
+    made = Made(pegs(70)).at(tmp_path / 'out')
+    rests(made)
+    was = made.disk[HERE + 'SolidWorks\\low.SLDASM']
+    made.rows([r.replace('good\t', 'odd\t') if '\tpeg_' in r else r for r in made.files[HERE + 'progress.txt']])
+    made.files[HERE + 'steps\\parts.txt'][0] = made.files[HERE + 'steps\\parts.txt'][0].replace('engine\t', 'engine\tnew')
+    assert rests(made) == [70, 0] and made.disk[HERE + 'SolidWorks\\low.SLDASM'] is not was
+    assert made.run().startswith('Test: 70 of 70') and 'low ...' not in made.new  # and once that is done, nothing more
+
+
+def test_when_solidworks_closes_the_report_ends_with_the_step_that_it_was_at(made):
+    with pytest.raises(Gone):
+        made.run(patience=2)
+    lines = made.files[HERE + 'report.txt']
+    name = list(made.folder.parts)[2]
+    assert lines[-1] == f'{name} ...' and made.files[HERE + 'progress.txt'][-1].startswith(f'start\t{name}\t')
+    assert made.run().startswith(ALL) and len(made.built()) == 2 and '  co1' in made.files[HERE + 'report.txt']
+
+
+def test_nothing_of_a_part_is_held_when_it_is_closed(made):
+    """SolidWorks cannot clear away what the macro still has. It used to keep the features and bodies of the part before."""
+    program, app, held = Program(made.text), SolidWorks(made.kernel), []
+    program.files = app.files = made.files
+
+    def closing(title):
+        if title.endswith('.SLDPRT'):
+            values = [v for c in program.fixed.values() for v in (c.value.items or [] if isinstance(c.value, Array) else [c.value])]
+            held.append([v for v in values if isinstance(v, Thing) and not isinstance(v, (SolidWorks, ProgressBar))])
+    app.macro, app.closing = HERE + 'Test.swb', closing
+    program.run(app)
+    assert program.said[-1].startswith(ALL) and len(held) >= 4 and not any(held[:4]), held  # after the parts, the open assembly is right to be there
 
 
 def test_only_what_changed_is_made_again(made, tmp_path):

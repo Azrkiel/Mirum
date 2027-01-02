@@ -24,6 +24,8 @@ BUILT_IN = {'abs': 1, 'sqr': 1, 'atn': 1, 'sin': 1, 'cos': 1, 'int': 1, 'len': 1
             'instrrev': 2, 'isarray': 1, 'ubound': 1, 'lbound': 1, 'clng': 1, 'cstr': 1, 'split': 2, 'val': 1, 'createobject': 1,
             'eof': 1, 'dir': 1, 'replace': 3, 'timer': None, 'application': None, 'vbcrlf': None, 'vbtab': None, 'err': None,
             'msgbox': None, 'doevents': None, 'mkdir': None, 'append': None, 'output': None}
+# What a macro may declare of Windows: the library, its arguments, and what it gives.
+WINDOWS = {'getcurrentprocess': ('kernel32', [], 'longptr'), 'getguiresources': ('user32', ['longptr', 'long'], 'long')}
 
 
 class BasicError(Exception):
@@ -146,6 +148,7 @@ class Program:
     def __init__(self, text: str):
         self.procedures: dict = {}
         self.fixed: dict = {}
+        self.outside: dict = {}  # the functions of Windows that it declares
         self.said: list = []
         self.answer = 6  # what is pressed when it asks
         self.files: dict = {}  # path: its lines. What is in here before the run is there to read.
@@ -210,6 +213,10 @@ class Program:
                     raise BasicError(f'line {at}: the wrong End')
                 now.body = _blocks(now.body)
                 now = None
+            elif now is None and word == 'private':
+                if self.procedures:
+                    raise BasicError(f'line {at}: Only comments may appear after End Sub, End Function, or End Property')
+                self._declares(t)
             elif now is None:
                 if word != 'dim':
                     raise BasicError(f'line {at}: outside of a Sub')
@@ -230,6 +237,20 @@ class Program:
             if p.name.lower() in self.fixed:
                 raise BasicError(f'ambiguous name {p.name}')
             self._compiles(p, lines)
+
+    def _declares(self, t):
+        """Reads Private Declare PtrSafe Function ... of 64-bit Visual Basic."""
+        for word in ('private', 'declare', 'ptrsafe', 'function'):
+            t.expect(word)
+        name = t.name()
+        t.expect('lib')
+        library, params = t.take()[1], self._params(t)
+        t.expect('as')
+        if WINDOWS.get(name.lower()) != (library, [kind for _, _, kind, _ in params], t.take()[1].lower()) or t.items[t.k:]:
+            raise BasicError(f'line {t.at}: Windows has no such {name}')
+        if any(how != 'byval' for _, how, _, _ in params):
+            raise BasicError(f'line {t.at}: {name} takes its arguments ByVal')
+        self.outside[name.lower()] = len(params)
 
     def _compiles(self, p, lines):
         """What Basic checks in every Sub before anything runs, also in those that never do."""
@@ -291,9 +312,9 @@ class Program:
             if name in known and not (p.kind and name == p.name.lower()) or own or name in self.fixed:
                 continue
             called = self.procedures.get(name)
-            if called is None and name not in BUILT_IN:
+            if called is None and name not in BUILT_IN and name not in self.outside:
                 no(t, f'Variable not defined: {item[1]}')
-            want = len(called.params) if called else BUILT_IN[name]
+            want = len(called.params) if called else self.outside.get(name, BUILT_IN.get(name))
             if want is None:
                 continue
             starts = k == 0 or (t.items[k - 1][0] == 'name' and t.items[k - 1][1].lower() in ('then', 'else'))
@@ -932,6 +953,9 @@ class _Frame:
             if found.kind is None:
                 raise BasicError(f'{found.name} gives nothing back')
             return self.program.call(found, self.arguments(t, True, found) if t.peek() == '(' else [])
+        if word in self.program.outside:
+            args = self.arguments(t, True)
+            return -1 if word == 'getcurrentprocess' else self.program.application.handles(*args[1:])
         files = self.program.files
         made = {'cos': (1, lambda x: math.cos(_number(x))), 'sin': (1, lambda x: math.sin(_number(x))),
                 'int': (1, lambda x: math.floor(_number(x))), 'clng': (1, lambda x: _long(float(x) if isinstance(x, str) else x)),
