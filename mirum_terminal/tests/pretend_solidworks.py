@@ -3,7 +3,9 @@
 It follows the SolidWorks help pages: the names and the number of arguments of each call, which marks a selection needs,
 metres and radians, which way each base plane faces, and that a feature uses bodies up. It is strict where SolidWorks may
 be forgiving: corners must be joined, a size too many in a sketch is an error, and what it was not told about does not
-exist. It says nothing about how SolidWorks itself behaves beyond those pages.
+exist. Where a run in SolidWorks itself showed something else, it does what SolidWorks did: a new part is in inches, and
+setting ``LengthUnit`` does not change that. Beyond the pages and those runs (``docs/solidworks.md``) it says nothing about
+how SolidWorks behaves.
 
 What bodies look like is left to a kernel. ``Samples`` needs nothing but numpy: it knows a body by which of many fixed
 points are inside it. ``test_solidworks_cad.py`` has one that uses the CAD kernel.
@@ -14,7 +16,9 @@ import math
 import re
 
 import numpy as np
-from basic import EMPTY
+from basic import EMPTY, BasicError
+
+from mirum_terminal.solidworks.curves import Curve
 
 FRAMES = {'Front': ((1, 0, 0), (0, 1, 0), (0, 0, 1)), 'Top': ((1, 0, 0), (0, 0, -1), (0, 1, 0)),
           'Right': ((0, 0, -1), (0, 1, 0), (1, 0, 0))}
@@ -29,29 +33,18 @@ class Thing:
     writable: tuple = ()
 
 
-class MathPoint(Thing):
-    def __init__(self, at):
-        self.ArrayData = tuple(float(x) for x in at)
-        assert len(self.ArrayData) == 3
-
-    def MultiplyTransform(self, transform):
-        turn, move = transform.turn, transform.move
-        return MathPoint(np.asarray(self.ArrayData) @ turn + move)
-
-
 class MathTransform(Thing):
     """Rows of ``turn`` are where the three axes go, as in SolidWorks."""
 
     def __init__(self, turn, move):
         self.turn, self.move = np.asarray(turn, float), np.asarray(move, float)
 
+    @property
+    def ArrayData(self):
+        return (*(float(x) for x in self.turn.ravel()), *(float(x) for x in self.move), 1.0, 0.0, 0.0, 0.0)
+
     def back(self):
         return MathTransform(self.turn.T, -self.move @ self.turn.T)
-
-
-class MathUtility(Thing):
-    def CreatePoint(self, at):
-        return MathPoint(at)
 
 
 class Dimension(Thing):
@@ -99,8 +92,16 @@ class Feature(Thing):
     def GetTypeName2(self):
         return self.kind
 
+    def GetErrorCode2(self, IsWarning):
+        code, mild = self.doc.app.faults.get(self._name, (0, False))
+        return code, (mild,)
+
+    GetErrorCode2.outs = (0,)
+
     def GetNextFeature(self):
-        k = self.doc.features.index(self)
+        if self not in self.doc.features:
+            raise BasicError('The object invoked has disconnected from its clients', -2147417848)
+        k = len(self.doc.features) - 1 - self.doc.features[::-1].index(self)
         return self.doc.features[k + 1] if k + 1 < len(self.doc.features) else None
 
     def GetSpecificFeature2(self):
@@ -134,6 +135,7 @@ class SketchPoint(Thing):
 
     X = property(lambda self: float(self.sketch.points[self.k][0]))
     Y = property(lambda self: float(self.sketch.points[self.k][1]))
+    Z = property(lambda self: float(self.sketch.points[self.k][2]) if len(self.sketch.points[self.k]) > 2 else 0.0)
 
     def Select4(self, append, data):
         return self.sketch.doc.select(self, append, data.Mark if data else 0)
@@ -142,7 +144,7 @@ class SketchPoint(Thing):
 class SketchSegment(Thing):
     def __init__(self, sketch, kind, ends, centre=None, left=True, radius=None):
         self.sketch, self.kind, self.ends, self.centre, self.left = sketch, kind, ends, centre, left
-        self.radius, self.diameter = radius, None
+        self.radius, self.diameter, self.fixed, self.way = radius, None, False, ()
 
     def Select4(self, append, data):
         return self.sketch.doc.select(self, append, data.Mark if data else 0)
@@ -158,6 +160,9 @@ class Sketch(Thing):
     @property
     def ModelToSketchTransform(self):
         return self.plane.Transform.back()
+
+    def GetConstrainedStatus(self):
+        return 2 if self.free else 3
 
     def GetSketchPoints2(self):
         """One point for each group of joined ends."""
@@ -203,6 +208,13 @@ class Sketch(Thing):
                 put[key] = 0.0 if rule[0] == 'zero' else rule[3] * rule[4].SystemValue
         found = [[put.get(top((axis, heads[k]))) for axis in (0, 1)] for k in range(len(self.points))]
         self.free = 0
+        if self.segments and all(s.fixed for s in self.segments):
+            if put:
+                raise OverDefined('a size in a sketch that is fixed')
+            return
+        middles = [s.centre for s in self.segments if s.kind == 'arc']
+        if len(set(middles)) < len(middles):
+            return self._settle(heads, top, put)
         for s in self.segments:
             if s.kind == 'arc':
                 a, b = ([p if p is not None else q for p, q in zip(found[k], self.points[k])] for k in s.ends)
@@ -227,6 +239,41 @@ class Sketch(Thing):
                          if top((axis, h)) == (axis, h))
         self.points = [[p if p is not None else q for p, q in zip(f, was)] for f, was in zip(found, self.points)]
 
+    def _settle(self, heads, top, put):
+        """The same for arcs that share a centre, where one place follows from another along an arc."""
+        where = {key: k for k, key in enumerate(sorted({top((axis, h)) for h in set(heads) for axis in (0, 1)}))}
+        x = np.zeros(len(where))
+        for (axis, h), k in where.items():
+            x[k] = self.points[h][axis] * MM
+
+        def at(k, axis):
+            return where[top((axis, heads[k]))]
+        for _ in range(30):
+            rows, off = [], []
+            for key, value in put.items():
+                rows.append(np.eye(len(x))[where[key]])
+                off.append(x[where[key]] - value * MM)
+            for s in self.segments:
+                if s.kind == 'arc':
+                    row, apart = np.zeros(len(x)), []
+                    for end, way in zip(s.ends, (1, -1)):
+                        by = [x[at(end, axis)] - x[at(s.centre, axis)] for axis in (0, 1)]
+                        apart.append(math.hypot(*by))
+                        for axis in (0, 1):
+                            row[at(end, axis)] += way * by[axis] / apart[-1]
+                            row[at(s.centre, axis)] -= way * by[axis] / apart[-1]
+                    rows.append(row)
+                    off.append(apart[0] - apart[1])
+            step = np.linalg.lstsq(np.array(rows), np.array(off), rcond=1e-9)[0]
+            x = x - step
+            if np.abs(step).max() < 1e-12:
+                break
+        rank = np.linalg.matrix_rank(np.array(rows), tol=1e-6)
+        if rank < len(rows):
+            raise OverDefined('a size says again what an arc already holds')
+        self.free = len(x) - rank
+        self.points = [[float(x[at(k, axis)]) / MM for axis in (0, 1)] for k in range(len(self.points))]
+
     def outline(self):
         """The sides end to end, in millimetres in space: ('line', a, b), ('arc', a, middle, b) or ('circle', centre, r)."""
         heads = self._heads()
@@ -241,6 +288,9 @@ class Sketch(Thing):
             if k and heads[self.segments[k - 1].ends[1]] != heads[s.ends[0]]:
                 raise AssertionError('the ends of two sides are not joined')
             a, b = self.points[s.ends[0]], self.points[s.ends[1]]
+            if s.kind == 'curve':
+                out.append(('curve', *map(space, [a, *s.way[1:-1], b])))
+                continue
             if s.kind == 'line':
                 out.append(('line', space(a), space(b)))
                 continue
@@ -261,6 +311,77 @@ class Sketch(Thing):
     def closed(self):
         heads = self._heads()
         return self.segments[0].kind == 'circle' or heads[self.segments[-1].ends[1]] == heads[self.segments[0].ends[0]]
+
+
+class SpaceSketch(Thing):
+    """A sketch in space: lines and arcs whose ends may be joined, each as its points in metres."""
+
+    def __init__(self, doc):
+        self.doc, self.points, self.segments, self.joined = doc, [], [], {}
+
+    def add(self, kind, *at):
+        made = SpaceSegment(self, kind, [self.point(at[0]), self.point(at[-1])], at[1] if kind == 'arc' else None)
+        self.segments.append(made)
+        return made
+
+    def point(self, at):
+        self.points.append(np.array(at, float))
+        return len(self.points) - 1
+
+    def head(self, k):
+        while k in self.joined:
+            k = self.joined[k]
+        return k
+
+    def merge(self, a, b):
+        assert np.linalg.norm(self.points[a] - self.points[b]) < 1e-6 and self.head(a) != self.head(b)
+        self.joined[self.head(b)] = self.head(a)
+
+    def GetSketchPoints2(self):
+        return [SketchPoint(self, k) for k in range(len(self.points)) if k not in self.joined]
+
+    def GetSketchSegments(self):
+        return list(self.segments) or EMPTY
+
+    def way(self):
+        """The pieces end to end, in millimetres: ('line', a, b) or ('arc', a, middle, b)."""
+        left = list(self.segments)
+        ends = [self.head(k) for s in left for k in s.ends]
+        here = next(k for k in ends if ends.count(k) == 1)
+        out = []
+        while left:
+            s = next(s for s in left if here in map(self.head, s.ends))
+            left.remove(s)
+            a, b = s.ends if self.head(s.ends[0]) == here else s.ends[::-1]
+            out.append(tuple([s.kind, *(tuple(self.points[k] * MM) if not isinstance(k, np.ndarray) else tuple(k * MM)
+                                        for k in ([a, b] if s.kind == 'line' else [a, s.middle, b]))]))
+            here = self.head(b)
+        return out
+
+
+class SpaceSegment(Thing):
+    def __init__(self, sketch, kind, ends, middle):
+        self.sketch, self.kind, self.ends, self.middle = sketch, kind, ends, middle and np.array(middle, float)
+
+    def Select4(self, append, data):
+        return self.sketch.doc.select(self, append, data.Mark if data else 0)
+
+    def GetLength(self):
+        a, b = (self.sketch.points[k] for k in self.ends)
+        if self.kind == 'line':
+            return float(np.linalg.norm(b - a))
+        return arc_of(a, self.middle, b)[3] * float(np.linalg.norm(a - arc_of(a, self.middle, b)[0]))
+
+
+def arc_of(a, m, b):
+    """(centre, x, y, sweep) of the arc from a through m to b: it is at centre + x cos t + y sin t."""
+    a, m, b = (np.asarray(p, float) for p in (a, m, b))
+    p, q = m - a, b - a
+    n = np.cross(p, q)
+    c = a + np.cross((p @ p) * q - (q @ q) * p, n) / (2 * n @ n)
+    x = a - c
+    y = np.cross(n / np.linalg.norm(n), x)
+    return c, x, y, math.atan2((b - c) @ y, (b - c) @ x) % (2 * math.pi)
 
 
 class SelectData(Thing):
@@ -290,11 +411,30 @@ class Body(Thing):
         return self.doc.shapes[self.key]
 
     def GetMassProperties(self, density):
-        volume, (x, y, z) = self.doc.kernel.measure(self.shape)
+        held = self.doc.sizes.get(self.key)
+        if held is None or held[0] is not self.shape:
+            held = self.doc.sizes[self.key] = self.shape, self.doc.kernel.measure(self.shape)
+        volume, (x, y, z) = self.doc.app.roughly(self.doc.kernel, self.shape, *held[1])
         return [x / MM, y / MM, z / MM, volume / MM**3, 0.0, volume / MM**3 * density, 0, 0, 0, 0, 0, 0]
 
     def Select2(self, append, data):
         return self.doc.select(self, append, data.Mark if data else 0)
+
+    @property
+    def Name(self):
+        """The feature that made it, with a number when that made several."""
+        f, k = self.key
+        if self.doc.app.same_names:
+            return 'Body'
+        if self.key in self.doc.called:
+            return self.doc.called[self.key]
+        return f'{f.Name}[{k + 1}]' if (f, 1) in self.doc.shapes else f.Name
+
+    def GetExtremePoint(self, x, y, z, px, py, pz):
+        at = self.doc.kernel.furthest(self.shape, (x, y, z))
+        return (False, (0.0, 0.0, 0.0)) if at is None else (True, tuple(c / MM for c in at))
+
+    GetExtremePoint.outs = (3, 4, 5)
 
     def GetEdges(self):
         return [self.doc.app.edge(self, e) for e in self.doc.kernel.edges(self.shape)]
@@ -338,13 +478,17 @@ class SelectableFace(Face):
 
 
 class SketchManager(Thing):
-    writable = ('AddToDB',)
+    writable = ('AddToDB', 'DisplayWhenAdded')
+    DisplayWhenAdded = True
 
     def __init__(self, doc):
         self.doc, self.AddToDB, self.ActiveSketch = doc, False, None
 
     def InsertSketch(self, rebuild):
         doc = self.doc
+        doc.app.burn()
+        if doc.app.drew:
+            doc.app.drew(doc)
         if self.ActiveSketch is not None:
             assert not self.AddToDB
             self.ActiveSketch.solve()
@@ -353,6 +497,57 @@ class SketchManager(Thing):
         (plane, _, _), = doc.selection
         self.ActiveSketch = Sketch(doc, plane.specific)
         self.ActiveSketch.feature = doc.add('Sketch', 'ProfileFeature', specific=self.ActiveSketch)
+
+    def Insert3DSketch(self, rebuild):
+        if self.ActiveSketch is None:
+            self.ActiveSketch = SpaceSketch(self.doc)
+            self.ActiveSketch.feature = self.doc.add('3DSketch', '3DProfileFeature', specific=self.ActiveSketch)
+        else:
+            assert not self.AddToDB and isinstance(self.ActiveSketch, SpaceSketch)
+            self.ActiveSketch = None
+
+    Insert3DSketch.gives_nothing = True
+
+    def CreateFillet(self, radius, corners):
+        """Rounds the corner of the two lines that are selected, and shortens them."""
+        assert corners == 1 and not self.AddToDB
+        if 'CreateFillet' in self.doc.app.refuse:
+            return None
+        s = self.ActiveSketch
+        one, two = [t for t, _, _ in self.doc.selection]
+        shared, = {s.head(k) for k in one.ends} & {s.head(k) for k in two.ends}
+        ends = [next(k for k in side.ends if s.head(k) == shared) for side in (one, two)]
+        others = [next(k for k in side.ends if s.head(k) != shared) for side in (one, two)]
+        p = s.points[shared]
+        u, v = ((s.points[k] - p) / np.linalg.norm(s.points[k] - p) for k in others)
+        half = math.acos(np.clip(u @ v, -1, 1)) / 2
+        back = radius / math.tan(half)
+        if any(back > np.linalg.norm(s.points[k] - p) + 1e-12 for k in others):
+            return None
+        middle = p + (u + v) / np.linalg.norm(u + v) * (radius / math.sin(half) - radius)
+        for side, k, way in ((one, ends[0], u), (two, ends[1], v)):
+            side.ends[side.ends.index(k)] = s.point(p + way * back)
+        s.segments.append(SpaceSegment(s, 'arc', [next(k for k in side.ends if k not in others) for side in (one, two)], tuple(middle)))
+        gone = [x for x in s.segments if x.kind == 'line' and x.GetLength() < 1e-9]
+        for x in gone:
+            s.segments.remove(x)
+            s.joined[x.ends[1]] = x.ends[0]
+        s.points = list(s.points)
+        for k in {k for k in range(len(s.points))} - {k for x in s.segments for k in x.ends} - set(s.joined):
+            s.joined[k] = s.segments[0].ends[0]  # the corner that is no longer there
+        return s.segments[-1]
+
+    def CreateSpline2(self, points, natural):
+        if 'CreateSpline2' in self.doc.app.refuse:
+            return None
+        return self.CreateSpline(points)
+
+    def CreateSpline(self, points):
+        rows = [tuple(points[k:k + 2]) for k in range(0, len(points), 3)]
+        assert len(points) % 3 == 0 and not any(points[2::3]) and len(rows) > 2
+        made = self._new('curve', rows[0], rows[-1])
+        made.way = rows
+        return made
 
     def _new(self, kind, *at):
         assert self.AddToDB, 'without this SolidWorks snaps what is drawn to what is near'
@@ -363,13 +558,20 @@ class SketchManager(Thing):
         return made
 
     def CreateLine(self, x1, y1, z1, x2, y2, z2):
+        if isinstance(self.ActiveSketch, SpaceSketch):
+            return self.ActiveSketch.add('line', (x1, y1, z1), (x2, y2, z2))
         return self._new('line', (x1, y1), (x2, y2))
 
     def Create3PointArc(self, x1, y1, z1, x2, y2, z2, x3, y3, z3):
+        if isinstance(self.ActiveSketch, SpaceSketch):
+            return self.ActiveSketch.add('arc', (x1, y1, z1), (x3, y3, z3), (x2, y2, z2))
         made = self._new('arc', (x1, y1), (x2, y2))
         a, b, m = np.array([x1, y1]), np.array([x2, y2]), np.array([x3, y3])
         c = np.linalg.solve(2 * np.array([b - a, m - a]), [b @ b - a @ a, m @ m - a @ a])
-        made.centre = self.ActiveSketch.add(c)
+        near = [o.centre for o in self.ActiveSketch.segments if o.centre is not None
+                and np.abs(np.array(self.ActiveSketch.points[o.centre]) - c).max() < 1e-9]
+        # As the first run of an engine showed: arcs round one place get one centre between them.
+        made.centre = near[0] if near and not self.ActiveSketch.doc.app.contrary else self.ActiveSketch.add(c)
         p, q = m - a, b - a
         made.left = bool(p[0] * q[1] - p[1] * q[0] > 0)
         return made
@@ -395,6 +597,15 @@ class Extension(Thing):
             hit = []
         return bool(hit) and doc.select(hit[0], append, mark)
 
+    def SetUserPreferenceInteger(self, which, option, value):
+        assert option == 0
+        if 'units' in self.doc.app.refuse:
+            return False
+        if (which, value) in ((263, 5), (47, 0)):
+            self.doc.unit = 0
+            return True
+        raise AssertionError((which, value))
+
     def MultiSelect2(self, things, append, data):
         if self.doc.app.shy:
             return 0
@@ -402,12 +613,37 @@ class Extension(Thing):
             self.doc.select(thing, append or k > 0, data.Mark)
         return len(things)
 
+    def GetMassProperties2(self, Accuracy, Status, UseSelected):
+        """Of the bodies that are selected, as finely as it goes."""
+        assert Accuracy == 2
+        if self.doc.app.stumbles('GetMassProperties2'):
+            return None, (1,)
+        bodies = [thing for thing, _, _ in self.doc.selection] if UseSelected else self.doc.bodies()
+        if self.doc.app.stumbles('UseSelected'):
+            bodies = self.doc.bodies()  # as SolidWorks 2027 seems to do
+        assert bodies and all(isinstance(b, Body) for b in bodies)
+        all_ = [self.doc.kernel.measure(b.shape) for b in bodies]
+        volume = sum(v for v, _ in all_)
+        x, y, z = (sum(v * c[k] for v, c in all_) / volume for k in range(3))
+        volume *= self.doc.app.swollen
+        return [x / MM, y / MM, z / MM, volume / MM**3, 0.0, volume / MM**3, 0, 0, 0, 0, 0, 0], (0,)
+
+    GetMassProperties2.outs = (1,)
+
+    def SaveAs(self, path, version, options, data, errors, warnings):
+        assert version == 0 and options == 1 and data is None
+        return self.doc.app.keep(self.doc, path), (0, 0)
+
+    SaveAs.outs = (4, 5)
+
     def DeleteSelection2(self, options):
         assert options == 0
-        for thing, _, _ in self.doc.selection:
+        gone = [thing for thing, _, _ in self.doc.selection]
+        for thing in gone:
             self.doc.features.remove(thing)
+        self.doc.shapes = {key: shape for key, shape in self.doc.shapes.items() if key[0] not in gone}
+        self.doc.spent -= {key for thing in gone for key in thing.uses}
         self.doc.selection = []
-        self.doc.rebuild()
         return True
 
 
@@ -451,7 +687,7 @@ class EquationMgr(Thing):
 
     def EvaluateAll(self):
         for dimension, value in self._work():
-            dimension.SystemValue = value / {'mm': MM, 'deg': DEG, '': 1.0}[dimension.unit]
+            dimension.SystemValue = value / {'mm': {0: MM, 3: MM / 25.4}[self.doc.unit], 'deg': DEG, '': 1.0}[dimension.unit]
         return 1
 
     def change(self, name, value):
@@ -463,6 +699,9 @@ class EquationMgr(Thing):
 
 
 class FeatureManager(Thing):
+    writable = ('EnableFeatureTree',)
+    EnableFeatureTree = True
+
     def __init__(self, doc):
         self.doc = doc
 
@@ -492,7 +731,7 @@ class FeatureManager(Thing):
         f.make = lambda: make(f)
         if sketch is not None:
             f.borrowed = sketch.dimensions
-        self.doc.rebuild()
+        self.doc.work(f)
         return None if name in self.doc.app.silent else f
 
     def FeatureExtrusion3(self, Sd, Flip, Dir, T1, T2, D1, D2, Dchk1, Dchk2, Ddir1, Ddir2, Dang1, Dang2, OffsetReverse1,
@@ -558,20 +797,50 @@ class FeatureManager(Thing):
             first, rest = ([MainBody], ToolVar) if OperationType == 15902 else (ToolVar[:1], ToolVar[1:])
             assert OperationType == 15902 or MainBody is None
         assert len(first) == 1 and rest
+        if len(rest) > self.doc.app.most or any(self.doc.kernel.measure(b.shape)[0] == self.doc.app.awkward for b in rest):
+            return None
         if 'marks' in self.doc.app.refuse and ToolVar is None:
             return None
         keys = [b.key for b in rest]
 
+        def combined():
+            return self.doc.kernel.combine(kinds[OperationType], self.doc.shapes[first[0].key], [self.doc.shapes[k] for k in keys])
+        ready = [combined()]
+        why = self.doc.kernel.refuses(ready[0], kinds[OperationType]) if hasattr(self.doc.kernel, 'refuses') else ''
+        if why:
+            self.doc.app.says.append(why)
+            return None
+
         def make(own):
-            return [self.doc.kernel.combine(kinds[OperationType], self.doc.shapes[first[0].key],
-                                            [self.doc.shapes[k] for k in keys])]
+            return [ready.pop() if ready else combined()]
         return self._solid('Combine', 'CombineBodies', make, uses=[*first, *rest])
 
     def InsertMoveCopyBody2(self, TransX, TransY, TransZ, TransDist, RotPointX, RotPointY, RotPointZ, RotAngleX, RotAngleY,
                             RotAngleZ, BCopy, NumCopies):
-        assert BCopy and NumCopies == 1 and not (TransX or TransY or TransZ)
-        keys = [b.key for b in self._marked(1, Body)]
-        return self._solid('Body-Move/Copy', 'MoveCopyBody', lambda own: [self.doc.shapes[k] for k in keys])
+        assert NumCopies == (1 if BCopy else 0)
+        way, turn = (TransX, TransY, TransZ), (RotAngleX, RotAngleY, RotAngleZ)
+        assert not (any(way) and any(turn)), 'SolidWorks would turn the body and not move it'
+        assert sum(map(bool, turn)) < 2, 'the order of the angles is not written down anywhere'
+        bodies, kernel = self._marked(1, Body), self.doc.kernel
+        assert bodies
+        assert not TransDist, 'SolidWorks 2027 puts the body a metre away when the distance is 1, whatever the way'
+        # The help pages name the angles about X, Y and Z. SolidWorks 2027 takes them about Z, Y and X.
+        turn = tuple(-angle for angle in turn) if self.doc.app.contrary else turn[::-1]
+        about = np.array((RotPointX, RotPointY, RotPointZ)) * MM
+
+        def one(shape):
+            if any(turn):
+                k = next(k for k, angle in enumerate(turn) if angle)
+                axis = tuple(float(i == k) for i in range(3))
+                return kernel.move(kernel.turn(kernel.move(shape, tuple(-about)), axis, turn[k] * DEG), tuple(about))
+            return kernel.move(shape, tuple(c * MM for c in way)) if any(way) else shape
+        keys = [b.key for b in bodies]
+        return self._solid('Body-Move/Copy', 'MoveCopyBody', lambda own: [one(self.doc.shapes[k]) for k in keys],
+                           uses=() if BCopy else bodies)
+
+    def InsertDeleteBody2(self, keep):
+        assert not keep
+        return self._solid('Body-Delete/Keep', 'DeleteBody', lambda own: [], uses=self._marked(0, Body))
 
     def _dress(self, name, kind, sizes, work):
         picked = self._marked(1, (Edge, Face))
@@ -601,8 +870,17 @@ class FeatureManager(Thing):
     def InsertProtrusionSwept4(self, Propagate, Alignment, TwistCtrlOption, KeepTangency, BAdvancedSmoothing, StartMatchingType,
                                EndMatchingType, IsThinBody, Thickness1, Thickness2, ThinType, PathAlign, Merge, UseFeatScope,
                                UseAutoSelect, TwistAngle, BMergeSmoothFaces, CircularProfile, CircularProfileDiameter, Direction):
-        assert TwistCtrlOption == 0 and not (IsThinBody or Merge or CircularProfile)
-        profile, path = self._sketch(1), self._sketch(4)
+        assert TwistCtrlOption == 0 and not (IsThinBody or Merge)
+        path, = self._marked(4, Feature)
+        if CircularProfile:
+            assert path.kind == '3DProfileFeature' and not self._marked(1)
+            if Direction != self.doc.app.contrary:
+                return None
+            return self._solid('Sweep', 'Sweep', lambda own: [self.doc.kernel.tube(path.specific.way(), own.now('D1') * MM / 2)],
+                               sizes=[('D1', CircularProfileDiameter, 'mm')])
+        profile = self._sketch(1)
+        if path.kind == 'Helix':
+            return self._solid('Sweep', 'Sweep', lambda own: [self.doc.kernel.coil(*profile.specific.outline(), path.specific())])
         assert profile.specific.closed and not path.specific.closed
         return self._solid('Sweep', 'Sweep', lambda own: [self.doc.kernel.sweep(*profile.specific.outline(),
                                                                                 path.specific.outline()[0])])
@@ -613,15 +891,30 @@ class FeatureManager(Thing):
         assert not (Closed or IsThinBody or Merge)
         profiles = self._marked(1, Feature)
         assert len(profiles) > 1
+        if self.doc.app.stubborn and self.doc.app.stubborn([p.specific.outline()[0] for p in profiles], KeepTangency, ForceNonRational):
+            self.doc.app.says.append('The loft feature could not be completed.')
+            return None
         return self._solid('Loft', 'Blend', lambda own: [self.doc.kernel.loft([p.specific.outline() for p in profiles])])
 
 
+class View(Thing):
+    writable = ('EnableGraphicsUpdate',)
+    EnableGraphicsUpdate = True
+
+
 class PartDoc(Thing):
-    writable = ('LengthUnit',)
+    writable = ('LengthUnit', 'MaterialPropertyValues')
+    number = 1
+    MaterialPropertyValues = EMPTY
+    path = None
 
     def __init__(self, app):
-        self.app, self.kernel, self.LengthUnit = app, app.kernel, 3
+        self.app, self.kernel, self.unit = app, app.kernel, app.unit
         self.features, self.selection, self.shapes, self.counts, self.hidden = [], [], {}, {}, []
+        self.sizes: dict = {}  # body: what it was made of and measured, because measuring takes long
+        self.spent: set = set()  # bodies that a feature has used up
+        self.called: dict = {}  # bodies with another name than that of their feature
+        self.saved: dict = {}  # path: what was there when it was saved
         self.SketchManager, self.FeatureManager = SketchManager(self), FeatureManager(self)
         self.SelectionManager, self.Extension = SelectionManager(self), Extension(self)
         self.equations = EquationMgr(self)
@@ -632,9 +925,36 @@ class PartDoc(Thing):
         self.features.append(Feature(self, 'Origin', 'OriginProfileFeature', specific=origin))
         self.origin = origin
 
+    @property
+    def LengthUnit(self):
+        return self.unit
+
+    @LengthUnit.setter
+    def LengthUnit(self, unit):
+        pass  # SolidWorks 2027 kept a part of an inch template in inches
+
+    def SetUnits(self, unit, fractions, base, digits, rounds):
+        if 'units' not in self.app.refuse:
+            self.unit = unit
+
+    SetUnits.gives_nothing = True
+
     # ---------------------------------------------------------- how it works inside
 
+    def keep(self, path):
+        self.saved[path] = list(self.features), dict(self.shapes), set(self.spent), dict(self.counts), list(self.hidden), dict(self.called)
+
+    def restore(self, path, app):
+        """As it is when the file is opened by another SolidWorks: what came after it was saved is gone."""
+        features, shapes, spent, counts, hidden, called = self.saved[path]
+        self.features, self.shapes, self.spent, self.counts = list(features), dict(shapes), set(spent), dict(counts)
+        self.hidden, self.called, self.selection, self.app, self.path = list(hidden), dict(called), [], app, path
+        self.SketchManager, self.FeatureManager = SketchManager(self), FeatureManager(self)
+        if app.renames:
+            self.called = {key: f'Body{k}' for k, key in enumerate(key for key in self.shapes if key not in self.spent)}
+
     def add(self, name, kind, **more):
+        self.app.burn()
         self.counts[name] = self.counts.get(name, 0) + 1
         self.features.append(Feature(self, f'{name}{self.counts[name]}', kind, **more))
         return self.features[-1]
@@ -646,22 +966,42 @@ class PartDoc(Thing):
         return True
 
     def rebuild(self):
-        self.shapes = {}
+        self.shapes, self.spent = {}, set()
         for f in self.features:
             if f.kind == 'ProfileFeature' and f.specific is not self.SketchManager.ActiveSketch:
                 f.specific.solve()
             elif f.make:
-                for k, shape in enumerate(f.make()):
-                    self.shapes[f, k] = shape
+                self.work(f)
+
+    def work(self, f):
+        """Makes what one feature makes."""
+        for k, shape in enumerate(f.make()):
+            self.shapes[f, k] = shape
+        self.spent |= set(f.uses)
 
     def bodies(self):
-        used = {key for f in self.features for key in f.uses}
-        return [Body(self, key) for key in self.shapes if key not in used]
+        return [Body(self, key) for key in self.shapes if key not in self.spent]
 
     # ---------------------------------------------------------- what the help pages list
 
+    def GetPathName(self):
+        return self.path or ''
+
+    def GetNext(self):
+        return self.app._next()
+
+    def GetTitle(self):
+        return self.path.rsplit('\\', 1)[-1] if self.path else f'Part{self.number}'
+
+    def ActiveView(self):
+        self.view = getattr(self, 'view', None) or View()
+        return self.view
+
     def FirstFeature(self):
         return self.features[0]
+
+    def FeatureByName(self, name):
+        return next((f for f in self.features if f.Name == name and name not in self.app.loses), None)
 
     def ClearSelection2(self, everything):
         self.selection = []
@@ -676,8 +1016,35 @@ class PartDoc(Thing):
         self.add('Axis', 'RefAxis', specific=tuple(way if way.sum() > 0 else -way))
         return True
 
+    def InsertHelix(self, Reversed, Clockwised, Tapered, Outward, Helixdef, Height, Pitch, Revolution, TaperAngle, Startangle):
+        """Stands on the circle of the sketch that is selected. Right-handed unless it is clockwise, seen from where it goes."""
+        assert Helixdef == 0 and not (Tapered or Outward or Height or TaperAngle) and Pitch > 0 and Revolution > 0
+        (ring, mark, _), = self.selection
+        assert mark == 0 and ring.specific.segments[0].kind == 'circle'
+        angle = -Startangle if self.app.contrary else Startangle
+        clockwise = Clockwised != self.app.contrary
+
+        def helix():
+            (circle,), n = ring.specific.outline()
+            go = ring.specific.plane.Transform.turn
+            start = np.array(go[0]) * math.cos(angle) + np.array(go[1]) * math.sin(angle)
+            return {'start': np.array(circle[1]) + circle[2] * start, 'centre': np.array(circle[1]), 'pitch': Pitch * MM, 'turns': Revolution,
+                    'along': np.array(n) * (-1 if Reversed else 1),
+                    'right': (not clockwise) != (self.app.contrary and Reversed)}
+        self.add('Helix/Spiral', 'Helix', specific=helix)
+
+    InsertHelix.gives_nothing = True
+
     def SketchAddConstraints(self, name):
         s, picked = self.SketchManager.ActiveSketch, [t for t, _, _ in self.selection]
+        if isinstance(s, SpaceSketch):
+            assert name == 'sgMERGEPOINTS' and len(picked) == 2
+            return s.merge(*(p.k for p in picked))
+        if name == 'sgFIXED':
+            assert {p for p in picked if isinstance(p, SketchSegment)} == set(s.segments)
+            for p in s.segments:
+                p.fixed = True
+            return s.solve()
         if name == 'sgMERGEPOINTS':
             for p in picked[1:]:
                 s.rules.append(('merge', picked[0].k, p.k))
@@ -748,19 +1115,228 @@ class PartDoc(Thing):
     ShowNamedView2.gives_nothing = ViewZoomtofit2.gives_nothing = BlankRefGeom.gives_nothing = True
 
 
+class Component(Thing):
+    writable = ('Transform2',)
+
+    def __init__(self, doc, path, transform):
+        self.doc, self.path, self.at = doc, path, transform
+
+    @property
+    def Transform2(self):
+        return self.at
+
+    @Transform2.setter
+    def Transform2(self, transform):
+        if not self.doc.app.contrary:
+            self.at = transform
+
+    def SetTransformAndSolve2(self, transform):
+        self.at = transform
+        return True
+
+    def Select4(self, append, data, popup):
+        assert not popup
+        return self.doc.select(self, append, 0)
+
+
+class AssemblyDoc(Thing):
+    writable = ()
+
+    def __init__(self, app):
+        self.app, self.components, self.selection, self.fixed, self.path = app, [], [], [], None
+        self.Extension, self.FeatureManager, self.SketchManager = Extension(self), FeatureManager(self), SketchManager(self)
+
+    select, ActiveView = PartDoc.select, PartDoc.ActiveView
+    GetTitle, GetPathName, GetNext = PartDoc.GetTitle, PartDoc.GetPathName, PartDoc.GetNext
+    ClearSelection2, ShowNamedView2, ViewZoomtofit2 = PartDoc.ClearSelection2, PartDoc.ShowNamedView2, PartDoc.ViewZoomtofit2
+
+    def AddComponents3(self, names, transforms, systems):
+        assert len(transforms) == 16 * len(names) and len(systems) == len(names) and not any(systems)
+        if 'AddComponents3' in self.app.refuse:
+            return None
+        self.app.burn()
+        for k, name in enumerate(names):
+            a = transforms[16 * k:16 * k + 16]
+            assert a[12] == 1 and not any(a[13:])
+            self.components.append(Component(self, self._there(name), MathTransform(np.reshape(a[:9], (3, 3)), a[9:12])))
+        return self.components[-len(names):]
+
+    def AddComponent5(self, name, option, config, use, which, x, y, z):
+        self.components.append(Component(self, self._there(name), MathTransform(np.eye(3), (x, y, z))))
+        return self.components[-1]
+
+    def _there(self, name):
+        assert name in self.app.opened, f'{name} is not open'
+        return name
+
+    def FixComponent(self):
+        self.app.burn()
+        self.fixed += [c for c, _, _ in self.selection]
+
+    FixComponent.gives_nothing = True
+
+    def leaves(self, turn=np.eye(3), move=np.zeros(3), above=()):
+        """(file, turn, place in mm) of every part, through all the assemblies inside."""
+        for c in self.components:
+            own = c.Transform2
+            t, m = own.turn @ turn, own.move @ turn + move
+            inner = self.app.disk[c.path]
+            if isinstance(inner, AssemblyDoc):
+                yield from inner.leaves(t, m)
+            else:
+                yield c.path.rsplit('\\', 1)[-1], t, m * MM
+
+
+class MathUtility(Thing):
+    def CreateTransform(self, a):
+        return MathTransform(np.reshape(a[:9], (3, 3)), a[9:12])
+
+
+class Frame(Thing):
+    def __init__(self):
+        self.said = []
+
+    def SetStatusBarText(self, text):
+        self.said.append(text)
+
+    SetStatusBarText.gives_nothing = True
+
+
+class ProgressBar(Thing):
+    def __init__(self, app):
+        self.app, self.at, self.top, self.title = app, None, None, ''
+
+    def Start(self, low, high, title):
+        assert self.at is None and low == 0
+        self.at, self.top, self.title = 0, high, title
+        self.app.bars.append(self)
+        return True
+
+    def UpdateProgress(self, at):
+        assert self.at is not None and self.at < at <= self.top
+        self.at = at
+        return 0
+
+    def End(self):
+        self.at = None
+        return True
+
+
+class Gone(Exception):
+    """SolidWorks closed by itself, and the macro with it."""
+
+
 class SolidWorks(Thing):
     """``kernel`` makes the bodies. ``contrary`` turns every direction the help pages leave open the other way, ``shy``
     refuses the easy ways to select things, ``silent`` names features that are made without being given back, and
-    ``refuse`` calls that never work."""
+    ``refuse`` calls that never work. Every volume is ``swollen`` by that factor, and ``faults`` are the features that show
+    a warning or an error: {name: (number, only a warning)}. ``rough`` says how far off the quick measurement of a shape is:
+    a share of its volume, and a way in mm. Each file that was ever opened keeps ``leak`` handles of Windows, ``made`` is how
+    many were new before the run, and after ``patience`` of them SolidWorks is gone. ``stubborn`` says which lofts it
+    does not make."""
+    writable = ('CommandInProgress',)
+    CommandInProgress = False
 
-    def __init__(self, kernel, *, contrary=False, shy=False, casts=True, silent=(), refuse=(), language='en', template=8):
+    def __init__(self, kernel, *, contrary=False, shy=False, casts=True, silent=(), refuse=(), language='en', template=8, unit=3,
+                 same_names=False, most=10**6, awkward=None, swollen=1.0, faults=None, rough=None, leak=0, made=0, patience=10**6, stubborn=None,
+                 fuse=None, renames=False, loses=()):
         self.kernel, self.contrary, self.shy, self.casts = kernel, contrary, shy, casts
         self.silent, self.refuse, self.template = set(silent), set(refuse), template
-        self.toggles = {10: True}
+        self.same_names, self.most, self.awkward = same_names, most, awkward
+        self.swollen, self.faults, self.rough = swollen, faults or {}, rough
+        self.leak, self.made, self.patience, self.numbers = leak, made, patience, {}
+        self.stubborn, self.says = stubborn, []
+        self.closing = None  # what is called when a file is closed
+        self.drew = None  # what is called when a sketch is opened or closed
+        self.fuse = fuse  # after how many of its calls (sketches, features, files, pieces) SolidWorks closes by itself
+        self.renames, self.loses = renames, loses  # bodies get new names when a file is opened, and features not found then
+        self.toggles, self.unit = {10: True, 100: True}, unit
         self.names = {k: v for k, v in zip(('Front', 'Top', 'Right'), {
             'en': ('Front Plane', 'Top Plane', 'Right Plane'), 'de': ('Ebene vorne', 'Ebene oben', 'Ebene rechts')}[language])}
         self.doc = None
         self.SldWorks = self  # Application.SldWorks
+        self.disk, self.opened, self.files, self.Frame, self.shown = {}, set(), {}, Frame(), True
+        self.bars: list = []  # every progress bar that was shown
+        self.macro = 'C:\\Parts\\part-solidworks.swb'
+
+    def handles(self, kind):
+        return 900 + self.leak * self.made if kind == 0 else 1200
+
+    def roughly(self, kernel, shape, volume, middle):
+        """What a body says of itself. SolidWorks 2027 was up to 0.06 % out on curved faces, and the same each time."""
+        share, way = self.rough(kernel, shape, volume, middle) if self.rough else (0.0, (0.0, 0.0, 0.0))
+        return volume * self.swollen * (1 + share), tuple(c + w for c, w in zip(middle, way))
+
+    def keep(self, doc, path):
+        if 'save' in self.refuse or path in self.refuse:
+            return False
+        self.disk[path] = None  # half written
+        self.files[path] = []
+        self.burn()
+        doc.path, self.disk[path] = path, doc
+        if isinstance(doc, PartDoc):
+            self.opened.discard(next((p for p in self.opened if self.disk.get(p) is doc), None))
+            doc.keep(path)
+        self.opened.add(path)
+        return True
+
+    def burn(self):
+        if self.fuse is not None:
+            self.fuse -= 1
+            if self.fuse < 0:
+                raise Gone('SolidWorks has encountered a problem and needs to close.')
+
+    @property
+    def GetFirstDocument(self):
+        self._walk = [self.disk[path] for path in sorted(self.opened)]
+        return self._next()
+
+    def _next(self):
+        return self._walk.pop(0) if self._walk else None
+
+    def CloseDoc(self, title):
+        if self.closing:
+            self.closing(title)
+        self.opened -= {path for path in self.opened if path.endswith('\\' + title)}
+
+    CloseDoc.gives_nothing = True
+
+    def OpenDoc6(self, path, kind, options, config, errors, warnings):
+        assert options == 1 and kind == (2 if path.endswith('.SLDASM') else 1)
+        self.burn()
+        doc = self.disk.get(path) if path in self.files or path.endswith('.SLDASM') else None
+        if doc is not None:
+            self.opened.add(path)
+            if path in getattr(doc, 'saved', ()):
+                doc.restore(path, self)
+        return doc, (0, 0)
+
+    OpenDoc6.outs = (4, 5)
+
+    def GetOpenFileName(self, title, start, kinds, options, config, shown):
+        return self.chosen, (0, '', '')
+
+    GetOpenFileName.outs = (3, 4, 5)
+    chosen = ''
+
+    def DocumentVisible(self, visible, kind):
+        self.shown = visible
+
+    DocumentVisible.gives_nothing = True
+
+    def GetUserProgressBar(self, bar):
+        return True, (ProgressBar(self),)
+
+    GetUserProgressBar.outs = (0,)
+
+    def GetErrorMessages(self, texts, numbers, kinds):
+        said, self.says = self.says, []
+        return len(said), (said, [0] * len(said), [0] * len(said))
+
+    GetErrorMessages.outs = (0, 1, 2)
+
+    def GetMathUtility(self):
+        return None if 'MathUtility' in self.refuse else MathUtility()
 
     def edge(self, body, own, face=False):
         kinds = (SelectableFace, Face) if face else (SelectableEdge, Edge)
@@ -769,11 +1345,8 @@ class SolidWorks(Thing):
     def stumbles(self, name):
         return name in self.refuse
 
-    def GetMathUtility(self):
-        return MathUtility()
-
     def GetUserPreferenceStringValue(self, which):
-        return 'C:\\Templates\\Part.PRTDOT' if which == self.template else ''
+        return {self.template: 'C:\\Templates\\Part.PRTDOT', 9: 'C:\\Templates\\Assembly.asmdot'}.get(which, '')
 
     def GetUserPreferenceToggle(self, which):
         return self.toggles[which]
@@ -782,8 +1355,12 @@ class SolidWorks(Thing):
         self.toggles[which] = on
 
     def NewDocument(self, template, paper, width, height):
-        assert template.lower().endswith('.prtdot')
-        self.doc = PartDoc(self)
+        self.burn()
+        self.made += 1
+        if self.made > self.patience:
+            raise Gone('SolidWorks has encountered a problem and needs to close.')
+        self.doc = (PartDoc if template.lower().endswith('.prtdot') else AssemblyDoc)(self)
+        self.doc.number = self.made
         return self.doc
 
     def NewPart(self):
@@ -793,7 +1370,7 @@ class SolidWorks(Thing):
         return self.doc
 
     def GetCurrentMacroPathName(self):
-        return 'C:\\Parts\\part-solidworks.swb'
+        return self.macro
 
     def RevisionNumber(self):
         return '25.0.0'
@@ -802,11 +1379,21 @@ class SolidWorks(Thing):
 # ------------------------------------------------------------------ a kernel of fixed points
 
 def _flat(outline):
-    """Corners along an outline, with each arc as 48 short chords."""
+    """Corners along an outline, with each arc as 48 short chords and each curve as 16 from point to point."""
     out = []
     for side in outline:
         if side[0] == 'line':
             out.append(np.array(side[1]))
+            continue
+        if side[0] in ('curve', 'mirum'):  # as SolidWorks may draw it, and as Mirum does
+            c = Curve(side[1:], natural=True) if side[0] == 'curve' else side[1]
+            fine = 17 if side[0] == 'curve' else 101
+            at = np.concatenate([np.linspace(a, b, fine)[:-1] for a, b in zip(c.t, c.t[1:])])
+            line = c.at(at)
+            if side[0] == 'mirum' and side[2]:
+                out_ = np.cross(np.gradient(line, axis=0), side[3])
+                line = line + side[2] * out_ / np.linalg.norm(out_, axis=1)[:, None]
+            out += list(line)
             continue
         a, m, b = (np.array(p) for p in side[1:])
         p, q = m - a, b - a
@@ -870,6 +1457,8 @@ class Samples:
             corners = _flat(outline)
             level, shown = corners[0] @ n, np.stack([corners @ u, corners @ v], axis=1)
             for side in outline:
+                if side[0] == 'mirum':
+                    continue
                 edges.append(('straight', np.array(side[1]), np.array(side[1]) + by))
                 if side[0] == 'line':
                     edges += [('straight', np.array(side[1]) + k * by, np.array(side[2]) + k * by) for k in (0, 1)]
@@ -901,15 +1490,25 @@ class Samples:
             return _within(shown, p @ axis, np.hypot(a, b)) & (np.degrees(np.arctan2(b, a)) % 360 < abs(angle))
         return Shape(inside)
 
+    def _again(self, shape, turned, by):
+        """The same body somewhere else: as large as it was, and with its centre where that went."""
+        by = np.asarray(by, float)
+        made = Shape(lambda p: shape.inside((p - by) @ turned))
+        volume, middle = self.measure(shape)
+        made.held = volume, tuple(map(float, turned @ np.array(middle) + by))
+        if hasattr(shape, 'furthest'):
+            made.furthest = lambda way: turned @ shape.furthest(np.asarray(way) @ turned) + by
+        return made
+
     def move(self, shape, by):
-        return Shape(lambda p: shape.inside(p - np.asarray(by)))
+        return self._again(shape, np.eye(3), by)
 
     def turn(self, shape, axis, angle):
         x, y, z = axis
         k = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]])
         t = math.radians(angle)
         turned = np.eye(3) + math.sin(t) * k + (1 - math.cos(t)) * k @ k
-        return Shape(lambda p: shape.inside(p @ turned))
+        return self._again(shape, turned, (0.0, 0.0, 0.0))
 
     def combine(self, how, a, rest):
         def tools(p):
@@ -946,6 +1545,55 @@ class Samples:
             return hit
         return Shape(inside)
 
+    def tube(self, way, radius):
+        def inside(p):
+            hit = np.zeros(len(p), bool)
+            for piece in way:
+                if piece[0] == 'line':
+                    a, d = np.array(piece[1]), np.array(piece[2]) - np.array(piece[1])
+                    t = (p - a) @ d / (d @ d)
+                    hit |= (t > 0) & (t < 1) & (np.linalg.norm(p - a - t[:, None] * d, axis=1) < radius)
+                    continue
+                c, x, y, sweep = arc_of(*piece[1:])
+                r = np.linalg.norm(x)
+                u, v = (p - c) @ x / r, (p - c) @ y / r
+                off = np.linalg.norm(p - c - np.outer(u, x / r) - np.outer(v, y / r), axis=1)
+                hit |= (np.arctan2(v, u) % (2 * math.pi) < sweep) & (np.hypot(np.hypot(u, v) - r, off) < radius)
+            return hit
+        return Shape(inside)
+
+    def coil(self, outline, n, helix):
+        """A screw motion of an outline that lies in a plane with the axis."""
+        along, centre = helix['along'], helix['centre']
+        out = helix['start'] - centre
+        side = np.cross(along, out) * (1 if helix['right'] else -1)
+        radius = np.linalg.norm(out)
+        corners = _flat(outline) if outline[0][0] != 'circle' else np.array(
+            [np.array(outline[0][1]) + outline[0][2] * (along * math.cos(t) + out / radius * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 97)[:-1]])
+        # What the sketch is to the start of the helix decides what it sweeps, wherever the sketch is.
+        shown = np.stack([(corners - centre) @ along, (corners - centre) @ out / radius], axis=1)
+        level = (helix['start'] - centre) @ along
+        fits = abs(shown[:, 1].mean() - radius) < .7 * (np.ptp(shown[:, 1]) + 1e-9) and abs(shown[:, 0].mean() - level) < np.ptp(shown[:, 0])
+
+        def inside(p):
+            a, b, h = (p - centre) @ out / radius, (p - centre) @ side / radius, (p - centre) @ along
+            hit, turn = np.zeros(len(p), bool), np.arctan2(b, a) % (2 * math.pi) / (2 * math.pi)
+            for k in range(math.ceil(helix['turns'])):
+                hit |= (turn + k < helix['turns']) & _within(shown, h - helix['pitch'] * (turn + k), np.hypot(a, b))
+            return hit & fits
+
+        def furthest(way):
+            t = np.linspace(0, helix['turns'], int(360 * helix['turns']) + 1)[:, None, None]
+            spin = out / radius * np.cos(2 * math.pi * t) + side / radius * np.sin(2 * math.pi * t)
+            all_ = (centre + along * (shown[None, :, :1] + helix['pitch'] * t) + spin * shown[None, :, 1:]).reshape(-1, 3)
+            return all_[np.argmax(all_ @ np.asarray(way))]
+        made = Shape(inside)
+        made.furthest = furthest
+        return made
+
+    def furthest(self, shape, way):
+        return shape.furthest(way) if hasattr(shape, 'furthest') else None
+
     # edges, for finding the ones to round
 
     def edges(self, shape):
@@ -981,12 +1629,14 @@ class Samples:
     chamfer = fillet
 
 
-def mimic(ir, *, kernel=None, seed=1, each=300):
-    """(kernel, {step: (volume, centre)}, {step: shape}) of a compiled design, made of sample points the way Mirum's own worker
-    makes it of solids. With a ``kernel``, its points are used instead of new ones."""
+def mimic(ir, *, kernel=None, seed=1, each=300, aside=0.0):
+    """(kernel, {step: (volume, centre)}, {step: [shape]}) of a compiled design, made of sample points the way Mirum's own
+    worker makes it of solids. With a ``kernel``, its points are used instead of new ones. Free curves are ``aside`` of
+    where they belong, by so many mm."""
     from engineering.program import construct_geometry as G
     rng = np.random.default_rng(seed)
     sketches, clouds, order = {}, {}, []
+    steps = ir['construction']['steps']
 
     def outline(name):
         s = sketches[name]
@@ -994,6 +1644,9 @@ def mimic(ir, *, kernel=None, seed=1, each=300):
         for side in s['segments']:
             if side['kind'] == 'circle':
                 out.append(('circle', G.world(s, side['center']), side['radius']))
+            elif 'points' in side:
+                out.append(('mirum', Curve([G.world(s, p) for p in side['points']], side['kind'] == 'loop'), aside,
+                            np.array(G.PLANE_FRAMES[s['plane']][2], float)))
             else:
                 out.append((side['kind'], *(G.world(s, side[k]) for k in ('start', 'via', 'end') if k in side)))
         return out, G.PLANE_FRAMES[s['plane']][2]
@@ -1009,7 +1662,20 @@ def mimic(ir, *, kernel=None, seed=1, each=300):
         low, high = c.min(axis=0), c.max(axis=0)
         reach = (high - low) * .05
         return rng.uniform(low - reach, high + reach, (each, 3))
-    steps = ir['construction']['steps']
+
+    def places(a):
+        """What a pattern or a move does to a point, once for each copy."""
+        if 'by' in a:
+            turns = [(r['items'][0]['text'], r['items'][1]['value']) for r in a['turn']['items']]
+            return [(turns, tuple(q['value'] for q in a['by']['items']))]
+        many = range(int(a['count']['value']))
+        if a['arrangement']['text'] == 'linear':
+            way = np.array(G.AXIS_VECTORS[a['direction']['text']])
+            return [([], tuple(way * k * a['spacing']['value'])) for k in many]
+        return [([(a['axis']['text'], k * a['step']['value'])], (0.0, 0.0, 0.0)) for k in many]
+
+    def way(a):
+        return G.pipe_way([tuple(q['value'] for q in p['items']) for p in a['points']['items']], a['bend']['value'])[0]
     for s in steps:
         sid, op, a = s['id'], s['operation'].split('.')[1], s['args']
         if op == 'sketch':
@@ -1022,50 +1688,74 @@ def mimic(ir, *, kernel=None, seed=1, each=300):
             flat, angle = spread(a['profile']['target']), a['angle']['value']
             t = np.where(np.arange(each) % 3 > 0, rng.uniform(0, angle, each), rng.uniform(0, 360, each))
             clouds[sid] = np.array([G.rotate(p, a['axis']['text'], x) for p, x in zip(flat, t)])
+        elif op == 'coil':
+            flat, t = spread(a['profile']['target']), rng.uniform(-.05, a['turns']['value'] + .05, each)
+            hand, along = (1 if a['hand']['text'] == 'right' else -1), np.array(G.AXIS_VECTORS[a['axis']['text']])
+            clouds[sid] = np.array([G.rotate(p, a['axis']['text'], hand * 360 * x) + along * a['pitch']['value'] * x
+                                    for p, x in zip(flat, t)])
+        elif op == 'pipe':
+            rows, r = [], a['radius']['value']
+            for piece in way(a):
+                t = rng.uniform(0, 1, (each // 2, 1))
+                if piece[0] == 'line':
+                    on = np.array(piece[1]) + t * (np.array(piece[2]) - np.array(piece[1]))
+                else:
+                    c, x, y, sweep = arc_of(*piece[1:])
+                    on = c + x * np.cos(t * sweep) + y * np.sin(t * sweep)
+                rows.append(on + rng.uniform(-r, r, (each // 2, 3)))
+            clouds[sid] = np.concatenate(rows)
         elif op == 'loft':
             clouds[sid] = np.concatenate([spread(r['target']) for r in a['profiles']['items']])
             clouds[sid] = clouds[sid][rng.permutation(len(clouds[sid]))][:each]
             n = np.array(outline(a['profiles']['items'][0]['target'])[1])
             levels = [sketches[r['target']]['offset'] for r in a['profiles']['items']]
             clouds[sid] += n * (rng.uniform(levels[0], levels[-1], (each, 1)) - clouds[sid] @ n[:, None])
-        elif op == 'pattern':
-            few = clouds.get(a['target']['target'], np.zeros((0, 3)))[:60]
-            ways = []
-            for k in range(int(a['count']['value'])):
-                if a['arrangement']['text'] == 'linear':
-                    ways.append(few + k * a['spacing']['value'] * np.array(G.AXIS_VECTORS[a['direction']['text']]))
-                else:
-                    ways.append(np.array([G.rotate(p, a['axis']['text'], k * a['step']['value']) for p in few]).reshape(-1, 3))
-            clouds[sid] = np.concatenate(ways)
+        elif op in ('pattern', 'move'):
+            few = clouds.get(a['target']['target'], np.zeros((0, 3)))[:60 if op == 'pattern' else each]
+            clouds[sid] = np.concatenate([np.array([G.moved(*place, p) for p in few]).reshape(-1, 3) for place in places(a)])
+        elif op in ('boolean', 'group'):
+            held = [a['target'], a['tool']] if op == 'boolean' else a['solids']['items']
+            clouds[sid] = np.concatenate([clouds.get(r['target'], np.zeros((0, 3))) for r in held])
+            clouds[sid] = clouds[sid][rng.permutation(len(clouds[sid]))][:each]
         order.append(sid)
     kernel = kernel or Samples(np.concatenate(list(clouds.values())))
-    shapes, sets = {}, {}
+    shapes = {}
     for s in steps:
         sid, op, a = s['id'], s['operation'].split('.')[1], s['args']
         if op == 'extrude':
             o, n = outline(a['profile']['target'])
-            shapes[sid] = kernel.extrude(o, n, tuple(a['distance']['value'] * c for c in n))
+            shapes[sid] = [kernel.extrude(o, n, tuple(a['distance']['value'] * c for c in n))]
         elif op == 'revolve':
             o, n = outline(a['profile']['target'])
-            shapes[sid] = kernel.revolve(o, n, G.AXIS_VECTORS[a['axis']['text']], a['angle']['value'])
+            shapes[sid] = [kernel.revolve(o, n, G.AXIS_VECTORS[a['axis']['text']], a['angle']['value'])]
         elif op == 'loft':
-            shapes[sid] = kernel.loft([outline(r['target']) for r in a['profiles']['items']])
-        elif op == 'pattern':
-            seed_, made = shapes[a['target']['target']], []
-            for k in range(int(a['count']['value'])):
-                if a['arrangement']['text'] == 'linear':
-                    way = np.array(G.AXIS_VECTORS[a['direction']['text']]) * k * a['spacing']['value']
-                    made.append(kernel.move(seed_, way) if k else seed_)
-                else:
-                    made.append(kernel.turn(seed_, G.AXIS_VECTORS[a['axis']['text']], k * a['step']['value']) if k else seed_)
-            sets[sid] = made
+            shapes[sid] = [kernel.loft([outline(r['target']) for r in a['profiles']['items']])]
+        elif op == 'coil':
+            o, n = outline(a['profile']['target'])
+            flat = sketches[a['profile']['target']]
+            start = np.array(G.world(flat, G.profile_area_centroid(flat)[1] if 'points' not in flat['segments'][0] else flat['segments'][0]['start']))
+            along = np.array(G.AXIS_VECTORS[a['axis']['text']])
+            shapes[sid] = [kernel.coil(o, n, {'start': start, 'centre': along * (start @ along), 'pitch': a['pitch']['value'],
+                                              'turns': a['turns']['value'], 'along': along, 'right': a['hand']['text'] == 'right'})]
+        elif op == 'pipe':
+            shapes[sid] = [kernel.tube(way(a), a['radius']['value'])]
+            if a['hole']['value']:
+                shapes[sid] = [kernel.combine('subtract', shapes[sid][0], [kernel.tube(way(a), a['hole']['value'])])]
+        elif op in ('pattern', 'move'):
+            shapes[sid] = []
+            for turns, by in places(a):
+                for shape in shapes[a['target']['target']]:
+                    for axis, angle in turns:
+                        shape = kernel.turn(shape, G.AXIS_VECTORS[axis], angle)
+                    shapes[sid].append(kernel.move(shape, by))
+        elif op == 'group':
+            shapes[sid] = [shape for r in a['solids']['items'] for shape in shapes[r['target']]]
         elif op == 'boolean':
-            tool = a['tool']['target']
-            shapes[sid] = kernel.combine(a['operation']['text'], shapes[a['target']['target']], sets.get(tool) or [shapes[tool]])
+            shapes[sid] = [kernel.combine(a['operation']['text'], shapes[a['target']['target']][0], shapes[a['tool']['target']])]
         elif op in ('fillet', 'chamfer'):
-            shapes[sid] = Shape(shapes[a['target']['target']].inside)
-    measured = {sid: kernel.measure(shape) for sid, shape in shapes.items()}
-    for sid, made in sets.items():
+            shapes[sid] = [Shape(shapes[a['target']['target']][0].inside)]
+    measured = {}
+    for sid, made in shapes.items():
         found = [kernel.measure(m) for m in made]
         volume = sum(v for v, _ in found)
         measured[sid] = volume, tuple(sum(v * c[k] for v, c in found) / max(volume, 1) for k in range(3))

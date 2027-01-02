@@ -10,7 +10,7 @@ import pytest
 from basic import BasicError, Program
 from hypothesis import given, settings, strategies as st
 from hypothesis_profiles import examples
-from pretend_solidworks import EquationMgr, SolidWorks, mimic
+from pretend_solidworks import EquationMgr, RefPlane, SolidWorks, mimic
 
 from mirum_terminal import cli, reverie, solidworks, worker
 from mirum_terminal.solidworks.formulas import PLAIN, Sizes, centre, constant, number
@@ -76,7 +76,7 @@ def test_the_motor_housing_keeps_every_step_its_name_and_its_order():
     held = dict(ran.doc.equations.held)
     assert held['wall'] == '6' and held['outer_r'] == '"bore_r" + "wall"' and held['bore_r'] == '"bore_diameter" / 2'
     assert held['D1@fin'] == '"body_length" - "flange_thickness" - 8' and held['D1@fins'] == '"fin_count"'
-    assert ran.app.toggles == {10: True}  # SolidWorks asks for values again, as it did before
+    assert ran.app.toggles == {10: True, 100: True}  # SolidWorks asks for values again, as it did before
     assert set(ran.doc.hidden) == {'axis_z', 'fin_outline_plane', 'pad_outline_plane', 'cable_outline_plane'}
 
 
@@ -344,6 +344,24 @@ def test_what_visual_basic_refuses_is_refused(line, says):
         Program(f'Option Explicit\nSub Other(ByVal n As Long)\nEnd Sub\nSub main()\n{line}\nEnd Sub\n').run(SolidWorks(None))
 
 
+@pytest.mark.parametrize('line, says', [
+    ('x = 1', 'not defined'), ('Dim a As Long\nDim a As Long', 'Duplicate'), ('Other 1, 2', 'Wrong number'), ('Nowhere 1', 'not defined'),
+    ('Dim k As Long\nFor k = 1 To 2\nFor k = 1 To 2\nNext k\nNext k', 'already in use'), ('Exit For', 'not within'), ('Exit Function', 'not allowed'),
+    ('Dim a(3) As Long\nReDim a(4)', 'already dimensioned'), ('On Error GoTo Away', 'Label not defined'), ('Dim n As Long\nn = Len()', 'Wrong number'),
+    ('Dim n As Long\nn = Other(1)', 'is a Sub'), ('Dim n As Double\nFill n', 'ByRef argument type mismatch'), ('Fill 1', 'ByRef argument type mismatch')])
+def test_what_visual_basic_refuses_before_it_runs_is_refused_where_nothing_runs(line, says):
+    """SolidWorks checks the whole macro before its first line, so a fault in a Sub that is never called stops all of it."""
+    head = 'Option Explicit\nSub Other(ByVal n As Long)\nEnd Sub\nSub Fill(ByRef n As Long)\nEnd Sub\n'
+    with pytest.raises(BasicError, match=says):
+        Program(f'{head}Sub Never(ByVal m As Long)\n{line}\nEnd Sub\nSub main()\nEnd Sub\n')
+
+
+def test_a_declaration_after_the_first_sub_is_refused():
+    """The first macro of an engine had some there. The stand-in took it, and in SolidWorks nothing happened at all."""
+    with pytest.raises(BasicError, match='Only comments may appear after End Sub'):
+        Program('Option Explicit\nSub Other(ByVal n As Long)\nEnd Sub\nDim late As Long\nSub main()\nEnd Sub\n')
+
+
 def test_the_interpreter_does_what_visual_basic_does():
     program = Program('''Option Explicit
 Dim total As Double
@@ -375,3 +393,15 @@ End Sub
     program.run(None)
     assert program.said[0] == 'right "so far"\r\n15' and program.said[1].startswith('Subscript out of range')
     assert len(program.said) == 2
+
+
+def test_base_planes_are_known_by_their_order_when_solidworks_gives_no_place(monkeypatch):
+    monkeypatch.setattr(RefPlane, 'Transform', None)
+    ran = Ran(DESIGNS['motor-housing'].read_bytes())
+    assert 'axis_z' not in ran.said and 'body_outline' in ran.said  # past the axis, to the sketch, which needs a place
+
+
+def test_a_part_that_stays_in_inches_says_so_and_loses_only_its_equations():
+    ran = Ran(DESIGNS['motor-housing'].read_bytes(), refuse=['units'])
+    assert '19 of 19 steps' in ran.said and 'The part is not in millimetres' in ran.said
+    assert 'The equations changed the part' in ran.said and 'The first size that moved is ' in ran.said

@@ -8,9 +8,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 from basic import Program
-from pretend_solidworks import SolidWorks
+from engines.complete.mir import Group, Part, at, turn
+from pretend_solidworks import SolidWorks, arc_of
+from test_solidworks_engine import ALL, HERE, Made, machine
 
+from engineering.program.adapters import _occt_construct_worker as occt
 from mirum_terminal import build, reverie, solidworks
+from mirum_terminal.solidworks import curves, engine, touch
 
 cq = pytest.importorskip('cadquery')
 
@@ -23,6 +27,9 @@ RIGHT = 'Every step has the volume and the place that it has in Mirum.'
 class Solids:
     """Bodies as solids of the CAD kernel."""
 
+    def __init__(self):
+        occt._load_occ()
+
     @staticmethod
     def _wire(outline, n):
         edges = []
@@ -30,12 +37,16 @@ class Solids:
             at = [cq.Vector(*p) for p in side[1:] if isinstance(p, tuple)]
             if side[0] == 'circle':
                 edges.append(cq.Edge.makeCircle(side[2], at[0], cq.Vector(*n)))
+            elif side[0] == 'curve':
+                edges.append(cq.Edge.makeSpline(at))
             else:
                 edges.append((cq.Edge.makeLine if side[0] == 'line' else cq.Edge.makeThreePointArc)(*at))
         return cq.Wire.assembleEdges(edges)
 
     def measure(self, s):
-        return s.Volume(), s.Center().toTuple()
+        props = occt.volume_properties(s.wrapped)
+        c = props.CentreOfMass()
+        return props.Mass(), (c.X(), c.Y(), c.Z())
 
     def extrude(self, outline, n, by):
         return cq.Solid.extrudeLinear(self._wire(outline, n), [], cq.Vector(*by))
@@ -51,14 +62,66 @@ class Solids:
         return s.rotate(cq.Vector(0, 0, 0), cq.Vector(*axis), angle)
 
     def combine(self, how, a, rest):
-        made = {'union': a.fuse, 'subtract': a.cut, 'intersect': a.intersect}[how](*rest).clean()
+        # The kernel now and then loses a body in one go. Mirum's own worker sees that and tries again.
+        made = cq.Shape.cast(occt._sure_boolean(how, [s.wrapped for s in a.Solids()], [s.wrapped for r in rest for s in r.Solids()], 'test'))
         return made.Solids()[0] if len(made.Solids()) == 1 else made
 
+    def refuses(self, shape, how):
+        """SolidWorks keeps no body with a wall of no thickness, and adds no bodies that do not meet."""
+        if how == 'union' and len(shape.Solids()) > 1:
+            return 'The bodies do not meet.'
+        return 'This would result in zero thickness geometry.' if touch.touches(shape) else ''
+
     def loft(self, outlines):
-        return cq.Solid.makeLoft([self._wire(*o) for o in outlines], len(outlines) == 2)
+        from OCP.BRepOffsetAPI import BRepOffsetAPI_ThruSections
+        maker = BRepOffsetAPI_ThruSections(True, len(outlines) == 2, 1e-6)
+        for outline in outlines:
+            maker.AddWire(self._wire(*outline).wrapped)
+        maker.CheckCompatibility(False)
+        maker.Build()
+        return cq.Shape.cast(maker.Shape()).Solids()[0]
 
     def sweep(self, outline, n, path):
         return cq.Solid.sweep(self._wire(outline, n), [], self._wire(path, n))
+
+    def tube(self, way, radius):
+        from OCP.BRepOffsetAPI import BRepOffsetAPI_MakePipe
+        a, b = (np.array(p) for p in way[0][1:3])
+        first = b - a if way[0][0] == 'line' else arc_of(*way[0][1:])[2]
+        ring = cq.Face.makeFromWires(cq.Wire.assembleEdges([cq.Edge.makeCircle(radius, cq.Vector(*a), cq.Vector(*first))]))
+        return cq.Shape.cast(BRepOffsetAPI_MakePipe(self._wire(way, None).wrapped, ring.wrapped).Shape()).Solids()[0]
+
+    def coil(self, outline, n, helix):
+        """The profile goes round with the axis as its steady direction, from where the sketch is."""
+        from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeWire
+        from OCP.BRepLib import BRepLib
+        from OCP.BRepOffsetAPI import BRepOffsetAPI_MakePipeShell
+        from OCP.Geom import Geom_CylindricalSurface
+        from OCP.Geom2d import Geom2d_Line
+        from OCP.gp import gp_Ax3, gp_Dir, gp_Dir2d, gp_Pnt, gp_Pnt2d
+        from OCP.TopExp import TopExp
+        out, along = helix['start'] - helix['centre'], gp_Dir(*map(float, helix['along']))
+        surface = Geom_CylindricalSurface(gp_Ax3(gp_Pnt(*map(float, helix['centre'])), along, gp_Dir(*map(float, out))), float(np.linalg.norm(out)))
+        line = Geom2d_Line(gp_Pnt2d(0, 0), gp_Dir2d(math.tau if helix['right'] else -math.tau, helix['pitch']))
+        one, maker, first = math.hypot(math.tau, helix['pitch']), BRepBuilderAPI_MakeWire(), None
+        for k in range(math.ceil(helix['turns'])):
+            edge = BRepBuilderAPI_MakeEdge(line, surface, k * one, min(k + 1, helix['turns']) * one).Edge()
+            BRepLib.BuildCurves3d_s(edge)
+            maker.Add(edge)
+            first = first or edge
+        pipe = BRepOffsetAPI_MakePipeShell(maker.Wire())
+        pipe.SetMode(along)
+        pipe.SetTolerance(1e-5, 1e-5, 1e-3)
+        pipe.Add(self._wire(outline, n).wrapped, TopExp.FirstVertex_s(first), False, False)
+        pipe.Build()
+        pipe.MakeSolid()
+        made = cq.Shape.cast(pipe.Shape()).Solids()[0]
+        BRepLib.OrientClosedSolid_s(made.wrapped)
+        return made
+
+    def furthest(self, s, way):
+        points = np.array([v.toTuple() for v in s.tessellate(.01, .05)[0]])
+        return points[np.argmax(points @ np.asarray(way))]
 
     # edges and faces: found again by a point in the middle, because a rebuild makes new ones
 
@@ -241,6 +304,45 @@ design part {
     assert 'Step "round" does not have the volume' in program.said[0]
 
 
+def test_many_parts_come_back_as_the_same_solids_and_go_together(tmp_path):
+    """Threads, pipes, curves, turns and smooth lofts, measured and made by the CAD kernel, in one macro with its folder."""
+    tree = machine()
+    made = Made(tree, Solids(), engine.measure(tree, workers=2)).at(tmp_path / 'out')
+    assert made.run().startswith(ALL), made.said
+    for name, part in tree.parts().items():
+        ir = reverie.compile_design(part.text().encode()).ir.model_dump(mode='json', exclude_none=True)
+        body, = made.disk[f'{HERE}SolidWorks\\{name}.SLDPRT'].bodies()
+        want = made.measured[name][ir['output']]
+        volume, middle = made.kernel.measure(body.shape)
+        assert volume == pytest.approx(want[0], rel=5e-4) and middle == pytest.approx(want[1], abs=.01)
+
+
+def test_a_part_that_mirum_cannot_build_is_named():
+    top = Group('whole')
+    apart = Part('apart', 'steel', 'loads', 'for a test')
+    apart.join(apart.box((0, 1), (0, 1), (0, 1)), apart.box((5, 6), (0, 1), (0, 1)))
+    top.put(apart)
+    with pytest.raises(ValueError, match='could not build apart: .*2 solids'):
+        engine.measure(top, workers=1)
+
+
+@pytest.mark.parametrize('closed', [True, False])
+def test_the_curve_that_the_macro_draws_is_the_one_that_mirum_builds(closed):
+    from OCP.BRepAdaptor import BRepAdaptor_Curve
+    points = [(10, 0), (7, 8), (0, 9), (-8, 5), (-9, -3), (-2, -8), (6, -6)]
+    sides = [('loop', points)] if closed else [points[0], ('curve', points[1:])]
+    p = Part('a', 'steel', 'loads', 'for a test')
+    p.extrude(p.outline(sides), 5)
+    ir = reverie.compile_design(p.text().encode()).ir.model_dump(mode='json', exclude_none=True)
+    occt._load_occ()
+    solid = cq.Shape.cast(occt.build(ir)[0][ir['output']])
+    edges = [e for e in solid.Edges() if e.geomType() == 'BSPLINE' and abs(e.Center().z) < 1e-6]
+    assert edges
+    drawn = np.array([q for stretch in curves.through(points, closed, None) for q in stretch])
+    for x, y in drawn[:, :2]:
+        assert min(e.distance(cq.Vertex.makeVertex(float(x), float(y), 0)) for e in edges) < 1e-6
+
+
 def test_the_command_writes_the_same_script_as_the_build(tmp_path):
     source = DESIGNS[0].read_bytes()
     said = []
@@ -248,6 +350,91 @@ def test_the_command_writes_the_same_script_as_the_build(tmp_path):
     assert file.name == f'{DESIGNS[0].stem}-solidworks.swb' and made['left_out'] == [] and len(made['tips']) == 2 and said
     assert [p.name for p in tmp_path.iterdir()] == [file.name]
     assert file.read_bytes().count(b'\r\nSub Step') == 20
+    guide = (ROOT / 'docs/solidworks.md').read_text(encoding='utf-8')
+    shown = guide.split('```vb\n')[1].split('\n')[0]  # the line that the guide explains word by word
+    assert shown.startswith('Extrude "bolt_hole"') and f'    {shown}\r\n'.encode() in file.read_bytes()
     with pytest.raises(build.BuildError, match='MEL-'):
         build.script(b'language mirum "0.3";\ndesign x { let a = 1 mm; }\n', name='x', into=tmp_path)
     assert [p.name for p in tmp_path.iterdir()] == [file.name]
+
+
+# ------------------------------------------------------------------ what SolidWorks refused in the W18
+
+def _alone(draw, tmp_path, apart=True, **pretend):
+    """One part as a whole engine, with what Mirum measures of it. Without ``apart`` its cuts stay where they are."""
+    top = Group('whole')
+    made = Part('piece', 'steel', 'loads', 'for a test')
+    draw(made)
+    top.put(made)
+    measured = engine._measure(made.text().encode())
+    assert not isinstance(measured, str), measured
+    found = measured.apart
+    if not apart:
+        measured.apart = {}
+    run = Made(top, Solids(), {'piece': measured}).at(tmp_path / 'out')
+    run.run(**pretend)
+    return run, found
+
+
+def _crossing(p):
+    """A hole with a flat end that just touches one across it, as in the pump head."""
+    p.cut(p.box((0, 40), (-15, 15), (-15, 15)), p.cyl(2, -20, 20, at(13, 0, 0)), p.cyl(5, 0, 30, at(15, 0, 0) @ turn('Y', 90)),
+          p.cyl(1, -20, 20, at(32, 9, 0)))
+
+
+def _slot(p):
+    """A slot whose floor just touches a round hole, as in the housing of the turbo."""
+    p.cut(p.cyl(30, -20, 20), p.cyl(12, -30, 30), p.box((-7, 7), (-16, -12), (-25, 25)))
+
+
+def _rounded(p):
+    """A hole as wide as the rounding that it runs into, as at the bolts of the block. It touches the outside in a point."""
+    p.cut(p.join(p.cyl(4.5, -20, 20), p.box((0, 30), (-4.5, 4.5), (-20, 20))), p.cyl(4.5, -10, 10, turn('X', 90)))
+
+
+@pytest.mark.parametrize('draw', [_crossing, _slot, _rounded])
+def test_a_wall_of_no_thickness_is_opened_by_a_hair(draw, tmp_path):
+    """SolidWorks refused these, and they stayed in loose pieces. The cut moves by 0.02 mm in the script, and when the script
+    does not know of it, the macro finds the way itself."""
+    run, found = _alone(draw, tmp_path)
+    assert len(found) == 1 and math.isclose(math.hypot(*next(iter(found.values()))), touch.HAIR)
+    assert run.said.startswith('Test: 1 of 1 parts'), run.said
+    assert len(run.disk[HERE + 'SolidWorks\\piece.SLDPRT'].bodies()) == 1
+    run, _ = _alone(draw, tmp_path / 'again', apart=False)
+    assert run.said.startswith('Test: 1 of 1 parts') and 'only just touched, so it is moved by' in '\n'.join(run.new), run.new
+    assert 'SolidWorks said: This would result in zero thickness geometry.' in '\n'.join(run.new)
+
+
+def test_holes_that_only_come_near_stay_where_they_are():
+    for gap in (-.5, .5):
+        measured = engine._measure(_text(lambda p: p.cut(p.cyl(30, -20, 20), p.cyl(12, -30, 30), p.box((-7, 7), (-16 - gap, -12 - gap), (-25, 25)))))
+        assert measured.apart == {}
+
+
+def _text(draw):
+    made = Part('piece', 'steel', 'loads', 'for a test')
+    draw(made)
+    return made.text().encode()
+
+
+def _tapered(p):
+    """From a wide outline with long sides to one that is nearly round, as at the exhaust ports. SolidWorks 2027 refused it."""
+    def oval(middle, half, r):
+        return [(middle - r, -half), ('arc', middle, -half - r, middle + r, -half), (middle + r, half), ('arc', middle, half + r, middle - r, half)]
+    p.loft([(56, oval(28, 14.4, 20)), (82, oval(33, .4, 27))], 'ruled', 'YZ')
+
+
+@pytest.mark.parametrize('ways, said', [(0, 'the loft is made in way 4'), (1, 'the loft is made in way 1'), (3, 'the loft is made in way 3'),
+                                        (5, 'is made in three pieces')])
+def test_a_loft_that_solidworks_refuses_is_made_another_way(ways, said, tmp_path):
+    tries = []
+
+    def refused(outlines, *_):
+        tries.append(len(outlines[0]))
+        return len(tries) <= ways
+    run, _ = _alone(_tapered, tmp_path, stubborn=refused)
+    assert run.said.startswith('Test: 1 of 1 parts') and len(run.disk[HERE + 'SolidWorks\\piece.SLDPRT'].bodies()) == 1, run.said
+    text = '\n'.join(run.new)
+    assert said in text
+    assert text.count('SolidWorks said: The loft feature could not be completed.') == ways
+    assert tries == [4] * min(ways + 1, 5) + ([2, 2, 4] if ways == 5 else [])

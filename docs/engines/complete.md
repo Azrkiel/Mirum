@@ -18,6 +18,8 @@ for name, group in tree.groups().items():
 open('engine.mir', 'w').write(tree.text())
 ```
 
+To make an engine that Mirum saved in SolidWorks, step by step: `mirum solidworks engine.json`. See [many parts at once](../solidworks.md#many-parts-at-once-and-how-they-go-together).
+
 | Module | What |
 |---|---|
 | `sizes` | from the search's numbers to the sizes of the parts |

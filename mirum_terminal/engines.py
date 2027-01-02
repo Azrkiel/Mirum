@@ -1,9 +1,11 @@
-"""``mirum engine``: lets Mirum grow a car engine from random ones, or judges one that somebody changed, on all of this computer's cores. See docs/engines/engine.md."""
+"""``mirum engine``: lets Mirum grow a car engine from random ones, or judges one that somebody changed, on all of this computer's cores. See docs/engines/engine.md.
+``mirum solidworks`` with such an engine draws it with every part and writes the scripts that make it in SolidWorks. See docs/solidworks.md."""
 from __future__ import annotations
 
 import contextlib
 import json
 import os
+import re
 import shutil
 from pathlib import Path
 
@@ -167,3 +169,69 @@ def engine(screen, args) -> tuple[Path, bool]:
     for name, what in told['files']:
         screen.line(f'  {name}  {screen.dim(what)}')
     return folder, not failed
+
+
+SIZES = 'sizes.json'
+
+
+def is_engine(path: Path) -> bool:
+    """Whether this is an engine that Mirum saved, or its folder, and not one part."""
+    return path.suffix.lower() == '.json' or any((path / name).is_file() for name in ('engine.json', SIZES))
+
+
+def every_size(path: Path, say) -> dict:
+    """The numbers from which ``engines.complete`` draws every part. An ``engine.json`` is proven again by this version of Mirum, which takes half a minute. A ``sizes.json`` holds
+    them as they were, so the same engine comes out again also when Mirum has learned since to size one better."""
+    file = path
+    if path.is_dir():
+        file = path / SIZES if (path / SIZES).is_file() else path / 'engine.json'
+    try:
+        data = json.loads(file.read_text(encoding='utf-8'))
+    except OSError as exc:
+        raise SizeError(f'{file} cannot be read: {exc.strerror}') from None
+    except ValueError:
+        data = None
+    if isinstance(data, dict) and 'numbers' not in data and 'bore' in data:
+        return data
+    data = read(file)
+    import dataclasses
+
+    from engines import engine, prove
+    from engines.complete import sizes
+    v, q, turbo, fuel = engine.read(data)
+    say('Proving the engine, for the sizes of its parts')
+    wanted = dataclasses.replace(engine.Brief(), engines=max(1, int(data.get('engines', 1))), fuel=data['fuel'], grade=data.get('grade', 'supercar'))
+    found, _ = prove.strict(v, q, turbo, wanted, fuel, use=False)
+    return sizes.given(q, found, rpm_top=float(found['rpm'][0]) * 1.05)
+
+
+def solidworks(path: Path, *, root: Path | None, cores: int | None, say) -> tuple[Path, Path, object]:
+    """A whole engine for SolidWorks: (the new folder, the macro in it, what is in it)."""
+    use_backend()
+    from engines.complete import sizes, whole
+    from engines.layout import Layout, name
+
+    from .solidworks import engine as scripts
+    given = every_size(path, say)
+    try:
+        title = re.sub(r'[^A-Za-z0-9]+', '-', name(Layout(**given['layout'])).split(',')[0])  # a file and a macro are called so
+        tree = whole.Engine(sizes.Sizes(given)).put(0.0)
+    except (KeyError, TypeError, AttributeError) as exc:
+        raise SizeError(f'{path} does not hold the sizes of an engine: {type(exc).__name__} {exc}') from None
+    except ValueError as exc:
+        raise SizeError(f'This engine cannot be drawn with every part yet. {exc}') from None
+    say(f'Building {len(tree.parts())} parts, to know what each step should measure')
+    try:
+        made = scripts.whole(tree, title, scripts.measure(tree, workers=cores or max(1, (os.cpu_count() or 2) - 1), say=say))
+    except ValueError as exc:
+        raise SizeError(str(exc)) from None
+    root = (root or build.default_root()).expanduser().resolve()
+    stage = build._stage(root)
+    try:
+        macro = made.write(stage)
+        (stage / SIZES).write_text(json.dumps(given, indent=1, allow_nan=False), encoding='utf-8')
+        folder = build._folder(root, f'{title}-solidworks')
+        stage.rename(folder)
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+    return folder, folder / macro.name, made

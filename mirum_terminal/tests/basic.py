@@ -11,14 +11,21 @@ import re
 
 WORDS = re.compile(r'''\s*(?:(?P<text>"(?:[^"]|"")*")|(?P<number>(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\#?
     |(?P<name>[A-Za-z][A-Za-z0-9_]*)|(?P<sign><>|<=|>=|:=|[-+*/&=<>(),.\#:]))''', re.X)
-KEYWORDS = {'sub', 'function', 'end', 'dim', 'redim', 'set', 'if', 'then', 'else', 'elseif', 'for', 'next', 'to', 'step', 'do',
+KEYWORDS = {'sub', 'base', 'function', 'end', 'dim', 'redim', 'set', 'if', 'then', 'else', 'elseif', 'for', 'next', 'to', 'step', 'do',
             'while', 'loop', 'exit', 'on', 'error', 'goto', 'resume', 'as', 'byval', 'byref', 'and', 'or', 'not', 'is',
             'nothing', 'true', 'false', 'preserve', 'open', 'print', 'close', 'option', 'explicit', 'const', 'call', 'mod',
             'string', 'double', 'long', 'boolean', 'object', 'variant', 'integer', 'single', 'date', 'let', 'get', 'new',
             'private', 'public', 'static', 'select', 'case', 'with', 'like', 'type', 'enum', 'each', 'in', 'stop', 'return',
             'erase', 'input', 'write', 'line', 'seek', 'lock', 'unlock', 'put', 'property', 'event', 'optional', 'xor', 'eqv',
             'imp', 'empty', 'null', 'me', 'gosub', 'until', 'wend', 'rem', 'declare', 'implements', 'friend', 'global'}
-LONGEST_LINE, LONGEST_NAME = 1023, 255
+LONGEST_LINE, LONGEST_NAME, LONGEST_SUB, MOST_PARAMS = 1023, 255, 64_000, 60
+# What is there without being declared, and how many arguments it takes. None is for what takes none or is a word of a statement.
+BUILT_IN = {'abs': 1, 'sqr': 1, 'atn': 1, 'sin': 1, 'cos': 1, 'int': 1, 'len': 1, 'lcase': 1, 'left': 2, 'right': 2, 'instr': 2,
+            'instrrev': 2, 'isarray': 1, 'ubound': 1, 'lbound': 1, 'clng': 1, 'cstr': 1, 'split': 2, 'val': 1, 'createobject': 1,
+            'eof': 1, 'dir': 1, 'replace': 3, 'timer': None, 'application': None, 'vbcrlf': None, 'vbtab': None, 'vbcr': None, 'vblf': None, 'err': None,
+            'msgbox': None, 'doevents': None, 'mkdir': None, 'rmdir': None, 'kill': None, 'str': 1, 'append': None, 'output': None}
+# What a macro may declare of Windows: the library, its arguments, and what it gives.
+WINDOWS = {'getcurrentprocess': ('kernel32', [], 'longptr'), 'getguiresources': ('user32', ['longptr', 'long'], 'long')}
 
 
 class BasicError(Exception):
@@ -141,8 +148,15 @@ class Program:
     def __init__(self, text: str):
         self.procedures: dict = {}
         self.fixed: dict = {}
+        self.handed: list = []  # the arrays of which an element is handed on in the call that is being read
+        self.locked: list = []  # and those of the calls that are running
+        self.outside: dict = {}  # the functions of Windows that it declares
         self.said: list = []
-        self.files: dict = {}
+        self.answer = 6  # what is pressed when it asks
+        self.files: dict = {}  # path: its lines. What is in here before the run is there to read.
+        self.folders: set = set()
+        self.handles: dict = {}
+        self.clock = 0.0
         self._read(text)
 
     # ---------------------------------------------------------- reading
@@ -170,7 +184,7 @@ class Program:
         return out
 
     def _read(self, text):
-        now, explicit = None, False
+        now, explicit, lines = None, False, {}
         for at, line in enumerate(text.splitlines(), 1):
             if len(line) > LONGEST_LINE:
                 raise BasicError(f'line {at} is too long')
@@ -195,20 +209,28 @@ class Program:
                 if name.lower() in self.procedures or name.lower() in self.fixed:
                     raise BasicError(f'line {at}: ambiguous name {name}')
                 now = self.procedures[name.lower()] = Procedure(name, params, kind, at)
+                lines[name] = []
             elif word == 'end' and t.words(2)[1:] in (['sub'], ['function']):
                 if (now.kind is None) != (t.words(2)[1] == 'sub'):
                     raise BasicError(f'line {at}: the wrong End')
                 now.body = _blocks(now.body)
                 now = None
+            elif now is None and word == 'private':
+                if self.procedures:
+                    raise BasicError(f'line {at}: Only comments may appear after End Sub, End Function, or End Property')
+                self._declares(t)
             elif now is None:
                 if word != 'dim':
                     raise BasicError(f'line {at}: outside of a Sub')
+                if self.procedures:
+                    raise BasicError(f'line {at}: Only comments may appear after End Sub, End Function, or End Property')
                 name, kind, top, dynamic = self._dim(t)
                 if name in self.fixed:
                     raise BasicError(f'line {at}: {name} is declared twice')
                 self.fixed[name] = Cell(kind, Array(top, kind) if dynamic or top is not None else _blank(kind))
             else:
                 now.body.append(t)
+                lines[now.name].append(t)
             if word in ('option', 'sub', 'function', 'dim', 'end'):
                 pass
         if not explicit or now is not None:
@@ -216,6 +238,105 @@ class Program:
         for p in self.procedures.values():
             if p.name.lower() in self.fixed:
                 raise BasicError(f'ambiguous name {p.name}')
+            self._compiles(p, lines)
+
+    def _declares(self, t):
+        """Reads Private Declare PtrSafe Function ... of 64-bit Visual Basic."""
+        for word in ('private', 'declare', 'ptrsafe', 'function'):
+            t.expect(word)
+        name = t.name()
+        t.expect('lib')
+        library, params = t.take()[1], self._params(t)
+        t.expect('as')
+        if WINDOWS.get(name.lower()) != (library, [kind for _, _, kind, _ in params], t.take()[1].lower()) or t.items[t.k:]:
+            raise BasicError(f'line {t.at}: Windows has no such {name}')
+        if any(how != 'byval' for _, how, _, _ in params):
+            raise BasicError(f'line {t.at}: {name} takes its arguments ByVal')
+        self.outside[name.lower()] = len(params)
+
+    def _compiles(self, p, lines):
+        """What Basic checks in every Sub before anything runs, also in those that never do."""
+        known = {name: (kind, array) for name, _, kind, array in p.params}
+        if len(known) != len(p.params) or len(p.params) > MOST_PARAMS or sum(len(t.items) * 6 for t in lines[p.name]) > LONGEST_SUB:
+            raise BasicError(f'{p.name}: too much, or the same argument twice')
+        if p.kind:
+            known[p.name.lower()] = p.kind, False
+        labels = {t.items[0][1].lower() for t in lines[p.name] if len(t.items) == 2 and t.items[1][:2] == ('sign', ':')}
+        fixed, loops = set(), []
+
+        def no(t, why):
+            raise BasicError(f'line {t.at}: {why} (in {p.name})')
+        for t in lines[p.name]:
+            w = t.words(4)
+            if w[0] == 'dim':
+                name, kind, top, dynamic = self._dim(t.fresh())
+                if name in known:
+                    no(t, f'Duplicate declaration in current scope: {name}')
+                known[name] = kind, dynamic or top is not None
+                fixed |= {name} if top is not None else set()
+                continue
+            if w[0] == 'redim':
+                name = w[2] if w[1] == 'preserve' else w[1]
+                if name in fixed or (name not in known and not self._open(name)):
+                    no(t, f'Array already dimensioned: {name}')
+            if w[0] == 'for':
+                if w[1] in [name for _, name in loops]:
+                    no(t, f'For control variable already in use: {w[1]}')
+                loops.append(('for', w[1]))
+            elif w[0] == 'do':
+                loops.append(('do', None))
+            elif w[0] in ('next', 'loop'):
+                loops.pop()
+            for k, item in enumerate(t.items):
+                if item[0] == 'name' and item[1].lower() == 'exit':
+                    what = t.items[k + 1][1].lower()
+                    if what in ('for', 'do') and what not in [kind for kind, _ in loops]:
+                        no(t, f'Exit {what} not within {what}')
+                    if what in ('sub', 'function') and (what == 'function') != bool(p.kind):
+                        no(t, f'Exit {what} not allowed here')
+            if w[:3] == ['on', 'error', 'goto']:
+                if w[3] != '0' and w[3] not in labels:
+                    no(t, f'Label not defined: {w[3]}')
+                continue
+            self._names(p, t, known, labels, no)
+
+    def _open(self, name):
+        cell = self.fixed.get(name)
+        return cell is not None and isinstance(cell.value, Array) and cell.value.items is None
+
+    def _names(self, p, t, known, labels, no):
+        for k, item in enumerate(t.items):
+            name = item[1].lower() if item[0] == 'name' else None
+            if name is None or name in KEYWORDS or (k and t.items[k - 1][:2] == ('sign', '.')) or (name in labels and len(t.items) == 2):
+                continue
+            after = t.items[k + 1][:2] if k + 1 < len(t.items) else None
+            own = p.kind and name == p.name.lower() and after != ('sign', '(')
+            if name in known and not (p.kind and name == p.name.lower()) or own or name in self.fixed:
+                continue
+            called = self.procedures.get(name)
+            if called is None and name not in BUILT_IN and name not in self.outside:
+                no(t, f'Variable not defined: {item[1]}')
+            want = len(called.params) if called else self.outside.get(name, BUILT_IN.get(name))
+            if want is None:
+                continue
+            starts = k == 0 or (t.items[k - 1][0] == 'name' and t.items[k - 1][1].lower() in ('then', 'else'))
+            if starts:
+                args = _commas(t.items[k + 1:])
+            elif after == ('sign', '('):
+                args = _commas(t.items[k + 2:], closes=True)
+            else:
+                no(t, f'Argument not optional: {item[1]}')
+            if called and starts == bool(called.kind):
+                no(t, f'{item[1]} is a Sub where a value is needed, or the other way round')
+            if len(args) != want:
+                no(t, f'Wrong number of arguments or invalid property assignment: {item[1]}')
+            for given, param in zip(args, called.params if called else ()):
+                if param[1] == 'byref':
+                    one = given[0][1].lower() if len(given) == 1 and given[0][0] == 'name' else None
+                    cell = self.fixed.get(one)
+                    has = known.get(one) or (cell and (cell.kind, isinstance(cell.value, Array)))
+                    if has != (param[2], param[3]):
+                        no(t, f'ByRef argument type mismatch: {param[0]}')
 
     @staticmethod
     def _params(t):
@@ -277,9 +398,28 @@ class Program:
                 here[name] = Cell(kind, _fit(kind, arg.value if isinstance(arg, Cell) else arg))
         if p.kind:
             here[p.name.lower()] = Cell(p.kind, _blank(p.kind))
-        frame = _Frame(self, p, here)
-        frame.go()
+        locks, self.handed = self.handed, []
+        self.locked += locks
+        try:
+            _Frame(self, p, here).go()
+        finally:
+            del self.locked[len(self.locked) - len(locks):]
         return here[p.name.lower()].value if p.kind else None
+
+
+def _commas(items, closes=False):
+    """The arguments in a row of tokens, up to the bracket that closes them."""
+    args, depth = [[]], 0
+    for item in items:
+        sign = item[1] if item[0] == 'sign' else None
+        if sign == ')' and depth == 0 and closes:
+            break
+        depth += {'(': 1, ')': -1}.get(sign, 0)
+        if sign == ',' and depth == 0:
+            args.append([])
+        else:
+            args[-1].append(item)
+    return args if args != [[]] else []
 
 
 class _Tokens:
@@ -467,6 +607,8 @@ class _Frame:
             if keep:
                 t.take()
             array = self.cell(t.name()).value
+            if any(array is held for held in self.program.locked):
+                raise BasicError('This array is fixed or temporarily locked', 10)
             t.expect('(')
             top = _long(self.value(t))
             t.expect(')')
@@ -499,8 +641,10 @@ class _Frame:
             t.take()
             self.program.said.append(_string(self.value(t)))
             self.finished(t)
-        elif w[0] in ('open', 'print', 'close'):
+        elif w[0] in ('open', 'print', 'close', 'line', 'mkdir', 'rmdir', 'kill'):
             self.file(t, w[0])
+        elif w == ['doevents']:
+            pass
         elif len(t.items) == 2 and w[1] == ':':
             pass
         else:
@@ -520,19 +664,56 @@ class _Frame:
 
     def file(self, t, word):
         t.take()
-        files = self.program.files
+        files, handles = self.program.files, self.program.handles
+        if word == 'mkdir':
+            self.program.folders.add(self.value(t))
+            return self.finished(t)
+        if word == 'rmdir':
+            path = self.value(t)
+            if path not in self.program.folders or any(p.startswith(path + '\\') for p in files):
+                raise BasicError('Path/File access error', 75)
+            self.program.folders.discard(path)
+            return self.finished(t)
+        if word == 'kill':
+            path = self.value(t)
+            if path not in files:
+                raise BasicError('File not found', 53)
+            del files[path]
+            return self.finished(t)
+        if word == 'line':
+            t.expect('input')
         if word == 'open':
             path = self.value(t)
-            for part in ('for', 'output', 'as'):
-                t.expect(part)
-            files[path] = []
-            self.program.open = path
+            t.expect('for')
+            how = t.take()[1].lower()
+            t.expect('as')
+            if how not in ('input', 'output', 'append') or (how == 'input' and path not in files):
+                raise BasicError('File not found', 53)
+            if how == 'output' or path not in files:
+                files[path] = []
         t.expect('#')
-        if t.take()[1] != 1:
-            raise BasicError('file 1 only')
-        if word == 'print':
+        number = t.take()[1]
+        if word == 'open':
+            if number in handles:
+                raise BasicError('File already open', 55)
+            handles[number] = [path, how, 0]
+        elif word == 'close':
+            handles.pop(number, None)
+        else:
+            if number not in handles:
+                raise BasicError('Bad file name or number', 52)
+            path, how, at = handles[number]
             t.expect(',')
-            files[self.program.open].append(_string(self.value(t)))
+            if word == 'print' and how != 'input':
+                files[path].append(_string(self.value(t)))
+            elif word == 'line' and how == 'input':
+                if at >= len(files[path]):
+                    raise BasicError('Input past end of file', 62)
+                cell = self.cell(t.name())
+                cell.value = _fit(cell.kind, files[path][at])
+                handles[number][2] += 1
+            else:
+                raise BasicError('Bad file mode', 54)
         self.finished(t)
 
     def assign(self, t, objects):
@@ -600,8 +781,7 @@ class _Frame:
             held = self.reach(self.cell(name).value, t, until_call=True)
             if held is None:
                 return
-            thing, member = held
-            _member(thing, member, [a.value if isinstance(a, Cell) else a for a in self.arguments(t, False)], call=True)
+            self.invoke(*held, t, False)
             return
         found = self.program.procedures.get(name.lower())
         if found is None:
@@ -620,14 +800,36 @@ class _Frame:
                 continue
             member = t.take()[1]
             if t.peek() == '(' and not (until_call and t.items[t.k - 1][2]):
-                held = _member(held, member, [a.value if isinstance(a, Cell) else a for a in self.arguments(t, True)], call=True)
+                held = self.invoke(held, member, t, True)
             elif until_call and t.peek() != '.':
                 return held, member
             else:
                 held = _member(held, member, [])
         return None if until_call else held
 
-    def arguments(self, t, brackets, procedure=None):
+    def invoke(self, thing, member, t, brackets):
+        """A method of an object. ``outs`` of the method names the arguments that it writes to, and then it gives back what
+        it gives back and what it writes."""
+        outs = getattr(getattr(type(thing), member, None), 'outs', ())
+        args = self.arguments(t, brackets, outs=outs)
+        made = _member(thing, member, [a.value if isinstance(a, Cell) else a for a in args], call=True, outs=bool(outs))
+        if not outs:
+            return made
+        made, written = made
+        for k, value in zip(outs, written):
+            args[k].value = _fit(args[k].kind, _given(value))
+        return _given(made)
+
+    def holds(self, given):
+        """Basic locks an array while an element of it is handed to a routine. Making it longer there is error 10."""
+        if len(given) > 3 and given[0][0] == 'name' and given[1][:2] == ('sign', '('):
+            cell = self.here.get(given[0][1].lower()) or self.program.fixed.get(given[0][1].lower())
+            depth = [1 if i[:2] == ('sign', '(') else -1 if i[:2] == ('sign', ')') else 0 for i in given]
+            closes = next(k for k in range(1, len(given)) if sum(depth[:k + 1]) == 0)
+            if cell is not None and isinstance(cell.value, Array) and closes == len(given) - 1:
+                self.program.handed.append(cell.value)
+
+    def arguments(self, t, brackets, procedure=None, outs=()):
         out = []
         if brackets:
             t.expect('(')
@@ -637,11 +839,15 @@ class _Frame:
         elif t.k >= len(t.items):
             return out
         while True:
-            byref = procedure is not None and len(out) < len(procedure.params) and procedure.params[len(out)][1] == 'byref'
+            byref = len(out) in outs or (
+                procedure is not None and len(out) < len(procedure.params) and procedure.params[len(out)][1] == 'byref')
             if byref:
                 out.append(self.cell(t.name()))
             else:
+                start = t.k
                 out.append(self.value(t))
+                if procedure is not None:
+                    self.holds(t.items[start:t.k])
             if t.peek() == ',':
                 t.take()
                 continue
@@ -708,6 +914,14 @@ class _Frame:
         return left
 
     def multiplied(self, t):
+        left = self.scaled(t)
+        while t.peek() == 'mod':
+            t.take()
+            left, right = _long(left), _long(self.scaled(t))
+            left = int(math.fmod(left, right))
+        return left
+
+    def scaled(self, t):
         left = self.signed(t)
         while t.peek() in ('*', '/'):
             sign = t.take()[1]
@@ -746,8 +960,19 @@ class _Frame:
             return self.reach(self.cell(word).value, t, until_call=False)
         if word == 'application':
             return self.reach(self.program.application, t, until_call=False)
-        if word == 'vbcrlf':
-            return '\r\n'
+        if word in ('vbcrlf', 'vbtab', 'vbcr', 'vblf'):
+            return {'vbcrlf': '\r\n', 'vbtab': '\t', 'vbcr': '\r', 'vblf': '\n'}[word]
+        if word == 'timer':
+            self.program.clock += 0.25
+            return self.program.clock
+        if word == 'msgbox':  # as a question, with 4 for Yes and No: 6 is Yes, and 7 is No
+            t.expect('(')
+            self.program.said.append(_string(self.value(t)))
+            t.expect(',')
+            if self.value(t) != 4:
+                raise BasicError('a question with other buttons than Yes and No')
+            t.expect(')')
+            return self.program.answer
         if word == 'err':
             t.expect('.')
             t.expect('description')
@@ -760,7 +985,16 @@ class _Frame:
             if found.kind is None:
                 raise BasicError(f'{found.name} gives nothing back')
             return self.program.call(found, self.arguments(t, True, found) if t.peek() == '(' else [])
-        made = {'abs': (1, lambda x: abs(_number(x))), 'sqr': (1, lambda x: math.sqrt(_number(x))),
+        if word in self.program.outside:
+            args = self.arguments(t, True)
+            return -1 if word == 'getcurrentprocess' else self.program.application.handles(*args[1:])
+        files = self.program.files
+        made = {'cos': (1, lambda x: math.cos(_number(x))), 'sin': (1, lambda x: math.sin(_number(x))),
+                'int': (1, lambda x: math.floor(_number(x))), 'clng': (1, lambda x: _long(float(x) if isinstance(x, str) else x)),
+                'cstr': (1, _string), 'str': (1, lambda x: f' {_number(x):.15g}'.replace(' -', '-')), 'split': (2, lambda s, by: _given(_string(s).split(by))), 'val': (1, _val),
+                'createobject': (1, _object), 'eof': (1, lambda n: self.program.handles[n][2] >= len(files[self.program.handles[n][0]])),
+                'dir': (1, lambda p: p.rsplit('\\', 1)[-1] if p in files else ''), 'replace': (3, lambda s, a, b: s.replace(a, b)),
+                'instrrev': (2, lambda s, x: _string(s).rfind(_string(x)) + 1), 'abs': (1, lambda x: abs(_number(x))), 'sqr': (1, lambda x: math.sqrt(_number(x))),
                 'atn': (1, lambda x: math.atan(_number(x))), 'len': (1, lambda s: len(_string(s))),
                 'lcase': (1, lambda s: _string(s).lower()), 'left': (2, lambda s, n: _string(s)[:_long(n)]),
                 'right': (2, lambda s, n: _string(s)[-_long(n):] if n else ''),
@@ -777,6 +1011,54 @@ class _Frame:
             raise BasicError('Invalid procedure call or argument', 5) from None
 
 
+def _val(text):
+    """Val reads what it can of a number, always with a point."""
+    m = re.match(r'\s*[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?', text)
+    return float(m[0]) if m else 0.0
+
+
+class Dictionary:
+    """The list with names that comes with Windows."""
+    writable = ()
+
+    def __init__(self):
+        self.held = {}
+
+    def Exists(self, key):
+        return key in self.held
+
+    def Add(self, key, item):
+        if key in self.held:
+            raise BasicError('This key is already associated with an element of this collection', 457)
+        self.held[key] = item
+
+    def Remove(self, key):
+        if key not in self.held:
+            raise BasicError('Element not found', 32811)
+        del self.held[key]
+
+    def Item(self, key):
+        return self.held[key]
+
+    @property
+    def Count(self):
+        return len(self.held)
+
+    def Keys(self):
+        return list(self.held)
+
+    def Count(self):
+        return len(self.held)
+
+    Add.gives_nothing = Remove.gives_nothing = True
+
+
+def _object(name):
+    if name != 'Scripting.Dictionary':
+        raise BasicError("ActiveX component can't create object", 429)
+    return Dictionary()
+
+
 def _number(value):
     if isinstance(value, bool):
         return -int(value)
@@ -787,7 +1069,7 @@ def _number(value):
     raise BasicError('Type mismatch', 13)
 
 
-def _member(thing, name, args, call=False):
+def _member(thing, name, args, call=False, outs=False):
     if thing is None:
         raise BasicError('Object variable or With block variable not set', 91)
     if _plain(thing):
@@ -803,5 +1085,8 @@ def _member(thing, name, args, call=False):
     want = found.__code__.co_argcount - 1
     if len(args) != want:
         raise BasicError(f'{type(thing).__name__}.{name} takes {want} arguments, not {len(args)}', 450)
-    made = _given(found(*[_handed(a) for a in args]))
+    made = found(*[_handed(a) for a in args])
+    if outs:
+        return made
+    made = _given(made)
     return EMPTY if made is None and getattr(found, 'gives_nothing', False) else made

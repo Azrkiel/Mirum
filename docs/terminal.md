@@ -95,7 +95,8 @@ mirum build my-part.mir
 Every STEP part comes with a 2D drawing to machine it from, as PDF and DXF. See [Drawings](drawings.md).
 
 A part made from a Reverie design also comes with a script that rebuilds it in SolidWorks, with the same steps to edit
-there. `mirum solidworks FOLDER` writes one for a part you made before. See [SolidWorks](solidworks.md).
+there. `mirum solidworks FOLDER` writes one for a part you made before. With an engine that `mirum engine` saved, it makes
+every part of that engine and puts them together. See [SolidWorks](solidworks.md).
 
 ### What a design asks for
 
