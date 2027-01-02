@@ -6,6 +6,7 @@ from pathlib import Path
 import cadquery as cq
 import numpy as np
 
+from .car import BUMP, LOCK
 from .deliver import COLORS, group
 
 MM = 1e3
@@ -19,14 +20,14 @@ def _meet(a, b) -> bool:
     return not any(a[k] > b[k + 3] or b[k] > a[k + 3] for k in range(3))
 
 
-def _dots(shape, step=7.0) -> np.ndarray:
-    """Points all over a part's surface, no further apart than some ``step`` mm."""
-    v, f = shape.tessellate(0.6, 0.4)
+def _dots(shape, step=7.0, near=(0.6, 0.4)) -> np.ndarray:
+    """Points all over a part's surface, no further apart than some ``step`` mm. ``near``: how closely triangles follow it; on the large curved skin 0.6 mm asked for come out as centimetres."""
+    v, f = shape.tessellate(*near)
     v = np.array([q.toTuple() for q in v]).reshape(-1, 3)
     if not f:
         return v
     t = v[np.asarray(f)]
-    for _ in range(12):  # halve the longest side of every triangle that is too large
+    for _ in range(40):  # halve the longest side of every triangle that is too large
         sides = np.linalg.norm(t - np.roll(t, -1, axis=1), axis=2)
         k, large = sides.argmax(1), sides.max(1) > step
         if not large.any():
@@ -104,13 +105,58 @@ def outside(car, parts) -> list[tuple[str, float]]:
     return sorted(out, key=lambda q: -q[1])
 
 
+def holes(car, parts) -> list[tuple]:
+    """Points of the skin, mm, where no panel is and nothing asks for an opening: (x, y, z). The air is solved round a whole skin, so the car has to have one."""
+    from scipy.spatial import cKDTree
+
+    from .solids_body import openings
+    shell = car.shell()
+    points = shell.grid(150, 121)[3:-3]
+    points = np.concatenate([points, points * [1, -1, 1]]).reshape(-1, 3)
+    panels = np.concatenate([_dots(s, 9.0, (0.3, 0.1)) for n, s, c in parts if group(n, c) in SKIN])
+    gone = points[cKDTree(panels).query(points, distance_upper_bound=12.0)[0] > 12.0]
+    for end, track, t in zip(('front', 'rear'), car.tracks, car.tyres):  # beside a wheel it is open from the tyre's middle outwards, and round its foot
+        x, z, r = car.at[end] * MM, (t.outer / 2 + 0.012) * MM, (t.outer / 2 + 0.065) * MM
+        drum = np.hypot(gone[:, 0] - x, gone[:, 2] - z) < r
+        gone = gone[~(drum & ((np.abs(gone[:, 1]) > track / 2 * MM - 12) | (gone[:, 2] < z + 12)))]
+    tools = [s for _, s in openings(car, lambda x: {k: float(q) * MM for k, q in shell.hull(np.array([x / MM])).items()})[0]]
+    for s in tools:
+        b = s.BoundingBox()
+        near = ((gone > [b.xmin - 14, b.ymin - 14, b.zmin - 14]) & (gone < [b.xmax + 14, b.ymax + 14, b.zmax + 14])).all(1)
+        gone = gone[~near]
+    return [tuple(q) for q in gone.round()]
+
+
+def rubs(car, parts) -> list[tuple]:
+    """Where a front wheel at full lock, or any wheel at its stop, would touch the skin: (which wheel, degrees, mm up, mm3 or so of skin in its way)."""
+    panels = np.concatenate([_dots(s, 9.0, (0.3, 0.1)) for n, s, c in parts if group(n, c) in SKIN]) / MM
+    out = []
+    for end, track, t in zip(('front', 'rear'), car.tracks, car.tyres):
+        for side in (1, -1):
+            q = panels * [1, side, 1] - [car.at[end], track / 2, t.outer / 2]
+            q = q[np.abs(q).max(1) < t.outer]
+            for lock in (-LOCK, -LOCK / 2, 0.0, LOCK / 2, LOCK) if end == 'front' else (0.0,):
+                a = np.radians(lock)
+                along, across = q[:, 0] * np.cos(a) + q[:, 1] * np.sin(a), np.abs(q[:, 1] * np.cos(a) - q[:, 0] * np.sin(a)) / t.width
+                for up in (0.0, BUMP):
+                    high = q[:, 2] - up
+                    shoulder = np.interp(across, [0.0, 0.44, 0.47, 0.5], [0.0, 0.0, 0.007, 0.022])
+                    meets = (across < 0.5) & (np.hypot(along, high) < t.outer / 2 - shoulder) & (high > 0)
+                    if meets.any():
+                        out.append((f'{end} {"left" if side > 0 else "right"}', lock, up * MM, int(meets.sum())))
+    return out
+
+
 def checks(car, parts, drawn: dict) -> list[dict]:
     bad = [n for n, s, _ in parts if not s.isValid() or len(s.Solids()) != 1 or s.Volume() <= 0]
     met, through = clashes(parts, drawn['ends']), outside(car, parts)
-    drawn['clashes'], drawn['through'] = met, through
+    open_, rub = holes(car, parts), rubs(car, parts)
+    drawn['clashes'], drawn['through'], drawn['holes'], drawn['rubs'] = met, through, open_, rub
     return [{'name': f'Each of the {len(parts)} parts is one whole solid', 'passed': not bad, 'says': ', '.join(bad[:4])},
             {'name': 'Every part found its room, and every pipe and wire its way', 'passed': not drawn['lost'], 'says': ', '.join(drawn['lost'][:4])},
             {'name': 'No part sits in another', 'passed': not met, 'says': '; '.join(f'{q["parts"][0]} and {q["parts"][1]} share {q["mm3"] / 1e3:.1f} cm3' for q in met[:3])},
+            {'name': 'The skin has no holes but those that air, wheels and light need', 'passed': not open_, 'says': f'{len(open_)} points, such as {open_[len(open_) // 2]} mm' if open_ else ''},
+            {'name': f'The wheels clear the skin {BUMP * MM:.0f} mm higher, the front ones also turned by {LOCK:.0f} degrees', 'passed': not rub, 'says': '; '.join(f'{w} at {a:.0f} degrees, {u:.0f} mm up' for w, a, u, _ in rub[:3])},
             {'name': 'Nothing comes through the skin', 'passed': not through, 'says': ', '.join(n for n, _ in through[:4])}]
 
 

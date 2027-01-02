@@ -7,6 +7,7 @@ from __future__ import annotations
 import cadquery as cq
 import numpy as np
 
+from .car import BUMP
 from .forms import box, loft, mirrored, one, plate, rod, vec, wing_section
 
 THICK = 2.5  # mm of carbon
@@ -53,12 +54,17 @@ def skins(car, along=ALONG, around=AROUND):
 
 
 def arch(car, end, outer=True):
-    """The room of a wheel in the shell: a drum round the axle, wide open to the outside."""
+    """What a wheel takes out of the shell: a drum round the axle, open to the side and below. Above the axle the skin stays whole over the inner half of the tyre, which has its room under there (``judge.swept``)."""
     k = 0 if end == 'front' else 1
     t, x = car.tyres[k], car.at[end] * 1e3
     r = (t.outer / 2 + 0.030) * 1e3
     y0 = (car.tracks[k] / 2 - t.width / 2 - (0.10 if end == 'front' else 0.035)) * 1e3
-    return cq.Workplane('XZ', origin=(x, 0, (t.outer / 2 + 0.012) * 1e3)).circle(r).extrude(-1400).translate((0, y0, 0)).val()
+    z0, middle = (t.outer / 2 + 0.012) * 1e3, car.tracks[k] / 2 * 1e3
+    drum = cq.Workplane('XZ', origin=(x, 0, z0)).circle(r).extrude(-1400).translate((0, y0, 0)).val()
+    rise = (BUMP + 0.010) * 1e3 - (z0 + r - t.outer * 1e3)  # at its stop the tyre still has a centimetre to the edge of the opening
+    low = drum.intersect(box((x - 2 * r, x + 2 * r), (0, 2000), (z0 - 2 * r, z0)))
+    side = drum.fuse(drum.translate(cq.Vector(0, 0, rise))).intersect(box((x - 2 * r, x + 2 * r), (middle, 2000), (z0 - 2 * r, z0 + 2 * r)))
+    return low.fuse(side).clean()
 
 
 def body(car) -> list:
@@ -181,6 +187,7 @@ def _floor_tool(car, h):
     return plate([(xs[0], -50), *top, (xs[-1], -50)], 5000, at=-2500)
 
 
+SLATS = 4
 ONE_DUCT = 72.0  # mm: a wider pipe finds no way past half shafts and pushrods, so its air comes through two
 
 
@@ -245,6 +252,21 @@ def openings(car, h, nudge=0):
         tools += [(f'louvre {k}, left', slit), (f'louvre {k}, right', mirrored(slit))]
     del x2
     return tools, stay
+
+
+def shutters(car, outer) -> list:
+    """Slats that close the holes for the front brakes at top speed, each on its own pin; drawn as they stand on the track, edge on to the wind."""
+    out = []
+    for side, (x, y, z, r) in brake_inlets(car).items():
+        for k in range(SLATS):
+            up = z + r * (2 * k + 1 - SLATS) / SLATS
+            half = float(np.sqrt(max(r**2 - (up - z) ** 2, 0))) - 1.0
+            try:
+                slat = one(box((x - 2 * r / SLATS + 8, x + 8), (y - half, y + half), (up - 1.2, up + 1.2)).fuse(rod((x - r / SLATS + 8, y - half, up), (x - r / SLATS + 8, y + half, up), 3.5)).intersect(outer))
+            except ValueError:  # so close to the rim that the skin is in its way
+                continue
+            out.append((f'brake duct shutter, {side}, slat {k + 1}', slat, 'black'))
+    return out
 
 
 def grilles(car, outer) -> list:
@@ -361,4 +383,4 @@ def _side(shell, x, z):
     return float(np.interp(z, zz[0, k:], y[0, k:])), float(z)
 
 
-__all__ = ['body', 'extras', 'grilles', 'skins', 'rod']
+__all__ = ['body', 'extras', 'grilles', 'shutters', 'skins', 'rod']

@@ -78,7 +78,7 @@ An engine grown by Mirum is a block with its heads, and its turbochargers, pumps
 | Wiring | Wire, fuse and relay for each circuit | The whole net in Mirum's circuit engine, with every relay's coil |
 | Crash | Energy over the length that can be crushed; walls of the crash tubes from it, and that no tube buckles | The crash in steps of 0.02 ms, with weak, likely and strong carbon, and what the belts do to the people. See [the crash](crash.md) |
 | Body in the wind | Every panel as a plate under the strongest suction that its place can see; the core and the stays that hold it, and their weight | The same told panel by panel, the wing as a beam, and the air left under the bent floor. See [the body in the wind](wind.md) |
-| Does it all fit? | Every part has a box that has to lie inside the skin | Every part as a solid, held against its neighbours |
+| Does it all fit? | Every part has a box that has to lie inside the skin; so does the top of each tyre with the wheel 50 mm up, and in front turned by 28 degrees either way | Every part as a solid, held against its neighbours. The skin has to be whole but for the openings that air, wheels and light need, since the air is solved round a whole one |
 
 Beside the time, a car has to keep some forty limits: people and parts inside the skin, the crash, the tub's stiffness, tyres that are not overloaded, downforce that never turns into lift, a straight run in a side wind, brakes and radiators that stay cool, a tank for eight minutes at
 top speed, a generator that can feed it all.

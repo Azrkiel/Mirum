@@ -588,12 +588,13 @@ def whole(car, detail: dict, *, say=lambda text: None) -> tuple[list, dict]:
     """Every part of the car as (name, solid, colour), and what is to be known about them. ``detail``: from ``judge(car, detail=True)``."""
     from . import suspension
     from .judge import gears
-    from .solids_body import body, extras, grilles, skins
+    from .solids_body import body, extras, grilles, shutters, skins
     from .solids_run import brackets, running_gear
     room = Room(car)
     say('Skin, doors, glass, floor')
     outside = body(car) + extras(car)
-    outside += grilles(car, skins(car)[0])
+    skin = skins(car)[0]
+    outside += grilles(car, skin) + shutters(car, skin)
     say('Wheels, brakes, suspension')
     design = suspension.design(car, detail)
     run = running_gear(car, design)
