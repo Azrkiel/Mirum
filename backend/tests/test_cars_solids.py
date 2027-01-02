@@ -196,3 +196,15 @@ def test_a_shell_holds_what_is_in_the_car():
     for b in car.room:
         p = b.corners().mean(axis=0) * 1e3
         assert room.deep(p[None])[0] < 1, b.name
+
+
+def test_a_small_cooler_finds_its_place_as_large_ones_do():
+    from types import SimpleNamespace
+
+    from cars.solids_tub import cooler, pack
+    room = SimpleNamespace(car=SimpleNamespace(v={'ride': 0.05}), fits=lambda points: True)
+    for area in (0.012, 0.03, 0.05, 0.3):
+        spot = pack(room, area, 40, 31, (1500, 2500))
+        assert spot['long'] * spot['high'] == pytest.approx(area * 1e6)
+        solid = cooler(spot)
+        assert solid.isValid() and len(solid.Solids()) == 1

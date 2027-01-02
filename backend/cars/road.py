@@ -33,6 +33,7 @@ class Runner:
     split: float = 0.45  # share of the push that the shaft to the front can take
     slip: float = 0.0  # m2 of drag area less when set for top speed
     keeps: float = 0.0  # share of the downforce that is left when set for top speed
+    down_fast: tuple | None = None  # m2 on the front and on the rear axle when set for top speed, where that is known; then ``keeps`` does not count
     fan: float = 0.0  # N that a fan presses the car down with, at any speed
     fan_front: float = 0.5
     loss: float | None = None  # of the power between crankshaft and road; by default from the kind of drive
@@ -72,15 +73,21 @@ class Runner:
         """Share of the power that arrives at the wheels."""
         return 1 - (self.loss if self.loss is not None else {'rear': 0.075, 'front': 0.075, 'all': 0.105}[self.drive])
 
+    def presses(self, fast=False) -> tuple:
+        """m2 of downforce area on the front and on the rear axle."""
+        if not fast:
+            return self.down_front, self.down_rear
+        return self.down_fast or (self.keeps * self.down_front, self.keeps * self.down_rear)
+
 
 def loads(car: Runner, v, ax=0.0, fast=False):
     """N on the front and on the rear axle at speed ``v`` and acceleration ``ax``."""
-    share = car.keeps if fast else 1.0
-    q = 0.5 * AIR * np.asarray(v, float) ** 2 * share
+    down_front, down_rear = car.presses(fast)
+    q = 0.5 * AIR * np.asarray(v, float) ** 2
     fan = 0.0 if fast else car.fan
     shift = car.mass * np.asarray(ax) * car.height / car.wheelbase
-    front = car.mass * G * car.front + q * car.down_front + fan * car.fan_front - shift
-    rear = car.mass * G * (1 - car.front) + q * car.down_rear + fan * (1 - car.fan_front) + shift
+    front = car.mass * G * car.front + q * down_front + fan * car.fan_front - shift
+    rear = car.mass * G * (1 - car.front) + q * down_rear + fan * (1 - car.fan_front) + shift
     if car.jet:
         down = car.jet * np.sin(np.radians(car.jet_up))
         over = down * car.jet_behind / car.wheelbase

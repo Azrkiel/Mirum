@@ -67,10 +67,10 @@ def leading(problem, bag: list, count: int) -> list:
 class Ladder:
     """One search. ``climb`` runs it; ``save`` and ``read`` keep it for another day."""
 
-    def __init__(self, problem, *, budget: int, seconds: float | None = None, seed: int = 0, rules: Rules | None = None, log: Log | None = None, library=None, kinds=()):
+    def __init__(self, problem, *, budget: int, seconds: float | None = None, seed: int = 0, rules: Rules | None = None, log: Log | None = None, library=None, kinds=(), begins=()):
         self.problem, self.budget, self.seed, self.rules = problem, int(budget), seed, rules or problem.rules
         self.seconds = seconds  # with this it stops after so much time instead of after its budget, and no two searches are the same
-        self.log, self.library, self.ask = log or Log(), library, list(kinds)  # ``kinds``: some to try among the random ones, for a test or because somebody believes in them
+        self.log, self.library, self.ask, self.begins = log or Log(), library, list(kinds), begins  # ``kinds``: some to try among the random ones, for a test or because somebody believes in them; ``begins``: the numbers that each of these starts from, None for random ones
         self.log.checks = problem.checks
         self.rng, self.bag, self.front, self.history = np.random.default_rng(seed), [], Front(), []
         self.given = self.on_new = self.on_second = self.settled = self.seeds = 0  # designs handed out, and to whom; ``settled``: the time it took to set new kinds right, in designs
@@ -218,8 +218,9 @@ class Ladder:
         rules, self.queue, began, last, told = self.rules, deque(), time.time(), time.time(), 0
         waiting, beginning = [], not self.bag
         if beginning:
-            first = self.first()
-            waiting = [self._new(kind) for kind in first]
+            first, start = self.first(), list(self.begins)
+            start += [None] * (len(first) - len(start))
+            waiting = [self._new(kind) if u is None else (self._island(kind, 'new', self.rules.sigma[2], np.asarray(u, float)), self.rules.rung) for kind, u in zip(first, start)]
             self.on_new += sum(n for _, n in waiting) * self.problem.many
             say(f'{len(first)} random kinds')
         self._note('start')

@@ -48,6 +48,7 @@ def carded(data: dict, q, turbo: bool, proof: dict) -> dict:
     return {'name': name(q), 'engine': data, 'turbo': turbo, 'cylinders': q.cylinders, 'litres': one(s['litres']), 'mass': one(f['mass']) * band['mass']['middle'], 'power': one(f['power']) * likely, 'low': one(f['power']) * band['power']['low'], 'high': one(f['power']) * band['power']['high'],
             'rpm': rpm, 'top_rpm': 1.05 * rpm, 'torque': max(p / r * 30 / np.pi for r, p in curve), 'curve': curve, 'length': one(s['length']), 'width': one(s['width']), 'tall': one(s['tall']), 'below': one(s['below']), 'water': water, 'oil': oil, 'charge': float(np.ravel(taken)[0]),
             'charge_before': float(np.ravel(before)[0]), 'air': air, 'fuel': one(f['fuel_kg_s']), 'crank': 22 * one(s['litres']) + 15, 'spin': 0.012 + 0.5 * one(s['one_crank']) * (0.42 * one(s['swing'])) ** 2 * 2 * q.shafts, 'fires': q.cylinders * rpm / turns,
+            'drawn': data.get('drawn'),  # the room it takes with every part on it, where somebody has drawn them all
             'passed': [sum(k['passed'] for k in proof['checks']), len(proof['checks'])], 'part_load': float(np.max(proof['part_load']['efficiency'])),
             'scene': json.loads(json.dumps(scene.scene(q, f), default=float))}
 

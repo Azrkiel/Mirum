@@ -110,6 +110,13 @@ class Room:
         k = i[:, 0], i[:, 1], i[:, 2]
         return not (self.out[k] | self.full[k] | self.soft[k]).any()
 
+    def blocked(self, points) -> np.ndarray:
+        """Of every point, whether something is there already."""
+        i = self.index(points)
+        off = ((i < 0) | (i >= self.count)).any(1)
+        k = tuple(np.clip(i, 0, self.count - 1).T)
+        return off | self.out[k] | self.full[k] | self.soft[k]
+
     def settle(self, size, near, *, gap=4.0, reach=(1e9, 1e9, 1e9), weigh=(1, 1, 1)):
         """The middle of the free place for a box that is nearest to a point; None when there is none."""
         taken = self.full | self.out | self.soft
@@ -153,7 +160,8 @@ class Room:
         part = free[cut]
         cost = 1.0 + 1.2 / np.maximum(np.minimum(far, skin)[cut] - grow, 0.5) + 2.5 * self.soft[cut]  # rather in the open than along a wall or through it
         tight = far <= grow + 0.45
-        cost = cost * self.dear[cut] + through * (tight if radius > 14 else taken)[cut]
+        cost = cost * self.dear[cut] + 12.0 * self.out[cut] + 4.0 * (skin[cut] <= grow)  # a pipe that begins near the skin goes inwards first
+        cost = cost + through * (tight if radius > 14 else taken)[cut]
         number = np.full(part.shape, -1)
         n = int(part.sum())
         number[part] = np.arange(n)
@@ -177,7 +185,8 @@ class Room:
             return None
         points = self.low + (cells[_way(before, s, e)] + 0.5) * self.cell
         points[0], points[-1] = start, end
-        return self._straight(points, free, tight if through else None) if len(points) > 1 else np.stack([start, end])
+        inner = free & (ndimage.distance_transform_edt(~self.out) > (radius + gap) / self.cell)  # only short pieces at its ends may run closer to the skin
+        return self._straight(points, inner, tight if through else None) if len(points) > 1 else np.stack([start, end])
 
     def _straight(self, points, free, shut=None):
         """Leaves corners out where a straight line is free. ``shut``: cubes inside parts; no line may pass more of them than the way it replaces."""

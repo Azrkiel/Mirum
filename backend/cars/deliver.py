@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import crash, flex
+from . import crash, flex, harsh, rivals
 from .tyres import SHOWN
 
 NOTE = ('A prediction, not a measurement, and not a car that is ready to build or to drive on a road. Not simulated: a crash at an angle, from the side or into a pole, and injuries, tyres above the speed that their makers test, how the air changes where the body bends, flutter, '
@@ -110,7 +110,7 @@ def scorecard(proof: dict, drawn: dict | None = None) -> str:
     good = sum(c['passed'] for c in proof['checks'])
     lines = [f'# {words(car)}', '', NOTE, '', '| | |', '|---|---|', *(f'| {a} | {b} |' for a, b in facts(proof)), '', '## What sets the top speed', '', '| Alone | km/h |', '|---|---|', *(f'| {k} | {v:.0f} |' for k, v in sorted(proof['limits'].items(), key=lambda q: q[1])), '',
              f'Of {proof["spread"]["tries"]} cars with other power, drag and losses inside their likely ranges, {proof["spread"]["beats_measured"]:.0%} are faster than {SHOWN * 3.6:.1f} km/h and {proof["spread"]["reaches_rated"]:.0%} reach {car.make.rated * 3.6:.0f} km/h.', '',
-             f'## Checks: {good} of {len(proof["checks"])} passed', '', '| Check | | |', '|---|---|---|', *(f'| {c["name"]} | {"ok" if c["passed"] else "**no**"} | {c["says"]} |' for c in proof['checks']), '', *(crashed(proof) if 'crash' in proof else []), *(bends(proof) if 'bent' in proof else []), '## Air, m2 of drag', '', '| Part | Track | Top speed |', '|---|---|---|',
+             f'## Checks: {good} of {len(proof["checks"])} passed', '', '| Check | | |', '|---|---|---|', *(f'| {c["name"]} | {"ok" if c["passed"] else "**no**"} | {c["says"]} |' for c in proof['checks']), '', *(crashed(proof) if 'crash' in proof else []), *(bends(proof) if 'bent' in proof else []), *(harsh.table(proof['bad days']) if 'bad days' in proof else []), *(rivals.table(proof['rivals']) if 'rivals' in proof else []), '## Air, m2 of drag', '', '| Part | Track | Top speed |', '|---|---|---|',
              *(f'| {k} | {v:.3f} | {d["fast"]["parts"].get(k, 0):.3f} |' for k, v in d['slow']['parts'].items()), '', '## Weight', '', '| Part | kg | How |', '|---|---|---|', *(f'| {q.name} | {q.kg:.1f} | {MADE[q.how]} |' for q in car.parts), f'| All | {car.mass:.1f} | with driver and half a tank |', '']
     if drawn and drawn.get('lost'):
         lines += ['## Not drawn, because no room was found', '', *(f'- {k}' for k in drawn['lost']), '']
@@ -128,7 +128,7 @@ def table(path: Path, rows: list[dict]) -> None:
 def record(car, solved=None) -> dict:
     out = {'made_by': 'mirum car', **car.record()}
     if solved:
-        out['solved'] = [{k: round(float(q[k]), 5) for k in ('drag', 'front', 'rear')} for q in solved]
+        out['solved'] = [{**{k: round(float(q[k]), 5) for k in ('drag', 'front', 'rear')}, **({'skirts': True} if q.get('skirts') else {})} for q in solved]
     return out
 
 

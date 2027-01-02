@@ -7,6 +7,7 @@ gears are searched together, because each of them changes what is best for the o
 mirum car                          # an hour or two on a laptop
 mirum car --effort quick           # some twenty minutes, for a first look
 mirum car --drive hybrid           # with electric motors, a battery and a generator on the exhaust
+mirum car --race --drive hybrid --fan yes --effort deep --log tries  # a car for the track alone; every design that it tries is kept in tries/
 mirum car --engine my/engine.json  # around an engine of yours (or several to pick from) instead of growing them first
 mirum car --log runs/first         # keep every car of the search, the losers too
 mirum car --near my-car runs/first # begin near earlier cars as well as from random ones
@@ -54,7 +55,16 @@ Four choices that a saved car can make in its `plan`; none is taken unless it is
 - `tyres`: `car` is the highest rating that a car tyre is reported to have, 530 km/h. `slick` is a racing slick: more grip, and no faster than 413 km/h. `both` is two sets of wheels, slicks for the lap and the sprint and the car tyre for the top speed. `record` is a tyre of the record cars on salt: far more speed, a narrow patch, less grip. `wish` is a car tyre for 600 km/h that nobody makes, to see what it would be worth. With another tyre the whole car is judged at that tyre's speed: power, cooling, side wind, a straight run.
 - `carbon`: engine frame, roll hoop, gearbox housing, cam covers and sump of carbon in place of steel, aluminium and magnesium, each only where its strength holds (`backend/cars/carbon.py`, which also says what stays metal and why).
 - `straight`: open pipes behind the turbochargers, without catalysts and silencer. The engine simulator works the engine out again with less pressure behind the turbine.
+- `race`: for closed tracks and records alone. Nothing for comfort, light or rain, plastic for glass, a lid for doors, a tank for three minutes at top speed in place of eight, and up to 5.6 m of length. A search for such cars (`Brief(race=True)`) also tries `seats: one`, a single seat in the middle.
 - A cold gas rocket is no part of the plan yet: `road.Runner` takes its push, its angle, its gas and how long that lasts, for the sprint.
+
+## An engine that is drawn with every part
+
+An engine grown by Mirum is a block with its heads, and its turbochargers, pumps and pipes get the room that the car has. Once somebody has drawn all of it (`backend/engines/complete`), the engine's numbers can carry what it really takes under `drawn`: its outline for the search, and for the drawing its room in cubes of 12 mm with the places where pipes end (`backend/cars/drawn.py`). Then the tank gets a pocket for the pumps, the rear axle and the wishbones stay behind the turbochargers, and every pipe, duct and wire of the car finds its way round the real engine.
+
+## Against the quickest real cars
+
+`backend/cars/rivals.py` holds published marks of race cars, tuned cars, dragsters and fan cars, each on its own test, and `against` drives a car on those that can be driven here. It says "yes" for a win only when the car still wins with the simulator 14 % off. Three race cars are there as the simulator sees them: a Formula 1 car comes out 14 to 21 % too slow on eight tracks, the 919 Hybrid Evo 13 % too slow at Spa, the McMurtry Speirling 5 % too quick at Hockenheim.
 
 ## How a car is judged
 
@@ -76,7 +86,20 @@ The simulator was held against real cars before it was used. See [how far off it
 
 ## 3D air on your own computer
 
-The last step solves the finalists' air in 3D when OpenFOAM is installed (`simpleFoam` on the path). Without it the learned estimate has the last word, and the scorecard says so. `--air` solves a saved car again.
+With a fan, the air of the track goes round the closed chamber under the car, and not through it. The skirts that close it are a wall in the wind: they turn a floor that pulled the car down into a box that the air goes over, and the suction on top then lifts it. In 3D air the hybrid with a fan and slicks loses 2.3 m² of downforce at the front axle that way, and 3.7 s a lap.
+
+So a car for the track alone may have a wall under its nose (`dam`), with its own shape from a ship's bow to a line along the skin (`keel`). It keeps the wind out of the gap in front of the skirts and wins back about 2.6 of the 3.7 s. Such cars have their own quick estimate (`fitted-walled.json`, `fit_air.py --walled`), learned from cars of the search that were solved in 3D. A solution that runs away, or that ends at a drag that no car has, is solved once more on slightly smaller cells.
+
+The search ends in four steps (`cars/search.py`):
+
+1. **Down the slopes** (`slide`). Random steps leave most kinds of car 4 to 20 s short of their best, so their order says little. The best car of every kind, the parked ones too, goes down the slopes of its time along the limits that it meets.
+2. **Short 3D air** (`qualify`). The leaders are solved roughly, which is good enough to sort them, and judged on a good and a bad day.
+3. **Short steps in long 3D air** (`refine`). A finalist is solved, set right under its skin, and taken down its slopes again with a learned air that now knows its solution, but only so far that this can be trusted. What comes out is solved next. The steps grow while the car gets better and shrink when it doesn't. At top speed nearly equal cars give answers 0.03 to 0.05 m² apart, so a finalist keeps its limits with that against it. At the end what sits under its skin is set once more for every answer that the air could give there, more in front and less behind too (`steady`).
+4. **Bad days** (`cars/harsh.py`) and **rivals** (`cars/rivals.py`). The scorecard says what the car does with cold tyres, a dead fan or an empty battery, and holds it against the quickest cars that anybody timed. A win counts only if it stands with the simulator as far off as it has been.
+
+With `--effort deep` the first step runs twice, and the learned air takes up the leaders' solutions in between. With `--log` every 3D solution is kept in `air.jsonl`. `python -m cars.tools.fit_air fit --log FOLDER` (and once more with `--walled`) then teaches them to the learned air for good.
+
+These steps use 3D air when OpenFOAM is installed (`simpleFoam` on the path). Without it the learned estimate has the last word, and the scorecard says so. `--air` solves a saved car again.
 
 ## What it is not
 

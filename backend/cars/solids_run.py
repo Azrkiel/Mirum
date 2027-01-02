@@ -116,7 +116,7 @@ def corner(car, end, made, travel=0.0) -> list:
     out.append(('pushrod', one(rod(low + way * 26, high - way * 14, r)), 'metal'))
     # rocker with spring and damper lying along the car
     s = made['coil']
-    along = -1.0
+    along = 1.0 if end == 'rear' and high[0] > c[0] else -1.0  # behind a pushrod that stands behind the axle
     pivot = high + np.array([0, -52.0, -8.0])
     long = s['long'] * MM
     for drop, down in ((d, w) for d in (0, 15, 30, 45) for w in range(0, 31, 5)):  # under a low nose the damper hangs lower and points down, as far as it has to
@@ -176,7 +176,7 @@ def running_gear(car, design) -> list:
             out += [(f'{end} left {name}', shape, colour), (f'{end} right {name}', mirrored(shape), colour)]
     # rack
     p = design['front']['points']['rod inner'] * MM
-    out.append(('steering rack', rod((p[0], -p[1] + 16, p[2]), (p[0], p[1] - 16, p[2]), 17).fuse(rod((p[0], 60, p[2]), (p[0], 260, p[2]), 32)).clean(), 'metal'))
+    out.append(('steering rack', rod((p[0], -p[1] + 16, p[2]), (p[0], p[1] - 16, p[2]), 17).fuse(rod((p[0], 60, p[2]), (p[0], min(p[1] - 30, 260), p[2]), 32)).clean(), 'metal'))
     for end in ('front', 'rear'):
         q = design[end]['points']['push high'] * MM
         r = 11
