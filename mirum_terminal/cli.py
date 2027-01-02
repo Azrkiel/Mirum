@@ -343,10 +343,20 @@ def draw_file(screen: Screen, path: Path, given: dict, *, title: str | None, roo
         finish_drawing(screen, folder, path, title, given, asks=False)
 
 
-def solidworks_file(screen: Screen, path: Path, *, root: Path | None) -> None:
-    """``mirum solidworks``: the script for a part Mirum made from a Reverie design, in its own folder, or of a design file."""
-    from . import solidworks
+def solidworks_file(screen: Screen, path: Path, *, root: Path | None, cores: int | None = None) -> None:
+    """``mirum solidworks``: the script for a part Mirum made from a Reverie design, in its own folder, or of a design file. For an engine that Mirum saved, a folder that makes all of it."""
+    from . import engines, solidworks
     path = path.expanduser().resolve()
+    if engines.is_engine(path):
+        folder, macro, made = engines.solidworks(path, root=root, cores=cores, say=screen.progress)
+        screen.settle()
+        screen.line(f'\n  {len(made.parts)} parts in {sum(count for count, _, _ in made.parts.values()):,} steps, and {made.pieces():,} pieces to put together')
+        for part, lines in made.left_out.items():
+            for line in lines:
+                screen.line(f'  {part}: {screen.dim(line)}')
+        screen.line(f'\n{screen.bold("Saved in")} {folder}')
+        screen.line(f'In {solidworks.OLDEST} or newer, close all files, open Tools > Macro > Run and choose {macro.name}. Keep the folder steps beside it. If SolidWorks stops, run it again: it goes on where it was.')
+        return
     if path.is_dir():
         found = sorted(path.glob('*.mir'))
         if len(found) != 1:
@@ -1061,8 +1071,9 @@ def parser() -> argparse.ArgumentParser:
     paper.add_argument('--title', help='the name on the drawing')
     paper.add_argument('--out', type=Path, metavar='FOLDER', help='where to save the drawing of a STEP file')
     _for_drawings(paper)
-    steps = sub.add_parser('solidworks', help='a script that rebuilds a part in SolidWorks, with steps you can edit')
-    steps.add_argument('path', type=Path, help='the folder of a part that Mirum made, or a Reverie design file (.mir)')
+    steps = sub.add_parser('solidworks', help='a script that rebuilds a part or a whole engine in SolidWorks, with steps you can edit')
+    steps.add_argument('path', type=Path, help='the folder of a part that Mirum made, or a Reverie design file (.mir); or an engine that mirum engine saved (engine.json, or its folder), to get every part of it put together')
+    steps.add_argument('--cores', type=int, help='how many cores to use for an engine')
     steps.add_argument('--out', type=Path, metavar='FOLDER', help='where to save it, instead of beside the design')
     wired = sub.add_parser('circuit', help='simulate a circuit: a KiCad project, a schematic (.kicad_sch) or a SPICE deck (.cir)')
     wired.add_argument('path', type=Path, help='the folder of a KiCad project, or the file')
@@ -1195,7 +1206,7 @@ def run(args, screen: Screen, store: Store) -> int:
     elif command == 'drawing':
         draw_file(screen, args.path, given, title=args.title, root=args.out, sizes=args.sizes)
     elif command == 'solidworks':
-        solidworks_file(screen, args.path, root=args.out)
+        solidworks_file(screen, args.path, root=args.out, cores=args.cores)
     elif command == 'circuit':
         from .circuits.simulate import simulate
         folder, good = simulate(args.path, analysis=args.run, models=args.models, root=args.out, screen=screen)

@@ -42,15 +42,29 @@ mirum solidworks my-part.mir --out some/folder
 An [engine drawn with every part](engines/complete.md) has hundreds of parts and thousands of pieces. It gets one
 macro and a folder of steps, and the macro makes each part, saves it, and puts all pieces in their places:
 
-```python
-from mirum_terminal.solidworks import engine
-
-engine.whole(tree, 'W18', engine.measure(tree)).write(Path('W18'))   # tree = whole.Engine(S).put(0.0)
+```bash
+mirum solidworks path/to/engine.json --out some/folder
 ```
 
-1. Keep `W18.swb` and the folder `steps` together, on a disk of your own computer.
+`engine.json` is what [`mirum engine`](engines/engine.md) saved; its folder will do too. Mirum proves the engine again, draws
+every part, and builds each once to know what every step should measure. That takes about as long as building the engine,
+so `--cores` says how many parts at once. The new folder has the macro, called after the engine (`W12.swb`), the steps, and
+`sizes.json`.
+
+- **`sizes.json` holds every size the parts were drawn from.** `mirum solidworks sizes.json` makes the very same engine
+  again. `engine.json` does not promise that: Mirum sizes the shafts, rods and pistons anew, and a later version that knows
+  more of the gas in a cylinder can come to other sizes.
+- It draws engines with three banks on one shaft, and says so of any other. `mirum engine` cannot be asked for three banks.
+  It finds them by chance, or they are put into `engine.json` by hand (`"spokes": 3` and a `"gap"` in degrees) and judged
+  again with `mirum engine`.
+- From Python, for a tree of your own: `engine.whole(tree, 'NAME', engine.measure(tree)).write(Path('NAME'))`, with `engine`
+  from `mirum_terminal.solidworks`.
+
+To run it:
+
+1. Keep the macro and the folder `steps` together, on a disk of your own computer.
 2. In SolidWorks, choose **Window > Close All**. SolidWorks cannot have two files of one name open.
-3. Run `W18.swb` with **Tools > Macro > Run** and press **OK** on the first message. The bar at the bottom of the window
+3. Run the macro with **Tools > Macro > Run** and press **OK** on the first message. The bar at the bottom of the window
    shows which part it is making.
 4. The parts and assemblies go to a new folder `SolidWorks` beside the macro. The whole engine is left open at the end.
 
@@ -120,8 +134,8 @@ The macro does not repeat these, which hold for every design:
 - Requirements (`require`) stay in Mirum.
 - A design that uses components gets no script. Nor does a part that took longer than a minute to build, until you ask
   for one with `mirum solidworks`.
-- `mirum solidworks` makes the script of one part. An assembly gets one only from Python, as
-  [above](#many-parts-at-once-and-how-they-go-together). SolidWorks also opens its STEP file as an assembly.
+- An assembly in Reverie gets no script from `mirum solidworks`, which takes one part or a whole engine. SolidWorks opens
+  its STEP file as an assembly, and from Python it goes as [above](#many-parts-at-once-and-how-they-go-together).
 - Only parts made from a Reverie design have steps. The rocket chamber, glider, equipment bay and dragsters do not.
 
 ## When it says that something is wrong
@@ -355,9 +369,8 @@ Only SolidWorks can show these:
   the part as it was, but no one has reported changing one;
 - that the finest measurement of SolidWorks agrees with Mirum on curved bodies, and that the compressor wheel is without
   its warning;
-- a whole engine, and how long its largest parts and its assemblies take. By the times of run 3, the 9,739 steps of a W18
-  take about an hour, if a step takes no longer in a large part;
-- `fillet`, `chamfer`, `shell`, `sweep`, `intersect`, `copy` and a linear `pattern`, which neither run had;
+- an engine other than that one, and a part that is opened again after it was saved on the way;
+- `fillet`, `chamfer`, `shell`, `sweep`, `intersect` and `copy`, which no run had;
 - any version other than 2027.
 
 ## Add a kind of step

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import re
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from multiprocessing import get_context
 from pathlib import Path
@@ -144,11 +144,15 @@ def _measure(source: bytes) -> dict | str:
         return f'{type(error).__name__}: {error}'
 
 
-def measure(tree, *, workers: int = 4) -> dict:
+def measure(tree, *, workers: int = 4, say=lambda text: None) -> dict:
     """What ``whole`` needs to know of every part, from Mirum's own build of each. Needs the CAD kernel, and takes a while."""
     parts = {name: part.text().encode() for name, part in tree.parts().items()}
     with ProcessPoolExecutor(workers, mp_context=get_context('spawn')) as pool:
-        found = dict(zip(parts, pool.map(_measure, parts.values())))
+        jobs = {pool.submit(_measure, source): name for name, source in parts.items()}
+        found = dict.fromkeys(parts)
+        for count, job in enumerate(as_completed(jobs), 1):
+            found[jobs[job]] = job.result()
+            say(f'Built {count} of {len(parts)} parts')
     wrong = [f'{name}: {said}' for name, said in found.items() if isinstance(said, str)]
     if wrong:
         raise ValueError('Mirum could not build ' + '; '.join(wrong))

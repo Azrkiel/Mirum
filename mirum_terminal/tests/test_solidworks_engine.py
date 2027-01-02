@@ -2,7 +2,9 @@
 
 Everything runs on the stand-in of ``pretend_solidworks.py``, with bodies as sample points: no SolidWorks and no CAD kernel.
 """
+import json
 import math
+import re
 
 import numpy as np
 import pytest
@@ -771,3 +773,70 @@ def test_wherever_solidworks_closes_while_it_puts_together_it_ends_as_in_one_go(
         if not broken:
             break
     assert fuse > 12
+
+
+# ------------------------------------------------------------------ the command
+
+@pytest.fixture(scope='module')
+def small():
+    """The numbers of an engine with six cylinders that is made up on the spot, and the engine as Mirum saves one."""
+    from engines import engine as judging
+    from engines.complete import sizes
+    from engines.layout import Layout
+    q, brief = Layout(3, 2, gap=80), judging.Brief(power=6e5)
+    v = judging.decode(np.full((1, len(judging.OPEN[q.kind])), .45), q, brief, True)
+    found = judging.judge(v, q, True, brief, detail=True)
+    return sizes.given(q, found, rpm_top=float(found['rpm'][0]) * 1.05), {**judging.record(v, 0, q, True, brief, 0), 'engines': 1}, found
+
+
+def test_the_command_makes_the_folder_of_a_whole_engine(made, small, tmp_path, monkeypatch, capsys):
+    from engines import prove
+    from engines.complete import whole
+
+    from mirum_terminal import cli
+    given_, saved, found = small
+    drawn = []
+
+    class Few:
+        """In place of hundreds of parts, four."""
+
+        def __init__(self, S):
+            drawn.append(S.g)
+
+        def put(self, angle):
+            assert angle == 0
+            return made.tree
+    monkeypatch.setattr(whole, 'Engine', Few)
+    monkeypatch.setattr(engine, 'measure', lambda tree, *, workers, say: made.measured)
+    monkeypatch.setattr(prove, 'strict', lambda *a, **k: (found, None))
+    (tmp_path / 'mine').mkdir()
+    (tmp_path / 'mine' / 'engine.json').write_text(json.dumps(saved))
+    assert cli.main(['solidworks', str(tmp_path / 'mine'), '--out', str(tmp_path / 'saved')]) == 0
+    folder, = (tmp_path / 'saved').iterdir()
+    assert folder.name.startswith('W6-solidworks-') and {f.name for f in folder.iterdir()} == {'W6.swb', 'steps', 'sizes.json'}
+    said = capsys.readouterr().out
+    assert '4 parts in' in said and '8 pieces to put together' in said and 'W6.swb' in said
+    # The sizes beside it give the same engine again, without proving it.
+    monkeypatch.setattr(prove, 'strict', None)
+    assert cli.main(['solidworks', str(folder / 'sizes.json'), '--out', str(tmp_path / 'again')]) == 0
+    again, = (tmp_path / 'again').iterdir()
+    assert all((again / 'steps' / f.name).read_bytes() == f.read_bytes() for f in (folder / 'steps').iterdir())
+    assert (again / 'sizes.json').read_text() == (folder / 'sizes.json').read_text() and drawn[0] == drawn[1] == json.loads(json.dumps(given_))
+    made.text = (folder / 'W6.swb').read_text()
+    made.files = {f'{HERE}steps\\{f.name}': f.read_text().splitlines() for f in (folder / 'steps').iterdir()}
+    program, app = Program(made.text), SolidWorks(made.kernel)
+    program.files, app.files, app.macro = made.files, made.files, HERE + 'W6.swb'
+    program.run(app)
+    assert program.said[-1].startswith('W6: 4 of 4 parts came out like in Mirum, and 8 of 8 pieces are in place.')
+
+
+@pytest.mark.parametrize('text, says', [('{}', 'not an engine that Mirum saved|Not an engine that Mirum saved'), ('no', 'not an engine that Mirum saved'),
+                                        ('{"bore": 80, "layout": {"rows": 2, "spokes": 3}}', 'does not hold the sizes of an engine'),
+                                        (None, 'three banks')])
+def test_the_command_says_in_words_what_it_cannot_make(small, text, says, tmp_path, capsys):
+    from mirum_terminal import cli
+    given_, _, _ = small
+    (tmp_path / 'sizes.json').write_text(text or json.dumps({**given_, 'layout': {'kind': 'crank', 'shafts': 1, 'rows': 6, 'spokes': 2, 'gap': 180.0}}))
+    assert cli.main(['solidworks', str(tmp_path / 'sizes.json'), '--out', str(tmp_path / 'out')]) == 1
+    out = capsys.readouterr()
+    assert re.search(says, out.out + out.err) and not (tmp_path / 'out').exists()
