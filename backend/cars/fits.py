@@ -105,6 +105,19 @@ def outside(car, parts) -> list[tuple[str, float]]:
     return sorted(out, key=lambda q: -q[1])
 
 
+_PANELS: dict = {}
+
+
+def _skin(parts) -> np.ndarray:
+    """Points all over the drawn panels, mm. Kept for the next question."""
+    mine = [s for n, s, c in parts if group(n, c) in SKIN]
+    key = tuple(id(s) for s in mine)
+    if key not in _PANELS:
+        _PANELS.clear()
+        _PANELS[key] = np.concatenate([_dots(s, 9.0, (0.3, 0.1)) for s in mine]), mine
+    return _PANELS[key][0]
+
+
 def holes(car, parts) -> list[tuple]:
     """Points of the skin, mm, where no panel is and nothing asks for an opening: (x, y, z). The air is solved round a whole skin, so the car has to have one."""
     from scipy.spatial import cKDTree
@@ -113,7 +126,7 @@ def holes(car, parts) -> list[tuple]:
     shell = car.shell()
     points = shell.grid(150, 121)[3:-3]
     points = np.concatenate([points, points * [1, -1, 1]]).reshape(-1, 3)
-    panels = np.concatenate([_dots(s, 9.0, (0.05, 0.02)) for n, s, c in parts if group(n, c) in SKIN])
+    panels = _skin(parts)
     gone = points[cKDTree(panels).query(points, distance_upper_bound=12.0)[0] > 12.0]
     for end, track, t in zip(('front', 'rear'), car.tracks, car.tyres):  # beside a wheel it is open from the tyre's middle outwards, and round its foot
         x, z, r = car.at[end] * MM, (t.outer / 2 + 0.012) * MM, (t.outer / 2 + 0.065) * MM
@@ -124,6 +137,12 @@ def holes(car, parts) -> list[tuple]:
         b = s.BoundingBox()
         near = ((gone > [b.xmin - 14, b.ymin - 14, b.zmin - 14]) & (gone < [b.xmax + 14, b.ymax + 14, b.zmax + 14])).all(1)
         gone = gone[~near]
+    for name, s, colour in parts:  # the triangles of a large flat panel can lie a centimetre from it: what is still open is asked again with narrower ones
+        if len(gone) and group(name, colour) in SKIN:
+            b = s.BoundingBox()
+            near = np.flatnonzero(((gone > [b.xmin - 14, b.ymin - 14, b.zmin - 14]) & (gone < [b.xmax + 14, b.ymax + 14, b.zmax + 14])).all(1))
+            if len(near):
+                gone = np.delete(gone, near[cKDTree(_dots(s, 9.0, (0.05, 0.02))).query(gone[near], distance_upper_bound=12.0)[0] <= 12.0], axis=0)
     return [tuple(q) for q in gone.round()]
 
 
@@ -158,7 +177,7 @@ def leaks(car, parts, most=10.0) -> list[tuple]:
 
 def rubs(car, parts) -> list[tuple]:
     """Where a front wheel at full lock, or any wheel at its stop, would touch the skin: (which wheel, degrees, mm up, mm3 or so of skin in its way)."""
-    panels = np.concatenate([_dots(s, 9.0, (0.05, 0.02)) for n, s, c in parts if group(n, c) in SKIN]) / MM
+    panels = _skin(parts) / MM
     out = []
     for end, track, t in zip(('front', 'rear'), car.tracks, car.tyres):
         for side in (1, -1):
