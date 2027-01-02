@@ -400,8 +400,32 @@ def qualify(leaders: list, solver, keep: int, *, pool, rounds=30, many=16, seed=
 
 
 def _tuned(job):
+    """Random steps, and then down the slopes along the limits: with so many limits in the way random steps alone stop a second or two short of it, each time somewhere else, and then one shape can't be told from the next."""
     step, rounds, many, seed = job
-    return tune(step, rounds=rounds, many=many, seed=seed)
+    step = tune(step, rounds=rounds, many=many, seed=seed)
+    try:
+        better = _sunk(step, [tuple(step['solved'])], 10)
+    except ValueError:  # no air or no room: nothing to follow
+        return step
+    return step if better['value'] >= step['value'] else {**step, **{k: better[k] for k in ('numbers', 'value')}, **_told(step['plan'], better['numbers'], tuple(step['solved']))}
+
+
+def _told(plan, u, solved) -> dict:
+    q = judge(Built(plan, decode(u)), solved=solved)
+    return {'time': q['time'], 'top': q['top'], 'bad': q['bad'], 'misses': {n: round(m, 3) for n, m in q['misses'].items() if m > 0.001}}
+
+
+def _sunk(step: dict, airs: list, rounds: int) -> dict:
+    """What sits under the skin, taken down its slopes along the limits in every one of these airs."""
+    from evolution import slopes
+    np.seterr(all='ignore')
+    plan, u = step['plan'], np.asarray(step['numbers'], float)
+
+    def hardest(u):
+        return max(score(plan, u, solved, whole=True) for solved in airs)
+    found = slopes.down(limited(plan, airs), u, rounds=rounds, again=0, free=np.isin(NAMES, inside(plan)))['numbers']
+    best = min((u, found), key=hardest)
+    return {**step, 'numbers': best, 'value': hardest(best)}
 
 
 SPARE = {'drag': 0.01, 'front': -0.04, 'rear': -0.04}  # m2 at top speed: three solutions of nearly the same car differ by so much, so a finalist keeps its limits with that against it
@@ -420,15 +444,7 @@ def unsure(found) -> list:
 
 def steady(step: dict, *, rounds=16) -> dict:
     """What sits under the skin of a finalist, set for every air that it could have (``unsure``) and not for one answer alone: down the slopes, along the limits in all of them."""
-    from evolution import slopes
-    np.seterr(all='ignore')
-    plan, airs, u = step['plan'], unsure(step['found']), np.asarray(step['numbers'], float)
-
-    def hardest(u):
-        return max(score(plan, u, solved, whole=True) for solved in airs)
-    found = slopes.down(limited(plan, airs), u, rounds=rounds, again=0, free=np.isin(NAMES, inside(plan)))['numbers']
-    best = min((u, found), key=hardest)
-    return {**step, 'numbers': best, 'value': hardest(best)}
+    return _sunk(step, unsure(step['found']), rounds)
 
 
 def slide(herd: list, *, pool, solved=None, count=32, rounds=14, say=lambda text: None) -> list:
