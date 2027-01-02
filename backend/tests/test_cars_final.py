@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from cars import air, drawn, flow, motor, rivals, road, suspension
+from cars import air, crash, drawn, flow, motor, rivals, road, suspension
 from cars.car import ALONE, BEHIND, NAMES, SEATS, Built, decode, read
 from cars.judge import judge
 from cars.search import Brief, allowed, random_plan
@@ -219,12 +219,13 @@ def test_a_car_for_two_keeps_its_limits_with_both_aboard():
     alone = Built(replace(PLAN, race=True), MIDDLE)
     both = Built(replace(alone.plan, passenger=True), MIDDLE)
     two = both.laden
-    assert two.mass == pytest.approx(alone.mass + 75) and two.kerb == pytest.approx(alone.kerb) and two.on_front > 0
-    assert alone.centre[0] != two.centre[0] and both.mass == alone.mass
+    assert two.mass == pytest.approx(both.mass + 75) and two.kerb == pytest.approx(both.kerb) and two.on_front > 0
+    assert alone.mass < both.mass < alone.mass + 2 and both.crash['front_wall'] > alone.crash['front_wall'] and alone.centre[0] != two.centre[0]  # crash tubes that stop both
+    assert all(crash.crash(two)[end]['cases'][1]['used'] <= 1 for end in ('front', 'rear'))
     for end, share in (('front', lambda c: c.on_front), ('rear', lambda c: 1 - c.on_front)):  # the same springs
         assert two.v[f'stiff_{end}'] ** 2 * two.mass * share(two) == pytest.approx(both.v[f'stiff_{end}'] ** 2 * both.mass * share(both))
     a, b = judge(alone, detail=True), judge(both, detail=True)
-    assert (a['lap'], a['back'], a['mass']) == (b['lap'], b['back'], b['mass']) and 'laden' not in a
+    assert b['lap'] == pytest.approx(a['lap'], rel=1e-3) and b['back'] == pytest.approx(a['back'], rel=2e-3) and 'laden' not in a
     assert b['laden']['lap'] > b['lap'] and b['laden']['back'] > b['back'] and b['bad'] >= a['bad'] and b['value'] >= a['value']
     assert b['misses']['front brakes, with a passenger'] > b['misses']['front brakes']
     assert not any('inside the skin, with' in name for name in b['misses'])  # what weight has no say in

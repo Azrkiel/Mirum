@@ -46,6 +46,7 @@ def tub(car) -> dict:
 
 def crash(car) -> dict:
     """Head on at 56 km/h into a wall, 50 km/h from behind, and rolled over. Energy that has to go into tubes, over the length that is free for it: ``crash.py`` makes the walls of the tubes from that, and plays the crash through."""
+    from .car import PERSON
     a = car.at
     free = a['front_engine'][0] - 0.02 if 'front_engine' in a else a['feet'] - 0.08
     hard = 0.12  # cooler, lamps, what does not fold
@@ -60,7 +61,7 @@ def crash(car) -> dict:
     car.__dict__['crash'] = {**crashes.tubes(1300.0, crush, long, behind, back), **room}
     weight = sum(q.kg for q in type(car).parts.func(car))
     del car.__dict__['crash']
-    return {**crashes.tubes(1.01 * weight, crush, long, behind, back), **room}
+    return {**crashes.tubes(1.01 * (weight + (PERSON if car.plan.passenger else 0.0)), crush, long, behind, back), **room}  # strong enough for everybody who can sit in it
 
 
 def people(car, mass: float) -> dict:
