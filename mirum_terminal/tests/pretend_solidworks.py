@@ -426,6 +426,8 @@ class Body(Thing):
         f, k = self.key
         if self.doc.app.same_names:
             return 'Body'
+        if self.key in self.doc.called:
+            return self.doc.called[self.key]
         return f'{f.Name}[{k + 1}]' if (f, 1) in self.doc.shapes else f.Name
 
     def GetExtremePoint(self, x, y, z, px, py, pz):
@@ -484,6 +486,7 @@ class SketchManager(Thing):
 
     def InsertSketch(self, rebuild):
         doc = self.doc
+        doc.app.burn()
         if doc.app.drew:
             doc.app.drew(doc)
         if self.ActiveSketch is not None:
@@ -910,6 +913,8 @@ class PartDoc(Thing):
         self.features, self.selection, self.shapes, self.counts, self.hidden = [], [], {}, {}, []
         self.sizes: dict = {}  # body: what it was made of and measured, because measuring takes long
         self.spent: set = set()  # bodies that a feature has used up
+        self.called: dict = {}  # bodies with another name than that of their feature
+        self.saved: dict = {}  # path: what was there when it was saved
         self.SketchManager, self.FeatureManager = SketchManager(self), FeatureManager(self)
         self.SelectionManager, self.Extension = SelectionManager(self), Extension(self)
         self.equations = EquationMgr(self)
@@ -936,7 +941,20 @@ class PartDoc(Thing):
 
     # ---------------------------------------------------------- how it works inside
 
+    def keep(self, path):
+        self.saved[path] = list(self.features), dict(self.shapes), set(self.spent), dict(self.counts), list(self.hidden), dict(self.called)
+
+    def restore(self, path, app):
+        """As it is when the file is opened by another SolidWorks: what came after it was saved is gone."""
+        features, shapes, spent, counts, hidden, called = self.saved[path]
+        self.features, self.shapes, self.spent, self.counts = list(features), dict(shapes), set(spent), dict(counts)
+        self.hidden, self.called, self.selection, self.app, self.path = list(hidden), dict(called), [], app, path
+        self.SketchManager, self.FeatureManager = SketchManager(self), FeatureManager(self)
+        if app.renames:
+            self.called = {key: f'Body{k}' for k, key in enumerate(key for key in self.shapes if key not in self.spent)}
+
     def add(self, name, kind, **more):
+        self.app.burn()
         self.counts[name] = self.counts.get(name, 0) + 1
         self.features.append(Feature(self, f'{name}{self.counts[name]}', kind, **more))
         return self.features[-1]
@@ -981,6 +999,9 @@ class PartDoc(Thing):
 
     def FirstFeature(self):
         return self.features[0]
+
+    def FeatureByName(self, name):
+        return next((f for f in self.features if f.Name == name and name not in self.app.loses), None)
 
     def ClearSelection2(self, everything):
         self.selection = []
@@ -1123,9 +1144,9 @@ class AssemblyDoc(Thing):
 
     def __init__(self, app):
         self.app, self.components, self.selection, self.fixed, self.path = app, [], [], [], None
-        self.Extension = Extension(self)
+        self.Extension, self.FeatureManager, self.SketchManager = Extension(self), FeatureManager(self), SketchManager(self)
 
-    select = PartDoc.select
+    select, ActiveView = PartDoc.select, PartDoc.ActiveView
     GetTitle, GetPathName, GetNext = PartDoc.GetTitle, PartDoc.GetPathName, PartDoc.GetNext
     ClearSelection2, ShowNamedView2, ViewZoomtofit2 = PartDoc.ClearSelection2, PartDoc.ShowNamedView2, PartDoc.ViewZoomtofit2
 
@@ -1133,6 +1154,7 @@ class AssemblyDoc(Thing):
         assert len(transforms) == 16 * len(names) and len(systems) == len(names) and not any(systems)
         if 'AddComponents3' in self.app.refuse:
             return None
+        self.app.burn()
         for k, name in enumerate(names):
             a = transforms[16 * k:16 * k + 16]
             assert a[12] == 1 and not any(a[13:])
@@ -1148,6 +1170,7 @@ class AssemblyDoc(Thing):
         return name
 
     def FixComponent(self):
+        self.app.burn()
         self.fixed += [c for c, _, _ in self.selection]
 
     FixComponent.gives_nothing = True
@@ -1215,7 +1238,8 @@ class SolidWorks(Thing):
     CommandInProgress = False
 
     def __init__(self, kernel, *, contrary=False, shy=False, casts=True, silent=(), refuse=(), language='en', template=8, unit=3,
-                 same_names=False, most=10**6, awkward=None, swollen=1.0, faults=None, rough=None, leak=0, made=0, patience=10**6, stubborn=None):
+                 same_names=False, most=10**6, awkward=None, swollen=1.0, faults=None, rough=None, leak=0, made=0, patience=10**6, stubborn=None,
+                 fuse=None, renames=False, loses=()):
         self.kernel, self.contrary, self.shy, self.casts = kernel, contrary, shy, casts
         self.silent, self.refuse, self.template = set(silent), set(refuse), template
         self.same_names, self.most, self.awkward = same_names, most, awkward
@@ -1224,6 +1248,8 @@ class SolidWorks(Thing):
         self.stubborn, self.says = stubborn, []
         self.closing = None  # what is called when a file is closed
         self.drew = None  # what is called when a sketch is opened or closed
+        self.fuse = fuse  # after how many of its calls (sketches, features, files, pieces) SolidWorks closes by itself
+        self.renames, self.loses = renames, loses  # bodies get new names when a file is opened, and features not found then
         self.toggles, self.unit = {10: True, 100: True}, unit
         self.names = {k: v for k, v in zip(('Front', 'Top', 'Right'), {
             'en': ('Front Plane', 'Top Plane', 'Right Plane'), 'de': ('Ebene vorne', 'Ebene oben', 'Ebene rechts')}[language])}
@@ -1244,10 +1270,21 @@ class SolidWorks(Thing):
     def keep(self, doc, path):
         if 'save' in self.refuse or path in self.refuse:
             return False
-        doc.path, self.disk[path] = path, doc
-        self.opened.add(path)
+        self.disk[path] = None  # half written
         self.files[path] = []
+        self.burn()
+        doc.path, self.disk[path] = path, doc
+        if isinstance(doc, PartDoc):
+            self.opened.discard(next((p for p in self.opened if self.disk.get(p) is doc), None))
+            doc.keep(path)
+        self.opened.add(path)
         return True
+
+    def burn(self):
+        if self.fuse is not None:
+            self.fuse -= 1
+            if self.fuse < 0:
+                raise Gone('SolidWorks has encountered a problem and needs to close.')
 
     @property
     def GetFirstDocument(self):
@@ -1266,9 +1303,13 @@ class SolidWorks(Thing):
 
     def OpenDoc6(self, path, kind, options, config, errors, warnings):
         assert options == 1 and kind == (2 if path.endswith('.SLDASM') else 1)
-        if path in self.disk:
+        self.burn()
+        doc = self.disk.get(path) if path in self.files or path.endswith('.SLDASM') else None
+        if doc is not None:
             self.opened.add(path)
-        return self.disk.get(path), (0, 0)
+            if path in getattr(doc, 'saved', ()):
+                doc.restore(path, self)
+        return doc, (0, 0)
 
     OpenDoc6.outs = (4, 5)
 
@@ -1314,6 +1355,7 @@ class SolidWorks(Thing):
         self.toggles[which] = on
 
     def NewDocument(self, template, paper, width, height):
+        self.burn()
         self.made += 1
         if self.made > self.patience:
             raise Gone('SolidWorks has encountered a problem and needs to close.')

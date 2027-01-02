@@ -37,6 +37,7 @@ Dim NewOnes() As Object
 Dim NewCount As Long
 Dim BodyTags() As Variant
 Dim Bases(3) As Object
+Dim Planes As Object
 
 Dim FeatureNames() As String
 Dim Features() As Object
@@ -269,6 +270,10 @@ Sub Start(ByVal count As Long)
         Exit Sub
     End If
     Millimetres 0
+    AskNothing 0
+End Sub
+
+Sub AskNothing(ByVal n As Long)
     ' Stops the box that asks for a value each time a dimension is added.
     AskSize = App.GetUserPreferenceToggle(10)
     App.SetUserPreferenceToggle 10, False
@@ -305,6 +310,7 @@ Sub Forget(ByVal n As Long)
     NewCount = 0
     Set LastFeature = Nothing
     Set Known = Nothing
+    Set Planes = Nothing
     ' What is left here would hold on to the part before, also after it is closed.
     Set Sketch = Nothing
     Set ToSketch = Nothing
@@ -322,6 +328,7 @@ Sub Forget(ByVal n As Long)
     On Error Resume Next
     Set Known = CreateObject("Scripting.Dictionary")
     Quick = Not Known Is Nothing
+    Set Planes = CreateObject("Scripting.Dictionary")
 End Sub
 
 ' Equations read a plain number in the units of the part, and a new part has the units of its template, such as inches.
@@ -547,7 +554,17 @@ Function OffsetPlane(ByVal id As String, ByVal axis As Long, ByVal at As Double,
     Dim along As Double
     Dim turn As Long
     Dim ok As Boolean
+    Dim where1 As String
     Set OffsetPlane = Nothing
+    ' A plane that is there already does for every sketch in it, unless its distance follows a size of its own. An engine
+    ' block has 348 sketches in 40 planes.
+    where1 = axis & "|" & at
+    If expr = "" And Not Planes Is Nothing Then
+        If Planes.Exists(where1) Then
+            Set OffsetPlane = Features(FeatureIndex(Planes.Item(where1)))
+            Exit Function
+        End If
+    End If
     For turn = 1 To 2
         Part.ClearSelection2 True
         ok = BasePlane(axis).Select2(False, 0)
@@ -563,6 +580,9 @@ Function OffsetPlane(ByVal id As String, ByVal axis As Long, ByVal at As Double,
                 If Abs(along - at / 1000) < 0.0000001 Then
                     Keep id, f
                     Drive f, Abs(at) / 1000, expr, False
+                    If expr = "" And Not Planes Is Nothing Then
+                        Planes.Add where1, id
+                    End If
                     Set OffsetPlane = f
                     Exit Function
                 End If

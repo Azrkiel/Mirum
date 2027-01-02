@@ -23,7 +23,7 @@ LONGEST_LINE, LONGEST_NAME, LONGEST_SUB, MOST_PARAMS = 1023, 255, 64_000, 60
 BUILT_IN = {'abs': 1, 'sqr': 1, 'atn': 1, 'sin': 1, 'cos': 1, 'int': 1, 'len': 1, 'lcase': 1, 'left': 2, 'right': 2, 'instr': 2,
             'instrrev': 2, 'isarray': 1, 'ubound': 1, 'lbound': 1, 'clng': 1, 'cstr': 1, 'split': 2, 'val': 1, 'createobject': 1,
             'eof': 1, 'dir': 1, 'replace': 3, 'timer': None, 'application': None, 'vbcrlf': None, 'vbtab': None, 'vbcr': None, 'vblf': None, 'err': None,
-            'msgbox': None, 'doevents': None, 'mkdir': None, 'append': None, 'output': None}
+            'msgbox': None, 'doevents': None, 'mkdir': None, 'rmdir': None, 'kill': None, 'str': 1, 'append': None, 'output': None}
 # What a macro may declare of Windows: the library, its arguments, and what it gives.
 WINDOWS = {'getcurrentprocess': ('kernel32', [], 'longptr'), 'getguiresources': ('user32', ['longptr', 'long'], 'long')}
 
@@ -641,7 +641,7 @@ class _Frame:
             t.take()
             self.program.said.append(_string(self.value(t)))
             self.finished(t)
-        elif w[0] in ('open', 'print', 'close', 'line', 'mkdir'):
+        elif w[0] in ('open', 'print', 'close', 'line', 'mkdir', 'rmdir', 'kill'):
             self.file(t, w[0])
         elif w == ['doevents']:
             pass
@@ -667,6 +667,18 @@ class _Frame:
         files, handles = self.program.files, self.program.handles
         if word == 'mkdir':
             self.program.folders.add(self.value(t))
+            return self.finished(t)
+        if word == 'rmdir':
+            path = self.value(t)
+            if path not in self.program.folders or any(p.startswith(path + '\\') for p in files):
+                raise BasicError('Path/File access error', 75)
+            self.program.folders.discard(path)
+            return self.finished(t)
+        if word == 'kill':
+            path = self.value(t)
+            if path not in files:
+                raise BasicError('File not found', 53)
+            del files[path]
             return self.finished(t)
         if word == 'line':
             t.expect('input')
@@ -979,7 +991,7 @@ class _Frame:
         files = self.program.files
         made = {'cos': (1, lambda x: math.cos(_number(x))), 'sin': (1, lambda x: math.sin(_number(x))),
                 'int': (1, lambda x: math.floor(_number(x))), 'clng': (1, lambda x: _long(float(x) if isinstance(x, str) else x)),
-                'cstr': (1, _string), 'split': (2, lambda s, by: _given(_string(s).split(by))), 'val': (1, _val),
+                'cstr': (1, _string), 'str': (1, lambda x: f' {_number(x):.15g}'.replace(' -', '-')), 'split': (2, lambda s, by: _given(_string(s).split(by))), 'val': (1, _val),
                 'createobject': (1, _object), 'eof': (1, lambda n: self.program.handles[n][2] >= len(files[self.program.handles[n][0]])),
                 'dir': (1, lambda p: p.rsplit('\\', 1)[-1] if p in files else ''), 'replace': (3, lambda s, a, b: s.replace(a, b)),
                 'instrrev': (2, lambda s, x: _string(s).rfind(_string(x)) + 1), 'abs': (1, lambda x: abs(_number(x))), 'sqr': (1, lambda x: math.sqrt(_number(x))),
@@ -1027,6 +1039,13 @@ class Dictionary:
 
     def Item(self, key):
         return self.held[key]
+
+    @property
+    def Count(self):
+        return len(self.held)
+
+    def Keys(self):
+        return list(self.held)
 
     def Count(self):
         return len(self.held)

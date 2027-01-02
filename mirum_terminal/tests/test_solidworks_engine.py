@@ -625,3 +625,149 @@ def test_a_curve_gets_enough_points_that_any_spline_through_them_is_the_same(far
             spots = other.at(np.linspace(0, other.t[-1], 200))
             off = np.sqrt(((spots[:, None] - mine[None]) ** 2).sum(-1)).min(1)
             assert off.max() < 2 * close + curve.t[-1] / 2000
+
+
+# ------------------------------------------------------------------ a long part that is saved on the way
+
+def rack(p):
+    """More than a hundred steps, with turned, moved, grouped and repeated bodies that wait for the last ones."""
+    plate = p.box((0, 60), (0, 40), (0, 6))
+    pegs = [p.cyl(1.5 + k / 40, 0, 12, at(4 + 5 * (k % 11), 4 + 7 * (k // 11), 0)) for k in range(50)]
+    arm = p.move(p.box((0, 30), (0, 10), (-3, 3)), at(4, 2, 1) @ turn('Z', 30) @ turn('X', 20))
+    row = p.row(p.cyl(2, 0, 20, at(5, 38, 0)), 4, 12)
+    p.cut(p.join(plate, p.group(arm, row)), p.group(*pegs))
+
+
+@pytest.fixture(scope='module')
+def long(tmp_path_factory):
+    tree = Group('whole')
+    tree.put(part('rack', rack), at(0, 0, 0))
+    tree.put(part('lobe', lobe), at(90, 0, 0))
+    made = Made(tree).at(tmp_path_factory.mktemp('long') / 'out')
+    assert made.folder.parts['rack'][0] > 100 and made.run().startswith('Test: 2 of 2') and len([line for line in made.new if 'saved after' in line]) >= 2
+    return made, ends(made)
+
+
+def ends(made):
+    """What the finished part is: every feature with its sizes, and the bodies that are left."""
+    doc = made.disk[HERE + 'SolidWorks\\rack.SLDPRT']
+    return ([(f.Name, f.kind, [(d.Name, d.SystemValue) for d in f.dimensions]) for f in doc.features],
+            [made.kernel.measure(b.shape) for b in doc.bodies()])
+
+
+def afresh(made):
+    made.files = {k: v for k, v in made.files.items() if '\\steps\\' in k}
+    made.disk = {}
+
+
+def stops(made, fuse, **more):
+    """One run that SolidWorks breaks off after so many calls. False when it got to the end before."""
+    was = len(made.files.get(HERE + 'report.txt', []))
+    try:
+        made.run(fuse=fuse, **more)
+    except Gone:
+        made.new = made.files.get(HERE + 'report.txt', [])[was:]
+        return True
+    return False
+
+
+@pytest.mark.parametrize('renames', [False, True])
+def test_wherever_solidworks_closes_in_a_long_part_it_ends_as_in_one_go(long, renames):
+    made, whole = long
+    for at_ in range(renames * 17, 400, 31):
+        afresh(made)
+        broken = stops(made, at_)
+        assert made.run(renames=renames).startswith('Test: 2 of 2'), (at_, made.said)
+        assert ends(made) == whole, at_
+        assert not any('partway' in f for f in made.files)
+        if not broken:
+            break
+        saved = [r.split('\t') for r in made.files[HERE + 'progress.txt'] if r.startswith('saved\track')]
+        assert at_ < 150 or saved
+    assert not broken
+
+
+def test_it_goes_on_from_the_last_save_through_many_stops(long):
+    made, whole = long
+    afresh(made)
+    said = []
+    while stops(made, 90, renames=True):
+        said += [line for line in made.new if 'goes on after' in line]
+        assert len(said) < 9
+    assert len(said) >= 2 and made.said.startswith('Test: 2 of 2') and ends(made) == whole
+
+
+def saved_twice(made):
+    afresh(made)
+    for fuse in range(120, 400, 7):
+        afresh(made)
+        assert stops(made, fuse)
+        rows = [r.split('\t') for r in made.files[HERE + 'progress.txt'] if r.startswith('saved')]
+        if len(rows) == 2:
+            return [HERE + f'partway\\rack_partway_{r[5]}' for r in rows]
+    raise AssertionError('never saved twice')
+
+
+@pytest.mark.parametrize('harm, says', [('text', 'the text beside it is not whole'), ('part', 'did not open it'), ('both', None), ('bodies', 'bodies and not')])
+def test_a_save_that_is_not_whole_is_left_alone(long, harm, says):
+    made, whole = long
+    older, newest = saved_twice(made)
+    back = made.files[older + '.txt'][0].split('\t')[1]
+    if harm == 'text':
+        del made.files[newest + '.txt'][-1]
+    elif harm == 'part':
+        made.disk[newest + '.SLDPRT'] = None
+    elif harm == 'both':
+        for f in (older, newest):
+            del made.files[f + '.SLDPRT'], made.disk[f + '.SLDPRT']
+    else:
+        text = made.files[newest + '.txt']
+        text[0] = '\t'.join([*text[0].split('\t')[:3], '99', *text[0].split('\t')[4:]])
+    assert made.run().startswith('Test: 2 of 2') and ends(made) == whole
+    report = '\n'.join(made.new)
+    assert (says is None) == ('is left alone' not in report) and (says is None or says in report)
+    assert (f'goes on after the {back} steps' in report) == (harm != 'both') and ('goes on' in report) == (harm != 'both')
+
+
+def test_a_step_that_is_gone_from_what_was_saved_matters_only_when_it_is_still_needed(long):
+    made, whole = long
+    older, newest = saved_twice(made)
+    names = [r.split('\t')[1] for r in made.files[newest + '.txt'] if r.startswith('feature')]
+    assert made.run(loses={names[1]}).startswith('Test: 2 of 2') and 'is left alone' not in '\n'.join(made.new) and ends(made) == whole
+
+
+def test_stops_count_against_a_part_only_where_it_got_no_further(long):
+    made, whole = long
+    afresh(made)
+    for _ in range(3):
+        assert stops(made, 20)
+    assert 'rack: left out, because SolidWorks stopped three times at the same place in it' in made.run()
+    saved_twice(made)
+    assert stops(made, 9) and stops(made, 9)
+    assert made.run().startswith('Test: 2 of 2') and ends(made) == whole
+
+
+def test_it_asks_to_close_a_part_that_was_saved_on_the_way(long):
+    made, _ = long
+    saved_twice(made)
+    program, app = Program(made.text), SolidWorks(made.kernel)
+    program.files = app.files = made.files
+    app.disk, app.macro = made.disk, HERE + 'Test.swb'
+    app.opened = {f for f in made.files if f.endswith('.SLDPRT') and 'partway' in f}
+    program.run(app)
+    assert 'is still open in SolidWorks from an earlier run' in program.said[-1]
+
+
+def test_wherever_solidworks_closes_while_it_puts_together_it_ends_as_in_one_go(made):
+    made.run()
+    rows = [r for r in made.files[HERE + 'progress.txt'] if r.split('\t')[1] in made.folder.parts]
+    parts = dict(made.files), dict(made.disk)
+    for fuse in range(200):
+        made.files, made.disk = ({k: v for k, v in kept.items() if not k.endswith('.SLDASM')} for kept in parts)
+        made.files[HERE + 'report.txt'] = []
+        made.rows(list(rows))
+        broken = stops(made, fuse)
+        assert made.run().startswith(ALL) and made.built() == [] and made.where() == made.belongs(), fuse
+        if not broken:
+            break
+    assert fuse > 12

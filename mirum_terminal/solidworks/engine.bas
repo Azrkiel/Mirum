@@ -31,6 +31,12 @@ Dim Resting As Boolean
 Dim PartRows As Long
 Dim RowsThen As Object
 Dim LastDrawn As Double
+Dim Saves As Object
+Dim SavedNumber As Long
+Dim SavedStep As Long
+Dim SavedTime As Double
+Dim SaveTook As Double
+Dim SaveOff As Boolean
 
 Dim Asm As Object
 Dim AsmName As String
@@ -121,6 +127,7 @@ Sub ReadProgress(ByVal n As Long)
     Set Progress = CreateObject("Scripting.Dictionary")
     Set Started = CreateObject("Scripting.Dictionary")
     Set RowsThen = CreateObject("Scripting.Dictionary")
+    Set Saves = CreateObject("Scripting.Dictionary")
     If Dir(Folder & "progress.txt") = "" Then
         Exit Sub
     End If
@@ -131,7 +138,17 @@ Sub ReadProgress(ByVal n As Long)
         If UBound(w) >= 2 Then
             If w(0) = "start" Then
                 CountUp Started, w(1) & w(2), 1
+            ElseIf w(0) = "saved" Then
+                ' It got further than before, so what stopped it until here does not count against the part.
+                If Started.Exists(w(1) & w(2)) Then
+                    Started.Remove w(1) & w(2)
+                End If
+                Started.Add w(1) & w(2), 0
+                KeepSave w(1) & w(2), w(5)
             Else
+                If Saves.Exists(w(1) & w(2)) Then
+                    Saves.Remove w(1) & w(2)
+                End If
                 If Progress.Exists(w(1)) Then
                     Progress.Remove w(1)
                 End If
@@ -234,6 +251,7 @@ Sub OnePart(ByVal name As String, ByVal steps As Long, ByVal tag As String, ByVa
     Dim how As String
     Dim says As String
     Dim here As Long
+    Dim from As Long
     PartCount = PartCount + 1
     path = Folder & "SolidWorks\" & name & ".SLDPRT"
     If DoneBefore(name, tag, name & ".SLDPRT") Then
@@ -250,7 +268,7 @@ Sub OnePart(ByVal name As String, ByVal steps As Long, ByVal tag As String, ByVa
         Exit Sub
     End If
     If CountOf(Started, name & tag) > 2 Then
-        says = name & ": left out, because SolidWorks stopped three times while it was being made."
+        says = name & ": left out, because SolidWorks stopped three times at the same place in it."
         SetDone "none", name, tag, 0, says
         PartsNew = PartsNew + 1
         Problem says
@@ -266,9 +284,16 @@ Sub OnePart(ByVal name As String, ByVal steps As Long, ByVal tag As String, ByVa
     ' Each step is written down before it is made, so that the report shows where SolidWorks was if it closes.
     StepLog = Folder & "report.txt"
     began = Timer
-    Forget 0
-    Carry = True
-    Start steps
+    from = GoOnFrom(name, tag, steps)
+    If from = 0 Then
+        Forget 0
+        Carry = True
+        Start steps
+    End If
+    SavedStep = from
+    SavedTime = Timer
+    SaveTook = 0
+    SaveOff = steps < 100
     Newest1 = NumberOf(Part)
     If Halted Then
         StopAll = True
@@ -279,11 +304,21 @@ Sub OnePart(ByVal name As String, ByVal steps As Long, ByVal tag As String, ByVa
     Open Folder & "steps\" & name & ".txt" For Input As #2
     Do While Not EOF(2)
         Line Input #2, text
-        If Not Halted Or Left(text, 5) = "Done" & vbTab Then
+        If here < from Then
+            ' Made in a run before.
+            If Left(text, 5) = "Done" & vbTab Then
+                here = here + 1
+            End If
+        ElseIf Not Halted Or Left(text, 5) = "Done" & vbTab Then
             TryLine text
             If Left(text, 5) = "Done" & vbTab Then
                 here = here + 1
                 StepBusy here
+                If Not SaveOff And here < steps Then
+                    If TimeToSave(here) Then
+                        SavePartway name, tag, here
+                    End If
+                End If
             End If
         End If
     Loop
@@ -322,7 +357,478 @@ Sub OnePart(ByVal name As String, ByVal steps As Long, ByVal tag As String, ByVa
     End If
     SetDone how, name, tag, StepsDone, says
     ClosePart 0
+    ClearPartway name
 End Sub
+
+' ---------------------------------------------------------------- saved on the way
+
+' SolidWorks can close by itself at any step. So a long part is saved on the way, in the folder "partway", and the next
+' run opens what was saved last and goes on from there. Each time there are two files: the part, and beside it a text with
+' what this macro knows of it, such as which body each step left. Only when both are there does progress.txt get its row.
+' Every save has a name of its own, and the one before stays until the next is done, so a broken one never replaces a good one.
+
+Function Partway(ByVal name As String, ByVal number As Long) As String
+    Partway = Folder & "partway\" & name & "_partway_" & number
+End Function
+
+' The numbers of what was saved of a part, the newest last.
+Sub KeepSave(ByVal key As String, ByVal number As String)
+    Dim old As String
+    old = ""
+    If Saves.Exists(key) Then
+        old = Saves.Item(key)
+        Saves.Remove key
+    End If
+    Saves.Add key, old & "|" & number
+End Sub
+
+' After fifty steps or twenty seconds, but never so often that saving takes more than a fifth of the time.
+Function TimeToSave(ByVal here As Long) As Boolean
+    Dim s As Double
+    s = Timer - SavedTime
+    If s < 0 Then
+        s = s + 86400
+    End If
+    TimeToSave = (here - SavedStep >= 50 Or s >= 20) And s >= 4 * SaveTook
+End Function
+
+Sub SavePartway(ByVal name As String, ByVal tag As String, ByVal here As Long)
+    Dim began As Double
+    Dim path As String
+    Dim ok As Boolean
+    On Error GoTo Bad
+    began = Timer
+    Doing = "saving the part on the way"
+    On Error Resume Next
+    MkDir Folder & "partway"
+    On Error GoTo Bad
+    ' A number that a broken save has used is passed over.
+    SavedNumber = SavedNumber + 1
+    Do While Dir(Partway(name, SavedNumber) & ".SLDPRT") <> ""
+        SavedNumber = SavedNumber + 1
+    Loop
+    path = Partway(name, SavedNumber)
+    Part.ClearSelection2 True
+    Faster False
+    ok = SaveDoc(Part, path & ".SLDPRT")
+    Faster True
+    If ok Then
+        WriteDown path & ".txt", here
+        SetDone "saved", name, tag, here, CStr(SavedNumber)
+        KeepSave name & tag, CStr(SavedNumber)
+        AddLine Folder & "report.txt", "  saved after " & here & " steps"
+        ClearSave name, SavedNumber - 2
+    Else
+        SaveOff = True
+        AddLine Folder & "report.txt", "  not saved on the way"
+    End If
+    SavedStep = here
+    SavedTime = Timer
+    SaveTook = Timer - began
+    Exit Sub
+Bad:
+    ' The part itself goes on.
+    Close #4
+    Faster True
+    SaveOff = True
+    AddLine Folder & "report.txt", "  not saved on the way: " & Err.Description
+End Sub
+
+Sub ClearSave(ByVal name As String, ByVal number As Long)
+    If number > 0 Then
+        On Error Resume Next
+        Kill Partway(name, number) & ".SLDPRT"
+        Kill Partway(name, number) & ".txt"
+    End If
+End Sub
+
+Sub ClearPartway(ByVal name As String)
+    Dim k As Long
+    For k = 1 To SavedNumber
+        ClearSave name, k
+    Next k
+    SavedNumber = 0
+    On Error Resume Next
+    RmDir Folder & "partway"
+End Sub
+
+' A number with a point, whatever the language of Windows is, as Val reads it.
+Function Num(ByVal value As Double) As String
+    Num = Str(value)
+End Function
+
+Function KeyText(ByVal key As Variant) As String
+    KeyText = Num(key(0)) & vbTab & Num(key(1)) & vbTab & Num(key(2)) & vbTab & Num(key(3))
+End Function
+
+Function KeyFrom(ByVal w As Variant) As Variant
+    Dim key(3) As Double
+    Dim k As Long
+    For k = 0 To 3
+        key(k) = Val(w(2 + k))
+    Next k
+    KeyFrom = key
+End Function
+
+Function OneLine(ByVal text As String) As String
+    OneLine = Replace(Replace(text, vbTab, " "), vbCrLf, "<br>")
+End Function
+
+Function YesNo(ByVal yes As Boolean) As String
+    YesNo = "0"
+    If yes Then
+        YesNo = "1"
+    End If
+End Function
+
+' All that the macro has to know to go on with the part that is open.
+Sub WriteDown(ByVal path As String, ByVal here As Long)
+    Dim keys As Variant
+    Dim tags As Variant
+    Dim list As Variant
+    Dim text As String
+    Dim j As Long
+    Dim k As Long
+    Open path For Output As #4
+    Print #4, "step" & vbTab & here & vbTab & StepsDone & vbTab & UBound(AllKeys(0)) & vbTab & YesNo(Quick) & vbTab & YesNo(Telling)
+    Print #4, "counts" & vbTab & NoteCount & vbTab & Follows & vbTab & WideCount & vbTab & DoubtCount & vbTab & TurnWay & vbTab & TurnFirst & vbTab & CoilWay
+    text = "want"
+    For k = 0 To 5
+        text = text & vbTab & Num(LastWant(k))
+    Next k
+    Print #4, text
+    Print #4, "notes" & vbTab & OneLine(Notes)
+    Print #4, "doubts" & vbTab & Doubts
+    Print #4, "trace" & vbTab & OneLine(Trace)
+    For k = 1 To FeatureCount
+        text = ""
+        If Not Features(k) Is Nothing Then
+            text = Features(k).Name
+        End If
+        Print #4, "feature" & vbTab & FeatureNames(k) & vbTab & text & vbTab & YesNo(SketchUp(k))
+    Next k
+    If Planes.Count > 0 Then
+        list = Planes.Keys
+        For k = LBound(list) To UBound(list)
+            Print #4, "plane" & vbTab & list(k) & vbTab & Planes.Item(list(k))
+        Next k
+    End If
+    For k = 1 To LinkCount
+        Print #4, "link" & vbTab & LinkNames(k) & vbTab & LinkTexts(k) & vbTab & Num(LinkWas(k))
+    Next k
+    For k = 1 To BodyCount
+        keys = BodyKeys(k)
+        tags = BodyTags(k)
+        Print #4, "bodies" & vbTab & BodyNames(k) & vbTab & UBound(keys) & vbTab & UBound(tags)
+        For j = 1 To UBound(keys)
+            text = ""
+            If j <= UBound(tags) Then
+                text = tags(j)
+            End If
+            Print #4, "body" & vbTab & text & vbTab & KeyText(keys(j))
+        Next j
+    Next k
+    ' The bodies that are still there. Those of a step that was used up have only their row above.
+    If Known.Count > 0 Then
+        list = Known.Keys
+        For k = LBound(list) To UBound(list)
+            Print #4, "there" & vbTab & list(k) & vbTab & KeyText(Known.Item(list(k)))
+        Next k
+    End If
+    Print #4, "end"
+    Close #4
+End Sub
+
+' Opens what was saved of a part in a run before, and gives the number of steps in it. 0 starts the part from its first
+' step: nothing was saved, or what is there is not what was written down.
+Function GoOnFrom(ByVal name As String, ByVal tag As String, ByVal steps As Long) As Long
+    Dim list As Variant
+    Dim why As String
+    Dim at As Long
+    Dim k As Long
+    GoOnFrom = 0
+    SavedNumber = 0
+    If Not Saves.Exists(name & tag) Then
+        Exit Function
+    End If
+    list = Split(Saves.Item(name & tag), "|")
+    For k = UBound(list) To 1 Step -1
+        If CLng(list(k)) > SavedNumber Then
+            SavedNumber = CLng(list(k))
+        End If
+        If Dir(Partway(name, CLng(list(k))) & ".SLDPRT") <> "" And Dir(Partway(name, CLng(list(k))) & ".txt") <> "" Then
+            Forget 0
+            Carry = True
+            StepCount = steps
+            at = 0
+            why = ReadBack(Partway(name, CLng(list(k))), name, at)
+            If why = "" Then
+                GoOnFrom = at
+                AddLine Folder & "report.txt", "  goes on after the " & at & " steps that were saved"
+                Exit Function
+            End If
+            AddLine Folder & "report.txt", "  what was saved as number " & list(k) & " is left alone: " & why
+            ClosePart 0
+        End If
+    Next k
+End Function
+
+' Opens one saved part and fills in what the macro knew of it. Gives what is wrong, or nothing.
+Function ReadBack(ByVal path As String, ByVal name As String, ByRef at As Long) As String
+    Dim errors As Long
+    Dim warnings As Long
+    Dim whole1 As Boolean
+    Dim text As String
+    Dim w As Variant
+    Dim keys() As Variant
+    Dim tags() As String
+    Dim gone As Object
+    Dim bodies As Long
+    Dim left1 As Long
+    Dim j As Long
+    Dim k As Long
+    On Error GoTo Bad
+    Doing = "opening what was saved on the way"
+    Set App = Application.SldWorks
+    Set Part = Nothing
+    Set Part = App.OpenDoc6(path & ".SLDPRT", 1, 1, "", errors, warnings)
+    If Part Is Nothing Then
+        ReadBack = "SolidWorks did not open it (" & errors & ")"
+        Exit Function
+    End If
+    AskNothing 0
+    Set gone = CreateObject("Scripting.Dictionary")
+    left1 = 0
+    Open path & ".txt" For Input As #4
+    Do While Not EOF(4)
+        Line Input #4, text
+        w = Split(text, vbTab)
+        If w(0) = "step" Then
+            at = CLng(w(1))
+            StepsDone = CLng(w(2))
+            bodies = CLng(w(3))
+            Quick = w(4) = "1"
+            Telling = w(5) = "1"
+        ElseIf w(0) = "counts" Then
+            NoteCount = CLng(w(1))
+            Follows = CLng(w(2))
+            WideCount = CLng(w(3))
+            DoubtCount = CLng(w(4))
+            TurnWay = CLng(w(5))
+            TurnFirst = CLng(w(6))
+            CoilWay = CLng(w(7))
+        ElseIf w(0) = "want" Then
+            For k = 0 To 5
+                LastWant(k) = Val(w(k + 1))
+            Next k
+        ElseIf w(0) = "notes" Then
+            Notes = Replace(w(1), "<br>", vbCrLf)
+        ElseIf w(0) = "doubts" Then
+            Doubts = w(1)
+        ElseIf w(0) = "trace" Then
+            Trace = Replace(w(1), "<br>", vbCrLf)
+        ElseIf w(0) = "feature" Then
+            FeatureCount = FeatureCount + 1
+            ReDim Preserve FeatureNames(FeatureCount)
+            ReDim Preserve Features(FeatureCount)
+            ReDim Preserve SketchUp(FeatureCount)
+            FeatureNames(FeatureCount) = w(1)
+            SketchUp(FeatureCount) = w(3) = "1"
+            If w(2) <> "" Then
+                Set Features(FeatureCount) = FeatureCalled(w(2))
+                If Features(FeatureCount) Is Nothing And Not gone.Exists(w(1)) Then
+                    gone.Add w(1), 1
+                End If
+            End If
+        ElseIf w(0) = "plane" Then
+            Planes.Add w(1), w(2)
+        ElseIf w(0) = "link" Then
+            AddLink w(1), w(2), Val(w(3))
+        ElseIf w(0) = "bodies" Then
+            BodyCount = BodyCount + 1
+            ReDim Preserve BodyNames(BodyCount)
+            ReDim Preserve BodyKeys(BodyCount)
+            ReDim Preserve BodyTags(BodyCount)
+            BodyNames(BodyCount) = w(1)
+            ReDim keys(CLng(w(2)))
+            ReDim tags(CLng(w(3)))
+            left1 = CLng(w(2))
+            j = 0
+            If left1 = 0 Then
+                BodyKeys(BodyCount) = keys
+                BodyTags(BodyCount) = tags
+            End If
+        ElseIf w(0) = "body" Then
+            j = j + 1
+            keys(j) = KeyFrom(w)
+            If j <= UBound(tags) Then
+                tags(j) = w(1)
+            End If
+            left1 = left1 - 1
+            If left1 = 0 Then
+                BodyKeys(BodyCount) = keys
+                BodyTags(BodyCount) = tags
+            End If
+        ElseIf w(0) = "there" Then
+            Known.Add w(1), KeyFrom(w)
+        ElseIf w(0) = "end" Then
+            whole1 = True
+        End If
+    Loop
+    Close #4
+    If Not whole1 Then
+        ReadBack = "the text beside it is not whole"
+        Exit Function
+    End If
+    If UBound(AllKeys(0)) <> bodies Then
+        ReadBack = "it has " & UBound(AllKeys(0)) & " bodies and not " & bodies
+        Exit Function
+    End If
+    If Quick Then
+        ReadBack = SameOnes(0)
+        If ReadBack <> "" Then
+            Exit Function
+        End If
+    End If
+    If gone.Count > 0 Then
+        ReadBack = StillNeeded(name, at, gone)
+    End If
+    Exit Function
+Bad:
+    ReadBack = Err.Description & " (while " & Doing & ")"
+    Close #4
+End Function
+
+' A feature of the open part by its name. A sketch stands under what was made from it.
+Function FeatureCalled(ByVal name As String) As Object
+    Dim f As Object
+    Dim g As Object
+    Set FeatureCalled = Nothing
+    On Error Resume Next
+    Set FeatureCalled = Part.FeatureByName(name)
+    If Not FeatureCalled Is Nothing Then
+        Exit Function
+    End If
+    Set f = Part.FirstFeature
+    Do While Not f Is Nothing
+        If f.Name = name Then
+            Set FeatureCalled = f
+            Exit Function
+        End If
+        Set g = Nothing
+        Set g = f.GetFirstSubFeature
+        Do While Not g Is Nothing
+            If g.Name = name Then
+                Set FeatureCalled = g
+                Exit Function
+            End If
+            Set g = g.GetNextSubFeature
+        Loop
+        Set f = f.GetNextFeature
+    Loop
+End Function
+
+' Finds every body that was there in the part as it was opened, by its name and its measures or, when the names are new, by
+' its measures alone. From here on it goes by what it is called and measures now.
+Function SameOnes(ByVal n As Long) As String
+    Dim bodies As Variant
+    Dim list As Variant
+    Dim keys As Variant
+    Dim tags As Variant
+    Dim measured() As Variant
+    Dim taken() As Boolean
+    Dim at As Object
+    Dim name As String
+    Dim turn As Long
+    Dim j As Long
+    Dim k As Long
+    SameOnes = ""
+    If Known.Count = 0 Then
+        Exit Function
+    End If
+    bodies = Part.GetBodies2(0, False)
+    ReDim measured(UBound(bodies))
+    ReDim taken(UBound(bodies))
+    For j = LBound(bodies) To UBound(bodies)
+        measured(j) = KeyOf(bodies(j))
+    Next j
+    Set at = CreateObject("Scripting.Dictionary")
+    list = Known.Keys
+    For turn = 1 To 2
+        For k = LBound(list) To UBound(list)
+            For j = LBound(bodies) To UBound(bodies)
+                If Not at.Exists(list(k)) And Not taken(j) Then
+                    If turn = 2 Or bodies(j).Name = list(k) Then
+                        If NearKey(Known.Item(list(k)), measured(j)) Then
+                            taken(j) = True
+                            at.Add list(k), j
+                        End If
+                    End If
+                End If
+            Next j
+        Next k
+    Next turn
+    For k = LBound(list) To UBound(list)
+        If Not at.Exists(list(k)) Then
+            SameOnes = "the body " & list(k) & " is not there as it was"
+            Exit Function
+        End If
+    Next k
+    Set Known = CreateObject("Scripting.Dictionary")
+    For k = LBound(list) To UBound(list)
+        name = bodies(at.Item(list(k))).Name
+        If Known.Exists(name) Or name = "" Then
+            SameOnes = "two bodies are called " & name
+            Exit Function
+        End If
+        Known.Add name, measured(at.Item(list(k)))
+    Next k
+    For k = 1 To BodyCount
+        keys = BodyKeys(k)
+        tags = BodyTags(k)
+        For j = 1 To UBound(tags)
+            If at.Exists(tags(j)) Then
+                If NearKey(keys(j), measured(at.Item(tags(j)))) Then
+                    keys(j) = measured(at.Item(tags(j)))
+                    tags(j) = bodies(at.Item(tags(j))).Name
+                End If
+            End If
+        Next j
+        BodyKeys(k) = keys
+        BodyTags(k) = tags
+    Next k
+End Function
+
+Function NearKey(ByVal a As Variant, ByVal b As Variant) As Boolean
+    NearKey = False
+    If Abs(a(0) - b(0)) <= 0.00001 * Abs(a(0)) Then
+        NearKey = Abs(a(1) - b(1)) + Abs(a(2) - b(2)) + Abs(a(3) - b(3)) < 0.00001
+    End If
+End Function
+
+' Whether a step that is still to come names one of the features that were not found.
+Function StillNeeded(ByVal name As String, ByVal at As Long, ByVal gone As Object) As String
+    Dim text As String
+    Dim w As Variant
+    Dim n As Long
+    Dim k As Long
+    StillNeeded = ""
+    Open Folder & "steps\" & name & ".txt" For Input As #4
+    Do While Not EOF(4)
+        Line Input #4, text
+        If Left(text, 5) = "Done" & vbTab Then
+            n = n + 1
+        ElseIf n >= at Then
+            w = Split(Replace(text, "|", vbTab), vbTab)
+            For k = 1 To UBound(w)
+                If gone.Exists(w(k)) Then
+                    StillNeeded = "the step " & w(k) & " is not there"
+                End If
+            Next k
+        End If
+    Loop
+    Close #4
+End Function
 ' Lets go of everything in the part before it is closed. SolidWorks cannot clear away what a macro still holds.
 Sub ClosePart(ByVal n As Long)
     Dim name As String
@@ -390,14 +896,19 @@ End Sub
 
 ' The list of features is left alone while a part is made, which is a good deal faster. The part itself is drawn as it
 ' grows, because a screen that stands still looks like a run that hangs.
-' While the steps of a part are made, SolidWorks draws neither the part, its sketches nor its tree, and is told that a command is
+' While a part is made or put in, SolidWorks draws neither the part, its sketches nor its tree, and is told that a command is
 ' running. It is quicker, and others saw SolidWorks close by itself while a program sketched until all four were set.
 Sub Faster(ByVal yes As Boolean)
+    Dim doc As Object
     On Error Resume Next
+    Set doc = Part
+    If Part Is Nothing Then
+        Set doc = Asm
+    End If
     App.CommandInProgress = yes
-    Part.FeatureManager.EnableFeatureTree = Not yes
-    Part.SketchManager.DisplayWhenAdded = Not yes
-    Part.ActiveView.EnableGraphicsUpdate = Not yes
+    doc.FeatureManager.EnableFeatureTree = Not yes
+    doc.SketchManager.DisplayWhenAdded = Not yes
+    doc.ActiveView.EnableGraphicsUpdate = Not yes
 End Sub
 
 Sub TryEnd(ByVal paint1 As String)
@@ -476,7 +987,7 @@ Function StillOpen(ByVal n As Long) As String
         name = Right(name, Len(name) - InStrRev(name, "\"))
         If InStrRev(name, ".") > 1 Then
             stem = Left(name, InStrRev(name, ".") - 1)
-            If LCase(stem) = LCase(Title) Or Dir(Folder & "steps\" & stem & ".txt") <> "" Then
+            If InStr(stem, "_partway_") > 0 Or LCase(stem) = LCase(Title) Or Dir(Folder & "steps\" & stem & ".txt") <> "" Then
                 found = name
             End If
         End If
@@ -492,6 +1003,8 @@ Function SaveDoc(ByVal doc As Object, ByVal path As String) As Boolean
     Dim ok As Boolean
     ok = False
     On Error Resume Next
+    ' What stands there is from before, or was broken off while it was saved.
+    Kill path
     ok = doc.Extension.SaveAs(path, 0, 1, Nothing, errors, warnings)
     If Not ok Then
         errors = 1
@@ -530,9 +1043,10 @@ Sub OneAssembly(ByVal n As Long)
     BuildAssembly 0
     Exit Sub
 Bad:
-    HideNew False
     Problem AsmName & ": " & Err.Description & " (while " & Doing & ")"
     CountUp Lost, AsmName, 1
+    Faster False
+    HideNew False
 End Sub
 
 Sub BuildAssembly(ByVal n As Long)
@@ -634,7 +1148,9 @@ Sub BuildAssembly(ByVal n As Long)
         Exit Sub
     End If
     InRight = 0
+    Faster True
     right1 = PutAll(use1, count)
+    Faster False
     here = InRight
     Doing = "saving the assembly"
     If right1 < count Then

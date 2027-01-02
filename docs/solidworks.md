@@ -57,7 +57,9 @@ engine.whole(tree, 'W18', engine.measure(tree)).write(Path('W18'))   # tree = wh
 - **The first few parts** have every kind of step between them. If one of those does not come out right, it asks
   whether to stop there. After that the quick parts come before the long ones, and the assemblies last.
 - **To stop it**, close SolidWorks. **Running it again goes on where it was:** parts that are done are not made again.
-  A part during which SolidWorks stopped three times is left out and named.
+  A part is left out and named when SolidWorks stopped in it three times without getting any further.
+- **A part of a hundred steps or more is saved on the way**, in a folder `partway` that goes away again. When SolidWorks
+  closes, the next run opens what was saved last and goes on from there. Do not open what SolidWorks offers to recover.
 - **After two hundred new parts it stops and asks for a fresh SolidWorks.** SolidWorks does not clear away all of every
   file that it closes, and it once closed by itself after 150. Close it, open it again and run the macro again. It asks
   sooner when SolidWorks holds more than 8,000 of the 10,000 handles that Windows lets one program have.
@@ -211,7 +213,8 @@ makes a body works this way.
 
 ### Sketches
 
-- A sketch lies on Front, Top or Right, or on a new plane at the distance that the design gives.
+- A sketch lies on Front, Top or Right, or on a plane at the distance that the design gives. Sketches at one distance
+  share that plane, unless the distance follows a named size. The engine block has 348 such sketches on 40 planes.
 - The corners are placed first, then lines and arcs between them, and the ends that meet are joined.
 - Sides that are level or upright in the design's own formulas are kept so. Every corner that is still free gets its
   distance from the origin. So each place is set once: nothing is loose, and nothing is set twice.
@@ -292,6 +295,8 @@ cap and screws, a valve, a spring, a compressor wheel and a bent pipe. 16 parts 
 | 5, the same macro, further | SolidWorks closed by itself during part 111, a small screw, after about five minutes. 109 of the 110 parts before it matched, and the other one was the turbine shaft of run 4 | The two screws before it have the same steps and came out right. It was the 150th new file since SolidWorks was opened, and [others](https://3dswym.3dexperience.3ds.com/question/solidworks-user-forum/macro-crashing-after-opening-and-closing-100-parts_cejM4ngQR6CCVgJXcKdxxw) saw it close after 100 to 113 files. The macro now lets go of everything in a part before it closes it, stops for a fresh SolidWorks in time, and writes down each step before it makes it, and how many handles SolidWorks has after each part. That the number of files was the cause is a guess until the report of a longer run shows it |
 | 6, with the fine measurement, from part 111 on | It ran to the end in one go: 179 parts and 34 assemblies, with all 3,432 pieces in place, and 270 of 289 parts matched. Nine exhausts and six housings stayed in loose pieces, and four parts looked right but were named for a step on the way | See below |
 | 7, with those corrected | Four of the 19 parts were made again and all four matched, three of them exhausts. Then SolidWorks closed by itself in the fifth, while it drew the circle of a bolt hole | See below |
+| 8, the same macro again | 13 more parts, all right. The last of them took 42 minutes and not one, so the computer seems to have slept. Then SolidWorks closed in the crankshaft, after seven turned shapes | See below |
+| 9, with nothing drawn while a part is made | The crankshaft came out right in 95 seconds. Then SolidWorks closed in the last part, the engine block, at step 699 of 942. 288 of 289 parts are right | See below |
 
 What run 6 showed:
 
@@ -305,7 +310,14 @@ What run 7 showed:
 
 - **It is not the number of files or handles that closes SolidWorks.** This was the fifth file, with 1,500 and 1,850 handles of the 10,000. The same kind of sketch had just come out right in the parts before it.
 - **Others see the same.** With SolidWorks 2026 SP4 and programs that sketch, it closed at random while a line was drawn, in the library that draws the window. [One](https://github.com/VincentLF0615/solidworks-mcp-2024/blob/sw2024/Docs/PROGRESS.md) had no more of it in 300 calls once it stopped the drawing of the part, its sketches and its tree and also set `CommandInProgress`. Either of those alone did not help. [Another](https://github.com/Anoymoboy/SolidworksMCP-python/blob/main/docs/agents/com-api-pitfalls.md) saw it mostly two to five minutes after SolidWorks was opened.
-- Run 5 had the tree and `CommandInProgress`, and run 7 only the tree. The macro now sets all four while it makes a part. It also lets Windows draw once a second and not after every step, and leaves a part out after three stops and not two. That this is the same fault, and that it helps, is a guess until longer runs show it.
+- Run 5 had the tree and `CommandInProgress`, and run 7 only the tree. The macro now sets all four while it makes a part. It also lets Windows draw once a second and not after every step, and leaves a part out after three stops and not two. Run 9 closed all the same, so that is not enough, or not the cause.
+
+What runs 8 and 9 showed:
+
+- **No kind of step is behind it.** Two runs ended at the sketch of a bolt hole and one at a turned shape, and each had just made many of the same. Run 6 made all 9,700 steps in two and a half hours without a stop, and runs 7 to 9 stopped three times in about 1,800. The steps were the same.
+- So the macro no longer counts on SolidWorks staying open. It saves a long part after fifty steps or twenty seconds, under a new name each time, with a text beside it that says which feature and which body belongs to which step. A row in `progress.txt` comes only after both are written, and the save before stays until then.
+- **What is opened again is checked before it is used:** the number of bodies, each body by its name and its measures, and every feature that a later step needs. If anything differs, it takes the save before that, or starts the part again, and says so in the report.
+- On the stand-in, the engine block was broken off 8 to 14 times at random places, in four rounds, and had the same 1,264 features, sizes and body each time. In two of those rounds every body got a new name whenever the file was opened. That SolidWorks itself opens such a part as it was saved has not been seen yet.
 
 Run 2 also settled what the help pages leave open: the three angles of Move/Copy Body are about Z, Y and X in that
 order, and a distance of 1 in that call moves the body a metre, whatever the way is.
