@@ -163,7 +163,7 @@ def services(car, room: Room, gear: dict, wiring: dict) -> tuple[list, list]:
                 add(f'{n}, {name}', s, colour)
             gas[side] = at + (15, 0, 0)
     if p.hybrid:
-        high_voltage(car, room, ends, gas, out, lost)
+        high_voltage(car, room, ends, gas, real, out, lost)
     # the hot side first: its pipes are thick and short
     ends = []
     if real:
@@ -341,7 +341,7 @@ def cold(car, room, real, spots, out, lost):
     each = c['air'] / 2
     bar = float(c['engine']['numbers'].get('pressure', 2.5))
     for side, name in ((1, 'left'), (-1, 'right')):
-        mouth, way = real.ends[f'air {name}']
+        mouth, way, wide = _mouth(car, real, name)
         clean = room.settle((230, 190, 190), mouth + way * 190 + (0, side * 40, 60), reach=(900, 1e9, 1e9))
         if clean is None:
             lost.append(f'air filter, {name}')
@@ -349,7 +349,7 @@ def cold(car, room, real, spots, out, lost):
             solid = box(*zip(clean - (106, 86, 86), clean + (106, 86, 86)), 20)
             out.append((f'air filter, {name}', solid, 'black'))
             room.mark(solid)
-            _line(room, out, f'pipe from air filter to turbo, {name}', clean, mouth + way * 4, _wide(each, 300, 1.0, 95), 'carbon', lost=lost, open_=130, bend=75)
+            _line(room, out, f'pipe from air filter to turbo, {name}', clean, mouth + way * 4, wide, 'carbon', lost=lost, open_=130, bend=75)
         spot = spots.get(f'cooler {name}')
         if not spot:
             continue
@@ -542,7 +542,26 @@ def _side(at, half, to):
     return out
 
 
-def high_voltage(car, room, ends, gas, out, lost):
+def _mouth(car, real, name) -> tuple:
+    """Where the air of a drawn engine goes in, its way outwards, and mm of radius of its pipe. A motor on the turbocharger's shaft stands before the compressor, and the air goes round it."""
+    at, way = real.ends[f'air {name}']
+    return at + way * (electric.spun(car.electric['shafts'])[1] * MM + 8 if car.electric.get('shafts') else 0.0), way, _wide(car.card['air'] / 2, 300, 1.0, 95)
+
+
+def spinner(car, real, name, add) -> np.ndarray:
+    """The motor on the shaft of a drawn turbocharger, in a pipe that leads the air round it, on three ribs. Returns its middle."""
+    end, way, r = _mouth(car, real, name)
+    motor, start = electric.spun(car.electric['shafts'])[0] * MM, real.end(f'air {name}', 4)
+    wide = float(np.sqrt(r**2 + motor**2))  # as much area round the motor as the pipe has
+    middle, half = (start + end) / 2, np.linalg.norm(end - start) / 2
+    add(f'motor on the turbo shaft, {name}', rod(middle - way * (half - 4), middle + way * (half - 4), motor, 8), 'metal')
+    plane = cq.Plane(origin=tuple(map(float, middle)), normal=tuple(map(float, way)))
+    ribs = [cq.Workplane(plane).transformed(rotate=(0, 0, 120 * k + 30)).center((wide + motor) / 2 + 0.3, 0).box(wide - motor + 0.4, 4, half).val() for k in range(3)]
+    add(f'pipe round the motor on the turbo shaft, {name}', fuse([rod(start, end - way * 2, wide + 2, wide), *ribs]), 'carbon')
+    return middle
+
+
+def high_voltage(car, room, ends, gas, real, out, lost):
     """Generators on the turbos' shafts with their inverters, the box where everything at some 650 V meets, its cables, and the loop that cools it all."""
     e, a = car.electric, car.at
     thick = lambda watts: float(np.sqrt(2 * electric.cable(watts, 1.0)['mm2'] * 1.9 / np.pi)) + 2.5  # noqa: E731
@@ -560,17 +579,22 @@ def high_voltage(car, room, ends, gas, out, lost):
         if watts and f'inverter {key}' in ends:
             at, half = ends[f'inverter {key}'], ends[f'half {key}']
             _line(room, out, f'high-voltage cable to the inverter of the {name}', _side(hub, size / 2, at), _side(at, half, hub), thick(watts / electric.GOOD), 'cable', lost=lost, open_=110)
-    if e['made']:
+    what, watts = ('motor', 2 * e['shafts']) if e['shafts'] else ('generator', e['made'])
+    if watts:
         for side, t in gas.items():
             name = 'left' if side > 0 else 'right'
-            add(f'generator on the turbo shaft, {name}', rod(t - (29, 0, 0), t + (29, 0, 0), 50, 27.8), 'metal')
+            if e['shafts'] and real:
+                t = spinner(car, real, name, add)
+            else:
+                half = (electric.spun(watts / 2)[1] * MM if e['shafts'] else 58) / 2
+                add(f'{what} on the turbo shaft, {name}', rod(t - (half, 0, 0), t + (half, 0, 0), 50, 27.8), 'metal')
             box_ = np.array([150.0, 110.0, 50.0])
             at = room.settle(box_, t + (-60, side * 40, 150))
             if at is None:
-                lost.append(f'inverter of the generator, {name}')
+                lost.append(f'inverter of the {what}, {name}')
                 continue
-            add(f'inverter of the generator, {name}', box(*zip(at - box_ / 2, at + box_ / 2), 5), 'metal')
-            _line(room, out, f'high-voltage cable from the generator, {name}', _side(at, box_ / 2, hub), _side(hub, size / 2, at), thick(e['made'] / 2), 'cable', lost=lost, open_=110)
+            add(f'inverter of the {what}, {name}', box(*zip(at - box_ / 2, at + box_ / 2), 5), 'metal')
+            _line(room, out, f'high-voltage cable {"to" if e["shafts"] else "from"} the {what}, {name}', _side(at, box_ / 2, hub), _side(hub, size / 2, at), thick(watts / 2), 'cable', lost=lost, open_=110)
     # the cooling loop: a flat radiator on each side where there is room, and a pump
     span = ((a['hip'] - 0.10) * MM, a['rear'] * MM - car.tyres[1].outer / 2 * MM - 60)
     pump = room.settle((100, 80, 80), hub + (0, 160, 0))

@@ -43,6 +43,8 @@ def pack(room: Room, area: float, thick: float, seed: int, x_span, side=1, *, tr
         g = _points((x, y, z), long, high, thick + 16, turn, lean)
         if not room.fits(g[::17]) or not room.fits(g):
             continue
+        if room.car.shell().depth(g[:, 0] / MM, g[:, 1] / MM, g[:, 2] / MM).max() > 0.99:  # the cells of the room are coarser than a corner that touches the skin
+            continue
         best, found = cost, {'at': (x, y, z), 'long': long, 'high': high, 'turn': turn, 'lean': lean, 'thick': thick, 'corners': g}
     return found
 

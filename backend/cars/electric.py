@@ -56,6 +56,11 @@ def around(kw: float, room: float) -> tuple[float, float]:
     return fits, 0.076 * (wide / fits) ** 2
 
 
+def spun(watts: float) -> tuple[float, float]:
+    """(m of radius, m along the shaft) of a motor on a turbocharger's shaft: a rotor of 44 mm that pulls with 25 kPa in its gap, full torque up to 57,000 rpm, and 12 mm of winding at each end."""
+    return 0.045, float(watts) / 6000.0 / (2 * np.pi * 0.022**2 * 25e3) + 0.024
+
+
 def cable(watts: float, long: float) -> dict:
     """There and back at some 650 V: 8 A for every mm2, since the peak lasts seconds."""
     size = max(watts / VOLTS / 8.0, 4.0)

@@ -113,7 +113,7 @@ def holes(car, parts) -> list[tuple]:
     shell = car.shell()
     points = shell.grid(150, 121)[3:-3]
     points = np.concatenate([points, points * [1, -1, 1]]).reshape(-1, 3)
-    panels = np.concatenate([_dots(s, 9.0, (0.3, 0.1)) for n, s, c in parts if group(n, c) in SKIN])
+    panels = np.concatenate([_dots(s, 9.0, (0.05, 0.02)) for n, s, c in parts if group(n, c) in SKIN])
     gone = points[cKDTree(panels).query(points, distance_upper_bound=12.0)[0] > 12.0]
     for end, track, t in zip(('front', 'rear'), car.tracks, car.tyres):  # beside a wheel it is open from the tyre's middle outwards, and round its foot
         x, z, r = car.at[end] * MM, (t.outer / 2 + 0.012) * MM, (t.outer / 2 + 0.065) * MM
@@ -158,7 +158,7 @@ def leaks(car, parts, most=10.0) -> list[tuple]:
 
 def rubs(car, parts) -> list[tuple]:
     """Where a front wheel at full lock, or any wheel at its stop, would touch the skin: (which wheel, degrees, mm up, mm3 or so of skin in its way)."""
-    panels = np.concatenate([_dots(s, 9.0, (0.3, 0.1)) for n, s, c in parts if group(n, c) in SKIN]) / MM
+    panels = np.concatenate([_dots(s, 9.0, (0.05, 0.02)) for n, s, c in parts if group(n, c) in SKIN]) / MM
     out = []
     for end, track, t in zip(('front', 'rear'), car.tracks, car.tyres):
         for side in (1, -1):
