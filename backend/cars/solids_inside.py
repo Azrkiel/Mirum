@@ -22,10 +22,28 @@ def _line(room, out, name, start, end, radius, colour, *, bend=None, lost=None, 
             lost.append(name)
         return None
     shape = bent(way, radius, bend or 2.2 * radius)
+    if radius >= 40:  # the bend of a thick pipe leaves the line that the room found: when it grazes something there, a way with more air round it is taken if that is any better
+        met = _grazes(room, shape, start, end, open_)
+        for more in (6.0, 12.0, 20.0):
+            other = room.route(start, end, radius, open_=open_, gap=gap + more, through=through) if met else None
+            if other is None:
+                break
+            turned = bent(other, radius, bend or 2.2 * radius)
+            less = _grazes(room, turned, start, end, open_)
+            if less < met:
+                way, shape, met = other, turned, less
     out.append((name, shape, colour))
     room.mark(shape)
     room.ends[name] = (way[0], way[-1])
     return way
+
+
+def _grazes(room, shape, start, end, open_) -> int:
+    """How many points all over a pipe lie in something else, its two ends left out."""
+    from .fits import _dots
+    p = _dots(shape, 10.0)
+    far = np.minimum(np.linalg.norm(p - np.asarray(start, float), axis=1), np.linalg.norm(p - np.asarray(end, float), axis=1)) > open_ + 15
+    return int(room.blocked(p[far]).sum())
 
 
 def _drum(middle, way, radius, long):
