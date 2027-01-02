@@ -127,20 +127,20 @@ def holes(car, parts) -> list[tuple]:
     return [tuple(q) for q in gone.round()]
 
 
-def leaks(car, parts, most=6.0) -> list[tuple]:
+def leaks(car, parts, most=10.0) -> list[tuple]:
     """Where the skirts and the wall under the nose don't reach the skin: (part, mm from the nose, mm of air over it). The air is solved as if none got over them."""
     from scipy.spatial import cKDTree
     out = []
     for name, shape, _ in parts:
         if not name.startswith(('skirt', 'wall under the nose')):
             continue
-        p = _dots(shape, 10.0, (0.3, 0.1))
+        p = np.array([q.toTuple() for e in shape.Edges() for q in e.positions(np.linspace(0, 1, 2 + int(e.Length() / 8)))])  # its rim
         b = np.round(p[:, :2] / 25.0).astype(int)  # the highest point of every little square of road
         keys, which = np.unique(b, axis=0, return_inverse=True)
         top = np.full(len(keys), -np.inf)
         np.maximum.at(top, which.ravel(), p[:, 2])
         best = np.flatnonzero(p[:, 2] >= top[which.ravel()] - 1e-9)
-        gap = car.under(p[best, 0] / MM, np.maximum(np.abs(p[best, 1]) / MM - 0.0035, 0)) * MM - p[best, 2]
+        gap = car.under(p[best, 0] / MM, np.abs(p[best, 1]) / MM) * MM - p[best, 2]
         if gap.max() > most:
             out.append((name, float(p[best[gap.argmax()], 0].round()), float(gap.max().round())))
     if car.plan.fan:

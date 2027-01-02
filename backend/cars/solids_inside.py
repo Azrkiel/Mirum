@@ -446,9 +446,8 @@ def nose_wall(car) -> list:
     q, t, a = car.fan, car.tyres[0], car.at
     x0, x1 = 0.05, q['middle'] - q['long'] / 2 - 0.02
     wheel = [x for x in (a['front'] - t.outer / 2 - 0.06, a['front'] + t.outer / 2 + 0.06) if x0 + 0.02 < x < x1 - 0.02]
-    x = np.array(sorted([*np.linspace(x0, x1, 31), *[w + d for w in wheel for d in (-0.002, 0.002)]]))
+    x = np.array(sorted([*(q for q in np.linspace(x0, x1, 31) if all(abs(q - w) > 0.010 for w in wheel)), *(w + d for w in wheel for d in (-0.002, 0.002))]))
     y = dam(car, x)
-    high = car.under(x, np.maximum(y - 0.0035, 0)) * MM - 1  # as far as the skin, which rises to the sides of a nose
     b = np.linspace(-y[0], y[0], 25)
     top = car.under(np.full(25, x0), b) * MM - 1
     out = [('wall under the nose, front', loft([[(x0 * MM + d, b[0] * MM, 3.5), (x0 * MM + d, b[-1] * MM, 3.5), *((x0 * MM + d, q * MM, h) for q, h in zip(b[::-1], top[::-1]))] for d in (-3.5, 3.5)]), 'black')]
@@ -457,8 +456,11 @@ def nose_wall(car) -> list:
     aside = np.stack([-way[:, 1], way[:, 0]], 1)  # of every stretch; where two meet, the corner lies on both their lines
     corner = np.concatenate([aside[:1], aside[:-1] + aside[1:], aside[-1:]])
     corner *= np.concatenate([[1.0], 2 / (corner[1:-1] ** 2).sum(1), [1.0]])[:, None]
+    line = np.stack([x, y], 1)
+    faces = [line + d * corner / MM for d in (-3.5, 3.5)]
+    high = [car.under(q[:, 0], q[:, 1]) * MM - 1 for q in faces]  # each face as far as the skin, which rises to the sides of a nose
     for side, name in ((1, 'left'), (-1, 'right')):
-        rows = [[(px * MM + d * cx, side * (py * MM + d * cy), z) for d, z in ((-3.5, 3.5), (3.5, 3.5), (3.5, h), (-3.5, h))] for (px, py), (cx, cy), h in zip(zip(x, y), corner, high)]
+        rows = [[(*p * MM * (1, side), 3.5), (*q * MM * (1, side), 3.5), (*q * MM * (1, side), h), (*p * MM * (1, side), g)] for p, q, g, h in zip(*faces, *high)]
         out.append((f'wall under the nose, {name}', one(loft(rows)), 'black'))
     return out
 
