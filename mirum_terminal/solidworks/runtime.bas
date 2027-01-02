@@ -4,7 +4,7 @@
 
 Dim App As Object
 Dim Part As Object
-Dim Maths As Object
+Dim Doing As String
 Dim StepName As String
 Dim StepCount As Long
 Dim StepsDone As Long
@@ -73,6 +73,7 @@ End Sub
 
 Sub Begin(ByVal id As String)
     StepName = id
+    Doing = "starting the step"
     Skipped = False
     Tell "step " & id
     Set LastFeature = Newest("")
@@ -117,8 +118,8 @@ Sub Start(ByVal count As Long)
     Dim path As String
     StepCount = count
     StepName = "new part"
+    Doing = "opening a new part"
     Set App = Application.SldWorks
-    Set Maths = App.GetMathUtility
     path = PartTemplate(0)
     Set Part = Nothing
     On Error Resume Next
@@ -133,10 +134,34 @@ Sub Start(ByVal count As Long)
         Halt "SolidWorks did not open a new part. Choose a default part template in Tools > Options > Default Templates, then run this again."
         Exit Sub
     End If
-    Part.LengthUnit = 0
+    Millimetres 0
     ' Stops the box that asks for a value each time a dimension is added.
     AskSize = App.GetUserPreferenceToggle(10)
     App.SetUserPreferenceToggle 10, False
+End Sub
+
+' Equations read a plain number in the units of the part, and a new part has the units of its template, such as inches.
+' 263 is the unit system of a part and 5 millimetres, grams, seconds. 47 is the unit of length alone, and 0 millimetres.
+Sub Millimetres(ByVal n As Long)
+    Dim ok As Boolean
+    Doing = "setting the units"
+    Tell "length unit " & Part.LengthUnit
+    On Error Resume Next
+    ok = Part.Extension.SetUserPreferenceInteger(263, 0, 5)
+    If Part.LengthUnit <> 0 Then
+        ok = Part.Extension.SetUserPreferenceInteger(47, 0, 0)
+    End If
+    If Part.LengthUnit <> 0 Then
+        Part.SetUnits 0, 1, 0, 2, False
+    End If
+    If Part.LengthUnit <> 0 Then
+        Part.LengthUnit = 0
+    End If
+    On Error GoTo 0
+    Tell "length unit now " & Part.LengthUnit
+    If Part.LengthUnit <> 0 Then
+        Note "The part is not in millimetres, so its equations may not work. Choose a millimetre part template in Tools > Options > Default Templates, then run this again."
+    End If
 End Sub
 
 Sub Restore(ByVal n As Long)
@@ -213,30 +238,48 @@ End Sub
 
 ' ---------------------------------------------------------------- planes and axes
 
-' How far along its own direction a plane lies, and which way it faces: 1, 2 or 3 for X, Y or Z.
+' Where a transform of SolidWorks takes the point x, y, z (metres). Worked out here and not by the MathUtility of
+' SolidWorks, which may give no point back when a macro hands it the numbers.
+Function Moved(ByVal t As Object, ByVal x As Double, ByVal y As Double, ByVal z As Double) As Variant
+    Dim a As Variant
+    Dim p(2) As Double
+    Dim k As Long
+    a = t.ArrayData
+    For k = 0 To 2
+        p(k) = (x * a(k) + y * a(3 + k) + z * a(6 + k)) * a(12) + a(9 + k)
+    Next k
+    Moved = p
+End Function
+
+' How far along its own direction a plane lies, and which way it faces: 1, 2 or 3 for X, Y or Z. 0 when it is none of
+' them, or when SolidWorks does not say.
 Function PlaneFaces(ByVal f As Object, ByRef along As Double) As Long
+    Dim plane As Object
     Dim t As Object
     Dim o As Variant
     Dim n As Variant
-    Dim p(2) As Double
-    Dim v As Variant
     Dim k As Long
     PlaneFaces = 0
-    Set t = f.GetSpecificFeature2.Transform
-    p(0) = 0
-    p(1) = 0
-    p(2) = 0
-    v = p
-    o = Maths.CreatePoint(v).MultiplyTransform(t).ArrayData
-    p(2) = 1
-    v = p
-    n = Maths.CreatePoint(v).MultiplyTransform(t).ArrayData
+    Doing = "reading a plane"
+    Set plane = f.GetSpecificFeature2
+    If plane Is Nothing Then
+        Tell "nothing behind the plane " & f.Name
+        Exit Function
+    End If
+    Set t = plane.Transform
+    If t Is Nothing Then
+        Tell "no place given for the plane " & f.Name
+        Exit Function
+    End If
+    o = Moved(t, 0, 0, 0)
+    n = Moved(t, 0, 0, 1)
     For k = 0 To 2
         If Abs(Abs(n(k) - o(k)) - 1) < 0.000001 Then
             PlaneFaces = k + 1
             along = o(k)
         End If
     Next k
+    Tell "plane " & f.Name & " faces " & PlaneFaces & " at " & along
 End Function
 
 Function AxisOf(ByVal plane As String) As Long
@@ -249,14 +292,23 @@ Function AxisOf(ByVal plane As String) As Long
     End If
 End Function
 
-' Front, Top or Right, found by where it faces, because its name depends on the language of SolidWorks.
+' Front, Top or Right, found by where it faces, because its name depends on the language of SolidWorks. If SolidWorks does
+' not say where its planes are, their order in a new part tells them apart: Front, Top, Right.
 Function BasePlane(ByVal axis As Long) As Object
     Dim f As Object
+    Dim inOrder As Object
     Dim along As Double
+    Dim count As Long
     Set BasePlane = Nothing
+    Set inOrder = Nothing
+    count = 0
     Set f = Part.FirstFeature
     Do While Not f Is Nothing
         If f.GetTypeName2 = "RefPlane" Then
+            count = count + 1
+            If count = 4 - axis Then
+                Set inOrder = f
+            End If
             If PlaneFaces(f, along) = axis Then
                 If Abs(along) < 0.00000001 Then
                     Set BasePlane = f
@@ -266,6 +318,8 @@ Function BasePlane(ByVal axis As Long) As Object
         End If
         Set f = f.GetNextFeature
     Loop
+    Tell "base plane " & axis & " taken by its order"
+    Set BasePlane = inOrder
 End Function
 
 ' A plane at a distance from Front, Top or Right. "at" is the coordinate it must have.
@@ -279,6 +333,7 @@ Function OffsetPlane(ByVal id As String, ByVal axis As Long, ByVal at As Double,
     For turn = 1 To 2
         Part.ClearSelection2 True
         ok = BasePlane(axis).Select2(False, 0)
+        Doing = "making a plane"
         If (at < 0) = (turn = 1) Then
             Set made1 = Part.FeatureManager.InsertRefPlane(264, Abs(at) / 1000, 0, 0, 0, 0)
         Else
@@ -305,6 +360,7 @@ Sub MakeAxis(ByVal id As String, ByVal first As Long, ByVal second As Long)
     Part.ClearSelection2 True
     ok = BasePlane(first).Select2(False, 0)
     ok = BasePlane(second).Select2(True, 0)
+    Doing = "making the axis"
     ok = Part.InsertAxis2(True)
     If Newest("RefAxis") Is Nothing Then
         Halt "SolidWorks did not make the axis."
@@ -338,7 +394,7 @@ End Function
 Function OnSketch(ByVal u As Double, ByVal v As Double) As Variant
     Dim w As Variant
     w = World(u, v, SketchOffset)
-    OnSketch = Maths.CreatePoint(w).MultiplyTransform(ToSketch).ArrayData
+    OnSketch = Moved(ToSketch, w(0), w(1), w(2))
 End Function
 
 Sub SketchOn(ByVal id As String, ByVal plane As String, ByVal offset As Double, ByVal planeName As String, ByVal expr As String)
@@ -369,6 +425,7 @@ Sub SketchOn(ByVal id As String, ByVal plane As String, ByVal offset As Double, 
     End If
     Part.ClearSelection2 True
     ok = basis.Select2(False, 0)
+    Doing = "opening the sketch"
     Part.SketchManager.InsertSketch True
     Set Sketch = Part.SketchManager.ActiveSketch
     If Sketch Is Nothing Then
@@ -384,7 +441,7 @@ Sub SketchOn(ByVal id As String, ByVal plane As String, ByVal offset As Double, 
         Exit Sub
     End If
     w = World(0, 0, offset + 1000)
-    b = Maths.CreatePoint(w).MultiplyTransform(ToSketch).ArrayData
+    b = Moved(ToSketch, w(0), w(1), w(2))
     FeatureCount = FeatureCount + 1
     ReDim Preserve FeatureNames(FeatureCount)
     ReDim Preserve Features(FeatureCount)
@@ -416,6 +473,7 @@ End Sub
 Sub LineSide(ByVal first As Long, ByVal second As Long)
     Dim a As Variant
     Dim b As Variant
+    Doing = "drawing a line"
     If Halted Then
         Exit Sub
     End If
@@ -428,6 +486,7 @@ Sub ArcSide(ByVal first As Long, ByVal u As Double, ByVal v As Double, ByVal sec
     Dim a As Variant
     Dim b As Variant
     Dim m As Variant
+    Doing = "drawing an arc"
     If Halted Then
         Exit Sub
     End If
@@ -439,6 +498,7 @@ End Sub
 
 Sub CircleSide(ByVal u As Double, ByVal v As Double, ByVal radius As Double)
     Dim c As Variant
+    Doing = "drawing a circle"
     If Halted Then
         Exit Sub
     End If
@@ -474,6 +534,7 @@ Sub JoinCorners(ByVal n As Long)
     Dim count As Long
     Dim ok As Boolean
     Dim found() As Object
+    Doing = "joining the corners of the sketch"
     If Halted Then
         Exit Sub
     End If
@@ -494,6 +555,7 @@ End Sub
 ' Keeps a side level (the same v at both ends) or upright (the same u).
 Sub KeepStraight(ByVal side As Long, ByVal level As Boolean)
     Dim ok As Boolean
+    Doing = "keeping a side straight"
     If Halted Then
         Exit Sub
     End If
@@ -533,6 +595,7 @@ Sub Place(ByVal u As Double, ByVal v As Double, ByVal alongU As Boolean, ByVal w
     Dim at As Double
     Dim w As Variant
     Dim flat As Boolean
+    Doing = "sizing the sketch"
     If Halted Then
         Exit Sub
     End If
@@ -569,6 +632,7 @@ End Sub
 Sub CircleSize(ByVal u As Double, ByVal v As Double, ByVal diameter As Double, ByVal expr As String)
     Dim ok As Boolean
     Dim w As Variant
+    Doing = "sizing a circle"
     If Halted Then
         Exit Sub
     End If
@@ -607,6 +671,7 @@ End Sub
 Sub EndSketch(ByVal n As Long)
     Dim f As Object
     Dim k As Long
+    Doing = "closing the sketch"
     If Halted Then
         Exit Sub
     End If
@@ -752,6 +817,7 @@ Function NewKeys(ByVal a As String, ByVal b As String) As Variant
     Dim j As Long
     Dim k As Long
     Dim n As Long
+    Doing = "measuring the bodies"
     now1 = AllKeys(0)
     ReDim gone(UBound(Before))
     ReDim fresh(UBound(now1))
@@ -831,6 +897,7 @@ Sub SelectBodies(ByVal id As String, ByVal mark As Long, ByVal other As String)
     Dim ok As Boolean
     Dim k As Long
     Dim n As Long
+    Doing = "selecting bodies"
     n = BodiesOf(id, other, found)
     For k = 1 To n
         Set data = Part.SelectionManager.CreateSelectData
@@ -865,6 +932,7 @@ Sub Extrude(ByVal id As String, ByVal profile As String, ByVal depth As Double, 
         back = (SketchUp(FeatureIndex(profile)) = (turn = 2))
         Part.ClearSelection2 True
         SelectFeature profile, False, 0
+        Doing = "making the extrude"
         Set f = Part.FeatureManager.FeatureExtrusion3(True, False, back, 0, 0, depth / 1000, 0, False, False, False, False, 0, 0, False, False, False, False, False, True, True, 0, 0, False)
         Set f = Made(f)
         If f Is Nothing Then
@@ -894,6 +962,7 @@ Sub Revolve(ByVal id As String, ByVal profile As String, ByVal axis As String, B
         Part.ClearSelection2 True
         SelectFeature profile, False, 0
         SelectFeature axis, True, 16
+        Doing = "making the revolve"
         Set f = Part.FeatureManager.FeatureRevolve2(True, True, False, False, turn = 2, False, 0, 0, turned, 0, False, False, 0, 0, 0, 0, 0, False, True, True)
         Set f = Made(f)
         If f Is Nothing Then
@@ -925,6 +994,7 @@ Sub PatternAround(ByVal id As String, ByVal target As String, ByVal axis As Stri
         Part.ClearSelection2 True
         SelectFeature axis, False, 1
         SelectBodies target, 256, ""
+        Doing = "making the pattern"
         Set f = Part.FeatureManager.FeatureCircularPattern5(count, turned, turn = 2, "NULL", False, False, False, False, False, False, 1, 0, "NULL", False)
         Set f = Made(f)
         If f Is Nothing Then
@@ -953,6 +1023,7 @@ Sub PatternAlong(ByVal id As String, ByVal target As String, ByVal axis As Strin
         Part.ClearSelection2 True
         SelectFeature axis, False, 1
         SelectBodies target, 256, ""
+        Doing = "making the pattern"
         Set f = Part.FeatureManager.FeatureLinearPattern5(count, spacing / 1000, 1, 0, turn = 2, False, "NULL", "NULL", False, False, False, False, False, False, False, False, False, False, 0, 0, False, False)
         Set f = Made(f)
         If f Is Nothing Then
@@ -995,6 +1066,7 @@ Sub Combine(ByVal id As String, ByVal how As Long, ByVal target As String, ByVal
     If Halted Then
         Exit Sub
     End If
+    Doing = "combining the bodies"
     Set f = Part.FeatureManager.InsertCombineFeature(how, Nothing, Nothing)
     Set f = Made(f)
     If f Is Nothing Then
@@ -1008,7 +1080,7 @@ Sub Combine(ByVal id As String, ByVal how As Long, ByVal target As String, ByVal
                 Set list(k - 1) = others(k)
             Next k
             given = list
-            Set f = Part.FeatureManager.InsertCombineFeature(how, mains(1), given)
+            Set f = Part.FeatureManager.InsertCombineFeature(how, mains(1), (given))
         Else
             ReDim list(n + m - 1)
             For k = 1 To n
@@ -1018,7 +1090,7 @@ Sub Combine(ByVal id As String, ByVal how As Long, ByVal target As String, ByVal
                 Set list(n + k - 1) = others(k)
             Next k
             given = list
-            Set f = Part.FeatureManager.InsertCombineFeature(how, Nothing, given)
+            Set f = Part.FeatureManager.InsertCombineFeature(how, Nothing, (given))
         End If
         Set f = Made(f)
     End If
@@ -1129,7 +1201,7 @@ Sub SelectThing(ByVal thing As Object, ByVal kind As String, ByVal k As Long)
     If SelectedCount(0) = was Then
         Set one(0) = thing
         given = one
-        n = Part.Extension.MultiSelect2(given, True, data)
+        n = Part.Extension.MultiSelect2((given), True, data)
     End If
     If SelectedCount(0) = was Then
         ok = Part.Extension.SelectByID2("", kind, WantX(k), WantY(k), WantZ(k), True, 1, Nothing, 0)
@@ -1147,6 +1219,7 @@ Function SelectWanted(ByVal target As String, ByVal kind As String) As Boolean
     Dim j As Long
     Dim k As Long
     Dim n As Long
+    Doing = "selecting edges or faces"
     SelectWanted = True
     Part.ClearSelection2 True
     n = BodiesOf(target, "", found)
@@ -1320,6 +1393,7 @@ Sub Drive(ByVal f As Object, ByVal reads As Double, ByVal expr As String, ByVal 
     Dim shown As Object
     Dim d As Object
     Dim hit As Boolean
+    Doing = "looking for a size to link"
     If Halted Or expr = "" Then
         Exit Sub
     End If
@@ -1360,6 +1434,7 @@ End Function
 Function Equation(ByVal name As String, ByVal expr As String) As Boolean
     Dim list As Object
     Dim n As Long
+    Doing = "adding an equation"
     Set list = Part.GetEquationMgr
     n = list.GetCount
     n = list.Add2(-1, """" & name & """ = " & expr, False)
@@ -1388,6 +1463,9 @@ Sub LinkSizes(ByVal final As String, ByVal named As Long)
     Dim n As Long
     Dim refused As Long
     Dim ok As Boolean
+    Dim now1 As Double
+    Dim culprit As String
+    Doing = "linking the sizes"
     If Halted Or named = 0 Then
         Exit Sub
     End If
@@ -1401,6 +1479,16 @@ Sub LinkSizes(ByVal final As String, ByVal named As Long)
     Set list = Part.GetEquationMgr
     n = list.EvaluateAll
     ok = Part.ForceRebuild3(False)
+    culprit = ""
+    For k = 1 To LinkCount
+        now1 = Part.Parameter(LinkNames(k)).SystemValue
+        If Abs(now1 - LinkWas(k)) > 0.00000001 + 0.00000001 * Abs(LinkWas(k)) Then
+            Tell "equation moved " & LinkNames(k) & " = " & LinkTexts(k) & " from " & LinkWas(k) & " to " & now1
+            If culprit = "" Then
+                culprit = " The first size that moved is " & LinkNames(k) & "."
+            End If
+        End If
+    Next k
     If BodiesOf(final, "", found) = 0 Then
         For k = list.GetCount - 1 To 0 Step -1
             n = list.Delete(k)
@@ -1409,7 +1497,7 @@ Sub LinkSizes(ByVal final As String, ByVal named As Long)
             Part.Parameter(LinkNames(k)).SystemValue = LinkWas(k)
         Next k
         ok = Part.ForceRebuild3(False)
-        Note "The equations changed the part, so they were taken out. The steps are right, but their sizes do not follow each other."
+        Note "The equations changed the part, so they were taken out. The steps are right, but their sizes do not follow each other." & culprit
     ElseIf refused > 0 Then
         Note refused & " sizes do not follow the named sizes, because SolidWorks refused their equations."
     End If
@@ -1476,5 +1564,5 @@ Sub Report(ByVal title As String, ByVal final As String)
 End Sub
 
 Sub Broke(ByVal why As String)
-    Halt why
+    Halt why & " (while " & Doing & ")"
 End Sub

@@ -3,7 +3,9 @@
 It follows the SolidWorks help pages: the names and the number of arguments of each call, which marks a selection needs,
 metres and radians, which way each base plane faces, and that a feature uses bodies up. It is strict where SolidWorks may
 be forgiving: corners must be joined, a size too many in a sketch is an error, and what it was not told about does not
-exist. It says nothing about how SolidWorks itself behaves beyond those pages.
+exist. Where a run in SolidWorks itself showed something else, it does what SolidWorks did: a new part is in inches, and
+setting ``LengthUnit`` does not change that. Beyond the pages and those runs (``docs/solidworks.md``) it says nothing about
+how SolidWorks behaves.
 
 What bodies look like is left to a kernel. ``Samples`` needs nothing but numpy: it knows a body by which of many fixed
 points are inside it. ``test_solidworks_cad.py`` has one that uses the CAD kernel.
@@ -29,29 +31,18 @@ class Thing:
     writable: tuple = ()
 
 
-class MathPoint(Thing):
-    def __init__(self, at):
-        self.ArrayData = tuple(float(x) for x in at)
-        assert len(self.ArrayData) == 3
-
-    def MultiplyTransform(self, transform):
-        turn, move = transform.turn, transform.move
-        return MathPoint(np.asarray(self.ArrayData) @ turn + move)
-
-
 class MathTransform(Thing):
     """Rows of ``turn`` are where the three axes go, as in SolidWorks."""
 
     def __init__(self, turn, move):
         self.turn, self.move = np.asarray(turn, float), np.asarray(move, float)
 
+    @property
+    def ArrayData(self):
+        return (*(float(x) for x in self.turn.ravel()), *(float(x) for x in self.move), 1.0, 0.0, 0.0, 0.0)
+
     def back(self):
         return MathTransform(self.turn.T, -self.move @ self.turn.T)
-
-
-class MathUtility(Thing):
-    def CreatePoint(self, at):
-        return MathPoint(at)
 
 
 class Dimension(Thing):
@@ -395,6 +386,15 @@ class Extension(Thing):
             hit = []
         return bool(hit) and doc.select(hit[0], append, mark)
 
+    def SetUserPreferenceInteger(self, which, option, value):
+        assert option == 0
+        if 'units' in self.doc.app.refuse:
+            return False
+        if (which, value) in ((263, 5), (47, 0)):
+            self.doc.unit = 0
+            return True
+        raise AssertionError((which, value))
+
     def MultiSelect2(self, things, append, data):
         if self.doc.app.shy:
             return 0
@@ -451,7 +451,7 @@ class EquationMgr(Thing):
 
     def EvaluateAll(self):
         for dimension, value in self._work():
-            dimension.SystemValue = value / {'mm': MM, 'deg': DEG, '': 1.0}[dimension.unit]
+            dimension.SystemValue = value / {'mm': {0: MM, 3: MM / 25.4}[self.doc.unit], 'deg': DEG, '': 1.0}[dimension.unit]
         return 1
 
     def change(self, name, value):
@@ -620,7 +620,7 @@ class PartDoc(Thing):
     writable = ('LengthUnit',)
 
     def __init__(self, app):
-        self.app, self.kernel, self.LengthUnit = app, app.kernel, 3
+        self.app, self.kernel, self.unit = app, app.kernel, app.unit
         self.features, self.selection, self.shapes, self.counts, self.hidden = [], [], {}, {}, []
         self.SketchManager, self.FeatureManager = SketchManager(self), FeatureManager(self)
         self.SelectionManager, self.Extension = SelectionManager(self), Extension(self)
@@ -631,6 +631,20 @@ class PartDoc(Thing):
         origin.add((0, 0))
         self.features.append(Feature(self, 'Origin', 'OriginProfileFeature', specific=origin))
         self.origin = origin
+
+    @property
+    def LengthUnit(self):
+        return self.unit
+
+    @LengthUnit.setter
+    def LengthUnit(self, unit):
+        pass  # SolidWorks 2027 kept a part of an inch template in inches
+
+    def SetUnits(self, unit, fractions, base, digits, rounds):
+        if 'units' not in self.app.refuse:
+            self.unit = unit
+
+    SetUnits.gives_nothing = True
 
     # ---------------------------------------------------------- how it works inside
 
@@ -753,10 +767,10 @@ class SolidWorks(Thing):
     refuses the easy ways to select things, ``silent`` names features that are made without being given back, and
     ``refuse`` calls that never work."""
 
-    def __init__(self, kernel, *, contrary=False, shy=False, casts=True, silent=(), refuse=(), language='en', template=8):
+    def __init__(self, kernel, *, contrary=False, shy=False, casts=True, silent=(), refuse=(), language='en', template=8, unit=3):
         self.kernel, self.contrary, self.shy, self.casts = kernel, contrary, shy, casts
         self.silent, self.refuse, self.template = set(silent), set(refuse), template
-        self.toggles = {10: True}
+        self.toggles, self.unit = {10: True}, unit
         self.names = {k: v for k, v in zip(('Front', 'Top', 'Right'), {
             'en': ('Front Plane', 'Top Plane', 'Right Plane'), 'de': ('Ebene vorne', 'Ebene oben', 'Ebene rechts')}[language])}
         self.doc = None
@@ -768,9 +782,6 @@ class SolidWorks(Thing):
 
     def stumbles(self, name):
         return name in self.refuse
-
-    def GetMathUtility(self):
-        return MathUtility()
 
     def GetUserPreferenceStringValue(self, which):
         return 'C:\\Templates\\Part.PRTDOT' if which == self.template else ''

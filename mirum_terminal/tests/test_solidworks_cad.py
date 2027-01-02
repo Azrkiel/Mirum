@@ -248,6 +248,9 @@ def test_the_command_writes_the_same_script_as_the_build(tmp_path):
     assert file.name == f'{DESIGNS[0].stem}-solidworks.swb' and made['left_out'] == [] and len(made['tips']) == 2 and said
     assert [p.name for p in tmp_path.iterdir()] == [file.name]
     assert file.read_bytes().count(b'\r\nSub Step') == 20
+    guide = (ROOT / 'docs/solidworks.md').read_text(encoding='utf-8')
+    shown = guide.split('```vb\n')[1].split('\n')[0]  # the line that the guide explains word by word
+    assert shown.startswith('Extrude "bolt_hole"') and f'    {shown}\r\n'.encode() in file.read_bytes()
     with pytest.raises(build.BuildError, match='MEL-'):
         build.script(b'language mirum "0.3";\ndesign x { let a = 1 mm; }\n', name='x', into=tmp_path)
     assert [p.name for p in tmp_path.iterdir()] == [file.name]
