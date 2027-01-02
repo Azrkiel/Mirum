@@ -612,4 +612,4 @@ def shafts(card: dict, lost: float) -> Shafts:
     return Shafts(card['turbos'], card['map'], lost, card['rpm'], max(card['settled'] - lost, 1e3))
 
 
-__all__ = ['Setup', 'Shafts', 'Wheels', 'charted', 'chosen', 'fitted', 'lap', 'mapped', 'settled', 'shafts', 'sprint', 'there_and_back', 'wakes']
+__all__ = ['Setup', 'Shafts', 'Wheels', 'charted', 'chosen', 'fitted', 'lap', 'mapped', 'settled', 'shafts', 'sprint', 'wakes']
