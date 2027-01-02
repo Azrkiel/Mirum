@@ -288,7 +288,7 @@ def _cell_middles(mesh: Path, points, owner, wanted):
     face_of = np.repeat(np.arange(lines), counts)
     index = np.repeat(starts - np.concatenate([[0], np.cumsum(counts)[:-1]]), counts) + np.arange(counts.sum())
     middle = np.stack([np.bincount(face_of, points[flat[index], k], minlength=lines) for k in range(3)], axis=1) / counts[:, None]
-    size = int(owner.max()) + 1
+    size = int(max(owner.max(), neighbour.max(initial=0))) + 1  # the last cell can be the neighbour of all its faces and own none
     total, seen = np.zeros((size, 3)), np.zeros(size)
     for cells, faces in ((owner, np.arange(lines)), (neighbour, np.arange(len(neighbour)))):
         seen += np.bincount(cells, minlength=size)
