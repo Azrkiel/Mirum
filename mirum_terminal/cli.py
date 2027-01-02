@@ -1118,6 +1118,7 @@ def parser() -> argparse.ArgumentParser:
     whole.add_argument('--fan', choices=['yes', 'no', 'any'], default='any', help='with fans that press the car down, without, or whatever turns out best')
     whole.add_argument('--race', action='store_true', help='for closed tracks and records alone: nothing for comfort, light or rain, one seat if that is quicker, a straight exhaust, more carbon, and racing slicks with a second set of wheels for top speed')
     whole.add_argument('--passenger', action='store_true', help='two seats, and every limit kept with somebody in the second one too; the times stay those of the driver alone')
+    whole.add_argument('--lag', action='store_true', help='let the laps of hybrid finalists wait for their turbochargers, which may get smaller turbines and motors on their shafts (needs the 3D air)')
     whole.add_argument('--effort', choices=['quick', 'normal', 'deep'], default='normal', help='how long to search: some twenty minutes, an hour or two, or a night')
     whole.add_argument('--air', action='store_true', help='solve the air of the given car again in 3D (needs OpenFOAM)')
     whole.add_argument('--no-air', action='store_true', help='leave out the 3D air that corrects the finalists of a search (it runs where OpenFOAM is installed)')

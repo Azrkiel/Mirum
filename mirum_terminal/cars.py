@@ -95,8 +95,8 @@ def near(paths) -> list:
 SLIDES = {'quick': 0, 'normal': 1, 'deep': 2}  # how often the best of every kind goes down its slopes before the 3D air chooses
 
 
-def search(brief, *, engines: list | None = None, effort: str, seed: int, cores: int | None, air: bool, say, log: Path | None = None, go_on: bool = False, starts=()) -> tuple[dict, dict]:
-    """(the best car as ``car.json`` has it, what is known of the search: how it went, its finalists, its trade-offs)."""
+def search(brief, *, engines: list | None = None, effort: str, seed: int, cores: int | None, air: bool, say, log: Path | None = None, go_on: bool = False, starts=(), lag: bool = False) -> tuple[dict, dict]:
+    """(the best car as ``car.json`` has it, what is known of the search: how it went, its finalists, its trade-offs). ``lag``: laps of a hybrid finalist wait for its turbochargers, and it may have motors on their shafts."""
     use_backend()
     from cars.car import NAMES, Built, decode
     from cars.deliver import record
@@ -123,7 +123,7 @@ def search(brief, *, engines: list | None = None, effort: str, seed: int, cores:
                 'leaders': [{'plan': r['plan'].words(), 'value': round(r['value'], 2), 'on a harder day': round(r['harder'], 1), 'believed': round(r['believed'], 2), 'goes on': r['goes on']} for r in sorted_],
                 'trade-offs': [{'plan': key, 'lap_s': round(float(g[0]), 2), 'to_400_and_back_s': round(float(g[1]), 2), 'kerb_kg': round(float(g[2]), 1), **{n: round(float(x), 5) for n, x in decode(u).items()}} for key, _, g, u in found['front'] if len(u) == len(NAMES)]}
         if solve:
-            done = [refine(g, solve, pool=pool, lessons=lessons, say=say, rounds={'quick': 1, 'normal': 2, 'deep': 5}[effort]) for g in few]
+            done = [refine(g, solve, pool=pool, lessons=lessons, say=say, lag=lag, rounds={'quick': 1, 'normal': 2, 'deep': 5}[effort]) for g in few]
             best = min(done, key=lambda d: d['value'])
             return record(Built(best['plan'], decode(best['numbers'])), best['solved']), told
     best = min(few, key=lambda g: g.value)
@@ -218,7 +218,7 @@ def car(screen, args) -> tuple[Path, bool]:
         from cars.search import Brief
         engines = motor.named([engine(path) for path in args.engine or ()])
         screen.line('\nGrowing whole cars from random ones: ' + ('' if engines else 'their engines first, then ') + 'engine, its place, seats, body, wheels, all at once. Press Ctrl+C to stop.')
-        data, history = search(Brief(drive=args.drive, fan=args.fan, passenger=args.passenger, **({'race': True, 'straight': True, 'carbon': True, 'tyres': 'both'} if args.race else {})), engines=engines, effort=args.effort, seed=args.seed, cores=args.cores, air=not args.no_air, say=screen.progress, log=args.log, go_on=args.go_on, starts=args.near)
+        data, history = search(Brief(drive=args.drive, fan=args.fan, passenger=args.passenger, **({'race': True, 'straight': True, 'carbon': True, 'tyres': 'both'} if args.race else {})), engines=engines, effort=args.effort, seed=args.seed, cores=args.cores, air=not args.no_air, say=screen.progress, log=args.log, go_on=args.go_on, starts=args.near, lag=args.lag)
     folder, told = deliver(data, solids=not args.no_solid, root=args.out, say=screen.progress, history=history, air=air)
     screen.settle()
     screen.line(f'\n{screen.bold(told["title"])}')

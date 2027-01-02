@@ -449,6 +449,26 @@ def steady(step: dict, *, rounds=16) -> dict:
     return _sunk(step, unsure(step['found']), rounds)
 
 
+AWAKE = ({'small_turbines': 0.06, 'shaft_motor': 40.0, 'shaft_back': 0.5, 'shaft_hold': 0.65}, {'small_turbines': 0.25, 'shaft_motor': 0.0, 'shaft_back': 0.0, 'shaft_hold': 0.0})  # where the turbochargers of a finalist begin: with motors on their shafts, and with smaller turbines alone
+
+
+def _begun(job) -> dict:
+    step, rounds, start = job
+    u = np.array(step['numbers'], float)
+    for name, value in start.items():
+        k = NAMES.index(name)
+        u[k] = (value - OPEN[k][1]) / (OPEN[k][2] - OPEN[k][1])
+    return steady({**step, 'numbers': u}, rounds=rounds)
+
+
+def waiting(step: dict, *, pool=None, rounds=12) -> dict:
+    """A hybrid finalist whose laps from now on wait for its turbochargers (``turbo``): turbines, motors on their shafts and all else under the skin are set for that, from every start of ``AWAKE``. Its time gets longer by what the search had left out.
+    Only finalists get this, since a lap takes some fifty times as long with it."""
+    plan = replace(step['plan'], lag=True, engine=motor.mapped(step['plan'].engine))
+    found = list((pool.map if pool else map)(_begun, [({**step, 'plan': plan}, rounds, start) for start in AWAKE]))
+    return min(found, key=lambda q: q['value'])
+
+
 def slide(herd: list, *, pool, solved=None, count=32, rounds=14, say=lambda text: None) -> list:
     """The best car of every kind that a search has tried, the parked ones too, each taken down the slopes along its limits. Random steps leave nearly every kind well short of its best, so their order only counts after this.
     ``herd``: every ``Grown`` of the search."""
@@ -463,11 +483,11 @@ def slide(herd: list, *, pool, solved=None, count=32, rounds=14, say=lambda text
     return sorted(out, key=lambda g: g.value)
 
 
-def refine(grown: Grown, solver, *, pool, rounds=3, last=40, many=16, copies=4, slopes=10, near=0.12, lessons: list | None = None, seed=1, say=lambda text: None) -> dict:
+def refine(grown: Grown, solver, *, pool, rounds=3, last=40, many=16, copies=4, slopes=10, near=0.12, lessons: list | None = None, seed=1, lag=False, say=lambda text: None) -> dict:
     """One finalist, in steps that the learned air can be trusted for. Solved in 3D on the track and at top speed, set right under its skin for that air, then taken down its slopes with the learned air that now knows this solution too, no number further than ``near`` of its range from the best car so far. The car that comes out is solved next.
     If it is better, the next step may be longer, and if it is not, half as long: the learned air is good near what was solved and nowhere else.
 
-    ``solver(car, fast)`` gives ``flow.solve``'s answer. ``lessons``: what was solved of other cars, as ``lesson`` gives it; what is solved here is added. Returns the car with the best value that a 3D solution of that very car stands behind."""
+    ``solver(car, fast)`` gives ``flow.solve``'s answer. ``lessons``: what was solved of other cars, as ``lesson`` gives it; what is solved here is added. ``lag``: see ``waiting``. Returns the car with the best value that a 3D solution of that very car stands behind."""
     lessons, done, now = [] if lessons is None else lessons, [], grown
     for r in range(rounds + 1):
         car = Built(now.plan, decode(now.numbers))
@@ -490,5 +510,8 @@ def refine(grown: Grown, solver, *, pool, rounds=3, last=40, many=16, copies=4, 
         least = min(found, key=lambda g: g.value)
         now = least if found[0].value > least.value + 2 else found[0]  # a step of the length that has proved itself, unless another keeps a limit that this one can't
     best = min(done, key=lambda d: d['value'])
+    if lag and best['plan'].hybrid and best['plan'].engine.card['turbo']:
+        best = waiting(best, pool=pool, rounds=slopes)
+        say(f'{best["plan"].words()}: {best["value"]:.1f} when its laps wait for the turbochargers')
     best = stiffened({**steady(best, rounds=2 * slopes), 'solved': best['found']})
     return {**best, 'steps': done, 'born': grown.born}

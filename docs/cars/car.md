@@ -57,7 +57,21 @@ Five choices that a saved car can make in its `plan`; none is taken unless it is
 - `straight`: open pipes behind the turbochargers, without catalysts and silencer. The engine simulator works the engine out again with less pressure behind the turbine.
 - `race`: for closed tracks and records alone. Nothing for comfort, light or rain, plastic for glass, a lid for doors, a tank for three minutes at top speed in place of eight, and up to 5.6 m of length. A search for such cars (`Brief(race=True)`) also tries `seats: one`, a single seat in the middle.
 - `passenger`: two seats, and every limit (tyres, brakes, cooling, tank, tub, crash) is kept with 75 kg in the second one too, on the same springs. Lap and sprint stay those of the driver alone; the scorecard gives both. `mirum car --passenger` searches for such cars.
+- `lag`: laps and sprints of a hybrid wait for its turbochargers, see below. `mirum car --lag` sets its finalists for that.
 - A cold gas rocket is no part of the plan yet: `road.Runner` takes its push, its angle, its gas and how long that lasts, for the sprint.
+
+## Turbochargers that take their time
+
+The quick judge gives an engine its full power at once, apart from a fixed 0.35 s at the start of a sprint. That flatters a car with large turbochargers: one with 1,800 kW from two of them, 112 mm across, gains 3 to 4 s on a lap of 84 s that way. With `lag` in its plan a hybrid drives with what its turbochargers have ready at that moment (`backend/cars/turbo.py`):
+
+- **The shafts** have the inertia of their wheels. What the turbine gives, what the compressor takes and what a motor adds decide how quickly they turn up, in steps of 10 ms on the lap and 4 ms in the sprint.
+- **The engine** is a map from Mirum's own engine simulator: power, air and heat of the exhaust over speed, boost and the pressure before the turbines. It takes a minute, once for each engine.
+- **Four numbers** more are open then: how much smaller the turbines are than the engine was made with, the power of a motor on each shaft, how much of it gives electricity back, and how fast it keeps the shaft while the driver brakes. Smaller turbines wake sooner and cost power at the top; motors weigh something, share the front motors' battery and warm the cooling loop.
+- **Two limits** more: exhaust no hotter than the turbines stand, and motors on the shafts that stay cool.
+
+Without a lag the model drives the same lap as `road.lap`, to a few hundredths of a second. Against engines of 1985 it takes 0.7 to 2.4 s to wake, where drivers told of one to three. No measured run of turbochargers this large was found, so the difference between two versions is surer than the seconds themselves. A petrol car keeps the fixed 0.35 s.
+
+On a drawn engine the motor stands in the pipe before the compressor, and the air goes round it. Not checked: the first bending speed of the longer shaft, and how the magnets are cooled.
 
 ## An engine that is drawn with every part
 

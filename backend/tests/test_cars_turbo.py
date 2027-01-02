@@ -112,5 +112,25 @@ def test_a_car_chooses_its_turbochargers():
     assert turbo.shafts(small, 1e5).whole == pytest.approx(small['settled'] - 1e5)
 
 
+def test_a_car_that_waits_for_its_turbochargers_is_judged_so(monkeypatch):
+    from cars import motor, search
+    from cars.car import NAMES, Built, decode, encode
+    from cars.judge import judge
+    from tests.made_engines import plan as with_engine
+    PLAN, MIDDLE = with_engine('w15'), decode(np.full(len(NAMES), 0.5))
+    card = PLAN.engine.card
+    plan = replace(PLAN, hybrid=True, engine=motor.Engine(PLAN.engine.key, {**card, 'harvest': (), 'map': {**made_up(), 'wheels': Wheels(), 'target': 3.39e5, 'hot': 1311.0}}))
+    at_once, asks = Built(plan, MIDDLE), {**MIDDLE, 'shaft_motor': 40.0, 'small_turbines': 0.1}
+    waits, helped = (Built(replace(plan, lag=True), v) for v in (MIDDLE | {'shaft_motor': 0.0, 'small_turbines': 0.0}, asks))
+    a, b, c = (judge(q, detail=True) for q in (at_once, waits, helped))
+    assert b['lap'] > a['lap'] and c['lap'] > a['lap'] and c['lap_run']['drawn_j'] > 0 == b['lap_run']['drawn_j']
+    assert helped.mass > waits.mass + 5 and any('motors on the turbochargers' in q.name for q in helped.parts)
+    assert 'exhaust no hotter than the turbines stand' in b['misses'] and 'motors on the turbochargers stay cool' in c['misses'] and 'motors on the turbochargers stay cool' not in b['misses']
+    assert set(search.TURBOS) <= set(search.inside(helped.plan)) and not set(search.TURBOS) & set(search.inside(plan))
+    monkeypatch.setattr(search, 'steady', lambda step, rounds: {**step, 'value': 100.0 - step['numbers'][NAMES.index('shaft_motor')]})
+    best = search.waiting({'plan': plan, 'numbers': encode(MIDDLE)})
+    assert best['plan'].lag and best['value'] == pytest.approx(100 - 40 / 110)
+
+
 def test_smaller_wheels_turn_up_sooner():
     assert Wheels().scaled(0.5).inertia == pytest.approx(Wheels().inertia / 32)
