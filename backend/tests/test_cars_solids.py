@@ -205,10 +205,10 @@ def test_a_small_cooler_finds_its_place_as_large_ones_do():
     from types import SimpleNamespace
 
     from cars.solids_tub import cooler, pack
-    room = SimpleNamespace(car=SimpleNamespace(v={'ride': 0.05}), fits=lambda points: True)
+    room = SimpleNamespace(car=SimpleNamespace(v={'ride': 0.05}), fits=lambda points: True, deep=lambda points: np.abs(points[:, 1]) / 800)
     for area in (0.012, 0.03, 0.05, 0.3):
         spot = pack(room, area, 40, 31, (1500, 2500))
-        assert spot['long'] * spot['high'] == pytest.approx(area * 1e6)
+        assert spot['long'] * spot['high'] == pytest.approx(area * 1e6) and np.abs(spot['corners'][:, 1]).max() < 800  # and stays off the skin
         solid = cooler(spot)
         assert solid.isValid() and len(solid.Solids()) == 1
 
