@@ -60,6 +60,9 @@ def runner(car: Built, slow: dict, fast: dict) -> road.Runner:
         e = car.electric
         ends = v['motors_to'] / 3.6
         more = {'motors': e['front'], 'motors_torque': e['front'] / (ends / electric.WIDE / car.tyres[0].rolling), 'motors_end': ends, 'mate': e['rear'], 'made': e['made'], 'battery': e['pack']['joules'], 'battery_out': e['pack']['out'], 'battery_in': e['pack']['in'], 'battery_kg': e['pack']['kg']}
+    if c.get('turbos'):
+        from . import turbo
+        more['shafts'] = turbo.shafts(c, lost)
     stiff = 0.5 * (v['stiff_front'] + v['stiff_rear'])
     return road.Runner(mass=car.mass, front=car.on_front, height=car.centre[1], wheelbase=a['wheelbase'], track=float(np.mean(car.tracks)), drag=slow['drag'], down_front=slow['front'], down_rear=slow['rear'], tyre_front=car.tyres[0],
                        tyre_rear=car.tyres[1], power=c['power'] * n, drive=p.drive, split=v['split'], slip=slow['drag'] - fast['drag'], down_fast=(fast['front'], fast['rear']), curve=curve, gears=gears(car), spin=c['spin'] * n + 0.03,
@@ -188,6 +191,7 @@ def brakes_heat(car: Built, run: road.Runner, lap: dict | None) -> dict:
 
 LEAST = 60.0  # s: no lap and sprint together are quicker, so a floor under every time
 LINE, LOG = 3.0, 3.0  # a miss counts as it is up to LINE and grows with its logarithm beyond: one wild number can't drown the others, and a search still feels which way is better
+HOT = 1323.0  # K before a turbine, as in engines.engine
 SOFT = ('front crash', 'rear crash', 'stiffness of the tub', 'weight on the front wheels', 'length', 'sight over the hood')  # a car can miss these and still exist
 STAGES = ('room', 'weight', 'air', 'top speed', 'lap')
 HARDER = {'grip': 0.90, 'power': 0.90, 'drag': 1.10, 'down': 0.90}  # a bad day: worn or cold tyres, a hot engine, and air that is worse than worked out
@@ -316,6 +320,11 @@ class Trial:
         if p.hybrid:
             miss['front motors stay cool'] = lap['motor_rms'] / max(run.motors, 1.0) / electric.STEADY - 1
             miss['motor at the gearbox stays cool'] = lap['mate_rms'] / max(run.mate, 1.0) / electric.STEADY - 1
+            if run.shafts:
+                turbos = run.shafts.setup
+                miss['exhaust no hotter than the turbines stand'] = car.card['exhaust_hot'] / HOT - 1
+                if turbos.drives:
+                    miss['motors on the turbochargers stay cool'] = lap['turbo_rms'] / max(turbos.drives, turbos.makes) / electric.STEADY - 1
             miss['cells stay cool in a sprint'] = back['run']['warmer'] / electric.RISES - 1
             miss['battery holds what a lap needs'] = lap['swing'] / max(run.battery, 1.0) - 1
             miss['every lap can be repeated'] = -lap['left'] / max(lap['used_j'], 1e3) - 0.03

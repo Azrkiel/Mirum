@@ -70,9 +70,11 @@ def equip(car) -> dict:
     front = v['motors'] * 1e3 if p.motors in ('front', 'both') else 0.0
     rear = v['motor_rear'] * 1e3 if p.motors in ('gearbox', 'both') else 0.0
     made = car.card.get('made', 0.0) * p.engines
+    turbos = car.card.get('turbos')
+    shafts = max(turbos.drives, turbos.makes) * p.engines if turbos else 0.0  # W on each side; their battery is the front motors', which give way
     cells = pack(max((front + rear) / GOOD - made, 20e3) / 1e3, v['battery'])
     return {'front': front, 'rear': rear, 'made': made, 'pack': cells, 'front_kg': (MOTOR + INVERTER + FRONT[0]) * front / 1e3 + FRONT[1] if front else 0.0, 'rear_kg': (MOTOR + INVERTER + REAR[0]) * rear / 1e3 + REAR[1] if rear else 0.0,
-            'made_kg': TURNS[0] * made / 1e3 + 2 * p.engines * TURNS[1] if made else 0.0}
+            'shafts': shafts, 'shafts_kg': TURNS[0] * 2 * shafts / 1e3 + 2 * p.engines * TURNS[1] if shafts else 0.0, 'made_kg': TURNS[0] * made / 1e3 + 2 * p.engines * TURNS[1] if made else 0.0}
 
 
 def warmth(run: dict, car) -> dict:

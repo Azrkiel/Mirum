@@ -139,6 +139,19 @@ def piped(e: Engine) -> Engine:
     return Engine(e.key, {**e.card, 'open': _turbined(json.dumps(data, sort_keys=True), OPEN_PIPE)})
 
 
+@lru_cache(maxsize=16)
+def _mapped(text: str) -> dict:
+    from . import turbo
+    return turbo.mapped(json.loads(text))
+
+
+def mapped(e: Engine) -> Engine:
+    """The same engine with its map over speed, boost and the pressure before its turbines, so that a car's laps can count how long its turbochargers take (``turbo``). It takes a minute, once."""
+    if 'map' in e.card or not e.card['turbo']:
+        return e
+    return Engine(e.key, {**e.card, 'map': _mapped(json.dumps({**e.card['engine'], 'engines': 1}, sort_keys=True))})
+
+
 def harvested(card: dict, share: float, straight: bool = False) -> dict:
     """The card with that share of the most electricity that its exhaust can give; ``straight``: through open pipes."""
     rows = card.get('open' if straight else 'harvest') or ()

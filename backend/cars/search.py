@@ -312,9 +312,11 @@ def _off(step: dict, fast: bool, extra: tuple) -> dict:
 INSIDE = ('span', 'chord', 'above', 'lift', 'flap', 'lift_fast', 'flap_fast', 'fin', 'suck', 'suck_front', 'radiator', 'cooler', 'grille', 'front_disc', 'rear_disc', 'front_thick', 'rear_thick', 'stiff_front', 'stiff_rear', 'roll_front', 'ply', 'first', 'over', 'split', 'brake_air', 'motors_to', 'chill')
 PACKED = ('motors', 'battery', 'harvest')  # these too with the battery under the knees; behind the seats a larger one pushes the engine and the tail back
 
+TURBOS = ('small_turbines', 'shaft_motor', 'shaft_back', 'shaft_hold')
+
 
 def inside(plan: Plan) -> tuple:
-    return INSIDE + (PACKED if not plan.hybrid or plan.pack == 'knees' else ())
+    return INSIDE + (PACKED if not plan.hybrid or plan.pack == 'knees' else ()) + (TURBOS if plan.hybrid and plan.lag else ())
 
 
 def earned(plan, u, solved) -> np.ndarray:

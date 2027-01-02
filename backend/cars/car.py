@@ -37,6 +37,7 @@ class Plan:
     dam: bool = False  # of a car with a fan: a wall under the nose that slides on the road as the skirts do, so that the wind cannot push the nose up
     race: bool = False  # for closed tracks and records alone: nothing for comfort, light or rain, plastic for glass, a lid for doors, and fuel for a run in place of a journey
     passenger: bool = False  # it keeps its limits with somebody in the second seat too. Its times stay those of the driver alone
+    lag: bool = False  # of a hybrid: laps and sprints wait for the turbochargers as their wheels, turbines and motors let them (``turbo``). Without it they give full power at once, which flatters a car with large ones by seconds a lap
 
     @property
     def engines(self) -> int:
@@ -50,7 +51,7 @@ class Plan:
     def words(self) -> str:
         where = {'middle': 'behind the seats', 'front': 'in front of the seats', 'rear': 'behind the rear axle', 'both': 'one at each end', 'pair': 'two side by side behind the seats'}[self.place]
         seats = {'side': 'seats side by side', 'stagger': 'staggered seats', 'line': 'seats in line', ALONE: 'one seat'}[self.seats]
-        return f'{self.engine.card["name"]} {where}, {seats}, {"all four wheels" if self.drive == "all" else "rear wheels"} driven' + (', fan' + (' and a wall under the nose' if self.dam else '') if self.fan else '') + (', hybrid with ' + {'front': 'motors at the front wheels', 'gearbox': 'a motor at the gearbox', 'both': 'motors at the front wheels and at the gearbox'}[self.motors] + {'back': ', battery behind the seats', 'knees': ', battery under the knees'}[self.pack] if self.hybrid else '') + (', open exhaust pipes' if self.straight else '') + (', carbon wherever it holds' if self.carbon else '') + (', for the track alone' if self.race else '') + (f', on {MAKES[self.tyres].words}' if self.tyres != 'car' else '')
+        return f'{self.engine.card["name"]} {where}, {seats}, {"all four wheels" if self.drive == "all" else "rear wheels"} driven' + (', fan' + (' and a wall under the nose' if self.dam else '') if self.fan else '') + (', hybrid with ' + {'front': 'motors at the front wheels', 'gearbox': 'a motor at the gearbox', 'both': 'motors at the front wheels and at the gearbox'}[self.motors] + {'back': ', battery behind the seats', 'knees': ', battery under the knees'}[self.pack] if self.hybrid else '') + (', open exhaust pipes' if self.straight else '') + (', turbochargers that take their time' if self.hybrid and self.lag else '') + (', carbon wherever it holds' if self.carbon else '') + (', for the track alone' if self.race else '') + (f', on {MAKES[self.tyres].words}' if self.tyres != 'car' else '')
 
 
 # (name, low, high, in words)
@@ -81,9 +82,10 @@ OPEN = (
     ('brake_air', 0.0, 0.25, 'm2 of openings that blow air through the four brake discs, shut for top speed'),
     ('motor_rear', 40, 600, 'kW of the motor at the gearbox'), ('motors_to', 250, 560, 'km/h up to which the front motors turn along'), ('harvest', 0.0, 1.0, 'how much electricity the exhaust makes, of the most that the engine can bear'), ('chill', 0.03, 0.50, 'm2 of radiator for battery, motors and inverters'),
     ('keel', 0.0, 1.0, 'wall under the nose: a bow from the middle of the nose to the width of the fan\'s chamber (0), or along the skin and the wheels (1)'),
+    ('small_turbines', 0.0, 0.70, 'turbines smaller than the engine was made with, by this share of their throats'), ('shaft_motor', 0.0, 110.0, 'kW of motor on the shaft of each turbocharger'), ('shaft_back', 0.0, 1.0, 'share of that which it gives back as a generator'), ('shaft_hold', 0.0, 0.95, 'of its greatest speed that it keeps the shaft at when the driver brakes'),
 )
 NAMES = tuple(r[0] for r in OPEN)
-NEWER = ('motor_rear', 'motors_to', 'harvest', 'chill', 'keel')  # cars that were saved before there were hybrids of this kind, or walls under the nose, do not have them
+NEWER = ('motor_rear', 'motors_to', 'harvest', 'chill', 'keel', 'small_turbines', 'shaft_motor', 'shaft_back', 'shaft_hold')  # cars that were saved before there were hybrids of this kind, walls under the nose, or motors on the turbochargers, do not have them
 # What the ranges were until January 2027. The best cars stood at their ends, where habit had set them and not physics
 BEFORE = {'lean': (32, 66), 'tip': (0.16, 0.42), 'cowl': (0.0, 0.25), 'tail_top': (-0.35, 0.10), 'span': (0.55, 1.0), 'lift_fast': (0.0, 0.8), 'grille': (0.15, 0.80), 'front_disc': (0.34, 0.44), 'rear_disc': (0.32, 0.44), 'front_thick': (0.030, 0.046), 'rear_thick': (0.026, 0.044), 'battery': (0.6, 12.0), 'brake_air': (0.0, 0.10), 'canopy_tail': (0.25, 0.9)}
 LOW, HIGH = np.array([r[1] for r in OPEN], float), np.array([r[2] for r in OPEN], float)
@@ -159,7 +161,12 @@ class Built:
     @cached_property
     def card(self) -> dict:
         c = self.plan.engine.card
-        return motor.harvested(c, self.v['harvest'] if self.plan.hybrid else 0.0, self.plan.straight) if self.plan.hybrid or self.plan.straight else c
+        if self.plan.hybrid or self.plan.straight:
+            c = motor.harvested(c, self.v['harvest'] if self.plan.hybrid and not self.plan.lag else 0.0, self.plan.straight)
+        if self.plan.hybrid and self.plan.lag and c.get('map'):
+            from . import turbo
+            c = turbo.fitted(c, self.v, self.plan.straight)
+        return c
 
     @cached_property
     def electric(self) -> dict:
@@ -495,6 +502,9 @@ class Built:
             if e['rear']:
                 add('motor at the gearbox with its inverter', e['rear_kg'], a['gearbox'][0] + 0.05, max(a['shaft'], r.rolling), 'hybrid')
                 wires += electric.cable(e['rear'] / electric.GOOD, abs(at_pack - a['gearbox'][0]) + 0.4)['kg']
+            if e['shafts']:
+                add('motors on the turbochargers with their inverters', e['shafts_kg'], engine_at, z + 0.30, 'hybrid')
+                wires += electric.cable(2 * e['shafts'], abs(at_pack - engine_at) + 0.6)['kg']
             if e['made']:
                 add('generators on the turbochargers with their inverters', e['made_kg'], engine_at, z + 0.30, 'hybrid')
                 wires += electric.cable(e['made'], abs(at_pack - engine_at) + 0.6)['kg']
@@ -597,10 +607,12 @@ def read(data: dict) -> Built:
         if not row[1] - 1e-3 <= numbers[row[0]] <= row[2] + 1e-3:
             raise ValueError(f'{row[3]}: {numbers[row[0]]:g} is outside {row[1]:g} to {row[2]:g}')
     engine = motor.known(data['engine'])
+    if plan.get('hybrid') and plan.get('lag'):
+        engine = motor.mapped(engine)
     if plan.get('hybrid'):
         if plan.get('motors', 'front') != 'gearbox' and (plan.get('drive') == 'all' or plan.get('place') in ('front', 'both')):
             raise ValueError('Motors at the front wheels need the place that an engine or a differential has in this car')
-        engine = motor.turbined(engine)
+        engine = engine if plan.get('lag') else motor.turbined(engine)
     if plan.get('straight'):
         engine = motor.piped(engine)
     return Built(Plan(**{**plan, 'engine': motor.Engine(plan['engine'], engine.card)}), numbers)

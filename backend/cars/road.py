@@ -63,6 +63,7 @@ class Runner:
     roll_front: float = 0.55  # share of the leaning that the front springs hold
     tuck: float = 1.0  # what the suspension makes of the tyres in a bend: 1 keeps them flat on the road
     lap_top: float = float('inf')  # m/s that the tyres of the lap stand
+    shafts: object | None = None  # ``turbo.Shafts``: the turbochargers of a hybrid as they are, whose lag then counts on every lap and sprint, and ``lag`` no more
 
     @property
     def hybrid(self) -> bool:
@@ -245,6 +246,8 @@ def _ahead(car: Runner, table, fast) -> dict:
 
 def sprint(car: Runner, *, to: float = 400.0, fast: bool = False, step: float = 0.004, last: float = 90.0) -> dict:
     """From standing, flat out: s and m to every round speed, and to 402 m. ``to`` in km/h: where it stops. A rocket burns from the start until its gas is gone."""
+    if car.shafts:
+        return _shafts(car).sprint(car, to=to, fast=fast)
     table = TABLE
     cold = _ahead(replace(car, jet=0.0) if car.jet else car, table, fast)
     lit = _ahead(car, table, fast) if car.jet else cold
@@ -331,6 +334,11 @@ def corners(car: Runner, v, ax=0.0):
 SLIPS = np.radians(4.5)  # angle that the tyres need at their limit: it holds the car back in every bend
 
 
+def _shafts(car: Runner):
+    from . import turbo
+    return turbo
+
+
 def _tables(car: Runner):
     """What a lap asks for again and again, over the speed."""
     table = np.linspace(1.0, 160.0, 160)
@@ -344,7 +352,7 @@ def lap(car: Runner, s: np.ndarray, bend: np.ndarray, *, detail: bool = False, l
     """Seconds round a closed track: ``s`` (m) along it, ``bend`` (1/m) at each point. As fast as the tyres allow in every bend, braking as late and pushing as early as they allow in between.
     A hybrid ends the lap with as much in its battery as it began with, so that it can do it again; ``last``: it may empty it instead."""
     if car.hybrid:
-        out = _hybrid_lap(car, s, bend, last)
+        out = _shafts(car).lap(car, s, bend, last=last) if car.shafts else _hybrid_lap(car, s, bend, last)
         return out if detail else out['time']
     table = np.linspace(1.0, 160.0, 160)
     side, brake = LAPS * corners(car, table), LAPS * brakes(car, table)
@@ -517,7 +525,7 @@ def ring() -> tuple[np.ndarray, np.ndarray]:
 
 def there_and_back(car: Runner, *, record: bool = True) -> dict:
     """0 to 400 km/h and back to standing; when a car never gets there, the seconds grow smoothly with what is missing. A search needs no ``record`` of the speeds on the way."""
-    rows = None if record or car.jet else _ahead(car, TABLE, False)
+    rows = None if record or car.jet or car.shafts else _ahead(car, TABLE, False)
     quick = rows and compiled.sprint(car, TABLE, [rows.get(key, np.zeros(len(TABLE))) for key in ('with', 'without', 'gear', 'back', 'draw', 'between')], LOSES)
     if quick is not None:
         up, v, left, warm = (float(q) for q in quick)

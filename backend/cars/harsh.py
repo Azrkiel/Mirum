@@ -32,6 +32,8 @@ def days(car: Built, detail: dict) -> list[dict]:
     if run.battery:
         go('battery empty', 'the motors only get what the exhaust gives', replace(run, battery_out=1e3, battery=1.0))
         go('battery full', 'the motors cannot brake, so the discs take it all', replace(run, battery_in=1.0))
+    if run.shafts and run.shafts.setup.drives:
+        go('the motors on the turbochargers stop', 'exhaust alone turns them', replace(run, shafts=replace(run.shafts, setup=replace(run.shafts.setup, drives=0.0, makes=0.0, holds=0.0))))
     if car.laden:
         two = car.laden
         go('with a passenger', f'{PERSON:.0f} kg in the second seat', replace(run, mass=two.mass, front=two.on_front, height=two.centre[1]))

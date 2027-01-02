@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
-from . import electric, road
+from . import electric, motor, road
 from .electric import GEARS, GOOD
 
 try:
@@ -41,6 +41,7 @@ class Wheels:
     turns: float = 0.72  # of the turbine at its best
     best: float = 0.66  # rim speed over the speed that the gas could reach, where that is
     throat: float = 1.0  # size of the turbine, over the one that gives the designed boost at full power with a tenth of the gas round it
+    swallows: float = 1.6685e-4  # kg/s sqrt(K) / Pa of that one: gas through it, its heat, and the pressures before and behind it
     most: float = 8846.0  # rad/s that the turbine wheel stands
     kg: float = 20.6  # as the car weighs it, housings included
 
@@ -71,7 +72,7 @@ class Setup:
     def numbers(self) -> np.ndarray:
         out = []
         for w in (self.wheels, self.small or self.wheels):
-            size = w.throat * 0.9 * 1.0878 * np.sqrt(1311.0) / np.sqrt(2.37e5**2 - 1.05e5**2)  # kg/s sqrt(K) / Pa at the designed point
+            size = w.throat * w.swallows
             out += [w.radius, w.inertia + (self.rotor * max(self.drives, self.makes) if w is self.wheels else 0.0), w.flow, w.lift, w.good, w.turns, w.best, size, w.most]
         return np.array([*out, float(self.small is not None), self.drives, self.makes, self.good, self.full_torque, self.holds, self.target, self.back, self.plenum, float(self.cut), self.spill, self.fires, float(self.instant), float(self.shared)])
 
@@ -103,7 +104,10 @@ def mapped(data: dict) -> dict:
            'cam_bearings': 2 * q.cylinders + 2 * q.spokes * q.shafts, 'follower': 'dlc', **{k: sized[k][0] for k in ('main', 'main_width', 'mains', 'pin')}, 'pin_width': sized['rod_width'][0]}
     watts = (c['imep'] - friction.fmep(rub, rpm)['all']) * volume * rpm / 120 * prove.band()['power']['middle']
     shape = (len(speeds), len(pms), len(pxs))
-    return {'rpm': speeds, 'pm': pms, 'px': pxs, 'power': watts.reshape(shape), 'air': (c['gas_in'] * q.cylinders * rpm / 120).reshape(shape), 'T': c['T_exhaust'].reshape(shape)}
+    flow = float(found['air'][0]) / 2  # kg/s through each of two
+    hot, before, back = (float(x) for x in (found['cycle']['T_exhaust'][0], found['cycle']['p_exhaust'][0], found['chamber']['p_back'][0]))
+    wheels = replace(Wheels().scaled(float(np.sqrt(flow / Wheels().flow))), flow=flow, throat=1.0, swallows=0.9 * 1.08 * flow * np.sqrt(hot) / np.sqrt(before**2 - back**2))
+    return {'wheels': wheels, 'target': float(found['chamber']['p_plenum'][0]), 'hot': hot, 'rpm': speeds, 'pm': pms, 'px': pxs, 'power': watts.reshape(shape), 'air': (c['gas_in'] * q.cylinders * rpm / 120).reshape(shape), 'T': c['T_exhaust'].reshape(shape)}
 
 
 @njit(cache=True)
@@ -338,8 +342,9 @@ def start(q, omega=0.6) -> np.ndarray:
     return z
 
 
-def lap(car: road.Runner, s, bend, setup: Setup, m: dict, *, lost=0.0, detail=False) -> dict:
-    """``road.lap`` of a hybrid with turbochargers that take their time, and with their motors on the same battery. ``lost``: W that the fan takes from the engine's shaft."""
+def lap(car: road.Runner, s, bend, *, detail=False, last=False) -> dict:
+    """``road.lap`` of a hybrid with turbochargers that take their time (``car.shafts``), and with their motors on the same battery."""
+    setup, m = car.shafts.setup, car.shafts.map
     q = setup.numbers()
     table, side, brake, back, ratio = road._tables(car)
     strong, plain = road.shares(car, table), road.shares(car, table, boost=False)
@@ -352,7 +357,7 @@ def lap(car: road.Runner, s, bend, setup: Setup, m: dict, *, lost=0.0, detail=Fa
     order = np.array([(first + i) % n for i in range(n + 1)])
     lim = _brakes(order, limit, k, ds, side, brake, back / heavy)
     full = np.interp(_speeds(car, table, strong['gear']), car.curve[0], car.curve[1])
-    rows = charted(m, _speeds(car, table, strong['gear']), lost)
+    rows = car.shafts.rows(car, _speeds(car, table, strong['gear']))
     more = {}
     for name, w in (('plain', plain), ('strong', strong)):  # what the tyres hold, whatever the engine gives: with full power the table may hold less than that
         more[name] = np.where(w['rear'] < np.minimum(hold_r, 1e12) - 1.0, np.where(w['rear'] * table / car.passes >= 0.995 * full, 1e9, w['rear']), w['rear'])
@@ -391,18 +396,19 @@ def lap(car: road.Runner, s, bend, setup: Setup, m: dict, *, lost=0.0, detail=Fa
         flow = np.where(on, draw, -got_f * GOOD) + trace[:, 6]
         return {'t': t, 'ax': ax, 'force': force, 'share': share, 'flow': flow, 'braking': braking, 'got_f': got_f / GEARS, 'motor': np.where(on, see('motor') * share, got_f), 'engine': np.where(on, rear * share * v / car.passes, 0.0), 'left': float(-(flow * t).sum())}
 
+    allowed = -car.battery if last else 0.0
     cut, low, high = float(table[-1]), 0.0, float(table[-1])
     v = drive(cut, 2)
     a = account(v, cut)
     for _ in range(9):  # the front motors help up to the speed at which the battery ends as it began
         taken = float((np.maximum(a['flow'], 0) * a['t']).sum())
-        if abs(a['left']) < 0.004 * max(taken, 1e5) or (a['left'] > 0 and cut >= high):
+        if abs(a['left'] - allowed) < 0.004 * max(taken, 1e5) or (a['left'] > allowed and cut >= high):
             break
-        low, high = (cut, high) if a['left'] > 0 else (low, cut)
+        low, high = (cut, high) if a['left'] > allowed else (low, cut)
         used = np.where(v < cut, np.maximum(a['flow'] * a['t'], 0), 0)
         rank = np.argsort(v)
         total = np.cumsum(used[rank])
-        want = total[-1] + a['left']
+        want = total[-1] + a['left'] - allowed
         guess = float(np.interp(want, total, v[rank])) if 0 < want < total[-1] else 0.5 * (low + high)
         cut = float(np.clip(guess, low + 0.03 * (high - low), high - 0.03 * (high - low) if high < table[-1] else high))
         v = drive(cut, 2)
@@ -487,7 +493,7 @@ def _sprint(z, q, rows, pms, pxs, tabs, gears, back_only, heavy, passes, shift, 
         x += (v + v2) / 2 * dt
         t += dt
         if n < len(trace):
-            trace[n, 0], trace[n, 1], trace[n, 2], trace[n, 3], trace[n, 4], trace[n, 5] = t, v, z[OMEGA], z[PLENUM], load, z[PULLS]
+            trace[n, 0], trace[n, 1], trace[n, 2], trace[n, 3], trace[n, 4], trace[n, 5], trace[n, 6] = t, v2, z[OMEGA], z[PLENUM], load, z[PULLS], x
             n += 1
         v = v2
         if v >= to:
@@ -498,89 +504,87 @@ def _sprint(z, q, rows, pms, pxs, tabs, gears, back_only, heavy, passes, shift, 
     return up, v, x, left, warm, n
 
 
-def there_and_back(car: road.Runner, setup: Setup, m: dict, *, lost=0.0, awake: float | None = None) -> dict:
-    """``road.there_and_back`` with the shafts' own speed. ``awake``: of their greatest speed at the start; by default 0.5 for plain ones, which a launch control brings up with late sparks, and whole for those with motors."""
-    q, table = setup.numbers(), road.TABLE
-    car = replace(car, launch=0.0)
-    strong, plain = road.shares(car, table), road.shares(car, table, boost=False)
+def sprint(car: road.Runner, *, to: float = 400.0, fast: bool = False, awake: float | None = None) -> dict:
+    """``road.sprint`` with the shafts' own speed. ``awake``: of their greatest speed at the start; by default 0.5 for plain ones, which a launch control brings up with late sparks, and whole for those with motors."""
+    setup, m, table = car.shafts.setup, car.shafts.map, road.TABLE
+    q = setup.numbers()
+    strong, plain = road.shares(car, table, fast), road.shares(car, table, fast, boost=False)
     gear = strong['gear']
     rpm = _speeds(car, table, gear)
     full = np.interp(rpm, car.curve[0], car.curve[1])
     whole = [np.where(w['rear'] * table / car.passes >= 0.995 * full, 1e9, w['rear']) for w in (strong, plain)]
-    back = road.resists(car, table)
-    tabs = np.ascontiguousarray(np.stack([strong['front'], whole[0], plain['front'], whole[1], back, strong['draw'], full]))
+    tabs = np.ascontiguousarray(np.stack([strong['front'], whole[0], plain['front'], whole[1], road.resists(car, table, fast), strong['draw'], full]))
     awake = (1.0 if setup.drives > 0 else 0.5) if awake is None else awake
     z = start(q, awake)
     z[PLENUM] = setup.target * min(awake, 1.0) ** 3 if awake > 0.7 else 1.2e5
-    trace = np.zeros((6000, 6))
+    trace = np.zeros((23000, 7))
     warms = electric.LOSES / max(car.battery_out, 1.0)
-    up, v, x, left, warm, n = _sprint(z, q, charted(m, rpm, lost), np.asarray(m['pm'], float), np.asarray(m['px'], float), tabs, gear.astype(np.int64), table, car.mass * road.inertia(car, gear), car.passes, car.shift, car.battery, warms, 400.001 / 3.6, trace)
-    run = {'v': v, 'speed': {400: up} if up > 0 else {}, 'left': left / max(car.battery, 1.0), 'warmer': warm / max(car.battery_kg * electric.WARMS, 1.0), 'shafts': trace[:n]}
-    down = road.stop(car, 400 / 3.6)[0]
-    return {'time': up + down if up > 0 else 60.0 + (400 - v * 3.6) * 0.5, 'up': up if up > 0 else np.inf, 'down': down if up > 0 else np.inf, 'run': run}
-
-
-# ---------------------------------------------------------------- a whole car with them
-
-SMALL_MORE = 8.0  # kg of flaps, pipes and brackets that a second pair of turbochargers asks for, both sides together: an estimate
-
-
-def weighs(setup: Setup) -> list:
-    """(name, kg, m over the floor, what group) of what a setup adds to the drawn engine. Motors and generators as ``electric`` counts them, the battery's extra cells for their power unless the front motors share theirs."""
-    most = max(setup.drives, setup.makes) * 2 / 1e3
-    out = []
-    if most:
-        out.append(('motors on the turbochargers with their inverters', electric.TURNS[0] * most + 2 * electric.TURNS[1], 0.30))
-        if not setup.shared:
-            out.append(('cells that feed them', 2 * setup.drives / 1e3 / GOOD / electric.POWER_PACK[0], 0.20))
-        out.append(('their cables', electric.cable(2 * max(setup.drives, setup.makes), 1.6)['kg'], 0.25))
-    if setup.small:
-        out.append(('the small turbochargers', 2 * setup.small.kg + SMALL_MORE, 0.30))
+    _, v, x, left, warm, n = _sprint(z, q, car.shafts.rows(car, rpm), np.asarray(m['pm'], float), np.asarray(m['px'], float), tabs, gear.astype(np.int64), table, car.mass * road.inertia(car, gear), car.passes, car.shift, car.battery, warms, to / 3.6, trace)
+    way = np.concatenate([np.zeros((1, 7)), trace[:n]])
+    t, fast_, far = way[:, 0], np.maximum.accumulate(way[:, 1]), way[:, 6]
+    clock = float(np.interp(car.launch, far, t))  # an American clock starts a foot late
+    seen = [k for k in road.SPEEDS if k <= fast_[-1] * 3.6]
+    at = {k: int(np.searchsorted(fast_, k / 3.6)) for k in seen}
+    out = {'speed': {k: float(t[i]) - clock for k, i in at.items()}, 'far': {k: float(far[i]) - car.launch for k, i in at.items()}, 'trace': [(round(float(a), 3), float(b), float(c) - car.launch) for a, b, c in way[25::25][:, [0, 1, 6]]]}
+    if far[-1] - car.launch >= 402.3:
+        out['400 m'] = float(np.interp(402.3 + car.launch, far, t)) - clock
+    out.update(v=v, x=x - car.launch, t=float(t[-1]) - clock, left=left / max(car.battery, 1.0), used=car.battery - left, warmer=warm / max(car.battery_kg * electric.WARMS, 1.0), shafts=trace[:n])
     return out
 
 
-def equipped(plan, setup: Setup, m: dict):
-    """(plan with the engine as these turbochargers let it be for good, a class of ``Built`` that carries them)."""
-    from .car import FORGOTTEN, Built, Part
-    from .motor import Engine
-    card = plan.engine.card
-    rpm = np.array([r for r, _ in card['curve']])
-    now, was = (settled(s, m, rpm) for s in (setup, replace(setup, instant=False, wheels=Wheels(), small=None)))
+# ---------------------------------------------------------------- in a whole car
+@dataclass(frozen=True, eq=False)
+class Shafts:
+    """What a ``road.Runner`` carries so that its laps and sprints wait for the turbochargers."""
+    setup: Setup
+    map: dict
+    lost: float = 0.0  # W that hang on the engine's shaft besides, like a fan's
+    rpm: float = 0.0
+    whole: float = 1.0  # W less ``lost`` at ``rpm`` once the boost is there
+
+    def rows(self, car: road.Runner, rpm) -> np.ndarray:
+        """``charted`` for the engine that ``car`` has today: a weaker one on a bad day is weaker everywhere."""
+        out = charted(self.map, rpm, self.lost)
+        out[:, 0] *= float(np.interp(self.rpm, *car.curve)) / self.whole
+        return out
+
+
+_SETTLED = {}
+
+
+def _for_good(setup: Setup, m: dict, rpm: tuple) -> dict:
+    """``settled``, kept: of the many cars that a search looks at, most differ in something else."""
+    key = (id(m), setup.wheels, setup.small, setup.target, setup.back, setup.spill, rpm)
+    if key not in _SETTLED:
+        if len(_SETTLED) > 400:
+            _SETTLED.clear()
+        _SETTLED[key] = (settled(setup, m, rpm), m)  # with the map, so that its id stays its own
+    return _SETTLED[key][0]
+
+
+def chosen(card: dict, v: dict, straight: bool) -> Setup:
+    """The turbochargers that a car's open numbers ask for. The front motors share their battery with the ones on the shafts."""
+    m = card['map']
+    drives = v['shaft_motor'] * 1e3 if v['shaft_motor'] > 1.0 else 0.0  # a motor that gives next to nothing stays away
+    return Setup(wheels=replace(m['wheels'], throat=1.0 - v['small_turbines']), drives=drives, makes=drives * v['shaft_back'], holds=v['shaft_hold'] if drives else 0.0, target=m['target'], back=motor.OPEN_PIPE if straight else 1.20e5, cut=True, shared=True)
+
+
+def fitted(card: dict, v: dict, straight: bool) -> dict:
+    """The card of an engine with the turbines that the car's numbers ask for: what it gives for good, how hot its exhaust gets, and the setup itself as ``turbos``. ``card``: with its ``map``."""
+    setup, m = chosen(card, v, straight), card['map']
+    rpm = tuple(float(r) for r, _ in card['curve'])
+    now, was = (_for_good(u, m, rpm) for u in (setup, replace(setup, wheels=m['wheels'])))
     whole = (now['pm'] > 0.98 * setup.target) & (was['pm'] > 0.98 * setup.target)  # slower than that no turbine of this size holds the boost by itself, and the lap's own shafts show what that costs
-    less = np.interp(rpm, rpm[whole], (now['power'] / was['power'])[whole])
-    curve = [[r, p * float(k)] for (r, p), k in zip(card['curve'], less)]
+    if not whole.any():
+        whole = np.arange(len(rpm)) == int(np.argmax(now['power']))
+    less = np.interp(rpm, np.array(rpm)[whole], (now['power'] / was['power'])[whole])
     peak = float(np.interp(card['rpm'], rpm, less))
-    card = {**card, 'curve': curve, **{k: card[k] * peak for k in ('power', 'low', 'high')}}
-    more = weighs(setup)
-
-    class With(Built):
-        @property
-        def extra(self):
-            a = self.at
-            x = sum(a['rear_engine']) / 2 if 'rear_engine' in a else sum(a['front_engine']) / 2
-            return [Part(n, kg * (1 + FORGOTTEN), x if 'cells' not in n else sum(a['pack']) / 2, self.v['ride'] + 0.022 + z, 'hybrid') for n, kg, z in more]
-    from functools import cached_property
-    base = Built.__dict__['parts'].func
-    With.parts = cached_property(lambda self: base(self) + self.extra)
-    With.parts.__set_name__(With, 'parts')
-    return replace(plan, engine=Engine(plan.engine.key, card)), With
+    hot = float(np.interp(card['rpm'], rpm, now['T']) - np.interp(card['rpm'], rpm, was['T'])) + m['hot']
+    return {**card, 'made': 0.0, 'turbos': setup, 'exhaust_hot': hot, 'settled': float(np.interp(card['rpm'], rpm, now['power'])), 'curve': [[r, p * float(k)] for (r, p), k in zip(card['curve'], less)], **{k: card[k] * peak for k in ('power', 'low', 'high')}}
 
 
-def judged(car, setup: Setup, m: dict, *, solved=None, detail=False, harder=None) -> dict:
-    """``judge.judge`` with the lap and the sprint driven by turbochargers that take their time."""
-    from types import SimpleNamespace
-
-    from . import judge as court
-    lost = car.fan['watts'] / 0.85 if car.plan.fan else 0.0
-    own = SimpleNamespace(**{k: getattr(road, k) for k in dir(road) if not k.startswith('__')})
-    own.lap = lambda run, s, bend, detail=True: lap(run, s, bend, setup, m, lost=lost, detail=detail)
-    own.there_and_back = lambda run, record=True: there_and_back(run, setup, m, lost=lost)
-    was, court.road = court.road, own
-    try:
-        q = court.judge(car, solved=solved, detail=detail, harder=harder)
-    finally:
-        court.road = was
-    return q
+def shafts(card: dict, lost: float) -> Shafts:
+    return Shafts(card['turbos'], card['map'], lost, card['rpm'], max(card['settled'] - lost, 1e3))
 
 
-__all__ = ['Setup', 'Wheels', 'charted', 'equipped', 'judged', 'lap', 'mapped', 'settled', 'there_and_back', 'wakes', 'weighs']
+__all__ = ['Setup', 'Shafts', 'Wheels', 'charted', 'chosen', 'fitted', 'lap', 'mapped', 'settled', 'shafts', 'sprint', 'there_and_back', 'wakes']
