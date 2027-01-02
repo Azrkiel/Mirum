@@ -236,3 +236,14 @@ def test_who_asks_for_a_passenger_never_gets_one_seat():
     plans = [random_plan(rng, brief, [PLAN.engine]) for _ in range(40)]
     assert all(p.passenger and p.seats != ALONE and allowed(p, brief) and not allowed(p, Brief(race=True)) for p in plans)
     assert Built(replace(PLAN, race=True, seats=ALONE), MIDDLE).laden is None
+
+
+def test_a_mesh_whose_last_cell_owns_no_face_is_read(tmp_path):
+    """Three boxes in a row, numbered 0, 2, 1: box 2 lies between the others, and an outer face of its own would be the only one that it could own."""
+    from smooth import rans
+    points = np.array([[x, y, z] for x in range(4) for y in (0, 1) for z in (0, 1)], float)
+    faces, owner, neighbour = [[4, 5, 7, 6], [8, 9, 11, 10], [0, 1, 3, 2], [12, 13, 15, 14]], np.array([0, 1, 0, 1]), [2, 2]
+    (tmp_path / 'neighbour').write_text('2\n(\n' + '\n'.join(map(str, neighbour)) + '\n)\n')
+    (tmp_path / 'faces').write_text(f'{len(faces)}\n(\n' + '\n'.join(f'{len(f)}({" ".join(map(str, f))})' for f in faces) + '\n)\n')
+    middles, seen = rans._cell_middles(tmp_path, points, owner, {2})
+    assert seen.tolist() == [2, 2, 2] and np.allclose(middles[2], (1.5, 0.5, 0.5))
